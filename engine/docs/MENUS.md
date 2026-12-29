@@ -29,7 +29,7 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | `NovaSmooth` | The row *Smooth motion* of `Options > Display`: more pictures [between two steps](SYSTEM.md#pictures-between-two-steps), which only shows where the display is faster than the game |
 | `NovaLimit` | The row *Frame limit* beside it: [no more pictures a second than that](SYSTEM.md#no-more-pictures-than-wanted) |
 | `NovaThird` | *Camera* of `Options > Display`, and *Look speed* and *Invert look* of `Options > Controls`, which only show while it is [behind Link](VIEW.md#an-eye-behind-the-player). *Camera* says `runs slower` where 60 pictures a second would be too many from there even in *Low* (`NovaHD_Strains`). It is missing without a depth buffer (`NovaHD_Follows`), and where not even 30 would be there in time |
-| `NovaHDR` | Two rows of `Options > Display` for [displays with HDR](HDR.md#options), which only show where there is one. On a phone it is one row, and whoever switches it on is asked whether it can stay |
+| `NovaHDR` | Two rows of `Options > Display` for [displays with HDR](HDR.md#options), which only show where there is one. On a phone it is one row. There and on Windows whoever switches it on is asked whether it can stay |
 | `NovaBench`, `NovaBenchScenes`, `NovaBenchPage` | [The benchmark](PLATFORMS.md#the-benchmark): a journey through the game that shows how fast it runs here, its places with what the hero does there, and the page with the result |
 | `NovaMap`, `NovaMapSheet` | What the map knows, and the page: a sheet of parchment with the plan of the floor. The small map at the side is drawn by the same functions (`NovaSides`), and on a display so small that the pen is wider than a wall the page draws its rooms like that one (`NovaMapLeastPixels`) |
 | `NovaParchment` | The one parchment of the game: a sheet of any size, worn, folded and each another one, and the ink for it. For all that is drawn or written on something |
@@ -64,6 +64,8 @@ Both views show the same pages, except three that keep their classic drawing in 
 `surface_set_target` keeps the matrix of the page. Whoever draws into a surface in the middle of a page sets the identity matrix first.
 
 ## Accessibility
+
+On the first start only, before drawing the title, the game records the device's request for less motion (1) or dimmer flashes (2) under `[Accessibility] AtFirst`. Zero means neither. This is separate from the player's choices, so it leaves the first adventure alone. Reduced motion starts Between rooms at Fade and Shaking at zero. Either signal starts Flashes at zero with steady fire. Each choice in Options overrides that row, including a reset to the usual defaults.
 
 On the title and in pause, *Accessibility* takes the place of *Assist*. The headings in the list take space but never focus. *Play* still belongs to each player in `nova-menu.ini` under `[Assist]`. The picture belongs to the device in `options.ini` under `[Accessibility]`. Both views use it, including both halves of a shared screen. A friend joining over the wire reads it again on their device in `NovaOptions_ReadDevice`.
 

@@ -46,10 +46,9 @@ gh pr ready && gh pr merge --auto --merge --match-head-commit $(git rev-parse HE
 - A report is no proof. Open the pictures at full size, and make your own at places that it does not name: another floor, 640x480, quality 1, a film.
 - Read the diff for files that are not its own, and for anything that changes the game.
 - Remarks stand in the request, the worst first, with place and commit.
-- Look within the hour.
 
 ## The whole
 
 - **GitHub checks each request alone.** What breaks only together shows in the checks of `main`. Whoever merged last mends it before anything else.
 - **Once a day and before a release** all of `main` is played: `same`, `tour`, `tell`, and every room with `world --base TAG` ([docs/TESTING.md](../../../docs/TESTING.md)).
-- **Every hour the list,** `gh pr list`: finished and not armed, a draft older than a day, a red check.
+- **Every hour the list,** `python3 tools/beyond.py requests`: finished and not armed, a draft older than a day, a red check. Before a version: skill `finish`.

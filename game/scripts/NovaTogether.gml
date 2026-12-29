@@ -144,7 +144,7 @@ function NovaTogether_Question(close) {
     if (answer.result == "") return;
     var yes = answer.result == "confirm";
     if (knock) {
-        if (beyond_party_most() > 2 && Together.visit != NovaTogether_Word()) return;
+        if (beyond_party_most_apart() > 2 && Together.visit != NovaTogether_Word()) return;
         beyond_net_answer(yes);
         if (yes) NovaPause_Close();
         else NovaTogether_Go(Together.parent);
@@ -242,7 +242,7 @@ function NovaTogether_Word() {
 }
 
 function NovaTogether_Places() {
-    if (beyond_party_most() <= 2 || !NovaTogether_Paired()) return 0;
+    if (beyond_party_most_apart() <= 2 || !NovaTogether_Paired()) return 0;
     var word = beyond_net_told();
     // A pair can be playing before the first word arrives.
     return word != 0 ? word : NovaTogetherPlace.Playing | (NovaTogetherPlace.Playing << 8);

@@ -145,6 +145,7 @@ void Staging::go_on(bool jumped) {
     rest();
     of_one([&] { wish(), play(), bargain(); });
     play_pool();
+    let_haze_out();
     go_down();
     step_out();
     greet();

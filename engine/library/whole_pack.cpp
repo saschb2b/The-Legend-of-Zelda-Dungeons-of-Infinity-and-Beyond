@@ -534,7 +534,7 @@ void WholeState::Packing::films() {
 // Several heroes: who they are, and what those of them have for themselves whose moment it is not.
 void WholeState::Packing::party() {
     Party& party = engine.world.party;
-    const size_t heroes = count(party.heroes_, static_cast<size_t>(party.most));
+    const size_t heroes = count(party.heroes_, static_cast<size_t>(Party::kMost));
     if (!heroes) return fail("no hero");
     if (reads) party.heroes_.assign(heroes, {});
     for (Party::Hero& hero : party.heroes_) {

@@ -365,6 +365,7 @@ bool HdView::begin_view() {
         scene_.camera.aim(mix(scene_.camera.rim(), rim, jumped_ ? 1 : eased(0.15, passed_)));
     }
     staging_.shows_around = goes_on();
+    staging_.lets_haze = is_full(quality_);
     staging_.lean = from_behind_ && before.is_around() ? SolidThings::leaning(before) : Staging::kLean;
     staging_.update(jumped_, lighting_.lamps(), scene_.flames_on_walls());
     // Start in the hall below, one row at a time, so that the clouds are there at the first sight of the roof.
@@ -419,7 +420,11 @@ void HdView::begin_picture() {
     const Size whole = shown_size();
     const Step step = next_step(whole);
     const bool from_behind = global(third_, 0) > 0.5 && follows() && world_.first(things_.link()) && (from_behind_ || !on_ || can_draw(quality_));
-    const Size shown = from_behind ? not_too_long(whole) : whole;
+    // Let the room take its usual first step back before extending it to the sides. Even one
+    // extra step of a wider sky moves the rain and changes all the drops that follow.
+    if (from_behind) behind_size_ = whole;
+    const bool returning = from_behind_ && !from_behind && on_ && flown_ < 1 && !jumped_ && !shows_kinds_ && !is_hidden_;
+    const Size shown = from_behind ? not_too_long(whole) : returning ? behind_size_ : whole;
     const double aspect = std::exchange(aspect_, static_cast<double>(shown.width) / std::max(shown.height, 1));
     if (!on_ && !can_draw(step.quality)) return;  // the flat picture stays a little longer
     // Another eye comes at once: all that is painted stays, and the scene only makes other flat pictures (Scene::fit_flat).
@@ -432,7 +437,9 @@ void HdView::begin_picture() {
     from_behind_ = from_behind;
     if (!from_behind_ && scene_.camera.is_around()) scene_.camera = game_view_;
     fitting_ = fit_to(shown, step.quality, step.scale);
-    open_canvases(step.quality, look_around(beside(shown)) && !turns_over);
+    const TiltedCamera::Sides more = beside(whole);
+    keep_sides_ = returning && old_view_ && more != TiltedCamera::Sides();
+    open_canvases(step.quality, look_around(keep_sides_ ? TiltedCamera::Sides() : more) && !turns_over);
     is_hidden_ = is_expecting_ && expected_.shown.height > 0;  // One that got ready beside another is seen at once.
     is_expecting_ = false;
     scale_ = step.scale;
@@ -1046,8 +1053,19 @@ void HdView::show_old_view(const Rectangle& to, float early) {
     graphics_.set_blend_mode(0);
     graphics_.set_colour_writes(true, true, true, false);
     const auto show = [&](const Rectangle& place, const Rectangle& from) { put_part(graphics_, old_view_, place, from, (alpha << 24) | 0xffffff); };
+    // When the room still ends at the sides of the stage, the last view fills the window behind it.
+    if (keep_sides_) {
+        window_.fit(placing(shown_size()), fitting_.finished, true, graphics_.is_bright(picture_.application_surface()));
+        window_.begin();
+        graphics_.set_colour_writes(true, true, true, true);
+        graphics_.set_blending(false);
+        put_part(graphics_, old_view_, window_.all(), {0, 0, 1, 1}, 0xffffffff);
+        graphics_.set_blending(true);
+        graphics_.set_colour_writes(true, true, true, false);
+        window_.end();
+    }
     show(to, window_.game_part());
-    if (window_.is_there()) {
+    if (!keep_sides_ && window_.is_there()) {
         window_.begin();
         window_.each_piece(show);
         window_.end();

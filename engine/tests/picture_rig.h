@@ -21,7 +21,7 @@ struct Rig {
     OpenGL gl;
     bool ready = false;
 
-    explicit Rig(const char* turn, int width = kWidth, int height = kHeight) {
+    explicit Rig(const char* turn, int width = kWidth, int height = kHeight, const HdrChoice& hdr = {}) {
         SDL_setenv("BEYOND_TURN", turn, 1);
         WindowSettings settings;
         settings.title = "test";
@@ -29,6 +29,7 @@ struct Rig {
         settings.height = height;
         settings.full_screen = false;
         settings.hidden = settings.has_alpha = true;
+        settings.hdr = hdr;
         std::string error;
         ready = window.open(settings, error) && screen.start(window, error) && gl.load(Window::find_function) == nullptr;
         check(ready, std::string("a window that is turned by ") + turn + ": " + error);

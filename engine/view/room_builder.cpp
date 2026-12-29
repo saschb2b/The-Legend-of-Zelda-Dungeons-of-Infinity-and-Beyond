@@ -409,7 +409,7 @@ bool RoomBuilder::add_to_walls() {
 }
 
 const Hall* RoomBuilder::find_hall() const {
-    return level_.is_arcade(model_->index) ? nullptr : Hall::of(model_->floor, model_->place.is_outdoors, model_->place.is_house);
+    return Hall::of(model_->floor, model_->place.is_outdoors, model_->place.is_house, level_.is_arcade(model_->index));
 }
 
 // What the floor of the game has at the feet of the walls of a hall
@@ -462,7 +462,7 @@ void RoomBuilder::read_tiles() {
     model_->grid = cells_.grid;
     model_->grid.is_seen_beside = is_seen_beside_;
     model_->grid.snows = model_->snows;
-    const Hall* const around = Hall::of(model_->floor, model_->place.is_outdoors, model_->place.is_house);
+    const Hall* const around = find_hall();
     if (model_->grid.wall_kind == kLastWalls) model_->grid.over = CellGrid::kSky;  // The last floor hangs among the stars.
     else if (around && around->raise) model_->grid.over = around->closes ? CellGrid::kRoof : CellGrid::kStorey;
     if (model_->around) model_->waters = waters_of(model_->grid);

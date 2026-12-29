@@ -125,6 +125,9 @@ bool Graphics::renew(OpenGL::Find find, std::string& error) {
     aside_ = {};
     held_.clear();
     holds_back_ = false;
+    // The driver begins anew as well. So the first picture waits for each kind of drawing again (wait_for), or all of its work would come in one piece.
+    tried_.clear();
+    looks_ = {};
     submit();
 
     if (!open(find, error)) {
@@ -157,6 +160,11 @@ bool Graphics::prepare_again() {
         if (prepare_shader(shader)) break;  // else the system has it under way, and the next one can begin
     }
     return !again_.empty();
+}
+
+void Graphics::not_again(const std::vector<int>& shaders) {
+    const auto is_one = [&](int shader) { return std::find(shaders.begin(), shaders.end(), shader) != shaders.end(); };
+    again_.erase(std::remove_if(again_.begin(), again_.end(), is_one), again_.end());
 }
 
 void Graphics::stop() {

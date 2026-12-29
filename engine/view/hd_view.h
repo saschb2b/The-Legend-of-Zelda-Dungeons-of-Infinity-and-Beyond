@@ -348,6 +348,8 @@ private:
     bool from_behind_ = false;          // whether that is shown,
     int old_view_ = 0;                  // the room through the other lens, only while the eye changes
     int64_t changed_view_ = 0;
+    Size behind_size_;                  // the whole picture before the room returns to the stage
+    bool keep_sides_ = false;           // the former view fills the window for one more step
     double flown_ = 1;                  // how far the eye has come on its way there, from 0 to 1,
     bool is_fine_ = true;               // with more pixels than the largest screens have,
     double aspect_ = 16.0 / 9;          // in a picture so much wider than high
