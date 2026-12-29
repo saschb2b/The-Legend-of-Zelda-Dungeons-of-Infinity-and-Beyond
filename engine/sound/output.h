@@ -28,6 +28,7 @@ public:
     uint32_t time() const { return passed_.load(std::memory_order_acquire); }  // in frames of the mixer, begins anew after 2^32
     // What the order kGain can change, besides Sound::heard_gain.
     Glide* voice_gain(int slot) { return &voices_[slot].volume; }
+    Glide* voice_share(int slot) { return &voices_[slot].share; }
     Glide* group_gain(int group) { return &groups_[group]; }
     Glide* master_gain() { return &master_; }
 

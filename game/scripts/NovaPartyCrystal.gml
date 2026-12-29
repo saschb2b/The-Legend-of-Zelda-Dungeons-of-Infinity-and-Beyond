@@ -1,5 +1,5 @@
 // Whoever has fallen floats in a crystal of his colour, with his stones over it. It lies over the finished picture, so everybody sees it from across the room and in
-// the dark. While his friend helps him a light grows in it from the middle, his friend's heart flies into it, and with that it opens. Then two rings go out from him.
+// the dark. While somebody helps him a light grows in it from the middle, a heart flies into it from there, and with that it opens. Then two rings go out from him.
 // The light that falls from him on floors and walls is one of the picture (NovaPartyLight_Shine).
 // Functions of oRender, in his moment.
 
@@ -13,10 +13,10 @@
 // What the word for helping stands over: the crystal with its stones (NovaThing_Stand)
 function NovaPartyCrystal_Stand(hero) { return {x: hero.x, foot: hero.y, wide: NovaPartyCrystalWide, high: NovaPartyCrystalOver + NovaPartyCrystalHigh * 0.65, looks: UP, carried: false, at_feet: false}; }
 
-// It goes when the picture gets dark for him or for his friend, as on a stair
+// It goes when the picture gets dark for him or for the friend whom he follows, as on a stair
 function NovaPartyCrystal_IsThere() {
     if (!instance_exists(oLink) || !NovaPartyLight_IsOne(oLink.id) || !oLink.NovaFallen || oLink.NovaLeaves != 0 || NovaPartyCrystal_GetsDark()) return false;
-    var before = beyond_party_turn(1 - beyond_party_now()), dark = NovaPartyCrystal_GetsDark();
+    var before = beyond_party_turn(oLink.NovaLed), dark = NovaPartyCrystal_GetsDark();
     beyond_party_turn(before);
     return !dark;
 }
@@ -30,10 +30,10 @@ function NovaPartyCrystal_Point(hero) {
     return [place[0], place[1], from[0], from[1]];
 }
 
-// In the half of one of them: his own, or that of his friend if that one floats in the same room
+// In the picture of one of them: his own, and those of his friends who float in the same room
 function NovaPartyCrystal_DrawHere(layout) {
     var me = beyond_party_now(), here = global.CurrentRoomIndex;
-    for (var i = 0; i < beyond_party_size(); i++) {
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         var hero = global.NovaParty.heroes[i];
         if (!instance_exists(hero)) continue;
         var place = NovaPartyCrystal_Point(hero); // as this half sees him: in his own moment the camera is his
@@ -54,7 +54,7 @@ function NovaPartyCrystal_Draw(layout, who, place, there = 1) {
     var size = lerp(opens ? 1.4 : 0.6, 1, part);
     y += sin(current_time / 340 + who);
     var wide = NovaPartyCrystalWide * size, high = NovaPartyCrystalHigh * size, cut = NovaPartyCrystalCut * size, left = x - wide / 2, top = y - high / 2;
-    var helped = opens || oLink.NovaHeart != undefined ? 1 : clamp(NovaParty_Other().NovaRaises / NovaPartyHelp, 0, 1), breath = 0.5 + 0.5 * sin(current_time / 420);
+    var helped = opens || oLink.NovaHeart != undefined ? 1 : oLink.NovaGlow, breath = 0.5 + 0.5 * sin(current_time / 420);
     var colour = NovaPartyLook_Colour(who), light = merge_color(colour, c_white, 0.35 + 0.4 * helped), glass = NovaPartyCrystal_Part(colour, 0.2, 0.7), line = NovaPartyCrystal_Part(light, 1, 1);
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
     if (!opens) NovaPartyStatus_MakeFigure(Status);

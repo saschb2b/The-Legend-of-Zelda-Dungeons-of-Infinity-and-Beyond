@@ -1,4 +1,4 @@
-// Two friends in one room push, lift and throw each other. None of that hurts.
+// Friends in one room push, lift and throw each other. None of that hurts.
 //
 // Whoever stands still is lifted like a pot, with the same button. He stands on his friend's hands then, looks where he wants, and gets off with that button,
 // too. Thrown, he flies four tiles, over pits and all that is low, and comes down on his feet. Whoever has been thrown into a pit loses no heart for it.
@@ -23,33 +23,53 @@ function NovaPartyFriends_Begin(hero) {
         NovaRise = [0, 0];     // where he stood when somebody lifted him, seen from there
         NovaThrown = false;    // into a pit
         NovaWaits = noone;     // the door or the tent in which he waits (NovaPartyDoors.gml),
-        NovaWaitsAt = [x, y];  // and where he stands there
+        NovaWaitsAt = [x, y];  // and where he stands there. Of several who wait at one whoever has the lowest `NovaTicket` came first
+        NovaTicket = 0;
         NovaBreach = noone;    // the hole in the castle's wall that he walks into
         NovaTent = noone;      // he has been asked whether he wants to rest in this one
-        NovaFollows = 0;       // in so many steps he goes down the stairs behind his friend
-        NovaFollowsTo = NONE;  // and where they lie
+        NovaFollows = 0;       // in so many steps he goes down the stairs behind the first one on them,
+        NovaFollowsWhom = noone; // who that is,
+        NovaFollowsTo = NONE;  // where they lie
+        NovaPace = 0;          // and how many pixels he goes in each of these
         NovaLate = 0;          // and in so many he comes out of them, on the next floor
-        NovaBehind = 0;        // so many pixels behind his friend he goes through the door of a boss
+        NovaBehind = 0;        // so many pixels behind the first one he goes through the door of a boss
         NovaAway = false;      // nobody plays him
-        NovaRaises = 0;        // for so many steps he has been helping his friend up (NovaPartyLight.gml)
+        NovaRaises = 0;        // for so many steps he has been helping a friend up (NovaPartyLight.gml),
+        NovaHelps = noone;     // the one he chose when he pressed, even if somebody else comes nearer
+        NovaHelper = noone;    // who is helping him
+        NovaGlow = 0;          // how much of his crystal shines, also while the light sinks back
+        NovaHeldBy = noone;    // who has lifted him last
         NovaFallen = false;    // he has lost his last heart
         NovaWakes = 0;         // his pendant brings him back in so many steps
-        NovaHeart = undefined; // the heart that his friend gives him is on its way: how much of one, for how many steps still, and from where
+        NovaHeart = undefined; // the heart that a friend gives him is on its way: how much of one, for how many steps still, from where and from whom
         NovaRose = -NovaPartyRings; // when somebody got him up
         NovaFree = 0;          // for so many steps nothing has held him (NovaPartyScenes.gml)
         NovaCaught = 0;        // and for so many he has stood in a wall
         NovaLit = 0;           // when he became a light (NovaPartyLight.gml)
         NovaLeaves = 0;        // that light is on its way to his friend's room: 1 as long as the circle closes, and then so many steps it stays dark
+        NovaLed = -1;          // and the place of that friend
+        NovaParts = false;     // he steps back,
+        NovaHome = 0;          // and for so many steps his light has been on its way to the first one (NovaParty.gml)
         y_base = undefined;    // the ground below him while he is over it. The pictures ask for that
     }
 }
 
-// His friend goes, and whatever he does only with him is over: from here on he stands on his own feet. Whoever has fallen gets one last heart from him
+// This friend goes, and whatever he does only with him is over. If that was the last one he stands on his own feet from here on, and if he has fallen he gets one last heart from him. The first
+// one gets it as well if nobody else stands who could get him up
 function NovaPartyFriends_End(friend, gift) {
-    if (friend.NovaHeart != undefined) HealthAdd(friend.NovaHeart.gift); // it comes back to him
+    if (friend.NovaHeart != undefined && friend.NovaHeart.from == beyond_party_now() && friend.NovaHeart.cost > 0) HealthAdd(friend.NovaHeart.cost); // it comes back to him
+    if (NovaHelps == friend) NovaPartyLight_StopHelping();
+    if (NovaHelper == friend) NovaHelper = noone; // so that another one can
     if (ItemHolding == friend) {
         ItemHolding = noone;
         UpdateState(LinkState.Standing);
+    }
+    if (beyond_party_size() > 2) {
+        if (beyond_party_now() > 0 || NovaDoes != NovaPartyDoes.Floats) return;
+        var others = NovaParty_Others(), stands = false;
+        for (var i = 0; i < array_length(others); i++) stands = stands || (others[i] != friend && !NovaPartyLight_IsOne(others[i]));
+        if (!stands) NovaPartyLight_Rise(NovaFallen ? gift : LinkHealth);
+        return;
     }
     if (NovaDoes == NovaPartyDoes.Flies) NovaPartyFriends_Stand(NovaFlight.free[0], NovaFlight.free[1]); // also from his hands
     else if (NovaDoes == NovaPartyDoes.Floats) NovaPartyLight_Rise(NovaFallen ? gift : LinkHealth);
@@ -75,7 +95,7 @@ function NovaPartyFriends_Step() {
         return true;
     }
     if (NovaTent != noone && NovaPartyDoors_HasAnswered()) return true;
-    if (NovaWaits != noone && NovaPartyDoors_HasLeft()) NovaWaits = noone;
+    if (NovaWaits != noone && NovaPartyDoors_HasLeft()) NovaPartyDoors_LeaveLine();
     if (NovaBreach != noone) {
         NovaPartyDoors_WalkIntoWall();
         return false;
@@ -97,7 +117,7 @@ function NovaPartyFriends_BelowWord(friend) {
     return {x: friend.x, foot: carried ? oLink.y + 2 : friend.y + 2, wide: 18, high: carried ? 46 : 26, looks: NovaThird_Seen(oLink.Facing), carried: carried, at_feet: false};
 }
 
-function NovaPartyFriends_Carries() { return ItemHolding != noone && ItemHolding == NovaParty_Other(); }
+function NovaPartyFriends_Carries() { return ItemHolding != noone && NovaParty_PlaceOf(ItemHolding) >= 0; }
 
 // Which way that is, as [across, down]
 function NovaPartyFriends_Ahead(facing) {
@@ -109,23 +129,31 @@ function NovaPartyFriends_Ahead(facing) {
     return [0, 1];
 }
 
-// The friend who stands right before him, or noone. `near` and `far`: so many pixels away
+// The friend who stands right before him, or noone. `near` and `far`: so many pixels away. Of several the nearest, and nobody who has another one on his hands or gets one up
 function NovaPartyFriends_Before(near, far) {
-    var friend = NovaParty_Other();
-    if (friend == noone || ItemHolding != noone || friend.NovaDoes != NovaPartyDoes.Himself || friend.State != LinkState.Standing || friend.FloorLevel != FloorLevel || friend.InDoor) return noone;
-    var way = NovaPartyFriends_Ahead(Facing), across = friend.x - x, down = friend.y - y, ahead = across * way[0] + down * way[1], aside = abs(across * way[1]) + abs(down * way[0]);
-    return ahead > near && ahead < far && aside < 10 ? friend : noone;
+    if (ItemHolding != noone) return noone;
+    var others = NovaParty_Others(), way = NovaPartyFriends_Ahead(Facing), found = noone, nearest = far;
+    for (var i = 0; i < array_length(others); i++) {
+        var friend = others[i];
+        if (friend.NovaDoes != NovaPartyDoes.Himself || friend.State != LinkState.Standing || friend.FloorLevel != FloorLevel || friend.InDoor) continue;
+        if (friend.NovaRaises > 0 || (friend.ItemHolding != noone && NovaParty_PlaceOf(friend.ItemHolding) >= 0)) continue;
+        var across = friend.x - x, down = friend.y - y, ahead = across * way[0] + down * way[1], aside = abs(across * way[1]) + abs(down * way[0]);
+        if (ahead <= near || ahead >= nearest || aside >= 10) continue;
+        found = friend;
+        nearest = ahead;
+    }
+    return found;
 }
 
 // ---- Push
 
-// He walks half as fast as long as his friend can still be pushed, and past him otherwise
+// He walks half as fast as long as his friend can still be pushed, and past him otherwise. Whoever waits at a door keeps his place there
 function NovaPartyFriends_Push() {
     if (State != LinkState.Walking || InDoor) return;
     var friend = NovaPartyFriends_Before(-2, 13);
     if (friend == noone) return;
     var way = NovaPartyFriends_Ahead(Facing), moved = false;
-    with (friend) if (NovaPartyFriends_CanMove(x + way[0] * 2, y + way[1] * 2)) {
+    with (friend) if (NovaWaits == noone && NovaPartyFriends_CanMove(x + way[0] * 2, y + way[1] * 2)) {
         x += way[0] * NovaPartyPush;
         y += way[1] * NovaPartyPush;
         moved = true;
@@ -141,15 +169,23 @@ function NovaPartyFriends_CanMove(px, py) {
 }
 
 // Two who are in one place step aside when both stand, and slowly drift apart when both walk or one of them strikes, until each of them can be seen. In a door
-// there is no room beside each other: there they go one behind the other
+// and before it there is no room beside each other: there they go one behind the other
 function NovaPartyFriends_MakeRoom() {
-    var friend = NovaParty_Other();
-    if (friend.NovaDoes != NovaPartyDoes.Himself || friend.FloorLevel != FloorLevel) return;
-    if (InDoor) return NovaPartyFriends_LetGoFirst(friend);
+    var others = NovaParty_Others();
+    for (var i = 0; i < array_length(others); i++) {
+        var friend = others[i];
+        if (friend.NovaDoes != NovaPartyDoes.Himself || friend.FloorLevel != FloorLevel) continue;
+        if (!InDoor) NovaPartyFriends_MakeRoomFor(friend);
+        else if (NovaPartyFriends_LetGoFirst(friend)) return; // half as fast is slow enough
+    }
+}
+function NovaPartyFriends_MakeRoomFor(friend) {
     var mine = NovaPartyFriends_Moves(State), his = friend.State == LinkState.Idle ? 1 : NovaPartyFriends_Moves(friend.State);
     if (friend.InDoor || mine == 0 || his == 0 || mine + his == 3) return; // one walks past the other
+    if (MoveAssistDir != NONE || friend.MoveAssistDir != NONE) return; // he is led into an opening. If each of them pushed the other one away from it neither would ever get in
     if (abs(friend.x - x) >= NovaPartyApart || abs(friend.y - y) >= 6) return;
-    var side = friend.x == x ? (beyond_party_now() == 0 ? -1 : 1) : sign(x - friend.x);
+    var side = friend.x == x ? (beyond_party_now() < NovaParty_PlaceOf(friend) ? -1 : 1) : sign(x - friend.x);
+    if (NovaWaits != noone && (friend.NovaWaits != NovaWaits || abs(x + side - NovaWaitsAt[0]) > 6)) return; // at a door he makes room for those who wait there as well, and only a little
     if (NovaPartyFriends_CanMove(x + side * 2, y)) x += side * (mine + his == 2 ? NovaPartyPush : NovaPartyDrift);
 }
 
@@ -175,15 +211,16 @@ function NovaPartyFriends_StepOut() {
 // 1: he stands, 2: he walks, 3: he strikes, 0: anything else
 function NovaPartyFriends_Moves(state) { return state == LinkState.Standing ? 1 : (state == LinkState.Walking ? 2 : (state == LinkState.Sword ? 3 : 0)); }
 
-// Whoever is behind walks half as fast until his friend is far enough before him. Side by side the first one goes first
+// Whoever is behind walks half as fast until his friend is far enough before him. Side by side the lower place goes first. True if he had to
 function NovaPartyFriends_LetGoFirst(friend) {
-    if (State != LinkState.Walking || !friend.InDoor || friend.LastDoorID != LastDoorID) return;
+    if (State != LinkState.Walking || !friend.InDoor || friend.LastDoorID != LastDoorID) return false;
     var across = PassageOrientation == LEFT_RIGHT ? sign(vx) : 0, down = PassageOrientation == TOP_BOTTOM ? sign(vy) : 0;
-    if (across * sign(friend.vx) + down * sign(friend.vy) <= 0) return; // one of them stands, or comes back
+    if (across * sign(friend.vx) + down * sign(friend.vy) <= 0) return false; // one of them stands, or comes back
     var ahead = (friend.x - x) * across + (friend.y - y) * down;
-    if (ahead < 0 || ahead >= NovaPartyApart || (ahead == 0 && beyond_party_now() == 0)) return;
+    if (ahead < 0 || ahead >= NovaPartyApart || (ahead == 0 && beyond_party_now() < NovaParty_PlaceOf(friend))) return false;
     x -= across * NovaPartyPush;
     y -= down * NovaPartyPush;
+    return true;
 }
 
 // ---- Lift and throw
@@ -194,6 +231,7 @@ function NovaPartyFriends_Lift(friend) {
     with (friend) {
         UpdateState(LinkState.Idle);
         NovaDoes = NovaPartyDoes.Rides;
+        NovaHeldBy = other.id;
         NovaRise = [x - other.x, y - other.y];
         y_base = y;
         NovaPartyFriends_Spare();
@@ -226,7 +264,8 @@ function NovaPartyFriends_Spare() {
 
 // On his friend's hands, who moves him along (UpdateCarryItem)
 function NovaPartyFriends_Ride() {
-    var friend = NovaParty_Other();
+    var friend = NovaHeldBy;
+    if (NovaParty_PlaceOf(friend) < 0) return NovaPartyFriends_Leap(x, y_base ?? y, [0, 0], 0);
     if (friend.ItemHolding != id) return NovaPartyFriends_Leap(friend.x, friend.y, [0, 0], 0);
     if (friend.State != LinkState.PickUp) y_base = friend.y + 0.5;
     var facing = input_check("up") ? UP : (input_check("down") ? DOWN : (input_check("left") ? LEFT : (input_check("right") ? RIGHT : Facing)));
@@ -299,7 +338,7 @@ function NovaPartyFriends_Below(px, py) { return FloorLevel == LOWER ? LOWER : G
 function NovaPartyFriends_CanLand(px, py) { return NovaParty_CanStand(px, py, NovaPartyFriends_Below(px, py), true); }
 
 // Into a pit, on his feet, or once more a little further if there is something on which nobody can stand. If that doesn't help, back to where he could.
-// Whoever comes back from a wall onto his friend hops to his side
+// Whoever comes back from a wall onto his friend, or down on another one, hops to that one's side
 function NovaPartyFriends_ComeDown() {
     var flight = NovaFlight;
     if (NovaParty_IsPit(flight.x, flight.y, NovaPartyFriends_Below(flight.x, flight.y))) {
@@ -307,7 +346,8 @@ function NovaPartyFriends_ComeDown() {
         return NovaPartyFriends_Stand(flight.x, flight.y);
     }
     if (NovaPartyFriends_CanLand(flight.x, flight.y)) {
-        var friend = NovaParty_Other(), way = flight.again || point_distance(flight.x, flight.y, friend.x, friend.y) > 8 ? undefined : NovaParty_WayOut(friend);
+        var others = NovaParty_Others(), way = undefined;
+        for (var i = 0; !flight.again && way == undefined && i < array_length(others); i++) if (point_distance(flight.x, flight.y, others[i].x, others[i].y) <= 8) way = NovaParty_WayOut(others[i]);
         if (way == undefined) return NovaPartyFriends_Stand(flight.x, flight.y);
         return NovaPartyFriends_Leap(flight.x, flight.y, way, NovaPartyBeside, 8, 5, 4);
     }

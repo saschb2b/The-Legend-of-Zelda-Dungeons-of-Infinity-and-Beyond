@@ -19,7 +19,7 @@ Commands (--do "STEP COMMAND", see tools/stage/Create_0.gml):
   clear, safe (Link keeps his hearts), bare (no status display), day MONTH DAY [HOUR MINUTE] (its season), call FUNCTION VALUES…, let OBJECT FUNCTION VALUES…, set global|OBJECT NAME NUMBER,
   set OBJECT:NAME=VALUE … (the one of several that has it), set OBJECT alarm.N STEPS, get OBJECT NAME, state, seen (all in the flat picture, for tools/tell.py),
   dice NUMBER (from now on chance is that of this number), chance (a number by chance: two runs that say the same here have drawn the same ones before),
-  hold FILE (the game stands still until somebody has written it), as HERO COMMAND … (0 or 1: in the moment of that one of two heroes), quit (back to the title)
+  hold FILE (the game stands still until somebody has written it), as HERO COMMAND … (0 to 3: in the moment of that one of several heroes), quit (back to the title)
   auto ORDER … (somebody walks, fights and opens things with the buttons: walk X Y, door WHERE, fight, chest, play STEPS …, see tools/stage/scripts/NovaBot.gml)
 Buttons (--input DOWN:BUTTON:UP,…): 0 B sword, 1 A confirm, 2 X item, 3 Y map, 9 START, 12 up, 13 down, 14 left, 15 right,
 16 the controller is switched off."""

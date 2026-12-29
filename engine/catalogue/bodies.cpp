@@ -11,7 +11,7 @@
 
 namespace beyond {
 
-void Built::gather() {
+void Built::gather(bool keep_grain) {
     const auto move = [](std::vector<Corner>& from, std::vector<Corner>& to) {
         to.insert(to.end(), from.begin(), from.end());
         from.clear();
@@ -23,6 +23,7 @@ void Built::gather() {
         feet.insert(feet.end(), from->begin(), from->end());
         from->clear();
     }
+    if (keep_grain) return;
     for (std::vector<Corner>* const corners : {&seen, &behind}) {
         for (Corner& corner : *corners) corner = WoodGrain::without(corner);  // of wood it says how it has grown, too
     }

@@ -42,7 +42,7 @@ function NovaBot_New() { return {queue: [], tries_room: 0, task: undefined, fram
     spots_list: undefined, steers: true, vain: [], vainway: 0, vainenergy: 0, vaintimes: 0, eaten: 0, warps: 0, timed: undefined,
     timedagain: 0, meal: -1, tellsfrom: 0, stopsat: 0, one_side: false, lost_side: false, revived: -10000, steersuntil: 0, steersto: [0, 0], notes: [], strikesat: 0,
     heldup: 0, aligns: [0, 0], brave: 0, over_spikes: 0, off: undefined, offs: 0, energies: 0, better: 0, wasstate: 0, edges: {}, edgesroom: "", centre: undefined, centreroom: "",
-    lazy: 0, least: 0, why: "", anyfoe: noone, anyuntil: 0, anyplace: undefined, legwas: -1, region: undefined, regionat: -1000, regionroom: -1, heart: [], helped: -1000, lure: undefined}; }
+    lazy: 0, least: 0, why: "", anyfoe: noone, anyuntil: 0, anyplace: undefined, legwas: -1, region: undefined, regionat: -1000, regionroom: -1, heart: [], helped: -1000, raises: noone, lure: undefined}; }
 global.NovaBot = NovaBot_New();
 
 function NovaBot_Add(words) {
@@ -247,7 +247,7 @@ function NovaBot_Do(bot, task) {
         case "say": return true;
         case "answers": bot.answers = task[1]; return true;
         case "end": game_end(); return true;
-        case "party": return NovaBot_Party(bot);
+        case "party": return NovaBot_Party(bot, NovaBot_Number(task, 1, 2));
         case "plan":  // of the kind to which this floor belongs
             var user = global.Users[global.UserIndex], kind = global.Level.Class;
             if (user.DungeonSeqIndex[kind] >= array_length(user.DungeonSeq[kind])) user.DungeonSeqIndex[kind] = 0;
@@ -407,7 +407,7 @@ function NovaBot_Plan(bot, tx, ty, begins = undefined) {
     var wide = place.width div NovaBot_Cell, high = place.height div NovaBot_Cell, one = wide * high;
     var known = array_create(one * 2, 0), far = array_create(one * 2, -1), from = array_create(one * 2, -1);
     var list = ds_list_create();
-    var best = -1, least = 1000000, order = [], head = 0, open = NovaBot_IsOpen(), warps = instance_exists(oWarp), fights = bot.inside != undefined && bot.inside[0] == "fight";
+    var best = -1, least = 1000000, ledge = undefined, order = [], head = 0, open = NovaBot_IsOpen(), warps = instance_exists(oWarp), fights = bot.inside != undefined && bot.inside[0] == "fight";
     var gi = clamp(round(tx / NovaBot_Cell), 0, wide - 1), gj = clamp(round((ty - NovaBot_Down) / NovaBot_Cell), 0, high - 1);
     with (oLink) {
         // He stands beside the grid: the free point of it that is nearest to him, or to the place from which the way begins
@@ -419,6 +419,18 @@ function NovaBot_Plan(bot, tx, ty, begins = undefined) {
             if (away < near && NovaBot_IsFreePlace(left + i * NovaBot_Cell, top + j * NovaBot_Cell, up ? UPPER : LOWER, list)) {
                 near = away;
                 start = (up ? one : 0) + j * wide + i;
+            }
+        }
+        if (start < 0 && begins == undefined) {
+            // Somebody has thrown him onto a ledge between a wall and a pit, too narrow for the grid. He goes straight along it, to the nearest free point in one of the four directions
+            for (var way = 0; way < 4; way++) for (var gone = 2; gone <= 72 && gone < near; gone += 2) {
+                var px = x + ((way == 3) - (way == 2)) * gone, py = y + ((way == 1) - (way == 0)) * gone;
+                if (!NovaParty_CanStand(px, py)) break;
+                var i = round((px - left) / NovaBot_Cell), j = round((py - top) / NovaBot_Cell);
+                if (i < 0 || j < 0 || i >= wide || j >= high || !NovaBot_IsFreePlace(left + i * NovaBot_Cell, top + j * NovaBot_Cell, up ? UPPER : LOWER, list)) continue;
+                near = gone;
+                start = (up ? one : 0) + j * wide + i;
+                ledge = [px - left, py - global.CurrentRoomY];
             }
         }
         if (start >= 0) {
@@ -500,6 +512,7 @@ function NovaBot_Plan(bot, tx, ty, begins = undefined) {
         }
         at = chosen;
     }
+    if (ledge != undefined) array_insert(path, 0, ledge);
     if (bot.tells) NovaBot_Say("way to " + string(tx) + "," + string(ty) + " misses " + string(bot.miss) + ": " + string(path));
     return array_length(path) > 0;
 }
@@ -755,15 +768,15 @@ function NovaBot_Door(bot, where) {
     return bot.waits > 4;
 }
 
-// The nearest of those whom the sword can hurt. Two friends rather take one each
+// The nearest of those whom the sword can hurt. Friends rather take one each
 function NovaBot_Foe() {
-    var found = noone, least = 1000000, taken = NovaBot_FriendsFoe();
+    var found = noone, least = 1000000, taken = NovaBot_FriendsFoes();
     with (oEnemy) {
         if (!NovaBot_IsFoe(id) || Dungeon_GetRoomIndex(x, y) != global.CurrentRoomIndex) continue;
         if (FloorLevel != oLink.FloorLevel && FloorLevel != UPPERLOWER) continue;
         if (variable_struct_exists(global.NovaBot.bad, string(real(id)))) continue;
         // He stays with the one whom he has begun with, unless another one is much nearer. Between two frozen ones he once went to and fro for ever
-        var away = point_distance(x, y, oLink.x, oLink.y) + (id == taken ? 80 : 0) - (id == global.NovaBot.target ? 24 : 0);
+        var away = point_distance(x, y, oLink.x, oLink.y) + (array_contains(taken, id) ? 80 : 0) - (id == global.NovaBot.target ? 24 : 0);
         if (away < least) {
             least = away;
             found = id;

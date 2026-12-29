@@ -51,6 +51,11 @@ static void stop_shaking(Controllers& controllers) {
     for (int slot = 0; slot < Controllers::kSlots; slot++) controllers.rumble(slot, 0, 0);
 }
 
+bool Play::catching_up() const {
+    const auto* packets = engine_->session.packets();
+    return packets && packets->catching_up();
+}
+
 bool Play::meeting() const { return engine_->session.active(); }
 
 // The first room after a new version can need all its shaders, and that takes longer than a line may be silent.
@@ -66,11 +71,13 @@ bool Play::before_input(int64_t number) {
     if (!wish.empty() && !invited_ && number >= 240) {
         invited_ = true;
         Meeting::Code code{};
-        if (wish == "invite") session.invite("Host");
-        else if (Session::read_code(wish, code)) session.join(code, "Guest");
+        if (wish == "invite") session.invite("Host", engine.world.party.most);
+        else if (Session::read_code(wish, code)) session.join(code, "Guest", engine.world.party.most);
     }
     session.step(Clock::now());
-    if (wish == "invite" && std::string_view(session.state()) == "knocking") session.answer(true);
+    if (wish == "invite") for (int i = 1; i < engine.world.party.most; ++i) {
+        if (std::string_view(session.state(i)) == "knocking") session.answer(i, true);
+    }
 
     auto* packets = session.packets();
     if (packets && packets->differs() && !last_sum_.empty()) {
@@ -98,8 +105,7 @@ bool Play::before_input(int64_t number) {
         stands_ = false;
         if (online_) {
             if (own_game_.empty()) log_line("Together: playing on");
-            engine.input.play_here(0);
-            engine.input.play_here(1);
+            for (int i = 0; i < 4; i++) engine.input.play_here(i);
             split_->show_only(-1);
             online_ = false;
         }
@@ -125,8 +131,8 @@ bool Play::before_input(int64_t number) {
     }
     if (!session.host()) engine.files.set_guest(true);
     // How long a film takes hangs on the pictures that this device still lacks, so the friend waits until it is over. The game goes on meanwhile.
-    if (packets->wants_game() && engine.passage.is_on()) return true;
-    if (packets->wants_game()) {
+    if (packets->wants_game() && engine.passage.is_on() && !online_) return true;
+    if (packets->wants_game() && !engine.passage.is_on()) {
         if (!engine.shared_time.on()) engine.shared_time.begin(engine.clock.microseconds());
         drawing_.graphics.resume();
         drawing_.graphics.forget_rest();
@@ -147,7 +153,7 @@ bool Play::before_input(int64_t number) {
         drawing_.graphics.forget_rest();
         if (own_game_.empty()) own_game_ = WholeState::pack(engine, error, &own_packs_);
         const bool good = !own_game_.empty() && take_game(packets->take_game(), true, error);
-        if (good) split_->show_only(1);
+        if (good) split_->show_only(session.place());
         drawing_.graphics.suspend();
         if (!good) {
             log_line("Together: cannot take the game, %s", error.c_str());
@@ -156,7 +162,7 @@ bool Play::before_input(int64_t number) {
         }
         room_ = engine.world.room.number;
         unsettled_ = engine.memory.unsettled();
-        log_line("Together: received step %lld", static_cast<long long>(engine.world.steps_taken));
+        log_line("Together: received step %lld as place %d", static_cast<long long>(engine.world.steps_taken), session.place());
     }
     const double now = Clock::now();
     if (!packets->ready()) {
@@ -175,11 +181,16 @@ bool Play::before_input(int64_t number) {
     if (stands_) log_line("Together: going on after %.1f seconds", now - shared_at_);
     stands_ = false;
     shared_at_ = now;
-    if (!online_) split_->show_only(session.host() ? 0 : 1);
+    if (!online_) split_->show_only(session.place());
     online_ = true;
     engine.shared_time.steps++;
-    for (int hero = 0; hero < 2; hero++) {
-        const auto held = packets->held(hero);
+    for (int hero = 0; hero < 4; hero++) {
+        if (!packets->plays(hero)) {
+            engine.input.play_here(hero);
+            continue;
+        }
+        auto held = packets->held(hero);
+        if (packets->away(hero)) held = {Input::kAway};
         engine.input.play(hero, {held.down, held.x, held.y, held.right_x, held.right_y});
     }
     return true;
@@ -210,8 +221,8 @@ void Play::after_input() {
     if (room_ != engine.world.room.number || (packets->frame() > 1 && floor_ != floor)) packets->new_room();
     floor_ = floor;
     const auto& party = engine.world.party;
-    for (int hero = 0; hero < 2; hero++) {
-        const int room = party.on() ? party.room_for(hero) : -1;
+    for (int hero = 0; hero < 4; hero++) {
+        const int room = party.on() && packets->plays(hero) ? party.room_for(hero) : -1;
         if (rooms_[hero] >= 0 && room != rooms_[hero]) packets->new_room();
         rooms_[hero] = room;
     }

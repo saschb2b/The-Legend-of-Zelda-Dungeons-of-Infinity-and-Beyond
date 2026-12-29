@@ -261,6 +261,21 @@ class WidthTests(unittest.TestCase):
         self.assertEqual(measure.width('\u00a0'), measure.width(' '))
         self.assertLess(measure.width('\u202f'), measure.width(' '))
 
+    def test_lines_without_spaces(self):
+        self.assertEqual(text_space.filled('赤い*石*を{@action}で', {'play.action_button': ['ボタン']}), '赤い{石}を{ボタン}で')
+        self.assertEqual(list(measure.line_words('キーをギュッと')), ['キー', 'を', 'ギュッ', 'と'])
+        self.assertEqual(measure.split('a  b', 'sNovaLetters', 100), ['a  b'])
+        # Ten pixels for each sign, including those that do not have a drawing yet.
+        with patch.object(measure, 'width', lambda text, font: 10 * len(text)):
+            self.assertEqual(text_space.lines('行く。「行こう！」', 30), ['行く。', '「行こ', 'う！」'])
+            self.assertEqual(text_space.lines('門のABC123を開く', 60), ['門の', 'ABC123', 'を開く'])
+            self.assertEqual(text_space.lines('村の１２３４階', 40), ['村の', '１２３４', '階'])
+            self.assertEqual(text_space.lines('鍵を{action button}で使う', 160), ['鍵を', '{action button}で', '使う'])
+            self.assertEqual(text_space.lines('赤い{石}を取る', 50), ['赤い', '{石}を取', 'る'])
+            self.assertEqual(measure.message('一二三四五六七。八九十十一十二十三十四', 'test', 31),
+                             ['一二三', '四五六', '七。', '八九十', '十一十', '二十三', '十四'])
+            self.assertEqual(measure.message('一二三四五六七八九十', 'test', 31), ['一二三', '四五六', '七八九', '十'])
+
     def test_a_page_leaves_a_word_or_two(self):
         joke = "You must be made of cheese, because you're looking Gouda! I know, good right? I'm such a stud!"
         self.assertEqual(measure.left_alone(f'What do you think of my pick-up line? "{joke}'), 'Gouda!')

@@ -36,11 +36,27 @@ TiltedCamera::Sides HdView::beside(const Size& shown) {
     window_size_ = window;
     if (from_behind_) return {};  // whose picture is as wide as the window
     if (choice.on() && unchanged_ < kSteady && !travel_) return scene_.camera.sides();
-    TiltedCamera::Sides more = sides_of(placing(shown), fitting_.scene);
-    if (travel_) more = more.with(sides_of(travel_->from, fitting_.scene)).with(sides_of(travel_->to, fitting_.scene));
+    const TiltedCamera::Sides more = travel_ ? sides_of(travel_->from, fitting_.scene).with(sides_of(travel_->to, fitting_.scene)) : sides_of(placing(shown), fitting_.scene);
     if (!choice.on() || is_black() || unchanged_ == kSteady) shows_around_ = wants_around();
     shows_around_ = shows_around_ && has_room_for(more);
     return shows_around_ ? more : TiltedCamera::Sides();
+}
+
+// Its part of the window may have another size in each picture then. What lies around the game's picture is drawn for one that has room for all of that, and only
+// shown somewhere else (WindowPicture::show).
+void HdView::travel(const std::optional<Travel>& travel) {
+    travel_ = travel;
+    if (!travel_) return;
+    const Placing &from = travel_->from, &to = travel_->to;
+    const Size& kept = travel_->kept;
+    const auto side = [](int before, int own_before, int after, int own_after, int own) {
+        const auto part = [](int bar, int shown) { return static_cast<double>(std::max(bar, 0)) / std::max(shown, 1); };
+        return static_cast<int>(std::ceil(std::max(part(before, own_before), part(after, own_after)) * own));
+    };
+    const auto rest = [](const Placing& one, bool is_across) { return is_across ? one.window.width - one.left - one.shown.width : one.window.height - one.top - one.shown.height; };
+    const int left = side(from.left, from.shown.width, to.left, to.shown.width, kept.width), right = side(rest(from, true), from.shown.width, rest(to, true), to.shown.width, kept.width);
+    const int top = side(from.top, from.shown.height, to.top, to.shown.height, kept.height), bottom = side(rest(from, false), from.shown.height, rest(to, false), to.shown.height, kept.height);
+    all_the_way_ = {{left + kept.width + right, top + kept.height + bottom}, left, top, kept};
 }
 
 bool HdView::has_time_around() const {
@@ -74,7 +90,7 @@ void HdView::fit_scene(const Size& shown) {
     const TiltedCamera& camera = scene_.camera;
     const auto pixels = [](double all, int own, double game) { return static_cast<int>(std::lround(all * own / game)); };
     scene_.set_size({pixels(camera.width(), fitting_.scene.width, TiltedCamera::kWidth), pixels(camera.height(), fitting_.scene.height, TiltedCamera::kHeight)}, rooms_.floor() == 13);
-    window_.fit(placing(shown), fitting_.finished, camera.sides() != TiltedCamera::Sides(), graphics_.is_bright(picture_.application_surface()));
+    window_.fit(travel_ ? all_the_way_ : placing(shown), fitting_.finished, camera.sides() != TiltedCamera::Sides(), graphics_.is_bright(picture_.application_surface()));
 }
 
 void HdView::open_forest(int floor) {

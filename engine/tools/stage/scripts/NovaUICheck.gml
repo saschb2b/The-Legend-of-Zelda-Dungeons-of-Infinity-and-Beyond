@@ -10,13 +10,7 @@ function NovaUI_CheckThat(what, got, wanted) {
 }
 
 function NovaUI_Check() {
-    NovaUI_Init();
-    global.NovaChecks = {count: 0, wrong: 0};
-    NovaUI_CheckMarks();
-    NovaUI_CheckLiftedButtons();
-    NovaUI_CheckLines();
-    NovaUI_CheckPages();
-    NovaUI_CheckBreaks();
+    NovaUI_CheckText();
     NovaUI_CheckPlaces();
     NovaUI_CheckPeople();
     NovaUI_CheckItems();
@@ -39,6 +33,18 @@ function NovaUI_Check() {
     NovaUI_CheckMarker();
     NovaUI_CheckBeyond();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of the interface, " + string(global.NovaChecks.wrong) + " wrong");
+}
+
+// "call NovaUI_CheckText" runs just the tests of messages, without any of the other pages.
+function NovaUI_CheckText() {
+    NovaUI_Init();
+    global.NovaChecks = {count: 0, wrong: 0};
+    NovaUI_CheckMarks();
+    NovaUI_CheckLiftedButtons();
+    NovaUI_CheckLines();
+    NovaUI_CheckPages();
+    NovaUI_CheckBreaks();
+    show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of messages, " + string(global.NovaChecks.wrong) + " wrong");
 }
 
 // What stands out in a text does so in its lines, too, wherever they end
@@ -139,7 +145,7 @@ function NovaUI_CheckPeople() {
 function NovaUI_CheckPassing(lines, text) {
     if (array_length(lines) == 0) return;
     var words = lines[0];
-    if (array_length(lines) > 1) words += " " + lines[1];
+    if (array_length(lines) > 1) words += (string_char_at(text, string_length(words) + 1) == " " ? " " : "") + lines[1];
     var last = lines[array_length(lines) - 1];
     NovaUI_CheckThat("\"" + words + "\" fits above a head", array_length(lines) < 3 && NovaPassing_Fits(lines[0]) && NovaPassing_Fits(last), true);
     var count = string_length(words);
@@ -147,19 +153,30 @@ function NovaUI_CheckPassing(lines, text) {
     if (!falters) count -= 3; // "..." stands for a comma
     NovaUI_CheckThat("\"" + words + "\" is said later too", string_copy(words, 1, count) == string_copy(text, 1, count), true);
     var after = string_char_at(text, falters ? count : count + 1);
-    NovaUI_CheckThat("\"" + words + "\" is a whole thought", count == string_length(text) || string_pos(after, falters ? ".!?" : ",") > 0, true);
+    NovaUI_CheckThat("\"" + words + "\" is a whole thought", count == string_length(text) || string_pos(after, falters ? ".!?。！？" : ",、") > 0, true);
 }
 
 // A page ends with a sentence where one ends in its last line, and no word is lost
 function NovaUI_CheckBreaks() {
+    NovaUI_CheckThat("no space after a sentence", string_join_ext("/", beyond_line_words("行く。「キー」を")), "行/く。/「キー」/を");
+    NovaUI_CheckThat("a mark and its particle", string_join_ext("/", beyond_line_words("この{石}を取る")), "こ/の/{石}を/取/る");
+    NovaUI_CheckThat("no space lost or added", NovaPassing_Join(NovaPassing_Words("村の門"), 0, 3), "村の門");
     NovaUI_CheckThat("a sentence that ends in a line", NovaMessage_SentenceEnd("is lost. We have"), 8);
     NovaUI_CheckThat("the last of two", NovaMessage_SentenceEnd("No! Is it lost? We"), 15);
     NovaUI_CheckThat("one that ends with the line", NovaMessage_SentenceEnd("Go. It is lost."), 15);
     NovaUI_CheckThat("a line without an end", NovaMessage_SentenceEnd("we have 1.5 of"), 14);
+    draw_set_font(global.Font_Blue);
+    var mixed = "AA村AA村AA村AA", wide = string_width("AA村");
+    NovaUI_CheckThat("the first sign after a page turn", string_join_ext("/", NovaMessage_BreakLines(mixed, global.Font_Blue, wide + 1)), "AA村/AA村/AA村/AA");
+    NovaUI_CheckThat("a sign that fits exactly", string_join_ext("/", NovaUI_Lines(mixed, NovaUI_TextWidth("AA村"))), "AA村/AA村/AA村/AA");
     var texts = NovaUI_AllTexts();
     for (var i = 0; i < array_length(texts); i++) {
         if (string_count("\n", texts[i]) + string_count("^", texts[i]) > 0) continue;
         var lines = NovaMessage_BreakLines(texts[i], global.Font_Blue, 186);
+        if (beyond_line_words(texts[i]) != undefined) {
+            NovaUI_CheckThat("the signs of a message", string_replace_all(string_join_ext("", lines), " ", ""), string_replace_all(texts[i], " ", ""));
+            continue;
+        }
         NovaUI_CheckThat("the words of \"" + texts[i] + "\"", string_join_ext(" ", lines), texts[i]);
         for (var j = 2; j < array_length(lines) - 1; j += 3) NovaUI_CheckThat("\"" + lines[j] + "\" ends its page", NovaMessage_SentenceEnd(lines[j]), string_length(lines[j]));
     }
@@ -270,7 +287,7 @@ function NovaUI_CheckFingers() {
 // Wherever the hero falls, "Game Over" and what one can do then lie beside him and in the picture. With --touch 3 for the row of a phone
 function NovaUI_CheckOver() {
     var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height()), scale = min(layout.world_height / 240, layout.world_width / 270);
-    var over = NovaOver_New(), y_before = oLink.y;
+    var over = NovaOver_New(3), y_before = oLink.y;
     over.finger = NovaTouch_Finger() / scale;
     for (var y = 24; y <= 220; y += 4) {
         oLink.y = oCamera.Y + y;

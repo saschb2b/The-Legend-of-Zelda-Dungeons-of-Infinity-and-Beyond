@@ -42,7 +42,9 @@
 #include "view/made_pictures.h"
 #include "view/matter.h"
 #include "view/night_shaders.h"
+#include "view/painted_shaders.h"
 #include "view/particle_shaders.h"
+#include "view/pot_form.h"
 #include "view/meadow_shaders.h"
 #include "view/mud_shaders.h"
 #include "view/planed_wood.h"
@@ -196,6 +198,15 @@ std::string complete(Quality quality, bool is_bright, const std::string& text) {
     define("ROOTS", true, " " + std::to_string(static_cast<double>(Matter::kRoots)));
     define("FROM_STORM", true, written(CellarWater::kStorm));
     define("CLEFT_STYLE", true, " " + std::to_string(static_cast<float>(RoomWindow::kCleft)));
+    constexpr struct {
+        const char* name;
+        double way;
+    } kOfPots[] = {{"TEETH_END", PotLine::kTeeth}, {"GAPS_END", PotLine::kGaps}, {"BELT_ENDS", PotLine::kBelt}, {"NECK_AT", PotLine::kNeck}, {"LIP_BEGINS", PotLine::kLip},
+                   {"LIP_ENDS", PotLine::kMouth}, {"HOLE_BEGINS", PotLine::kBlack}, {"GLEAM_AT", PotLine::kGleam}};
+    for (const auto& [name, way] : kOfPots) define(name, true, " " + std::to_string(way));
+    constexpr PotLine::Round ball = PotLine::kBall, ring = PotLine::kRing;
+    define("POT_BALL", true, written({ball.high, ball.across, ball.across / ball.up}));
+    define("POT_RING", true, " vec4(" + std::to_string(ring.wide) + ", " + std::to_string(ring.high) + ", " + std::to_string(ring.across * ring.across) + ", " + std::to_string(ring.up * ring.up) + ")");
     define("BEAT_ACROSS", true, " " + std::to_string(StoreyGlow::Beat::kAcross));
     define("BEAT_UP", true, " " + std::to_string(StoreyGlow::Beat::kUp));
     define("BEAT_DOWN", true, " " + std::to_string(StoreyGlow::Beat::kDown));
@@ -205,7 +216,7 @@ std::string complete(Quality quality, bool is_bright, const std::string& text) {
 }  // namespace
 
 bool ShaderSet::is_in_depth(Kind kind) {
-    constexpr Kind kSolid[] = {kRelief, kBody, kStorey, kPlant, kMeadow, kAroundPlant, kAroundMeadow, kCard, kFigure, kGameFigure, kWindow, kTallWindow, kSoot, kWay, kLava, kFall, kDrain, kRill, kFlame, kTorch, kEmber};
+    constexpr Kind kSolid[] = {kRelief, kBody, kStorey, kPlant, kMeadow, kAroundPlant, kAroundMeadow, kCard, kFigure, kGameFigure, kPaintedThing, kWindow, kTallWindow, kSoot, kWay, kLava, kFall, kDrain, kRill, kFlame, kTorch, kEmber};
     return std::find(std::begin(kSolid), std::end(kSolid), kind) != std::end(kSolid);
 }
 
@@ -289,6 +300,7 @@ void ShaderSet::add_all(Quality quality, bool around) {
     add(kFigure, "figure", {kFigureVertex, kFigureVertexMain}, {kFigureFragment, kShoulder, kGate, kBrighter, kFigurePlain, kFigureMain});
     numbers[kGameFigure] = add_game_figure(kGameFigure, "game figure", quality, around, kFigureVertexMain, {kOwnColours, kShoulder, kGate, kBrighter, kFigurePlain, kGameFigureMain});
     if (!around) numbers[kPagedFigure] = add_game_figure(kPagedFigure, "figure on its page", quality, false, "void main() { drawn_by_the_game(); }\n", {kOwnColours, kPagedFigureMain});
+    add(kPaintedThing, "painted things", {kLight, kGameLight, kNight, kLeastLight, "uniform vec3 FromGround;\n", kPaintedVertex}, {kShoulder, kPaintedFragment});
     if (const int original = graphics_.find_shader("shd_PixelRender"); original >= 0 && !has_all && !around) {
         numbers[kTiles] = add_shader(kTiles, original, "tiles", join({kPrecision, kGameLamps, kTileCorner}), join({kPrecision, kGameLamps, kTileFragment}));
     }

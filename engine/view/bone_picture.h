@@ -1,5 +1,5 @@
-// The four colours that the pieces of the golden skull show (skull_shards.h), side by side in the graphics chip. As the pictures of clay pots (pot_pictures.h) they are
-// painted here, and have a skin that says how much they shine.
+// The colours that the pieces of the golden skull show (skull_shards.h), side by side in the graphics chip. They are painted here, and have a skin that says how much they
+// shine.
 #pragma once
 
 #include "draw/graphics.h"
@@ -12,7 +12,7 @@ public:
     explicit BonePicture(Graphics& graphics) : graphics_(graphics) {}
     void close();
 
-    // Tells the present shader where it lies, as PotPictures::put does. Gives its texture, which is there from the first time on.
+    // Tells the present shader where it lies, and gives its texture, which is there from the first time on.
     int put(bool full, const Density& density);
 
     enum Shows { kGolden, kHollow, kRaw, kBroken, kFields };  // what is left of its outside, its eyes and the hole of its nose, its inner side, and where it is broken

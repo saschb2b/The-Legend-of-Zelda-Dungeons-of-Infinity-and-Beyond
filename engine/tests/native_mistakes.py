@@ -122,7 +122,7 @@ def main():
         found = []
         report = lambda place, why: found.append(f'{place}: {why}')
         words = {'texts': {'shop.price': ['count'], 'arcade.won': [], 'arcade.lost': [], 'village.gambler.1': [], 'village.gambler.2': []}, 'values': ['count']}
-        program = compiler.analyse(folder, Names(known, None, compiler.LIBRARIES), report, Words(words))
+        program = compiler.analyse(folder, Names(known, None), report, Words(words))
         output.write_all(program, folder / 'out', report)
     wanted = set(expected())
     for message in sorted(wanted - set(found)):

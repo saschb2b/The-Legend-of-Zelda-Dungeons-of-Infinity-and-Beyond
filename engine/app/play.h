@@ -89,6 +89,7 @@ public:
     // One step of the game: its events and scripts in GameMaker's order, but not the drawing. `number` counts from 0. The input
     // and the game's time were taken right before. Options::changes and the voices' time come at the end of it.
     bool meeting() const;  // already while the code is open
+    bool catching_up() const;
     bool online() const { return online_; }
     bool tells_silence() const { return tell_silence_; }
     void tell_silence(uint32_t canvas);
@@ -164,7 +165,7 @@ private:
     void after_input();
     bool invited_ = false, online_ = false, silent_ = false, stands_ = false, tell_silence_ = false;
     double shared_at_ = 0;  // when the last step with a friend began
-    int floor_ = -1, rooms_[2] = {-1, -1};
+    int floor_ = -1, rooms_[4] = {-1, -1, -1, -1};
     std::string last_sum_;
     std::vector<uint8_t> own_game_;  // where the guest was before joining
     void note_works(TimeSpent::Part part);

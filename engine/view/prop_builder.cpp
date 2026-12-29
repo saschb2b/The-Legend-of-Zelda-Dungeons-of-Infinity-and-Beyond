@@ -14,6 +14,7 @@
 #include "view/chance.h"
 #include "view/coal_pits.h"
 #include "view/counters.h"
+#include "view/fallen_bough.h"
 #include "view/forest_trees.h"
 #include "view/furniture.h"
 #include "view/hen.h"
@@ -104,7 +105,12 @@ void PropBuilder::add_season() {
     hang_lanterns(*this, props_, fine_);
 }
 
-void PropBuilder::add_young_wood() { build_young_wood(*this, props_, fine_); }
+void PropBuilder::add_young_wood() {
+    for (const Props::Trunk& trunk : props_.trunks) {
+        if (trunk.of_forest && forest_kind_at(trunk.x, trunk.y) == ForestKind::kAncient) add_fallen_bough(*this, trunk, leaves_);
+    }
+    build_young_wood(*this, props_, fine_);
+}
 
 void PropBuilder::add_rampart() {
     if (Rampart::is_there(props_)) Rampart(*this, props_, fine_).build();
@@ -299,9 +305,10 @@ void PropBuilder::place_model(Model model, const Vector& at, double u, double v,
     }
 }
 
-void PropBuilder::add_faces(const SolidFaces& faces, const Order& order) {
+void PropBuilder::add_faces(const SolidFaces& faces, const Order& order, bool is_clean) {
     for (const SolidFaces::Foot& foot : faces.feet) add_foot(order.row, foot.x, foot.y, foot.z, foot.wide, foot.deep, 200, foot.round);
-    add_body(order, faces.corners);
+    if (is_clean) keep(order, faces.corners.data(), faces.corners.size());
+    else add_body(order, faces.corners);
 }
 
 bool PropBuilder::add_pieces(int part) {
@@ -483,6 +490,7 @@ void PropBuilder::add_piece(int plane, int column, int row, int number) {
         add_solids(piece.parts, piece.count_parts(), place, faces);
     } else {
         ShapeFaces shape;
+        place.walls = walls_;
         add_shape(piece.shape, place, fine_ ? kFineShapes : kCoarseShapes, shape);
         faces = {std::move(shape.seen), std::move(shape.feet)};
     }
@@ -491,11 +499,12 @@ void PropBuilder::add_piece(int plane, int column, int row, int number) {
         turn(aside, faces.corners);
         for (SolidFaces::Foot& there : faces.feet) there.x = 2 * aside - there.x;
     }
-    add_faces(faces, order);
+    const bool is_clean = piece.shape == ThingShape::kPlate;  // Somebody comes for the pots, so no snow stays there. One has to see where it is.
+    add_faces(faces, order, is_clean);
     note_neighbour(x, x + piece.width * kTile, props_.y + row * kTile, y);
     if (!at_edge) return;
     copies_ = true;
-    add_faces(faces, order);
+    add_faces(faces, order, is_clean);
     copies_ = false;
 }
 

@@ -1,0 +1,51 @@
+{
+  "id": 29992,
+  "type": "House",
+  "x": 768,
+  "y": 1536,
+  "width": 256,
+  "height": 256,
+  "properties": {
+    "ForceWallTheme": 14,
+    "House_MapGridX": 3,
+    "House_MapGridY": 6
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "FloorObjs": [
+    {"id":31822, "gid":187, "type":"1", "x":192, "y":184, "width":16, "height":16},
+    {"id":31823, "gid":187, "type":"1", "x":168, "y":160, "width":16, "height":16},
+    {"id":31824, "gid":190, "x":88, "y":48, "width":80, "height":48}
+  ],
+  "Objs": [
+    {"id":31802, "gid":159, "type":"1", "x":184, "y":152, "width":24, "height":32},
+    {"id":31804, "gid":226, "x":48, "y":16, "width":32, "height":24},
+    {"id":31805, "gid":189, "type":"1", "x":176, "y":16, "width":32, "height":16},
+    {"id":31808, "gid":162, "x":176, "y":48, "width":32, "height":48},
+    {"id":31809, "gid":169, "type":"1", "x":144, "y":24, "width":16, "height":24},
+    {"id":31810, "gid":169, "type":"1", "x":96, "y":24, "width":16, "height":24},
+    {"id":31811, "gid":168, "type":"0", "x":112, "y":24, "width":32, "height":24},
+    {"id":31812, "gid":160, "type":"1", "x":96, "y":136, "width":32, "height":32},
+    {"id":31820, "gid":165, "type":"1", "x":128, "y":128, "width":32, "height":40},
+    {"id":31825, "gid":223, "x":48, "y":216, "width":32, "height":24},
+    {"id":31829, "gid":34, "x":72, "y":40, "width":16, "height":16},
+    {"id":31831, "gid":34, "x":40, "y":40, "width":16, "height":16},
+    {"id":39944, "gid":35, "x":56, "y":40, "width":16, "height":16}
+  ],
+  "WallsUpper": [
+    {"id":29997, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":29998, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":29999, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":30000, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":30001, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":30002, "gid":31, "x":216, "y":40, "width":24, "height":64},
+    {"id":30003, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":30004, "gid":29, "x":40, "y":216, "width":176, "height":24},
+    {"id":31813, "gid":31, "x":216, "y":152, "width":24, "height":64},
+    {"id":31814, "gid":12, "x":216, "y":128, "width":24, "height":24},
+    {"id":31815, "gid":10, "x":216, "y":104, "width":24, "height":24},
+    {"id":31816, "gid":32, "x":96, "y":128, "width":120, "height":24},
+    {"id":31817, "gid":29, "x":96, "y":104, "width":120, "height":24},
+    {"id":31818, "gid":16, "x":72, "y":128, "width":24, "height":24},
+    {"id":31819, "gid":14, "x":72, "y":104, "width":24, "height":24}
+  ]
+}

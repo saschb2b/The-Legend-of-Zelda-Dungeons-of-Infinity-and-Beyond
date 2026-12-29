@@ -1,0 +1,51 @@
+{
+  "id": 39525,
+  "type": "Unique",
+  "x": 1176,
+  "y": 80,
+  "width": 256,
+  "height": 256,
+  "name": "TMNT",
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Objs": [
+    {"id":39367, "gid":182, "x":64, "y":40, "width":22, "height":40},
+    {"id":39368, "gid":256, "x":88, "y":16, "width":48, "height":48},
+    {"id":39369, "gid":255, "x":136, "y":40, "width":32, "height":32},
+    {"id":39370, "gid":253, "x":152, "y":120, "width":32, "height":40},
+    {"id":39371, "gid":257, "x":136, "y":24, "width":32, "height":8},
+    {"id":39372, "gid":250, "x":64, "y":136, "width":24, "height":40},
+    {"id":39373, "gid":252, "x":168, "y":32, "width":16, "height":32},
+    {"id":39374, "gid":191, "x":88, "y":160, "width":16, "height":16},
+    {"id":39375, "gid":260, "x":88, "y":64, "width":16, "height":16},
+    {"id":39376, "gid":209, "type":"Sitting", "x":72, "y":136, "width":16, "height":24, "name":"TMNT_Mic", "properties":{"Dialogue":"Cowabunga dude! Where did you come from?\nWere you expecting maybe the Addams Family?\nMy favourite pizza flavors are marshmallow anchovy, or chocolate fudge garlic!"}},
+    {"id":39377, "gid":209, "type":"Sitting", "x":152, "y":56, "width":16, "height":24, "name":"TMNT_Don", "properties":{"Dialogue":"This is my new mutagen phase-disruptor. It aligns our cells to fix any cross-over phase issues when travelling to Dimension-X. It still has a few kinks, but it's looking promising."}},
+    {"id":39378, "gid":182, "type":"ShredderTV", "x":88, "y":104, "width":22, "height":40},
+    {"id":39887, "gid":216, "x":68, "y":64, "width":16, "height":16, "properties":{"Hidden":"", "Text":"Damn! I can't get passed this level in Double Dragon!"}}
+  ],
+  "WallsUpper": [
+    {"id":39349, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":39350, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":39351, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":39352, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":39353, "gid":29, "x":40, "y":216, "width":176, "height":24},
+    {"id":39354, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":39355, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":39356, "gid":32, "x":40, "y":16, "width":176, "height":24}
+  ],
+  "Doors": [
+    {"id":39366, "gid":1, "x":112, "y":192, "width":32, "height":24}
+  ],
+  "WallsLower": [
+    {"id":39358, "gid":17, "x":40, "y":192, "width":24, "height":24},
+    {"id":39359, "gid":18, "x":192, "y":192, "width":24, "height":24},
+    {"id":39360, "gid":19, "x":40, "y":40, "width":24, "height":24},
+    {"id":39361, "gid":20, "x":192, "y":40, "width":24, "height":24},
+    {"id":39362, "gid":25, "x":64, "y":192, "width":128, "height":24},
+    {"id":39363, "gid":26, "x":40, "y":64, "width":24, "height":128},
+    {"id":39364, "gid":27, "x":192, "y":64, "width":24, "height":128},
+    {"id":39365, "gid":28, "x":64, "y":40, "width":128, "height":24}
+  ],
+  "LowerFloor": [
+    {"id":39357, "x":40, "y":40, "width":176, "height":176}
+  ]
+}

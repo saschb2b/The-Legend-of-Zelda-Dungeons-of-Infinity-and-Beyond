@@ -990,6 +990,8 @@ function UpdateSprites(){
 
 function Facing_Check(){
 
+	if(NovaParty_IsOn() && NovaRaises == 1) exit;
+
 	if(MoveAssistDir != NONE || BounceBack || Action[ActionKey.Strafe] || NovaThird_Faces()) exit;
 
 	//As on the SNES: Link keeps facing a direction that is part of the diagonal, otherwise the vertical one wins
@@ -1337,7 +1339,7 @@ function CheckDoors(){
 	//Check for Castle Wall doors
 	if(!Castle_Entering){
 
-		var Before = NovaPartyDoors_BeforeWall(); //two friends wait before the hole. In it nobody can be seen
+		var Before = NovaPartyDoors_BeforeWall(); //friends wait before the hole. In it nobody can be seen
 		var CastleWallDoorInst = instance_place(x, y + 6 - Before, oCastleWallDoor);
 		if(CastleWallDoorInst != noone){
 
@@ -1346,7 +1348,7 @@ function CheckDoors(){
 
 			if(y - Before <= CastleWallDoorInst.y + 4){
 
-				if(NovaPartyDoors_Waits(CastleWallDoorInst)) exit; //whoever comes last opens it, and takes the other one along
+				if(NovaPartyDoors_Waits(CastleWallDoorInst)) exit; //whoever comes last opens it, and takes the others along
 
 				Castle_Entering = true;
 
@@ -1698,10 +1700,13 @@ function Interact(_Look = false){
 
 
 	//A friend who has fallen needs him more than what lies there
-	if(NovaParty_IsOn() && NovaPartyLight_CanRaise()){
-		if(_Look) return NovaThing_Found(NovaParty_Other(), "RAISE");
-		NovaRaises = 1;
-		exit;
+	if(NovaParty_IsOn()){
+		var _Friend = NovaPartyLight_Near();
+		if(_Friend != noone){
+			if(_Look) return NovaThing_Found(_Friend, "RAISE");
+			NovaPartyLight_BeginHelp(_Friend);
+			exit;
+		}
 	}
 
 
@@ -2274,6 +2279,8 @@ function CheckItems(){
 
 		StandingOnMap = (ItemInst.Class == ItemClass.Map);
 		StandingOnCompass = (ItemInst.Class == ItemClass.Compass);
+
+		if(ItemInst.Class == ItemClass.Star && State == LinkState.AutoMove) continue; //it would end his walk in through a door, and then the room would wait for him for good
 
 		if((!ItemInst.Spawning || ItemInst.Get_Allowed) && !ItemInst.ShopItem && ItemInst.Get_WhenLinkCollides && !(NovaPartyBags_KeepsAll() && NovaPartyBags_LetsLie(ItemInst))){
 

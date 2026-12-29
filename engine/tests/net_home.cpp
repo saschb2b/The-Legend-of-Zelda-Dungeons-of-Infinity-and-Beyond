@@ -3,11 +3,75 @@
 
 using namespace beyond;
 
+namespace {
+
+using State = Meeting::State;
+
+void several(bool loop) {
+    auto meeting = [loop] { return loop ? loop_meeting() : home_meeting(43879); };
+    auto host = meeting();
+    host->invite("Host", 4);
+    const auto code = host->code();
+    std::unique_ptr<Meeting> guests[5];
+    std::unique_ptr<Wire> here[4], there[4];
+    const char* names[] = {"", "Robin", "Iris", "Finn", "Iris"};
+    for (int i = 1; i <= 4; i++) {
+        guests[i] = meeting();
+        guests[i]->join(code, names[i]);
+        guests[i]->step(0);
+        host->step(0);
+        guests[i]->step(0);
+        if (i <= 3) check(host->state(i) == State::kKnocking && host->friend_name(i) == names[i], "each knocks once");
+    }
+    check(guests[4]->why() == Meeting::Why::kFull, "no fifth place");
+    for (int i : {3, 1, 2}) {
+        host->answer(i, true);
+        guests[i]->step(0.1);
+        here[i] = host->take_wire(i);
+        there[i] = guests[i]->take_wire();
+        check(here[i] && there[i] && !host->take_wire(i), "one wire for this guest");
+        if (!here[i] || !there[i]) return;
+        check(host->state() == State::kTogether && host->state(i) == State::kTogether, "others may still knock");
+    }
+
+    std::vector<uint8_t> got;
+    for (uint8_t i = 1; i <= 3; i++) {
+        there[i]->send(&i, 1);
+        here[i]->send(&i, 1);
+    }
+    for (int i = 3; i >= 1; i--) {
+        check(here[i]->take(got) && got.size() == 1 && got[0] == i && !here[i]->take(got), "only this guest's packet");
+        check(there[i]->take(got) && got.size() == 1 && got[0] == i && !there[i]->take(got), "only the answer for this guest");
+    }
+
+    const auto visit = host->visit(2);
+    host->part(2);
+    check(host->state(2) == State::kOff && host->code().things == code.things, "the middle place is free again");
+    check(here[2]->state() == Wire::State::kClosed && !there[2]->take(got) && there[2]->state() == Wire::State::kClosed, "both ends close");
+    guests[4]->join(code, names[4]);
+    guests[4]->step(1);
+    host->step(1);
+    check(host->state(2) == State::kKnocking && host->visit(2) != visit, "another visitor with the same name");
+    host->answer(2, true);
+    guests[4]->step(1);
+    auto replacement = host->take_wire(2);
+    check(replacement && guests[4]->take_wire() && here[2]->state() == Wire::State::kClosed, "the old wire stays closed");
+    check(here[1]->state() == Wire::State::kOpen && here[3]->state() == Wire::State::kOpen, "the others keep their wires");
+    guests[1]->leave();
+    host->step(2);
+    check(host->state(1) == State::kFailed && host->state(3) == State::kTogether, "only the first guest goes");
+    host->part(1);
+    check(host->state(1) == State::kOff, "free after part");
+    host->leave();
+    check(!there[3]->take(got) && there[3]->state() == Wire::State::kClosed, "the host goes");
+}
+
+}  // namespace
+
 int main() {
     auto host = loop_meeting(), guest = loop_meeting();
     if (!host || !guest) return 0;
-    using State = Meeting::State;
-    host->invite("A friend with a long name");
+    host->invite("A friend with a long name", 2);
     check(host->state() == State::kOpen, "invitation");
     auto code = host->code();
     code.things[0] = static_cast<uint8_t>((code.things[0] + 1) % 12);
@@ -32,6 +96,12 @@ int main() {
     auto one = host->take_wire(), two = guest->take_wire();
     check(one && two && !host->take_wire() && !guest->take_wire(), "a wire each, once");
     if (!one || !two) return result();
+    auto third = loop_meeting();
+    third->join(host->code(), "Iris");
+    third->step(11);
+    host->step(11);
+    third->step(11);
+    check(third->why() == Meeting::Why::kFull && host->state(2) == State::kOff, "no third place in a game for two");
     std::vector<uint8_t> sent(1101, 123), got;
     one->send(sent.data(), sent.size());
     check(!two->take(got), "too big");
@@ -42,5 +112,8 @@ int main() {
     check(one->take(got) && got == sent, "and back");
     guest->leave();
     check(!one->take(got) && one->state() == Wire::State::kClosed, "the guest goes");
+    host->leave();
+    several(true);
+    several(false);
     return result();
 }

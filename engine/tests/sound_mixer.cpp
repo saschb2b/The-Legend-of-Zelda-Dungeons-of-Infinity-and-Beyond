@@ -212,6 +212,28 @@ void try_gains() {
     check(mixer.gain(voice) == 0, "a gain below 0");
 }
 
+// A voice that sounds only where the friend is: a script is told the same, but nobody hears it.
+void try_far() {
+    Sounds sounds;
+    Mixer& mixer = sounds.mixer;
+    const int sound = sounds.add(wav_file(tone(441, 44100, 0.5)));
+    const int far = mixer.play(sound, 1, true, 0.5);
+    mixer.set_heard(far, false);
+    mixer.set_gain(far, 1, 100);
+    sounds.left(3000);
+    near(mixer.gain(far), 0.5 + 0.5 * 3000 / 4410, 1e-6, "gain of a voice that is far away, on its way");
+    sounds.left(3000);
+    check(mixer.gain(far) == 1 && mixer.is_playing(far), "a voice that is far away does not go on");
+    check(loudest(sounds.left(3000)) == 0, "a voice that is far away is heard");
+    mixer.set_heard(far, true, 100);
+    near(measure(sounds.left(2205), 2000, 441, kMixRate).loudness, 0.24, 0.02, "loudness half way");
+    sounds.left(3000);
+    near(measure(sounds.left(4410), 0, 441, kMixRate).loudness, 0.5, 0.003, "loudness of a voice that is near again");
+    mixer.set_heard(far, false), mixer.stop(far), sounds.left(3000);
+    mixer.play(sound, 1, true);
+    check(loudest(sounds.left(3000)) > 0.49, "a new voice in the place of one that was far away is not heard");
+}
+
 // What comes out is what went in, times the gains.
 void try_sums() {
     Sounds sounds;
@@ -278,6 +300,10 @@ void try_clicks(const std::vector<uint8_t>& file, const std::string& kind) {
     smooth("the end of silence");
     mixer.set_gain(sound, 0.6, 30);
     smooth("a slow change");
+    mixer.set_heard(voice, false);
+    smooth("the way to where only the friend is", true);
+    mixer.set_heard(voice, true);
+    smooth("the way back");
     mixer.set_pitch(voice, 1.0001);
     smooth("another pitch");
     mixer.set_pitch(voice, 1);
@@ -502,6 +528,7 @@ int main() {
     try_steps();
     try_room();
     try_gains();
+    try_far();
     try_sums();
     try_clicks(wav, "WAV");
     try_clicks(ogg, "Ogg");

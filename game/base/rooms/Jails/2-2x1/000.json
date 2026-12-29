@@ -1,0 +1,149 @@
+{
+  "id": 40612,
+  "x": 0,
+  "y": 768,
+  "width": 512,
+  "height": 256,
+  "properties": {
+    "Symetry": 1
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "WallsUpper": [
+    {"id":40613, "gid":11, "x":16, "y":72, "width":24, "height":24},
+    {"id":40614, "gid":12, "x":168, "y":16, "width":24, "height":24},
+    {"id":40615, "gid":30, "x":16, "y":96, "width":24, "height":120},
+    {"id":40616, "gid":32, "x":40, "y":72, "width":24, "height":24},
+    {"id":40617, "gid":31, "x":168, "y":40, "width":24, "height":32},
+    {"id":40618, "gid":16, "x":168, "y":72, "width":24, "height":24},
+    {"id":40620, "gid":12, "x":472, "y":72, "width":24, "height":24},
+    {"id":40621, "gid":31, "x":472, "y":96, "width":24, "height":120},
+    {"id":40622, "gid":15, "x":64, "y":72, "width":24, "height":24},
+    {"id":40623, "gid":11, "x":64, "y":16, "width":24, "height":24},
+    {"id":40624, "gid":32, "x":88, "y":16, "width":80, "height":24},
+    {"id":40625, "gid":30, "x":64, "y":40, "width":24, "height":32},
+    {"id":40626, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":40627, "gid":10, "x":472, "y":216, "width":24, "height":24},
+    {"id":40628, "gid":29, "x":40, "y":216, "width":432, "height":24},
+    {"id":40629, "gid":12, "x":296, "y":16, "width":24, "height":24},
+    {"id":40630, "gid":31, "x":296, "y":40, "width":24, "height":32},
+    {"id":40631, "gid":16, "x":296, "y":72, "width":24, "height":24},
+    {"id":40633, "gid":15, "x":192, "y":72, "width":24, "height":24},
+    {"id":40634, "gid":11, "x":192, "y":16, "width":24, "height":24},
+    {"id":40635, "gid":32, "x":216, "y":16, "width":80, "height":24},
+    {"id":40636, "gid":30, "x":192, "y":40, "width":24, "height":32},
+    {"id":40637, "gid":12, "x":424, "y":16, "width":24, "height":24},
+    {"id":40638, "gid":31, "x":424, "y":40, "width":24, "height":32},
+    {"id":40639, "gid":16, "x":424, "y":72, "width":24, "height":24},
+    {"id":40640, "gid":32, "x":448, "y":72, "width":24, "height":24},
+    {"id":40641, "gid":15, "x":320, "y":72, "width":24, "height":24},
+    {"id":40642, "gid":11, "x":320, "y":16, "width":24, "height":24},
+    {"id":40643, "gid":32, "x":344, "y":16, "width":80, "height":24},
+    {"id":40644, "gid":30, "x":320, "y":40, "width":24, "height":32}
+  ],
+  "OutOfBounds": [
+    {"id":40999, "x":16, "y":16, "width":48, "height":56},
+    {"id":41000, "x":448, "y":16, "width":48, "height":56}
+  ],
+  "Objs": [
+    {"id":40712, "gid":84, "x":64, "y":56, "width":128, "height":40},
+    {"id":40713, "gid":84, "x":192, "y":56, "width":128, "height":40},
+    {"id":40714, "gid":84, "x":320, "y":56, "width":128, "height":40}
+  ],
+  "Doors": [
+    {"id":40649, "gid":1, "x":112, "y":216, "width":32, "height":24, "Position":7, "Location":"Bottom"},
+    {"id":40650, "gid":1, "x":240, "y":216, "width":32, "height":24, "Position":6, "Location":"Bottom"},
+    {"id":40651, "gid":1, "x":368, "y":216, "width":32, "height":24, "Position":5, "Location":"Bottom"},
+    {"id":40652, "gid":2, "x":16, "y":112, "width":24, "height":32, "Position":9, "Location":"Left"},
+    {"id":40653, "gid":2, "x":16, "y":168, "width":24, "height":32, "Position":8, "Location":"Left"},
+    {"id":40654, "gid":3, "x":472, "y":168, "width":24, "height":32, "Position":4, "Location":"Right"},
+    {"id":40655, "gid":3, "x":472, "y":112, "width":24, "height":32, "Position":3, "Location":"Right"}
+  ],
+  "Sections": {
+    "0": {
+      "Zones": [
+        {"id":42188, "x":16, "y":72, "width":136, "height":168},
+        {"id":42189, "x":360, "y":72, "width":136, "height":168}
+      ],
+      "Kinstones": [
+        {"id":42537, "gid":83, "x":48, "y":144, "width":32, "height":32},
+        {"id":42538, "gid":83, "x":432, "y":144, "width":32, "height":32},
+        {"id":42539, "gid":83, "x":240, "y":136, "width":32, "height":32},
+        {"id":42540, "gid":83, "x":176, "y":136, "width":32, "height":32},
+        {"id":42541, "gid":83, "x":304, "y":136, "width":32, "height":32}
+      ],
+      "Monuments": [
+        {"id":40723, "gid":183, "x":176, "y":96, "width":32, "height":32},
+        {"id":40724, "gid":183, "x":304, "y":96, "width":32, "height":32},
+        {"id":40725, "gid":183, "x":48, "y":176, "width":32, "height":32},
+        {"id":40726, "gid":183, "x":432, "y":176, "width":32, "height":32},
+        {"id":40738, "gid":183, "x":176, "y":176, "width":32, "height":32},
+        {"id":40739, "gid":183, "x":304, "y":176, "width":32, "height":32},
+        {"id":42172, "gid":183, "x":48, "y":104, "width":32, "height":32},
+        {"id":42173, "gid":183, "x":432, "y":104, "width":32, "height":32}
+      ],
+      "Torches": [
+        {"id":41755, "gid":265, "x":456, "y":200, "width":16, "height":16},
+        {"id":41756, "gid":265, "x":456, "y":96, "width":16, "height":16},
+        {"id":41757, "gid":265, "x":40, "y":96, "width":16, "height":16},
+        {"id":41758, "gid":265, "x":40, "y":200, "width":16, "height":16}
+      ],
+      "PotTreasures": [
+        {"id":42321, "gid":37, "x":88, "y":40, "width":80, "height":16},
+        {"id":42322, "gid":37, "x":216, "y":40, "width":80, "height":16},
+        {"id":42323, "gid":37, "x":344, "y":40, "width":80, "height":16},
+        {"id":42363, "gid":37, "x":168, "y":96, "width":48, "height":16},
+        {"id":42364, "gid":37, "x":296, "y":96, "width":48, "height":16},
+        {"id":42465, "gid":37, "x":40, "y":96, "width":48, "height":16},
+        {"id":42466, "gid":37, "x":424, "y":96, "width":48, "height":16}
+      ],
+      "Treasures": [
+        {"id":42035, "gid":35, "x":184, "y":96, "width":16, "height":16},
+        {"id":42036, "gid":35, "x":312, "y":96, "width":16, "height":16},
+        {"id":42037, "gid":35, "x":248, "y":144, "width":16, "height":16},
+        {"id":42038, "gid":35, "x":184, "y":144, "width":16, "height":16},
+        {"id":42039, "gid":35, "x":312, "y":144, "width":16, "height":16},
+        {"id":42040, "gid":35, "x":448, "y":120, "width":16, "height":16},
+        {"id":42041, "gid":35, "x":376, "y":144, "width":16, "height":16},
+        {"id":42042, "gid":35, "x":120, "y":144, "width":16, "height":16},
+        {"id":42043, "gid":35, "x":48, "y":120, "width":16, "height":16},
+        {"id":42044, "gid":35, "x":48, "y":152, "width":16, "height":16},
+        {"id":42045, "gid":35, "x":448, "y":152, "width":16, "height":16},
+        {"id":42046, "gid":35, "x":184, "y":168, "width":16, "height":16},
+        {"id":42047, "gid":35, "x":312, "y":168, "width":16, "height":16},
+        {"id":42048, "gid":35, "x":88, "y":144, "width":16, "height":16},
+        {"id":42049, "gid":35, "x":408, "y":144, "width":16, "height":16},
+        {"id":42295, "gid":35, "x":376, "y":40, "width":16, "height":16},
+        {"id":42296, "gid":35, "x":248, "y":40, "width":16, "height":16},
+        {"id":42297, "gid":35, "x":120, "y":40, "width":16, "height":16},
+        {"id":42444, "gid":35, "x":400, "y":40, "width":16, "height":16},
+        {"id":42445, "gid":35, "x":352, "y":40, "width":16, "height":16},
+        {"id":42446, "gid":35, "x":272, "y":40, "width":16, "height":16},
+        {"id":42447, "gid":35, "x":224, "y":40, "width":16, "height":16},
+        {"id":42448, "gid":35, "x":144, "y":40, "width":16, "height":16},
+        {"id":42449, "gid":35, "x":96, "y":40, "width":16, "height":16}
+      ],
+      "Pots": [
+        {"id":41489, "gid":34, "x":40, "y":200, "width":48, "height":16, "properties":{"SpawnDir":"R"}},
+        {"id":41490, "gid":34, "x":40, "y":96, "width":48, "height":16, "properties":{"SpawnDir":"R"}},
+        {"id":41521, "gid":34, "x":424, "y":200, "width":48, "height":16, "properties":{"SpawnDir":"L"}},
+        {"id":41522, "gid":34, "x":424, "y":96, "width":48, "height":16, "properties":{"SpawnDir":"L"}},
+        {"id":41544, "gid":34, "x":40, "y":96, "width":16, "height":48, "properties":{"SpawnDir":"D"}},
+        {"id":41545, "gid":34, "x":456, "y":96, "width":16, "height":48, "properties":{"SpawnDir":"D"}},
+        {"id":41576, "gid":34, "x":40, "y":168, "width":16, "height":48, "properties":{"SpawnDir":"U"}},
+        {"id":41577, "gid":34, "x":456, "y":168, "width":16, "height":48, "properties":{"SpawnDir":"U"}},
+        {"id":41607, "gid":34, "x":168, "y":96, "width":48, "height":16, "properties":{"SpawnDir":"Full"}},
+        {"id":41608, "gid":34, "x":296, "y":96, "width":48, "height":16, "properties":{"SpawnDir":"Full"}},
+        {"id":41620, "gid":34, "x":232, "y":200, "width":48, "height":16, "properties":{"SpawnDir":"Full"}},
+        {"id":42248, "gid":34, "x":88, "y":40, "width":32, "height":16, "properties":{"SpawnDir":"R"}},
+        {"id":42249, "gid":34, "x":216, "y":40, "width":32, "height":16, "properties":{"SpawnDir":"R"}},
+        {"id":42250, "gid":34, "x":344, "y":40, "width":32, "height":16, "properties":{"SpawnDir":"R"}},
+        {"id":42259, "gid":34, "x":136, "y":40, "width":32, "height":16, "properties":{"SpawnDir":"L"}},
+        {"id":42260, "gid":34, "x":264, "y":40, "width":32, "height":16, "properties":{"SpawnDir":"L"}},
+        {"id":42261, "gid":34, "x":392, "y":40, "width":32, "height":16, "properties":{"SpawnDir":"L"}}
+      ],
+      "Enemies": [
+        {"id":41727, "x":64, "y":112, "width":384, "height":80}
+      ]
+    }
+  }
+}

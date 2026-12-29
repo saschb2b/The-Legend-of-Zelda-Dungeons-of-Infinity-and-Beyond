@@ -1,8 +1,8 @@
-// Two programs that play one adventure over a line (engine/tests/friends.py). Whoever comes in gets the host's game and with it this stage, so both of
+// Several programs that play one adventure over a line (engine/tests/friends.py). Whoever comes in gets the host's game and with it this stage, so both of
 // them carry out the same commands in the same steps, and each looks whether it is meant. What only one of them knows (beyond_net_state,
 // beyond_net_host) must never get into a variable, or the two games differ.
 //   net invite           the host invites, and whoever knocks may come in
-//   net leave WHO        that one goes: 0 the host, 1 the guest
+//   net leave WHO        that one goes: 0 the host, 1 to 3 a guest
 //   net direct           two who play by themselves press their buttons in both programs, and not over the line: that makes them late, and they miss doors.
 //                        The wire knows no button any more then, or it would let go of all of them before a hero looks
 //   net trace            from now on a line in every step: whoever has moved, come or gone. The first line that is not the same in both logs tells who differs
@@ -21,7 +21,7 @@ function NovaNet_Do(words) {
             beyond_net_invite("Host");
             return "invites";
         case "leave":
-            if ((beyond_net_host() == 1) == (real(words[3]) == 0)) beyond_net_leave();
+            if (beyond_net_place() == real(words[3])) beyond_net_leave();
             return "hero " + words[3] + " leaves";
         case "direct":
             global.NovaNetDirect = true;
@@ -40,8 +40,8 @@ function NovaNet_Do(words) {
     throw "net knows no " + words[2];
 }
 function NovaNet_Step(frame) {
-    if (global.NovaNetLets && beyond_net_state() == "knocking") {  // as whoever presses "Yes" on the page that asks him
-        beyond_net_answer(true);
+    if (global.NovaNetLets) for (var i = 1; i < 4; i++) if (beyond_net_state(i) == "knocking") {  // as whoever presses "Yes" on the page that asks him
+        beyond_net_answer(i, true);
         with (oMenu_Game) if (Together.page == "knock") NovaPause_Close();
     }
     if (frame >= global.NovaNetLikes[0] && frame <= global.NovaNetLikes[1]) NovaNet_Likes(frame);
@@ -50,7 +50,7 @@ function NovaNet_Step(frame) {
 
 function NovaNet_Trace(frame) {
     var trace = global.NovaNetTrace, places = {}, order = "", text = "", before = beyond_party_now();
-    for (var who = 0; who < beyond_party_size(); who++) {
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) {
         beyond_party_turn(who);
         with (all) {
             var name = string(real(id));
@@ -74,7 +74,7 @@ function NovaNet_Short(what) {
 }
 function NovaNet_Likes(frame) {
     var before = beyond_party_now();
-    for (var who = 0; who < beyond_party_size(); who++) {
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) {
         beyond_party_turn(who);
         with (all) {
             var text = string(x) + "," + string(y) + " depth " + string(depth) + " sprite " + string(sprite_index) + " " + string(image_index) + " speed " + string(speed), names = variable_instance_get_names(id);

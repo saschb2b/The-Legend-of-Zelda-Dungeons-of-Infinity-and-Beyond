@@ -1,0 +1,1 @@
+- **One press helps a fallen friend up.** Stay beside the crystal while the light grows. Even with your last quarter of a heart you can help, and you keep that quarter.

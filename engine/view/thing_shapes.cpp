@@ -145,28 +145,98 @@ void add_key_block(ShapeMaker& make, int frame) {
     make.add_foot(kX, kY, kWide + 2, kDeep + 2, false);
 }
 
-// A pale slab with a dark edge and a low dome, on which a pot stands. The lowest rows of its picture are its front.
+// The plate on which a pot stands. It lies between the room, which is real, and the pot, which is painted, and has something of both: it is stone in the light of its room, as a
+// mason has cut it, with edges that are a little round. But it is as plain and as clean as a drawing, the same one on every floor but for some of the hue of its walls, with a groove across each corner as the game
+// draws it. So one sees where it is and where the next one begins, and looks at the pot. Whoever lifts that finds the round place where it stood.
 void add_plate(ShapeMaker& make) {
-    // Where a pot stands on it no dust has come. Whoever lifts that finds the place.
-    constexpr double kX = 8, kY = -7.5, kWide = 7.4, kDeep = 7, kHigh = kSolidRise, kBeside = 0.6, kDark = 1.5, kClean = 3.45, kDust = 0.88;
-    constexpr Matter::Kind kStone = Matter::kStone;
-    constexpr ShapeMaker::Ring kRings[] = {
-        {kWide, kDeep, 1.2, 0, 0.20, kStone, kSoft, {1.05, 1.05, 14.95, 14.95}},
-        {kWide, kDeep, 1.2, kHigh - 0.6, 0.30, kStone, kSharp, {1.05, 1.05, 14.95, 14.2}},
-        {kWide - 0.8, kDeep - 0.8, 1.0, kHigh, kDust, kStone, kSoft, {1.3, 1.3, 14.7, 13.7}},
-        {4.7, 4.7, kAll, kHigh, kDust - 0.05, kStone, kSharp, {3.3, 2.8, 12.7, 12.2}},
-        {4.3, 4.3, kAll, kHigh + 0.5, kDust, kStone, kSoft, {3.7, 3.2, 12.3, 11.8}},
-        {kClean + 0.15, kClean + 0.15, kAll, kHigh + 0.72, kDust, kStone, kSoft, {4.4, 3.9, 11.6, 11.1}},
-        {kClean, kClean, kAll, kHigh + 0.74, 1, kStone, kSoft, {4.5, 4.0, 11.5, 11.0}},
-        {0, 0, kAll, kHigh + 0.9, 1, kStone, kSoft, {8, 7.5, 8, 7.5}},
+    using Vector = ShapeMaker::Vector;
+    constexpr double kX = 8, kY = -8, kWide = 7.7, kDeep = 7.7, kHigh = kPlateHigh, kRound = 0.65, kCut = 0.95, kBeside = 0.6, kDark = 1.5;
+    constexpr double kGroove = 2.75, kHalf = 0.44, kDim = 0.34;                // how far from the corner it begins, half its width, and the light in its middle
+    constexpr double kStood = 4.15, kInside = 3.55, kLit = 0.96;
+    constexpr int kSides = 12;  // three for each quarter: so the round place and the eight corners of the field around it go together
+    constexpr double kSmooth = 0.25;                                           // It has less of a mason's marks than a wall (body_shaders.h).
+    const auto smooth = [&](PaintBox::Colour colour) {
+        const Spot spot = in_colour(make, colour);
+        return Spot{spot.column, spot.row - kSmooth};
     };
-    // From far away the edge of that place is soft: the narrow ring that makes it sharp would be thinner than a pixel there.
-    constexpr int kSharpEdge = 5;
-    std::vector<ShapeMaker::Ring> rings(std::begin(kRings), std::end(kRings));
-    if (make.detail() < kFineShapes) rings.erase(rings.begin() + kSharpEdge);
+    const Spot stone = smooth(PaintBox::of_plate(make.walls(), false)), worn = smooth(PaintBox::of_plate(make.walls(), true));
+    struct Point {
+        Vector at, faces;
+        double light;
+    };
+    const auto face = [&](const Point& a, const Point& b, const Point& c, const Point& d, const Spot& shows) {
+        make.panel({{a.at, shows, a.light}, {b.at, shows, b.light}, {c.at, shows, c.light}, {d.at, shows, d.light}}, {a.faces, b.faces, c.faces, d.faces}, Matter::kStone);
+    };
+    // The corners of its outline, so far inside of that, from the left end of its front on around it as a clock goes seen from below
+    struct Dot {
+        double x, y;
+    };
+    const auto corner = [&](int number, double inside) {
+        const double wide = kWide - inside, deep = kDeep - inside, cut = kCut - 0.586 * inside;
+        const Dot dots[] = {{-wide + cut, deep}, {wide - cut, deep}, {wide, deep - cut}, {wide, -deep + cut}, {wide - cut, -deep}, {-wide + cut, -deep}, {-wide, -deep + cut}, {-wide, deep - cut}};
+        return dots[number % 8];
+    };
     make.lie();
-    make.turn(rings.data(), static_cast<int>(rings.size()), kX, kY);
-    // Around it, for it would lie in the shade of its own foot.
+    for (int i = 0; i < 8; i++) {
+        const Dot from = corner(i, 0), to = corner(i + 1, 0), in_from = corner(i, kRound), in_to = corner(i + 1, kRound);
+        const double x = to.y - from.y, y = from.x - to.x, long_as = -std::hypot(x, y);
+        const Vector out{x / long_as, y / long_as, 0}, bent{out.x * 0.80, out.y * 0.80, 0.60}, level{out.x * 0.30, out.y * 0.30, 0.95};
+        const auto at = [&](const Dot& dot, double z, const Vector& faces, double light) { return Point{{kX + dot.x, kY + dot.y, z}, faces, light}; };
+        face(at(from, kHigh - kRound, out, 0.62), at(to, kHigh - kRound, out, 0.62), at(to, 0, out, 0.30), at(from, 0, out, 0.30), stone);
+        face(at(in_from, kHigh, level, 1), at(in_to, kHigh, level, 1), at(to, kHigh - kRound, bent, 0.95), at(from, kHigh - kRound, bent, 0.95), worn);
+    }
+    const auto level = [&](const Dot& a, const Dot& b, const Dot& c, const Dot& d) {
+        const auto at = [&](const Dot& dot) { return Point{{kX + dot.x, kY + dot.y, kHigh}, {0, 0, 1}, kLit}; };
+        face(at(a), at(b), at(c), at(d), stone);
+    };
+    constexpr double kIn = kWide - kRound, kInDeep = kDeep - kRound, kFrom = kGroove + kHalf, kTo = kGroove - kHalf;
+    // Where it stood the stone is worn: a round place whose edge goes down. Its points go around it from the front on, to the right first.
+    const auto way = [](int number) { return Dot{std::sin(2 * kPi * number / kSides), std::cos(2 * kPi * number / kSides)}; };
+    const auto seat = [&](double wide, int number) { return Dot{wide * way(number).x, kPlateY - kY + wide * way(number).y}; };
+    const auto rim = [&](double wide, int number, double light) {
+        const Dot dot = seat(wide, number), out = way(number);
+        return Point{{kX + dot.x, kY + dot.y, kHigh}, {-0.45 * out.x, -0.45 * out.y, 0.89}, light};
+    };
+    for (int i = 0; i < kSides; i++) face(rim(kInside, i, kLit), rim(kInside, i + 1, kLit), rim(kStood, i + 1, 0.62), rim(kStood, i, 0.62), stone);
+    for (int i = 0; i < kSides / 2 - 1; i++) level(seat(kInside, kSides - 2 - i), seat(kInside, i + 1), seat(kInside, i), seat(kInside, kSides - 1 - i));
+    // And the field around that, as far as the grooves and the edge. Everything of the top lies in one plane and nothing of it on anything else.
+    const Dot field[] = {{kIn - kFrom, kInDeep}, {kIn, kInDeep - kFrom}, {kIn, -kInDeep + kFrom}, {kIn - kFrom, -kInDeep},
+                         {-kIn + kFrom, -kInDeep}, {-kIn, -kInDeep + kFrom}, {-kIn, kInDeep - kFrom}, {-kIn + kFrom, kInDeep}};
+    for (int quarter = 0; quarter < 4; quarter++) {
+        const int first = 3 * quarter;
+        const Dot &from = field[2 * quarter], &to = field[2 * quarter + 1], &next = field[(2 * quarter + 2) % 8];
+        level(seat(kStood, first + 1), seat(kStood, first + 2), to, from);
+        level(seat(kStood, first + 2), seat(kStood, first + 3), next, to);
+        level(seat(kStood, first + 3), seat(kStood, first + 4), next, next);
+    }
+    for (const int to_front : {-1, 1}) {
+        for (const int to_right : {-1, 1}) {
+            // In a mirror they go around the other way.
+            const bool turns = to_front * to_right < 0;
+            const auto on = [&](double far, bool on_front) {
+                const Dot dot = on_front ? Dot{to_right * (kIn - far), to_front * kInDeep} : Dot{to_right * kIn, to_front * (kInDeep - far)};
+                return dot;
+            };
+            // Both sides of the groove look into it.
+            const auto side = [&](double outer, double outer_light, double inner, double inner_light, double looks) {
+                const Vector faces = {looks * to_right * 0.36, looks * to_front * 0.36, 0.86};
+                const auto at = [&](double far, bool on_front, double light) {
+                    const Dot dot = on(far, on_front);
+                    return Point{{kX + dot.x, kY + dot.y, kHigh}, faces, light};
+                };
+                const Point a = at(inner, true, inner_light), b = at(inner, false, inner_light), c = at(outer, false, outer_light), d = at(outer, true, outer_light);
+                if (turns) face(a, d, c, b, stone);
+                else face(a, b, c, d, stone);
+            };
+            side(kGroove, kDim, kFrom, kLit, 1);
+            side(kTo, kLit, kGroove, kDim, -1);
+            constexpr double kTip = kCut - 0.586 * kRound;
+            const Dot a = on(kTo, true), b = on(kTo, false), c = on(kTip, false), d = on(kTip, true);
+            if (turns) level(a, d, c, b);
+            else level(a, b, c, d);
+        }
+    }
+    // Around it, for it would lie in the shade of its own foot
     for (const int side : {-1, 1}) {
         make.add_foot(kX + side * (kWide + kBeside), kY, kDark, kDeep + kDark, false);
         make.add_foot(kX, kY + side * (kDeep + kBeside), kWide + kDark, kDark, false);

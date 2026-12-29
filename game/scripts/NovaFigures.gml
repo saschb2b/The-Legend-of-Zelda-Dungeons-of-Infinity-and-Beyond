@@ -1,12 +1,13 @@
-// The nine heroes as small bodies for the menus: standing, walking on the spot and turned to each side, put together from their sheets
+// The game's nine heroes as small bodies for the menus: standing, walking on the spot and turned to each side, put together from their sheets
 // once and drawn in clean steps at any size.
 
 // The characters in the order of LinkCharacter
-global.NovaCharacterNames = ["Link", "Girl", "Monkey", "Frog", "Fox", "Penguin", "Rabbit", "Wolf", "Mouse"];
-function NovaCharacter_Name(character) { return Say(["menus.setup.heroes.1", "menus.setup.heroes.2", "menus.setup.heroes.3", "menus.setup.heroes.4", "menus.setup.heroes.5", "menus.setup.heroes.6", "menus.setup.heroes.7", "menus.setup.heroes.8", "menus.setup.heroes.9"][character]); }
+global.NovaCharacterNames = ["Link", "Girl", "Monkey", "Frog", "Fox", "Penguin", "Rabbit", "Wolf", "Mouse", "Taper"];
+function NovaCharacter_Name(character) { return Say(["menus.setup.heroes.1", "menus.setup.heroes.2", "menus.setup.heroes.3", "menus.setup.heroes.4", "menus.setup.heroes.5", "menus.setup.heroes.6", "menus.setup.heroes.7", "menus.setup.heroes.8", "menus.setup.heroes.9", "menus.setup.heroes.10"][character]); }
 
 #macro NovaFigureW 24
 #macro NovaFigureH 30
+#macro NovaFigureRows LinkCharacter.Taper
 
 enum NovaPose {
     Down,
@@ -18,11 +19,11 @@ enum NovaPose {
 }
 
 global.NovaFigures = -1;
-// Which of them wears another tunic than the green one, and which, and whether it is the second one's (NovaPartyLook.gml)
+// Which of them wears another tunic than the green one, and which, and the place of whoever has clothes of his own (NovaPartyLook.gml)
 global.NovaFiguresDress = [-1, 0, 0];
 
 function NovaFigures_Dress(character, tunic) {
-    var friend = character >= 0 && beyond_party_now() > 0 && NovaPartyLook_HasDress() ? 1 : 0;
+    var friend = character >= 0 && NovaPartyLook_HasDress() ? beyond_party_now() : 0;
     var dress = tunic + friend > 0 ? [character, tunic, friend] : [-1, 0, 0];
     if (array_equals(dress, global.NovaFiguresDress)) return;
     global.NovaFiguresDress = dress;
@@ -49,7 +50,7 @@ global.NovaFigureParts = [
 function NovaFigures_Make() {
     if (surface_exists(global.NovaFigures)) return;
     var width = NovaFigureW * NovaPose.Count;
-    var height = NovaFigureH * LinkCharacters;
+    var height = NovaFigureH * NovaFigureRows;
     var flat = surface_create(width, height);
     var world = matrix_get(matrix_world);
     var filter = gpu_get_texfilter();
@@ -57,9 +58,9 @@ function NovaFigures_Make() {
     matrix_set(matrix_world, matrix_build_identity());
     gpu_set_texfilter(false);
     draw_clear_alpha(c_black, 0);
-    for (var character = 0; character < LinkCharacters; character++) {
+    for (var character = 0; character < NovaFigureRows; character++) {
         var dressed = character == global.NovaFiguresDress[0];
-        if (dressed) PixelRender(false, false, true, global.LinkCharacterPal[character], global.NovaFiguresDress[1] + global.NovaFiguresDress[2], false, []);
+        if (dressed) PixelRender(false, false, true, global.LinkCharacterPal[character], global.NovaFiguresDress[1] + min(global.NovaFiguresDress[2], 1), false, []);
         for (var pose = 0; pose < NovaPose.Count; pose++) {
             var sheet = global.LinkCharacterSpr[character];
             var parts = global.NovaFigureParts[pose];
@@ -95,7 +96,7 @@ function NovaFigures_Make() {
 function NovaFigure_Shader(scale) {
     var u = global.NovaUI.sprite_u;
     var width = NovaFigureW * NovaPose.Count;
-    var height = NovaFigureH * LinkCharacters;
+    var height = NovaFigureH * NovaFigureRows;
     shader_set(shd_NovaSprite);
     shader_set_uniform_f(u.size, width, height);
     shader_set_uniform_f(u.pixel, global.NovaUI.pixels * scale, 1 / width, 1 / height);
@@ -104,6 +105,7 @@ function NovaFigure_Shader(scale) {
 
 // (px, py) is the ground between the feet. `scale` is units for a pixel of the figure
 function NovaFigure_Draw(character, pose, px, py, scale, alpha = 1, colour = c_white, shade = 0.5) {
+    if (NovaOwn_Is(character)) return NovaOwn_Draw(character, pose, px, py, scale, alpha, colour, shade);
     NovaFigures_Make();
     px = NovaUI_SnapX(px - NovaFigureW / 2 * scale);
     py = NovaUI_SnapY(py - (NovaFigureH - 2) * scale);
@@ -121,6 +123,7 @@ function NovaFigure_Draw(character, pose, px, py, scale, alpha = 1, colour = c_w
 
 // The same hero upside down in a polished ground, that ends `depth` units further down
 function NovaFigure_Mirror(character, pose, px, py, scale, depth, alpha = 0.3, colour = c_white) {
+    if (NovaOwn_Is(character)) return NovaOwn_Mirror(character, pose, px, py, scale, depth, alpha, colour);
     NovaFigures_Make();
     px = NovaUI_SnapX(px - NovaFigureW / 2 * scale);
     NovaFigure_Shader(scale);
