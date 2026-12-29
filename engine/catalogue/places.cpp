@@ -4,6 +4,7 @@
 
 #include "catalogue/gather.h"
 #include "view/all_around.h"
+#include "view/fallen_bough.h"
 
 namespace beyond {
 
@@ -40,6 +41,31 @@ Props rampart(bool fine) {
     for (int row = 2; row < 6; row++) put(kCorner - 1, row, Prop::kTop, 3);
     for (int row = 6; row < kSouth; row++) put(kCorner - 1, row, Prop::kSlope, 3);
     return with(std::move(cells), kWide, kHigh, false, false, false, fine);
+}
+
+void add_old_wood(Bodies& to) {
+    Body body;
+    body.key = "fallen bough";
+    body.build = [](bool fine, Built& built) {
+        Props props;
+        props.width = 3;
+        props.height = 4;
+        props.cells.resize(static_cast<size_t>(props.width * props.height * Props::kPlanes));
+        const bool leaves = fine || AllAround::is_on();
+        PropBuilder builder(props, {leaves, fine});
+        Props::Trunk tree;
+        tree.x = 24;
+        tree.y = 55;
+        add_fallen_bough(builder, tree, leaves);
+        builder.finish();
+        take_faces(props, built, [](int, const Corner*) { return true; });
+        if (leaves) {
+            const Props::Range wood = props.between(Props::kOnUpper, -1e6, 1e6, Props::kWood);
+            const auto first = props.corners.begin() + 4 * wood.first;
+            built.plants.insert(built.plants.end(), first, first + 4 * wood.count);
+        }
+    };
+    to.push_back(std::move(body));
 }
 
 void add_rampart(Bodies& to) {
@@ -96,6 +122,7 @@ void add_autumn(Bodies& to) {
 }  // namespace
 
 void add_places(Bodies& to) {
+    add_old_wood(to);
     add_rampart(to);
     add_winter(to);
     add_autumn(to);
