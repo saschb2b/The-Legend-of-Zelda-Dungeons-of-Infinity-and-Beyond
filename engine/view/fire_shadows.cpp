@@ -62,6 +62,33 @@ ByDay by_day(const Frame& frame, const Lighting::Room& room, const LitBody& body
     return all;
 }
 
+ShaderSet::Kind shadow_shader(uint8_t shape, bool in_window) {
+    if (shape == LitBody::kBox) return in_window ? ShaderSet::kFireShadowBoxWindow : ShaderSet::kFireShadowBox;
+    if (shape == LitBody::kRound) return in_window ? ShaderSet::kFireShadowRoundWindow : ShaderSet::kFireShadowRound;
+    return in_window ? ShaderSet::kFireShadowFigureWindow : ShaderSet::kFireShadowFigure;
+}
+
+// Whether a shadow quad can touch any pixel where by_pictures().x > 0 (in_picture().x is 0 from 32 pixels outside a picture on).
+bool in_window_light(const SunOnFloor& sun, const ThrownShadow& shadow) {
+    constexpr float kReach = 32.5f;
+    if (sun.thrown <= 0 || sun.count == 0) return false;
+    for (int i = 0; i < sun.count; i++) {
+        if (sun.light[i] <= 0) continue;
+        const SunPicture& picture = sun.pictures[i];
+        int left = 0, right = 0, above = 0, below = 0;
+        for (int c = 0; c < 4; c++) {
+            const float dx = shadow.corners[c][0] - picture.x, dy = shadow.corners[c][1] - picture.y;
+            const float u = dx * picture.turn[0] + dy * picture.turn[1], v = dx * picture.turn[2] + dy * picture.turn[3];
+            left += u <= -(picture.half + kReach);
+            right += u >= picture.half + kReach;
+            above += v <= -(picture.tall + kReach);
+            below += v >= picture.tall + kReach;
+        }
+        if (left < 4 && right < 4 && above < 4 && below < 4) return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 void FireShadows::open(Quality quality, const Size& part) {
@@ -97,7 +124,12 @@ void FireShadows::draw(const Frame& frame) {
     const Rectangle& seen = frame.atlas.above;
     for (int picture = 0; picture < kPictures; picture++) {
         graphics_.set_view(seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top, {picture * size_.width, 0, size_.width, size_.height});
-        draw_all(casts_[picture].data(), casts_[picture].size());
+        std::vector<Cast>& casts = casts_[picture];
+        std::stable_sort(casts.begin(), casts.end(), [](const Cast& one, const Cast& other) { return one.shape < other.shape; });
+        for (size_t from = 0, to = 0; from < casts.size(); from = to) {
+            while (to < casts.size() && casts[to].shape == casts[from].shape) to++;
+            draw_all(shaders_[shadow_shader(casts[from].shape, false)], casts.data() + from, to - from);
+        }
     }
     graphics_.set_blend_factors(5, 6, 2, 6);
     graphics_.reset_target();
@@ -105,23 +137,28 @@ void FireShadows::draw(const Frame& frame) {
 
 void FireShadows::lay(const Frame& frame, bool upper) {
     std::vector<Cast>& casts = casts_[upper ? 1 : 0];
+    if (casts.empty()) return;
+    const float floor = upper ? 0 : kLowerFloor;
+    for (Cast& cast : casts) cast.in_window = in_window_light(frame.lighting.room(cast.room).sun_on(floor), cast.shadow);
     graphics_.set_blend_factors(2, 4, 2, 6);  // Where two cross it is darker, but never black.
+    // Keep the blend order unchanged: GL_ONE / GL_ONE_MINUS_SRC_COLOR is not bit-exact under reordering in 8-bit targets.
     std::stable_sort(casts.begin(), casts.end(), [](const Cast& one, const Cast& other) { return one.room < other.room; });
+    const Limits seen = limits();
     for (size_t from = 0, to = 0; from < casts.size(); from = to) {
-        while (to < casts.size() && casts[to].room == casts[from].room) to++;
-        graphics_.set_shader(shaders_[ShaderSet::kFireShadow]);
+        while (to < casts.size() && casts[to].room == casts[from].room && casts[to].in_window == casts[from].in_window && casts[to].shape == casts[from].shape) to++;
+        const int shader = shaders_[shadow_shader(casts[from].shape, casts[from].in_window)];
+        graphics_.set_shader(shader);
         // No shadow of a lamp goes on in the light of a window.
-        Look(graphics_, shaders_, frame).put_pictures(frame.lighting.room(casts[from].room), upper ? 0 : kLowerFloor);
-        const Limits seen = limits();
+        if (casts[from].in_window) Look(graphics_, shaders_, frame).put_pictures(frame.lighting.room(casts[from].room), floor);
         put(graphics_, "Plain", {seen.from / kOfRed, seen.all / kOfRed});
-        draw_all(casts.data() + from, to - from);
+        draw_all(shader, casts.data() + from, to - from);
     }
 }
 
-void FireShadows::draw_all(const Cast* casts, size_t many) const {
+void FireShadows::draw_all(int shader, const Cast* casts, size_t many) const {
     if (many == 0) return;
     graphics_.set_filter(true);
-    graphics_.set_shader(shaders_[ShaderSet::kFireShadow]);
+    graphics_.set_shader(shader);
     for (size_t from = 0; from < many; from += kMost) {
         const size_t count = std::min<size_t>(many - from, kMost);
         float numbers[kMost * ThrownShadow::kNumbers] = {};
@@ -157,7 +194,7 @@ void FireShadows::find(const Frame& frame) {
         Cast casts[Lamps::kMost];
         bool falls[Lamps::kMost];
         for (int i = 0; i < Lamps::kMost; i++) {
-            casts[i] = {{}, i, room.index, channel_of(i), channel_of(i)};
+            casts[i] = {{}, i, room.index, channel_of(i), channel_of(i), static_cast<uint8_t>(body.shape), false};
             falls[i] = lamps[i].sum() > 0 && !lamps[i].broad && casts[i].shadow.fall(lamps[i], room.closed ? lamps[i].wide() : lamps[i].reach, body);
             if (falls[i] && canvas_) find_climb(casts[i].shadow, body);
         }

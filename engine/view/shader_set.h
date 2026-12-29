@@ -32,7 +32,7 @@ public:
         kFall, kDrain, kLake, kSilt, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kGroundFog, kBack, kDarkness, kDistant, kRooms, kStars, kSunbeam, kShaft, kGlow, kScreenLight, kSpot, kBodyOfLight, kFringe, kFringeThing, kStairwell,
         kShoreWide, kShoreAcross, kShoreDown, kShore,  // what the floors are like
         kFairyPool,                            // and the one with stones around it (fairy_pool.h),
-        kTouch, kPrint, kRill, kWallShade, kBodyShade, kPlantShade, kShape, kMovingShade, kShadeInWindow, kFireShadow, kOutline, kRoamingShade, kSwayingShade, kMark, kShapeBelow, kPassing, kStillOnFloor, kStillInLight, kStillOnSkin,  // shadows
+        kTouch, kPrint, kRill, kWallShade, kBodyShade, kPlantShade, kShape, kMovingShade, kShadeInWindow, kFireShadowBox, kFireShadowRound, kFireShadowFigure, kFireShadowBoxWindow, kFireShadowRoundWindow, kFireShadowFigureWindow, kOutline, kRoamingShade, kSwayingShade, kMark, kShapeBelow, kPassing, kStillOnFloor, kStillInLight, kStillOnSkin,  // shadows
         kWindow, kTallWindow, kSunPatch, kLakePatch, kJewelPatch, kThrown, kSpread,             // light between walls,
         kBough,                                                        // and under trees
         kReliefLight, kFloorLight, kBodyMirrored, kPlantMirrored, kMeadowMirrored, kWallMirrored, kFineSkin, kWithoutLines,

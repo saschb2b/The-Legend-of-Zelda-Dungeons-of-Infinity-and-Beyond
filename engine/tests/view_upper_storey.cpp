@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <iterator>
 #include <string>
 #include <tuple>
@@ -10,6 +12,7 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "view/floor_edges.h"
 #include "view/hall.h"
 #include "view/paint_box.h"
 #include "view/relief_builder.h"
@@ -59,12 +62,73 @@ void check_the_doors() {
     for (size_t i = 0; i < std::min(runs.size(), whole.size()); i++) check(runs[i].at == whole[i].at && runs[i].from == whole[i].from && runs[i].to == whole[i].to, "it is the same with a door and without");
 }
 
+// Look along the northern outline, one column at a time. At each step on which a front stands, the wall facing the lower column must reach from
+// the back of the recess to the very corner of that front. A narrow pier with no front needs no sides either.
+void check_sides(const Walls& walls, const std::string& where) {
+    const FloorEdges edges(walls);
+    const std::vector<Run> runs = find_upper_runs(walls);
+    const double back = walls.lean() * kTile + UpperStorey::kBehind, aside = walls.lean_aside() * kTile + UpperStorey::kBehind;
+    for (size_t i = 1; i < edges.north.size(); i++) {
+        const int west = edges.north[i - 1], east = edges.north[i];
+        if (west == east || west == FloorEdges::kNone || east == FloorEdges::kNone) continue;
+        const double x = walls.x() + static_cast<double>(i) * kTile + (west < east ? aside : -aside);
+        const double from = walls.y() + std::min(west, east) * kTile - back, to = walls.y() + std::max(west, east) * kTile - back;
+        const auto front = [&](const Run& run) { return run.side == WallFrame::kNorth && run.at == to && (west < east ? run.from : run.to) == x; };
+        if (std::none_of(runs.begin(), runs.end(), front)) continue;
+        const auto side = [&](const Run& run) { return run.side == (west < east ? WallFrame::kEast : WallFrame::kWest) && run.at == x && run.from == from && run.to == to; };
+        check(std::count_if(runs.begin(), runs.end(), side) == 1, where + " has one side along the step at column " + std::to_string(i));
+    }
+}
+
+void check_kept(const char* folder) {
+    const Sheet sheet;
+    for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+        const std::string name = entry.path().stem().string();
+        Room room;
+        if (!read(entry.path().string(), room)) {
+            check(false, name + " is no room");
+            continue;
+        }
+        const Hall* const hall = Hall::of(std::atoi(name.c_str()), room.outdoors, room.house);
+        if (!hall) continue;
+        const RoomCells cells = read_cells(sheet, room.tiles());
+        ReliefBuilder builder(cells.grid, room.stairs, room.outdoors);
+        if (hall->surround) builder.stand_in_stone();
+        while (builder.step()) {}
+        const Relief relief = builder.take();
+        if (relief.walls) check_sides(*relief.walls, name);
+    }
+}
+
+// The ledge of the back wall goes behind a pier. Its middle may happen to be right at a side, which disappears for an eye on the other side.
+void check_the_ledge() {
+    Room room = make_hall(0, false);
+    add_wall(room, 0, {10, 9, InnerWall::kNorth});
+    const BuiltHall hall(room);
+    const StoreySite site(*hall.relief.walls, {}, 0);
+    Hall plain;
+    plain.raise = [](const StoreySite& where, int, std::vector<Corner>& to) {
+        for (const Run& side : where.runs) {
+            if (side.is_across() || side.ends >= 0) continue;
+            for (int i = 0; i < 4; i++) {
+                const double x = side.at + (i % 2 == 0 ? -8 : 8), y = side.from + (i < 2 ? 1 : 3);
+                to.push_back({static_cast<float>(x), static_cast<float>(y), 40, static_cast<uint32_t>(Matter::kStone) << 24});
+            }
+        }
+        return false;
+    };
+    const UpperStorey storey = build_upper_storey(site, plain);
+    check(storey.walls == 2 && storey.parts.size() == 1 && storey.runs[storey.parts.front().run].side == WallFrame::kNorth, "both pieces of the ledge stay with the wall across the back");
+}
+
 // Behind a pier the wall goes on, so that no eye sees past the end of what rises on that into nothing. On a narrow one nothing rises.
 void check_a_pier() {
     const auto runs_of = [](int wide, int tall) {
         Room room = make_hall(0, false);
         add_wall(room, 0, {wide, tall, InnerWall::kNorth});
-        return find_upper_runs(*BuiltHall(room).relief.walls);
+        const BuiltHall hall(room);
+        check_sides(*hall.relief.walls, "a pier " + std::to_string(wide) + " tiles wide");
+        return find_upper_runs(*hall.relief.walls);
     };
     const std::vector<Run> whole = find_upper_runs(*BuiltHall(make_hall(0, false)).relief.walls), narrow = runs_of(5, 9);
     const auto same = [](const Run& a, const Run& b) { return a.side == b.side && a.at == b.at && a.from == b.from && a.to == b.to; };
@@ -880,6 +944,8 @@ int main() {
     check_a_hall();
     check_the_doors();
     check_a_pier();
+    check_the_ledge();
+    if (const char* const folder = std::getenv("KEPT")) check_kept(folder);
     check_the_order();
     check_the_bays();
     check_the_slabs();

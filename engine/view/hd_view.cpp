@@ -1009,14 +1009,38 @@ void HdView::show_side() {
     }
 }
 
+// Whether a stand's 3D body (or its reflection below the floor) can touch any pixel of the camera.
+bool is_screen_seen(const Stand& stand, const SolidThings& bodies, const TiltedCamera& camera, bool can_slide, bool mirrored) {
+    if (can_slide || camera.leaning().much > 0) return true;
+    float low[3], top[3];
+    bodies.bounds(stand, camera, mirrored, low, top);
+    if (!camera.is_around()) return camera.may_show(low, top);
+    unsigned edges = 31;
+    for (int i = 0; i < 8 && edges; i++) {
+        const TiltedCamera::Position p{i & 1 ? top[0] : low[0], i & 2 ? top[1] : low[1], i & 4 ? top[2] : low[2]};
+        TiltedCamera::Projected c;
+        camera.project_corners(&p, &c, 1, 1.0);
+        edges &= c.outside;
+    }
+    return edges == 0;
+}
+
 // What runs on the machines that are in the picture, and their painted glass. On another floor that is the place of whoever walks by over the walls.
 void HdView::play_games() {
-    uint32_t scenes = 0, looks = 0;
+    uint32_t scenes = 0, looks = 0, fronts = 0;
+    const bool slides = rooms_.slides(), mirrored = is_full(quality_);
     for (const Stand& stand : stands_) {
         if (!stand.form || stand.cell.width == 0) continue;
         const ThingShape shape = stand.form->shape;
-        ArcadeScenes::lay_front(graphics_, stand.drawing, stand.left, stand.top, shape, is_full(quality_));
-        if (stand.form->frame < 0 || shape == ThingShape::kClawMachine || !(is_arcade_machine(shape) || is_arcade_furniture(shape))) continue;
+        const int front = shape == ThingShape::kClawMachine ? 0 : shape == ThingShape::kPopMachine ? 1 : shape == ThingShape::kDanceStage ? 2 : shape == ThingShape::kBellTower ? 3 : -1;
+        const bool has_screen = stand.form->frame >= 0 && shape != ThingShape::kClawMachine && (is_arcade_machine(shape) || is_arcade_furniture(shape));
+        if (front < 0 && !has_screen) continue;
+        if (!is_screen_seen(stand, scene_.bodies(), scene_.camera, slides, mirrored)) continue;
+        if (front >= 0 && !(fronts >> front & 1)) {
+            fronts |= 1u << front;
+            ArcadeScenes::lay_front(graphics_, stand.drawing, stand.left, stand.top, shape, is_full(quality_));
+        }
+        if (!has_screen) continue;
         scenes |= 1u << (stand.form->frame & 15);
         if (has_glass(shape)) looks |= 1u << (stand.form->frame >> 4);
     }

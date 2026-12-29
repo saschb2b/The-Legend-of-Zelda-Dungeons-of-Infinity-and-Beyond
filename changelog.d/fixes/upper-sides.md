@@ -1,0 +1,1 @@
+- **The upper walls now meet at both corners of a pillar between two alcoves.** From either end of a long hall you can see the stonework wrap around the pillar. This also closes a black gap above the red pools in the fortress.

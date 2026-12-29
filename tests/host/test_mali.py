@@ -38,3 +38,16 @@ class MaliTests(unittest.TestCase):
             target = Path(folder) / 'draws.cpp'
             subprocess.run([sys.executable, '-B', mali.SOURCE / 'draws.py', target], cwd=mali.ROOT, check=True)
             self.assertIn('draws_file', target.read_text())
+
+    def test_counts_loaded_pixels_by_tile_without_full_clear(self):
+        pictures = {1: [('water', 1, 100000, 0, 10, 0)]}
+        passes = {1: [
+            {'target': 2, 'width': 1056, 'height': 1056, 'cleared': 1, 'first': 'clear', 'box': [0, 0, 1056, 1056], 'shaders': ['tiles']},
+            {'target': 3, 'width': 100, 'height': 100, 'cleared': 0, 'first': 'clear(clip)', 'box': [5, 5, 20, 20], 'shaders': ['tiles']},
+            {'target': 0, 'width': 640, 'height': 480, 'cleared': 0, 'first': 'draw', 'box': [0, 0, 640, 480], 'shaders': ['enlarged']},
+        ]}
+        message = io.StringIO()
+        with contextlib.redirect_stdout(message):
+            result = mali.report('1:2', pictures, None, False, passes)
+        self.assertEqual(1024, result['loaded'])
+        self.assertIn('loaded: 1024 pixels', message.getvalue())

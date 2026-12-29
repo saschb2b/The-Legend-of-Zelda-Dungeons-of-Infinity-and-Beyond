@@ -15,6 +15,128 @@ std::map<uint32_t, std::array<std::string, 2>> halves;  // of a program: for cor
 std::vector<std::string> told;                           // of every draw that was asked for
 FILE* draws_file = nullptr;
 
+// Panfrost tile-preload tracking per render pass (Mesa src/mesa/state_tracker/st_cb_clear.c:is_scissor_enabled/clear_with_quad,
+// src/gallium/drivers/panfrost/pan_job.c:panfrost_batch_clear/panfrost_batch_union_scissor/panfrost_batch_to_fb_info,
+// src/gallium/drivers/panfrost/pan_cmdstream.c:panfrost_emit_viewport).
+struct TargetPass {
+    uint32_t fb = 0, tex = 0;
+    int width = 0, height = 0;
+    bool cleared = false;   // full-target color clear before any draw (batch->clear)
+    bool has_draw = false;  // any draw or scissored clear (clear_with_quad)
+    std::string first;      // "clear", "clear(clip)", or "draw"
+    int minx = 1 << 20, miny = 1 << 20, maxx = 0, maxy = 0;
+    std::vector<std::string> shaders;
+};
+int window_width = 640, window_height = 480;
+uint32_t bound_textures[16] = {};
+int active_unit = 0;
+std::map<uint32_t, TargetPass> open_passes;
+std::vector<TargetPass> closed_passes;
+
+void query_target(uint32_t fb, int& width, int& height, uint32_t& tex) {
+    if (fb == 0) {
+        width = window_width, height = window_height, tex = 0;
+        return;
+    }
+    using GetAttachment = void (*)(uint32_t, uint32_t, uint32_t, int*);
+    using GetTexLevel = void (*)(uint32_t, int, uint32_t, int*);
+    static const auto get_attachment = reinterpret_cast<GetAttachment>(test::find_function("glGetFramebufferAttachmentParameteriv"));
+    static const auto get_tex_level = reinterpret_cast<GetTexLevel>(test::find_function("glGetTexLevelParameteriv"));
+    int obj = 0, saved = 0;
+    get_attachment(0x8D40, 0x8CE0, 0x8CD1, &obj);  // GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME
+    tex = static_cast<uint32_t>(obj);
+    get_integers(0x8069, &saved);  // GL_TEXTURE_BINDING_2D
+    bind_texture(0x0DE1, tex);
+    get_tex_level(0x0DE1, 0, 0x1000, &width);   // GL_TEXTURE_WIDTH
+    get_tex_level(0x0DE1, 0, 0x1001, &height);  // GL_TEXTURE_HEIGHT
+    bind_texture(0x0DE1, static_cast<uint32_t>(saved));
+}
+
+TargetPass& pass_for(uint32_t fb) {
+    auto it = open_passes.find(fb);
+    if (it != open_passes.end()) return it->second;
+    TargetPass& pass = open_passes[fb];
+    pass.fb = fb;
+    query_target(fb, pass.width, pass.height, pass.tex);
+    return pass;
+}
+
+void union_box(TargetPass& pass, int x0, int y0, int x1, int y1) {
+    x0 = std::clamp(x0, 0, pass.width);
+    y0 = std::clamp(y0, 0, pass.height);
+    x1 = std::clamp(x1, 0, pass.width);
+    y1 = std::clamp(y1, 0, pass.height);
+    if (x0 >= x1 || y0 >= y1) return;
+    pass.minx = std::min(pass.minx, x0);
+    pass.miny = std::min(pass.miny, y0);
+    pass.maxx = std::max(pass.maxx, x1);
+    pass.maxy = std::max(pass.maxy, y1);
+}
+
+void flush_readers() {
+    for (int u = 0; u < 16; u++) {
+        if (!bound_textures[u]) continue;
+        for (auto it = open_passes.begin(); it != open_passes.end(); ) {
+            if (it->first != counter.framebuffer && it->second.tex == bound_textures[u]) {
+                closed_passes.push_back(std::move(it->second));
+                it = open_passes.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+}
+
+void record_clear_pass(uint32_t mask) {
+    if (!counter.counting || !(mask & 0x4000)) return;  // GL_COLOR_BUFFER_BIT
+    TargetPass& pass = pass_for(counter.framebuffer);
+    int sc[4] = {}, cm[4] = {};
+    const bool scissor = is_enabled(0x0C11) != 0;  // GL_SCISSOR_TEST
+    if (scissor) get_integers(0x0C10, sc);         // GL_SCISSOR_BOX
+    get_integers(0x0C23, cm);                      // GL_COLOR_WRITEMASK
+    const bool full_mask = cm[0] && cm[1] && cm[2] && cm[3];
+    const bool full_scissor = !scissor || (sc[0] <= 0 && sc[1] <= 0 && sc[0] + sc[2] >= pass.width && sc[1] + sc[3] >= pass.height);
+    if (!pass.has_draw && full_mask && full_scissor) {
+        pass.cleared = true;
+        if (pass.first.empty()) pass.first = "clear";
+        union_box(pass, 0, 0, pass.width, pass.height);
+    } else {
+        pass.has_draw = true;
+        if (pass.first.empty()) pass.first = scissor ? "clear(clip)" : "clear(mask)";
+        if (scissor) union_box(pass, sc[0], sc[1], sc[0] + sc[2], sc[1] + sc[3]);
+        else union_box(pass, 0, 0, pass.width, pass.height);
+    }
+}
+
+void record_draw_pass() {
+    if (!counter.counting) return;
+    flush_readers();
+    TargetPass& pass = pass_for(counter.framebuffer);
+    int vp[4] = {}, sc[4] = {};
+    get_integers(0x0BA2, vp);                      // GL_VIEWPORT
+    const bool scissor = is_enabled(0x0C11) != 0;  // GL_SCISSOR_TEST
+    int x0 = vp[0], y0 = vp[1], x1 = vp[0] + vp[2], y1 = vp[1] + vp[3];
+    if (scissor) {
+        get_integers(0x0C10, sc);                  // GL_SCISSOR_BOX
+        x0 = std::max(x0, sc[0]), y0 = std::max(y0, sc[1]);
+        x1 = std::min(x1, sc[0] + sc[2]), y1 = std::min(y1, sc[1] + sc[3]);
+    }
+    union_box(pass, x0, y0, x1, y1);
+    pass.has_draw = true;
+    if (pass.first.empty()) pass.first = "draw";
+    const std::string& sh = programs[counter.program];
+    if (std::find(pass.shaders.begin(), pass.shaders.end(), sh) == pass.shaders.end()) pass.shaders.push_back(sh);
+}
+
+void track_active_texture(uint32_t texture) {
+    if (texture >= 0x84C0 && texture < 0x84C0 + 16) active_unit = static_cast<int>(texture - 0x84C0);
+    real.ActiveTexture(texture);
+}
+void track_bind_texture(uint32_t target, uint32_t texture) {
+    if (target == 0x0DE1 && active_unit >= 0 && active_unit < 16) bound_textures[active_unit] = texture;
+    real.BindTexture(target, texture);
+}
+
 std::string uniforms_of(uint32_t program) {
     using GetProgram = void (*)(uint32_t, uint32_t, int*);
     using GetActive = void (*)(uint32_t, uint32_t, int, int*, int*, uint32_t*, char*);
@@ -205,7 +327,26 @@ std::string uniforms_of(uint32_t program) {
 ''').replace('ORDER', 'const std::vector<uint16_t>& order = counter.order;' if 'std::vector<uint16_t> order;' in s else 'static const std::vector<uint16_t> order;  // each quad has four corners of its own'))
 put('''    counter.asked.push_back({query, counter.framebuffer, counter.program});
 ''', '''    counter.asked.push_back({query, counter.framebuffer, counter.program});
+    record_draw_pass();
     told.push_back("\\"corners\\":" + std::to_string(corners) + ",\\"shares\\":" + shares_of(counter.program, corners) + ",\\"uniforms\\":" + uniforms_of(counter.program));
+''')
+put('''void clear(uint32_t mask) {
+    if (counter.counting) {
+''', '''void clear(uint32_t mask) {
+    record_clear_pass(mask);
+    if (counter.counting) {
+''')
+put('''    TAKE_PLACE(AttachShader, attach_shader)
+''', '''    TAKE_PLACE(AttachShader, attach_shader)
+    TAKE_PLACE(ActiveTexture, track_active_texture)
+    TAKE_PLACE(BindTexture, track_bind_texture)
+''')
+put('''    const double screen = static_cast<double>(given.width) * given.height;
+''', '''    window_width = given.width, window_height = given.height;
+    const double screen = static_cast<double>(given.width) * given.height;
+''')
+put('''        if (is_counted) clear_counters();
+''', '''        if (is_counted) { clear_counters(); open_passes.clear(); closed_passes.clear(); }
 ''')
 put('''    const char* const own = text.c_str();
 ''', '''    plain_texts[shader] = texts[0];
@@ -228,7 +369,26 @@ put('''            pixels.filled += filled, pixels.reads += reads[i], together +
             fprintf(draws_file, "{\\"of\\":%u,\\"view\\":%d,\\"step\\":%d,\\"target\\":%u,\\"pixels\\":%llu,\\"reads\\":%u,%s}\\n", asked.program, view, static_cast<int>(number), asked.framebuffer, static_cast<unsigned long long>(filled), reads[i], told[i].c_str());
 ''')
 put('''        counter.asked.clear();
-''', '''        counter.asked.clear();
+''', '''        for (auto& [_, pass] : open_passes) closed_passes.push_back(std::move(pass));
+        open_passes.clear();
+        if (draws_file) {
+            const auto quoted = [](const std::string& text) {
+                std::string out;
+                for (const char c : text) out += c == '\\n' ? std::string("\\\\n") : c == '"' ? std::string("\\\\\\"") : c == '\\\\' ? std::string("\\\\\\\\") : c == '\\t' ? std::string("\\\\t") : c == '\\r' ? std::string() : std::string(1, c);
+                return out;
+            };
+            for (const TargetPass& pass : closed_passes) {
+                if (pass.first.empty()) continue;
+                std::string sh;
+                for (size_t k = 0; k < pass.shaders.size(); k++) sh += (k ? ",\\"" : "\\"") + quoted(pass.shaders[k]) + "\\"";
+                const int x0 = pass.maxx > pass.minx ? pass.minx : 0, y0 = pass.maxy > pass.miny ? pass.miny : 0;
+                const int x1 = pass.maxx > pass.minx ? pass.maxx : 0, y1 = pass.maxy > pass.miny ? pass.maxy : 0;
+                fprintf(draws_file, "{\\"pass\\":1,\\"view\\":%d,\\"step\\":%d,\\"target\\":%u,\\"width\\":%d,\\"height\\":%d,\\"cleared\\":%d,\\"first\\":\\"%s\\",\\"box\\":[%d,%d,%d,%d],\\"shaders\\":[%s]}\\n",
+                        view, static_cast<int>(number), pass.fb, pass.width, pass.height, pass.cleared ? 1 : 0, pass.first.c_str(), x0, y0, x1, y1, sh.c_str());
+            }
+        }
+        closed_passes.clear();
+        counter.asked.clear();
         told.clear();
 ''')
 put('for (const bool counts : {false, true}) {', 'for (const bool counts : {true}) {')

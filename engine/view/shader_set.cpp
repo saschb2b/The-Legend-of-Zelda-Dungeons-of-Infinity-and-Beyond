@@ -359,7 +359,14 @@ void ShaderSet::add_all(Quality quality, bool around) {
     if (!has_all) add(kSunPatch, "light from windows", {kSunlightVertex}, {kJewelLight, kPanes, kWetGlass, kPastWalls, kOnGround, kPastThings, kSunlightFragment});
     add(kMovingShade, "shade of who moves", {kMovingShadeVertex}, {kShadeOfSolid, kMovingShadeFragment});
     add(kShadeInWindow, "shade of who moves in the light of a window", {kMovingShadeVertex}, {kShadeOfSolid, kShadeInWindowFragment});
-    add(kFireShadow, "shadow of a lamp", {kFireShadowVertex}, {kKeptUntil, kInPicture, has_all ? "" : kPictures, kFireShadowFragment});
+    add(kFireShadowBox, "shadow of a lamp (box)", {kFireShadowVertex}, {has_all ? kKeptUntil : "", "#define SHADOW_SOLID\n#define SHADOW_BOX\n", kFireShadowFragment});
+    add(kFireShadowRound, "shadow of a lamp (round)", {kFireShadowVertex}, {has_all ? kKeptUntil : "", "#define SHADOW_SOLID\n", kFireShadowFragment});
+    add(kFireShadowFigure, "shadow of a lamp (figure)", {kFireShadowVertex}, {has_all ? kKeptUntil : "", kFireShadowFragment});
+    if (!has_all) {
+        add(kFireShadowBoxWindow, "shadow of a lamp (box, window)", {kFireShadowVertex}, {kInPicture, kPictures, "#define SHADOW_SOLID\n#define SHADOW_BOX\n#define WINDOWS\n", kFireShadowFragment});
+        add(kFireShadowRoundWindow, "shadow of a lamp (round, window)", {kFireShadowVertex}, {kInPicture, kPictures, "#define SHADOW_SOLID\n#define WINDOWS\n", kFireShadowFragment});
+        add(kFireShadowFigureWindow, "shadow of a lamp (figure, window)", {kFireShadowVertex}, {kInPicture, kPictures, "#define WINDOWS\n", kFireShadowFragment});
+    }
     if (has_all) {
         add_flat(kOutline, "outlines of figures", {kOutlineFragment});
         add(kRoamingShade, "shade of lamps that go about", {kRoamingVertex}, {kKeptUntil, kRoamingFragment});
