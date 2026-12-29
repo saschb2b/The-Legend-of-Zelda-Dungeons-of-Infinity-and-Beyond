@@ -80,7 +80,7 @@ function NovaMessage_PrisonerName(index) {
 // The lines of the open text as the box of the game has them, three on a page, without the marks in it. Both views show them. "^" ends a title, which has its
 // lines for itself. A function of oDialogueBox
 function NovaMessage_Break() {
-    var words = NovaWords_Plain(NovaMarked), title = string_pos("^", words);
+    var words = string_replace_all(NovaMarked, "|", ""), title = string_pos("^", words);
     NovaTitle = title == 0 ? 0 : array_length(NovaWords_Lines(string_copy(words, 1, title - 1), global.Font_Blue, SurfaceW));
     DialogueArray = NovaWords_Lines(string_replace(words, "^", "\n"), global.Font_Blue, SurfaceW, CenterText);
     NovaMessage_KeepTogether(DialogueArray, array_length(NovaAnswer_Words(ScriptCode)) > 0);
@@ -101,6 +101,12 @@ function NovaMessage_BreakAgain() {
 // The lines of a text without breaks of its own. A page ends with a sentence if one ends in its last line, and what follows begins the next page, in
 // both views. `room` is how many lines the first page has left
 function NovaMessage_BreakLines(text, font, width, room = 3) {
+    var words = beyond_line_words(text);
+    if (words != undefined) {
+        draw_set_font(font);
+        return NovaWords_Wrap(words, width, 1, room);
+    }
+    text = NovaWords_Plain(text);
     var lines = [];
     while (true) {
         var rest = SplitSentenceToArray(text, font, width);
@@ -135,7 +141,6 @@ function NovaMessage_KeepTogether(lines, asks) {
 }
 
 function NovaMessage_ReadRows(message, box) {
-    // The game breaks lines at spaces and at \\, never in a word
     var lines = [];
     for (var i = 0; i < array_length(box.DialogueArray); i++) lines[i] = string_replace_all(box.DialogueArray[i], chr(8217), "'");
     var key = beyond_key(box.NovaMarked), name = NovaMessage_NameOf(message.speaker, key), marked = NovaWords_Mark(lines, box.NovaMarked);
@@ -211,7 +216,7 @@ function NovaMessage_CanAsk(box) {
 // it comes to it may need all three
 function NovaMessage_LinesOf(text, box) {
     if (!is_string(text)) return 3;
-    text = NovaWords_Plain(text);
+    text = string_replace_all(text, "|", "");
     var font = draw_get_font(), lines = array_length(NovaWords_Lines(string_replace(text, "^", "\n"), global.Font_Blue, box.SurfaceW));
     draw_set_font(font);
     return min(3, lines);

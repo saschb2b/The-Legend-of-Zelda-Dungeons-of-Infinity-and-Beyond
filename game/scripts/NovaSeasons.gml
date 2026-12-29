@@ -49,7 +49,8 @@ function NovaSeasons_Apply() {
         Link_LoadCharacterIndex();
         UpdateSprites();
     }
-    if (NovaParty_IsOn()) with (NovaParty_Other()) UpdateSprites();
+    var others = NovaParty_Others();
+    for (var i = 0; i < array_length(others); i++) with (others[i]) UpdateSprites();
 }
 
 // Between two floors the calendar counts again: some let their device sleep for weeks and never end the program. 25 December stays as it was at the start, because the game has other

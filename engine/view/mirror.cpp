@@ -271,7 +271,7 @@ void Mirror::draw_body(const Frame& frame, bool upper, const Stand& stand) {
     if (stand.cell.width == 0) return;
     use(frame, upper, shader_of(frame.bodies.grows(stand) ? Props::kPlants : Props::kBodies));
     put(graphics_, "Shaded", {0, Look(graphics_, shaders_, frame).hidden(stand)});
-    frame.bodies.draw(stand, frame.camera, frame.bodies.is_pot(stand) ? frame.bodies.pots().put(frame.density) : frame.flat, SolidThings::kMirrored);
+    frame.bodies.draw(stand, frame.camera, frame.flat, SolidThings::kMirrored);
     end();
 }
 
