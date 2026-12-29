@@ -13,7 +13,7 @@
 
 namespace beyond::ModelFiles {
 
-enum Name { kChest, kGolden, kLarge, kGreen, kRed, kRibbon, kPegged, kWaved, kSign, kStool, kNames };
+enum Name { kChest, kGolden, kLarge, kGreen, kRed, kRibbon, kTorch, kPegged, kWaved, kSign, kStool, kNames };
 constexpr size_t kMaxBytes = 4 * 1024 * 1024;
 struct Paint {
     std::string name;
