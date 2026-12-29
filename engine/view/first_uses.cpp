@@ -128,7 +128,8 @@ void FirstUses::find(Quality quality, Place place, const std::vector<int>& shade
     if (place == kRooms) {
         std::stable_partition(uses_.begin(), uses_.end(), [&](const Use& use) {
             const std::string_view name = graphics_.shader_name(use.shader);
-            return name == "body inside" || name == "relief inside" || name == "window" || name == "tall window";
+            return name == "body inside" || name == "relief inside" || name == "window" || name == "tall window" ||
+                   name == "relief (floor, dry)" || name == "relief (wall)" || name == "relief (wall, dry)";
         });
     }
 }

@@ -218,6 +218,10 @@ void test_waiting(Graphics& graphics, Quality quality) {
     const std::vector<int> rooms = shaders.for_rooms();
     const size_t deferred = is_full(quality) ? 5u : quality == Quality::kSmallest ? 3u : 0u;
     check(rooms.size() == deferred, name + ": only the programs for rooms are left to prepare");
+    const auto inside = shaders.all_asked_for(true);
+    for (const int shader : rooms) {
+        check(std::find(inside.begin(), inside.end(), shader) != inside.end(), name + ": the room drawings before the title include every deferred shader");
+    }
     if (is_full(quality)) {
         for (const auto kind : {ShaderSet::kOpenRelief, ShaderSet::kOpenBody}) check(graphics.is_prepared(shaders[kind]), name + ": the grove has its shaders");
         for (const auto kind : {ShaderSet::kRelief, ShaderSet::kBody, ShaderSet::kFairyPool, ShaderSet::kWindow, ShaderSet::kTallWindow}) {
