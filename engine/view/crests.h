@@ -15,12 +15,15 @@
 
 namespace beyond {
 
+class PropBuilder;
+
 class Crest {
 public:
     // Along such edges of a room, which it marks. Those where turf would lie below a boulder are gone.
     Crest(std::vector<GrassEdge>& edges, const Rectangle& room);
     // Adds them to the relief of a room, after everything else on the tops of its walls.
     void add_to(Relief& relief) const;
+    void add_snow(PropBuilder& builder, bool fine, const Walls& walls) const;
 
 private:
     // A straight piece of an edge, and how far its end moves for every pixel away from it

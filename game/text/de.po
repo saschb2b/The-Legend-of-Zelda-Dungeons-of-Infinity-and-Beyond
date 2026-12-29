@@ -5206,6 +5206,31 @@ msgctxt "options.flashes.help"
 msgid "How bright lightning and explosions get. At 0 the storm leaves only a soft glow."
 msgstr "Wie hell Blitze und Explosionen sind. Bei 0 leuchten im Gewitter nur die Wolken sanft auf."
 
+#. A row in Accessibility, one line.
+msgctxt "options.between"
+msgid "Between rooms"
+msgstr "Zwischen Räumen"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.1"
+msgid "Slide"
+msgstr "Gleiten"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.2"
+msgid "Fade"
+msgstr "Abblenden"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.3"
+msgid "Fly"
+msgstr "Flug"
+
+#. Help below the option, two lines.
+msgctxt "options.between.help"
+msgid "Slide the rooms past each other, fade through black or fly over the doorway."
+msgstr "Die Räume gleiten vorbei, das Bild wird kurz dunkel oder die Kamera fliegt mit."
+
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
 msgstr "Unendlich Herzen"
@@ -7079,8 +7104,8 @@ msgstr "An einem Bildschirm"
 
 #. The whole page for two players with two controllers
 msgctxt "together.couch_detail"
-msgid "While you play, press a button on a second controller."
-msgstr "Drücke im Spiel einen Knopf auf einem zweiten Controller."
+msgid "While you play, press {@join} on another controller."
+msgstr "Drücke im Spiel {@join} auf einem anderen Controller."
 
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"
@@ -7141,6 +7166,36 @@ msgstr "Warte auf die Verbindung"
 msgctxt "together.friend"
 msgid "Friend: {name}"
 msgstr "Zu zweit mit {name}"
+
+#. Host's pause menu and page heading, one word for the four pictures friends enter
+msgctxt "together.code"
+msgid "Code"
+msgstr "Code"
+
+#. Host's first pause row, one short line. A visitor's name can have twelve letters
+msgctxt "together.let_in"
+msgid "Let {name} in"
+msgstr "{name} einlassen"
+
+#. Host's question about a visitor, one line above No and Yes
+msgctxt "together.let_question"
+msgid "Let {name} in?"
+msgstr "{name} einlassen?"
+
+#. Last row under Say goodbye, for all friends at once
+msgctxt "together.all"
+msgid "Everyone"
+msgstr "Alle"
+
+#. Host's question about ending the game for all guests, one line
+msgctxt "together.all_question"
+msgid "Say goodbye to everyone?"
+msgstr "Alle verabschieden?"
+
+#. Below the question about one guest leaving, two lines
+msgctxt "together.others"
+msgid "The others can play on."
+msgstr "Die anderen können weiterspielen."
 
 #. Guest's pause menu, one row
 msgctxt "together.leave"

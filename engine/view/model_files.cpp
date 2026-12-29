@@ -19,7 +19,9 @@ namespace beyond::ModelFiles {
 namespace {
 
 constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest", "everywhere/large-chest", "everywhere/green-present",
-                                  "everywhere/red-present", "everywhere/ribbon-chest", "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool"};
+                                  "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/torch", "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
+                                  "village/slab-table", "village/dark-table", "village/round-stool", "village/crate"};
+static_assert(std::size(kFiles) == kNames);
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
 struct Files {
@@ -165,7 +167,7 @@ bool light_part(const std::string& name) {
 
 // Sorting hints for the two camera directions, in the same units as the
 // modeller. Use the actual height of the cut and depth of the relief.
-void finish(Part& part, bool village) {
+void finish(Part& part, bool village, bool drawing) {
     const auto name = part.name.substr(0, part.name.find('.'));
     const bool lid = name == "lid", lock = name == "lock", inside = name == "lining";
     Vector low{512,512,512}, high{-512,-512,-512};
@@ -185,8 +187,8 @@ void finish(Part& part, bool village) {
             // Looking down, a long top spans many rows. Its centre may be
             // nearer the eye than a peg resting on its far edge. Draw the
             // layers from the floor up, and equal heights from back to front.
-            f.surface[0] = static_cast<float>(mid.z + .0001 * mid.y);
-            f.surface[1] = static_cast<float>(mid.y + .28 * mid.z);
+            f.surface[0] = static_cast<float>(part.pivot.z + mid.z + .0001 * (part.pivot.y + mid.y));
+            f.surface[1] = static_cast<float>(part.pivot.y + mid.y + .28 * (part.pivot.z + mid.z));
         } else {
             f.surface[1] = inside ? 0 : lock ? 6 : lid ? 5 : name == "body" ? 3 : 1;
             if (inside) f.surface[2] = 1;
@@ -202,7 +204,9 @@ void finish(Part& part, bool village) {
             const Vector at = v.place();
             const auto up = std::clamp((at.z - low.z) / std::max(.1, extent.z), 0.0, 1.0);
             const auto exposure = .65 + .22 * up + .13 * std::max(0.0, v.normal().z);
-            if (village) {
+            if (drawing) {
+                v.wear = static_cast<float>(exposure);
+            } else if (village) {
                 v.wear = v.worn = static_cast<float>(.3 + .7 * exposure);
                 v.u = v.along = vertical ? v.z : side && dy > dx ? v.y : v.x;
                 v.v = v.across = vertical ? (dy > dx ? v.y : v.x) : side ? v.z : v.y;
@@ -221,6 +225,7 @@ struct Reader {
     bool village = false;
     std::string& reason;
     const std::vector<Paint>& paints;
+    bool drawing = false;  // keep glTF UVs on the original sprite
 
     bool triangles(const Value& p, Part& part, const Basis& basis) {
         const Value material = entry(doc, "materials", whole(p, "material"));
@@ -229,9 +234,11 @@ struct Reader {
         if (match == paints.end() || village != (match->swatch >= 0))
             return reason = "Choose a palette material for " + part.name + ".", false;
         const Value attrs = field(p, "attributes");
-        Column pos, normals, indices;
+        Column pos, normals, indices, uv;
+        const bool mapped = drawing && has(attrs, "TEXCOORD_0");
         const bool indexed = has(p, "indices"), smooth = has(attrs, "NORMAL");
         if (whole(p, "mode", 4) != 4 || !pos.open(doc, bin, whole(attrs, "POSITION"), 3) ||
+            (mapped && (!uv.open(doc, bin, whole(attrs, "TEXCOORD_0"), 2) || uv.count != pos.count)) ||
             (indexed && !indices.open(doc, bin, whole(p, "indices"), 1, true)) ||
             (smooth && (!normals.open(doc, bin, whole(attrs, "NORMAL"), 3) || normals.count != pos.count))) return false;
         const size_t size = indexed ? indices.count : pos.count;
@@ -255,6 +262,12 @@ struct Reader {
                 }
                 face.points[j] = {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z),
                                   static_cast<float>(n.x), static_cast<float>(n.y), static_cast<float>(n.z), 0,0,0,0,0,0};
+                if (drawing) {
+                    const float u = mapped ? uv.at(2*k) : .5f, row = mapped ? uv.at(2*k+1) : .5f;
+                    if (!(std::abs(u) <= 4096 && std::abs(row) <= 4096)) return false;
+                    face.points[j].u = u;
+                    face.points[j].v = row;
+                }
             }
             auto& v = face.points;
             const Vector n = cross(v[1].place() - v[0].place(), v[2].place() - v[0].place());
@@ -277,6 +290,13 @@ struct Reader {
         std::array<bool,128> seen{};
         std::array<Basis,128> transforms;
         std::array<std::string,128> group;
+        // An ordinary unnamed village mesh still serves as the whole body.
+        bool separate = false;
+        if (village) {
+            for (const Value& node : nodes.array()->values) {
+                if (word(field(node, "name")) == "body") separate = true;
+            }
+        }
         size_t used = 0;
         const auto visit = [&](auto&& recurse, const Value& index, const Basis& parent, std::string owner, int depth) -> bool {
             const double id = number(index, -1);
@@ -289,8 +309,12 @@ struct Reader {
             if (title.size() > 96 || has(node, "skin") || !parent.child(node, transforms[k])) return false;
             const bool light = light_part(title);
             const auto base = light ? title.substr(0, title.size()-6) : title;
-            bool named = base == "body";
-            if (!village) for (const auto* n : {"lid","lining","left","right","left-grip","right-grip","lock","hinge","light"}) named |= base == n;
+            // Workshop furniture is a set of independently editable objects.
+            // Children still turn with their parent, as on the three-legged stool.
+            bool named = base == "body" || (separate && owner.empty() && has(node, "mesh") && !title.empty());
+            if (drawing) named |= base == "flame" || base == "foot" || base == "base" || base == "rim" || base == "well" || base == "cup" ||
+                                  base == "back left" || base == "back right" || base == "front left" || base == "front right";
+            else if (!village) for (const auto* n : {"lid","lining","left","right","left-grip","right-grip","lock","hinge","light"}) named |= base == n;
             if (village) for (const auto* n : kSigns) named |= base == n;
             if (named) {
                 if (model.part(title, true)) return false;
@@ -322,7 +346,7 @@ struct Reader {
             for (const auto& p : primitives.array()->values) if (!triangles(p,part,transforms[k])) return false;
         }
         for (auto& part : model.parts) {
-            finish(part, village);
+            finish(part, village, drawing);
             std::stable_sort(part.faces.begin(),part.faces.end(),[](const Face& a,const Face& b){return a.surface[0]<b.surface[0];});
         }
         return true;
@@ -339,7 +363,7 @@ struct Reader {
             !pos.open(doc, bin, whole(attrs, "POSITION"), 3) || !normal.open(doc, bin, whole(attrs, "NORMAL"), 3) ||
             !uv.open(doc, bin, whole(attrs, "TEXCOORD_0"), 2) ||
             !info.open(doc, bin, whole(field(p, "extras"), "surface"), 1) ||
-            (village && (!finish.open(doc, bin, whole(attrs, "_FINISH"), 4) || finish.count != pos.count)) ||
+            ((village || drawing) && (!finish.open(doc, bin, whole(attrs, "_FINISH"), 4) || finish.count != pos.count)) ||
             pos.count > 65536 || pos.count != normal.count || uv.count != pos.count || index.count % 6 || info.count != index.count / 6 * 8 ||
             index.count / 6 > left) return reason = "Use Save to the game. The faces or their surface data are incomplete or too large.", false;
         left -= index.count / 6;
@@ -362,6 +386,9 @@ struct Reader {
                               uv.at(at * 2), uv.at(at * 2 + 1), finish.at(at * 4), finish.at(at * 4 + 1), finish.at(at * 4 + 2), finish.at(at * 4 + 3)};
                 if (!(length(v.place()) <= 256 && std::abs(length(v.normal()) - 1) < 0.001 && std::abs(v.u) <= 4096 && std::abs(v.v) <= 4096 &&
                       std::abs(v.wear) <= 4 && std::abs(v.worn) <= 4 && std::abs(v.along) <= 4096 && std::abs(v.across) <= 4096)) return false;
+                // The original artist's points have a sub-pixel remainder in
+                // the last three finish channels. Never let it move a surface.
+                if (drawing && (std::abs(v.worn) > .0001 || std::abs(v.along) > .0001 || std::abs(v.across) > .0001)) return false;
                 face.points[i] = v;
             }
             part.faces.push_back(face);
@@ -441,7 +468,9 @@ bool lay_wood(const ModelSpace& space, const Face& face, int flags, WoodPlace (&
         const auto start = [&](const Vector& where) {
             const Vector basis[] = {axes.right, axes.down, axes.out};
             const Timber board({}, extent, basis, (flags & kGrownUp) != 0, where);
-            const int axis = board.way() == Timber::kBoards ? 2 : board.way();
+            // Up runs along local Y on the front of a crate.
+            const int up = (flags & 32) ? 1 : 2;
+            const int axis = board.way() == Timber::kBoards ? up : board.way();
             if (!cut) {
                 return begins_there(where, basis[axis]);
             }
@@ -458,7 +487,10 @@ bool lay_wood(const ModelSpace& space, const Face& face, int flags, WoodPlace (&
         old = begins_there(origin, extent);
         // A complete ring returns to its first point. Do not let the
         // sign of a rounding remainder reverse its fibres.
-        here = begins_there(space.place(origin), length(extent) < 1e-8 ? Vector{1, 0, 0} : extent);
+        const Vector placed = space.place(origin);
+        if (length(placed - origin) < 1e-8) return cut;
+        const Vector run = space.right * extent.x + space.down * extent.y + space.out * extent.z;
+        here = begins_there(placed, length(run) < 1e-8 ? Vector{1, 0, 0} : run);
     }
     for (auto& place : wood) {
         place.along += here.along - old.along;
@@ -520,7 +552,8 @@ bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Mod
 bool replace(Name name, Bytes bytes, std::string& reason) {
     reason = "Please save this model again as a complete GLB.";
     Model next;
-    if (!read_model(bytes, name >= kPegged, files().paints, next, reason)) return false;
+    Reader reader{{}, {}, {}, kMostFaces, name >= kPegged, reason, files().paints, name == kTorch};
+    if (!reader.read(bytes, next)) return false;
     for (const bool fine : {true, false}) {
         const auto need = [&](const char* piece) {
             const Part* p = next.part(piece, fine);
@@ -531,6 +564,16 @@ bool replace(Name name, Bytes bytes, std::string& reason) {
         if (name == kSign) {
             for (const char* piece : kSigns) if (!need(piece)) return false;
         } else if (!need("body")) return false;
+        if (name == kTorch) {
+            for (const auto* mark : {"flame", "foot"}) {
+                const auto* part = next.part(mark, fine);
+                if (!part || !part->faces.empty()) {
+                    reason = std::string("Keep the empty named ") + mark + " in the torch.";
+                    return false;
+                }
+            }
+            continue;
+        }
         if (name >= kPegged) continue;
         if (!need("lid")) return false;
         const Part* hinge = next.part("hinge", fine);
@@ -566,15 +609,15 @@ const Model& get(Name name) {
 
 // A carving stands upright in Blender. The roof mount uses rows down its
 // face instead. Its pitch, the eye and the light come from the room.
-void put(const Modeller& maker, Name name, int frame) {
+void put(const Modeller& maker, Name name, int frame, const Selection& select) {
     const bool sign = name == kSign, around = AllAround::is_on();
-    const auto& file = get(name);
-    const bool fine = file.workshop_detail.value_or(maker.is_fine());
-    const Part* part = file.part(sign ? kSigns[std::clamp(frame, 0, 9)] : "body", fine);
-    if (!part) return;
+    const Model& model = get(name);
+    const bool fine = model.workshop_detail.value_or(maker.is_fine());
+    const Part* body = model.part(sign ? kSigns[std::clamp(frame, 0, 9)] : "body", fine);
+    if (!body) return;
     const ModelSpace& space = maker.space();
     auto& out = maker.corners();
-    const auto show = [&](const Face& face) {
+    const auto show = [&](const Part& part, const Face& face, double shade) {
         const auto& ink = paint(face.paint);
         const int flags = static_cast<int>(face.surface[2]);
         const auto tint = painted(static_cast<PaintBox::Colour>(ink.swatch), ink.matter);
@@ -593,11 +636,11 @@ void put(const Modeller& maker, Name name, int frame) {
         WoodPlace wood[4];
         for (size_t i = 0; i < 4; i++) {
             const Point& v = face.points[i];
-            const Vector p = part->pivot + v.place();
+            const Vector p = part.pivot + v.place();
             const Vector local = sign ? Vector{p.x, 20 - p.z, p.y} : p;
             const Vector at = space.place(local);
             Vector normal = normals[i];
-            double light = (around ? v.wear : v.worn) * std::clamp(space.light + space.light_down * local.y + space.light_out * local.z, space.least, 1.0);
+            double light = shade * (around ? v.wear : v.worn) * std::clamp(space.light + space.light_down * local.y + space.light_out * local.z, space.least, 1.0);
             if (around && normal.z < 0) {
                 light *= 1 + 0.55 * normal.z;
                 if (!space.relit) normal = unit({normal.x, normal.y, 0});
@@ -616,17 +659,31 @@ void put(const Modeller& maker, Name name, int frame) {
             WoodGrain::tell(corners, wood, cut);
         }
     };
-    if (around) {
-        std::vector<const Face*> order;
-        for (const Face& face : part->faces) order.push_back(&face);
-        std::stable_sort(order.begin(), order.end(), [](const Face* a, const Face* b) { return a->surface[1] < b->surface[1]; });
-        for (const Face* face : order) show(*face);
-    } else {
-        // Only hand-finished models use a negative rank for a hidden face.
-        // An ordinary mesh can extend behind or below its own origin.
-        const bool ordinary = get(name).ordinary;
-        for (const Face& face : part->faces) if (ordinary || face.surface[0] >= 0) show(face);
+    // The two views can interleave the same pieces differently. Keep the
+    // pivots with the faces until all the visible cuts are in drawing order.
+    struct Cut {
+        const Part* part;
+        const Face* face;
+        double shade;
+    };
+    const int view = around ? 1 : 0;
+    const bool light = light_part(body->name);
+    std::vector<Cut> order;
+    order.reserve(body->faces.size());
+    for (const Part& part : model.parts) {
+        if (sign ? &part != body : light_part(part.name) != light) continue;
+        std::string_view title(part.name);
+        if (light) title.remove_suffix(6);
+        const double shade = select ? select(title) : 1;
+        if (shade == 0) continue;
+        for (const Face& face : part.faces) {
+            // Negative ranks hide a cut in a hand-finished model. An
+            // ordinary mesh can extend behind or below its own origin.
+            if (model.ordinary || face.surface[view] >= 0) order.push_back({&part, &face, shade});
+        }
     }
+    std::stable_sort(order.begin(), order.end(), [view](Cut a, Cut b) { return a.face->surface[view] < b.face->surface[view]; });
+    for (Cut cut : order) show(*cut.part, *cut.face, cut.shade);
 }
 
 }  // namespace beyond::ModelFiles

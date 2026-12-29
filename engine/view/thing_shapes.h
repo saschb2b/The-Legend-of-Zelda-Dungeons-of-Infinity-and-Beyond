@@ -20,6 +20,9 @@ constexpr int kThingShapes = 54;
 constexpr int kFineShapes = 6, kCoarseShapes = 2;
 constexpr double kPlateHigh = 2, kPlateY = -8.4;  // the plate of a pot (kPieceTable), and so far behind its foot is the middle of the pot on it
 
+// Offset from the middle of the torch at floor level.
+ShapeMaker::Vector torch_flame();
+
 // The book on the pegged table is a separate object in the game.
 void add_library_book(const SolidPlace& place, bool fine, ShapeFaces& to);
 

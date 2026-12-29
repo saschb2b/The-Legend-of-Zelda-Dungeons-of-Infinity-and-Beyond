@@ -11,6 +11,7 @@
 #include "app/version.h"
 #include "core/log.h"
 #include "data/additions.h"
+#include "data/media.h"
 #include "library/device_report.h"
 #include "library/engine.h"
 #include "library/library.h"
@@ -177,21 +178,37 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     // others, so it would take one button for another. Without its list it uses GameMaker's own numbers, which are right here.
     program.files.set_stand_in("data/controller_db/sdl2.txt", "# Controllers: the program knows them by itself.\n");
 
-    std::vector<uint8_t> file;
-    if (!program.files.read(options.game_file, file)) {
-        const bool damaged = program.files.exists(options.game_file);
-        error = (damaged ? "" : "there is no ") + options.game_file + " in " + program.files.game_folder() + (damaged ? " cannot be read" : "");
-        return false;
-    }
     Game game;
-    if (!load_game(std::move(file), game, error)) {
-        error = options.game_file + " cannot be used: " + error;
-        return false;
+    const NativeCode* const scripts = options.interpret ? nullptr : program.scripts;
+    if (scripts && options.game_file == "game.droid") {
+        size_t size = 0;
+        program.files.find_size(options.game_file, size);
+        if (!load_tables(program.pack.bytes(), program.files.find_parts(options.game_file), size, game, error)) return false;
+        for (const char* name : {"data/controller_db/controllerblacklist.csv", "data/controller_db/controllertypes.csv"}) {
+            std::vector<uint8_t> data;
+            if (!program.files.read(name, data)) {
+                error = std::string(name) + " is missing";
+                return false;
+            }
+            if (!check_media(name, {data.data(), data.size()}, error)) return false;
+            program.files.set_stand_in(name, std::string(data.begin(), data.end()));
+        }
+        program.files.only_sound_groups();
+    } else {
+        std::vector<uint8_t> file;
+        if (!program.files.read(options.game_file, file)) {
+            const bool damaged = program.files.exists(options.game_file);
+            error = (damaged ? "" : "there is no ") + options.game_file + " in " + program.files.game_folder() + (damaged ? " cannot be read" : "");
+            return false;
+        }
+        if (!load_game(std::move(file), game, error)) {
+            error = options.game_file + " cannot be used: " + error;
+            return false;
+        }
     }
     program.meanwhile();
     if (!has_additions(game) && !add_pack(program, game, error)) return false;
     if (!options.workshop.empty() && !workshop_.open(options, program.files, game, error)) return false;
-    const NativeCode* const scripts = options.interpret ? nullptr : program.scripts;
     if (scripts && !join(*scripts, game, error)) {
         error = options.game_file + " cannot be used: " + error;
         return false;
@@ -232,6 +249,7 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     engine.world.strict = options.strict;
     if (!options.counted()) knows_computer_ = recall_quality(engine);
     engine.hd_view.choice.keep_scale(options.pixels);
+    if (options.room_memory > 0) engine.hd_view.workshop().keep(static_cast<size_t>(options.room_memory) << 20);
     if (options.impatient) engine.hd_view.linger().switch_off();
     begun_ = true;
     engine.world.start(program.meanwhile);
