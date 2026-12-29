@@ -31,6 +31,21 @@ int main() {
         }
     }
     {
+        const auto& pot = get(kPot);
+        const auto& profile = PotLine::profile();
+        check(profile.knots.front().wide > 0 && profile.knots.back().wide == 0, "the pot ends at the centre of its floor");
+        for (const bool fine : {false, true}) {
+            check(pot.part("body", fine) && pot.part("paint", fine), "the pot has both body and paint");
+        }
+        auto broken = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kPot));
+        const std::string mark = "profile";
+        const auto at = std::search(broken.begin(), broken.end(), mark.begin(), mark.end());
+        if (at != broken.end()) *at = 'b';
+        std::string why;
+        check(!replace(kPot, view(broken), why) && why.find(mark) != std::string::npos && &PotLine::profile() == &profile,
+              "keep the old profile and meshes together on a bad save");
+    }
+    {
         const auto& torch = get(kTorch);
         for (const bool fine : {false, true}) {
             const auto* cup = torch.part("cup", fine);
@@ -44,6 +59,17 @@ int main() {
         if (at != broken.end()) *at = 'b';
         std::string why;
         check(!replace(kTorch, view(broken), why) && why.find(name) != std::string::npos && torch_flame().z == mark.z, "keep the old torch if the flame is missing");
+    }
+    {
+        const auto& block = get(kBlock);
+        for (const bool fine : {true, false}) {
+            const auto* body = block.part("body", fine);
+            const auto* foot = block.part("foot", fine);
+            check(body && !body->faces.empty() && foot && foot->faces.empty(), "the blocks share a body and foot");
+            if (body && !body->faces.empty()) {
+                check(paint(body->faces.front().paint).matter == Matter::kClay, "the push block has the finish of a wall block");
+            }
+        }
     }
     {
         const auto& block = get(kSpikes);

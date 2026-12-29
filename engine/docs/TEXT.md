@@ -58,7 +58,8 @@ What the game compares, saves, sends or writes into its log has a name of its ow
 | `beyond_key(text)` | "play.curse.buy", or "" for a text that does not come from `Say` |
 | `beyond_value(text, "count")` | What it was said with |
 | `beyond_in_english(text)` | The same in English and without its marks: for the log, and for the two sentences that the author keeps in the saves |
-| `beyond_capitals(text)`, `beyond_plain(text)` | Capitals for all letters, and letters without their accents. `string_upper` only knows A to Z |
+| `beyond_capitals(text)`, `beyond_plain(text)` | Capitals for all letters, and letters without their accents. Turkish keeps the dot in i → İ. Use ASCII case for internal names |
+| `beyond_unshifted(text)` | A key typed without Shift, including I → ı and İ → i in Turkish |
 
 A sentence of the author's data, what a villager says or what is written on a grave, is found by a checksum (`game/text/authors.txt`, `beyond_authors`), so it does not have to be changed there. What he quotes from others stands in his data only, and its text here is `{text}`.
 
@@ -82,17 +83,35 @@ What somebody has *made* of a text, by cutting it into lines or painting it into
 
 ### Japanese letters
 
-Each build reads the texts of the game in `game/text/ja.po`, even while the language is being tried. `tools/letter_pages.py` takes just those signs from `game/pictures/letters_ja.png`, in the order of the file beside it. One grey row holds the ink and shade at 20 × 20 each, then the distances for headings and words in the world at 40 × 40 each. The four colours, the small letters and the first page use the same ink. Touch labels use the last of the three drawings. Everybody gets 日本語 for the language list. The rest is read only when the player chooses Japanese.
+Each build reads the texts of the game in `game/text/ja.po`, even while the language is being tried. `tools/letter_pages.py` takes just those signs from `game/pictures/letters_ja.png`, in the order of the file beside it. One grey row holds the ink and shade at 20 × 20 each, then the distances for headings and words in the world at 40 × 40 each. The four colours, the small letters and the first page use the same ink. Touch labels use the last of the three drawings. The same goes for `ko`, `zh-Hans`, `zh-Hant` and `ru`. Everybody gets the signs for the language list. The rest is read only when the player chooses that language. A sign may be written differently in another region. The local drawing comes first when the menu names have a drawing of it too.
 
-Ordinary builds need no font files. For new signs, put the following three fonts under `build/fonts/`. Their [licences](../../platforms/licenses/japanese-letters.txt) travel with the game.
+The Russian capitals and small letters have eleven and eight rows of ink, as in the original. `tools/letters_ru.txt` supplies the strokes that differ from Latin. The right edge of the ink determines their advance, including in the headings and on touch buttons. Keep `LetterPages::advance` and `letter_pages.advance` together.
+
+Ordinary builds need no font files. For new signs, put the fonts for that language under `build/fonts/`. The [Japanese licences](../../platforms/licenses/japanese-letters.txt) and [other notices](../../platforms/licenses/more-letters.txt) travel with the game.
 
 | Font | File under `build/fonts/` |
 | --- | --- |
 | [Fusion Pixel 12](https://github.com/TakWolf/fusion-pixel-font/releases/download/2026.11.10/fusion-pixel-font-12px-monospaced-ttf-v2026.11.10.zip) | `fusion12/fusion-pixel-12px-monospaced-ja.ttf` |
 | [Zen Antique](https://raw.githubusercontent.com/google/fonts/main/ofl/zenantique/ZenAntique-Regular.ttf) | `zenantique/ZenAntique-Regular.ttf` |
 | [Zen Kaku Gothic New](https://raw.githubusercontent.com/google/fonts/main/ofl/zenkakugothicnew/ZenKakuGothicNew-Medium.ttf) | `zenkakugothicnew/ZenKakuGothicNew-Medium.ttf` |
+| [AlegreyaSans-Medium](https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-Medium.ttf) | `alegreyasans/AlegreyaSans-Medium.ttf` |
+| [NotoSansCJKkr-Medium](https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/OTF/Korean/NotoSansCJKkr-Medium.otf) | `notosanskr/NotoSansCJKkr-Medium.otf` |
+| [NotoSansCJKsc-Medium](https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Medium.otf) | `notosanssc/NotoSansCJKsc-Medium.otf` |
+| [NotoSansCJKtc-Medium](https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/OTF/TraditionalChinese/NotoSansCJKtc-Medium.otf) | `notosanstc/NotoSansCJKtc-Medium.otf` |
+| [NotoSerifCJKkr-SemiBold](https://raw.githubusercontent.com/notofonts/noto-cjk/main/Serif/OTF/Korean/NotoSerifCJKkr-SemiBold.otf) | `notoserifkr/NotoSerifCJKkr-SemiBold.otf` |
+| [NotoSerifCJKsc-SemiBold](https://raw.githubusercontent.com/notofonts/noto-cjk/main/Serif/OTF/SimplifiedChinese/NotoSerifCJKsc-SemiBold.otf) | `notoserifsc/NotoSerifCJKsc-SemiBold.otf` |
+| [NotoSerifCJKtc-SemiBold](https://raw.githubusercontent.com/notofonts/noto-cjk/main/Serif/OTF/TraditionalChinese/NotoSerifCJKtc-SemiBold.otf) | `notoseriftc/NotoSerifCJKtc-SemiBold.otf` |
+| [PT_Serif-Web-Bold](https://raw.githubusercontent.com/google/fonts/main/ofl/ptserif/PT_Serif-Web-Bold.ttf) | `ptserif/PT_Serif-Web-Bold.ttf` |
+
+From the same Fusion Pixel archive take the files ending in `-ko.ttf`, `-zh_hans.ttf` and `-zh_tw.ttf` for Korean, Simplified Chinese and Traditional Chinese respectively. Their Noto regions are KR, SC and TC. The file ending in `-latin.ttf` supplies any extra signs in Russian.
 
 With Pillow installed, run `python3 engine/tools/letters.py --pages game/text/ja.po` and commit the two changed files in `game/pictures/` with the words. To draw them all again, move both files aside first. With the fonts at hand the packer can draw a missing sign for a trial build. A build without them names what is missing. The host tests check the saved drawings of every sign.
+
+One command updates the four new sheets from the catalogues, including words that changed during proofreading.
+
+```sh
+python3 engine/tools/letters.py --pages game/text/ru.po game/text/ko.po game/text/zh-Hans.po game/text/zh-Hant.po
+```
 
 For another language with square signs, add its name to `NAMES` in `letter_pages.py` and its fonts to `make_rows` in `letters.py`, then make its drawings the same way.
 
@@ -102,7 +121,9 @@ The game breaks a line at a space, or between signs in kana, Han or Hangul. `cor
 
 `line_words` gives the pieces of one paragraph. It keeps a real space at the beginning of the next piece, so joining them gives the original text. Drop that space only at the beginning of a new line. The first page and the drawing of text ask it directly. Scripts ask `beyond_line_words(text)`, which gives `undefined` when the old split at spaces suffices. A button or a word in gold stays whole, with a following particle if there is one. A word too wide for a line stays whole too, so that the tools can name it.
 
-Of these breaks, `line_end` prefers punctuation, a space and the change from hiragana to the next word. An お or ご stays with its noun, and 切り替え stays in one piece. If no such break fills half a line, any permitted break will do. Leave at least three signs for the last line when possible. The scripts measure their own coloured words and buttons, then ask `beyond_line_end` which break to use.
+With Hangul, `line_end` prefers the last space that fits. Only when a word itself is longer than the line can it break between syllables. With Han alone the last permitted break wins, leaving three signs for the final line when possible. A closing sign such as 。 or 」 stays with the preceding word and an opening sign like 「 with the following one.
+
+With kana, `line_end` prefers punctuation, a space and the change from hiragana to the next word. An お or ご stays with its noun, and 切り替え stays in one piece. If no such break fills half a line, any permitted break will do. Leave at least three signs for the last line when possible. The scripts measure their own coloured words and buttons, then ask `beyond_line_end` which break to use.
 
 The box of a message keeps one pixel free on a line it breaks itself. Each sentence stays together. If another sentence would overflow, the rest of the page stays empty. In the flat view a question leaves the third line for the answers. Run `python3 -m unittest discover -s tests/host -p test_texts.py -k whole_sentences` to check all languages. A failure gives the language, key, page and words around the break. This includes item descriptions and the combinations of curse effects and tasks. Words said in passing use the same breaks, but balance the two lines above a head.
 

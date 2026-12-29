@@ -197,7 +197,7 @@ private:
     void add_ends(const Run& run, const WallCourse& course, double from, double to, std::vector<Corner>& corners) const;
     static Stone shape(const Run& run, const WallCourse& course, const Place& place, bool on_top, bool in_hall);
     static Stone hang(const Run& run, const WallCourse& course, const Place& place);  // wall_fringes.cpp
-    static Stone grow(const Run& run, const WallCourse& course, const Place& place);  // wall_lumps.cpp
+    Stone grow(const Run& run, const WallCourse& course, const Place& place) const;  // wall_lumps.cpp
     class Carver;  // wall_friezes.cpp
     void add_eyed(const Run& run, const WallCourse& course, const Place& place, double lit, std::vector<Corner>& corners) const;
     void add_ringed(const Run& run, const WallCourse& course, const Place& place, double lit, std::vector<Corner>& corners) const;
