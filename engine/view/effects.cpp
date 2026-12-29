@@ -377,7 +377,9 @@ void Effects::end(const std::vector<Stand>& stands, const Heroes& heroes, int64_
     after_bands_ = pieces_.size();
     move_bolts();
     if (keeps_) before_.belongs(ShownBefore::kNobody, shown_, pieces_);
-    storm_.step({camera_, pictures, elapsed_, lighting_, stands, link_, world_.party.size(), {players_[0].facing, players_[1].facing}});
+    std::array<int, Heroes::kMost> facing;
+    std::transform(players_.begin(), players_.end(), facing.begin(), [](const Player& one) { return one.facing; });
+    storm_.step({camera_, pictures, elapsed_, lighting_, stands, link_, world_.party.places(), facing});
     if (storm_.falls() && lighting_.rain()) blow_leaves(pictures);
     for (const Heroes::Place& hero : heroes) {
         Player& player = players_[static_cast<size_t>(hero.hero)];

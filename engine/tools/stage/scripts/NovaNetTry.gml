@@ -50,7 +50,7 @@ function NovaNet_Step(frame) {
 
 function NovaNet_Trace(frame) {
     var trace = global.NovaNetTrace, places = {}, order = "", text = "", before = beyond_party_now();
-    for (var who = 0; who < beyond_party_size(); who++) {
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) {
         beyond_party_turn(who);
         with (all) {
             var name = string(real(id));
@@ -74,7 +74,7 @@ function NovaNet_Short(what) {
 }
 function NovaNet_Likes(frame) {
     var before = beyond_party_now();
-    for (var who = 0; who < beyond_party_size(); who++) {
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) {
         beyond_party_turn(who);
         with (all) {
             var text = string(x) + "," + string(y) + " depth " + string(depth) + " sprite " + string(sprite_index) + " " + string(image_index) + " speed " + string(speed), names = variable_instance_get_names(id);

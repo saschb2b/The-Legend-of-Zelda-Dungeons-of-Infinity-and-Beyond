@@ -107,7 +107,7 @@ void add_banded(Modeller& to, double side, const Woods& woods, bool has_lock) {
     for (const double y : {1.0, 11.6, 19.6}) {
         add_block(to, side, {kLeft, y, -0.8}, {kMiddle - 0.1, y + 2.7, 0.7}, 0.6, woods.band);
         for (const double x : {9.6, 13.6}) {
-            if (!has_lock || x < 12 || y < 5) to.ball({kMiddle + side * (kMiddle - x), y + 1.35, 0.7}, {0.7, 0.7, 0.6}, woods.dark_band);
+            if (!has_lock || x < 12 || y < 5) to.ball({kMiddle + side * (kMiddle - x), y + 1.35, 0.7}, {0.7, 0.7, 0.6}, woods.dark_band, Modeller::kStud);
         }
     }
 }
@@ -127,7 +127,7 @@ void add_old(Modeller& to, double side, const Woods& woods, bool has_lock) {
     const double tilt = side * 0.5;
     to.plate(on_side(side, {{kLeft, 12 + tilt}, {kMiddle - 0.1, 12.3}, {kMiddle - 0.1, 15}, {kLeft, 14.8 + tilt}}), {kMiddle + side * 5, 13.5}, -0.4, 1, 0.6, woods.band);
     for (const double x : {3.4, 7.4}) {
-        if (!has_lock || x > 5) to.ball({kMiddle + side * x, 13.5 + tilt * 0.5, 1}, {0.55, 0.55, 0.5}, woods.dark_band);
+        if (!has_lock || x > 5) to.ball({kMiddle + side * x, 13.5 + tilt * 0.5, 1}, {0.55, 0.55, 0.5}, woods.dark_band, Modeller::kStud);
     }
 }
 
