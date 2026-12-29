@@ -30,7 +30,10 @@ Arrival::Arrival(const Texts& texts, Request request)
 
 Arrival::Story Arrival::story() const { return {package_.empty(), done_, Clock::now() - since_, start_.trouble()}; }
 
-bool Arrival::is_there(const Request& request) { return file_size(request.folder + "/" + Files::kPackage) == request.original.size; }
+bool Arrival::is_there(const Request& request) {
+    const auto size = file_size(request.folder + "/" + Files::kPackage);
+    return size == request.original.size || size == kNewer.size;
+}
 
 bool Arrival::is_right(const Request& request) {
     FileReader file;
@@ -42,7 +45,7 @@ bool Arrival::is_right(const Request& request) {
         if (!file.read(at, piece.data(), piece.size())) return false;
         checksum.add({piece.data(), piece.size()});
     }
-    return checksum.finish() == request.original.checksum;
+    return checksum.finish() == (file.size() == kNewer.size ? kNewer.checksum : request.original.checksum);
 }
 
 void Arrival::press() { start_.pressed(Clock::now()); }

@@ -14,7 +14,8 @@
 
 namespace beyond::ModelFiles {
 
-enum Name { kChest, kGolden, kLarge, kGreen, kRed, kRibbon, kPegged, kWaved, kSign, kStool, kSlabTable, kDarkTable, kRoundStool, kCrate, kBlueBed, kOpenBed, kLowBed,
+enum Name { kChest, kGolden, kLarge, kGreen, kRed, kRibbon, kTorch, kSpikes,
+            kPegged, kWaved, kSign, kStool, kSlabTable, kDarkTable, kRoundStool, kCrate, kBlueBed, kOpenBed, kLowBed,
             kWardrobe, kCabinet, kDrawers, kLongDrawers, kShortDrawers, kTill, kNames };
 constexpr size_t kMaxBytes = 4 * 1024 * 1024;
 struct Paint {
@@ -23,6 +24,7 @@ struct Paint {
     int patch = -1, swatch = -1;
     uint32_t tones[4]{};
     double grain = 0, streaks = 1;
+    std::string drawing;
 };
 struct Point {
     float x, y, z, nx, ny, nz;
@@ -49,6 +51,14 @@ struct Model {
 };
 
 using Read = std::function<bool(const std::string&, std::vector<uint8_t>&)>;
+// Meshes that take their colours directly from a sprite. In an ordinary
+// export each named part also owns any new geometry parented under it.
+struct Drawing {
+    const char* sprite;
+    const char* upper;  // first part above the base
+    std::vector<std::string> parts;
+};
+const Drawing* drawing_of(Name name);
 std::string path(Name name);
 void start(Read read);
 void stop();

@@ -40,6 +40,11 @@ public:
 
     // False if the file cannot be used, with the reason in `error`.
     bool run(std::string& error);
+    bool validate(std::string& error) {
+        check_references();
+        error = problem_;
+        return good();
+    }
 
 private:
     struct Chunk {

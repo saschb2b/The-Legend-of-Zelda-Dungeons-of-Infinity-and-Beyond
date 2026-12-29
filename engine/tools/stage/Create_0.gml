@@ -64,6 +64,7 @@ function RunDue() {
 function Run(words) {
     switch (words[1]) {
         case "state": return State();
+        case "seats": return Seats();
         case "auto": return NovaBot_Add(words);
         case "rules": return NovaRules_Do(words);
         case "net": return NovaNet_Do(words);
@@ -1051,3 +1052,14 @@ global.NovaWorkshopFloor = 0;
 global.NovaWorkshopScale = 1;
 global.NovaWorkshopLine = "";
 global.NovaWorkshopWarning = false;
+
+// What each player holds. The first one's slot alone would also report a connected controller while he uses the keys.
+function Seats() {
+    var before = beyond_party_now(), hands = "seats";
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) {
+        beyond_party_turn(who);
+        hands += " " + (NovaPad_Expected() ? string(beyond_party_slot()) : "keys");
+    }
+    beyond_party_turn(before);
+    return hands + " light " + string(beyond_party_invitation());
+}
