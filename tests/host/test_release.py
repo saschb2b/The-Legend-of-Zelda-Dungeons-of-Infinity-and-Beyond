@@ -197,7 +197,7 @@ class ReleaseTests(unittest.TestCase):
                 self.write(plan, page)
                 self.assertIn(wanted, self.step('plan', VERSION))
                 self.assertIn(wanted, self.step('cut', VERSION))
-        self.assertIsNone(self.on_origin(f'refs/heads/release-{VERSION}') or None)
+        self.assertIsNone(self.on_origin(f'refs/heads/release/{VERSION}') or None)
 
     def test_what_is_out_already_does_not_come_out_again(self):
         self.commit({'changelog.d/looks/old.md': '- **Old.** Yes.\n'}, 'It came back when somebody merged two branches')
@@ -223,14 +223,14 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn(f'- [{VERSION}](v{VERSION}.md): bark and a stick.\n- [{BEFORE}]', (tree / 'docs/releases/overview.md').read_text(encoding='utf-8'))
         self.assertTrue((tree / f'docs/releases/v{VERSION}.md').read_text(encoding='utf-8').endswith(LIST.format('- Snow.\n\n', 1)), 'a list counts its entries')
         self.assertIn('next: cut --publish', said)
-        self.assertEqual((self.on_origin(f'refs/heads/release-{VERSION}'), self.asked), ('', []))  # nobody has seen it
+        self.assertEqual((self.on_origin(f'refs/heads/release/{VERSION}'), self.asked), ('', []))  # nobody has seen it
         words, head = (self.place / 'request.md').read_text(encoding='utf-8'), self.git('rev-parse', 'HEAD', tree=tree)
         self.assertIn('- **The wood is alive.**\n- **A stick under the thumb.**\n', words)
         self.assertIn('- [x] It runs.\n', words)
-        missing, _ = shape.check(shape.Request(VERSION, words, branch=f'release-{VERSION}'))
+        missing, _ = shape.check(shape.Request(VERSION, words, branch=f'release/{VERSION}'))
         self.assertEqual([point.what for point in missing], [])
         self.assertIn(f'| A stick | <img src="{release.release_notes.RAW}/{head}/docs/images/v{VERSION}/stick.jpg" width="320"> |', words)
-        self.assertRegex(words, rf'\| Bark \| <img src="\S+/[0-9a-f]{{40}}/prs/release-{re.escape(VERSION)}/wood-before\.webp" width="400"> \| <img')
+        self.assertRegex(words, rf'\| Bark \| <img src="\S+/[0-9a-f]{{40}}/prs/release/{re.escape(VERSION)}/wood-before\.webp" width="400"> \| <img')
         self.assertIn('**Open:** nothing.', words)
         self.step('cut', VERSION)
         self.assertEqual(self.git('rev-parse', 'HEAD^{tree}', tree=tree), self.git('rev-parse', f'{head}^{{tree}}'))  # again, from the beginning
@@ -246,7 +246,7 @@ class ReleaseTests(unittest.TestCase):
         tree, words = self.place / 'tree', (self.place / 'request.md').read_text(encoding='utf-8')
         self.assertEqual(sorted(file.name for file in (tree / f'docs/images/v{VERSION}').iterdir()), ['stick.webp', 'wood.webp'])
         self.assertIn(f'/docs/images/v{VERSION}/stick.webp" width="640"> |', words)
-        self.assertEqual(sorted(file.name for file in (self.root / f'.build/pr-media/prs/release-{VERSION}').iterdir()), ['wood-after.webp', 'wood-before.webp'])
+        self.assertEqual(sorted(file.name for file in (self.root / f'.build/pr-media/prs/release/{VERSION}').iterdir()), ['wood-after.webp', 'wood-before.webp'])
         for name in ('stick.webp', 'wood-before.webp'):  # an hour on the train
             with self.subTest(name):
                 (self.place / 'pictures' / name).write_bytes(b'x' * 1_000_001)
@@ -272,7 +272,7 @@ class ReleaseTests(unittest.TestCase):
         self.commit({'game/link.gml': 'my mail is somebody@' 'mail.org\n// write to nobody@example.org\n', 'game/new.bin': '\0', 'game/new.mm': 'x'}, 'Something private')
         self.assertIn('Perhaps not everybody should read this', self.step('check', VERSION, '--publish'))
         self.assertIn('Perhaps not everybody should read this', self.step('cut', VERSION, '--publish'))
-        self.assertEqual((self.on_origin(f'refs/heads/release-{VERSION}'), self.asked), ('', []))
+        self.assertEqual((self.on_origin(f'refs/heads/release/{VERSION}'), self.asked), ('', []))
         said = self.step('check', VERSION)
         self.assertIn('game/link.gml: my mail is somebody@' 'mail.org', said)
         self.assertIn('game: new, and no text: new.bin', said)
@@ -284,9 +284,9 @@ class ReleaseTests(unittest.TestCase):
         self.step('cut', VERSION)
         self.answers['pr create'] = 'https://github.com/x/y/pull/7'
         said = self.step('cut', VERSION, '--publish')
-        head = self.on_origin(f'refs/heads/release-{VERSION}')
+        head = self.on_origin(f'refs/heads/release/{VERSION}')
         self.assertIn(f'gh pr merge 7 --auto --merge --match-head-commit {head}', said)
-        self.assertEqual(self.git('show', f'{self.on_origin("refs/heads/pr-media")}:prs/release-{VERSION}/wood-after.webp', tree=self.origin), 'wood-after.webp')
+        self.assertEqual(self.git('show', f'{self.on_origin("refs/heads/pr-media")}:prs/release/{VERSION}/wood-after.webp', tree=self.origin), 'wood-after.webp')
         self.assertIn('is not merged', self.step('tag', VERSION))
         self.assertIn('is not in main', self.step('tag', VERSION, '--state', 'look', '--publish'))
 
@@ -304,7 +304,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('would tag', self.step('tag', VERSION))
         self.assertIn('linux: failure', self.step('tag', VERSION, '--publish'))
         self.assertEqual(self.on_origin(f'refs/tags/v{VERSION}'), '')
-        self.answers['run view'] = json.dumps(view | {'conclusion': 'success'})
+        self.answers['run view'] = json.dumps(view | {'conclusion': 'success', 'jobs': [{'name': 'CI gate', 'conclusion': 'success'}]})
         said = self.step('tag', VERSION, '--publish')
         self.assertIn('next: files', said)
         self.assertNotIn('Mac', said)
@@ -315,36 +315,46 @@ class ReleaseTests(unittest.TestCase):
         def download(words):
             folder = Path(words[-1])
             folder.mkdir()
-            (folder / 'game.zip').write_text('the game')
-            (folder / 'SHA256SUMS.txt').write_text(f'{hashlib.sha256(b"the game").hexdigest()}  game.zip\n')
+            names = [release.MAC] if 'macos' in words else sorted(release.REQUIRED)
+            for name in names:
+                (folder / name).write_bytes(b'the game')
+            if release.MAC not in names:
+                (folder / release.SUMS).write_text(''.join(f'{hashlib.sha256(b"the game").hexdigest()}  {name}\n' for name in names))
             return ''
-        self.answers |= {f'run list --workflow ci.yml --branch v{VERSION}': json.dumps([run]), 'api': json.dumps({'artifacts': [{'workflow_run': {'id': 6}}]}), 'run download 6': download}
-        right, broken = json.dumps({'status': 'completed', 'conclusion': 'success', 'jobs': []}), {'name': 'start (linux)', 'conclusion': 'failure'}
-        self.answers['run view'] = json.dumps({'status': 'completed', 'conclusion': 'failure', 'jobs': [{'name': 'mac-arm', 'conclusion': 'cancelled'}]})
-        self.assertEqual(self.step('files', VERSION).splitlines()[1:], ['next: try'])
-        self.answers['run view'] = json.dumps({'status': 'in_progress', 'conclusion': '', 'jobs': [broken, {'name': 'mac-arm', 'conclusion': '', 'status': 'queued'}]})
-        said = self.step('files', VERSION)  # which are there before the last Mac has come to an end
-        self.assertIn('2 files', said)
-        self.assertIn('not right: start (linux): failure\nFind out why', said)
-        self.assertNotIn('mac-arm', said)
-        self.assertNotIn('Simulator', said)
-        self.answers['run view'] = json.dumps({'status': 'in_progress', 'conclusion': '', 'jobs': [{'name': 'simulator (iPhone)', 'conclusion': '', 'status': 'in_progress'}, {'name': 'simulator (iPad)', 'conclusion': 'failure'}]})
-        said = self.step('files', VERSION)  # and before the app has played on an iPhone
-        self.assertIn('not right: simulator (iPad): failure\nFind out why', said)
-        self.assertIn('\nsimulator (iPhone): still running. Nobody knows', said)
-        self.answers['run view'] = right
-        with patch.object(trials.Trials, 'one', lambda _, name: 'left out, nobody is here' if name == 'switch' else 'right, after 3 s'), patch.object(shared, 'download'), \
-                patch.object(release, 'is_online', lambda _: False):
+
+        self.answers |= {f'run list --workflow ci.yml --branch v{VERSION}': json.dumps([run]), 'api': json.dumps({'artifacts': [{'expired': False}]}),
+                         'run download': download}
+        right = {'status': 'completed', 'conclusion': 'success', 'jobs': [{'name': 'mac', 'conclusion': 'success'}]}
+        broken = {'name': 'start (linux)', 'conclusion': 'failure'}
+        self.answers['run view'] = json.dumps(right | {'conclusion': 'failure', 'jobs': [broken]})
+        self.assertIn('start (linux): failure', self.step('files', VERSION))
+        self.assertFalse((self.place / 'files').exists())
+        self.answers['run view'] = json.dumps(right | {'jobs': [{'name': 'mac-arm', 'conclusion': 'cancelled'}]})
+        self.assertIn('8 files', self.step('files', VERSION))
+        self.assertIn('run download 5 --name release-v', ' '.join(self.asked))
+        self.answers['api'] = json.dumps({'artifacts': []})
+        ready = [{'name': name, 'conclusion': 'success'} for name in ('CI gate', 'iphone')]
+        waiting = {'name': 'mac', 'conclusion': '', 'status': 'in_progress'}
+        self.answers['run view'] = lambda args: json.dumps(right if str(args[2]) != '5' else {'status': 'in_progress', 'jobs': [*ready, waiting]})
+        self.answers['workflow run files.yml'] = 'https://github.com/x/y/actions/runs/6'
+        self.assertIn('release mac', self.step('files', VERSION, '--publish'))
+        self.assertIn('workflow run files.yml --ref main -f run=5', self.asked)
+        self.assertIn('run download 6 --name release-v', ' '.join(self.asked))
+        self.assertIn('Wait for the Mac', self.step('mac', VERSION))
+        self.answers['run view'] = json.dumps(right | {'jobs': [{'name': 'simulator (iPad)', 'conclusion': 'failure'}]})
+        self.assertIn('simulator (iPad): failure', self.step('files', VERSION))
+        self.answers['run view'] = json.dumps(right)
+        self.asked.clear()
+        with patch.object(trials.Trials, 'one', lambda _, name: 'left out, nobody is here' if name == 'switch' else 'right, after 3 s'), patch.object(shared, 'download'):
+            self.assertIn('missing or failed', self.step('publish', VERSION, '--publish'))
             self.assertIn('switch: left out, nobody is here', self.step('try', VERSION))
             self.assertIn('There is no toaster to try', self.step('try', VERSION, 'toaster'))
             with patch.object(trials.Trials, 'one', lambda *_: 'WRONG, it does not start'):
                 self.step('try', VERSION, 'linux')
-            self.assertIn('all the same:\nlinux: WRONG, it does not start', self.step('publish', VERSION, '--publish'))
-            said = self.step('publish', VERSION)
-            self.assertIn('linux: WRONG', said)
-            self.assertIn(f'as "v{VERSION}: Bark"', said)
-            self.assertIn('switch: left out', said)
+            self.assertIn('linux: WRONG', self.step('publish', VERSION))
+            self.assertIn('linux: WRONG', self.step('publish', VERSION, '--publish'))
             self.assertFalse([line for line in self.asked if re.match('workflow|release', line)])
+            self.step('try', VERSION, 'linux')
 
             def view_release(_):
                 raise shared.Problem('release not found')
@@ -352,22 +362,37 @@ class ReleaseTests(unittest.TestCase):
             self.answers |= {'release view': view_release, 'run list --workflow pages.yml': lambda _: json.dumps(next(runs))}
             self.assertIn('finds it: right', self.step('publish', VERSION, '--publish'))
         done = [line for line in self.asked if re.match('workflow|release create|run view 8', line)]
-        self.assertEqual([line.split(' --')[0] for line in done][:2], ['workflow run pages.yml', 'run view 8'])  # the website first
-        self.assertRegex(done[2], rf'^release create v{re.escape(VERSION)} \S+/SHA256SUMS\.txt \S+/game\.zip --verify-tag --title v\S+: Bark --notes-file \S+ --prerelease --latest=false$')
-        self.assertNotIn('# Game', (self.place / 'words.md').read_text(encoding='utf-8'))
+        self.assertRegex(done[0], rf'^release create v{re.escape(VERSION)} .* --verify-tag --title v\S+: Bark --notes-file \S+ --prerelease --latest=false$')
+        self.assertEqual([line.split(' --')[0] for line in done][1:], ['workflow run pages.yml', 'run view 8'])
+        self.assertIn('macOS will follow', (self.place / 'words.md').read_text())
 
-        # Again, with words that somebody has corrected, and after the first time had broken off among the files
         self.git('switch', '-q', '--detach', 'origin/main')
         self.commit({f'docs/releases/v{VERSION}.md': PAGE.replace('There.', 'There it is.')}, 'Better words')
         self.git('push', '-q', 'origin', 'HEAD:main')
         self.git('switch', '-q', 'look')
-        with patch.object(trials.Trials, 'one', lambda *_: 'right, after 3 s'), patch.object(shared, 'download'), patch.object(release, 'is_online', lambda _: True):
-            self.step('try', VERSION, 'linux')
-            self.answers['release view'] = json.dumps({'assets': [{'name': 'game.zip', 'state': 'uploaded'}, {'name': 'SHA256SUMS.txt', 'state': 'starter'}]})
-            self.step('publish', VERSION, '--publish')
-        self.assertIn('There it is.', (self.place / 'words.md').read_text(encoding='utf-8'))
-        self.assertRegex(self.asked[-2], r'^release upload v\S+ \S+/SHA256SUMS\.txt --clobber$')
-        self.assertRegex(self.asked[-1], r'^release edit v\S+ --draft=false --title .* --prerelease --latest=false$')
+        assets = [{'name': f.name, 'state': 'uploaded', 'digest': 'sha256:' + shared.digest(f)} for f in (self.place / 'files').iterdir()]
+        self.answers['release view'] = json.dumps({'assets': assets, 'isDraft': False})
+        self.asked.clear()
+        with patch.object(trials.Trials, 'one', return_value='right'), patch.object(shared, 'download'), patch.object(release, 'website') as website:
+            self.assertIn('would complete', self.step('mac', VERSION))
+            self.assertFalse([line for line in self.asked if line.startswith(('release upload', 'release edit'))])
+            self.assertIn('now includes', self.step('mac', VERSION, '--publish'))
+            website.assert_called_once()
+            self.assertEqual(len([s for s in self.asked if s.startswith('release upload')]), 2)
+            self.assertRegex(self.asked[-2], r'^release upload v\S+ \S+/SHA256SUMS\.txt --clobber$')
+            self.assertIn('There it is.', (self.place / 'mac-words.md').read_text())
+            self.assertNotIn('macOS will follow', (self.place / 'mac-words.md').read_text())
+            names = [line[66:] for line in (self.place / 'mac' / release.SUMS).read_text().splitlines()]
+            self.assertEqual(names, sorted(release.REQUIRED | {release.MAC}, key=str.casefold))
+            assets.append({'name': release.MAC, 'state': 'uploaded', 'digest': 'sha256:' + shared.digest(self.place / 'mac' / release.MAC)})
+            self.answers['release view'] = json.dumps({'assets': assets, 'isDraft': False})
+            self.asked.clear()
+            self.assertIn('now includes', self.step('mac', VERSION, '--publish'))
+            self.assertEqual(len([s for s in self.asked if s.startswith('release upload')]), 1)
+            self.assertIn('SHA256SUMS.txt --clobber', self.asked[-2])
+            assets[0]['digest'] = 'wrong'
+            self.answers['release view'] = json.dumps({'assets': assets, 'isDraft': False})
+            self.assertIn('differs from the public release', self.step('mac', VERSION, '--publish'))
 
         players, wrong = f'engine/tests/players/{VERSION}', subprocess.CompletedProcess([], 1, 'tent: it has not saved')
         with patch.object(shared, 'heavy', lambda *_, **__: wrong):
@@ -377,7 +402,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('next: plan, for the next version', self.step('back', VERSION))
         self.assertEqual(self.played[2:], [f'{self.root}/older/v{VERSION}/engine/tools/leave_saves.py', VERSION, '--build', f'{self.root}/older/v{VERSION}/build', '--out', f'{self.root}/{players}'])
         self.assertEqual(self.git('show', '--name-only', '--format=%s').splitlines(), [f'The adventures of {VERSION} for later versions', '', f'{players}/tent'])
-        self.assertEqual(self.git('branch', '--list', 'release-*'), '')
+        self.assertEqual(self.git('branch', '--list', 'release/*'), '')
         self.assertFalse((self.place / 'tree').exists())
         self.assertEqual(self.step('back', VERSION).splitlines(), [f'{VERSION} is in this branch already', 'next: plan, for the next version'])
 
@@ -399,6 +424,38 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(wanted), contextlib.nullcontext() if wanted else self.assertRaisesRegex(shared.Problem, 'mac: failure'):
                 self.assertEqual(workflows.ended(run, enough=workflows.only_needs_a_mac), wanted)
             self.assertEqual([*answers], [])
+
+    def test_signature_needs_a_verified_package_and_the_previous_certificate(self):
+        trial = trials.Trials(None, self.place)
+        with patch.object(trial, 'package'), patch.object(trial, 'before'), patch.object(trials, 'signer', side_effect=['old', 'new']):
+            self.assertIn('signing certificate changed', trial.one('signature'))
+        with patch.object(trials.shutil, 'which', return_value='apksigner'), patch.object(subprocess, 'run') as check:
+            check.return_value = subprocess.CompletedProcess([], 1, 'Signer #1 certificate SHA-256 digest: ' + 'a' * 64, 'broken')
+            with self.assertRaisesRegex(shared.Problem, 'Cannot verify'):
+                trials.signer(self.place / 'game.apk')
+
+    def test_changed_checksums_invalidate_earlier_trials(self):
+        self.write()
+        files = self.place / 'files'
+        files.mkdir()
+        (files / release.SUMS).write_text('first')
+        with patch.object(release, 'check_packages'), patch.object(trials, 'use', return_value={'linux': 'right'}):
+            self.step('try', VERSION, 'linux')
+            (files / release.SUMS).write_text('second')
+            self.assertIn('linux: nobody has tried it', self.step('publish', VERSION, '--publish'))
+
+    def test_ahead_joins_the_requested_heads_without_changing_the_checkout(self):
+        self.git('push', '-q', 'origin', 'HEAD:refs/pull/42/head')
+        self.assertIn('refs/release-tests/', self.step('ahead', VERSION, '42'))
+        self.assertEqual(self.git('rev-parse', f'refs/release-tests/{VERSION}^{{tree}}'), self.git('rev-parse', 'HEAD^{tree}'))
+        self.assertEqual(self.git('branch', '--show-current'), 'look')
+        self.assertIn('request numbers', self.step('ahead', VERSION, 'main'))
+
+    def test_the_gate_alone_cannot_replace_the_phone_or_a_failed_start(self):
+        jobs = [{'name': name, 'conclusion': 'success'} for name in ('CI gate', 'iphone')]
+        self.assertFalse(release.ready_without_mac(jobs[:1]))
+        self.assertFalse(release.ready_without_mac(jobs + [{'name': 'start (linux)', 'conclusion': 'failure'}]))
+        self.assertTrue(release.ready_without_mac(jobs + [{'name': 'mac', 'conclusion': ''}]))
 
     def test_a_check_leaves_no_branch(self):
         (self.place).mkdir(parents=True)

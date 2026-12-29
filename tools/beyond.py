@@ -461,7 +461,7 @@ def parser():
         'It only says so. Recordings, saves, notes and what no tool has made stay.', remove={**yes, 'help': 'and removes it'})
     folder = {'default': '', 'metavar': 'FOLDER'}
     add('release', release, RELEASING, ('step', {'help': 'one of these, or several with commas'}), ('version', {'help': 'like 3.0.0 or 3.0.0-beta.6'}),
-        ('names', {'nargs': '*', 'help': 'for pictures and try'}), publish={**yes, 'help': 'does also what others can see'},
+        ('names', {'nargs': '*', 'help': 'request numbers for ahead, names for pictures and try'}), publish={**yes, 'help': 'does also what others can see'},
         state={'default': '', 'metavar': 'COMMIT', 'help': 'the state of the game, or what `tag` tags. What is checked out here if left out'},
         before={**folder, 'help': 'the files of the version before. They come from GitHub if left out'}, media={**folder, 'help': 'a checkout of the branch pr-media, .build/pr-media if left out'},
         saves={**folder, 'help': 'a folder savedata to go on with. The version before begins an adventure if there is none'},
