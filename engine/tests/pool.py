@@ -2,7 +2,8 @@
 """The pool table of the pub: pool.py PROGRAM PACK ORIGINAL [CASE ...]
 
 Somebody plays by himself there (tools/stage/scripts/NovaBotPool.gml), alone, with one friend or with three, up to the golden ball. In other rounds one goes home, a controller is switched
-off, or all of them are taken to another floor. Each time whoever is left plays on, everybody can walk again afterwards, and nothing of the game stays behind.
+off, or all of them are taken to another floor. Each time whoever is left plays on, everybody can walk again afterwards, and nothing of the game stays behind. The best round of whoever has
+played alone is still known when the program begins anew.
 PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`. A minute.
 """
 import argparse
@@ -23,10 +24,10 @@ JOINS = {1: ('--second', 330, '204 88', 'left'), 2: ('--third', 350, '174 114', 
 
 
 class Case:
-    """Who plays, for how many strokes, and what else happens. `wins` is what somebody has to say in the end."""
+    """Who plays, for how many strokes, and what else happens. `wins` is what somebody has to say in the end. `keeps`: the program begins anew, and then knows the best round."""
 
-    def __init__(self, heroes, steps, more=(), leaves=None, off=0, wins=1, again=False):
-        self.heroes, self.steps, self.more, self.leaves, self.off, self.wins, self.again = heroes, steps, list(more), leaves or {}, off, wins, again
+    def __init__(self, heroes, steps, more=(), leaves=None, off=0, wins=1, keeps=False):
+        self.heroes, self.steps, self.more, self.leaves, self.off, self.wins, self.keeps = heroes, steps, list(more), leaves or {}, off, wins, keeps
 
     def commands(self):
         said = [*PUB, *([f'1 most {self.heroes}'] if self.heroes > 2 else [])]
@@ -49,7 +50,7 @@ class Case:
 
 
 CASES = {
-    'alone': Case(1, 7000),
+    'alone': Case(1, 7000, keeps=True),
     'two': Case(2, 14000),
     'four': Case(4, 26000),
     'one goes home': Case(2, 12000, leaves={1: 3}),
@@ -66,12 +67,19 @@ def play(given, case):
         (saves / 'options.ini').write_text('[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="0"\r\n')
         (saves / 'nova-stage.txt').write_text('\n'.join(case.commands()) + '\n')
         call = [given.program, '--additions', given.pack, '--saves', folder, '--hidden', '--fast', '--strict', '--seed', '2', '--screen', '320x240', '--steps', str(case.steps), *case.presses(), given.original]
-        return subprocess.run(call, capture_output=True, text=True, errors='replace', timeout=300)
+        game = subprocess.run(call, capture_output=True, text=True, errors='replace', timeout=300)
+        if not case.keeps or game.returncode:
+            return game, None
+        (saves / 'nova-stage.txt').write_text('\n'.join([*PUB, '440 auto pool 1 1000', '520 get oNovaPool Best']) + '\n')
+        call[call.index('--steps') + 1] = '530'
+        later = subprocess.run(call, capture_output=True, text=True, errors='replace', timeout=300).stdout
+        known = re.search(r'oNovaPool Best (\d+)', later)
+        return game, int(known[1]) if known else 0
 
 
 def look_at(given, name):
     case = CASES[name]
-    game = play(given, case)
+    game, best = play(given, case)
     said = game.stdout
     won = re.findall(r'pool: round (\d+) won by (\d) of (\d) with (\d+) strokes', said)
     left = {int(step): what.strip() for step, what in re.findall(r'^\[stage\] (\d+) (.*)$', said, re.M) if int(step) >= case.steps - 20}
@@ -80,6 +88,8 @@ def look_at(given, name):
         wrong.append(f'exit {game.returncode}')
     if len(won) != case.wins:
         wrong.append(f'{len(won)} rounds have been won and not {case.wins}')
+    if case.keeps and won and best != int(won[0][3]):
+        wrong.append(f'the best round is {best} afterwards')
     if not any('Paused 0' in what for what in left.values()):
         wrong.append('somebody cannot walk')
     if any(re.search(r'oNovaPool State \d', what) for what in left.values()):
