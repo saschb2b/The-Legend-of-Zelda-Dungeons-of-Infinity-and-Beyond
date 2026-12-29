@@ -29,15 +29,15 @@ bool extract(Files& files, const std::string& source, const std::string& path, s
 // The drawing is private. It goes beside the working copy, never into it.
 Pixels drawing(const Game& game, ModelFiles::Name model) {
     int index = -1, width = 32, height = 32, x = 0, y = 0;
-    if (model == kPegged || model == kWaved) {
+    if (model == kPegged || model == kWaved || model == kSlabTable) {
         for (const auto& tiles : game.tilesets) {
             if (tiles.tiles != Sheet::kColumns * Sheet::kRows || tiles.tile_width != 8 || tiles.tile_height != 8) continue;
             index = tiles.picture;
-            x = (model == kPegged ? 62 : 50) * 8;
+            x = (model == kPegged ? 62 : model == kSlabTable ? 54 : 50) * 8;
             y = 76 * 8;
             break;
         }
-    } else {
+    } else if (model < kPegged || model == kSign) {
         const int sprite = find_sprite(game, model == kSign ? "sStoreSign" : kChestTable[model].sprite);
         if (sprite < 0) return {};
         const auto& picture = game.sprites[static_cast<size_t>(sprite)];
@@ -79,15 +79,15 @@ bool ModelWorkshop::open(const Options& options, Files& files, const Game& game,
             !extract(files, "models/palette.json", folder + "palette.json", error)) return false;
         const auto picture = folder + title.substr(0, title.size() - 4) + ".png";
         FileReader existing;
-        if (name_ != kStool && !existing.open(picture)) {
+        if (!existing.open(picture)) {
             const Pixels pixels = drawing(game, name_);
             if (pixels.width > 0) {
                 const auto png = write_png(pixels);
                 if (!write_file(picture, {png.data(), png.size()}, error)) return false;
             }
         }
-        // Give the new stool the vacant place of the waved table in this preview only.
-        if (which == kStool) name_ = kWaved;
+        // Give these pieces the vacant place of the waved table in this preview only.
+        if (which == kStool || which == kSlabTable) name_ = kWaved;
         // Keep the preview independent of the last adventure. Nothing in
         // this room should write a save that changes the next visit.
         files.seal(true);

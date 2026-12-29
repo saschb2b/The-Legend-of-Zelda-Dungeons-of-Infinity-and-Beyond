@@ -19,7 +19,9 @@ namespace beyond::ModelFiles {
 namespace {
 
 constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest", "everywhere/large-chest", "everywhere/green-present",
-                                  "everywhere/red-present", "everywhere/ribbon-chest", "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool"};
+                                  "everywhere/red-present", "everywhere/ribbon-chest", "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
+                                  "village/slab-table"};
+static_assert(std::size(kFiles) == kNames);
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
 struct Files {
@@ -185,8 +187,8 @@ void finish(Part& part, bool village) {
             // Looking down, a long top spans many rows. Its centre may be
             // nearer the eye than a peg resting on its far edge. Draw the
             // layers from the floor up, and equal heights from back to front.
-            f.surface[0] = static_cast<float>(mid.z + .0001 * mid.y);
-            f.surface[1] = static_cast<float>(mid.y + .28 * mid.z);
+            f.surface[0] = static_cast<float>(part.pivot.z + mid.z + .0001 * (part.pivot.y + mid.y));
+            f.surface[1] = static_cast<float>(part.pivot.y + mid.y + .28 * (part.pivot.z + mid.z));
         } else {
             f.surface[1] = inside ? 0 : lock ? 6 : lid ? 5 : name == "body" ? 3 : 1;
             if (inside) f.surface[2] = 1;
@@ -277,6 +279,13 @@ struct Reader {
         std::array<bool,128> seen{};
         std::array<Basis,128> transforms;
         std::array<std::string,128> group;
+        // An ordinary unnamed village mesh still serves as the whole body.
+        bool separate = false;
+        if (village) {
+            for (const Value& node : nodes.array()->values) {
+                if (word(field(node, "name")) == "body") separate = true;
+            }
+        }
         size_t used = 0;
         const auto visit = [&](auto&& recurse, const Value& index, const Basis& parent, std::string owner, int depth) -> bool {
             const double id = number(index, -1);
@@ -289,7 +298,9 @@ struct Reader {
             if (title.size() > 96 || has(node, "skin") || !parent.child(node, transforms[k])) return false;
             const bool light = light_part(title);
             const auto base = light ? title.substr(0, title.size()-6) : title;
-            bool named = base == "body";
+            // Workshop furniture is a set of independently editable objects.
+            // Children still turn with their parent, as on the three-legged stool.
+            bool named = base == "body" || (separate && owner.empty() && has(node, "mesh") && !title.empty());
             if (!village) for (const auto* n : {"lid","lining","left","right","left-grip","right-grip","lock","hinge","light"}) named |= base == n;
             if (village) for (const auto* n : kSigns) named |= base == n;
             if (named) {
@@ -458,7 +469,9 @@ bool lay_wood(const ModelSpace& space, const Face& face, int flags, WoodPlace (&
         old = begins_there(origin, extent);
         // A complete ring returns to its first point. Do not let the
         // sign of a rounding remainder reverse its fibres.
-        here = begins_there(space.place(origin), length(extent) < 1e-8 ? Vector{1, 0, 0} : extent);
+        const Vector placed = space.place(origin);
+        if (length(placed - origin) < 1e-8) return cut;
+        here = begins_there(placed, length(extent) < 1e-8 ? Vector{1, 0, 0} : extent);
     }
     for (auto& place : wood) {
         place.along += here.along - old.along;
@@ -565,11 +578,12 @@ const Model& get(Name name) {
 // face instead. Its pitch, the eye and the light come from the room.
 void put(const Modeller& maker, Name name, int frame) {
     const bool sign = name == kSign, around = AllAround::is_on();
-    const Part* part = get(name).part(sign ? kSigns[std::clamp(frame, 0, 9)] : "body", maker.is_fine());
-    if (!part) return;
+    const Model& model = get(name);
+    const Part* body = model.part(sign ? kSigns[std::clamp(frame, 0, 9)] : "body", maker.is_fine());
+    if (!body) return;
     const ModelSpace& space = maker.space();
     auto& out = maker.corners();
-    const auto show = [&](const Face& face) {
+    const auto show = [&](const Part& part, const Face& face) {
         const auto& ink = paint(face.paint);
         const int flags = static_cast<int>(face.surface[2]);
         const auto tint = painted(static_cast<PaintBox::Colour>(ink.swatch), ink.matter);
@@ -588,7 +602,7 @@ void put(const Modeller& maker, Name name, int frame) {
         WoodPlace wood[4];
         for (size_t i = 0; i < 4; i++) {
             const Point& v = face.points[i];
-            const Vector p = part->pivot + v.place();
+            const Vector p = part.pivot + v.place();
             const Vector local = sign ? Vector{p.x, 20 - p.z, p.y} : p;
             const Vector at = space.place(local);
             Vector normal = normals[i];
@@ -611,17 +625,26 @@ void put(const Modeller& maker, Name name, int frame) {
             WoodGrain::tell(corners, wood, cut);
         }
     };
-    if (around) {
-        std::vector<const Face*> order;
-        for (const Face& face : part->faces) order.push_back(&face);
-        std::stable_sort(order.begin(), order.end(), [](const Face* a, const Face* b) { return a->surface[1] < b->surface[1]; });
-        for (const Face* face : order) show(*face);
-    } else {
-        // Only hand-finished models use a negative rank for a hidden face.
-        // An ordinary mesh can extend behind or below its own origin.
-        const bool ordinary = get(name).ordinary;
-        for (const Face& face : part->faces) if (ordinary || face.surface[0] >= 0) show(face);
+    // The two views can interleave the same pieces differently. Keep the
+    // pivots with the faces until all the visible cuts are in drawing order.
+    struct Cut {
+        const Part* part;
+        const Face* face;
+    };
+    const int view = around ? 1 : 0;
+    const bool light = light_part(body->name);
+    std::vector<Cut> order;
+    order.reserve(body->faces.size());
+    for (const Part& part : model.parts) {
+        if (sign ? &part != body : light_part(part.name) != light) continue;
+        for (const Face& face : part.faces) {
+            // Negative ranks hide a cut in a hand-finished model. An
+            // ordinary mesh can extend behind or below its own origin.
+            if (model.ordinary || face.surface[view] >= 0) order.push_back({&part, &face});
+        }
     }
+    std::stable_sort(order.begin(), order.end(), [view](Cut a, Cut b) { return a.face->surface[view] < b.face->surface[view]; });
+    for (Cut cut : order) show(*cut.part, *cut.face);
 }
 
 }  // namespace beyond::ModelFiles

@@ -74,7 +74,7 @@ void add_slab(Modeller& to, const SlabTones& tones) {
     crack({{18.4, 11.2}, {21.6, 10.6}, {25.4, 11.4}, {28.6, 10.8}});
     crack({{13.4, 13.4}, {10.4, 15.8}, {7.4, 16.8}});
 }
-void add_slab_table(Modeller& to, int) { add_slab(to, {wood(Box::kHoney, 0.92), wood(Box::kBrown, 1.02), wood(Box::kDark), wood(Box::kDark, 0.95), wood(Box::kUmber, 0.8)}); }
+void add_slab_table(Modeller& to, int) { ModelFiles::put(to, ModelFiles::kSlabTable); }
 
 // Dark, and somebody has not finished what is on the plate. Nobody else wants to.
 void add_dark_table(Modeller& to, int) {

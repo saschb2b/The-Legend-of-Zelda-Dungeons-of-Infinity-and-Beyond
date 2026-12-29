@@ -5,7 +5,7 @@ For a quick look, open **Blender 4.2 or newer**, choose **File → Import → gl
 | Folder | Files |
 | --- | --- |
 | [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb` |
-| [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb` (takes the waved table's place in the preview) |
+| [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb` and `slab-table.glb` (take the waved table's place in the preview) |
 
 ## Try a taller lid
 
