@@ -2,7 +2,7 @@
 var _HD = NovaHD_On();
 
 if(ShowRed && !_HD){
-	draw_set_color(#C60000);
+	draw_set_color(merge_color(#200F19, #C60000, global.NovaFlashes / 10));
 	draw_rectangle(oCamera.X, oCamera.Y, oCamera.X2, oCamera.Y2, false);
 }
 
@@ -55,7 +55,7 @@ if(!ShowMenu || _HD){
 if(PendantAni) draw_sprite(sItem_Pendant, Pendant.Revival, oLink.x + 4, PendantAni_Y);
 
 if((FadeToWhite || FadeToGame) && !_HD){
-	draw_set_color(c_white);
+	draw_set_color(merge_color(c_black, c_white, global.NovaFlashes / 10));
 	draw_set_alpha(FadeToWhite_Alpha);
 	draw_rectangle(oCamera.X, oCamera.Y, oCamera.X + CAM_W, oCamera.Y + CAM_H, false);
 	draw_set_alpha(1);

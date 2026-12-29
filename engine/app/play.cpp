@@ -286,9 +286,9 @@ void Play::log_report(const char* when) const {
 }
 
 std::string Play::memory() const {
-    const int taken = memory_in_use(), pictures = static_cast<int>(drawing_.graphics.memory() >> 20);
+    const int taken = memory_in_use(), pictures = static_cast<int>(drawing_.graphics.memory() >> 20), corners = static_cast<int>(drawing_.graphics.corners_memory() >> 20);
     const std::string all = taken > 0 ? std::to_string(taken) + " of " + std::to_string(memory_of_device()) + " MB of memory taken, " : std::string();
-    return all + std::to_string(pictures) + " MB of pictures";
+    return all + std::to_string(pictures) + " MB of pictures, " + std::to_string(corners) + " MB of corners";
 }
 
 bool Play::ended() const { return !engine_ || engine_->world.ended(); }

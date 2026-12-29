@@ -75,9 +75,20 @@ struct Atlas {
     void look_at(double camera_x, double camera_y);
     // For that eye, and who is there: all of this part of the room if it fits, or as much of it around him.
     void show(const Rectangle& room, double at_x, double at_y);
+    // A sideways slide in Medium paints two rooms on the full-sized floor and light maps.
+    // Keep half the spare columns at each edge for the tilted view and light from beside it.
+    bool trim_sides = false;
+    void clip_sides(Graphics& graphics) const {
+        if (!trim_sides) return;
+        const Area& port = graphics.port();
+        graphics.set_clip({port.x + kLeft / 2, port.y, port.width - kLeft, port.height});
+    }
     // Draw into one of the pictures from now on, in the coordinates of the room. The canvas is set as target.
     void use(Graphics& graphics, Place place) const {
-        if (!is_around) return use_all(graphics, place);
+        if (!is_around) {
+            use_all(graphics, place);
+            return clip_sides(graphics);
+        }
         const Area to = area(place);
         graphics.set_view(x + static_cast<float>(drawn.x), y + static_cast<float>(drawn.y), static_cast<float>(drawn.width), static_cast<float>(drawn.height),
                           {to.x + drawn.x, to.y + drawn.y, drawn.width, drawn.height});

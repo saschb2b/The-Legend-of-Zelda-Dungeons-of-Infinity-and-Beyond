@@ -32,7 +32,7 @@ struct Built {
     const Flora* flora = nullptr;
     SolidFaces solid;
     ShapeFaces shape;
-    void gather();
+    void gather(bool keep_grain = false);
     size_t faces() const { return (seen.size() + behind.size() + plants.size() + solid.corners.size() + shape.seen.size() + shape.behind.size()) / 4; }
 };
 

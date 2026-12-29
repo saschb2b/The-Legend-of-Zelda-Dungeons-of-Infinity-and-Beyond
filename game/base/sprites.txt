@@ -1,0 +1,6258 @@
+sprite sAghanim_EnergyShield
+  size 32 32
+  origin 16 16
+  box 0 0 31 31
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 145 234
+sprite sAghanim_GravityBall
+  size 40 42
+  origin 20 17
+  box 4 2 34 31
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 3123 174 51 42
+sprite sAghanim_MorphBall
+  size 26 26
+  origin 13 13
+  box 0 0 25 25
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 333 518 583 959 1819
+sprite sAghanim_NewBlueBall
+  size 22 22
+  origin 11 11
+  box 0 0 21 21
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 519 847
+sprite sArcade_Pitfall
+  size 24 40
+  origin 12 40
+  box 2 18 21 39
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 274
+sprite sArcade_Poker
+  size 23 47
+  origin 12 40
+  box 3 10 19 28
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 134
+sprite sArcade_Screen_Pitfall
+  size 12 8
+  origin 0 0
+  box 0 0 11 7
+  speed 6 0
+  flags 0 0 0 0 0
+  frames 2173 2172 2171
+sprite sArcade_Screen_Poker
+  size 11 9
+  origin 0 0
+  box 0 0 10 8
+  speed 6 0
+  flags 0 0 0 0 0
+  frames 2153
+sprite sArcade_Screen_ShredderTV
+  size 12 8
+  origin 0 0
+  box 0 0 11 7
+  speed 6 0
+  flags 0 0 0 0 0
+  frames 2174
+sprite sArcade_Screen_Zerberk
+  size 12 8
+  origin 0 0
+  box 0 0 11 7
+  speed 6 0
+  flags 0 0 0 0 0
+  frames 2177 2175 2176 2178
+sprite sArcade_ShredderTV
+  size 32 32
+  origin 16 32
+  box 2 8 29 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 259
+sprite sArcade_Zerberk
+  size 24 40
+  origin 12 40
+  box 2 18 21 39
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 275
+sprite sArcade
+  size 24 40
+  origin 12 40
+  box 0 0 21 39
+  speed 30 0
+  flags 0 0 0 2 0
+  frames 273
+sprite sArcadeFront
+  size 16 40
+  origin 8 40
+  box 0 0 15 39
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 357 356 359 360 358
+sprite sArcadePlayer0
+  size 16 21
+  origin 8 20
+  box 0 0 15 20
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 779 781 780
+sprite sArcadePlayer1
+  size 15 22
+  origin 7 21
+  box 0 0 14 21
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 836 838 837
+sprite sArcadePlayer10
+  size 16 23
+  origin 8 22
+  box 0 2 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 783 782 784
+sprite sArcadePlayer11
+  size 16 23
+  origin 8 22
+  box 0 2 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 786 785 787
+sprite sArcadePlayer12
+  size 16 23
+  origin 8 22
+  box 0 1 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 742 741 743
+sprite sArcadePlayer13
+  size 16 23
+  origin 8 22
+  box 1 0 14 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 864 863 865
+sprite sArcadePlayer2
+  size 16 23
+  origin 8 22
+  box 0 0 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 682 681 683
+sprite sArcadePlayer3
+  size 16 23
+  origin 8 22
+  box 0 0 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 684 686 685
+sprite sArcadePlayer4
+  size 16 23
+  origin 8 22
+  box 0 0 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 687 688 689
+sprite sArcadePlayer5
+  size 16 23
+  origin 8 22
+  box 0 0 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 690 692 691
+sprite sArcadePlayer6
+  size 16 23
+  origin 8 22
+  box 0 2 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 789 788 790
+sprite sArcadePlayer7
+  size 16 23
+  origin 8 22
+  box 0 2 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 792 791 793
+sprite sArcadePlayer8
+  size 16 23
+  origin 8 22
+  box 1 0 14 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 867 866 868
+sprite sArcadePlayer9
+  size 16 23
+  origin 8 22
+  box 0 0 14 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 769 768 770
+sprite sArcadePlayerTMNT
+  size 16 23
+  origin 8 22
+  box 0 0 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 693 694 695
+sprite sArcadeScreen0
+  size 12 8
+  origin 0 0
+  box 0 0 11 7
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 2181 2179 2180
+sprite sArcadeScreen1
+  size 12 8
+  origin 0 0
+  box 0 0 11 7
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 2184 2182 2183
+sprite sArcadeScreen2
+  size 12 8
+  origin 0 0
+  box 0 0 11 7
+  speed 5 0
+  flags 0 0 0 0 0
+  frames 2187 2185 2186
+sprite sArcadeScreen3
+  size 12 8
+  origin 0 0
+  box 0 0 11 7
+  speed 5 0
+  flags 0 0 0 0 0
+  frames 2190 2188 2189
+sprite sArrow_Pal
+  size 3 5
+  origin 0 0
+  box 0 0 6 7
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 3057
+sprite sArrow
+  size 8 16
+  origin 4 3
+  box 0 0 6 7
+  speed 32 0
+  flags 0 0 0 2 0
+  frames 2822 2525 2579 2631 2578 2630 2580 2632 2577 2629
+sprite sArrowSwitch
+  size 10 10
+  origin 0 0
+  box 0 0 9 9
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2126
+sprite sBeam_Down
+  size 16 8
+  origin 8 5
+  box 0 0 15 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1935 1934
+sprite sBeam_Left
+  size 8 16
+  origin 3 8
+  box 0 0 7 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1937 1936
+sprite sBeam_Right
+  size 8 16
+  origin 5 8
+  box 0 0 7 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1939 1938
+sprite sBeam_Up
+  size 16 8
+  origin 8 3
+  box 0 0 15 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1940 1941
+sprite sBeamosHit
+  size 14 14
+  origin 7 7
+  box 0 0 13 13
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1436
+sprite sBomb
+  size 13 14
+  origin 6 13
+  box 1 4 10 12
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 1524 1520 1521 1526 1527 1522 1523 1525
+sprite sBombExplosion
+  size 44 46
+  origin 22 23
+  box 0 0 43 45
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1437 261 235 27 294 55 31 47
+sprite sBone
+  size 14 14
+  origin 7 7
+  box 2 2 11 11
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 1611 1610 1609 1612
+sprite sBook
+  size 14 16
+  origin 0 0
+  box 0 0 13 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1292
+sprite sBoomerang
+  size 10 10
+  origin 5 5
+  box 0 0 9 9
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 2128 2130 2129 2127
+sprite sBoss_Aghanim_Dead
+  size 31 16
+  origin 16 16
+  box 6 -9 25 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 515
+sprite sBoss_Aghanim_Down
+  size 32 32
+  origin 16 30
+  box 7 7 24 29
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 258 175 232 233
+sprite sBoss_Aghanim_DownLeft
+  size 32 32
+  origin 16 30
+  box 7 7 24 29
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 237 236 238 239
+sprite sBoss_Aghanim_DownRight
+  size 32 32
+  origin 16 30
+  box 7 7 24 29
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 241 240 243 242
+sprite sBoss_Aghanim_Left
+  size 32 32
+  origin 16 30
+  box 7 7 24 29
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 318 349 348 319
+sprite sBoss_Aghanim_Right
+  size 32 32
+  origin 16 30
+  box 7 7 24 29
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 320 351 321 350
+sprite sBoss_Aghanim_Up
+  size 32 32
+  origin 16 30
+  box 6 6 25 30
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 295 284 286 285
+sprite sBoss_Armos_Explosion
+  size 15 15
+  origin 7 7
+  box 0 0 14 14
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1265 1528 2086 2949
+sprite sBoss_Armos
+  size 32 32
+  origin 16 29
+  box 4 7 26 29
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 146 147
+sprite sBoss_Lanmola_Body
+  size 16 16
+  origin 8 8
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 961 960
+sprite sBoss_Lanmola_Dirt1
+  size 14 14
+  origin 7 7
+  box 0 0 13 13
+  speed 6 0
+  flags 0 0 0 0 0
+  frames 1976 1975 1438 1439
+sprite sBoss_Lanmola_Dirt2
+  size 16 16
+  origin 8 8
+  box 0 0 15 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 962 963
+sprite sBoss_Lanmola_DirtSplash
+  size 54 18
+  origin 27 13
+  box 0 0 53 17
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 462 396 407 672
+sprite sBoss_Lanmola_Head
+  size 16 16
+  origin 8 8
+  box -1 -1 16 16
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 964 965
+sprite sBoss_Lanmola_Rock
+  size 8 8
+  origin 0 0
+  box 1 1 6 6
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2582
+sprite sBoss_Lanmola_Tail
+  size 16 16
+  origin 8 8
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 1170 1171
+sprite sBoss_Moldorm_Body_Large
+  size 26 26
+  origin 13 13
+  box 10 10 15 15
+  speed 20 0
+  flags 0 0 0 2 0
+  frames 334 335
+sprite sBoss_Moldorm_Body_Small
+  size 16 17
+  origin 8 8
+  box 0 0 15 16
+  speed 20 0
+  flags 0 0 0 0 0
+  frames 936 937
+sprite sBoss_Moldorm_Eye
+  size 10 10
+  origin 5 5
+  box 0 0 9 9
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2132 2133 2131 2136 2138 2134 2137 2135
+sprite sBoss_Moldorm_Head_Hit
+  size 32 30
+  origin 16 15
+  box 2 2 29 27
+  speed 16 0
+  flags 0 0 0 2 1
+  frames 246 326
+  masks 1 41713ed1bed9bbd591f16bbd6eb0c520a72f6e99b3b28ee7259fb044f9dff121
+sprite sBoss_Moldorm_Head
+  size 32 30
+  origin 16 15
+  box 2 2 29 27
+  speed 20 0
+  flags 0 0 0 2 1
+  frames 244 245
+  masks 1 41713ed1bed9bbd591f16bbd6eb0c520a72f6e99b3b28ee7259fb044f9dff121
+sprite sBoss_Moldorm_Tail
+  size 16 16
+  origin 8 8
+  box -2 -2 17 17
+  speed 20 0
+  flags 0 0 0 2 1
+  frames 966 967
+  masks 1 c92792bec5d3c8c1dddf701bf746771dd0542430a7b53f58a90088cca11f0473
+sprite sBow_Spread
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1600 1943 1942
+sprite sBow
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1599 2020 2019
+sprite sBush_Destroy_0
+  size 29 43
+  origin 16 22
+  box 0 0 28 42
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 597 696 606 581 380 296 135 225
+sprite sBush_Destroy_1
+  size 29 43
+  origin 16 22
+  box 0 0 28 42
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 336 697 607 582 381 297 136 226
+sprite sBush
+  size 16 16
+  origin 8 14
+  box 1 1 14 13
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1173 1172
+sprite sCane_Down
+  size 10 37
+  origin 0 0
+  box 0 0 9 36
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2021 2285 2192 2193 2191
+sprite sCane_Left
+  size 21 25
+  origin 0 0
+  box 0 0 20 24
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2025 1820 2024 2023 2022
+sprite sCane_Right
+  size 21 25
+  origin 0 0
+  box 0 0 20 24
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2029 1821 2027 2026 2028
+sprite sCane_Up
+  size 8 19
+  origin 0 0
+  box 0 0 7 18
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2289 2290 2288 2286 2287
+sprite sCaneBeam
+  size 15 17
+  origin 7 8
+  box -1 -1 15 17
+  speed 24 0
+  flags 0 0 0 2 0
+  frames 1164 1479
+sprite sCaneBeamHit
+  size 29 29
+  origin 14 14
+  box 0 0 28 28
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 1977 293
+sprite sCaneBeamTail
+  size 15 17
+  origin 7 8
+  box 4 5 10 11
+  speed 24 0
+  flags 0 0 0 2 0
+  frames 1165 1480 1978 2737
+sprite sCastleWallDoor
+  size 32 24
+  origin 0 0
+  box 0 6 31 23
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1387 397
+sprite sCharacterSelector
+  size 22 29
+  origin 0 0
+  box 0 0 21 28
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 362
+sprite sCheckBox_Innactive
+  size 14 14
+  origin 0 0
+  box 0 0 13 13
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 6 6 6 6 0 0 0 0 0 0
+  frames 1442
+sprite sCheckbox
+  size 14 14
+  origin 0 0
+  box 0 0 13 13
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 5 6 5 6 1 1 1 1 0 0
+  frames 1440 1441
+sprite sChess_AI_Icon
+  size 16 17
+  origin 0 0
+  box 0 0 15 16
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 938
+sprite sChess_Selected
+  size 3 3
+  origin 0 0
+  box 0 0 2 2
+  speed 30 0
+  flags 0 0 0 0 0
+  slices 1 1 1 1 0 0 0 0 0 1
+  frames 3090
+sprite sChess_Selection
+  size 3 3
+  origin 0 0
+  box 0 0 2 2
+  speed 30 0
+  flags 0 0 0 0 0
+  slices 1 1 1 1 0 0 0 0 0 1
+  frames 3091
+sprite sChessBoard_Large
+  size 136 136
+  origin 0 0
+  box 0 0 135 135
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 14
+sprite sChessBoard_Small
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 968
+sprite sChessMoveSquare
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 969
+sprite sChessPiece
+  size 14 14
+  origin 0 0
+  box 0 0 13 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1613 1444 1871 1747 1616 2195 3124 2194 1615 1748 1870 1443 1614
+sprite sCoal
+  size 16 24
+  origin 0 0
+  box 0 0 15 23
+  speed 8 0
+  flags 0 0 0 0 0
+  slices 0 8 0 8 0 1 0 1 1 1
+  frames 610 611 744
+sprite sCrystalSwitch
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 970 971 972
+sprite sCursed
+  size 60 65
+  origin 29 47
+  box 0 0 59 64
+  speed 14 0
+  flags 0 0 0 0 0
+  frames 2792 2583 1481 539 374 330 137 28 25 24 23 22 21 317 331 327
+  frames 303 304 298 264 257 229 325 432 435 450 740 3125
+sprite sCurtain_Bottom_Open_Secret
+  size 32 32
+  origin 0 0
+  box 0 0 31 31
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 187 185 151 150 186 184
+sprite sCurtain_Bottom_Open
+  size 32 32
+  origin 0 0
+  box 0 0 31 31
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 183 181 149 148 182 180
+sprite sCurtain_Bottom
+  size 32 32
+  origin 0 0
+  box 0 0 31 31
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 179 177 248 247 178 176
+sprite sCurtain_Left_Open_Secret
+  size 32 32
+  origin 0 0
+  box 0 0 31 31
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 199 197 155 154 198 196
+sprite sCurtain_Left_Open
+  size 32 32
+  origin 0 0
+  box 0 0 31 31
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 195 193 153 152 194 192
+sprite sCurtain_Left
+  size 32 32
+  origin 0 0
+  box 0 0 31 31
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 191 189 250 249 190 188
+sprite sCurtain_Right_Open_Secret
+  size 32 32
+  origin 0 0
+  box 0 0 31 31
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 211 209 159 158 210 208
+sprite sCurtain_Right_Open
+  size 32 32
+  origin 0 0
+  box 0 0 31 31
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 207 205 157 156 206 204
+sprite sCurtain_Right
+  size 32 32
+  origin 0 0
+  box 0 0 31 31
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 203 201 252 251 202 200
+sprite sCurtain_Top_Open_Secret
+  size 32 32
+  origin 0 0
+  box 0 0 31 31
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 223 221 163 162 222 220
+sprite sCurtain_Top_Open
+  size 32 32
+  origin 0 0
+  box 0 0 31 31
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 219 217 161 160 218 216
+sprite sCurtain_Top
+  size 32 32
+  origin 0 0
+  box 0 0 31 31
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 215 213 254 253 214 212
+sprite sDeadGuy
+  size 28 28
+  origin 14 28
+  box 4 4 23 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 307 308 368 369
+sprite sDelavantDirt_Reveal
+  size 26 28
+  origin 13 14
+  box 0 0 25 27
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 2141 2142 2140 2139 973 974 329
+sprite sDelavantDirt
+  size 32 32
+  origin 16 16
+  box 0 0 31 31
+  speed 6 0
+  flags 0 0 0 0 0
+  frames 166 165 164
+sprite sDoorMaskH
+  size 32 24
+  origin 0 0
+  box 0 0 31 23
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 322
+sprite sDoorMaskV
+  size 24 32
+  origin 0 0
+  box 0 0 23 31
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 323
+sprite sDwarfWorker
+  size 39 31
+  origin 12 14
+  box 0 0 38 30
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 340 533 338 538 411 461 537 339 534 337
+sprite sEmptyMask
+  size 1 1
+  origin 0 0
+  box 0 0 0 0
+  speed 0 0
+  flags 0 0 0 0 1
+  frames 3126
+  masks 1 6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d
+sprite sEnemy_Armos
+  size 16 31
+  origin 8 29
+  box 1 7 14 29
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 516 517
+sprite sEnemy_Bari_Pal
+  size 2 7
+  origin 0 0
+  box 0 0 1 6
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3071
+sprite sEnemy_Bari_Shock
+  size 18 17
+  origin 9 12
+  box 3 2 14 14
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 975 888
+sprite sEnemy_Bari_Walking
+  size 18 17
+  origin 9 12
+  box 3 2 14 14
+  speed 6 0
+  flags 0 0 0 2 0
+  frames 1388 976
+sprite sEnemy_Beamos_Eye
+  size 8 8
+  origin 4 4
+  box 0 0 7 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2595 2587 2592 2593 2591 2589 2594 2586 2588 2585 2590 2584
+sprite sEnemy_Beamos_Laser
+  size 4 4
+  origin 2 2
+  box 0 0 3 3
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3050
+sprite sEnemy_Beamos_Palette
+  size 3 4
+  origin 0 0
+  box 0 0 2 3
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3075
+sprite sEnemy_Beamos
+  size 16 32
+  origin 8 32
+  box 0 0 15 31
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 463
+sprite sEnemy_Bubble
+  size 8 8
+  origin 4 4
+  box 0 0 7 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2851 2596
+sprite sEnemy_Buzz_Down
+  size 16 16
+  origin 8 8
+  box 1 1 14 14
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 978 1175 977 1174
+sprite sEnemy_Buzz_Left
+  size 16 16
+  origin 8 8
+  box 1 1 14 14
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 979 1293 980 1294
+sprite sEnemy_Buzz_Right
+  size 16 16
+  origin 8 8
+  box 1 1 14 14
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 981 1295 982 1296
+sprite sEnemy_Buzz_Up
+  size 16 16
+  origin 8 8
+  box 1 1 14 14
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 984 1177 983 1176
+sprite sEnemy_BuzzBlob_Palette
+  size 3 4
+  origin 0 0
+  box 0 0 2 3
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 3076
+sprite sEnemy_BuzzBlob_Shock
+  size 18 24
+  origin 9 22
+  box 2 3 10 19
+  speed 6 0
+  flags 0 0 0 2 0
+  frames 772 745 771 746
+sprite sEnemy_BuzzBlob
+  size 13 21
+  origin 6 19
+  box 2 3 10 19
+  speed 6 0
+  flags 0 0 0 2 0
+  frames 1492 1179 1493 1178
+sprite sEnemy_Cannon
+  size 16 16
+  origin 8 8
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 985
+sprite sEnemy_Chasupa_Flying
+  size 16 16
+  origin 8 15
+  box 2 4 13 14
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 1495 1494
+sprite sEnemy_Chasupa_Standing
+  size 16 16
+  origin 8 14
+  box 2 4 13 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1617
+sprite sEnemy_Chicken_Sweat
+  size 15 3
+  origin 8 3
+  box 0 0 14 2
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 2805 3127
+sprite sEnemy_Chicken
+  size 16 16
+  origin 8 13
+  box 2 3 13 15
+  speed 20 0
+  flags 0 0 0 2 0
+  frames 1180 986
+sprite sEnemy_Crab
+  size 26 16
+  origin 13 13
+  box 4 4 21 14
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 608 612
+sprite sEnemy_Delavant_Wake
+  size 16 15
+  origin 8 11
+  box 1 2 14 14
+  speed 2 0
+  flags 0 0 0 0 0
+  frames 1872 1529
+sprite sEnemy_Delavant
+  size 16 15
+  origin 8 11
+  box 0 0 15 14
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1389 1181
+sprite sEnemy_Delevant_Pal
+  size 2 7
+  origin 0 0
+  box 0 0 1 5
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3077
+sprite sEnemy_Destroy
+  size 28 28
+  origin 14 14
+  box 0 0 27 27
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2597 987 2598 988 1182 1183 521 520 309 310
+sprite sEnemy_Eyegore_Stand
+  size 24 25
+  origin 12 22
+  box 4 5 19 22
+  speed 3 0
+  flags 0 0 0 2 0
+  frames 417 416 415
+sprite sEnemy_Eyegore_Walk_Down
+  size 24 25
+  origin 12 22
+  box 4 5 19 22
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 421 419 418 420
+sprite sEnemy_Eyegore_Walk_Left
+  size 24 25
+  origin 12 22
+  box 4 5 19 22
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 732 698
+sprite sEnemy_Eyegore_Walk_Right
+  size 24 25
+  origin 12 22
+  box 4 5 19 22
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 733 699
+sprite sEnemy_Eyegore_Walk_Up
+  size 24 25
+  origin 12 22
+  box 4 5 19 22
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 523 495 522 496
+sprite sEnemy_Fireball
+  size 12 12
+  origin 6 6
+  box 0 0 11 11
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1825 1822 1823 1824
+sprite sEnemy_Fireball2
+  size 16 7
+  origin 8 4
+  box 3 2 12 4
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 2031 2030
+sprite sEnemy_FloatingHead
+  size 16 16
+  origin 8 14
+  box 2 2 13 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1185 1184 994 992 989 1189 1188 1186 993 990 991 1187
+sprite sEnemy_FootSoldier
+  size 15 22
+  origin 7 22
+  box 0 0 14 21
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 839
+sprite sEnemy_Geldman_Jump
+  size 32 16
+  origin 16 14
+  box 7 2 24 15
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 464
+sprite sEnemy_Geldman_Sleep
+  size 32 18
+  origin 16 14
+  box 7 3 24 16
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 465 466 2824 2823
+sprite sEnemy_Geldman_Wake
+  size 8 5
+  origin 4 5
+  box 0 0 7 4
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2825
+sprite sEnemy_Geldman_Walk
+  size 42 16
+  origin 21 14
+  box 12 2 29 15
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 346 347
+sprite sEnemy_Gibdo_Down
+  size 16 26
+  origin 8 23
+  box 2 2 13 24
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 584 585
+sprite sEnemy_Gibdo_Left
+  size 16 26
+  origin 8 23
+  box 2 2 13 24
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 766 734
+sprite sEnemy_Gibdo_Pal
+  size 2 6
+  origin 2 6
+  box 2 -1 13 21
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 3078
+sprite sEnemy_Gibdo_Right
+  size 16 26
+  origin 8 23
+  box 2 2 13 24
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 767 735
+sprite sEnemy_Gibdo_Up
+  size 16 26
+  origin 8 23
+  box 2 2 13 24
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 586 587
+sprite sEnemy_Goriya_Down
+  size 22 25
+  origin 11 22
+  box 3 1 18 22
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 448 498 449 497
+sprite sEnemy_Goriya_Left
+  size 22 25
+  origin 11 22
+  box 3 1 18 22
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 574 577
+sprite sEnemy_Goriya_Mouth
+  size 8 13
+  origin 4 0
+  box 0 0 7 12
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2292 2291 2120
+sprite sEnemy_Goriya_Pal
+  size 2 7
+  origin 0 0
+  box 0 0 1 6
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 3072
+sprite sEnemy_Goriya_Right
+  size 22 25
+  origin 11 22
+  box 3 1 18 22
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 575 578
+sprite sEnemy_Goriya_Stand
+  size 22 25
+  origin 11 22
+  box 3 1 18 22
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 500 499 580 579
+sprite sEnemy_Goriya_Up
+  size 22 25
+  origin 11 22
+  box 3 1 18 22
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 502 504 501 503
+sprite sEnemy_Guru_Pal
+  size 3 4
+  origin 0 0
+  box 2 -2 13 9
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 3079
+sprite sEnemy_Guru
+  size 16 16
+  origin 8 8
+  box 2 2 13 13
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 1191 1192 1190 1193
+sprite sEnemy_GuruBar
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 995
+sprite sEnemy_HardhatBeetle
+  size 16 22
+  origin 8 19
+  box 2 3 13 19
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 747 794
+sprite sEnemy_Helmasaur_Down
+  size 16 17
+  origin 8 10
+  box 1 1 14 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 940 939
+sprite sEnemy_Helmasaur_Left
+  size 16 17
+  origin 8 10
+  box 1 2 14 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1194 1297
+sprite sEnemy_Helmasaur_Right
+  size 16 17
+  origin 8 10
+  box 1 2 14 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1195 1298
+sprite sEnemy_Helmasaur_Up
+  size 16 17
+  origin 8 10
+  box 1 1 14 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 997 996
+sprite sEnemy_Hinox_Bomb_Down
+  size 33 32
+  origin 19 29
+  box 11 12 26 29
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 140
+sprite sEnemy_Hinox_Bomb_Left
+  size 28 30
+  origin 14 27
+  box 6 10 21 27
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 363
+sprite sEnemy_Hinox_Bomb_Right
+  size 28 30
+  origin 14 27
+  box 5 10 20 27
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 364
+sprite sEnemy_Hinox_Bomb_Up
+  size 34 32
+  origin 14 29
+  box 6 12 21 29
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 132
+sprite sEnemy_Hinox_Walk_Down
+  size 28 30
+  origin 14 27
+  box 6 10 21 27
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 300 299
+sprite sEnemy_Hinox_Walk_Left
+  size 28 30
+  origin 14 27
+  box 6 10 21 27
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 441 424
+sprite sEnemy_Hinox_Walk_Right
+  size 28 30
+  origin 14 27
+  box 6 10 21 27
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 442 425
+sprite sEnemy_Hinox_Walk_Up
+  size 28 30
+  origin 14 27
+  box 6 10 21 27
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 301 302
+sprite sEnemy_Hoarder
+  size 16 13
+  origin 8 9
+  box 2 1 13 11
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 1418 1559 1417 1558
+sprite sEnemy_Hover_Standing
+  size 16 14
+  origin 8 12
+  box 3 3 12 13
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 1299 1300
+sprite sEnemy_Hover_Walking
+  size 16 14
+  origin 8 12
+  box 3 3 12 13
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1301 1302
+sprite sEnemy_Keese_Flying
+  size 16 14
+  origin 8 10
+  box 2 1 13 12
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 1419 1717
+sprite sEnemy_Keese_Standing
+  size 16 14
+  origin 8 10
+  box 2 1 13 12
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1618
+sprite sEnemy_Kodongo_Palette
+  size 2 6
+  origin 0 0
+  box 0 0 1 5
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 3080
+sprite sEnemy_Kodongo_Shoot_Down
+  size 16 16
+  origin 8 13
+  box 1 1 14 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 998
+sprite sEnemy_Kodongo_Shoot_Left
+  size 16 16
+  origin 8 13
+  box 1 1 14 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1196
+sprite sEnemy_Kodongo_Shoot_Right
+  size 16 16
+  origin 8 13
+  box 1 1 14 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1197
+sprite sEnemy_Kodongo_Shoot_Up
+  size 16 16
+  origin 8 13
+  box 1 1 14 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1198
+sprite sEnemy_Kodongo_Walk_Down
+  size 16 16
+  origin 8 13
+  box 1 1 14 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1200 1199
+sprite sEnemy_Kodongo_Walk_Left
+  size 16 16
+  origin 8 13
+  box 1 1 14 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 999 1201
+sprite sEnemy_Kodongo_Walk_Right
+  size 16 16
+  origin 8 13
+  box 1 1 14 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1000 1202
+sprite sEnemy_Kodongo_Walk_Up
+  size 16 16
+  origin 8 13
+  box 1 1 14 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1204 1203
+sprite sEnemy_Kyameron_Emitter
+  size 14 13
+  origin 7 6
+  box 0 0 13 12
+  speed 10 0
+  flags 0 0 0 0 0
+  frames 1530 1531 1532 1533
+sprite sEnemy_Kyameron_Exploding
+  size 32 32
+  origin 16 16
+  box 0 0 31 31
+  speed 20 0
+  flags 0 0 0 0 0
+  frames 902 555 367 260 167
+sprite sEnemy_Kyameron_Jumping
+  size 14 43
+  origin 7 39
+  box 0 0 13 42
+  speed 16 0
+  flags 0 0 0 0 1
+  frames 1873 1560 898 567 736 1829 1828 1826 1827 1534
+  masks 10 387594b3064f2c3f2d857bda63478c17e2fe0942668d76cf9689d2c06f13ffa6
+sprite sEnemy_Kyameron_Moving
+  size 16 14
+  origin 8 7
+  box 3 2 12 11
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1390 1420
+sprite sEnemy_Kyune
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1001 1206 1205
+sprite sEnemy_Leever_Sleep
+  size 16 19
+  origin 8 14
+  box 2 2 13 15
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 941 1002 1303 1304 1830 1944 1946 2311 1947 2312 1945 2313 2633
+sprite sEnemy_Leever_Wake
+  size 16 19
+  origin 8 14
+  box 2 2 13 15
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 2634 2316 1949 2315 1951 2314 1950 1948 1831 1306 1305 1003 942
+sprite sEnemy_Leever_Walking
+  size 16 17
+  origin 8 14
+  box 2 2 13 15
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 943 1261
+sprite sEnemy_Lynel_Body_Down
+  size 24 16
+  origin 12 13
+  box 4 0 19 14
+  speed 30 0
+  flags 0 0 0 2 0
+  frames 749 748
+sprite sEnemy_Lynel_Body_Left
+  size 24 16
+  origin 12 13
+  box 4 0 19 14
+  speed 30 0
+  flags 0 0 0 2 0
+  frames 795 773
+sprite sEnemy_Lynel_Body_Right
+  size 24 16
+  origin 12 13
+  box 4 0 19 14
+  speed 30 0
+  flags 0 0 0 2 0
+  frames 796 774
+sprite sEnemy_Lynel_Body_Up
+  size 24 16
+  origin 12 13
+  box 4 0 19 14
+  speed 30 0
+  flags 0 0 0 2 0
+  frames 751 750
+sprite sEnemy_Lynel_Head_Down
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1004 1005
+sprite sEnemy_Lynel_Head_Left
+  size 16 15
+  origin 0 0
+  box 0 0 15 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1207 1266
+sprite sEnemy_Lynel_Head_Right
+  size 16 15
+  origin 0 0
+  box 0 0 15 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1208 1267
+sprite sEnemy_Lynel_Head_Up
+  size 16 14
+  origin 0 0
+  box 0 0 15 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1307
+sprite sEnemy_Medusa
+  size 16 16
+  origin 8 8
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1006
+sprite sEnemy_Moldorm_Body
+  size 10 10
+  origin 5 5
+  box 1 1 8 8
+  speed 30 0
+  flags 0 0 0 2 0
+  frames 2143
+sprite sEnemy_Moldorm_Eye
+  size 6 6
+  origin 3 3
+  box 0 0 5 5
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 2852
+sprite sEnemy_Moldorm_Head
+  size 14 14
+  origin 7 7
+  box 1 1 12 12
+  speed 30 0
+  flags 0 0 0 2 0
+  frames 1445
+sprite sEnemy_Moldorm_Tail
+  size 6 6
+  origin 3 3
+  box 0 0 5 5
+  speed 30 0
+  flags 0 0 0 2 0
+  frames 2853
+sprite sEnemy_MovingSpikeBlock
+  size 16 16
+  origin 8 8
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1007
+sprite sEnemy_Octorok_Down
+  size 16 16
+  origin 8 13
+  box 2 1 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1008 1009
+sprite sEnemy_Octorok_Left
+  size 16 16
+  origin 8 13
+  box 2 1 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1308 1209
+sprite sEnemy_Octorok_Mouth_Down
+  size 9 8
+  origin 0 0
+  box 0 0 7 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2693 2692 2599
+sprite sEnemy_Octorok_Mouth_Left
+  size 9 8
+  origin 0 0
+  box 0 0 8 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2793 2811 2694
+sprite sEnemy_Octorok_Mouth_Right
+  size 9 8
+  origin 0 0
+  box 0 0 8 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2794 2812 2695
+sprite sEnemy_Octorok_Right
+  size 16 16
+  origin 8 13
+  box 2 1 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1309 1210
+sprite sEnemy_Octorok_Up
+  size 16 16
+  origin 8 13
+  box 2 1 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1010 1011
+sprite sEnemy_Pikit_Shooting
+  size 20 15
+  origin 10 13
+  box 5 1 14 13
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 951 897 950
+sprite sEnemy_Pikit_Tongue_Centre
+  size 8 8
+  origin 4 4
+  box 2 2 5 5
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2600
+sprite sEnemy_Pikit_Tongue_DL
+  size 8 8
+  origin 4 4
+  box 1 1 6 6
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2601
+sprite sEnemy_Pikit_Tongue_DR
+  size 8 8
+  origin 4 4
+  box 1 1 6 6
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2602
+sprite sEnemy_Pikit_Tongue_H
+  size 8 8
+  origin 4 4
+  box 1 1 6 6
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2795
+sprite sEnemy_Pikit_Tongue_V
+  size 8 8
+  origin 4 4
+  box 1 1 6 6
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2796
+sprite sEnemy_Pikit
+  size 16 16
+  origin 8 14
+  box 3 2 12 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1012 1211
+sprite sEnemy_Pirugusu
+  size 15 16
+  origin 0 0
+  box 0 0 14 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1268 1580 1269 2936
+sprite sEnemy_Poe
+  size 16 16
+  origin 8 14
+  box 2 2 13 13
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1013 1014
+sprite sEnemy_Popo
+  size 16 17
+  origin 8 15
+  box 2 2 13 15
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1018 1016 1017 1015
+sprite sEnemy_Rat_Stand_Down
+  size 16 16
+  origin 8 8
+  box 2 2 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1562 1561
+sprite sEnemy_Rat_Stand_Left
+  size 16 16
+  origin 8 8
+  box 2 2 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 1213 1212
+sprite sEnemy_Rat_Stand_Right
+  size 16 16
+  origin 8 8
+  box 2 2 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1215 1214
+sprite sEnemy_Rat_Stand_Up
+  size 16 16
+  origin 8 8
+  box 2 2 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1564 1563
+sprite sEnemy_Rat_Walk_Down
+  size 16 16
+  origin 8 8
+  box 2 2 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 1497 1496
+sprite sEnemy_Rat_Walk_Left
+  size 16 16
+  origin 8 8
+  box 2 2 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 1498 1581
+sprite sEnemy_Rat_Walk_Right
+  size 16 16
+  origin 8 8
+  box 2 2 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 1499 1582
+sprite sEnemy_Rat_Walk_Up
+  size 16 16
+  origin 8 8
+  box 2 2 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 1501 1500
+sprite sEnemy_RollingSpikes_H
+  size 12 24
+  origin 0 0
+  box 0 0 11 23
+  speed 16 0
+  flags 0 0 0 0 0
+  slices 0 8 0 8 0 0 0 0 1 1
+  frames 903 904
+sprite sEnemy_RollingSpikes_V
+  size 24 12
+  origin 0 0
+  box 0 0 23 11
+  speed 16 0
+  flags 0 0 0 0 0
+  slices 8 0 8 0 0 0 0 0 1 1
+  frames 905 906
+sprite sEnemy_Ropa_Pal
+  size 2 5
+  origin 2 5
+  box 2 5 13 20
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 3086
+sprite sEnemy_Ropa
+  size 16 22
+  origin 8 20
+  box 2 5 13 20
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 753 878 752 797
+sprite sEnemy_Rope_Down
+  size 16 16
+  origin 8 13
+  box 2 2 13 14
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 1422 1421
+sprite sEnemy_Rope_Left
+  size 16 16
+  origin 8 13
+  box 2 2 13 14
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 1019 1216
+sprite sEnemy_Rope_Right
+  size 16 16
+  origin 8 13
+  box 2 2 13 14
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 1020 1217
+sprite sEnemy_Rope_Up
+  size 16 16
+  origin 8 13
+  box 2 2 13 14
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 1503 1502
+sprite sEnemy_Rope2_Down
+  size 16 16
+  origin 8 13
+  box 2 2 13 14
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 1218 1219
+sprite sEnemy_Rope2_Left
+  size 16 16
+  origin 8 13
+  box 2 2 13 14
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 1310 1311
+sprite sEnemy_Rope2_Right
+  size 16 16
+  origin 8 13
+  box 2 2 13 14
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 1312 1313
+sprite sEnemy_Rope2_Up
+  size 16 16
+  origin 8 13
+  box 2 2 13 14
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 1505 1504
+sprite sEnemy_SkeletonBody_Jumping
+  size 16 16
+  origin 8 13
+  box 0 -3 15 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1314 1220 1221
+sprite sEnemy_SkeletonBody_Standing
+  size 16 16
+  origin 8 13
+  box 0 -3 15 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1222 1223 1910 1909
+sprite sEnemy_SkeletonBody_Walking_Left
+  size 16 16
+  origin 8 13
+  box 0 -3 15 14
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 1911 1446
+sprite sEnemy_SkeletonBody_Walking_Right
+  size 16 16
+  origin 8 13
+  box 0 -3 15 14
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 1912 1447
+sprite sEnemy_SkeletonBody_Walking_UpDown
+  size 16 16
+  origin 8 13
+  box 0 -3 15 14
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 1224 1225
+sprite sEnemy_SkeletonHead
+  size 12 14
+  origin 6 13
+  box 1 1 10 13
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1620 1619 1621 1622
+sprite sEnemy_Slarok_Down
+  size 16 16
+  origin 8 13
+  box 2 1 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1022 1021
+sprite sEnemy_Slarok_Left
+  size 16 16
+  origin 8 13
+  box 2 1 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1315 1226
+sprite sEnemy_Slarok_Mouth_Down
+  size 9 8
+  origin 0 0
+  box 0 1 7 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2696 2797 2697
+sprite sEnemy_Slarok_Mouth_Left
+  size 9 8
+  origin 0 0
+  box 0 0 8 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2924 2976 2919
+sprite sEnemy_Slarok_Mouth_Right
+  size 9 8
+  origin 0 0
+  box 3 0 8 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2925 2977 2920
+sprite sEnemy_Slarok_Right
+  size 16 16
+  origin 8 13
+  box 2 1 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1316 1227
+sprite sEnemy_Slarok_Up
+  size 16 16
+  origin 8 13
+  box 2 1 13 14
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1024 1023
+sprite sEnemy_SnapDragon_Down
+  size 24 21
+  origin 12 18
+  box 4 3 19 18
+  speed 5 0
+  flags 0 0 0 2 0
+  frames 557 506
+sprite sEnemy_SnapDragon_Pal
+  size 2 7
+  origin 2 7
+  box 4 3 19 18
+  speed 5 0
+  flags 0 0 0 2 0
+  frames 3073
+sprite sEnemy_SnapDragon_Up
+  size 24 21
+  origin 12 18
+  box 4 3 19 18
+  speed 5 0
+  flags 0 0 0 2 0
+  frames 535 558
+sprite sEnemy_Soldier_Advanced_Down
+  size 22 24
+  origin 11 22
+  box 4 6 17 23
+  speed 14 0
+  flags 0 0 0 2 0
+  frames 840 841 755 754
+sprite sEnemy_Soldier_Advanced_Left
+  size 22 24
+  origin 11 22
+  box 4 6 17 23
+  speed 14 0
+  flags 0 0 0 2 0
+  frames 1567 1566 1565 1568
+sprite sEnemy_Soldier_Advanced_Right
+  size 22 24
+  origin 11 22
+  box 4 6 17 23
+  speed 14 0
+  flags 0 0 0 2 0
+  frames 1571 1570 1569 1572
+sprite sEnemy_Soldier_Advanced_Up
+  size 22 24
+  origin 11 22
+  box 4 6 17 23
+  speed 14 0
+  flags 0 0 0 2 0
+  frames 844 842 843 756
+sprite sEnemy_Soldier_Head_Down
+  size 16 17
+  origin 8 15
+  box 0 0 15 16
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1317 1228 1318 1623 1319 1229 1506 1025
+sprite sEnemy_Soldier_Head_Left
+  size 17 17
+  origin 8 15
+  box 0 0 16 16
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1230 1270 1321 1624 1391 1271 1320 1231
+sprite sEnemy_Soldier_Head_Right
+  size 17 17
+  origin 9 15
+  box 0 0 16 16
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1232 1273 1323 1625 1392 1272 1322 1233
+sprite sEnemy_Soldier_Head_Up
+  size 16 16
+  origin 8 15
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1324 1234 1325 1626 1423 1235 1573 1026
+sprite sEnemy_Soldier_Palette
+  size 5 7
+  origin 0 0
+  box 0 0 4 6
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2858
+sprite sEnemy_Soldier_Simple_Down
+  size 16 24
+  origin 8 21
+  box 0 3 15 22
+  speed 10 0
+  flags 0 0 0 2 0
+  frames 1028 1027
+sprite sEnemy_Soldier_Simple_Left
+  size 16 24
+  origin 9 21
+  box 1 3 16 22
+  speed 10 0
+  flags 0 0 0 2 0
+  frames 1030 1029
+sprite sEnemy_Soldier_Simple_Right
+  size 16 24
+  origin 7 21
+  box -1 3 14 22
+  speed 10 0
+  flags 0 0 0 2 0
+  frames 1032 1031
+sprite sEnemy_Soldier_Simple_Up
+  size 16 24
+  origin 8 21
+  box 0 3 15 22
+  speed 10 0
+  flags 0 0 0 2 0
+  frames 1034 1033
+sprite sEnemy_Soldier_Slasher_Down
+  size 22 24
+  origin 11 22
+  box 4 10 17 23
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 595 673 594 674
+sprite sEnemy_Soldier_Slasher_Left
+  size 22 24
+  origin 11 22
+  box 4 10 17 23
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 1574 1575
+sprite sEnemy_Soldier_Slasher_Right
+  size 22 24
+  origin 11 22
+  box 4 10 17 23
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 1577 1576
+sprite sEnemy_Soldier_Slasher_Up
+  size 22 24
+  origin 11 22
+  box 4 10 17 23
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 598 679 599 680
+sprite sEnemy_Tektite_Jumping
+  size 28 16
+  origin 14 14
+  box 5 2 23 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 613
+sprite sEnemy_Tektite_Standing
+  size 28 16
+  origin 14 14
+  box 5 2 23 14
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 543 542
+sprite sEnemy_Wizzrobe_Down
+  size 16 24
+  origin 8 21
+  box 1 4 14 22
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 615 614
+sprite sEnemy_Wizzrobe_Left
+  size 16 24
+  origin 8 21
+  box 1 4 14 22
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 617 616
+sprite sEnemy_Wizzrobe_Right
+  size 16 24
+  origin 8 21
+  box 1 4 14 22
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 619 618
+sprite sEnemy_Wizzrobe_Up
+  size 16 24
+  origin 8 21
+  box 1 4 14 22
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 621 620
+sprite sEnemy_Wizzrobe2_Down
+  size 16 24
+  origin 8 21
+  box 1 4 14 22
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 623 622
+sprite sEnemy_Wizzrobe2_Left
+  size 16 24
+  origin 8 21
+  box 1 4 14 22
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 625 624
+sprite sEnemy_Wizzrobe2_Right
+  size 16 24
+  origin 8 21
+  box 1 4 14 22
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 627 626
+sprite sEnemy_Wizzrobe2_Up
+  size 16 24
+  origin 8 21
+  box 1 4 14 22
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 629 628
+sprite sEnemy_Zazak_Down
+  size 22 16
+  origin 11 13
+  box 5 0 16 15
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 799 798
+sprite sEnemy_Zazak_Left
+  size 22 16
+  origin 11 13
+  box 5 0 16 15
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 1393 1448
+sprite sEnemy_Zazak_Right
+  size 22 16
+  origin 11 13
+  box 5 1 16 15
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 1394 1449
+sprite sEnemy_Zazak_ShootHead_Down
+  size 16 17
+  origin 8 15
+  box 2 1 13 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1578
+sprite sEnemy_Zazak_ShootHead_Left
+  size 17 17
+  origin 8 15
+  box 2 1 14 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1482
+sprite sEnemy_Zazak_ShootHead_Right
+  size 17 17
+  origin 9 15
+  box 2 1 14 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1483
+sprite sEnemy_Zazak_Up
+  size 22 16
+  origin 11 13
+  box 5 0 16 15
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 801 800
+sprite sEnemy_Zirro_Attack_Down
+  size 18 16
+  origin 9 14
+  box 3 4 14 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 907
+sprite sEnemy_Zirro_Attack_Left
+  size 15 15
+  origin 7 13
+  box 1 4 13 15
+  speed 30 0
+  flags 0 0 0 2 0
+  frames 1274
+sprite sEnemy_Zirro_Attack_Right
+  size 15 15
+  origin 8 13
+  box 1 4 13 15
+  speed 30 0
+  flags 0 0 0 2 0
+  frames 1275
+sprite sEnemy_Zirro_Bomb
+  size 6 6
+  origin 3 3
+  box 0 0 5 5
+  speed 10 0
+  flags 0 0 0 0 0
+  frames 2854
+sprite sEnemy_Zirro_BombExplosion
+  size 31 29
+  origin 16 15
+  box 5 5 25 23
+  speed 10 0
+  flags 0 0 0 2 0
+  frames 1535 1450 287 262 433
+sprite sEnemy_Zirro_Down
+  size 26 16
+  origin 13 14
+  box 7 4 18 15
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 609 908
+sprite sEnemy_Zirro_Left
+  size 16 16
+  origin 7 14
+  box 1 4 13 15
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1236 1326
+sprite sEnemy_Zirro_Right
+  size 16 16
+  origin 9 14
+  box 2 4 14 15
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1237 1327
+sprite sEnemy_Zirro_Up
+  size 26 16
+  origin 13 14
+  box 7 4 18 15
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 802 909
+sprite sEnemy_Zol_Wake
+  size 12 9
+  origin 6 7
+  box 0 0 11 8
+  speed 3 0
+  flags 0 0 0 2 0
+  frames 2319 2320 2318 2317 2093
+sprite sEnemy_Zol
+  size 14 14
+  origin 7 12
+  box 1 2 12 12
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1627 1749
+sprite sEnergyBall
+  size 16 16
+  origin 8 8
+  box 0 0 15 15
+  speed 24 0
+  flags 0 0 0 0 1
+  frames 1035 1832 2604 2603
+  masks 1 22fed4cd41059d77b3755992bd229dbcbaba45cc04f6e4877c8b5a88fb34a210
+sprite sExplosion_Large
+  size 38 34
+  origin 19 17
+  box 0 0 37 33
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1451 398 168 169 173 125 124 123
+sprite sFairy_Health
+  size 24 29
+  origin 12 14
+  box 0 0 23 28
+  speed 10 0
+  flags 0 0 0 0 0
+  frames 391 392 355 390
+sprite sFairy_Queen
+  size 32 48
+  origin 16 48
+  box 0 0 31 47
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 54 131
+sprite sFinalBossGate_Bat
+  size 15 16
+  origin 7 15
+  box 0 0 14 15
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1536 1238
+sprite sFinalBossGate_Beam
+  size 16 12
+  origin 0 0
+  box 0 0 15 11
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1507 1508
+sprite sFinalBossGate_Pole
+  size 7 16
+  origin 3 13
+  box 0 0 6 15
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 2033 2032
+sprite sFireEffect_Continuous
+  size 15 19
+  origin 8 15
+  box 0 3 14 18
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1240 1328 1239 1329
+sprite sFireEffect_Long
+  size 15 19
+  origin 8 15
+  box 0 0 14 18
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1246 1333 1243 1334 1244 1332 1242 1330 1241 1245 1336 1331 1335 2366
+sprite sFireEffect_Rod
+  size 15 19
+  origin 8 15
+  box 0 0 14 18
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1166 1337 1338 2367
+sprite sFireEffect_Short
+  size 15 19
+  origin 8 15
+  box 0 0 14 18
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1247 1339 1340 2368
+sprite sFireTower
+  size 16 48
+  origin 8 48
+  box 0 0 15 47
+  speed 20 0
+  flags 0 0 0 0 0
+  frames 1750 879 630 544 467 399 412 375 341 342 524 568 1452 1628
+sprite sFloorSwitch
+  size 16 16
+  origin 0 0
+  box 2 2 13 13
+  speed 30 0
+  flags 0 0 0 2 0
+  frames 1037 1036
+sprite sFont_ItemValues
+  size 5 7
+  origin 0 0
+  box 0 0 4 6
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2937 3004 2862 2865 2864 2860 2863 2867 2861 2866 2859 3058 2950
+sprite sFont_Menu_Innactive
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3116 2839 3011 2233 2226 2237 2227 2983 2273 2270 2744 2749 2987 3043 3052 2228
+  frames 2420 2727 2440 2432 2448 2422 2428 2442 2423 2435 2827 2799 2520 2814 2519 2232
+  frames 2230 2429 2419 2427 2421 2417 2445 2418 2437 2840 2441 2430 2444 2229 2436 2415
+  frames 2447 2425 2443 2416 2234 2438 2235 2225 2224 2236 2434 2272 2231 2271 2871 2986
+  frames 2985 2649 2439 2644 2433 2646 2424 2538 2446 2842 2527 2426 2841 2560 2648 2643
+  frames 2537 2536 2733 2650 2431 2647 2559 2561 2562 2322 2645 2096 2807 2097 2870 3131
+  frames 3132 3133 1342 2748 2745 2746 2747 2984 2719 2718 2040 2039 2038 2041
+sprite sFont_Menu_Innactive2
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3117 2843 3012 2247 2240 2251 2241 2988 2277 2274 2750 2755 2992 3044 3053 2242
+  frames 2454 2728 2474 2466 2482 2456 2462 2476 2457 2469 2828 2800 2522 2815 2521 2246
+  frames 2244 2463 2453 2461 2455 2451 2479 2452 2471 2844 2475 2464 2478 2243 2470 2449
+  frames 2481 2459 2477 2450 2248 2472 2249 2239 2238 2250 2468 2276 2245 2275 2873 2991
+  frames 2990 2657 2473 2652 2467 2654 2458 2541 2480 2846 2528 2460 2845 2564 2656 2651
+  frames 2540 2539 2734 2658 2465 2655 2563 2565 2566 2323 2653 2098 2808 2099 2872 3134
+  frames 3135 3136 1343 2754 2751 2752 2753 2989 2721 2720 2044 2043 2042 2045
+sprite sFont_Menu
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3115 2835 3010 2219 2212 2223 2213 2978 2269 2266 2738 2743 2982 3042 3051 2214
+  frames 2386 2726 2406 2398 2414 2388 2394 2408 2389 2401 2826 2798 2518 2813 2517 2218
+  frames 2216 2395 2385 2393 2387 2383 2411 2384 2403 2836 2407 2396 2410 2215 2402 2381
+  frames 2413 2391 2409 2382 2220 2404 2221 2211 2210 2222 2400 2268 2217 2267 2869 2981
+  frames 2980 2641 2405 2636 2399 2638 2390 2535 2412 2838 2526 2392 2837 2556 2640 2635
+  frames 2534 2533 2732 2642 2397 2639 2555 2557 2558 2321 2637 2094 2806 2095 2868 3128
+  frames 3129 3130 1341 2742 2739 2740 2741 2979 2717 2716 2036 2035 2034 2037
+sprite sFrog
+  size 18 17
+  origin 9 14
+  box 0 0 17 16
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 910 889 890
+sprite sGameOver0
+  size 7 14
+  origin 0 0
+  box 0 0 6 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2154
+sprite sGameOver1
+  size 7 14
+  origin 0 0
+  box 0 0 6 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2155
+sprite sGameOver2
+  size 7 14
+  origin 0 0
+  box 0 0 6 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2156
+sprite sGameOver3
+  size 7 14
+  origin 0 0
+  box 0 0 6 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2157
+sprite sGameOver4
+  size 7 14
+  origin 0 0
+  box 0 0 6 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2158
+sprite sGameOver5
+  size 7 14
+  origin 0 0
+  box 0 0 6 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2159
+sprite sGameOver6
+  size 7 14
+  origin 0 0
+  box 0 0 6 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2160
+sprite sGemPondWater
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 5 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 1 1 1 1 1 1
+  frames 1039 1040 1038
+sprite sGemPondWaterPal
+  size 2 3
+  origin 0 0
+  box 0 0 1 2
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3107
+sprite sGemRock
+  size 16 16
+  origin 8 16
+  box 1 1 14 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1537 1453 1540 1456 1458 1455 1538 1457 1539 1454
+sprite sHeartGuy1
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 20 0
+  flags 0 0 0 2 0
+  frames 1042 1041
+sprite sHeartGuy2
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 20 0
+  flags 0 0 0 2 0
+  frames 1043 1395
+sprite sHookshot_Chain
+  size 8 8
+  origin 4 4
+  box 0 0 7 7
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 2605 2606
+sprite sHookshot_Handle
+  size 8 4
+  origin 4 2
+  box 0 0 7 3
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 2921
+sprite sHookshot_Spear
+  size 8 12
+  origin 0 6
+  box 0 -1 8 12
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2196
+sprite sHouseDoor
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1045 1044 3137
+sprite sHUD_Bottles
+  size 14 16
+  origin 0 0
+  box 1 1 12 14
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1632 1631 1630 1633 1629
+sprite sHUD_Candle
+  size 10 14
+  origin 0 0
+  box 1 1 9 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2016 2017
+sprite sHUD_Compass
+  size 14 14
+  origin 0 0
+  box 0 0 13 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1459 1460
+sprite sHUD_Crystal
+  size 10 14
+  origin 0 0
+  box 0 0 9 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1874 1875
+sprite sHUD_DungeonIcons
+  size 8 8
+  origin 0 0
+  box 0 0 7 7
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 4 3 4 3 1 1 1 1 4 0
+  frames 2608 2607 2609 2816 2801
+sprite sHUD_Font
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3118 2847 3013 2265 2262 2264 2258 2994 2280 2281 2757 2758 2995 3045 3054 2253
+  frames 2491 2729 2489 2490 2505 2495 2499 2512 2496 2494 2829 2802 2524 2817 2523 2252
+  frames 2260 2497 2511 2515 2492 2508 2484 2509 2502 2850 2516 2507 2514 2255 2486 2506
+  frames 2483 2501 2510 2503 2261 2488 2256 2259 2257 2254 2487 2278 2263 2279 2874 2996
+  frames 2997 2660 2504 2663 2485 2661 2513 2543 2500 2849 2529 2493 2848 2567 2662 2664
+  frames 2542 2544 2735 2659 2498 2666 2568 2570 2569 2324 2665 2101 2809 2100 2875 3140
+  frames 3139 3138 1344 2761 2756 2760 2759 2993 2723 2722 2047 2046 2049 2048
+sprite sHUD_Font2
+  size 5 5
+  origin 0 0
+  box 0 0 4 4
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3141 3142 3112 3014 3122 3120 3121 2952 2953 3088 3087 2954 3033 3063 3017 3028
+  frames 3020 3027 3023 3024 3026 3025 3034 3029 3062 3030 3060 3065 3022 3068 3113 3016
+  frames 3019 3067 2957 3032 3031 3018 2956 3021 3059 3066 3015 3061 2951 2955 3064 3143
+sprite sHUD_Gloves
+  size 14 16
+  origin 0 0
+  box 1 1 12 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1637 1634 1636 1635
+sprite sHUD_Heart
+  size 7 7
+  origin 0 0
+  box 0 0 6 6
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2762 2766 2763 2764 2765
+sprite sHUD_HeartPieceContainer
+  size 16 16
+  origin 0 0
+  box 1 2 14 13
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1638 1639 1640 1641 1642
+sprite sHUD_Icon_Arrows
+  size 14 8
+  origin 0 0
+  box 0 0 13 7
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 2050
+sprite sHUD_Icon_Attack
+  size 10 10
+  origin 0 0
+  box 3 0 6 9
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2830
+sprite sHUD_Icon_Bombs
+  size 8 8
+  origin 0 0
+  box 0 0 7 7
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 2610
+sprite sHUD_Icon_Defense
+  size 10 10
+  origin 0 0
+  box 1 0 8 9
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2369
+sprite sHUD_Icon_Keys
+  size 8 8
+  origin 0 0
+  box 0 0 7 7
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 2611
+sprite sHUD_Icon_Rupees
+  size 8 8
+  origin 0 0
+  box 0 0 7 7
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 2612
+sprite sHUD_Infinite
+  size 8 6
+  origin 0 0
+  box 0 0 7 5
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 2803
+sprite sHUD_Items
+  size 56 36
+  origin 0 0
+  box 0 0 55 35
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 29
+sprite sHUD_Lamp
+  size 10 14
+  origin 0 0
+  box 0 0 9 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1876
+sprite sHUD_Life
+  size 42 6
+  origin 0 0
+  box 0 0 41 5
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1167
+sprite sHUD_Magic
+  size 68 16
+  origin 0 0
+  box 0 0 67 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 133
+sprite sHUD_MagicMeterLiquid
+  size 2 6
+  origin 0 0
+  box 0 0 1 5
+  speed 30 0
+  flags 0 0 0 0 0
+  slices 0 1 1 1 0 1 0 0 1 1
+  frames 3081
+sprite sHUD_Map
+  size 16 16
+  origin 0 0
+  box 1 1 14 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1462 1461
+sprite sHUD_MasterKey
+  size 16 16
+  origin 0 0
+  box 2 1 13 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1643 1644
+sprite sHUD_MoonPearl
+  size 12 12
+  origin 0 0
+  box 0 0 11 11
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1834 1833 1835
+sprite sHUD_Numbers
+  size 7 7
+  origin 0 0
+  box 0 0 6 6
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 2774 2818 2771 2769 2772 2773 2770 2767 2775 2768
+sprite sHUD_Pendents_Grey
+  size 16 15
+  origin 0 0
+  box 2 1 13 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1732 1727 1726 1728 1730 1729 1733 1731
+sprite sHUD_Pendents
+  size 16 15
+  origin 0 0
+  box 2 1 13 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1724 1719 1718 1720 1722 1721 1725 1723
+sprite sHUD_Shield
+  size 16 16
+  origin 0 0
+  box 1 1 14 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1735 1734 1836 1464 1463
+sprite sHUD_Side1
+  size 66 132
+  origin 0 0
+  box 0 0 65 131
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 18
+sprite sHUD_Side2
+  size 68 222
+  origin 0 0
+  box 0 0 67 221
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 15
+sprite sHUD_Skills
+  size 16 16
+  origin 0 0
+  box 2 1 13 14
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1646 1645 1647 1648
+sprite sHUD_Sword
+  size 16 16
+  origin 0 0
+  box 2 0 12 20
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1979 1980 1601 1465 1276 1047 1046
+sprite sHUD_Tunic
+  size 16 14
+  origin 0 0
+  box 0 0 15 12
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1424 1425 1426 1427
+sprite sHUD_Window_Curse
+  size 31 29
+  origin 0 0
+  box 0 0 30 28
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 15 14 15 14 0 0 0 0 0 1
+  frames 263
+sprite sHUD_Window_DialogueBox
+  size 13 15
+  origin 0 0
+  box 0 0 12 14
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 6 7 6 7 1 1 1 1 0 1
+  frames 1484
+sprite sHUD_Window_Inventory_Gems
+  size 13 15
+  origin 0 0
+  box 0 0 12 14
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 6 7 6 7 1 1 1 1 0 1
+  frames 1486
+sprite sHUD_Window_Inventory
+  size 13 15
+  origin 0 0
+  box 0 0 12 14
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 6 7 6 7 1 1 1 1 0 1
+  frames 1485
+sprite sHungryGuy
+  size 28 28
+  origin 14 28
+  box 4 4 23 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 311 312 370 371
+sprite sIceShardL
+  size 9 13
+  origin 4 6
+  box 0 0 8 12
+  speed 15 0
+  flags 0 0 0 0 0
+  frames 2018
+sprite sIceShardM
+  size 7 10
+  origin 3 4
+  box 1 0 8 9
+  speed 15 0
+  flags 0 0 0 2 0
+  frames 2571
+sprite sIceShardS
+  size 5 5
+  origin 2 2
+  box 1 1 8 8
+  speed 15 0
+  flags 0 0 0 2 0
+  frames 2958
+sprite sInBlood
+  size 16 7
+  origin 8 4
+  box 0 0 15 6
+  speed 8 0
+  flags 0 0 0 0 0
+  slices 7 0 7 0 0 0 0 0 0 1
+  frames 2053 2051 2052
+sprite sInMineWater
+  size 16 7
+  origin 8 4
+  box 0 0 15 6
+  speed 8 0
+  flags 0 0 0 0 0
+  slices 7 0 7 0 0 0 0 0 0 1
+  frames 2056 2054 2055
+sprite sInSand
+  size 16 7
+  origin 8 4
+  box 0 0 15 6
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 2059 2057 2058
+sprite sInventory_Selection
+  size 5 5
+  origin 0 0
+  box 0 0 4 4
+  speed 30 0
+  flags 0 0 0 0 0
+  slices 2 2 2 2 0 0 0 0 0 1
+  frames 2959
+sprite sInventory_Slot
+  size 20 20
+  origin 0 0
+  box 0 0 19 19
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 588
+sprite sInventory_SlotsIcon
+  size 9 9
+  origin 0 0
+  box 0 0 8 8
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2362
+sprite sInventory_SlotSpecial
+  size 20 20
+  origin 0 0
+  box 0 0 19 19
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 589
+sprite sInventory_TopItem_ArrowQuiver
+  size 16 16
+  origin 8 15
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1048 1049
+sprite sInventory_TopItem_BombBag
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1346 1345
+sprite sInventory_TopItem_GemBag
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1347 1348
+sprite sInventory_TopItem_Pendants
+  size 13 14
+  origin 0 0
+  box -1 -2 9 18
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1541
+sprite sInventory_TopItem_Sword
+  size 16 13
+  origin 0 0
+  box -1 -4 9 16
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1428
+sprite sInWater
+  size 16 7
+  origin 8 4
+  box 0 0 15 6
+  speed 8 0
+  flags 0 0 0 0 0
+  slices 7 0 7 0 0 0 0 0 0 1
+  frames 2062 2060 2061
+sprite sItem_ArrowQuiver
+  size 16 16
+  origin 8 15
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1050
+sprite sItem_Arrows
+  size 16 15
+  origin 8 15
+  box 3 0 11 14
+  speed 0 0
+  flags 0 0 0 2 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 2102
+sprite sItem_Bag
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1583 1509 1349
+sprite sItem_BombBag
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1350
+sprite sItem_Bombs
+  size 16 16
+  origin 8 16
+  box 1 2 14 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1542 1051 1543
+sprite sItem_Book
+  size 14 16
+  origin 7 16
+  box 0 0 13 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1351
+sprite sItem_Boomerang
+  size 16 12
+  origin 6 12
+  box 4 0 11 11
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2197
+sprite sItem_Bow
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1277 1052
+sprite sItem_Cane
+  size 16 16
+  origin 8 16
+  box 3 0 12 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1953 1954 1952
+sprite sItem_Cape
+  size 16 16
+  origin 7 16
+  box 0 0 15 15
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1053
+sprite sItem_Compass
+  size 16 15
+  origin 8 15
+  box 1 0 14 14
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1396
+sprite sItem_ContactLense
+  size 12 14
+  origin 6 14
+  box 0 0 11 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1649
+sprite sItem_Coupon
+  size 14 11
+  origin 7 11
+  box 0 0 13 10
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1753 1751 1752 1756 1754 1755
+sprite sItem_Crystal
+  size 10 14
+  origin 5 14
+  box 0 0 9 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1877
+sprite sItem_Fairy
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1055 1054
+sprite sItem_Food
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1058 1487 1397 1736 1067 1074 1359 1282 1278 1056 1354 1066 1511 1355 1060 1073
+  frames 1249 1248 1650 1466 1400 1398 1399 1279 1281 1401 1358 1352 1280 1065 1070 1061
+  frames 1075 1063 1250 1068 1680 1059 1071 1076 1057 1072 1064 1251 1062 1356 1429 1510
+  frames 1353 1357 1069 1651
+sprite sItem_Gem
+  size 16 16
+  origin 7 16
+  box 1 2 14 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1837 1488 1467 1758 1757 1402 1603 1604 1602
+sprite sItem_GemBag
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1360
+sprite sItem_Gloves
+  size 16 16
+  origin 9 16
+  box 1 0 14 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1361 1362 1363
+sprite sItem_Heart
+  size 8 8
+  origin 4 7
+  box -1 -1 8 7
+  speed 0 0
+  flags 0 0 0 2 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 2698
+sprite sItem_HeartPiece
+  size 16 13
+  origin 8 13
+  box 1 0 14 12
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1544
+sprite sItem_Hookshot
+  size 16 16
+  origin 8 16
+  box 3 0 11 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2063
+sprite sItem_Key_Master
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1364
+sprite sItem_Key_Special
+  size 16 16
+  origin 8 16
+  box 2 0 13 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1512
+sprite sItem_Key
+  size 16 15
+  origin 8 15
+  box 4 0 11 14
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1989
+sprite sItem_Kinstone_Main
+  size 11 16
+  origin 6 16
+  box 1 0 10 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1686 1687 1688 1685
+sprite sItem_Kinstone
+  size 16 16
+  origin 8 16
+  box 2 0 11 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1681 1684 1682 1683
+sprite sItem_Lamp
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1513
+sprite sItem_Letter
+  size 14 12
+  origin 7 12
+  box 0 0 13 11
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1652
+sprite sItem_Magic_Large
+  size 16 15
+  origin 8 15
+  box 3 0 12 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1990
+sprite sItem_Magic
+  size 8 8
+  origin 4 8
+  box -1 -1 8 8
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2613
+sprite sItem_Map
+  size 16 16
+  origin 7 16
+  box 0 0 15 15
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1077
+sprite sItem_Medallion
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1078
+sprite sItem_Mirror
+  size 14 15
+  origin 7 15
+  box 0 0 13 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1403
+sprite sItem_MoonPearl_Pal
+  size 2 4
+  origin 2 4
+  box 2 1 13 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 3095
+sprite sItem_MoonPearl
+  size 16 16
+  origin 8 14
+  box 2 1 13 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1838
+sprite sItem_Mushroom
+  size 16 16
+  origin 8 15
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1079
+sprite sItem_Orb
+  size 16 16
+  origin 8 16
+  box 1 2 14 16
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1547 1546 1545
+sprite sItem_Pendant
+  size 16 15
+  origin 8 15
+  box 1 0 14 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1408 1406 1407 1410 1411 1404 1405 1409
+sprite sItem_Pop
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1713 1701 1695 1702 1700 1692 1689 1706 1711 1712 1694 1703 1696 1709 1705 1698
+  frames 1714 1693 1708 1691 1710 1699 1704 1715 1697 1707 1690
+sprite sItem_Potion
+  size 16 16
+  origin 8 16
+  box 1 0 14 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1368 1369 1366 1367 1365
+sprite sItem_Powder
+  size 16 15
+  origin 9 14
+  box 0 0 15 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1252
+sprite sItem_Ring
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1081 1080 1370 1253
+sprite sItem_Rod
+  size 16 17
+  origin 8 17
+  box 3 0 12 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1594 1595 1591 1593 1592 1590
+sprite sItem_Rupee_Palette
+  size 6 4
+  origin 24 15
+  box 1 2 6 14
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 2998
+sprite sItem_Rupee
+  size 8 14
+  origin 4 14
+  box 0 0 7 13
+  speed 11 0
+  flags 0 0 0 2 0
+  frames 2067 2068 2066 2064 2065 2069
+sprite sItem_Shield
+  size 16 16
+  origin 8 16
+  box 1 1 14 15
+  speed 0 0
+  flags 0 0 0 0 1
+  frames 1653 1468 1654 1489
+  masks 4 8256f7e5417b61b42f70d7556035ae251c7c5c33bf68dccacb314c4cb09e57b2
+sprite sItem_Star
+  size 16 16
+  origin 8 16
+  box 2 3 13 14
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 1083 1086 1089 1084 1088 1087 1085 1082
+sprite sItem_Stopwatch
+  size 14 16
+  origin 7 16
+  box 0 0 13 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1371
+sprite sItem_Sword_Inventory
+  size 16 16
+  origin 0 0
+  box 2 0 12 20
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1981 1839 1840 1469 1284 1090
+sprite sItem_Sword
+  size 16 25
+  origin 8 25
+  box 2 0 12 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1959 1878 1818 1434 1386 1283
+sprite sItem_Treasure_Key
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 1093 1094
+sprite sItem_Treasure
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 1091 1092
+sprite sItem_TreasureBlock
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 1095
+sprite sItem_Tunic
+  size 16 14
+  origin 8 14
+  box 0 0 15 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1373 1375 1374 1372
+sprite sItem_WishStone
+  size 15 15
+  origin 7 14
+  box 0 0 14 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1285
+sprite sKeyBlock
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1096 1097
+sprite sLampFlame
+  size 11 16
+  origin 5 13
+  box 0 0 10 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 2121 1584 2724
+sprite sLargeMap_Boss
+  size 14 15
+  origin 0 0
+  box 0 0 13 14
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 1412
+sprite sLargeMap_Crystal
+  size 9 9
+  origin 4 9
+  box 1 1 14 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2363 2364 2365
+sprite sLargeMap_Down
+  size 12 8
+  origin 6 4
+  box 0 0 11 7
+  speed 30 0
+  flags 0 0 0 1 0
+  frames 2198
+sprite sLargeMap_Fairy
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 1098
+sprite sLargeMap_GemPond
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 1413
+sprite sLargeMap_Kinstone
+  size 10 10
+  origin 5 10
+  box 0 0 9 9
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2146 2147 2144 2145
+sprite sLargeMap_LockedDoor
+  size 8 9
+  origin 4 4
+  box 0 0 7 8
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 2545
+sprite sLargeMap_RodCharger
+  size 10 17
+  origin 5 9
+  box 0 0 9 16
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1596
+sprite sLargeMap_Shop
+  size 11 11
+  origin 5 5
+  box 0 0 10 10
+  speed 0 0
+  flags 0 0 0 1 0
+  frames 1982
+sprite sLargeMap_Warp
+  size 8 8
+  origin 0 0
+  box 0 0 7 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2614
+sprite sLeaf_Shadow
+  size 8 7
+  origin 4 3
+  box 0 0 7 6
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2700
+sprite sLeaf
+  size 8 7
+  origin 4 3
+  box 0 0 7 6
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2699
+sprite sLeever_Pal
+  size 2 6
+  origin 0 0
+  box 0 0 1 5
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 3082
+sprite sLink_HitBox
+  size 10 10
+  origin 5 10
+  box 0 0 11 11
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2148
+sprite sLinkCharacter_Fox
+  size 128 448
+  origin 0 0
+  box 0 1 127 447
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 10
+sprite sLinkCharacter_Frog
+  size 128 448
+  origin 0 0
+  box 0 2 127 447
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 12
+sprite sLinkCharacter_Girl
+  size 128 448
+  origin 0 0
+  box 0 0 127 447
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 4
+sprite sLinkCharacter_Link
+  size 128 448
+  origin 0 0
+  box 0 0 127 447
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 5
+sprite sLinkCharacter_Monkey
+  size 128 448
+  origin 0 0
+  box 0 0 127 447
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 6
+sprite sLinkCharacter_Mouse
+  size 128 448
+  origin 0 0
+  box 0 0 127 447
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 7
+sprite sLinkCharacter_Penguin
+  size 128 448
+  origin 0 0
+  box 0 0 127 447
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 8
+sprite sLinkCharacter_Rabbit
+  size 128 448
+  origin 0 0
+  box 0 0 127 447
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 9
+sprite sLinkCharacter_Wolf
+  size 128 448
+  origin 0 0
+  box 0 1 127 447
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 11
+sprite sLinkDeadFallHit
+  size 11 14
+  origin 5 7
+  box 0 0 10 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1759
+sprite sLinkMap
+  size 1 1
+  origin 0 0
+  box 0 0 0 0
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 3144
+sprite sMap
+  size 13 13
+  origin 0 0
+  box 0 0 12 12
+  speed 30 0
+  flags 0 0 0 0 0
+  slices 6 6 6 6 0 0 0 0 0 1
+  frames 1605
+sprite sMenu_Selector_Active
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1100 1099
+sprite sMenu_Selector_Innactive
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1101 1102
+sprite sMenuBG
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1103
+sprite sMenuWin_Innactive
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 7 6 7 6 0 0 0 0 0 1
+  frames 1105
+sprite sMenuWin
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 6 6 6 6 1 1 1 1 0 1
+  frames 1104
+sprite sMineCart_Down
+  size 16 20
+  origin 0 0
+  box 0 0 15 19
+  speed 12 0
+  flags 0 0 0 1 0
+  frames 912 945 944 911
+sprite sMineCart_Dwarf_Down
+  size 12 14
+  origin -2 9
+  box 0 0 11 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1655
+sprite sMineCart_Dwarf_Left
+  size 12 16
+  origin -16 -2
+  box 0 0 11 15
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 1515 1514
+sprite sMineCart_Dwarf_Right
+  size 12 16
+  origin 12 -3
+  box 0 0 11 15
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 1517 1516
+sprite sMineCart_Dwarf_Up
+  size 12 16
+  origin -2 -11
+  box 0 0 11 15
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 1519 1518
+sprite sMineCart_Left
+  size 16 20
+  origin 0 0
+  box 0 0 15 19
+  speed 12 0
+  flags 0 0 0 1 0
+  frames 893 914 913 892
+sprite sMineCart_Right
+  size 16 20
+  origin 0 0
+  box 0 0 15 19
+  speed 12 0
+  flags 0 0 0 1 0
+  frames 895 916 915 894
+sprite sMineCart_Up
+  size 16 20
+  origin 0 0
+  box 0 0 15 19
+  speed 12 0
+  flags 0 0 0 1 0
+  frames 918 947 946 917
+sprite sMineCartAction
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1106
+sprite sMineCartDirSwitch_DownToLeft
+  size 29 35
+  origin 0 8
+  box 0 0 28 26
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 559 527 436 384 386 378 507 455
+sprite sMineCartDirSwitch_DownToRight
+  size 29 35
+  origin 13 8
+  box 0 0 28 26
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 560 528 437 385 387 379 508 456
+sprite sMineCartDirSwitch_LeftToDown
+  size 29 31
+  origin 0 11
+  box 0 3 28 30
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 427 443 426 408 445 509 540 545
+sprite sMineCartDirSwitch_LeftToUp
+  size 29 35
+  origin 0 8
+  box 0 9 28 34
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 428 393 344 372 422 451 529 631
+sprite sMineCartDirSwitch_RightToDown
+  size 29 31
+  origin 13 11
+  box 0 3 28 30
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 430 444 429 409 446 510 541 546
+sprite sMineCartDirSwitch_RightToUp
+  size 29 35
+  origin 13 8
+  box 0 9 28 34
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 431 394 345 373 423 452 530 632
+sprite sMineCartDirSwitch_UpToLeft
+  size 29 35
+  origin 0 8
+  box 0 9 28 34
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 570 531 438 388 352 365 413 457
+sprite sMineCartDirSwitch_UpToRight
+  size 29 35
+  origin 13 8
+  box 0 9 28 34
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 571 532 439 389 353 366 414 458
+sprite sMineFire_B
+  size 18 8
+  origin 0 0
+  box 0 0 17 7
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1845 1846 1844 1843
+sprite sMineFire_L
+  size 8 18
+  origin 0 0
+  box 0 0 7 17
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1851 1852 1850 1849
+sprite sMineFire_R
+  size 8 18
+  origin 0 0
+  box 0 0 7 17
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1855 1856 1854 1853
+sprite sMineFire_T
+  size 18 8
+  origin 0 0
+  box 0 0 17 7
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1859 1860 1858 1857
+sprite sMineFire
+  size 18 8
+  origin 0 0
+  box 0 0 17 7
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1847 1848 1842 1841
+sprite sMiner_ShopKeeper_Down
+  size 16 24
+  origin 8 24
+  box 0 2 15 53
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1262
+sprite sMineRocks_H
+  size 14 12
+  origin -1 2
+  box 0 0 13 11
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1879 1762 1764 1881 1765 1657 1761 1760 1880 1763 1656
+sprite sMineRocks_V
+  size 10 13
+  origin -3 2
+  box 0 0 9 12
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2087 1992 1917 1993 2089 1991 2149 1995 1994 1916 2088
+sprite sMovingFloorDown
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 30 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 1 1 1 1 1 1
+  frames 1112 1107 1108 1110 1111 1109 1114 1113
+sprite sMovingFloorLeft
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 30 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 1 1 1 1 1 1
+  frames 1120 1115 1116 1118 1119 1117 1122 1121
+sprite sMovingFloorRight
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 30 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 1 1 1 1 1 1
+  frames 1128 1123 1124 1126 1127 1125 1130 1129
+sprite sMovingFloorUp
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 30 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 1 1 1 1 1 1
+  frames 1136 1131 1132 1134 1135 1133 1138 1137
+sprite sNPC_OldLady
+  size 16 18
+  origin 0 0
+  box 0 0 16 25
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 921 922 920 919
+sprite sOrb
+  size 14 13
+  origin 7 12
+  box 2 2 11 10
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1549 1548 1550
+sprite sPalette_Aghanim_EnergyBall
+  size 2 4
+  origin 1 2
+  box 0 0 1 3
+  speed 16 0
+  flags 0 0 0 0 1
+  frames 3096
+  masks 1 91b1f236f5972384b2b07ecfc8da0a2b669b458c6a98170c34d36bc5f4e3a12e
+sprite sPalette_Fox
+  size 4 15
+  origin 0 0
+  box 0 0 3 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2667
+sprite sPalette_Frog
+  size 4 15
+  origin 0 0
+  box 0 0 3 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2668
+sprite sPalette_Girl
+  size 4 15
+  origin 0 0
+  box 0 0 3 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2669
+sprite sPalette_Link
+  size 4 15
+  origin 0 0
+  box 0 0 3 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2670
+sprite sPalette_Monkey
+  size 4 15
+  origin 0 0
+  box 0 0 3 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2671
+sprite sPalette_Mouse
+  size 4 15
+  origin 0 0
+  box 0 0 3 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2672
+sprite sPalette_Penguin
+  size 4 15
+  origin 0 0
+  box 0 0 3 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2673
+sprite sPalette_Rabbit
+  size 4 15
+  origin 0 0
+  box 0 0 3 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2674
+sprite sPalette_Skeleton
+  size 5 4
+  origin 0 0
+  box 0 0 4 3
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 3035
+sprite sPalette_SwitchBlock
+  size 2 4
+  origin 0 0
+  box 0 0 1 3
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 3097
+sprite sPalette_Wolf
+  size 4 15
+  origin 0 0
+  box 0 0 3 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2675
+sprite sPitfall_Bat
+  size 14 9
+  origin 0 0
+  box 2 1 11 6
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 2325 1960
+sprite sPitfall_BG
+  size 488 140
+  origin 0 0
+  box 0 0 487 139
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2
+sprite sPitfall_Eagle
+  size 16 11
+  origin 0 0
+  box 3 1 12 8
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 1956 1955
+sprite sPitfall_Frog
+  size 16 9
+  origin 8 9
+  box 2 2 13 7
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2326 1861
+sprite sPitfall_Gold
+  size 14 14
+  origin 7 14
+  box 1 8 12 13
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1551 1470
+sprite sPitfall_Harry_Jumping
+  size 24 21
+  origin 13 21
+  box 8 3 15 15
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 1254
+sprite sPitfall_Harry_Running
+  size 24 21
+  origin 13 21
+  box 8 1 15 18
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 1414 880 931 1168
+sprite sPitfall_Harry_Standing
+  size 24 21
+  origin 13 21
+  box 9 1 14 20
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 1658
+sprite sPitfall_Life
+  size 4 11
+  origin 0 0
+  box 0 0 3 10
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2810
+sprite sPitfall_Ring
+  size 14 17
+  origin 7 17
+  box 3 8 10 16
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1766 1263
+sprite sPitfall_Scorpion
+  size 16 11
+  origin 9 11
+  box 2 1 13 10
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 1585 1716
+sprite sPixel
+  size 1 1
+  origin 0 0
+  box 0 0 0 0
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3145
+sprite sPoker_Arrow
+  size 9 6
+  origin 0 0
+  box 0 0 8 5
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 2725
+sprite sPoker_Button_Bet
+  size 26 11
+  origin 0 0
+  box 0 0 25 10
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 924
+sprite sPoker_Button_Deal
+  size 26 11
+  origin 0 0
+  box 0 0 25 10
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 925
+sprite sPoker_Button_Draw
+  size 26 11
+  origin 0 0
+  box 0 0 25 10
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 926
+sprite sPoker_Button_Hold
+  size 26 11
+  origin 0 0
+  box 0 0 25 10
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 927
+sprite sPoker_CardBack
+  size 33 45
+  origin 0 0
+  box 0 0 32 44
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 58
+sprite sPoker_Cards
+  size 33 45
+  origin 0 0
+  box 0 0 32 44
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 80 96 88 108 75 62 66 68 81 74 59 85 107 77 92 94
+  frames 106 90 95 78 70 100 87 98 84 103 64 110 86 61 101 99
+  frames 72 102 67 104 89 93 71 109 105 63 83 79 60 65 76 73
+  frames 91 69 82 97
+sprite sPoof
+  size 16 16
+  origin 8 8
+  box 0 0 15 15
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 2615 1472 1471 1862 1139
+sprite sPoolTable
+  size 30 43
+  origin 0 0
+  box 0 0 29 42
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 126
+sprite sPopMachine
+  size 24 40
+  origin 0 0
+  box 0 0 23 39
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 255
+sprite sPot
+  size 16 16
+  origin 8 12
+  box 1 0 14 13
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1737 1738
+sprite sPotExplosion_Pal
+  size 4 3
+  origin 2 1
+  box 0 0 3 2
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 3083
+sprite sPotExplosion
+  size 25 24
+  origin 12 12
+  box 0 0 24 23
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1255 891 728 556 505 447 401 400
+sprite sPowder_Down
+  size 19 28
+  origin 10 8
+  box 0 0 18 30
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 3148 3147 3146 1676 848 776 1659 729 851 854 853 852
+sprite sPowder_Left
+  size 21 21
+  origin 15 11
+  box -3 0 20 20
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 3149 3151 3150 1677 849 777 1660 730 855 858 857 856
+sprite sPowder_Right
+  size 21 21
+  origin 6 11
+  box 0 0 23 20
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 3153 3154 3152 1678 850 778 1661 731 859 862 861 860
+sprite sPowder_Up
+  size 19 17
+  origin 9 8
+  box 0 -3 18 16
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 3156 3157 3155 1914 952 930 1662 896 953 956 955 954
+sprite spr_xzip
+  size 48 48
+  origin 0 0
+  box 0 0 47 47
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 26
+sprite sPrisoner0
+  size 19 22
+  origin 9 22
+  box 3 10 15 21
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 803 569 596
+sprite sPrisoner1
+  size 16 24
+  origin 8 24
+  box 3 12 12 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 804 884 899
+sprite sPrisoner10
+  size 24 16
+  origin 12 18
+  box 0 0 23 16
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 633 634
+sprite sPrisoner11
+  size 24 15
+  origin 12 17
+  box 0 0 23 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 737
+sprite sPrisoner12
+  size 24 15
+  origin 12 17
+  box 0 0 23 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 738
+sprite sPrisoner13
+  size 24 16
+  origin 12 17
+  box 0 0 23 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 635
+sprite sPrisoner2
+  size 16 24
+  origin 8 24
+  box 0 0 15 23
+  speed 2 0
+  flags 0 0 0 0 0
+  frames 700 775 636
+sprite sPrisoner3
+  size 16 24
+  origin 8 24
+  box 0 0 15 23
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 637 639 638
+sprite sPrisoner4
+  size 16 24
+  origin 8 24
+  box 0 0 15 23
+  speed 2 0
+  flags 0 0 0 0 0
+  frames 701 640
+sprite sPrisoner5
+  size 16 23
+  origin 8 23
+  box 0 0 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 702 703 704
+sprite sPrisoner6
+  size 14 24
+  origin 7 24
+  box 0 1 13 23
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 869
+sprite sPrisoner7
+  size 16 23
+  origin 8 23
+  box 0 0 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 707 706 705
+sprite sPrisoner8
+  size 16 24
+  origin 8 24
+  box 0 0 15 23
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 641
+sprite sPrisoner9
+  size 16 24
+  origin 8 24
+  box 0 1 15 23
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 708
+sprite sPushBlock
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 0 0 1 0
+  frames 1141 1140
+sprite sRainDrop_NoLights
+  size 8 16
+  origin 0 16
+  box 0 0 7 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1958
+sprite sRainDrop
+  size 8 16
+  origin 0 16
+  box 0 0 7 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1957
+sprite sRainSplash_NoLights
+  size 8 8
+  origin 4 5
+  box 0 0 7 7
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2702 2617 3000
+sprite sRainSplash
+  size 8 8
+  origin 4 5
+  box 0 0 7 7
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2701 2616 2999
+sprite sRedBall
+  size 7 7
+  origin 3 4
+  box 0 0 6 6
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2776
+sprite sRedBallTail
+  size 7 7
+  origin 3 4
+  box 0 0 6 6
+  speed 20 0
+  flags 0 0 0 0 0
+  frames 2777 3055 3092
+sprite sRock_Explosion
+  size 42 44
+  origin 21 22
+  box 0 0 41 43
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 1376 256 56 30
+sprite sRock
+  size 8 8
+  origin 4 4
+  box 0 0 7 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2618
+sprite sRod_Bomb_Down
+  size 12 40
+  origin 1 1
+  box 0 0 11 39
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1767 2619 1883 1884 1882
+sprite sRod_Bomb_Left
+  size 23 28
+  origin 1 2
+  box 0 0 22 27
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1771 1863 1769 1770 1768
+sprite sRod_Bomb_Right
+  size 23 28
+  origin 1 2
+  box 0 0 22 27
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1775 1864 1773 1774 1772
+sprite sRod_Bomb_Up
+  size 10 21
+  origin 1 2
+  box 0 0 9 20
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1885 1776 2091 2092 2090
+sprite sRod_Down
+  size 10 37
+  origin 0 0
+  box 0 0 9 36
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2070 2620 2200 2201 2199
+sprite sRod_Fire_Down
+  size 12 39
+  origin 1 1
+  box 0 0 11 38
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1777 2676 1919 1920 1918
+sprite sRod_Fire_Left
+  size 23 28
+  origin 1 2
+  box 0 0 22 27
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1781 1983 1779 1780 1778
+sprite sRod_Fire_Right
+  size 23 28
+  origin 1 2
+  box 0 0 22 27
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1785 1984 1783 1784 1782
+sprite sRod_Fire_Up
+  size 10 20
+  origin 1 1
+  box 0 0 9 19
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1921 1786 1997 1998 1996
+sprite sRod_Heart_Down
+  size 12 39
+  origin 1 1
+  box 0 0 11 38
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1787 2804 1923 1924 1922
+sprite sRod_Heart_Left
+  size 23 28
+  origin 1 2
+  box 0 0 22 27
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1791 1606 1789 1790 1788
+sprite sRod_Heart_Right
+  size 23 28
+  origin 1 2
+  box 0 0 22 27
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1795 1607 1793 1794 1792
+sprite sRod_Heart_Up
+  size 10 20
+  origin 1 1
+  box 0 0 9 19
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1925 1796 2000 2001 1999
+sprite sRod_Ice_Down
+  size 12 39
+  origin 1 1
+  box 0 0 11 38
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1797 2677 1927 1928 1926
+sprite sRod_Ice_Left
+  size 23 28
+  origin 1 2
+  box 0 0 22 27
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1801 1865 1799 1800 1798
+sprite sRod_Ice_Right
+  size 23 28
+  origin 1 2
+  box 0 0 22 27
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1805 1866 1803 1804 1802
+sprite sRod_Ice_Up
+  size 10 20
+  origin 1 1
+  box 0 0 9 19
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1929 1806 2003 2004 2002
+sprite sRod_Left
+  size 21 25
+  origin 0 0
+  box 0 0 20 24
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2122 1985 2072 2073 2071
+sprite sRod_Palette
+  size 6 5
+  origin 0 0
+  box 1 2 6 14
+  speed 12 0
+  flags 0 0 0 2 0
+  frames 2926
+sprite sRod_Right
+  size 21 25
+  origin 0 0
+  box 0 0 20 24
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2123 1986 2075 2076 2074
+sprite sRod_Stone_Down
+  size 12 39
+  origin 1 1
+  box 0 1 11 38
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1886 2621 1931 1932 1930
+sprite sRod_Stone_Left
+  size 22 27
+  origin 0 1
+  box 0 0 21 26
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1889 1987 1888 1890 1887
+sprite sRod_Stone_Right
+  size 22 27
+  origin 1 1
+  box 0 0 21 26
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1893 1988 1892 1894 1891
+sprite sRod_Stone_Up
+  size 10 19
+  origin 1 1
+  box 0 0 9 18
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1933 1895 2006 2007 2005
+sprite sRod_Up
+  size 8 19
+  origin 0 0
+  box 0 0 7 18
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2202 2124 2294 2295 2293
+sprite sRod_Wealth_Down
+  size 12 40
+  origin 1 1
+  box 0 0 11 39
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1807 2370 1897 1898 1896
+sprite sRod_Wealth_Left
+  size 23 28
+  origin 1 2
+  box 0 0 22 27
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1811 1867 1809 1810 1808
+sprite sRod_Wealth_Right
+  size 23 28
+  origin 1 2
+  box 0 0 22 27
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1815 1868 1813 1814 1812
+sprite sRod_Wealth_Up
+  size 10 21
+  origin 1 2
+  box 0 0 9 20
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 1899 1816 2009 2010 2008
+sprite sRodBeam
+  size 13 12
+  origin 6 6
+  box -1 -1 13 12
+  speed 24 0
+  flags 0 0 0 2 0
+  frames 1741 1742 1740 1739
+sprite sRodBeamTail
+  size 13 12
+  origin 6 6
+  box 4 2 8 9
+  speed 24 0
+  flags 0 0 0 2 0
+  frames 1744 1743 2011 2282
+sprite sRodCharger
+  size 10 10
+  origin 5 5
+  box 0 0 9 9
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2150
+sprite sSaveTent
+  size 32 32
+  origin 0 0
+  box -2 0 31 59
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 170
+sprite sSaveTentFire
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1142
+sprite sShadow_Armos
+  size 26 14
+  origin 13 7
+  box 0 0 15 7
+  speed 30 0
+  flags 0 0 0 2 0
+  frames 726 805 885 932
+sprite sShadow_Large
+  size 12 6
+  origin 6 3
+  box 0 0 15 7
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2546
+sprite sShadow_Medium
+  size 8 4
+  origin 4 2
+  box 0 0 7 3
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2922
+sprite sShadow_Sign
+  size 24 4
+  origin 12 2
+  box 0 0 15 7
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2203
+sprite sShadow_Small
+  size 6 4
+  origin 3 2
+  box 0 0 5 3
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3001
+sprite sShield0_Down
+  size 12 13
+  origin 6 6
+  box 0 0 11 12
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1745
+sprite sShield0_Left
+  size 4 13
+  origin 4 6
+  box 0 0 3 12
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2730
+sprite sShield0_Right
+  size 4 13
+  origin 0 6
+  box 0 0 3 12
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2731
+sprite sShield0_Up
+  size 12 13
+  origin 6 7
+  box 0 0 11 12
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1746
+sprite sShield1_Down
+  size 14 14
+  origin 7 8
+  box 0 0 13 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1473
+sprite sShield1_Left
+  size 4 14
+  origin 4 7
+  box 0 0 3 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2703
+sprite sShield1_Right
+  size 4 14
+  origin 0 7
+  box 0 0 3 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2704
+sprite sShield1_Up
+  size 14 14
+  origin 7 8
+  box 0 0 13 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1474
+sprite sShield2_Down
+  size 12 14
+  origin 6 7
+  box 0 0 11 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1663
+sprite sShield2_Left
+  size 4 14
+  origin 4 7
+  box 0 0 3 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2705
+sprite sShield2_Right
+  size 4 14
+  origin 0 7
+  box 0 0 3 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2706
+sprite sShield2_Up
+  size 12 14
+  origin 6 7
+  box 0 0 11 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1664
+sprite sShield3_Down
+  size 13 15
+  origin 6 8
+  box 0 0 12 14
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1490
+sprite sShield3_Left
+  size 4 14
+  origin 4 7
+  box 0 0 3 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2707
+sprite sShield3_Right
+  size 4 14
+  origin 0 7
+  box 0 0 3 13
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2708
+sprite sShield3_Up
+  size 13 13
+  origin 6 8
+  box 0 0 12 12
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1608
+sprite sShopKeeper_Justin
+  size 16 22
+  origin 8 20
+  box 0 0 15 21
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 757
+sprite sShopKeeper_Mines
+  size 14 17
+  origin 7 15
+  box 0 0 13 16
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1264
+sprite sShopKeeper0
+  size 16 26
+  origin 8 21
+  box 0 0 15 25
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 572
+sprite sShopKeeper1
+  size 18 22
+  origin 9 21
+  box 0 0 17 21
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 600
+sprite sShopKeeper10
+  size 16 25
+  origin 8 21
+  box 0 8 15 24
+  speed 2 0
+  flags 0 0 0 0 0
+  frames 949 948
+sprite sShopKeeper11
+  size 14 26
+  origin 7 23
+  box 0 0 13 25
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 727
+sprite sShopKeeper12
+  size 14 24
+  origin 7 22
+  box 0 0 13 23
+  speed 2 0
+  flags 0 0 0 0 0
+  frames 806
+sprite sShopKeeper13
+  size 18 24
+  origin 9 22
+  box 0 2 17 23
+  speed 2 0
+  flags 0 0 0 0 0
+  frames 601
+sprite sShopKeeper14
+  size 16 27
+  origin 8 24
+  box 0 0 15 26
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 561
+sprite sShopKeeper15
+  size 16 23
+  origin 8 21
+  box 0 0 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 709
+sprite sShopKeeper16
+  size 20 25
+  origin 10 23
+  box 0 0 19 24
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 512
+sprite sShopKeeper17
+  size 14 24
+  origin 7 22
+  box 0 0 13 23
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 807
+sprite sShopKeeper18
+  size 18 22
+  origin 9 20
+  box 0 0 17 21
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 602
+sprite sShopKeeper19
+  size 14 23
+  origin 7 21
+  box 0 0 13 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 870
+sprite sShopKeeper2
+  size 16 24
+  origin 8 21
+  box 0 0 15 23
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 642
+sprite sShopKeeper20
+  size 16 23
+  origin 8 21
+  box 0 0 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 710
+sprite sShopKeeper21
+  size 16 23
+  origin 7 21
+  box 0 0 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 711
+sprite sShopKeeper22
+  size 16 23
+  origin 8 21
+  box 0 2 15 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 808
+sprite sShopKeeper3
+  size 16 24
+  origin 8 21
+  box 0 0 15 23
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 643
+sprite sShopKeeper4
+  size 16 25
+  origin 8 22
+  box 0 0 15 24
+  speed 2 0
+  flags 0 0 0 0 0
+  frames 590 591
+sprite sShopKeeper5
+  size 16 24
+  origin 8 22
+  box 0 0 15 23
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 644
+sprite sShopKeeper6
+  size 16 25
+  origin 8 21
+  box 0 0 15 24
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 592
+sprite sShopKeeper7
+  size 16 27
+  origin 8 23
+  box 0 0 15 26
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 562
+sprite sShopKeeper8
+  size 16 25
+  origin 8 21
+  box 0 3 15 24
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 758
+sprite sShopKeeper9
+  size 16 25
+  origin 8 21
+  box 0 0 15 24
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 593
+sprite sShredderTV_BG
+  size 128 112
+  origin 0 0
+  box 0 0 127 111
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 17
+sprite sShredderTV_Face
+  size 27 14
+  origin 0 0
+  box 0 0 26 13
+  speed 1 0
+  flags 0 0 0 0 0
+  frames 676 675
+sprite sShredderTV_Hand
+  size 48 31
+  origin 0 0
+  box 0 0 47 30
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 57
+sprite sShredderTV_Mask
+  size 33 27
+  origin 0 0
+  box 0 0 32 26
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 272
+sprite sSign
+  size 16 16
+  origin 8 16
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1143
+sprite sSimonFrogPad
+  size 18 9
+  origin 9 4
+  box 0 0 17 8
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 1679
+sprite sSimonFrogs_Pal
+  size 4 5
+  origin 0 0
+  box 0 0 3 4
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3036
+sprite sSoldierArm_Mirrored
+  size 5 8
+  origin 2 7
+  box 0 0 4 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2832
+sprite sSoldierArm
+  size 5 8
+  origin 2 7
+  box 0 0 4 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2831
+sprite sSoldierWeapon_Fork_Down
+  size 7 15
+  origin 3 0
+  box 1 2 5 9
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2103
+sprite sSoldierWeapon_Fork_Left
+  size 15 7
+  origin 15 3
+  box 5 1 12 5
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2104
+sprite sSoldierWeapon_Fork_Right
+  size 15 7
+  origin 0 3
+  box 2 1 9 5
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2105
+sprite sSoldierWeapon_Fork_Up
+  size 7 15
+  origin 3 15
+  box 1 5 5 12
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2106
+sprite sSoldierWeapon_Mace_Chain
+  size 6 6
+  origin 3 3
+  box 0 0 5 5
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2855
+sprite sSoldierWeapon_Mace
+  size 14 14
+  origin 7 6
+  box 2 2 11 11
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1475
+sprite sSoldierWeapon_Spear_Down
+  size 5 16
+  origin 2 0
+  box 0 3 4 10
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2371
+sprite sSoldierWeapon_Spear_Left
+  size 16 5
+  origin 16 3
+  box 5 0 12 4
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2372
+sprite sSoldierWeapon_Spear_Right
+  size 16 5
+  origin 0 3
+  box 3 0 10 4
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2373
+sprite sSoldierWeapon_Spear_Up
+  size 5 16
+  origin 2 16
+  box 0 5 4 12
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2374
+sprite sSoldierWeapon_Stick_Down
+  size 7 16
+  origin 3 0
+  box 1 3 5 10
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2077
+sprite sSoldierWeapon_Stick_Left
+  size 16 7
+  origin 16 4
+  box 5 1 12 5
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2078
+sprite sSoldierWeapon_Stick_Right
+  size 16 7
+  origin 0 4
+  box 3 1 10 5
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2079
+sprite sSoldierWeapon_Stick_Up
+  size 7 16
+  origin 3 16
+  box 1 5 5 12
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2080
+sprite sSoldierWeapon_Sword_Down
+  size 5 16
+  origin 2 0
+  box 1 1 3 10
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2375
+sprite sSoldierWeapon_Sword_Left
+  size 16 5
+  origin 16 3
+  box 5 1 14 3
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2376
+sprite sSoldierWeapon_Sword_Right
+  size 16 5
+  origin 0 3
+  box 1 1 10 3
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2377
+sprite sSoldierWeapon_Sword_Up
+  size 5 16
+  origin 2 16
+  box 1 5 3 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2378
+sprite sSoldOut
+  size 34 16
+  origin 17 16
+  box 0 0 33 15
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 440
+sprite sSparkle
+  size 7 7
+  origin 3 3
+  box 0 0 6 6
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 2778 2960 3093 3158
+sprite sSpikeBlock
+  size 16 16
+  origin 0 0
+  box 1 1 14 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1144
+sprite sStarfieldStar
+  size 1 1
+  origin 0 0
+  box 0 0 0 0
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3159 3160 3161
+sprite sStoreSign
+  size 32 24
+  origin 0 0
+  box 0 2 31 23
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 573 343 473 468 470 332 361 472 469 471
+sprite sSwitchBlock
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 5 4 4 8 0 0 0 0 0 1
+  frames 1148 1146 1145 1149 1147
+sprite sSword0_Shock
+  size 6 12
+  origin 3 12
+  box 0 0 5 11
+  speed 0 0
+  flags 0 0 0 0 1
+  frames 2548 2549 2550 2547
+  masks 4 0f264d8185c87176b152f1ca47f29d1e894c4f3f091e512224d5f60899aa7609
+sprite sSword0
+  size 16 16
+  origin 8 14
+  box 0 0 14 14
+  speed 30 0
+  flags 0 0 0 0 1
+  frames 2327 2125 1415 1552
+  masks 4 e795784eb7380eb5008f9781512b1aa07ccff6dbf9d795d3da0afa12a8286abc
+sprite sSword1_Shock
+  size 7 15
+  origin 3 15
+  box 0 0 6 14
+  speed 0 0
+  flags 0 0 0 0 1
+  frames 2109 2110 2108 2111
+  masks 4 782d21142d552017a8f904ac539ea8299d3ed6b0d9a773892251008e9fb20137
+sprite sSword1
+  size 16 16
+  origin 8 14
+  box 2 0 15 14
+  speed 30 0
+  flags 0 0 0 0 1
+  frames 2107 1961 1665 1553
+  masks 4 c0800c12fa6edf5ddb0ab23cd81e53ff5afc8209034e20667d387a3f59115e26
+sprite sSword2_Shock
+  size 7 15
+  origin 3 15
+  box 0 0 6 14
+  speed 0 0
+  flags 0 0 0 0 1
+  frames 2113 2114 2112 2115
+  masks 4 782d21142d552017a8f904ac539ea8299d3ed6b0d9a773892251008e9fb20137
+sprite sSword2
+  size 16 16
+  origin 8 15
+  box 2 0 15 15
+  speed 30 0
+  flags 0 0 0 0 1
+  frames 2081 1817 1491 1554
+  masks 4 6243823b53f982e527ab2ff8da23095745e7149a9b4695f5306baedbaf2ccfd5
+sprite sSword3_Shock
+  size 7 15
+  origin 3 15
+  box 0 0 6 14
+  speed 0 0
+  flags 0 0 0 0 1
+  frames 2117 2118 2116 2119
+  masks 4 782d21142d552017a8f904ac539ea8299d3ed6b0d9a773892251008e9fb20137
+sprite sSword3
+  size 16 20
+  origin 8 18
+  box 2 1 15 18
+  speed 30 0
+  flags 0 0 0 0 1
+  frames 2015 1597 1667 1666
+  masks 4 e020ff52b1d5a9afdcf9ae80a23d070b06ab5aad14e51777940b1c35d87d6354
+sprite sSword4_Shock
+  size 7 18
+  origin 3 18
+  box 0 0 6 17
+  speed 0 0
+  flags 0 0 0 0 1
+  frames 1964 1965 1966 1963
+  masks 4 5d6049bf45671e5d458b5eecdff79ce2f4bb4b6c7dc110cae330cf61cfe3f4a9
+sprite sSword4
+  size 16 20
+  origin 8 18
+  box 2 0 15 18
+  speed 30 0
+  flags 0 0 0 0 1
+  frames 1962 1579 1668 1555
+  masks 4 bd4eea122e16639bb802d0db7954e836d9fa2a9d8cd166a7f57f30248b74d054
+sprite sSword5_Shock
+  size 7 18
+  origin 3 18
+  box 0 0 6 17
+  speed 0 0
+  flags 0 0 0 0 1
+  frames 1968 1969 1970 1967
+  masks 4 5d6049bf45671e5d458b5eecdff79ce2f4bb4b6c7dc110cae330cf61cfe3f4a9
+sprite sSword5
+  size 16 20
+  origin 8 18
+  box 2 0 15 18
+  speed 30 0
+  flags 0 0 0 0 1
+  frames 1913 1435 1669 1556
+  masks 4 66d6faea6759bd91d2495a2cd25a2deb2e8bf2d86640813b39c63da25844c65d
+sprite sSword6_Shock
+  size 7 18
+  origin 3 18
+  box 0 0 6 17
+  speed 0 0
+  flags 0 0 0 0 1
+  frames 1974 1971 1973 1972
+  masks 4 5d6049bf45671e5d458b5eecdff79ce2f4bb4b6c7dc110cae330cf61cfe3f4a9
+sprite sSwordBeam_0
+  size 8 8
+  origin 4 4
+  box -14 -14 21 21
+  speed 12 0
+  flags 0 0 0 2 1
+  frames 2622 2779 2961 3162
+  masks 1 5bfd67fa2f2b36c5333099a98ab87d31245e0c9002bf9717167b5b13bc6e1098
+sprite sSwordBeam_1
+  size 8 8
+  origin 4 4
+  box -14 -14 21 21
+  speed 12 0
+  flags 0 0 0 2 1
+  frames 2623 2780 2962 3163
+  masks 1 5bfd67fa2f2b36c5333099a98ab87d31245e0c9002bf9717167b5b13bc6e1098
+sprite sSwordBeam
+  size 24 24
+  origin 12 12
+  box 0 0 23 23
+  speed 0 0
+  flags 0 0 0 2 1
+  frames 402
+  masks 1 6e8b14c0373a4fbaea89daca1e441298b1937f143bea5f8dc07e4e669d7d33c5
+sprite sSwordBeamHit
+  size 40 40
+  origin 20 20
+  box 0 0 39 39
+  speed 24 0
+  flags 0 0 0 0 0
+  frames 1476 403 171 48
+sprite sTitle_Foreground_Castle
+  size 40 117
+  origin 0 0
+  box 0 0 39 116
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3167
+sprite sTitle_Foreground_Cloud
+  size 32 5
+  origin 0 0
+  box 0 0 31 4
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3174
+sprite sTitle_Foreground_Mountain
+  size 69 23
+  origin 0 0
+  box 0 0 68 22
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3168
+sprite sTitle_Foreground_Sky
+  size 2 21
+  origin 0 0
+  box 0 0 1 20
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 0 0 1 1
+  frames 3176
+sprite sTitle_Foreground_Trees
+  size 16 14
+  origin 0 0
+  box 0 0 15 13
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 1 0 1 1
+  frames 3173
+sprite sTitle_Nintendo
+  size 56 16
+  origin 0 0
+  box 0 0 55 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 265
+sprite sTitle_Sparkle
+  size 15 15
+  origin 7 7
+  box 0 0 14 14
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 3094 2781 2784 1286 2783 2782
+sprite sTitle_Sword
+  size 31 128
+  origin 0 0
+  box 0 0 30 127
+  speed 60 0
+  flags 0 0 0 0 0
+  frames 20
+sprite sTitle_SwordShimmer_1
+  size 5 6
+  origin 0 0
+  box 0 0 4 5
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2927
+sprite sTitle_SwordShimmer_2
+  size 5 16
+  origin 0 0
+  box 0 0 3 15
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2624
+sprite sTitle_SwordShimmer_3
+  size 5 16
+  origin 0 0
+  box 0 0 3 6
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2938
+sprite sTitle_SwordShimmer_4
+  size 5 16
+  origin 0 0
+  box 1 3 3 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3069
+sprite sTitle_Text
+  size 150 97
+  origin 0 0
+  box 0 0 149 96
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 16
+sprite sTitle_TextCover
+  size 9 42
+  origin 0 0
+  box 0 0 8 41
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 677
+sprite sTitle_Triforce
+  size 42 41
+  origin 0 0
+  box 0 0 41 40
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 32
+sprite sTitle_Water_Castle
+  size 24 30
+  origin 0 0
+  box 0 0 23 29
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 23 27 0 0 1 0 1 0 1 1
+  frames 3171
+sprite sTitle_Water_Cloud
+  size 32 5
+  origin 0 0
+  box 0 0 31 4
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 6 0 24 0 0 0 0 0 1 0
+  frames 3175
+sprite sTitle_Water_Mountain
+  size 69 23
+  origin 0 0
+  box 0 0 68 22
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 14 0 52 0 0 0 0 0 1 0
+  frames 3169
+sprite sTitle_Water_Sky
+  size 16 47
+  origin 0 0
+  box 0 0 15 46
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 1 0 1 1 1 1
+  frames 3170
+sprite sTitle_Water_Trees
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 0 0 1 1
+  frames 3172
+sprite sTitle
+  size 150 128
+  origin 0 0
+  box 0 0 149 127
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3166
+sprite sTMNT_Don_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 759
+sprite sTMNT_Don_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 809
+sprite sTMNT_Don_Right
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 810
+sprite sTMNT_Mic_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 886
+sprite sTMNT_Mic_Right
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 845
+sprite sTMNT_Mic_Up
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 887
+sprite sTombSkeleton
+  size 16 11
+  origin 8 0
+  box 0 0 15 10
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1586
+sprite sTorch_Lit
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1151 1153 1154 1152
+sprite sTorch
+  size 16 16
+  origin 0 0
+  box 0 0 15 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1150
+sprite sTorchColumnFlame
+  size 16 24
+  origin 0 0
+  box 0 0 15 23
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 646 645 647 648
+sprite sTreasureLarge
+  size 32 24
+  origin 0 0
+  box 0 0 31 23
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 324
+sprite sTriforce
+  size 26 25
+  origin 13 25
+  box 0 0 25 24
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 354
+sprite sTriforceAnimation
+  size 46 57
+  origin 0 0
+  box 0 0 45 56
+  speed 25 0
+  flags 0 0 0 0 0
+  frames 34 41 37 43 118 142 405 382 227 121 116 138 288 143 111 46
+  frames 50 119 130 306 377 230 127 52 39 33 114 113 35 38 53 128
+  frames 231 376 305 129 120 49 45 112 144 289 139 115 122 228 383 406
+  frames 141 117 44 36 40
+sprite sVideoGame_Font
+  size 6 8
+  origin 0 0
+  box 0 0 5 7
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 3164 3006 3070 2934 2944 2910 2878 3109 3005 3007 2971 2970 3111 3114 3119 2930
+  frames 2890 2941 2904 2897 2882 2905 2908 2903 2900 2876 3089 3084 2889 3037 2918 2879
+  frames 2915 2892 2917 2911 2913 2880 2887 2883 2898 2940 2877 2885 2896 2914 2909 2912
+  frames 2891 2833 2902 2906 2945 2907 2894 2916 2893 2881 2942 2946 2932 2939 3046 3110
+  frames 3108 2968 2888 2965 2899 2964 2943 2929 2901 3008 2923 2886 3009 2963 3038 2974
+  frames 2928 2935 2972 2969 2933 3039 2966 2973 2967 2931 3040 2895 3102 2884
+sprite sVideoGame_Font2
+  size 8 16
+  origin 0 0
+  box 0 0 7 15
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 3165 2947 3041 2170 2341 2358 2168 3049 2713 2712 2379 2685 3047 3085 3098 2082
+  frames 2346 2709 2334 2332 2166 2348 2328 2355 2345 2353 3002 2819 2679 2856 2683 2347
+  frames 2162 2359 2333 2331 2357 2342 2349 2361 2350 2714 2343 2163 2354 2169 2161 2340
+  frames 2337 2165 2335 2360 2356 2344 2338 2164 2084 2085 2167 2710 2083 2711 2715 3074
+  frames 3048 2680 2336 2736 2330 2682 2573 2552 2329 2821 2380 2339 2820 2575 2688 2687
+  frames 2553 2551 2684 2681 2574 2686 2689 2572 2576 2554 2678 2351 2948 2352
+sprite sVillager_ArcadeKid1_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 811
+sprite sVillager_ArcadeKid1_Right
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 812
+sprite sVillager_ArcadeKid1_Up
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 813
+sprite sVillager_ArcadeKid2_Down
+  size 32 24
+  origin 16 24
+  box 8 8 23 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 871
+sprite sVillager_ArcadeKid2_Left
+  size 32 24
+  origin 16 24
+  box 8 8 23 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 604
+sprite sVillager_ArcadeKid2_Right
+  size 32 24
+  origin 16 24
+  box 8 8 23 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 605
+sprite sVillager_ArcadeManager_Down
+  size 16 24
+  origin 8 24
+  box 0 8 47 26
+  speed 1 0
+  flags 0 0 0 2 0
+  frames 818 819 816 815 820 814 817
+sprite sVillager_ArcadeManager_Right
+  size 16 24
+  origin 8 24
+  box 0 8 47 26
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 821
+sprite sVillager_BarGirl_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 900
+sprite sVillager_BarGirl_Up
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 901
+sprite sVillager_Bartender_Down
+  size 16 28
+  origin 8 28
+  box -15 12 15 30
+  speed 1 0
+  flags 0 0 0 2 0
+  frames 551 548 550 547 549 553 552
+sprite sVillager_Bartender_Left
+  size 16 28
+  origin 8 28
+  box -15 12 15 30
+  speed 1 0
+  flags 0 0 0 2 0
+  frames 554
+sprite sVillager_Brad_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 822
+sprite sVillager_Brad_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 760
+sprite sVillager_ChessPlayer_Down
+  size 32 24
+  origin 16 24
+  box 8 8 23 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 395
+sprite sVillager_Cowboy_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 649 650
+sprite sVillager_Cowboy_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 652 651
+sprite sVillager_Cowboy_Right
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 654 653
+sprite sVillager_Cowboy_Up
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 656 655
+sprite sVillager_Creep_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 657
+sprite sVillager_Creep_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 823
+sprite sVillager_Creep_Right
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 824
+sprite sVillager_DesertMan_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 659 658
+sprite sVillager_DesertMan_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 825 872
+sprite sVillager_DesertMan_Right
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 826 873
+sprite sVillager_DesertMan_Up
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 661 660
+sprite sVillager_Elder_Down
+  size 16 23
+  origin 8 23
+  box 0 7 15 22
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 712
+sprite sVillager_Farmer_Right
+  size 32 16
+  origin 16 16
+  box 8 0 23 15
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 739
+sprite sVillager_Gambler_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 662
+sprite sVillager_Gambler_Right
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 663
+sprite sVillager_Gambler_Up
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 3 0
+  flags 0 0 0 2 0
+  frames 761 762
+sprite sVillager_Guard_Down
+  size 32 32
+  origin 16 32
+  box 8 16 23 31
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 434
+sprite sVillager_King_Down
+  size 32 32
+  origin 0 0
+  box 2 0 29 70
+  speed 10 0
+  flags 0 0 0 2 0
+  frames 270 269 268 267 271 266
+sprite sVillager_Librarian_Down
+  size 16 23
+  origin 8 23
+  box 0 23 15 44
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 713
+sprite sVillager_Librarian_Up
+  size 18 24
+  origin 10 24
+  box 2 24 17 44
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 576
+sprite sVillager_MirrorLady_Down
+  size 16 32
+  origin 8 24
+  box 0 8 15 23
+  speed 4 0
+  flags 0 0 0 2 0
+  frames 565 566 563 564
+sprite sVillager_Philosopher_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 714
+sprite sVillager_PubMan1_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 1 0
+  flags 0 0 0 2 0
+  frames 718 719 716 717 715
+sprite sVillager_PubMan1_Right
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 720
+sprite sVillager_PubMan2_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 1 0
+  flags 0 0 0 2 0
+  frames 666 828 664 665 827
+sprite sVillager_PubMan2_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 829
+sprite sVillager_RedMan_Right
+  size 32 24
+  origin 14 24
+  box 6 4 42 25
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 603
+sprite sVillager_ShopKeeper_Foods_Right
+  size 16 24
+  origin 8 24
+  box 0 5 35 26
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 957
+sprite sVillager_ShopKeeper_Potions_Left
+  size 25 35
+  origin 18 24
+  box -21 4 24 27
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 281 282 276 278 277 283 280 279
+sprite sVillager_ShopKeeper_Treasures_Down
+  size 16 22
+  origin 8 22
+  box -28 4 15 23
+  speed 1 0
+  flags 0 0 0 2 0
+  frames 763 846
+sprite sVillager_ShopKeeper_Weapons_Left
+  size 16 24
+  origin 8 24
+  box -21 2 15 25
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 830
+sprite sVillager_SleepingMan_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 26
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 831 832 881
+sprite sVillager_SwordMan_Down
+  size 20 26
+  origin 11 24
+  box 3 8 18 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 459 513
+sprite sVillager_SwordMan_Left
+  size 21 25
+  origin 13 24
+  box 5 8 20 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 525 453
+sprite sVillager_SwordMan_Right
+  size 21 25
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 526 454
+sprite sVillager_SwordMan_Up
+  size 20 26
+  origin 11 24
+  box 3 8 18 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 460 514
+sprite sVillager_TreasureBoy_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 933
+sprite sVillager_TreasureBoy_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 934
+sprite sVillager_TreasureBoy_Right
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 935
+sprite sVillager_Treeman_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 1 0
+  flags 0 0 0 2 0
+  frames 667 721 764 765
+sprite sVillager_Walking_0_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 3 0
+  flags 0 0 0 2 0
+  frames 668 669
+sprite sVillager_Walking_0_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 3 0
+  flags 0 0 0 2 0
+  frames 833 882
+sprite sVillager_Walking_0_Right
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 3 0
+  flags 0 0 0 2 0
+  frames 834 883
+sprite sVillager_Walking_0_Up
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 3 0
+  flags 0 0 0 2 0
+  frames 670 671
+sprite sVillager_Woman_Down
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 723 722
+sprite sVillager_Woman_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 875 874
+sprite sVillager_Woman_Right
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 877 876
+sprite sVillager_Woman_Up
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 2 0
+  flags 0 0 0 2 0
+  frames 725 724
+sprite sVillager_Zelda_Down
+  size 32 24
+  origin 16 24
+  box 8 8 23 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 536
+sprite sVillager_Zelda_Left
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 928
+sprite sVillager_Zelda_Right
+  size 16 24
+  origin 8 24
+  box 0 8 15 23
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 929
+sprite sWallHit
+  size 16 16
+  origin 8 8
+  box 0 0 15 15
+  speed 24 0
+  flags 0 0 0 0 0
+  frames 2975 2625 1869 1477 1155
+sprite sWallLight_Pal
+  size 13 5
+  origin 0 0
+  box 0 0 12 4
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2581
+sprite sWallLightB_Back
+  size 32 16
+  origin 0 0
+  box 0 0 31 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 477 475 476 474
+sprite sWallLightB_Off
+  size 32 16
+  origin 0 0
+  box 0 0 31 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 478
+sprite sWallLightB_Torches
+  size 16 16
+  origin 0 0
+  box 0 0 15 14
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1430 1378 1256 1377
+sprite sWallLightL_Back
+  size 16 32
+  origin 0 0
+  box 0 0 15 31
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 480 482 481 479
+sprite sWallLightL_Off
+  size 16 32
+  origin 0 0
+  box 0 0 15 31
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 483
+sprite sWallLightL_Torches
+  size 16 16
+  origin 0 0
+  box 1 0 15 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1431 1380 1257 1379
+sprite sWallLightR_Back
+  size 16 32
+  origin 0 0
+  box 0 0 15 31
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 485 487 486 484
+sprite sWallLightR_Off
+  size 16 32
+  origin 0 0
+  box 0 0 15 31
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 488
+sprite sWallLightR_Torches
+  size 16 16
+  origin 0 0
+  box 0 0 14 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1432 1382 1258 1381
+sprite sWallLightT_Back
+  size 32 16
+  origin 0 0
+  box 0 0 31 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 491 492 490 489
+sprite sWallLightT_Off
+  size 32 16
+  origin 0 0
+  box 0 0 31 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 493
+sprite sWallLightT_Torches
+  size 16 16
+  origin 0 0
+  box 0 1 15 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1433 1384 1259 1383
+sprite sWallMask_Lower
+  size 8 8
+  origin 0 0
+  box 0 0 7 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2627
+sprite sWallMask_UpperLower
+  size 8 8
+  origin 0 0
+  box 0 0 7 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2628
+sprite sWallMask
+  size 8 8
+  origin 0 0
+  box 0 0 7 7
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 2626
+sprite sWarp
+  size 16 16
+  origin 0 0
+  box 3 4 12 13
+  speed 8 0
+  flags 0 0 0 2 0
+  frames 1157 1158 1156
+sprite sWaterfall_Base
+  size 16 11
+  origin 0 0
+  box 0 0 15 10
+  speed 6 0
+  flags 0 0 0 0 0
+  slices 0 32 0 16 0 1 0 1 1 1
+  frames 1588 1589 1587
+sprite sWaterfall_Pal
+  size 2 4
+  origin 0 0
+  box 0 0 1 3
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3099
+sprite sWaterfall
+  size 16 53
+  origin 0 0
+  box 0 0 15 52
+  speed 8 0
+  flags 0 0 0 0 0
+  slices 0 35 0 10 0 1 0 1 1 1
+  frames 291 292 290
+sprite sWaterSplash
+  size 28 30
+  origin 14 30
+  box 0 0 27 29
+  speed 12 0
+  flags 0 0 0 0 0
+  frames 1385 1159 958 511 835
+sprite sWindow_InventoryFull
+  size 7 7
+  origin 0 0
+  box 0 0 6 6
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 3 3 3 3 0 0 0 0 0 1
+  frames 2785
+sprite sWindow_Thin
+  size 7 7
+  origin 0 0
+  box 0 0 6 6
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 3 3 3 3 0 0 0 0 0 1
+  frames 2786
+sprite sZerberk_Hero_Dead
+  size 8 17
+  origin 4 17
+  box 0 0 7 16
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 2283 1904 1908 1903 2284 1907 1906 1905
+sprite sZerberk_Hero_Running
+  size 8 16
+  origin 4 16
+  box 2 1 5 14
+  speed 16 0
+  flags 0 0 0 2 0
+  frames 2204 2013 2012 2014
+sprite sZerberk_Hero_Shooting
+  size 5 15
+  origin 1 15
+  box 0 1 2 13
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2690 2532 2531 2530 2691
+sprite sZerberk_Hero_Standing
+  size 8 16
+  origin 4 16
+  box 2 1 5 14
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 2205
+sprite sZerberk_Laser
+  size 7 7
+  origin 3 3
+  box 2 2 4 4
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 3105 2787 3103 2790 3104 2788 3106 2789
+sprite sZerberk_Level_DoorH
+  size 4 4
+  origin 0 0
+  box 0 1 3 2
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 3100
+sprite sZerberk_Level_DoorV
+  size 4 4
+  origin 0 0
+  box 1 0 2 3
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 0 0 0 0
+  frames 3101
+sprite sZerberk_Level_Wall
+  size 4 4
+  origin 0 0
+  box 0 0 3 3
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3056
+sprite sZerberk_Lives
+  size 7 8
+  origin 0 0
+  box 0 0 4 7
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 0 0 0 0 0 0 0 0 1 1
+  frames 2834
+sprite sZerberk_MiniArcade_Alien1
+  size 14 10
+  origin 7 4
+  box 0 0 13 9
+  speed 3 0
+  flags 0 0 0 0 0
+  frames 1900 1901
+sprite sZerberk_MiniArcade_Alien2
+  size 14 12
+  origin 7 6
+  box 0 0 13 11
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 1670 1671
+sprite sZerberk_MiniArcade_Alien3
+  size 14 12
+  origin 7 6
+  box 0 0 13 11
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 1673 1672
+sprite sZerberk_MiniArcade_Alien4
+  size 14 12
+  origin 7 6
+  box 0 0 13 11
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 1674 1675
+sprite sZerberk_MiniArcade_Explosion
+  size 14 14
+  origin 7 7
+  box 0 0 13 13
+  speed 13 0
+  flags 0 0 0 0 0
+  frames 2857 2152 1478 2151
+sprite sZerberk_MiniArcade_Laser
+  size 2 12
+  origin 1 12
+  box 0 0 1 11
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 3003
+sprite sZerberk_MiniArcade_Screen
+  size 7 7
+  origin 0 0
+  box 0 0 6 6
+  speed 0 0
+  flags 0 0 0 0 0
+  slices 3 3 3 3 0 0 0 0 0 1
+  frames 2791
+sprite sZerberk_MiniArcade_Ship
+  size 10 14
+  origin 5 14
+  box 0 6 9 13
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1902
+sprite sZerberk_MiniArcade
+  size 10 17
+  origin 5 8
+  box 2 5 7 10
+  speed 0 0
+  flags 0 0 0 2 0
+  frames 1598
+sprite sZerberk_Robot_Destroyed
+  size 16 18
+  origin 8 16
+  box 0 0 15 17
+  speed 16 0
+  flags 0 0 0 0 0
+  frames 2296 1915 1557 923
+sprite sZerberk_Robot_Standing
+  size 8 11
+  origin 4 11
+  box 0 0 7 10
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 2298 2302 2301 2297 2299 2300
+sprite sZerberk_Robot_Walking_Down
+  size 8 12
+  origin 4 12
+  box 0 0 7 11
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 2206 2303 2207 2304
+sprite sZerberk_Robot_Walking_Left
+  size 8 11
+  origin 4 11
+  box 0 0 7 10
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 2305 2306
+sprite sZerberk_Robot_Walking_Right
+  size 8 11
+  origin 4 11
+  box 0 0 7 10
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 2307 2308
+sprite sZerberk_Robot_Walking_Up
+  size 8 12
+  origin 4 12
+  box 0 0 7 11
+  speed 4 0
+  flags 0 0 0 0 0
+  frames 2208 2309 2209 2310
+sprite sZerberk_Robot_WallCollisionMask
+  size 14 18
+  origin 7 15
+  box 0 0 13 17
+  speed 0 0
+  flags 0 0 0 0 0
+  frames 1169
+sprite sZora_Splash1
+  size 15 15
+  origin 7 7
+  box 0 0 14 14
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1290 1288 1287 1289
+sprite sZora_Splash2
+  size 16 16
+  origin 8 8
+  box 0 0 15 15
+  speed 6 0
+  flags 0 0 0 0 0
+  frames 1416 1291 1260
+sprite sZora_SplashLarge
+  size 54 18
+  origin 27 16
+  box 0 0 53 17
+  speed 10 0
+  flags 0 0 0 0 0
+  frames 494 404 410 678
+sprite sZora_Waking1
+  size 16 16
+  origin 8 8
+  box 0 0 15 15
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 1161 1163 1162 1160
+sprite sZora_Waking2
+  size 28 28
+  origin 14 15
+  box 0 0 27 27
+  speed 8 0
+  flags 0 0 0 0 0
+  frames 314 316 313 315
+sprite sZora
+  size 32 32
+  origin 16 26
+  box 0 0 31 31
+  speed 6 0
+  flags 0 0 0 0 0
+  frames 328 172 224
+sprite _filter_heathaze_noise_sprite
+  size 64 64
+  origin 0 0
+  box 0 0 63 63
+  speed 30 0
+  flags 0 0 0 0 0
+  frames 19

@@ -1,0 +1,1 @@
+- **Dungeon rooms now slide past each other without tilting.** The view also holds its angle as you walk from one end of a long room to the other.
