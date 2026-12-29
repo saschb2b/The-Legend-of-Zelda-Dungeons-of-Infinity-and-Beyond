@@ -12,11 +12,11 @@ Choose **Together > Invite a friend** on the host. On the other devices choose *
 
 If no knock arrives, check that the host allows the game to receive UDP on port 43877 on the home network. A guest network or a router with client isolation can keep neighbours apart. Use the main network where the devices can talk. Where both computers have internet play, they can also use **Over the internet too**. Discovery stays within the local network and needs no port forwarding.
 
-Before a knock reaches the host’s screen, both games compare the wire version and a sum of the scripts and their generated tables. A different sum gives the same page as a different version. The numbers in a packed adventure only make sense with those tables. Each package build prints this sum. The release checks all of them before signing the Android app.
+Before a knock reaches the host’s screen, both games compare the wire version and a sum of the scripts, their generated tables and the game version. A different sum gives the same page as a different version. The numbers in a packed adventure only make sense with those tables. Each package build prints the sum before the game adds its version. The release checks those sums before signing the Android app.
 
 ## Over the internet
 
-Where Epic is available, a guest looks at home for a second first. An answer at home ends the search, even a refusal. Without an answer the guest can let the game look online. The host can open the same invitation over the internet while waiting for friends at home. No is selected first. The game remembers the answer under `[Together]` in `options.ini`. The question names Epic Online Services and says what it receives.
+Where Epic is available, a guest looks at home for 2.5 seconds before trying the internet or asking permission. An answer at home ends the search, even a refusal. Without an answer the guest can let the game look online. The host can open the same invitation over the internet while waiting for friends at home. No is selected first. The game remembers the answer under `[Together]` in `options.ini`. The question names Epic Online Services and says what it receives.
 
 ## Build
 
