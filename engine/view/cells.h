@@ -82,6 +82,8 @@ struct CellGrid {
     std::vector<LavaPit> pits;
     bool is_seen_beside = false;        // a window shows more of the room than the game's picture, and so more of its ways out
 
+    bool snows = false;  // the exposed ledges of the cliffs carry snow
+
     size_t at(int column, int row) const { return static_cast<size_t>(row) * static_cast<size_t>(width) + static_cast<size_t>(column); }
     bool has(int column, int row) const { return column >= 0 && row >= 0 && column < width && row < height; }
     uint16_t& cell(int column, int row) { return cells[at(column, row)]; }
