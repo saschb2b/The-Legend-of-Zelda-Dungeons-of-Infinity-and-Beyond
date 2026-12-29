@@ -11,6 +11,7 @@
 #include "app/version.h"
 #include "core/log.h"
 #include "library/ini.h"
+#include "library/view.h"
 #include "system/app_folder.h"
 #include "system/clock.h"
 #include "system/device.h"
@@ -54,7 +55,7 @@ void Home::read_driver(Options& options) {
 
 // The game has its own settings for that (NovaOptions_Load), but reads them later, and then the window would change before the player's eyes. `leaves_hdr`: it
 // is switched off there, as if the player had done it.
-static void read_choices(Options& options, bool leaves_hdr, int& quality) {
+static void read_choices(Options& options, bool leaves_hdr, int& quality, QualityChoice::Found& measured) {
     Ini settings;
     if (!read_settings(options, settings) && !leaves_hdr) return;
     // Up to beta.7 Windows had no such row, but "Defaults" wrote an Off for it all the same, which nobody had chosen. What a player chooses has HDRLight
@@ -74,6 +75,7 @@ static void read_choices(Options& options, bool leaves_hdr, int& quality) {
         const std::string* const text = settings.find(section, key);
         return text ? std::strtod(text->c_str(), nullptr) : otherwise;
     };
+    measured = measured_quality(settings);
     const double chosen = std::round(number("Display", "HD2DQuality", 0));
     quality = number("Display", "HD2D", 1) == 1 && chosen >= 0 && chosen <= 4 ? static_cast<int>(chosen) : -1;
     options.window = options.window || number("Display", "FullScreen", 1) != 1;
@@ -176,7 +178,7 @@ bool Home::open(Options& options, bool anyway) {
     std::string no_hdr = options.tries_hdr ? HdrTrial::refuses(folder.path) : "";
     if (no_hdr.empty() && plays && lost && ended_with_hdr(before)) no_hdr = "It ended in its first pictures with HDR";
     if (!no_hdr.empty()) log_line("%s. So that is off now, until somebody chooses it again", no_hdr.c_str());
-    read_choices(options, !no_hdr.empty(), quality_);
+    read_choices(options, !no_hdr.empty(), quality_, measured_);
     if (!no_hdr.empty()) HdrTrial::forget(folder.path);
     return true;
 }

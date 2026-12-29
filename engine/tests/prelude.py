@@ -81,13 +81,13 @@ def check(args, home):
         settings = settings.replace('HDR="1"', 'HDR="0"')
     short = ['--steps', '60']
     if args.failures:
-        bad = subprocess.run([args.program, '--prepare-shaders', '9999', '0', '2', '4', '0', '960', '540', args.pack],
+        bad = subprocess.run([args.program, '--prepare-shaders', '9999', '4', '4', '0', '960', '540', args.pack],
                              env=env, capture_output=True, timeout=2)
         assert bad.returncode and not bad.stdout and not bad.stderr
         # A Radeon display alone is not enough. With the test override off, Mesa must stop before choosing a quality.
         reader, writer = os.pipe()
         with os.fdopen(reader, 'rb') as answer, os.fdopen(writer, 'wb') as pipe:
-            other = subprocess.run([args.program, '--prepare-shaders', str(writer), '0', '2', '0', '0', '960', '540', args.pack],
+            other = subprocess.run([args.program, '--prepare-shaders', str(writer), '4', '0', '0', '960', '540', args.pack],
                                    env=dict(env, BEYOND_TEST_PRELUDE='0'), pass_fds=(writer,), capture_output=True, timeout=10)
             pipe.close()
             assert other.returncode and answer.read() == bytes([0])
@@ -98,9 +98,19 @@ def check(args, home):
             assert 'already tried on an earlier start' in launch('retry', settings, short)
             mark.unlink()
         assert 'Prelude:' not in launch('flat', settings.replace('HD2D="1"', 'HD2D="0"'), short)
-        log = launch('automatic', settings.replace('HD2DQuality="4"\n', ''), short)
-        chosen = re.findall(r'programs in quality (\d)', log)
-        assert len(chosen) >= 2 and len(set(chosen)) == 1 and mark.exists()
+        automatic = settings.replace('HD2DQuality="4"\n', '')
+        previous = automatic.replace('HD2D="1"', 'HD2D="1"\nHD2DMeasured="2 3 2 0 0 2"')
+        env['BEYOND_TEST_PRELUDE_MB'] = '3035'
+        assert 'only 3035 MB available' in launch('short of memory', previous, short) and not mark.exists()
+        env['BEYOND_TEST_PRELUDE_MB'] = '3036'
+        log = launch('previous measurement', previous, short)
+        assert 'previous measurement gives quality 2' in log and log.count('programs in quality 2') == 2
+        del env['BEYOND_TEST_PRELUDE_MB']
+        for reason, line in [('way', '2 3 2 0 0 1'), ('scale', '2 4 2 0 0 2')]:
+            mark.unlink()
+            log = launch('changed ' + reason, previous.replace('2 3 2 0 0 2', line), short)
+            chosen = re.findall(r'programs in quality (\d)', log)
+            assert 'previous measurement' not in log and len(chosen) >= 2 and len(set(chosen)) == 1 and mark.exists()
 
     route, buttons = first_rooms.after_loading(first_rooms.flight(), first_rooms.whole_game.BUTTONS, 1200)
     stage = saves / 'nova-stage.txt'
