@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "app/head_start.h"
+#include "app/shader_turns.h"
 #include "app/split.h"
 #include "app/version.h"
 #include "core/log.h"
@@ -45,21 +46,48 @@ struct Play::BackgroundPrograms {
     Graphics other;
     enum State { kWorking, kReady, kFailed };
     std::atomic<State> state{kWorking};
-    std::atomic<bool> stops{false};
-    SDL_sem* taken = SDL_CreateSemaphore(0);
+    ShaderTurns turns;
+    bool paced = false, offered = false, polls = false;
+    int deferred = 0;
+    std::atomic<bool> finished{false};
     SDL_Thread* thread = nullptr;
 
     ~BackgroundPrograms() {
-        if (thread) finish();
-        if (taken) SDL_DestroySemaphore(taken);
+        if (!thread) return;
+        // Only shutdown and a lost context have to join a worker still using the window.
+        turns.stop();
+        SDL_WaitThread(thread, nullptr);
     }
 
-    void finish() {
-        stops = true;
-        SDL_SemPost(taken);
-        SDL_WaitThread(thread, nullptr);
-        thread = nullptr;
-        texts.clear();
+    void translate(Graphics& graphics, std::vector<int>& shaders) {
+        offered = graphics.offers_parallel_khr();
+        polls = paced && offered && environment("BEYOND_TITLE_SHADERS") != "serial";
+        std::vector<int> pending;
+        const auto send = [&](size_t i) {
+            const Text& text = texts[i];
+            const int shader = graphics.add_shader(text.name, text.vertex, text.fragment);
+            pending.push_back(shader);
+            graphics.prepare_shader(shader);  // send both halves
+            graphics.prepare_shader(shader);  // ask for the linked program
+        };
+        const auto finish = [&](size_t i, bool parallel) {
+            const int shader = pending[i];
+            // Only ask for uniforms after the driver's completion query succeeds.
+            if (parallel && !graphics.is_prepared(shader) && !graphics.prepare_shader(shader)) return false;
+            if (graphics.shader_works(shader)) shaders.push_back(shader);
+            ++made;
+            return true;
+        };
+        if (paced) {
+            deferred = turns.link(texts.size(), polls, send, finish);
+            return;
+        }
+        // Mesa has no lock across the two contexts. Keep its six links in flight.
+        constexpr size_t kAtOnce = 6;
+        for (size_t i = 0; i < texts.size() && !turns.stopped(); ++i) {
+            while (pending.size() < std::min(texts.size(), i + kAtOnce) && !turns.stopped()) send(pending.size());
+            if (!turns.stopped()) finish(i, false);
+        }
     }
 
     static int run(void* argument) {
@@ -70,39 +98,33 @@ struct Play::BackgroundPrograms {
             const auto complete = reinterpret_cast<void (*)()>(Window::find_function("glFinish"));
             if (complete && graphics.start(Window::find_function, error)) {
                 const double start = Clock::now();
-                // Give drivers that link in parallel the same head start as ShaderSet::prepare.
-                constexpr size_t kAtOnce = 6;
-                std::vector<int> pending, shaders;
-                for (size_t i = 0; i < work.texts.size() && !work.stops; ++i) {
-                    while (pending.size() < std::min(work.texts.size(), i + kAtOnce) && !work.stops) {
-                        const Text& text = work.texts[pending.size()];
-                        const int shader = graphics.add_shader(text.name, text.vertex, text.fragment);
-                        pending.push_back(shader);
-                        graphics.prepare_shader(shader);  // send both halves
-                        graphics.prepare_shader(shader);  // ask for the linked program
-                    }
-                    if (work.stops) break;
-                    if (graphics.shader_works(pending[i])) shaders.push_back(pending[i]);
-                    ++work.made;
-                }
-                if (work.title && !work.stops) {
-                    work.translated = {static_cast<int>(shaders.size()), Clock::now() - start};
+                std::vector<int> shaders;
+                work.translate(graphics, shaders);
+                if (work.title && !work.turns.stopped()) {
+                    work.translated = {static_cast<int>(shaders.size()), Clock::now() - start - work.turns.waited()};
                     FirstUses draws(graphics);
-                    while (!work.stops && draws.work(work.quality, FirstUses::kTitle, shaders, 0.025)) {}
+                    if (work.paced) {
+                        // A zero time budget draws exactly one, even when the driver takes no time at all.
+                        work.turns.draw([&] { return draws.work(work.quality, FirstUses::kTitle, shaders, 0); });
+                    } else {
+                        while (!work.turns.stopped() && draws.work(work.quality, FirstUses::kTitle, shaders, 0.025)) {}
+                    }
                     work.used = draws.done();
                     draws.stop();
                 }
                 graphics.suspend();
                 complete();
                 work.state = kReady;
-                while (!work.stops) SDL_SemWait(work.taken);  // Nobody here touches the programs between kReady and finish().
+                work.turns.wait_for_take();
                 graphics.stop();
                 work.context.leave();
+                work.finished = true;
                 return 0;
             }
             work.context.leave();
         }
         work.state = kFailed;
+        work.finished = true;
         return 0;
     }
 
@@ -119,6 +141,8 @@ struct Play::BackgroundPrograms {
             const double start = Clock::now();
             graphics.take_over(other);
             if (title) {
+                log_line("Shaders beside the picture: GL_KHR_parallel_shader_compile %s, %s, %d links still busy when asked",
+                         offered ? "available" : "absent", polls ? "paced with queries" : paced ? "paced without queries" : "unpaced", deferred);
                 // The ordinary queue picks them up in order, and fills in any that failed.
                 log_line("Title shaders: %zu in %.3f seconds beside the picture, including %d first drawings in %.3f seconds",
                          texts.size(), start - began, used.count, used.seconds);
@@ -128,9 +152,13 @@ struct Play::BackgroundPrograms {
                 log_line("Taking over %zu shaders for the rooms took %.3f seconds", texts.size(), Clock::now() - start);
             }
         }
-        finish();
+        turns.stop();
     }
 };
+
+void Play::picture_shown() {
+    if (programs_ && programs_->paced) programs_->turns.shown();
+}
 
 void Play::begin_programs(bool title) {
     ShaderSet& shaders = engine_->hd_view.shaders();
@@ -152,9 +180,16 @@ void Play::begin_programs(bool title) {
     if (missing.empty()) return;
     BackgroundPrograms& work = *(programs_ = std::make_unique<BackgroundPrograms>());
     work.title = title;
+#if defined(_WIN64)
+    work.paced = true;
+#else
+    // Exercise both Windows paths with the offscreen driver, without pacing normal Mesa starts.
+    const std::string trial = environment("BEYOND_TITLE_SHADERS");
+    work.paced = trial == "pace" || trial == "serial";
+#endif
     work.quality = shaders.requested();
     work.began = Clock::now();
-    if (!work.taken || !work.context.open_for_programs()) {
+    if (!work.turns.ready() || !work.context.open_for_programs()) {
         if (title) log_line("Title shaders: no shared context, the window prepares them");
         return;
     }
@@ -413,7 +448,7 @@ bool Play::work_on_shaders() {
         if (engine_->about.opened == 0) return true;  // the app has not yet shown the first non-black picture
         begin_programs(true);
     }
-    if (programs_ && programs_->thread) {
+    if (programs_ && programs_->thread && !programs_->turns.stopped()) {
         if (programs_->title) return shaders.work(static_cast<double>(programs_->made.load()) / static_cast<double>(programs_->texts.size()));
         if (!shaders.for_title() && programs_->has_any(shaders.for_rooms())) return true;
     }
@@ -514,13 +549,19 @@ bool Play::draw(const ShownPart& part) {
         program_->spent.add(TimeSpent::kDrawing, "settings", Clock::now() - now);
     }
     if (program_->timings.on()) program_->timings.add(Timings::kDrawingScripts, engine_->world.script_time.take());
-    if (programs_ && programs_->thread && programs_->state != BackgroundPrograms::kWorking) {
+    if (programs_ && programs_->thread && !programs_->turns.stopped() && programs_->state != BackgroundPrograms::kWorking) {
         programs_->take(drawing_.graphics);
         if (programs_->title) {
             if (programs_->translated.count > 0) view.shaders().know(programs_->translated);
             if (programs_->state == BackgroundPrograms::kFailed) log_line("Title shaders: the second context failed, the window prepares them");
-            programs_.reset();
         } else view.prepare_in_forest(false);
+    }
+    // The worker still has a context to destroy. Never join it in the drawing thread.
+    if (programs_ && programs_->thread && programs_->turns.stopped() && programs_->finished) {
+        SDL_DetachThread(programs_->thread);
+        programs_->thread = nullptr;
+        programs_->texts.clear();
+        if (programs_->title) programs_.reset();
     }
     if (holds || engine_->vista.waits()) work_on_shaders();
     else if (!programs_ && !waits && view.shaders().for_title() && !view.shaders().are_missing()) begin_programs(false);

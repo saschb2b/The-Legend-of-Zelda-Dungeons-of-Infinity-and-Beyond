@@ -50,6 +50,19 @@ float wide(float at) { return fwidth(at); }
 
 bool has(const std::string& text, const char* part) { return text.find(part) != text.npos; }
 
+void check_parallel() {
+    version = "OpenGL ES 3.2";
+    OpenGL driver;
+    extensions = "GL_OTHER GL_KHR_parallel_shader_compile GL_LAST";
+    check(!driver.load(find) && driver.parallel_khr && driver.on_the_side, "the side context can ask whether a link has finished");
+    extensions = "GL_ARB_parallel_shader_compile";
+    check(!driver.load(find) && !driver.parallel_khr && driver.on_the_side, "only the desktop extension");
+    extensions = "GL_KHR_parallel_shader_compile_other";
+    check(!driver.load(find) && !driver.parallel_khr && !driver.on_the_side, "a different extension");
+    extensions = nullptr;
+    check(!driver.load(find) && !driver.parallel_khr && !driver.on_the_side, "a context with no extensions");
+}
+
 void check_embedded(const char* its_version, const char* its_extensions) {
     const std::string text = sent_to(its_version, its_extensions), name = its_version ? its_version : "an OpenGL without a version";
     check(text.rfind("#version 100\n// for a test\nattribute highp vec2 in_Position;", 0) == 0, name + " gets GLSL ES 1.00");
@@ -103,6 +116,7 @@ void check_chips() {
 int main() {
     unsetenv("BEYOND_OPENGL");
     unsetenv("BEYOND_CHIP");
+    check_parallel();
     check_embedded("OpenGL ES 2.0 Mesa 20.3.5", "GL_OES_standard_derivatives");
     check_embedded("OpenGL ES 3.2 v1.r38p1-01eac0.1a2b", nullptr);
     check_embedded("OpenGL ES 2.0 (WebGL 1.0 (OpenGL ES 2.0 Chromium))", "GL_OES_standard_derivatives GL_KHR_parallel_shader_compile");

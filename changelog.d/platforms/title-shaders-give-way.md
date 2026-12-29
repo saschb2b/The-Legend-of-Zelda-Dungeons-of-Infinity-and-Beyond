@@ -1,0 +1,1 @@
+- **On Windows with Radeon graphics, the title gets a chance to move between shaders.** On the first start the driver could keep the window waiting for several in a row.

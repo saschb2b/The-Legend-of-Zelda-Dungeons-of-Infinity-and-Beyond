@@ -43,7 +43,15 @@ const char* OpenGL::load(Find find) {
     is_nouveau = maker && std::string_view(maker) == "nouveau";
     const char* const chip = name_of_chip(reinterpret_cast<const char*>(GetString(gl::kRenderer)));
     mixes_uniforms = chip && std::strstr(chip, "Adreno (TM) 7");
-    on_the_side = more && std::strstr(more, "parallel_shader_compile");
+    const auto offers = [list = std::string_view(more ? more : "")](std::string_view name) {
+        for (size_t at = list.find(name); at != list.npos; at = list.find(name, at + name.size())) {
+            const size_t end = at + name.size();
+            if ((at == 0 || list[at - 1] == ' ') && (end == list.size() || list[end] == ' ')) return true;
+        }
+        return false;
+    };
+    parallel_khr = offers("GL_KHR_parallel_shader_compile");
+    on_the_side = parallel_khr || offers("GL_ARB_parallel_shader_compile");
     if (more && std::strstr(more, "OES_get_program_binary")) {
         int formats = 0;
         GetIntegerv(gl::kProgramFormats, &formats);
