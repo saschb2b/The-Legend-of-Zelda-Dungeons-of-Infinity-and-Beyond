@@ -207,7 +207,9 @@ void Standing::draw_thin(const Frame& frame) {
         if (piece.piece < 0) {
             use(frame, kScenery);
             put(graphics_, "Thin", piece.much);
+            if (piece.piece != Thinning::kOnWall) put(graphics_, "BodyFlags", {1.0f, 0.0f, 0.0f});
             draw_less(frame, piece.much, true, [&](bool) { piece.piece == Thinning::kOnWall ? hung_.draw_only(frame, piece.instance) : doors_.draw_only(frame, piece.instance); });
+            if (piece.piece != Thinning::kOnWall) put(graphics_, "BodyFlags", {0, 0, 0});
             continue;
         }
         for (const Stand& stand : frame.stands) {
@@ -244,7 +246,9 @@ void Standing::draw_thin_piece(const Frame& frame, const RoomModel& room, const 
                 put(graphics_, "Thin", much);
             }
             last = &quads;
+            if (kind != Props::kPlants) put(graphics_, "BodyFlags", {2.0f, 1.0f, 1.0f});
             swinging_.draw(room, {quads.first, quads.count}, Look(graphics_, shaders_, frame).picture(kind));
+            if (kind != Props::kPlants) put(graphics_, "BodyFlags", {0, 0, 0});
         }
     });
     use(frame, kPlants);
@@ -432,6 +436,7 @@ void Standing::draw_storeys(const Frame& frame, OfStoreys what) {
             if (has_light || !others.empty()) look.put_lamps();
             put_glow(nullptr, {});
             put(graphics_, "Flares", 0);
+            if (using_ == kScenery) put(graphics_, "BodyFlags", {0, 0, 0});
             put_whole(false);
         };
         const auto draw_all = [&](int from, int to) { graphics_.draw_mesh(storey.mesh, static_cast<uint32_t>(from), static_cast<uint32_t>(to - from), frame.flat); };
@@ -491,6 +496,7 @@ void Standing::draw_storeys(const Frame& frame, OfStoreys what) {
 // What the shader has to know of a room for its storey, but for its light
 void Standing::begin_storey(const Frame& frame, const RoomModel& room, Using with) {
     use(frame, with);
+    if (with == kScenery) put(graphics_, "BodyFlags", {2.0f, 1.0f, 1.0f});
     put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, true).numbers);
     put(graphics_, "Floor", 0);
     put(graphics_, "Fall", {1, 1});
@@ -507,6 +513,7 @@ void Standing::draw_over_ways(const Frame& frame) {
         begin_storey(frame, room, shaders_.has(ShaderSet::kStorey) ? kStoreys : kScenery);
         Look(graphics_, shaders_, frame).put_room(frame.lighting.room(room.index), room.present * room.around);
         graphics_.draw_mesh(room.storey.mesh, static_cast<uint32_t>(room.storey.moving), static_cast<uint32_t>(room.storey.over - room.storey.moving), frame.flat);
+        if (using_ == kScenery) put(graphics_, "BodyFlags", {0, 0, 0});
     });
     use(frame, kNothing);
 }
@@ -522,7 +529,9 @@ void Standing::put_glow(const StoreyGlow::Beat* beat, const Colour& hue) const {
 void Standing::draw_leaves(const Frame& frame, Props::Group group, RoomModels::Which which) {
     if (!doors_.has_leaves(group)) return;
     use(frame, kScenery);
+    put(graphics_, "BodyFlags", {1.0f, 0.0f, 0.0f});
     doors_.draw_leaves(frame, group, which, thins_);
+    put(graphics_, "BodyFlags", {0, 0, 0});
 }
 
 // `on_top`: what stands on a wall that is cut below the place where the game has it.
