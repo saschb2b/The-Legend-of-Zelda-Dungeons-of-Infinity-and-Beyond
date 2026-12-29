@@ -16,6 +16,7 @@ struct Line {
     struct Letter { int due; Block bytes; };
     std::deque<Letter> to[2];
     int tick = 0, count = 0;
+    int latency = 0;
     bool quiet = false;
 };
 
@@ -26,11 +27,11 @@ struct End final : Wire {
     void step(double) override {}
     void send(const uint8_t* bytes, size_t size) override {
         if (line.quiet || ++line.count % 20 == 0) return;
-        const int time = line.tick + (line.tick < 800 ? 5 : 1);
+        const int time = line.tick + (line.latency ? line.latency : line.tick < 800 ? 5 : 1);
         auto& queue = line.to[1 - me];
         queue.push_back({time, Block(bytes, bytes + size)});
         if (line.count % 7 == 0) queue.push_back(queue.back());
-        if (line.count % 3 == 0 && queue.size() >= 2) std::iter_swap(queue.end() - 1, queue.end() - 2);
+        if (!line.latency && line.count % 3 == 0 && queue.size() >= 2) std::iter_swap(queue.end() - 1, queue.end() - 2);
     }
     bool take(Block& packet) override {
         auto& queue = line.to[me];
@@ -100,6 +101,124 @@ void game() {
     check(one.gone(), "ten seconds without a word");
 }
 
+void several(int guests) {
+    Line lines[4];
+    std::unique_ptr<Packets> side[4];
+    side[0] = std::make_unique<Packets>(std::make_unique<End>(lines[1], 0), true, 0);
+    for (int i = 1; i <= guests; ++i) {
+        if (i > 1) side[0]->add(i, std::make_unique<End>(lines[i], 0), 0);
+        side[i] = std::make_unique<Packets>(std::make_unique<End>(lines[i], 1), false, 0);
+        side[0]->name(i, std::to_string(i));
+    }
+    std::vector<StepSet> played[4];
+    for (int tick = 0; tick < 9000; ++tick) {
+        for (auto& line : lines) line.tick = tick;
+        if (tick == 500) side[0]->tell(0x80706050);
+        for (int i = 0; i <= guests; ++i) {
+            auto& game = *side[i];
+            game.step(tick / 60.0);
+            if (game.gone()) return check(false, "gone at place " + std::to_string(i) + " at " + std::to_string(game.frame()));
+            if (game.wants_game()) game.give_game(Block(2048, 11));
+            if (game.has_game()) game.take_game();
+            if (!game.ready()) continue;
+            StepSet step;
+            step.word = game.told();
+            for (int p = 0; p <= guests; ++p) if (game.plays(p)) {
+                step.hands[p] = game.held(p);
+                step.places |= static_cast<uint8_t>(1u << p);
+            }
+            played[i].push_back(step);
+            game.finish({static_cast<uint32_t>(tick * 4 + i), -20000, 30000});
+        }
+        if (played[0].size() >= 4200) break;
+    }
+    for (int i = 1; i <= guests; ++i) {
+        check(side[i]->place() == i && side[i]->name(1) == "1", "the host assigns each place");
+        auto count = std::min(played[0].size(), played[i].size());
+        check(count >= 4180, "wrapped the history with " + std::to_string(guests) + " guests");
+        if (!count) continue;
+        check(played[i][count - 1].word == 0x80706050 && played[i][count - 1].places == (2 << guests) - 1, "all have come");
+        for (size_t f = 0; f < count; ++f) {
+            const auto& a = played[0][f];
+            const auto& b = played[i][f];
+            if (a.word != b.word || a.places != b.places || !std::equal(std::begin(a.hands), std::end(a.hands), b.hands))
+                return check(false, "different set at " + std::to_string(f));
+        }
+    }
+}
+
+void delays(int a, int b, int c, int host, int first, int second, int third, int players = 4) {
+    Line lines[4];
+    lines[1].latency = a;
+    lines[2].latency = b;
+    lines[3].latency = c;
+    std::unique_ptr<Packets> side[4];
+    side[0] = std::make_unique<Packets>(std::make_unique<End>(lines[1], 0), true, 0, 1, players);
+    for (int i = 1; i < players; ++i) {
+        if (i > 1) side[0]->add(i, std::make_unique<End>(lines[i], 0), 0);
+        side[i] = std::make_unique<Packets>(std::make_unique<End>(lines[i], 1), false, 0, 1, players);
+    }
+    for (int tick = 0; tick < 6000; ++tick) {
+        for (auto& line : lines) line.tick = tick;
+        for (int i = 0; i < players; ++i) {
+            auto& game = side[i];
+            game->step(tick / 1000.0);
+            if (game->wants_game()) game->give_game(Block(42, 0));
+            if (game->has_game()) game->take_game();
+            if (tick % 16 == 0 && game->ready()) game->finish({});
+        }
+    }
+    const int want[] = {host, first, second, third};
+    for (int i = 0; i < players; ++i) {
+        check(!side[i]->gone() && side[i]->frame() >= 30, "playing despite delay");
+        check_same(side[i]->delay(), want[i], "delay for " + std::to_string(i) + " at " + std::to_string(a * 2) + " ms");
+    }
+}
+
+void coming_back() {
+    Line lines[4];
+    std::unique_ptr<Packets> side[4];
+    side[0] = std::make_unique<Packets>(std::make_unique<End>(lines[1], 0), true, 0);
+    int copies[4]{};
+    bool was_away = false, returned = false, caught = false;
+    uint32_t first = 0;
+    for (int tick = 0; tick < 2400; ++tick) {
+        for (auto& line : lines) line.tick = tick;
+        const double now = tick / 60.0;
+        for (int i = 1; i < 4; ++i) if (tick == (i - 1) * 170) {
+            if (i > 1) side[0]->add(i, std::make_unique<End>(lines[i], 0), now);
+            side[i] = std::make_unique<Packets>(std::make_unique<End>(lines[i], 1), false, now);
+        }
+        if (tick == 900) first = side[0]->frame();
+        if (tick == 1100) check(side[0]->frame() > first + 70, "the others did not wait for the missing guest");
+        lines[2].quiet = (tick >= 900 && tick < 1100) || tick >= 1600;
+        for (int i = 0; i < 4; ++i) {
+            if (!side[i]) continue;
+            auto& game = *side[i];
+            game.step(now);
+            if (game.gone()) {
+                if (i == 2 && tick >= 2100) continue;
+                return check(false, "early departure at " + std::to_string(tick) + " place " + std::to_string(i));
+            }
+            if (game.wants_game()) game.give_game(Block(280000, 11));
+            if (game.has_game()) {
+                game.take_game();
+                copies[i]++;
+            }
+            do {
+                if (!game.ready()) break;
+                if (!i && tick >= 900 && tick < 1100 && game.away(2)) was_away = true;
+                if (!i && tick >= 1100 && game.plays(2) && !game.away(2)) returned = true;
+                if (i == 2 && game.catching_up()) caught = true;
+                game.finish({static_cast<uint32_t>(tick)});
+            } while (game.catching_up());
+        }
+    }
+    check(was_away && returned && caught, "away, caught up and back");
+    check(copies[1] == 1 && copies[2] == 2 && copies[3] == 1, "only the guest who came back got a second copy");
+    check(!side[0]->connected(2) && side[0]->connected(1) && side[0]->connected(3), "only the missing guest leaves after ten seconds");
+}
+
 void slow_start() {
     Line line;
     line.quiet = true;
@@ -132,6 +251,18 @@ void first_picture() {
     check(!one.gone(), "the first picture after a step or two may take fifteen seconds, too");
     one.step(line.tick / 60.0 + 31);
     check(one.gone(), "the friend stays away after his first steps");
+}
+
+// Even a complete copy cannot give the guest a place his game has not opened.
+void two_only() {
+    Line line;
+    Packets host(std::make_unique<End>(line, 0), true, 0, 2);
+    Packets guest(std::make_unique<End>(line, 1), false, 0, 1, 2);
+    host.give_game(Block(42, 33));
+    host.step(0);
+    line.tick = 10;
+    guest.step(0);
+    check(guest.gone() && !guest.has_game(), "no third place in a game for two");
 }
 
 void broken() {
@@ -177,8 +308,18 @@ void broken() {
 
 int main() {
     game();
+    several(2);
+    several(3);
+    delays(20, 20, 20, 2, 3, 3, 3);
+    delays(40, 40, 40, 3, 6, 6, 6);
+    delays(75, 75, 75, 6, 10, 10, 10);
+    delays(20, 40, 75, 6, 7, 8, 8);
+    delays(130, 130, 130, 9, 12, 12, 12);
+    delays(130, 0, 0, 8, 8, 0, 0, 2);
+    coming_back();
     slow_start();
     first_picture();
+    two_only();
     broken();
     return result();
 }
