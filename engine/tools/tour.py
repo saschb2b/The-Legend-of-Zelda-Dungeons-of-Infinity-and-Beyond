@@ -148,6 +148,15 @@ WALKS = {
     'together-host': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 =pause_row_7 @invite A +24 down A =host_asking +30 =host_open @waiting
         A +12 =playing SELECT +12 =pause_row_0 @small B +12 =playing +100 =knock_knocking_answer_0 @knock A =pause_row_0 B +190 =knock_knocking_answer_0
         +24 down A +48 =playing SELECT +12 down =pause_row_8 @friends A =asks_row_0 @goodbye down A +14 =playing SELECT +12 down*3 =pause_row_7"""),
+    # Robin knocks while the host is alone. Iris and Finn knock during play. The middle place is empty after Iris goes.
+    'together-four': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +24 down A +34 =host_open A +209 =knock_knocking_answer_0 @alone
+        down A +48 =playing SELECT +12 down A =pause_together_code_together @one A +210 =playing @visitor
+        SELECT +12 up =pause_row_12 @admit A =asks_row_0 @question B =pause_row_12 A down A +48 =playing
+        SELECT +12 down A =pause_together_code_together @two A +210 =playing SELECT +12 up =pause_row_13 A down A +48 =playing
+        SELECT +12 =pause_row_0 @host down A =pause_together_code_together @three B =pause_row_10 down*2 =pause_row_15 A =asks_row_0 @one-leaves down A +18 =playing
+        SELECT +12 down*3 =pause_row_16 @gap down =pause_row_8 A =asks_row_0 @all-leave down A +18 =playing SELECT +12 down*3 =pause_row_7"""),
+    'together-four-guest': (None, MENU, """down down A down A +24 down A down*3 right down*6 right up*2 right up*4 =wheel_3_code_3-7-0-11 A +100 =guest_together
+        [play 0] +300 SELECT +12 down =pause_row_9 @guest A =asks_row_0 @leave B =pause_row_9 A down A +16 =playing"""),
     'taps-together': (None, MENU, """
         110,146 =together_choose 200,146 =together_couch 365,241 =together_choose 200,112 +12 =internet_off 200,197 =wheels_off
         74,150 74,150 74,150 158,150 158,150 158,150 158,150 158,150 158,150 242,70 242,70 326,70 326,70 326,70 326,70 =wheel_3_code_3-7-0-11
@@ -214,13 +223,13 @@ WALKS = {
         down down A X right right A down =asks_row_1 A =menu_players_row_0 @deleted down A down down A X right A L*8 =typed @empty-name
         up*7 down*5 right right A @no-name up*7 A R A =typed_A_A down*6 A =menu_player_row_1 @renamed B =menu_players'''),
     'accessibility-pause': (None, play(0, 1), '''
-        [clear] [call NovaAccessibilityCheck] SELECT +12 =pause_row_0 down A =pause_options_Game L =options_Accessibility_row_0_at_0 @still
-        down =row_1_at_10 left*5 =at_5 @half B =pause_row_1 B +12 =playing'''),
+        [clear] [call NovaAccessibilityCheck] SELECT +12 =pause_row_0 down A =pause_options_Game L =options_Accessibility_row_0_at_0 right =at_1 down =row_1_at_0 @still
+        down =row_2_at_10 left*5 =at_5 @half B =pause_row_1 B +12 =playing'''),
     'accessibility': ('book', MENU, """
-        up up A R*4 =options_Accessibility_row_0_at_10 @shaking
+        up up A R*4 =options_Accessibility_row_0_at_0 @between A =row_0_at_1 @fade A =row_0_at_2 @fly down =row_1_at_10 @shaking
         left*10 =at_0 @still down =at_10 @flashes left*10 =at_0 @glow
         down =at_0 @hearts A =at_1 @hearts-on A down =at_0 @rupees A =at_1
-        X =asks_row_0 @restore down A =at_0 up*2 =at_10 up =at_10 B =menu_home"""),
+        X =asks_row_0 @restore down A =at_0 up*2 =at_10 up =at_10 up =at_0 B =menu_home"""),
     'options': ('book', MENU, '''
         up up A =options_Game_row_0 @game down @game-messages down @game-title down @game-seasons A @game-seasons-on A
         down =Game_row_4_at_1 @game-lantern A =Game_row_4_at_0 @game-lantern-off X down A =Game_row_4_at_1 R =options_Display @display-view up @display-benchmark up @display-rate A @display-rate-on A @display-rate-details A
@@ -304,7 +313,7 @@ WALKS = {
     'taps': ('book', MENU, '''
         110,197 =menu_options_Game_row_0 169,13 =options_Audio_row_0_at_0 @audio 166,45 =Audio_row_0_at_5 @music-half 60,45 =Audio_row_0_at_5 166,97 =Audio_row_2_at_5 @still 180,97 =Audio_row_2_at_7
         166,97>166,45~20 =Audio_row_2_at_7 180,97>209,97~30 =Audio_row_2_at_10 @dragged 202,97>137,99~30 =Audio_row_2_at_1 180,45>209,45~30 =Audio_row_0_at_5
-        278,13 =options_Accessibility_row_0_at_10 170,74 =row_0_at_10 130,56 =row_0_at_0 60,120 =Accessibility_row_2_at_0 210,120 =Accessibility_row_2_at_1 @hearts-on 210,147 =Accessibility_row_3_at_0 210,147 =Accessibility_row_3_at_1 210,147 =Accessibility_row_3_at_0
+        278,13 =options_Accessibility_row_0_at_0 170,82 =row_0_at_0 60,69 =row_1_at_10 130,69 =row_1_at_0 60,130 =Accessibility_row_3_at_0 210,130 =Accessibility_row_3_at_1 @hearts-on 210,147 =Accessibility_row_4_at_0 210,147 =Accessibility_row_4_at_1 210,147 =Accessibility_row_4_at_0
         28,13 =options_Controls 28,13 =options_Audio 372,13 =options_Controls 329,13 =options_About 60,71 =About_row_1 60,71 =menu_credits 229,207 @credits-2 365,241 =menu_options
         222,13 =options_Controls 218,71 =Controls_buttons_row_1 365,241 =Controls_row_1 60,45 =Controls_row_0 60,45 =Controls_buttons_row_1 80,60 =buttons_row_2 80,60 =waits 365,241 =row_2_says_Cancelled 108,162 @further 108,162 108,162 @end 108,13 @up 108,13 108,13 =buttons_row_2 80,120>80,40 +20 =buttons_row_2 @pulled 365,241 =Controls_row_0
         215,241>215,200~20 =Controls_row_0 215,241 =asks_row_0 @asks 40,45 =asks_row_0 200,149>200,190~20 =asks_row_0 200,122>200,149~20 =asks_row_0 200,149 =options_Controls_row_0 365,241 =menu_home_row_4
@@ -341,7 +350,7 @@ WALKS = {
         60,167>60,60~24 +20 =Display_row_3_at_5 @pulled 60,190>60,0~8 +40 =Display_row_3_at_5 @thrown 218,0>218,205~8 +40 218,0>218,205~8 +40 @first
         169,-38 =options_Audio_row_0_at_0 137,4>202,8~30 =Audio_row_0_at_10 @dragged 202,4>130,4~30 =Audio_row_0_at_0 222,-38 =options_Controls_row_0_at_1 @controls 151,6 =Controls_row_0_at_0 @pad 218,6 =Controls_row_0_at_1
         60,60 =Controls_row_1 @size 60,113 =Controls_row_2_at_5 60,220 =Controls_row_4 @controller 60,220 =Controls_buttons_row_1 @buttons 60,55 =buttons_row_2_says 80,180>80,60~24 +20 =buttons_row_2_says @buttons-pulled
-        350,241 =options_Controls_row_4 278,-38 =options_Accessibility_row_0_at_10 @accessibility 329,-38 =options_About_row_0 @about 350,241 =menu_home_row_4
+        350,241 =options_Controls_row_4 278,-38 =options_Accessibility_row_0_at_0 @accessibility 329,-38 =options_About_row_0 @about 350,241 =menu_home_row_4
         60,110 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 350,241 =menu_home_row_2 60,157 =together_choose @choose 200,161 =together_couch @couch 350,241 =together_choose
         350,241 =menu_home_row_3
         60,62 =menu_setup_row_3_with_1-0-0000 @setup 155,30 =setup_row_0_with_0-0-0000 @hero 45,110 =setup_row_1_with_0-0-0000 @gear 262,110 =setup_row_1_with_0-1-0000 45,146 =setup_row_2_with_0-1-0000 @quests
@@ -977,6 +986,8 @@ def with_all(given):
 def walk(given, name, folder):
     saves_of, (begin, at), text = WALKS[name]
     presses, commands, pictures, answers, seen, steps = read(ON_GLASS(text) if given.touch and not name.startswith('taps') else text, at, rest_of(given.more))
+    if name in ('together-four', 'together-four-guest'):
+        commands.insert(0, '2 most 4')
     if given.change:
         code = Path(given.language).stem
         commands += [f'{step + after} call NovaLanguage_Speak {spoken}' for step in pictures.values() for after, spoken in ((-12, code), (1, 'en'))]
@@ -1023,6 +1034,8 @@ def walk(given, name, folder):
     # Pause has the Invite row on these walks even in builds without internet play.
     if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game', 'taps-phone-upright'):
         call += ['--together-test']
+    if name in ('together-four', 'together-four-guest'):
+        call = ['env', 'BEYOND_TEST_FOUR=1', *call, '--together-test']
     if name == 'taps-phone-late':
         call += ['--every', '40']
     if name == 'updates':
