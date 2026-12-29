@@ -6,6 +6,7 @@
 #include "view/carpentry.h"
 #include "view/chance.h"
 #include "view/furniture.h"
+#include "view/model_files.h"
 #include "view/solids.h"
 #include "view/wood_grain.h"
 
@@ -426,58 +427,9 @@ void end_low_case(Modeller& to, const Case& size, double from = 0) {
     if (to.is_fine()) to.plate(rounded(1.9, size.level(1.8 + from), size.wide - 1.9, size.level(5 + from), 0.5), {middle, size.level(3.4 + from)}, high - 0.2, high + 0.2, 0.15, wood(Box::kBrown));
     to.plate(rounded(2.8, size.level(2 + from), size.wide - 2.8, size.level(4.2 + from), 0.5), {middle, size.level(3.1 + from)}, high, high + 0.5, 0.25, honey(0.96));
 }
-// The long and short chests share the same shallow recess. A fingertip hooks over the
-// upper edge. Its lower bevel has been rubbed smooth by the side of a thumb.
-void finger_pull(Modeller& front, double x, double y, double out) {
-    const double back = out - 1.08;
-    add_sheet(front, {x - 1, y - 0.79, back}, {x + 1, y - 0.79, back}, {x - 1, y + 0.79, back}, {x + 1, y + 0.79, back}, wood(Box::kUmber, 0.48));
-    const auto rim = [&](int corner, bool inner) {
-        const double half = inner ? 1 : 1.32, high = inner ? 0.79 : 1.2;
-        return Vector{x + (corner == 0 || corner == 3 ? half : -half), y + (corner < 2 ? high : -high), inner ? back : out};
-    };
-    for (int i = 0; i < 4; i++) {
-        const int next = (i + 1) % 4;
-        add_sheet(front, rim(i, false), rim(next, false), rim(i, true), rim(next, true), i == 0 ? honey() : wood(Box::kDark));
-    }
-}
+void add_long_drawers(Modeller& to, int) { ModelFiles::put(to, ModelFiles::kLongDrawers); }
+void add_short_drawers(Modeller& to, int) { ModelFiles::put(to, ModelFiles::kShortDrawers); }
 
-void add_low_drawers(Modeller& to, double wide, std::initializer_list<double> pulls) {
-    const Case size = low_case(wide);
-    begin_case(to, size);
-    Modeller front = to.upright({0, size.front(), 0});
-    constexpr double kBack = -1.12, kLip = 1.1, kFoot = 0.33;
-    add_sheet(front, {2, size.line(7), kBack}, {wide - 2, size.line(7), kBack},
-              {2, size.line(23), kBack}, {wide - 2, size.line(23), kBack}, wood(Box::kUmber, 0.55));
-    for (const double row : {20.0, 16.0, 12.0, 8.0}) {
-        const double left = 2.44, right = wide - left, top = size.line(row), bottom = size.line(row + 3.58);
-        const double y = (top + bottom) / 2 + 0.24, out = row == 16 ? 0.62 : 0.38;
-        const Paint face = wood(Box::kBrown, 1.1);
-        const auto flat = [&](double l, double t, double r, double b) {
-            add_sheet(front, {l, t, out}, {r, t, out}, {l, b, out}, {r, b, out}, face);
-        };
-        // One bevel runs the width of the board above each row of holes.
-        add_sheet(front, {left, top, kBack}, {right, top, kBack}, {left, top + kLip, out}, {right, top + kLip, out}, wood(Box::kPine, 0.98));
-        if (AllAround::is_on()) {
-            // The fronts project past the posts. Each end follows both bevels back to the case.
-            const Paint end = wood(Box::kDark);
-            add_sheet(front, {left, bottom - kFoot, out}, {right, bottom - kFoot, out}, {left, bottom, kBack}, {right, bottom, kBack}, end);
-            add_sheet(front, {left, top, kBack}, {left, top + kLip, out}, {left, bottom, kBack}, {left, bottom - kFoot, out}, end);
-            add_sheet(front, {right, top + kLip, out}, {right, top, kBack}, {right, bottom - kFoot, out}, {right, bottom, kBack}, end);
-        }
-        flat(left, top + kLip, right, y - 1.2);
-        flat(left, y + 1.2, right, bottom - kFoot);
-        double start = left;
-        for (double x : pulls) {
-            flat(start, y - 1.2, x - 1.32, y + 1.2);
-            finger_pull(front, x, y, out);
-            start = x + 1.32;
-        }
-        flat(start, y - 1.2, right, y + 1.2);
-    }
-    end_low_case(to, size);
-}
-void add_long_drawers(Modeller& to, int) { add_low_drawers(to, 32, {8, 24}); }
-void add_short_drawers(Modeller& to, int) { add_low_drawers(to, 16, {8}); }
 // Four trays that one pulls out
 void add_trays(Modeller& to, int seed) {
     const Case size = low_case(16);
@@ -641,142 +593,24 @@ void add_glasses(Modeller& to, int seed) {
     front.ball({16, size.line(15.4), 0.5}, {2.7, 3.4, 1.5}, wood(Box::kDark, 1.15));
 }
 
-// Only the bevel and the exposed face show where the joinery is let into the door.
-void moulding(Modeller& front, Vector a, Vector b, double cut, const Paint& paint) {
-    const auto corner = [&](int i, double edge) {
-        const bool right = i == 1 || i == 2, bottom = i == 2 || i == 3;
-        return Vector{right ? b.x - edge : a.x + edge, bottom ? b.y - edge : a.y + edge, edge > 0 ? b.z : a.z};
-    };
-    for (int i = 0; i < 4; i++) {
-        front.shell(1, 1, paint, [&](double across, double below) { return corner((i + (across > 0)) % 4, cut * below); });
-    }
-    front.shell(1, 1, paint, [&](double across, double below) { return corner(below > 0 ? (across > 0 ? 2 : 3) : (across > 0 ? 1 : 0), cut); });
-}
+void add_wardrobe(Modeller& to, int) { ModelFiles::put(to, ModelFiles::kWardrobe); }
+void add_cabinet(Modeller& to, int) { ModelFiles::put(to, ModelFiles::kCabinet); }
 
-// The raised edge follows one curve across both doors. The wood is lighter along the worn bevel.
-void wardrobe_arch(Modeller& front, double inner, double sign) {
-    constexpr Dot curve[] = {{0, -41.69}, {2.84, -41.28}, {5.18, -40.48}, {6.83, -39.4}, {8.04, -38}, {8.67, -36.68}};
-    const auto edge = [&](double along, int row) {
-        const double u = sign < 0 ? 1 - along : along;
-        const Dot corner = curve[static_cast<size_t>(std::lround(5 * u))];
-        const double x = inner + sign * corner.x;
-        if (row == 0) return Vector{x, corner.y, -2.05};
-        if (row == 1) return Vector{x, corner.y, -0.81};
-        if (row == 2) return Vector{x, corner.y + 0.91, -0.17};
-        return Vector{x, -35.6, -0.17};
-    };
-    Paint rail = wood(Box::kSpice, 0.86);
-    rail.fibres = Modeller::kHewn;
-    for (int i = 0; i < 3; i++) {
-        front.shell(5, 1, i == 1 ? wood(Box::kHoney, 1.18) : rail, [&](double along, double down) {
-            return edge(along, i + (down > 0));
-        });
-    }
-    // Close the end grain at the joint and at the hinge.
-    rail.fibres = Modeller::kCutEnd;
-    for (double end : {0.0, 1.0}) {
-        front.shell(2, 1, rail, [&](double along, double down) {
-            const double u = end == 0 ? along : 1 - along;
-            Vector at = edge(end, static_cast<int>(2 * u));
-            if (down > 0) at.y = -35.6;
-            return at;
-        });
-    }
-}
-
-void wardrobe_door(Modeller& front, double sign) {
-    const Paint frame = upright(Box::kSpice, 0.81);
-    const Paint iron = painted(Box::kSoot, Matter::kIron, 1.08);
-    const double inner = 12 + sign * 0.29;
-    const auto x = [&](double d) { return inner + sign * d; };
-    const double outer = x(8.67), left = std::min(inner, outer), right = std::max(inner, outer);
-    const double a = left + 1.42, b = right - 1.42;
-    moulding(front, {a, -35.6, -2.05}, {b, -12.78, -0.98}, 0.51, upright(Box::kDark, 0.76));
-    for (double at : {left, b}) moulding(front, {at, -35.6, -2.05}, {at + 1.42, -11.12, -0.17}, 0.23, frame);
-    moulding(front, {a, -12.78, -2.05}, {b, -11.12, -0.17}, 0.31, wood(Box::kSpice, 0.78));
-    wardrobe_arch(front, inner, sign);
-    for (double level : {-33.2, -15.1}) {
-        const double hinge = outer + sign * 0.42;
-        moulding(front, {hinge - 0.84, level - 1.28, -0.24}, {hinge + 0.84, level + 1.28, 0.44}, 0.19, iron);
-    }
-    const double handle = x(3.56);
-    front.turned(handle, -25.2, {{0.97, -0.98}, {0.64, 0.57}, {0.91, 1.14}, {0.2, 1.47}}, painted(Box::kDullGold, Matter::kSteel));
-    front.cord(oval({handle, -22.66}, 2.26, 2.26, front.is_fine() ? 14 : 8), 0.76, 0.49, iron);
-}
-
-void add_wardrobe(Modeller& to, int) {
-    const Case size{24, 38.6, 12.6, 0.8, 40, 2.6};
-    const double back = size.back(), y = size.front(), h = size.high();
-    const Paint frame = upright(Box::kDark, 0.96), panel = upright(Box::kSpice, 0.56), rail = wood(Box::kSpice, 0.76);
-    Modeller front = to.upright({0, y, 0});
-    to.block({2.6, back, 2.4}, {21.4, y - 2.05, 35.6}, 0.44, upright(Box::kCoal, 0.47));
-    // The arch is cut into the doors. A full board behind it closes both corners up to the cornice.
-    to.block({2.6, back, 35.6}, {21.4, y - 2.05, h - 3.4}, 0.23, upright(Box::kBrown, 0.87));
-    for (double x : {0.88, 21.4}) {
-        const double end = x + 1.72;
-        to.block({x, back, 0}, {end, back + 2.6, h - 3.4}, 0.46, frame);
-        to.block({x, back + 2.6, 2.4}, {end, y - 2.6, 5.2}, 0.35, rail);
-        to.block({x + 0.36, back + 2.6, 5.2}, {end - 0.36, y - 2.6, h - 6.2}, 0.29, panel);
-        to.block({x, back + 2.6, h - 6.2}, {end, y - 2.6, h - 3.4}, 0.35, rail);
-        to.block({x, y - 2.6, 0}, {end, y + 0.34, h - 3.4}, 0.46, frame);
-    }
-    to.block({0.52, y - 0.36, 2.4}, {23.48, y + 1.47, 4.26}, 0.53, rail);
-    // A single drawer slides between the posts. Its curved ends let a little of the recess show.
-    front.block({3.21, -9.93, -2.05}, {20.79, -4.55, 0.29}, 0.82, wood(Box::kSpice, 0.8));
-    front.turned(12, -7.24, {{0.68, 0.29}, {1.05, 0.99}, {0.78, 1.58}, {0.22, 1.76}}, painted(Box::kSoot, Matter::kIron));
-    for (double sign : {-1.0, 1.0}) wardrobe_door(front, sign);
-    to.block({0.7, back, h - 3.4}, {23.3, y + 0.33, h - 1.68}, 0.43, wood(Box::kDark, 0.63));
-    const double joint = size.level(6.6);
-    to.block({0.3, back, h - 1.68}, {23.7, joint, h}, 0.56, wood(Box::kSpice, 0.85));
-    to.block({0.3, joint, h - 1.68}, {23.7, y + 1.39, h}, 0.64, wood(Box::kSpice, 0.93));
-}
-
-// Four drawers, each a little darker than the one above it
+// One drawer may stand a little proud. Draw from the bottom up as
+// before so the lips overlap in the same order in either camera.
 void add_drawers(Modeller& to, int seed) {
-    const Case size{24, 38.6, 12.6, 0.8, 40, 2.4};
-    begin_case(to, size);
-    // One is not quite closed.
+    static constexpr std::string_view drawers[] = {"drawer 1", "drawer 2", "drawer 3", "drawer 4"};
     const int open = static_cast<int>(chance(seed, 0, 219) * 7);
-    const double rows[] = {15, 21, 27, 31.4}, ends[] = {20, 26, 30.6, 35};
-    to.block({2, size.front() - 2, 0}, {22, size.front() - 0.2, size.high() - 4}, 0.4, wood(Box::kUmber, 0.9));
-    for (int i = 3; i >= 0; i--) {
-        Modeller drawer = to.upright({0, size.front() + (i == open ? 1 : 0), 0});
-        add_drawer(drawer, size, 3.8, 20.2, rows[i], ends[i], i < 2 ? honey() : wood(Box::kBrown), upright(i ? Box::kDark : Box::kBrown, 1.05));
-        add_pull(drawer, size, 12, rows[i] + 1.7, 1.2);
-    }
-    add_planks(to, size, 0.6, 23.4, {6.8});
-    for (const double x : {0.6, 21.4}) to.block({x, size.front() - 4, 0}, {x + 2, size.front() + 0.2, size.high() - 4}, 0.5, upright(Box::kBrown, 0.98));
-}
-// Two small doors below the drawers. The curved skirt leaves the floor visible
-// between the feet, and the wooden handles sit on two short tenons each.
-void add_cabinet(Modeller& to, int) {
-    const Case size{24, 38.4, 15.6, 4.8, 40, 2.4};
-    const double back = size.back(), y = size.front(), low = 6.7;
-    const Paint frame = upright(Box::kBrown), dark = wood(Box::kUmber, 0.63);
-    for (double x : {2.35, 21.65}) {
-        const double splay = x < 12 ? -0.5 : 0.5;
-        for (double z : {back + 2.4, y - 2.1}) {
-            to.tapered({x - 1.48 + splay, z - 1.93, x + 1.48 + splay, z + 1.93, 0}, {x - 1.28, z - 1.84, x + 1.28, z + 1.84, low}, 0.42, frame);
-        }
-        to.block({x - 1.5, back, low - 0.58}, {x + 1.5, y, size.high()}, 0.44, frame);
-    }
-    to.block({3.85, back, low}, {20.15, y - 1.2, size.high()}, 0.3, dark);
-    Modeller front = to.upright({0, y, 0});
-    const auto skirt = [&](int i, bool edge) {
-        const double arch = 2.6 * std::sin(kPi * i / 12);
-        return Vector{2.4 + 1.6 * i, -low + (edge ? 3.4 - arch : 0), -0.16};
+    if (open >= 4) return ModelFiles::put(to, ModelFiles::kDrawers);
+    const auto section = [open](std::string_view part) {
+        if (part == "cornice") return 1;
+        for (int i = 0; i < 4; ++i) if (part == drawers[i]) return i > open ? -1 : i < open ? 1 : 0;
+        return -1;
     };
-    for (int i = 0; i < 12; i++) add_sheet(front, skirt(i, false), skirt(i + 1, false), skirt(i, true), skirt(i + 1, true), wood(Box::kDark));
-    for (double x : {3.91, 12.32}) front.block({x, size.line(29.72), -1.26}, {x + 7.77, -low, 0.32}, 0.34, upright(Box::kDark, 1.1));
-    for (double row : {24.0, 17.0}) {
-        const double top = size.line(row + (row == 24 ? -0.46 : 0.34)), bottom = size.line(row == 24 ? 29.14 : 23);
-        front.block({3.91, top, -1.22}, {20.09, bottom, 0.46}, 0.52, wood(row == 24 ? Box::kDark : Box::kBrown, 1.04));
-        const double middle = (top + bottom) / 2;
-        front.block({9.12, middle - 1.53, 0.42}, {14.88, middle + 1.53, 0.76}, 0.16, dark);
-        for (double x : {10.1, 13.9}) front.block({x - 0.5, middle - 0.78, 0.46}, {x + 0.5, middle + 0.78, 1.94}, 0.21, wood(Box::kDark));
-        front.block({9.52, middle - 0.86, 1.88}, {14.48, middle + 0.86, 2.98}, 0.42, honey(1));
-    }
-    add_round_top(to, size, 4, 12);
+    ModelFiles::put(to, ModelFiles::kDrawers, 0, [&](auto part) { return section(part) < 0; });
+    const auto forward = to.set({0, 1, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1});
+    ModelFiles::put(forward, ModelFiles::kDrawers, 0, [&](auto part) { return section(part) == 0; });
+    ModelFiles::put(to, ModelFiles::kDrawers, 0, [&](auto part) { return section(part) > 0; });
 }
 
 enum class Vessel { kJug, kBowl, kCup, kLidded, kJar };
