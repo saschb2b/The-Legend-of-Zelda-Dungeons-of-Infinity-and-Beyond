@@ -8,6 +8,7 @@
 #include "view/all_around.h"
 #include "view/models.h"
 #include "view/chest.h"
+#include "view/thing_shapes.h"
 
 using namespace beyond;
 
@@ -26,6 +27,47 @@ int main() {
                 Modeller maker(space_on_floor(0, 0, 0, 0, 0), fine, made);
                 put(maker, i == -2 ? kPegged : i == -1 ? kWaved : kSign, i);
                 check(!made.empty() && made.size() % 4 == 0, "a complete piece of furniture or carving");
+            }
+        }
+    }
+    {
+        const auto& pot = get(kPot);
+        const auto& profile = PotLine::profile();
+        check(profile.knots.front().wide > 0 && profile.knots.back().wide == 0, "the pot ends at the centre of its floor");
+        for (const bool fine : {false, true}) {
+            check(pot.part("body", fine) && pot.part("paint", fine), "the pot has both body and paint");
+        }
+        auto broken = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kPot));
+        const std::string mark = "profile";
+        const auto at = std::search(broken.begin(), broken.end(), mark.begin(), mark.end());
+        if (at != broken.end()) *at = 'b';
+        std::string why;
+        check(!replace(kPot, view(broken), why) && why.find(mark) != std::string::npos && &PotLine::profile() == &profile,
+              "keep the old profile and meshes together on a bad save");
+    }
+    {
+        const auto& torch = get(kTorch);
+        for (const bool fine : {false, true}) {
+            const auto* cup = torch.part("cup", fine);
+            check(cup && !cup->faces.empty() && cup->faces[0].points[0].v > 0 && cup->faces[0].points[0].v < 1, "the cup shows the torch drawing");
+        }
+        const auto mark = torch_flame();
+        check(mark.x == 0 && mark.y == -6 && mark.z == 8, "the fire stands in its bowl");
+        auto broken = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kTorch));
+        const std::string name = "flame";
+        const auto at = std::search(broken.begin(), broken.end(), name.begin(), name.end());
+        if (at != broken.end()) *at = 'b';
+        std::string why;
+        check(!replace(kTorch, view(broken), why) && why.find(name) != std::string::npos && torch_flame().z == mark.z, "keep the old torch if the flame is missing");
+    }
+    {
+        const auto& block = get(kSpikes);
+        const auto* drawing = drawing_of(kSpikes);
+        check(drawing && drawing->parts.size() == 15, "a base, a cap, a plate and twelve spikes");
+        if (drawing) for (const bool fine : {true, false}) {
+            for (const auto& name : drawing->parts) {
+                const auto* part = block.part(name, fine);
+                check(part && !part->faces.empty() && paint(part->faces.front().paint).matter == Matter::kBlade, "a blade surface on " + name);
             }
         }
     }

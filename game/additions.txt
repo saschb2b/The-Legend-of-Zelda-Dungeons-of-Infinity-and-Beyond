@@ -1542,6 +1542,9 @@ file setup/letters.png
 # Editable bodies
 file models/palette.json
 file models/everywhere/chest.glb
+file models/everywhere/torch.glb
+file models/everywhere/pot.glb
+file models/everywhere/spiked-block.glb
 file models/everywhere/golden-chest.glb
 file models/everywhere/green-present.glb
 file models/everywhere/large-chest.glb
