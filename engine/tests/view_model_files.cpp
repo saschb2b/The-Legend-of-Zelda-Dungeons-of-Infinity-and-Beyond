@@ -7,6 +7,7 @@
 #include "tests/system_checks.h"
 #include "view/all_around.h"
 #include "view/models.h"
+#include "view/chest.h"
 
 using namespace beyond;
 
@@ -36,6 +37,23 @@ int main() {
         const Bytes bytes{chest.data(), chest.size()};
         check(read_model(bytes, false, palette_of_game(), copy, why) && copy.triangles() == get(kChest).triangles(), "read a separate model");
         check(!read_model(bytes, false, {}, missing, why), "use only the supplied palette");
+    }
+    // Automatic room detail can be low while the artist edits the detailed lid.
+    // Replacing the file must keep the selection, including after F7.
+    for (const bool around : {false, true}) {
+        AllAround::set(around);
+        const auto count_faces = [](bool fine) {
+            ShapeFaces shape;
+            add_chest(kChestTable[0], 0, shape, fine);
+            return shape.seen.size() + shape.behind.size();
+        };
+        const auto high = count_faces(true);
+        preview_detail(kChest, false);
+        const auto low = count_faces(false);
+        check(high > low && count_faces(true) == low, "F7 changes the room to the light chest");
+        preview_detail(kChest, true);
+        std::string warning;
+        check(replace(kChest, view(chest), warning) && count_faces(false) == high, "the room uses the edited mesh after a save");
     }
     const size_t before = get(kChest).triangles();
     const auto refuse = [&](Bytes bytes) {
