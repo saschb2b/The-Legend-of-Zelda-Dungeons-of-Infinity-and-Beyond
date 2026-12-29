@@ -96,7 +96,7 @@ bool ModelWorkshop::open(const Options& options, Files& files, const Game& game,
             const bool village = name_ >= kPegged, large = name_ == kLarge;
             const std::string room = name_ == kTorch ? "1\n200 room 6" : large ? "10\n200 room 36" : name_ == kSign ? "6\n200 room 1" : village ? "6\n200 room 15" : "1\n200 room 7";
             const std::string position = large ? "beside oTreasureLarge 8 32" : name_ == kSign ? "near 104 212" :
-                                         name_ == kTorch ? "beside oTorch 0 34" : name_ == kPegged ? "near 128 84" : name_ == kWaved ? "near 72 198" : "beside oItem_Treasure -8 34";
+                                         name_ == kTorch ? "beside oTorch 32 24" : name_ == kPegged ? "near 128 84" : name_ == kWaved ? "near 72 198" : "beside oItem_Treasure -8 34";
             files.set_stand_in("nova-stage.txt", "1 day 5 10\n1 bare\n1 safe\n2 play 0\n16 floor " + room +
                                "\n204 clear\n240 " + position + "\n242 face up\n");
         }
