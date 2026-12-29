@@ -1,11 +1,13 @@
 // Draws any picture of a cut (cuts.js) and gives it back to render.mjs. Everything here only depends on the number of the picture, so a cut looks the same
 // every time, and each second of it can be drawn alone.
 import {CUTS} from './cuts.js';
+import {code} from './code.js';
 
 const RATE = 60, DEGREE = Math.PI / 180;
 const within = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value)), between = (a, b, part) => a + (b - a) * part;
 const soft = part => { part = within(part); return part * part * (3 - 2 * part); };
 const passed = (time, from, to) => within((time - from) / (to - from));
+const WHOLE = [0, 0, 1, 1];
 
 const canvas = document.querySelector('canvas');
 let gl, width, height, cut, shapes = {}, made = {}, sheets = {};
@@ -174,8 +176,8 @@ function tilted(lean, shape, rim, high) {
   return floor({cos, sin, away, shift: top + far / down, across: (far + (near - far) * 0.3) / 128 * Math.min(1, 4 / 3 / shape), down: down * Math.min(1, shape * 3 / 4), height: high * lean});
 }
 
-/** When the light comes to each place: near the lamp first, and to what is bright before what is dark. As much of the picture wakes in one moment as in another. */
-function wakes({pixels, wide, high}, [x0, y0]) {
+/** When the light comes to each place: near a lamp first, and to what is bright before what is dark. As much of the picture wakes in one moment as in another. */
+function wakes({pixels, wide, high}, lamps) {
   const across = 128, down = Math.round(across * high / wide), size = across * down, STEPS = 2048, most = 0.75 * Math.hypot(across, down), step = wide / across;
   const bright = new Float32Array(size), late = new Uint16Array(size), counts = new Uint32Array(STEPS + 1), when = new Float32Array(size);
   for (let y = 0; y < down; ++y) for (let x = 0; x < across; ++x) {
@@ -191,7 +193,7 @@ function wakes({pixels, wide, high}, [x0, y0]) {
     let sum = 0, many = 0;
     for (let v = -2; v <= 2; ++v) for (let u = -2; u <= 2; ++u) if (x + u >= 0 && x + u < across && y + v >= 0 && y + v < down) { sum += bright[(y + v) * across + x + u]; ++many; }
     const i = y * across + x;
-    late[i] = within((Math.hypot(x + 0.5 - x0 * across, y + 0.5 - y0 * down) / most - 0.42 * Math.sqrt(sum / many / 255) + 0.42) / 1.8) * (STEPS - 1);
+    late[i] = within((Math.min(...lamps.map(([x0, y0]) => Math.hypot(x + 0.5 - x0 * across, y + 0.5 - y0 * down))) / most - 0.42 * Math.sqrt(sum / many / 255) + 0.42) / 1.8) * (STEPS - 1);
     ++counts[late[i] + 1];
   }
   for (let i = 1; i <= STEPS; ++i) counts[i] += counts[i - 1];
@@ -204,7 +206,7 @@ function wakes({pixels, wide, high}, [x0, y0]) {
 
 // ---- The name of the game, once in the pixels of the old picture and once as it is now
 const LOGO = {wide: 1600, high: 728, first: 474};
-let logo;
+let logo, texts;
 function namePart(which) {
   return sheet('name ' + which, () => {
     const [one, pen] = easel(LOGO.wide, LOGO.high), first = new Path2D(), second = new Path2D();
@@ -249,6 +251,44 @@ const over = (what, rect, seen, onto, light = 1) => {
   gl.disable(gl.BLEND);
 };
 
+// ---- Words
+/** One line in the letters of the title, with a soft shadow, so that one reads it on light and on dark */
+function line(text) {
+  return sheet('line ' + text, () => {
+    const size = Math.round(height * 0.062), font = `600 ${size}px Cinzel`, [, probe] = easel(8, 8);
+    probe.font = font;
+    const [one, pen] = easel(probe.measureText(text).width + 2 * size, 2.4 * size);
+    Object.assign(pen, {font, textAlign: 'center', textBaseline: 'middle', fillStyle: '#fff1d0', shadowColor: 'rgba(0,0,0,.9)', shadowBlur: 0.4 * size});
+    for (let i = 0; i < 3; ++i) pen.fillText(text, one.width / 2, one.height / 2);
+    return one;
+  });
+}
+function card({name, address, leads, systems}) {
+  return sheet('card', () => {
+    const [one, pen] = easel(width, height), part = height / 1080, middle = width / 2, wide = 820 * part, small = Math.round(38 * part);
+    pen.drawImage(logo, middle - wide / 2, 60 * part, wide, wide * LOGO.high / LOGO.wide);
+    Object.assign(pen, {textBaseline: 'alphabetic', shadowColor: 'rgba(0,0,0,.8)', shadowBlur: 14 * part, fillStyle: '#fff1d0'});
+    const squares = code(leads), side = 8 * part, edge = 4 * side, whole = squares.length * side + 2 * edge, left = middle - 560 * part, top = 494 * part, text = left + whole + 60 * part;
+    pen.font = `700 ${Math.round(104 * part)}px Cinzel`;
+    pen.fillText(name, text, top + 128 * part);
+    pen.font = `700 ${Math.round(58 * part)}px "Alegreya Sans"`;
+    pen.fillText(address, text, top + 232 * part);
+    pen.shadowBlur = 0;
+    pen.fillStyle = '#fff';
+    pen.fillRect(left, top, whole, whole);
+    pen.fillStyle = '#0b0f18';
+    squares.forEach((row, y) => row.forEach((on, x) => { if (on) pen.fillRect(Math.round(left + edge + x * side), Math.round(top + edge + y * side), Math.ceil(side), Math.ceil(side)); }));
+    pen.textAlign = 'center';
+    pen.fillStyle = '#dfe6f2';
+    pen.font = `400 ${small}px "Alegreya Sans"`;
+    systems.forEach((row, i) => pen.fillText(row, middle, (920 + 50 * i) * part));
+    pen.fillStyle = '#9fabbd';
+    pen.font = `400 ${Math.round(25 * part)}px "Alegreya Sans"`;
+    pen.fillText(texts.unofficial, middle, 1024 * part);
+    return one;
+  });
+}
+
 // ---- Shots
 const KINDS = {
   /** A recording as it is */
@@ -258,13 +298,13 @@ const KINDS = {
   /** The walk through the old drawing, and through ours from the moment on in which his lamp lights it */
   async light(shot, time, onto) {
     const step = Math.round(time * RATE), [begins, ends] = shot.light, shape = width / height, name = shot.name, before = layer('before'), after = layer('after');
-    const front = between(-0.1, 1.14, shot.spreads(passed(time, begins, ends))) + 0.012 * Math.sin(time * 13) * Math.sin(time * 7.3);
+    const front = between(-0.1, 1.14, (shot.spreads ?? soft)(passed(time, begins, ends))) + 0.012 * Math.sin(time * 13) * Math.sin(time * 7.3);
     const lit = time >= begins - 0.035, whole = time >= ends + 0.15;
     if (!whole) {
       const near = shot.near ?? {at: [0.5, 0.5], scale: 1, from: 0, to: 1}, closer = near.scale ** (1 - soft(passed(time, near.from, near.to)));
       const lean = soft(passed(time, begins, between(begins, ends, 0.86))), view = await film(shot.old, step + shot.first, 256, 224), track = shot.track;
       const [left, top] = track ? track.camera[Math.min(track.camera.length - 1, step + shot.first)] : [0, 0];
-      paint('old', {view, room: track ? track.room : view, size: track ? [track.room.wide, track.room.high] : [256, 224], corner: [left, top], lies: tilted(lean, shape, shot.rim, shot.high), lift: shot.lift, below: shot.below ?? 0, lean,
+      paint('old', {view, room: track ? track.room : view, size: track ? [track.room.wide, track.room.high] : [256, 224], corner: [left, top], lies: tilted(lean, shape, shot.rim ?? 1, shot.high ?? 0), lift: shot.lift ?? 1, below: shot.below ?? 0, lean,
         window: [0.5 - 2 / 3 / shape, 0, 4 / 3 / shape, 1], opens: 0,
         near: [...near.at, closer]}, [0, 0, 1, 1], before);
       const glimpse = shot.glimpse, shows = glimpse && time >= glimpse.at ? 1 - soft(passed(time, glimpse.at + glimpse.holds, glimpse.at + glimpse.holds + glimpse.fades)) : 0;
@@ -287,15 +327,30 @@ const KINDS = {
     const melts = shot.melts, left = melts && time >= melts.at ? 1 - soft(passed(time, melts.at, melts.at + melts.for)) : 0;
     if (left > 0) over(await film(melts.film, step - melts.starts), [0, 0, 1, 1], left, after);
     if (name) {
-      const rect = [0.5 - name.wide / 2, name.top, name.wide, name.wide * width * LOGO.high / LOGO.wide / height], joins = soft(passed(time, name.joins, name.joins + 0.5)), stays = 1 - soft(passed(time, name.goes, name.goes + 0.4));
+      const rect = [0.5 - name.wide / 2, name.top, name.wide, name.wide * width * LOGO.high / LOGO.wide / height], joins = soft(passed(time, name.joins, name.joins + 0.5)), stays = 1 - soft(passed(time, name.goes, name.goes + 0.33));
       over(namePart('first'), rect, stays, after);
       over(namePart('second'), rect, joins * stays, after, 1 + 0.6 * (1 - passed(time, name.joins, name.joins + 0.9)) * joins);
     }
     if (whole) return paint('picture', {film: after, part: [0, 1, 1, -1], light: 1, seen: 1}, [0, 0, 1, 1], onto);
     const flare = passed(time, begins - 0.035, begins + 0.05) * (1 - soft(passed(time, begins + 0.1, begins + 0.9)));
-    paint('light', {before, after, wakes: wakes(ours, shot.lamp), front, time, glow: 0.55 * flare, warm: [1, 0.72, 0.4], shape: [1, height / width], lamp: shot.lamp}, [0, 0, 1, 1], onto);
+    paint('light', {before, after, wakes: wakes(ours, shot.lamps), front, time, glow: name ? 0.55 * flare : 0, warm: shot.warm ?? WARM, shape: [1, height / width], lamp: shot.lamps[0]}, [0, 0, 1, 1], onto);
+  },
+  /** Recordings of the same steps. At each of these moments the light goes over the picture and leaves the next one of them */
+  async turns(shot, time, onto) {
+    const number = Math.round(time * RATE) + (shot.starts ?? 0), many = shot.at.filter(at => time >= at).length, comes = many ? passed(time, shot.at[many - 1], shot.at[many - 1] + shot.takes) : 1;
+    const now = await film(shot.films[many], number), before = layer('before'), after = layer('after');
+    if (comes >= 1) return paint('picture', {film: now, part: WHOLE, light: 1, seen: 1}, WHOLE, onto);
+    paint('picture', {film: await film(shot.films[many - 1], number), part: WHOLE, light: 1, seen: 1}, WHOLE, before);
+    paint('picture', {film: now, part: WHOLE, light: 1, seen: 1}, WHOLE, after);
+    paint('light', {before, after, wakes: wakes(now, shot.lamps), front: between(-0.1, 1.14, comes), time, glow: 0, warm: shot.warm ?? WARM, shape: [1, height / width], lamp: shot.lamps[0]}, WHOLE, onto);
+  },
+  /** The last card: letters on the last picture of a recording, which has become dark and stands still */
+  async card(shot, time, onto) {
+    paint('picture', {film: await film(shot.film, shot.still), part: WHOLE, light: shot.light, seen: soft(passed(time, 0, 0.6))}, WHOLE, onto);
+    over(card(shot), WHOLE, soft(passed(time, 0.15, 0.75)), onto);
   },
 };
+const WARM = [1, 0.72, 0.4];
 
 // ---- What render.mjs calls
 window.begin = async (name, wide, high) => {
@@ -310,6 +365,8 @@ window.begin = async (name, wide, high) => {
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   logo = await picture('/game/pictures/sNovaLogo.png');
+  texts = await (await fetch('/game/text/site.en.json')).json();
+  await Promise.all(['600 40px Cinzel', '700 40px Cinzel', '400 40px "Alegreya Sans"', '700 40px "Alegreya Sans"'].map(font => document.fonts.load(font)));
   for (const shot of cut.shots) if (shot.along) {
     const track = await (await fetch(`/kept/${shot.along}.json`)).json(), room = await picture(`/kept/${shot.along}.png`);
     shot.track = {...track, room: sheet(shot.along, () => room)};
@@ -318,8 +375,13 @@ window.begin = async (name, wide, high) => {
 };
 async function compose(number) {
   const time = number / RATE, shot = cut.shots.find(({from, to}) => time >= from && time < to) ?? cut.shots.at(-1);
-  await KINDS[shot.kind](shot, time - shot.from, layer('whole'));
-  paint('out', {film: layer('whole'), light: cut.fades ? cut.fades(time) : 1, time});
+  const since = time - shot.from, left = shot.to - time, whole = layer('whole');
+  await KINDS[shot.kind](shot, since, whole);
+  if (shot.says) { // one line below the middle, never less than a second and a half
+    const {text, from, to} = shot.says, one = line(text), wide = one.wide / width, high = one.high / height;
+    over(one, [0.5 - wide / 2, 0.86 - high / 2, wide, high], soft(passed(since, from, from + 0.3)) * (1 - soft(passed(since, to - 0.3, to))), whole);
+  }
+  paint('out', {film: whole, light: (shot.comes ? soft(passed(since, 0, shot.comes)) : 1) * (shot.goes ? soft(passed(left, 0, shot.goes)) : 1), time});
 }
 const pixels = () => { const all = new Uint8Array(width * height * 4); gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, all); return all; };
 const give = body => fetch('/out', {method: 'POST', body}).then(answer => { if (!answer.ok) throw new Error('not taken'); });
