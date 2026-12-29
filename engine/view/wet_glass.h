@@ -33,8 +33,15 @@ vec3 threads_on(vec2 at, float soft, float wide, float kind, float large, float 
         float joins = 20.0 + 50.0 * dice.w, apart = pairs * step(0.35, dice.x) * (1.3 + 0.8 * dice.z) * large * (1.0 - smoothstep(joins - 26.0, joins, top));
         float size = large * (0.8 + 0.5 * dice.z);
         vec2 stays = vec2(30.0 + 26.0 * dice.z, 0.66 + 0.14 * sin(1.15 * top + angle.x));
+#ifdef FULL
+        for (int p = 0; p < 2; p++) {
+            if (p == 1 && pairs <= 0.0) break;
+            all = max(all, in_thread(p == 0 ? away + apart : away - apart, (p == 0 ? drop : drop - 21.0) - top, size, stays, soft));
+        }
+#else
         all = max(all, in_thread(away + apart, drop - top, size, stays, soft));
         if (pairs > 0.0) all = max(all, in_thread(away - apart, drop - 21.0 - top, size, stays, soft));
+#endif
     }
     return all;
 }
@@ -76,11 +83,16 @@ float through_water(vec2 at, float soft) {
     }
     if (Falling.y < 0.0) return mix(1.0, net_on(at, soft), -Falling.y);
     if (Falling.y <= 0.0) return 1.0;
+#ifdef FULL
+    vec3 thread = vec3(0.0);
+    for (int k = 0; k < 2; k++) {
+        vec3 t = threads_on(k == 0 ? at : at + vec2(1.7, 0.0), soft, k == 0 ? 7.6 : 4.8, float(k), k == 0 ? 1.6 : 0.9, k == 0 ? 1.0 : 0.0);
+        thread = k == 0 ? t : max(thread, 0.85 * t);
+    }
+    float much = sheets_on(at) + 0.50 * drops_on(at, soft);
+#else
     vec3 thread = threads_on(at, soft, 7.6, 0.0, 1.6, 1.0);
     float much = sheets_on(at);
-#ifdef FULL
-    thread = max(thread, 0.85 * threads_on(at + vec2(1.7, 0.0), soft, 4.8, 1.0, 0.9, 0.0));
-    much += 0.50 * drops_on(at, soft);
 #endif
     return mix(1.0, max(0.62 + much * (1.0 - thread.z) + (1.0 + 0.75 * smoothstep(0.15, 0.70, soft)) * thread.x - 0.97 * thread.y, 0.0), Falling.y);
 }

@@ -42,22 +42,8 @@ vec3 thrown_back(vec4 window, vec4 turn, vec3 at) {
 }
 )";
 
-// In the best qualities the windows have their bars, and drops stir all of it. The stones lie level, so nothing else does.
+// In the best qualities the windows have their bars (computed in reflected_panes), and drops stir all of it. The stones lie level, so nothing else does.
 constexpr const char* kPolishedFloor = R"(
-// The windows that the storm stands behind. The higher up a place of one is the softer it gets.
-vec3 windows_in_floor(vec3 at, vec2 leans, float film) {
-    vec3 all = vec3(0.0);
-    for (int i = 0; i < 6; i++) {
-        if (float(i) >= Pane.w || Polish.z <= 0.0) break;
-        vec3 hit = thrown_back(PaneAt[i], PaneTurn[i], at);
-        float soft = mix(1.5, 0.7, film) + mix(0.045, 0.020, film) * hit.z;
-        vec2 place = hit.xy + leans * (2.0 * hit.z), over = abs(place) - vec2(furthest(), Pane.z);
-        asked = float(i);
-        if (hit.z > 0.0 && max(over.x, over.y) < soft) all += stained(place) * passes(place, soft);
-    }
-    vec3 sky = Sun / max(max(Sun.r, max(Sun.g, Sun.b)), 0.001);
-    return all * mix(sky, vec3(1.0), 0.40) * 0.78;  // of the panes, which are paler than what falls through them
-}
 // One drop after another falls on it, each at a place of its own, and few at a time. The slope of its ring
 vec2 rings_of_drips(vec2 at, float time) {
     vec2 cell = floor(at / 12.0);
@@ -68,8 +54,8 @@ vec2 rings_of_drips(vec2 at, float time) {
     return way * (sin(clamp(off, -1.0, 1.0) * 3.1416) * (1.0 - age) * (1.0 - age) / max(far, 0.3));
 }
 // `even` is how smooth it is there for flames, which every stone shows in its own way, and for windows.
-vec3 lies_in_floor(vec3 at, vec2 leans, float film, vec2 even) {
-    return streaks(at, leans) * (Polish.y * even.x) + windows_in_floor(at, leans, film) * (Polish.z * (1.0 + 0.6 * film) * even.y);
+vec3 lies_in_floor(vec3 at, vec2 leans, float film, vec2 even, vec3 floor_panes) {
+    return streaks(at, leans) * (Polish.y * even.x) + floor_panes * (Polish.z * (1.0 + 0.6 * film) * even.y);
 }
 )";
 

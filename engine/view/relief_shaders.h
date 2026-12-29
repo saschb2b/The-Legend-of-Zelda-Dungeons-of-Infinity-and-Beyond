@@ -304,7 +304,18 @@ vec2 ring(vec2 on, float time, float pace) {
     float much = step(fract(chance * 53.3 + count * 0.73), downpour(pace < 1.0 ? drop.yx - 31.0 : drop, time - age * 36.0 / pace));
     return way * (wave * (1.0 - age) * (1.0 - age) * much / max(far, 0.3));
 }
-vec2 rings(vec2 at, float time) { return ring(at, time, 1.0) + ring(at.yx + 31.0, time, 0.83).yx; }
+vec2 rings(vec2 at, float time) {
+#ifdef FULL
+    vec2 sum = vec2(0.0);
+    for (int k = 0; k < 2; k++) {
+        vec2 r = ring(k == 0 ? at : at.yx + 31.0, time, k == 0 ? 1.0 : 0.83);
+        sum += k == 0 ? r : r.yx;
+    }
+    return sum;
+#else
+    return ring(at, time, 1.0) + ring(at.yx + 31.0, time, 0.83).yx;
+#endif
+}
 )";
 // The puddles of the lighter qualities, where only the sky is seen in them, and the castle far behind the forest. The full one has its own
 // among everything else. In the smallest quality it would have hard edges between the few drops, and look like holes in the way, so there is none.
@@ -449,6 +460,99 @@ vec4 print_at(vec2 on) {
 vec4 print_at(vec2 on) { return texture2D(Shadow, vec2(on.x, OnPrints.x + clamp(on.y, 0.001, 0.999) * OnPrints.y)); }
 #endif
 uniform float Parapet;
+// Diffuse lighting for a steel blade (kept = 0, open = 1, key = 1, no specular/shadow/sunlit): matches light_up(world, face, 1.0, 1.0, vec2(0.0), 0.5, 0.35)
+// without duplicating light_up(). Keeping is_steel() as an early return (rather than wrapping main() in an if) avoids ~90 extra register spills on Intel Arc.
+void add_blade_lamp(vec4 lamp, vec4 of_lamp, float beside, float hides, vec3 p_at, vec3 p_normal, inout vec3 b_lamps, inout vec3 b_all, inout vec3 b_fill, inout float b_fires, inout float b_aside, inout float b_back) {
+    vec3 way = lamp.xyz - p_at;
+    float far = max(length(way), 1.0), near = far * lamp.w, part = max(1.0 - near * near, 0.0), wide = far * max(lamp.w * 0.5, 0.0066667);
+    wide = max(1.0 - wide * wide, 0.0);
+    wide *= wide * dot(of_lamp.rgb, vec3(0.30, 0.59, 0.11)) * step(1.5, of_lamp.a);
+    way /= far;
+    b_fires += wide;
+    float counts = wide * clamp(1.4 - 2.0 * hides, 0.0, 1.0);
+    float faces = dot(p_normal.xy, way.xy), level = max(p_normal.z, 0.0), below = level * step(p_at.z, lamp.z);
+    b_aside += wide * clamp((0.8 * level - 1.6) * faces, -0.5 * level, 0.8);
+    b_back += counts * below * beside;
+    vec3 col = of_lamp.rgb * (part * part);
+    b_all += col;
+    vec3 falls = col * (max((dot(p_normal, way) + 0.35) / 1.35, 0.0) * 0.8 + 0.2);
+    b_fill += falls * step(of_lamp.a, 0.9);
+    b_lamps += falls;
+}
+vec3 blade_dull(vec3 p_at, vec3 p_normal) {
+    vec3 b_lamps = vec3(0.0), b_all = vec3(0.0), b_fill = vec3(0.0);
+    float b_fires = 0.0, b_aside = 0.0, b_back = 0.0;
+    for (int i = 0; i < 4; i++) {
+        if (LampColour[i].a <= 0.0) continue;
+        add_blade_lamp(LampAt[i], LampColour[i], Beside[0][i], Hides[0][i], p_at, p_normal, b_lamps, b_all, b_fill, b_fires, b_aside, b_back);
+    }
+    for (int i = 0; i < 4; i++) {
+        if (LampColour[i + 4].a <= 0.0) break;
+        add_blade_lamp(LampAt[i + 4], LampColour[i + 4], Beside[1][i], Hides[1][i], p_at, p_normal, b_lamps, b_all, b_fill, b_fires, b_aside, b_back);
+    }
+    vec2 much = key_on(p_normal);
+    vec3 air = around(1.0), whole = key_there() * (much.x + much.y);
+    vec2 share = FromFires / (b_fires + kNoSide);
+    vec2 gives = 1.0 - share * b_aside + share * b_back;
+    b_lamps -= b_fill * (1.0 - gives.x);
+    return with_lamps(air * gives.x + whole * gives.y, b_lamps, b_all);
+}
+// Light through a gap (RoomWindow::kGap) onto blades, without duplicating sun_at().
+vec3 gap_sun(vec3 win_at) {
+    vec3 all = vec3(0.0);
+    vec2 on = win_at.xy + SunFall.xy * win_at.z;
+    for (int i = 0; i < 6; i++) {
+        if (float(i) >= Pane.w) break;
+        vec2 way = on - PaneAt[i].xy, place = vec2(dot(way, PaneTurn[i].xy), dot(way, PaneTurn[i].zw));
+        float fallen = PaneAt[i].z + place.y * PaneAt[i].w - win_at.z, grown = 1.0 + SunFall.z * max(fallen, 0.0);
+        if (fallen < 0.5) continue;
+        all += vec3(through_gap(place / grown, Pane.yz, fallen, win_at.z));
+    }
+    if (all.r + all.b > 0.0) all *= past_walls(win_at, SunFall.xy);
+    return all * Sun;
+}
+// Unifies water reflections (mode 0, formerly panes_in) and polished-floor reflections (mode 1, formerly windows_in_floor) around one pane_lit() loop.
+// Called after light_up() so neither water_panes nor floor_panes stays live across light_up(): holding extra values across light_up() pushes register pressure
+// over 256 GRFs on Intel Arc and costs ~2-3% at run time. Keep sun_at() before light_up() and reflections/light_lines after it.
+vec3 reflected_panes(int mode, vec3 win_at, vec2 win_slope, float win_film) {
+    vec3 all = vec3(0.0);
+    float up = EyeAt.z - win_at.z;
+    if (mode == 0) win_slope *= 1.0 + 1.5 * lies;
+    for (int i = 0; i < 6; i++) {
+        if (float(i) >= Pane.w) break;
+        asked = float(i);
+        vec2 p_place = vec2(0.0);
+        float p_soft = 0.0;
+        vec3 weight = vec3(1.0);
+        bool eval_pane = false;
+        if (mode == 0) {
+            vec2 window = PaneAt[i].xy - SunFall.xy * PaneAt[i].z, eye = EyeAt.xy - window, along = normalize(eye);
+            float high = PaneAt[i].z - win_at.z, sum = high + up;
+            vec2 way = win_at.xy - window - eye * (high / sum);
+            float down = dot(way, along) * sum * sum / (length(eye) * up), aside = dot(way, vec2(along.y, -along.x)) * sum / up;
+            vec2 place = vec2(aside + win_slope.x * 12.0, (win_slope.y * 20.0 - down) * 0.62);
+            vec3 seen = mix(SeenTop, SeenFoot, clamp(0.5 + 0.5 * place.y / Pane.z, 0.0, 1.0));
+            if (Others.a > 0.0) {
+                all += seen * (mix(vec3(1.0), Others.rgb, Others.a) * (0.5 * gleam_in(place, win_at.xy)));
+                continue;
+            }
+            p_place = place; p_soft = 0.7 + 0.9 * lies; weight = seen; eval_pane = true;
+        } else {
+            vec3 hit = thrown_back(PaneAt[i], PaneTurn[i], win_at);
+            float soft = mix(1.5, 0.7, win_film) + mix(0.045, 0.020, win_film) * hit.z;
+            vec2 place = hit.xy + win_slope * (2.0 * hit.z), over = abs(place) - vec2(furthest(), Pane.z);
+            if (hit.z > 0.0 && max(over.x, over.y) < soft) {
+                p_place = place; p_soft = soft; eval_pane = true;
+            }
+        }
+        if (eval_pane) all += weight * pane_lit(p_place, p_soft, -1.0, mode == 0);
+    }
+    if (mode == 1) {
+        vec3 sky = Sun / max(max(Sun.r, max(Sun.g, Sun.b)), 0.001);
+        return all * mix(sky, vec3(1.0), 0.40) * 0.78;  // of the panes, which are paler than what falls through them
+    }
+    return all;
+}
 void main() {
     if (Parapet > 0.0 && world.y > Parapet) discard;
 #ifdef AROUND
@@ -460,9 +564,8 @@ void main() {
         return;
     }
     if (is_steel(family)) {
-        light_up(world, face, 1.0, 1.0, vec2(0.0), 0.5, 0.35);
-        gl_FragColor = blade(dull);
-        if (Pane.x == 14.0 && Pane.w > 0.0) gl_FragColor.rgb += sun_at(world, 0.3, true) * (0.12 * gl_FragColor.a * shade.y);
+        gl_FragColor = blade(blade_dull(world, face));
+        if (Pane.x == 14.0 && Pane.w > 0.0) gl_FragColor.rgb += gap_sun(world) * (0.12 * gl_FragColor.a * shade.y);
         return;
     }
     // The stones of walls have one colour each.
@@ -728,19 +831,27 @@ void main() {
 
     float hidden = 0.0;  // how much of the sky something hides in water
     float pool = 0.0, damp = 0.0, seen = 1.0, glow = 0.0, glitter = 0.0, grazing = 0.0, shows = 0.0, strikes = 0.0, flash = clamp(Night.x - 4.0, 0.0, 1.0);
-    if (lies > 0.5) {
-        lay_free(level, sunk, water, seen, colour, slope, gloss, sharpness);
-        if (Ground.a < 0.0) sunk *= 1.0 - water;
-        metal *= 1.0 - water;
-        grain *= 1.0 - water;
-    } else if (water > 0.01) {
-        vec3 sea = pour(shore, colour);
-        if (Wet.w < 1.0) seen = seen_there();
-        colour = mix(colour, sea * mix(1.0, seen, surface), water);
-        water *= surface;
-        slope = mix(slope * surface, lean, water);
-        gloss *= 1.0 - water;
-        sharpness = mix(sharpness, 0.80, water);
+    if (lies > 0.5 || water > 0.01) {
+        float free_uneven = 0.0, free_thick = 0.0;
+        vec3 pour_below = lies > 0.5 ? lay_free_before(level, sunk, water, colour, slope, gloss, sharpness, free_uneven, free_thick) : colour;
+        if (water > 0.01) {
+            vec3 sea = pour(lies > 0.5 ? vec4(0.0) : shore, pour_below);
+            if (Wet.w < 1.0) {
+                float raw_seen = seen_there();
+                // Floors are darker than it in the game's picture, and a film is as light as the floor below it.
+                seen = lies > 0.5 ? min(raw_seen * mix(2.4, 1.0, body), 1.1) : raw_seen;
+            }
+            if (lies > 0.5) {
+                lay_free_after(sea, water, free_uneven, free_thick, seen, colour, slope, gloss, sharpness);
+            } else {
+                colour = mix(colour, sea * mix(1.0, seen, surface), water);
+                water *= surface;
+                slope = mix(slope * surface, lean, water);
+                gloss *= 1.0 - water;
+                sharpness = mix(sharpness, 0.80, water);
+            }
+        }
+        if (lies > 0.5 && Ground.a < 0.0) sunk *= 1.0 - water;
         metal *= 1.0 - water;
         grain *= 1.0 - water;
     } else if (Wet.x > 0.0) {
@@ -896,19 +1007,35 @@ void main() {
     dull += Key * (net * (1.0 - 0.6 * smoothstep(6.0, 40.0, world.z - Screen.w)));
     dull *= 1.0 + grain * 1.5;
     dull += glow_there;
+    float from_far = 0.0;
     if (Night.z > 0.0) {
         // A puddle shows the sky, which is as bright in the shade of a tree, and all of it is in lightning.
-        float from_far = smoothstep(80.0, 260.0, EyeAt.z);
+        from_far = smoothstep(80.0, 260.0, EyeAt.z);
         dull = max(dull, vec3(0.80, 0.92, 1.05) * (shows * (1.0 + (0.35 + 0.40 * from_far) * grazing + 0.8 * strikes) * max(min(Night.y * (1.0 + 2.4 * grazing), 1.0), Night.y))) + Burst.rgb * shows;
-        // Seen from far away wet grass shines nearly as much as a path, so the light of the torches leads to them.
-        shine += light_lines(world, slope + (slope_there + print) * 0.4) * (Night.z * level * (0.42 - 0.30 * grass * (1.0 - 0.8 * grazing)) * (1.0 + 0.6 * grazing));
-        // It keeps its colour, however bright it is. For a low eye lightning would make one white band of a whole path, and close to the ground so do
-        // the torches: there puddles are still told from the mud around them.
-        float most = 1.5 - max(0.75 * strikes, (1.0 - from_far) * (1.28 - 0.28 * pool));
-        shine *= (1.0 - 0.85 * before) * most / max(max(shine.r, max(shine.g, shine.b)) * gloss * Strength.y, most);
     }
-    // Wet stone draws the light of a window out into a line.
-    if (Soaked.x * Soaked.z > 0.0) shine += light_lines(world, slope + slope_there * 0.4) * (Soaked.x * Soaked.z * level * (0.34 - 0.24 * grass));
+    // Share one light_lines() call site across storm rain, wet stone, and indoor puddles.
+    vec3 puddle_lines = vec3(0.0);
+    bool ll0 = Night.z > 0.0, ll1 = Soaked.x * Soaked.z > 0.0, ll2 = water > 0.0 && is_puddle;
+    for (int ll = 0; ll < 3; ll++) {
+        if (ll == 0 && !ll0) continue;
+        if (ll == 1 && !ll1) continue;
+        if (ll == 2 && !ll2) break;
+        vec2 sl = ll == 0 ? slope + (slope_there + print) * 0.4 : ll == 1 ? slope + slope_there * 0.4 : lean * 5.0;
+        vec3 ln = light_lines(world, sl);
+        if (ll == 0) {
+            // Seen from far away wet grass shines nearly as much as a path, so the light of the torches leads to them.
+            shine += ln * (Night.z * level * (0.42 - 0.30 * grass * (1.0 - 0.8 * grazing)) * (1.0 + 0.6 * grazing));
+            // It keeps its colour, however bright it is. For a low eye lightning would make one white band of a whole path, and close to the ground so do
+            // the torches: there puddles are still told from the mud around them.
+            float most = 1.5 - max(0.75 * strikes, (1.0 - from_far) * (1.28 - 0.28 * pool));
+            shine *= (1.0 - 0.85 * before) * most / max(max(shine.r, max(shine.g, shine.b)) * gloss * Strength.y, most);
+        } else if (ll == 1) {
+            // Wet stone draws the light of a window out into a line.
+            shine += ln * (Soaked.x * Soaked.z * level * (0.34 - 0.24 * grass));
+        } else {
+            puddle_lines = ln;
+        }
+    }
     // In a dark room one only sees what a lamp has found.
     ember *= mix(smoothstep(0.02, 0.25, max(dull.r, max(dull.g, dull.b))), 1.0, Wet.w);
     dull = max(dull, vec3(max(max(Deep.a * water * body * (1.0 + 1.2 * depth), ember), burns(pixel.rgb) * step(0.75, dull.r) * (1.0 - water) * (1.0 - ground)) * 1.7)) + Shallow.rgb * glow;
@@ -929,10 +1056,20 @@ void main() {
 #ifdef HDR
     lit = brighter(lit, 1.8, on_plates.x * on_plates.y * smoothstep(0.6, 1.0, max(pixel.r, max(pixel.g, pixel.b))));
 #endif
+    vec3 water_panes = vec3(0.0), floor_panes = vec3(0.0);
+    bool want_wp = water > 0.0 && Roof.x >= 0.0 && Pane.w > 0.0 && Pane.x != CLEFT_STYLE;
+    bool want_fp = max(even, glows) > 0.0 && Polish.z > 0.0 && Pane.w > 0.0;
+    for (int rp = 0; rp < 2; rp++) {
+        if (rp == 0 && !want_wp) continue;
+        if (rp == 1 && !want_fp) break;
+        vec3 r = reflected_panes(rp, world, rp == 0 ? lean : stirs, rp == 1 ? film : 0.0);
+        if (rp == 0) { water_panes = r; if (!want_fp) break; }
+        else floor_panes = r;
+    }
     if (water > 0.0) {
-        lit = on_water(lit, water, seen, sun, shines);
+        lit = on_water(lit, water, seen, sun, water_panes, shines);
         // On what lies free there is a long soft line below the strokes of a lamp.
-        if (is_puddle) lit += light_lines(world, lean * 5.0) * (0.13 * water * seen);
+        if (is_puddle) lit += puddle_lines * (0.13 * water * seen);
     }
     if (pool * Soaked.x > 0.0) {
         vec3 view = normalize(world - EyeAt);
@@ -943,7 +1080,7 @@ void main() {
     }
     // They have their light already.
     lit = lit * (1.0 - 0.8 * walls.a) + walls.rgb;
-    if (max(even, glows) > 0.0) lit += (1.0 - 0.5 * min(lit, 1.0)) * lies_in_floor(world, stirs, film, vec2(glows, even)) * ((1.0 - behind) * (1.0 - 0.7 * dark.r));
+    if (max(even, glows) > 0.0) lit += (1.0 - 0.5 * min(lit, 1.0)) * lies_in_floor(world, stirs, film, vec2(glows, even), floor_panes) * ((1.0 - behind) * (1.0 - 0.7 * dark.r));
     lit += (0.4 + 0.5 * Key) * (glitter * sunned);
     gl_FragColor = shown((from_above_wall(lit) + shines * 2.0) * (fades * shade.z), there);
 #ifdef AROUND
