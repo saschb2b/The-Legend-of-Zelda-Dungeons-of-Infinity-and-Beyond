@@ -84,7 +84,7 @@ function NovaPrices_Draw(layout, there) {
     // "Carrot|20|0" is a price. While something is offered there is no prompt, and he stands where he stood
     if (string_pos("|", NovaContext.label) > 0) Prices.named = NovaPrices_At();
     else if (!NovaContextBlocked()) Prices.named = noone;
-    var named = Prices.named;
+    var named = Prices.named, tags = [];
     NovaUI_BeginWorld(layout.world_left, layout.world_top, scale);
     var letters = NovaHint_LetterSize();
     with (oItem) {
@@ -113,7 +113,13 @@ function NovaPrices_Draw(layout, there) {
         for (var i = 0; i < 2; i++) NovaTagAside[i] = lerp(aside[i], NovaTagAside[i], power(0.85, passed));
         NovaTag = clamp(NovaTag + (id == named ? -passed : passed) / 6, 0, 1);
         if (NovaTag <= 0) continue;
-        var left = (place[0] + NovaTagAside[0]) * wide - width / 2;
+        array_push(tags, {item: id, place: place, across: place[0] - link[0], left: (place[0] + NovaTagAside[0]) * wide - width / 2,
+            width: width, price: price, alpha: global.NovaUI.alpha});
+    }
+    if (!global.NovaThird && array_length(tags) > 1) NovaPrices_Space(tags);
+    for (var i = 0; i < array_length(tags); i++) with (tags[i].item) {
+        var tag = tags[i], left = tag.left, place = tag.place, width = tag.width, price = tag.price;
+        global.NovaUI.alpha = tag.alpha;
         var top = (place[1] + NovaTagAside[1]) * high - NovaTagHeight / 2;
         NovaUI_BeginSign(id, 1, left, top, width, NovaTagHeight);
         NovaUI_Breath(left + 3, top + NovaTagHeight / 2, width - 6, letters, NovaUI_Ease(NovaTag));
@@ -123,14 +129,27 @@ function NovaPrices_Draw(layout, there) {
     NovaUI_End();
 }
 
-// How far a tag moves aside so that it does not lie on Link's figure, in pixels of the game. It goes around him as around an egg, to the
-// side on which its thing is, and over his head while he passes. `across` and `down` lead from the middle of his figure to the tag, and
-// `size` is how large he is
+// From the nearest tag outwards, move the next one along the counter just enough to make room.
+function NovaPrices_Space(tags) {
+    array_sort(tags, function(a, b) { return abs(a.across) - abs(b.across); });
+    for (var i = 1; i < array_length(tags); i++) {
+        var tag = tags[i];
+        for (var j = 0; j < i; j++) {
+            var near = tags[j];
+            if (tag.place[1] != near.place[1]) continue;
+            if (tag.across < 0) tag.left = min(tag.left, near.left - tag.width);
+            else tag.left = max(tag.left, near.left + near.width);
+        }
+    }
+}
+
+// How far a tag moves aside around Link's figure, in pixels of the game. Above his middle it moves along the counter so that
+// it cannot go up onto the ware. `across` and `down` lead from the middle of his figure to the tag, and `size` is how large he is
 function NovaPrices_Aside(across, down, width, size = 1) {
     var wide = 9 * size + width / 2;
     var high = 17 * size;
     var inside = sqrt(sqr(across / wide) + sqr(down / high));
-    if (inside < 0.05) return [0, -high];
+    if (inside < 1 && down <= 0) return [(across < 0 ? -wide : wide) * sqrt(1 - sqr(down / high)) - across, 0];
     return inside < 1 ? [across / inside - across, down / inside - down] : [0, 0];
 }
 
