@@ -339,6 +339,7 @@ bool Play::renew(std::string& error) {
     if (engine_) {
         engine_->hd_view.shaders().leave_forest(false);
         engine_->vista.helper(1);
+        engine_->hd_view.driver_busy(false);
     }
     programs_.reset();
     warm_.reset();
@@ -593,8 +594,17 @@ bool Play::draw(const ShownPart& part) {
         }
     }
     if (warm_) {
-        warm_->follow(drawing_.graphics, view.shaders());
-        engine_->vista.helper(warm_->share());
+        Vista& vista = engine_->vista;
+        ShaderSet& shaders = view.shaders();
+        const bool another = vista.waits() && !vista.expired() && shaders.for_title() && shaders.is_asked() && !warm_->matches(shaders);
+        warm_->follow(drawing_.graphics, shaders, vista.measured(), vista.expired());
+        if (another && warm_->has_left()) {
+            // Automatic may try more than one quality. Only the last set should be drawn.
+            warm_.reset();
+            begin_programs(true);
+        }
+        vista.helper(!warm_ ? 1 : another ? 0 : warm_->share());
+        view.driver_busy(warm_ && !warm_->has_left());
     }
     if (stairs) {
         if (!work_on_shaders()) draw_for_rooms();

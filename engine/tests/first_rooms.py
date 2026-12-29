@@ -4,6 +4,7 @@
 first_rooms.py PROGRAM PORT PACK   A build with the staging scripts, zeldadoi.port and the matching stage pack.
 The same game steps choose the adventure, take the stairs and go through an open door, however long the driver takes.
 With --flight use the title buttons, lift the bushes and blow a hole in the castle wall as in whole_game.py.
+With --automatic, leave the choice to the game and check the order of the title measurements and the independent helper.
 With --resume, make a save with the flat view, then choose Continue at the title with an empty cache.
 A baseline may wait in the forest. With --before print its timings without requiring the fix.
 """
@@ -85,6 +86,24 @@ def save(command, env, saves, source):
     return 3
 
 
+def check_choice(log, saves):
+    for line in (saves / 'options.ini').read_text(errors='replace').splitlines():
+        if line.startswith(('HD2DQuality=', 'HD2DMeasured=')):
+            print(line)
+    loading, _, title = log.partition('Now at Title: ')
+    if 'independent helper' not in loading:
+        if os.environ.get('BEYOND_TITLE_SHADERS') == 'independent':
+            raise SystemExit('The independent shader helper did not start.')
+        return
+    before, drawing, after = loading.partition('Shader helper: drawing in quality ')
+    if not drawing or ', measured ' not in before or ', measured ' in after or drawing in after:
+        raise SystemExit('The helper must draw only once, after the last title measurement.')
+    quality = title.split(',', 1)[0]
+    names = ('Low', 'Medium', 'High', 'Best')
+    if quality not in names or not after.startswith(f'{names.index(quality) + 1} '):
+        raise SystemExit('The helper did not use the quality of the title.')
+
+
 def walk(args, folder):
     saves, cache = folder / 'saves', folder / 'cache'
     saves.mkdir()
@@ -102,7 +121,8 @@ def walk(args, folder):
         route = '1 day 5 10\n1 safe\n520 state\n1490 state\n1500 auto end\n'
         command += ['--input', '430:1:434,640:1:644']
     (saves / 'nova-stage.txt').write_text(route)
-    (saves / 'options.ini').write_text(SETTINGS)
+    settings = SETTINGS.replace('HD2DQuality="4"\n', '') if args.automatic else SETTINGS
+    (saves / 'options.ini').write_text(settings)
     if args.flight:
         command += ['--input', whole_game.BUTTONS]
     run = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=300)
@@ -111,6 +131,8 @@ def walk(args, folder):
         if line.startswith(('Graphics:', 'Now at ', 'Step ', 'Shaders:', 'First drawings', 'Title shaders:', 'Shader helper', 'Taking over ',
                             'The longest standstills', 'Of those in the first room', '  Title:', '  The forest:', '  Floor ')):
             print(line)
+    if args.automatic and not args.before:
+        check_choice(log, saves)
     if args.resume:
         if run.returncode or '520 menu home row 0 Continue' not in run.stdout or f'1490 playing; floor {floor} room 0 ' not in run.stdout:
             raise SystemExit('Did not continue the saved adventure.\n' + run.stdout[-1200:])
@@ -137,6 +159,7 @@ if __name__ == '__main__':
     parser.add_argument('port')
     parser.add_argument('pack')
     parser.add_argument('--before', action='store_true')
+    parser.add_argument('--automatic', action='store_true')
     route = parser.add_mutually_exclusive_group()
     route.add_argument('--flight', action='store_true')
     route.add_argument('--resume', choices=('tent', 'floor', 'quit'))

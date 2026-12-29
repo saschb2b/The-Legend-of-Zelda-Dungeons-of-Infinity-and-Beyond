@@ -1,1 +1,1 @@
-- **Continue and joining a friend get the first room ready in the dark.** On Windows with Radeon, the game also prepares the forest and the castle while the title loads. With HDR the first start after an update can spend longer on the opening light.
+- **Continue and joining a friend get the first room ready in the dark.** On Windows with Radeon, the first start after installing or updating the game can spend half a minute on the opening light. That lets you fly over the forest and enter the castle without waiting for the game to draw them for the first time.

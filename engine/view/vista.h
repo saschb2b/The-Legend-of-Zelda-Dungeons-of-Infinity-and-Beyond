@@ -79,6 +79,8 @@ public:
     bool waits() const { return waits_; }  // whether that is so: nothing has been seen of the place yet
     // How much of all that is there by now, from 0 to 1, for whoever shows it. It never goes back, and it only stands still where one thing takes long.
     void helper(double share) { helper_ = share; }
+    bool expired() const { return expired_; }
+    bool measured() const { return measured_; }  // the helper can draw without changing the choice
     double loaded() const { return waits_ ? loaded_ : 1; }
     std::vector<std::string> take_news() { return std::exchange(news_, {}); }  // what was measured, for the log
     // The canvas for such a window: as many pixels as it has if there is time for them (`steps` out of `most`, as in fitting.h), fewer in the
@@ -157,7 +159,7 @@ private:
     bool only_sky_ = false;
 #endif
     bool is_open_ = false, is_ready_ = false, has_board_ = false;
-    bool waits_ = false;
+    bool waits_ = false, measured_ = false, expired_ = false;
     struct {
         bool is_through = false;          // the first picture in this quality,
         size_t drawings = 0;              // that has so many,

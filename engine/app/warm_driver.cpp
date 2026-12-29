@@ -15,12 +15,13 @@ WarmDriver::~WarmDriver() {
 }
 
 void WarmDriver::start(Graphics& window, ShaderSet& shaders, bool can_be_bright) {
+    quality_ = shaders.requested();
+    bright_ = shaders.wants_bright();
     if (!context_.open_for_driver()) {
         log_line("Shader helper: no independent context, the window prepares everything");
         return;
     }
-    quality_ = shaders.requested();
-    bright_ = shaders.wants_bright();
+    started_ = Clock::now();
     can_be_bright_ = can_be_bright;
     shaders.for_first_picture();  // adds the texts
     const auto outside = shaders.all_asked_for();
@@ -45,21 +46,38 @@ void WarmDriver::start(Graphics& window, ShaderSet& shaders, bool can_be_bright)
                   title_.size(), forest_.size(), rooms_.size(), bright_ ? "HDR" : "ordinary colours");
 }
 
-// On Windows giving an HDR picture back to Direct3D can wait for any drawing in the other context.
-// Leave that work on the loading page. With an ordinary window the player can already be on the way.
+// A long draw can delay even an unrelated window at the swap, in ordinary colours as well as with HDR.
 double WarmDriver::share() const {
-    return thread_ && bright_ && !stops_ && !failed_ ? progress_.load() / 1000.0 : 1;
+    if (!thread_ || stops_ || failed_) return 1;
+    return progress_.load() / 1000.0;
+}
+
+bool WarmDriver::matches(const ShaderSet& shaders) const {
+    return shaders.is_asked() && quality_ == shaders.requested() && bright_ == shaders.wants_bright();
 }
 
 // No waiting here. The window has all the texts and does the missing work itself.
-void WarmDriver::follow(Graphics& window, ShaderSet& shaders) {
+void WarmDriver::follow(Graphics& window, ShaderSet& shaders, bool measured, bool expired) {
     if (!thread_ || !shaders.is_asked() || stops_) return;
-    if (failed_ || quality_ != shaders.requested() || bright_ != shaders.wants_bright() || !shaders.for_title()) {
+    if (failed_ || !matches(shaders) || !shaders.for_title()) {
         stops_ = true;
         shaders.leave_forest(false);
         return;
     }
-    if (!title_linked_ && !shaders.are_missing()) title_linked_ = true;
+    if (expired) {
+        log_line("Shader helper: limit reached after %.3f seconds, leaving the rest for the window", Clock::now() - started_);
+        stops_ = true;
+        return;
+    }
+    if (measured && !measured_) {
+        ready_ = Clock::now();
+        log_line("Shader helper: title ready after %.3f seconds, waiting for first drawings", ready_ - started_);
+        measured_ = true;
+    }
+    if (ready_ >= 0 && progress_ == 1000) {
+        log_line("Shader helper: the title waited %.3f seconds for first drawings", Clock::now() - ready_);
+        ready_ = -1;
+    }
     if (!forest_ready_ || next_ == outside_.size()) return;
     // The window still needs programs of its own. Pick them up in small portions while the title and menus are on the screen.
     constexpr double kPortion = 0.002;
@@ -91,7 +109,7 @@ void WarmDriver::draw(FirstUses::Place place) {
     FirstUses uses(graphics_, true);
     // Most of the time goes into the first drawings. There are about three times as many inside as outside.
     const bool outside = place == FirstUses::kForest;
-    const int first = outside ? 100 : 400, share = outside ? 200 : 600;
+    const int first = outside ? 200 : 400, share = outside ? 200 : 600;
     while (!stops_ && uses.work(quality_, place, shaders_, 0, bright_)) {
         context_.answer();
         progress_ = first + share * uses.done().count / static_cast<int>(uses.count());
@@ -116,28 +134,29 @@ int WarmDriver::run(void* argument) {
     } else {
         work.graphics_.set_window(16, 16);
         work.prepare(work.forest_);
-        work.progress_ = 100;
+        const double outside = Clock::now();
+        work.prepare(work.rooms_);
         const double linked = Clock::now();
-        // For the states of the status display and other programs that the title already has, let the window finish linking first.
-        while (!work.stops_ && !work.title_linked_) {
+        if (!work.stops_) log_line("Shader helper: forest linked in %.3f seconds, rooms in %.3f", outside - start, linked - outside);
+        work.progress_ = 200;
+        // Draw only after the last measurement. First uses in this context made a 4 ms picture take 61 ms in the other one.
+        while (!work.stops_ && !work.measured_) {
             work.context_.answer();
             SDL_Delay(5);
         }
+        if (!work.stops_) log_line("Shader helper: drawing in quality %d after the window measured it", static_cast<int>(work.quality_) + 1);
         work.prepare(work.title_);
         work.draw(FirstUses::kForest);
         const double forest = Clock::now();
-        work.progress_ = 300;
         work.forest_ready_ = true;
-        if (!work.stops_) log_line("Shader helper: forest linked in %.3f seconds, ready after %.3f", linked - start, forest - start);
-        work.prepare(work.rooms_);
-        const double inside = Clock::now();
         work.progress_ = 400;
+        if (!work.stops_) log_line("Shader helper: forest ready after %.3f seconds", forest - start);
         work.draw(FirstUses::kRooms);
-        work.progress_ = 1000;
-        if (!work.stops_) log_line("Shader helper: rooms in %.3f + %.3f seconds, ready after %.3f", inside - forest, Clock::now() - inside, Clock::now() - start);
+        if (!work.stops_) log_line("Shader helper: rooms in %.3f seconds, ready after %.3f", Clock::now() - forest, Clock::now() - start);
         work.graphics_.stop();
     }
     work.context_.leave();
+    work.progress_ = 1000;
     work.left_ = true;
     return 0;
 }

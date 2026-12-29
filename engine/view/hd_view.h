@@ -175,6 +175,7 @@ public:
     // Somebody wants to know how long a picture takes: the next one is drawn again and again for a moment, and all of these times go there. Nobody may be
     // looking.
     void time_next(SteadyTime& times) { asked_ = &times; }
+    void driver_busy(bool busy) { driver_busy_ = busy; }  // leave the other context's first drawings out of the samples
     // So many seconds the last picture took longer to see how long one takes, for the log.
     double take_measuring() { return std::exchange(measuring_, 0); }
 
@@ -392,6 +393,7 @@ private:
     int passed_ = 1;                    // and how far it went on since then (passed.h)
     int64_t time_ = 0;                  // of all that moves by itself, in steps
     Fireworks::Ear ear_;                // for one part of that
+    bool driver_busy_ = false;
     int untimed_ = 0;                   // pictures since the last one that was timed,
     bool is_timed_behind_ = false;      // and whether that was one from behind him
     SteadyTime* asked_ = nullptr;       // whoever wants to know what this one takes

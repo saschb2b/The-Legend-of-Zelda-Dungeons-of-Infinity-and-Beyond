@@ -835,7 +835,7 @@ void HdView::end() {
     signs_.begin(passed_, static_cast<double>(shown_size().height) / Scene::kHeight);
 
     const double now = Stopwatch::now();
-    choice.pass(now - last_picture_ - part_.waits);
+    if (!driver_busy_) choice.pass(now - last_picture_ - part_.waits);
     last_picture_ = now;
     constexpr int kEvery = 15;  // waiting for the graphics processor costs time by itself
     if (SteadyTime* const times = std::exchange(asked_, nullptr)) {
@@ -849,7 +849,7 @@ void HdView::end() {
         draw_picture();
     } else if (staging_.stage().is_black() || is_hidden_) {
         draw_picture();  // it takes no time, and would say nothing about the others
-    } else if (choice.wants_time() && !staging_.linger.goes_on() && ++untimed_ >= kEvery) {
+    } else if (!driver_busy_ && choice.wants_time() && !staging_.linger.goes_on() && ++untimed_ >= kEvery) {
         untimed_ = 0;
         is_timed_behind_ = from_behind_;
         const Rectangle game = window_.game_part();

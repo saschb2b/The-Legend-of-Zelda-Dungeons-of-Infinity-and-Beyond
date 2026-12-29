@@ -101,12 +101,22 @@ bool Vista::go_on(const Size& window, const Size& rooms, int own) {
     while (!is_ready_ && (!choice_.on() || is_lost || is_chosen || is_turned || Stopwatch::now() - begun < longest)) prepare();
     if (!is_ready_ || !waits_) return is_ready_;
     if (try_out()) return false;
+    // A link may still be under way. Once it finishes the other context waits here for our choice, even across a second quality.
+    constexpr double kLimit = 15;  // seconds of waiting for the helper alone
+    if (helper_ == 0 && choice_.on()) {
+        if (helper_since_ < 0) helper_since_ = Stopwatch::now();
+        if (Stopwatch::now() - helper_since_ < kLimit) return false;
+        expired_ = true;
+    }
     if (choice_.wants_time()) measure();
     waits_ = choice_.on() && (choice_.wants_time() || choice_.best() != quality_ || choice_.scale() != scale_);
-    if (!waits_ && helper_ < 1 && choice_.on()) {
-        constexpr double kLimit = 15;  // seconds with only the HDR helper left
-        if (helper_since_ < 0) helper_since_ = Stopwatch::now();
-        waits_ = Stopwatch::now() - helper_since_ < kLimit;
+    if (!waits_) {
+        measured_ = true;
+        if (helper_ < 1 && choice_.on()) {
+            if (helper_since_ < 0) helper_since_ = Stopwatch::now();
+            waits_ = Stopwatch::now() - helper_since_ < kLimit;
+            expired_ = !waits_;
+        }
     }
     return !waits_;
 }
@@ -147,6 +157,7 @@ void Vista::fit(const Size& window, Quality quality, int scale) {
         weather_.open(quality, shaders_.noise());
         is_ready_ = false;
         first_ = {};
+        measured_ = false;
     }
     if (!is_open_ || window != window_) {
         // The blur looks the same on every screen. This place shows more than a room, so weak graphics processors get a coarser one.
@@ -175,7 +186,7 @@ bool Vista::prepare() {
 
 void Vista::close() {
     clear();
-    waits_ = false;
+    waits_ = measured_ = expired_ = false;
     helper_since_ = -1;
 }
 

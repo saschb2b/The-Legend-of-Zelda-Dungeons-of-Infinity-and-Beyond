@@ -22,10 +22,11 @@ public:
     WarmDriver& operator=(const WarmDriver&) = delete;
 
     void start(Graphics& window, ShaderSet& shaders, bool can_be_bright);
-    void follow(Graphics& window, ShaderSet& shaders);
+    bool matches(const ShaderSet& shaders) const;
+    void follow(Graphics& window, ShaderSet& shaders, bool measured, bool expired);
     void stop() { stops_ = true; }
     bool has_left() const { return !thread_ || (left_ && context_.ended()); }
-    double share() const;  // 1 if the display can go on independently
+    double share() const;  // 0 while linking, 1 once the window can go on
 
 private:
     struct Text {
@@ -38,7 +39,8 @@ private:
     SideContext context_;
     SDL_Thread* thread_ = nullptr;
     std::atomic<int> progress_{0};  // thousandths of the work, for the light on the first page
-    std::atomic<bool> left_{false}, title_linked_{false}, forest_ready_{false}, stops_{false}, failed_{false};
+    std::atomic<bool> left_{false}, measured_{false}, forest_ready_{false}, stops_{false}, failed_{false};
+    double started_ = 0, ready_ = -1;
     Quality quality_ = Quality::kSmallest;
     bool bright_ = false, can_be_bright_ = false;
     std::vector<Text> title_, forest_, rooms_;
