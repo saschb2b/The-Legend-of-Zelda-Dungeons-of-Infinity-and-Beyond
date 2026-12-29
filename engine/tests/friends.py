@@ -126,12 +126,19 @@ class Game:
                 *(['--every', str(given.batch)] if fast and given.batch else []), *map(str, options), given.original]
         home = folder.parent / (folder.name + '_home')
         home.mkdir(exist_ok=True)
+        sample = sys.platform == 'darwin' and os.environ.get('BEYOND_SAMPLE_MAC') == '1'
+        if sample:
+            call[-1:-1] = ['--shots', '59', '--shots-to', str(home)]
         self.log = open(folder.parent / (name + '.txt'), 'w', buffering=1, encoding='utf-8')
         self.log.write('# ' + ' '.join(call).replace(given.online or '\0', 'ONLINE') + '\n')
         self.process = subprocess.Popen(call, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
                                         env={**{key: value for key, value in os.environ.items() if key != 'XDG_CACHE_HOME'}, 'HOME': str(home), 'XDG_DATA_HOME': str(home / '.local/share')})
         self.reader = threading.Thread(target=self.read, daemon=True)
         self.reader.start()
+        if sample:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+            from tests.platforms import home_sample
+            home_sample.begin(self, home)
 
     def read(self):
         for line in self.process.stdout:
@@ -179,6 +186,9 @@ def files_of(folder):
 def looks(quality, other=False):
     """The options of one of them. `other`: he has chosen everything differently from somebody who has never opened that page, his language, too."""
     display = f'HD2D="{int(quality > 0)}"\r\nHD2DQuality="{max(quality, 1)}"\r\n'
+    # The test skips the first page, where a slow Mac would choose the flat sky for the title too.
+    if sys.platform == 'darwin' and not quality:
+        display += 'HD2DSlow="1"\r\n'
     if not other:
         return f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\n{display}[Preferences]\r\nLanguage="en"\r\n'
     return (f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\nVibration="0"\r\n[Display]\r\n{display}Camera="1"\r\nFrameRate="2"\r\nHD2DBlur="0"\r\nSmoothMotion="2"\r\n'

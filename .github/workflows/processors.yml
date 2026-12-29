@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/processors.yml
       - tests/platforms/home.sh
+      - tests/platforms/home_sample.py
 permissions:
   contents: read
 concurrency:

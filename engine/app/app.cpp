@@ -64,7 +64,7 @@ int App::start(int count, char** arguments) {
         home_.open(options_, true);  // most likely nobody plays there, and it hangs
     }
     if (options_.saves.empty()) options_.saves = find_app_folder({}).saves;
-    if (options_.tries_hdr) hdr_trial_.start(options_.keep);
+    if (options_.tries_hdr) hdr_trial_.start(options_.folder);
     const std::string away = options_.hidden ? environment("BEYOND_TEST_HDR_AWAY") : std::string();
     if (std::sscanf(away.c_str(), "%d:%d", &hdr_away_from_, &hdr_away_until_) != 2) hdr_away_until_ = 0;
     pack_.open(options_);
@@ -138,6 +138,7 @@ WindowSettings App::window_settings() {
     window.fixed = options_.width > 0;
     window.hdr = options_.hdr;
     window.hdr.is_away = is_hdr_away();
+    window.hdr.is_black = options_.hidden && environment("BEYOND_TEST_HDR_BLACK") == "1";
     window.before_hdr = [this] { hdr_trial_.begin(); };
     window.pretends = options_.touched;
     window.touch = options_.touch;
@@ -218,11 +219,16 @@ void App::bring_original(double seconds) {
 void App::start_updates(bool by_player) {
     Updates::Request request;
     request.version = version();
+    if (by_launcher()) {
+        request.platform.way = UpdateSteps::Way::kLauncher;
+        request.address.clear();
+        updates_.start(request);
+        return;
+    }
     request.program = program_file();
     const std::string address = environment("BEYOND_RELEASES");
     if (!address.empty()) request.address = can_be_loaded(address) ? address : std::string();
     else if (!by_player && !kCalledByDisplay) request.address.clear();
-    if (!environment("RECOMPLAUNCHER").empty()) request.platform.way = UpdateSteps::Way::kLauncher;
     if (by_player) tell_windows(version());
     updates_.start(request);
 }

@@ -1,0 +1,1 @@
+- **More village furniture to change in Blender.** Try the square stool, three kinds of barrel and two tree stump tables.

@@ -87,6 +87,7 @@ constexpr Named kNames[] = {
     {"upon 51,92", "village/cup"}, {"upon 52,92", "village/leftovers"}, {"upon 9,93", "village/knife"}, {"thing oArcades sArcade", "arcade/cabinet"},
     {"thing oArcades sArcade_Poker", "arcade/poker-machine"}, {"thing oArcades sArcade_ShredderTV", "arcade/television"}, {"thing oNovaArcade sNovaArcade_Pinball", "arcade/pinball"},
     {"thing oNovaArcade sNovaArcade_Racer", "arcade/racer"}, {"thing oNovaArcade sNovaArcade_Seat", "arcade/racer-seat"}, {"thing oNovaArcade sNovaArcade_Stage", "arcade/dance-stage"},
+    {"thing oNovaIceTable sNovaIce_Table", "arcade/table-of-ice"},
     {"thing oNovaArcade sNovaArcade_Rain", "arcade/ball-rain"}, {"thing oNovaArcade sNovaArcade_Table", "arcade/round-table"},
     {"thing oNovaArcade sNovaArcade_SmallTable", "arcade/small-table"}, {"thing oNovaArcade sNovaArcade_Stool", "arcade/stool"}, {"thing oNovaArcade sNovaArcade_Prizes", "arcade/prizes"},
     {"thing oNovaArcade sNovaArcade_Post", "arcade/fairy-post"}, {"thing oNovaArcade sNovaFair_Tower", "arcade/bell-tower"}, {"thing oNovaArcade sNovaFair_Bell", "arcade/tower-bell"},

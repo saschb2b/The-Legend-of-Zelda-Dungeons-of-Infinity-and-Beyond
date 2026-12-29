@@ -63,6 +63,7 @@ const char* sprite_of(const Form& form) {
     constexpr std::pair<ThingShape, const char*> kSprites[] = {
         {ThingShape::kCabinet, "sArcade"}, {ThingShape::kPokerCabinet, "sArcade_Poker"}, {ThingShape::kTelevision, "sArcade_ShredderTV"}, {ThingShape::kArcadePorch, "sNovaArcade_Porch"},
         {ThingShape::kPinball, "sNovaArcade_Pinball"}, {ThingShape::kRacer, "sNovaArcade_Racer"}, {ThingShape::kRacerSeat, "sNovaArcade_Seat"}, {ThingShape::kDanceStage, "sNovaArcade_Stage"},
+        {ThingShape::kIceTable, "sNovaIce_Table"},
         {ThingShape::kBallRain, "sNovaArcade_Rain"}, {ThingShape::kRoundTable, "sNovaArcade_Table"}, {ThingShape::kSmallTable, "sNovaArcade_SmallTable"}, {ThingShape::kStool, "sNovaArcade_Stool"},
         {ThingShape::kPrizes, "sNovaArcade_Prizes"}, {ThingShape::kFairyPost, "sNovaArcade_Post"}, {ThingShape::kBellTower, "sNovaFair_Tower"}, {ThingShape::kTowerBell, "sNovaFair_Bell"},
         {ThingShape::kTowerPuck, "sNovaFair_Puck"}, {ThingShape::kCuccoRide, "sNovaFair_Ride"}, {ThingShape::kCuccoWing, "sNovaFair_Wing"},

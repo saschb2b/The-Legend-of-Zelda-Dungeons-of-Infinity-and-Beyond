@@ -191,15 +191,20 @@ def one_number(version):
     return ((major * 100 + minor) * 100 + patch) * 100 + last
 
 
-def write_zip(target, files):
+def write_zip(target, files, *, keep_links=False):
     """`files` has a path or a text for each name. Programs of Linux and macOS and shell scripts can be started. The same files always give
     the same package."""
     target.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(target, 'w') as package:
         for name, content in files.items():
-            data = content.read_bytes() if isinstance(content, Path) else content.encode()
             entry = ZipInfo(name, (2026, 1, 1, 0, 0, 0))
             entry.create_system = 3
+            if keep_links and isinstance(content, Path) and content.is_symlink():
+                # Store the target verbatim, including links to directories inside a Mac framework.
+                entry.external_attr = (stat.S_IFLNK | 0o777) << 16
+                package.writestr(entry, os.fsencode(os.readlink(content)))
+                continue
+            data = content.read_bytes() if isinstance(content, Path) else content.encode()
             entry.compress_type = ZIP_DEFLATED
             starts = data.startswith((b'\x7fELF', b'\xca\xfe\xba\xbe', b'\xcf\xfa\xed\xfe', b'#!'))
             entry.external_attr = (stat.S_IFREG | (0o755 if starts else 0o644)) << 16
@@ -437,7 +442,7 @@ OLDEST_MACOS = '10.15'
 
 
 def macos(version, program=None, out=DIST):
-    """The picture of a disk. Its window shows the app and beside it the folder for apps, onto which the player drags it."""
+    """One signed app, in a ZIP for launchers and on a disk with the Applications shortcut for the player."""
     disk = WORK / 'macos/disk'
     shutil.rmtree(disk, ignore_errors=True)
     app = disk / f'{TITLE}.app'
@@ -460,6 +465,9 @@ def macos(version, program=None, out=DIST):
         shutil.copy(HERE / 'macos' / file, disk / name)
     out.mkdir(parents=True, exist_ok=True)
     image = out / f'{NAME}-macOS.dmg'
+    files = {path.relative_to(disk).as_posix(): path for path in sorted(app.rglob('*')) if path.is_symlink() or path.is_file()}
+    files.update({'recomplauncher.json': HERE / 'recomplauncher.json', 'LICENSE.txt': disk / 'LICENSE.txt'})
+    write_zip(image.with_suffix('.zip'), files, keep_links=True)
     for again in (4, 3, 2, 1, 0):
         try:
             run('hdiutil', 'create', '-volname', TITLE, '-srcfolder', disk, '-fs', 'HFS+', '-format', 'UDZO', '-ov', image)

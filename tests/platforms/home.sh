@@ -40,8 +40,10 @@ IMAGE
     codesign -f -s - "$host"
     codesign -f -s - "$guest"
     pack=-
+    export BEYOND_SAMPLE_MAC=1
+    set -- "$1" "$2" --do '15 state' --do '60 state' --do '420 state' --do '600 state' --do '1100 state' --do '1500 state' --do '4699 state'
     ;;
   *) exit 2 ;;
 esac
 exec python3 engine/tests/friends.py "$host" "$pack" "$2" direct --guest-program "$guest" --guest-pack - --join-limit 360 \
-    --batch 60 --limit 240 --jobs 1 --seeds 2 --keep "$work/games"
+    --batch 60 --limit 240 --jobs 1 --seeds 2 --keep "$work/games" "${@:3}"

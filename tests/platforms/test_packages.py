@@ -144,6 +144,14 @@ class ComputerTests(Case):
         disk = build.WORK / 'macos/disk'
         app = disk / 'Dungeons of Infinity and Beyond.app'
         self.assertEqual(self.asked[0], ('codesign', '--force', '--sign', '-', app))
+        with ZipFile(package.with_suffix('.zip')) as archive:
+            self.assertEqual({name.split('/')[0] for name in archive.namelist()}, {app.name, 'recomplauncher.json', 'LICENSE.txt'})
+            self.assertEqual(archive.read('recomplauncher.json'), (build.HERE / 'recomplauncher.json').read_bytes())
+            self.assertEqual(archive.read('LICENSE.txt'), (disk / 'LICENSE.txt').read_bytes())
+            program = archive.getinfo(f'{app.name}/Contents/MacOS/{build.TITLE}')
+            self.assertTrue(program.external_attr >> 16 & 0o111)
+            self.assertEqual(archive.read(program), MAC_PROGRAM)
+            self.assertEqual(archive.read(f'{app.name}/Contents/Info.plist'), (app / 'Contents/Info.plist').read_bytes())
         about = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
         self.assertEqual((app / 'Contents/MacOS' / about['CFBundleExecutable']).read_bytes(), MAC_PROGRAM)
         self.assertTrue((app / 'Contents/Resources' / f'{about["CFBundleIconFile"]}.icns').is_file())
@@ -156,6 +164,23 @@ class ComputerTests(Case):
         for file in disk.iterdir():
             if file.name != '.DS_Store':
                 self.assertIn(file.name.encode('utf-16-be'), window)
+
+    def test_the_mac_zip_keeps_links_and_the_signature(self):
+        def sign(*command):
+            if command[0] == 'codesign':
+                folder = command[-1] / 'Contents'
+                (folder / 'Current').symlink_to('MacOS', target_is_directory=True)
+                (folder / '_CodeSignature').mkdir()
+                (folder / '_CodeSignature/CodeResources').write_bytes(b'signed')
+            self.mac(*command)
+        with patch.object(build, 'run', sign):
+            package = self.make(build.macos, MAC_PROGRAM)
+        with ZipFile(package.with_suffix('.zip')) as archive:
+            root = f'{build.TITLE}.app/Contents/'
+            link = archive.getinfo(root + 'Current')
+            self.assertTrue(stat.S_ISLNK(link.external_attr >> 16))
+            self.assertEqual(archive.read(link), b'MacOS')
+            self.assertEqual(archive.read(root + '_CodeSignature/CodeResources'), b'signed')
 
     def test_the_app_for_iphones(self):
         with patch.object(build, 'run', self.mac):
@@ -200,7 +225,7 @@ class ComputerTests(Case):
 
     def test_the_launcher_finds_what_each_package_has(self):
         settings = json.loads((build.HERE / 'recomplauncher.json').read_text())
-        self.assertEqual(settings['start']['program'], [build.TITLE + ending for ending in ('.exe', '', '.app')])
+        self.assertEqual(settings['start']['program'], [build.TITLE + '.exe', build.NAME + '-Linux.AppImage', build.TITLE + '.app'])
         self.assertEqual(settings['start']['args'], ['--data', '{data}'])
         self.assertEqual(settings['saves'], ['{data}/savedata'])
 
@@ -262,6 +287,10 @@ class OnlineTests(Case):
         contents = build.WORK / 'macos/disk' / f'{build.TITLE}.app/Contents'
         library = contents / 'Frameworks/libEOSSDK-Mac-Shipping.dylib'
         self.assertEqual(library.read_text(), 'Epic: Bin/libEOSSDK-Mac-Shipping.dylib')
+        with ZipFile(self.folder / 'dist/Dungeons-of-Infinity-and-Beyond-macOS.zip') as archive:
+            for file in contents.rglob('*'):
+                if file.is_file():
+                    self.assertEqual(archive.read(file.relative_to(contents.parents[1]).as_posix()), file.read_bytes())
         self.assertEqual({file.relative_to(contents / 'Resources').as_posix() for file in contents.glob('Resources/licenses/**/*') if file.is_file()}, self.TERMS)
         self.assertEqual([command[-1] for command in self.asked if command[0] == 'codesign'], [library, contents.parent])  # from the inside to the outside
 

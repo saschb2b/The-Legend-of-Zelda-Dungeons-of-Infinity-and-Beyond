@@ -76,7 +76,7 @@ bool palette(Bytes bytes, std::vector<Paint>& paints, std::string& error) {
     const std::pair<const char*, Matter::Kind> kinds[] = {
         {"stone", Matter::kStone}, {"clay", Matter::kClay}, {"blade", Matter::kBlade}, {"wood", Matter::kWood}, {"gold", Matter::kGold}, {"iron", Matter::kIron}, {"steel", Matter::kSteel}, {"cloth", Matter::kCloth},
         {"lacquer", Matter::kLacquer}, {"glass", Matter::kGlass}, {"glaze", Matter::kGlaze}, {"bone", Matter::kBone},
-        {"figure", Matter::kFigure}, {"sand", Matter::kSand}};
+        {"figure", Matter::kFigure}, {"rough", Matter::kRough}, {"sand", Matter::kSand}};
     std::array<bool, 9> found{};
     for (size_t i = 0; i < doc.structure()->size(); i++) {
         const Value& value = doc.structure()->values[i];
@@ -685,10 +685,20 @@ bool furniture_set(std::string_view part, int choice) {
     if (part.size() < 3 || part[part.size() - 2] != ' ') return true;
     const auto kind = part.substr(0, part.size() - 2);
     for (const auto* group : {"quilt", "pillow", "bottom books", "middle books", "top books", "left door", "right door",
-                              "cups", "jugs", "bowls", "flasks"}) {
+                              "cups", "jugs", "bowls", "flasks", "foot", "staves", "neck", "lid", "rivets", "pegs", "body",
+                              "upper hoop", "middle hoop", "lower hoop", "roots", "bark", "top", "rings", "sapwood", "split"}) {
         if (kind == group) return part.back() - '0' == choice;
     }
     return true;
+}
+
+// A stave, its hoops and the lid must fit the same outline. The
+// unnumbered body is the first of the three, also in the workshop.
+void put_wood(const Modeller& to, Name name, int seed) {
+    const int choice = 1 + static_cast<int>(static_cast<unsigned>(seed) % 3);
+    put(to, name, 0, [choice](std::string_view part) {
+        return part == "body" ? choice == 1 : furniture_set(part, choice);
+    });
 }
 
 // A carving stands upright in Blender. The roof mount uses rows down its
@@ -743,13 +753,14 @@ void put(const Modeller& maker, Name name, int frame, const Selection& select) {
             wood[i] = tile ? WoodPlace{v.along, v.across} : (around || !sign ? WoodPlace{v.u, v.v} : WoodPlace{v.along, v.across});
         }
         Corner* corners = &out[out.size() - 4];
-        if (ink.matter != Matter::kBone) find_small_light(corners, (flags & 2) != 0);
+        const bool bark = (flags & 256) != 0;
+        if (ink.matter != Matter::kBone && !bark) find_small_light(corners, (flags & 2) != 0);
         // A book spine uses the grain channels for the distance to each end of the binding.
         if (fine && around && ink.matter == Matter::kFigure && (flags & 64)) WoodGrain::tell(corners, wood, false);
         if (fine && has_fibres(ink.matter)) {
             bool cut = (flags & (around ? 1 : 4)) != 0;
             if (!sign) cut = lay_wood(space, face, flags, wood, cut);
-            WoodGrain::tell(corners, wood, cut);
+            WoodGrain::tell(corners, wood, cut, bark);
         }
     };
     // The two views can interleave the same pieces differently. Keep the

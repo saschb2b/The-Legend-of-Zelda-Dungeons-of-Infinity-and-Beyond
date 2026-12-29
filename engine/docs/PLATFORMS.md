@@ -21,8 +21,9 @@ The app has one folder of its own, called DATA here:
 DATA is the first of these that fits:
 
 1. `--data DIR`. The start script of a handheld gives the folder that the program lies in.
-2. The folder of the program, if `savedata/` or `zeldadoi.port` lies beside it. So a USB stick keeps everything together. An AppImage counts as the program, so it is the folder with that file (`app_image()`, `system/own_program.h`). On the Switch this does not count, because all homebrew lies in one folder there.
-3. The place that the system has for apps: `~/.local/share/dungeons-of-infinity-and-beyond`, `%APPDATA%\Dungeons of Infinity and Beyond`, `~/Library/Application Support/Dungeons of Infinity and Beyond`. On Android the app's private folder, on an iPhone or iPad its folder *Documents*, on the Switch `sdmc:/switch/dungeons-of-infinity-and-beyond`, wherever the program lies.
+2. `RECOMPLAUNCHER_DATA`, even when the player has turned off the launcher's command line. In a launcher start the program keeps shader and picture caches in `DATA/cache`, outside the backups.
+3. The folder of the program, if `savedata/` or `zeldadoi.port` lies beside it. So a USB stick keeps everything together. An AppImage counts as the program, so it is the folder with that file (`app_image()`, `system/own_program.h`). On the Switch this does not count, because all homebrew lies in one folder there.
+4. The place that the system has for apps: `~/.local/share/dungeons-of-infinity-and-beyond`, `%APPDATA%\Dungeons of Infinity and Beyond`, `~/Library/Application Support/Dungeons of Infinity and Beyond`. On Android the app's private folder, on an iPhone or iPad its folder *Documents*, on the Switch `sdmc:/switch/dungeons-of-infinity-and-beyond`, wherever the program lies.
 
 3.0.0-beta.1 had other names for these places: `beyond` for the last one on a PC, `Saves/NovaAdventureStep/` for the saves on Android, and `zeldadoi-beyond` for the folder on a handheld. When a player opens a later version for the first time, it gives what is there the new names, as long as nothing else has them (`rename_places_of_beta`). That goes away with 3.0.0.
 
@@ -90,7 +91,7 @@ The browser is different: the page there has to have a button, because only a ta
 - A connection that breaks is taken up again three times where it stopped, like that of the original.
 - Two windows, each with saves of its own, can be open from the same file. Only one of them loads a new version (`FolderLock::take_file`), the other one says so.
 - The checksum is only worth something if the list comes from GitHub. So a device that cannot check certificates gets no new versions this way. That is also the answer if the program lies where it must not write. Its message then has the name of the folder.
-- RecompLauncher brings new versions by itself. It starts the program with `RECOMPLAUNCHER` in its environment. Then this page only says so, because otherwise two of them would replace the same file.
+- RecompLauncher brings new versions by itself. With either `RECOMPLAUNCHER` or `RECOMPLAUNCHER_DATA` set, this page says who does it and the game never asks for a version.
 - The Switch runs one program at a time, so nobody can try a new version there before it takes the place of the old one. [How it goes back](#the-switch) if it does not work.
 - Android and macOS: the state `available` has a message, and `"install"` opens the page of the release in the browser. An iPhone or iPad does the same and says who brings the new version there: SideStore or AltStore, whichever has installed the app. They tell the player by themselves, so the game does so only on this page.
 - The website has the new version as soon as its page is loaded again. So `"install"` is `ready` at once there, and when the game has ended and its saves are stored, the program loads the page again instead of calling `Module.onExit`.
@@ -262,6 +263,7 @@ The names of the files, and those of the programs inside, are part of the progra
 | Windows | `Dungeons-of-Infinity-and-Beyond-Windows-Setup.exe` | [Setup](#setup-for-windows) |
 | Windows, to take along | `Dungeons-of-Infinity-and-Beyond-Windows.zip` | `Dungeons of Infinity and Beyond.exe`. An installed one also gets its updates from here, and RecompLauncher takes it, because it runs no Setup |
 | macOS | `Dungeons-of-Infinity-and-Beyond-macOS.dmg` | The picture of a disk with the app, the folder for apps to drag it onto, and how to open it. `platforms/macos/window` says where each of them stands in the window |
+| macOS | `Dungeons-of-Infinity-and-Beyond-macOS.zip` | The same signed app beside `recomplauncher.json` and the licence, with the links inside the app intact |
 | Linux and Steam Deck | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` | [The program itself](#the-appimage) |
 | Android | `Dungeons-of-Infinity-and-Beyond-Android.apk` | The app |
 | Switch | `Dungeons-of-Infinity-and-Beyond-Switch.nro` | [The program itself](#the-switch) |

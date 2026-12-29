@@ -18,21 +18,15 @@ The coordinator cuts and reviews, the maker brings it in. A PC with 16 cores car
 
 ## Every piece is a pull request
 
-From its first commit, in the shape of [docs/PULL-REQUESTS.md](../../../docs/PULL-REQUESTS.md#from-the-first-commit-to-the-merge). There is no other list of what is open. Three hundred branches once lay on one PC, with finished work forgotten on some.
+Follow [docs/PULL-REQUESTS.md](../../../docs/PULL-REQUESTS.md#from-the-first-commit-to-the-merge) from the first commit. The open requests are the shared list. The maker pushes each step, gets approval for a new look and arms the proved change immediately. The maker owns failed checks through the merge.
 
 ```sh
-git fetch origin && git worktree add .build/look/water -b water/pools origin/main   # AREA/topic
+git fetch origin && git worktree add .build/look/water -b water/pools origin/main
 git add FILES && git commit -m "What is better now" && git push -u origin HEAD
 gh pr create --draft --title "What a player will notice" --body-file DRAFT.md
-python3 tools/beyond.py fresh merge && python3 tools/beyond.py check                # when it is finished
+python3 tools/beyond.py fresh merge && python3 tools/beyond.py check
 gh pr ready && gh pr merge --auto --merge --match-head-commit $(git rev-parse HEAD)
 ```
-
-- **Draft:** you work on it. Push after every step. **Open** says what is still missing.
-- **Ready and armed in one step,** by its maker, as soon as it is proved. A new look had a yes before. A red check is the maker's until it has merged.
-- **Label `owner`** if only the owner can go on, with one question. **Label `stuck`** as soon as you know it, with the reason.
-- **Small and soon.** What takes more than a day goes in piece by piece, switched off until it is whole.
-- **What nobody wants any more** is closed with one sentence why, and its branch goes.
 
 ## Always on the newest state
 
@@ -40,6 +34,8 @@ gh pr ready && gh pr merge --auto --merge --match-head-commit $(git rev-parse HE
 - **Whatever one sees is made on it,** "before" too, with the line of `python3 tools/beyond.py fresh stamp` below.
 - **Before you begin:** `gh pr list --search WORD` and `git log --oneline origin/main -- FILE` say whether somebody has it already.
 - **Two requests meet in a file:** the first that is ready goes in, the other merges `main` and keeps what both wanted.
+- **On longer work**, bring in the latest changes at least daily, even for tools and tests. If an interface has to change, keep the old call working until its users have moved or agree on the change with them first.
+- **Before you stop**, check the branches and requests. Leave three lines for whoever continues. What is finished but waiting to merge? Where is the unfinished part? What did you promise that still has no work behind it?
 
 ## Review
 

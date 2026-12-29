@@ -420,7 +420,7 @@ void play_eggs(double time, const Board& on) {
 // the plate with it lights up on the floor: these are the steps of NovaArcade_Steps in game/scripts/NovaArcadeDance.gml.
 constexpr uint8_t kSteps[] = {3, 5, 3, 5, 1, 7, 1, 4, 3, 0, 1, 2, 5, 8, 7, 4, 3, 3, 5, 5, 1, 1, 7, 7, 0, 2, 8, 6, 3, 5, 4, 4};
 
-void play_dance(double time, const Board& on) {
+void play_dance(double time, const Board& on, const ArcadeScenes::Dance* dance) {
     constexpr double kWidth = ArcadeScenes::kStageWide, kHeight = ArcadeScenes::kStageTall, kBeat = ArcadeScenes::kBeat, kAbove = 11, kRises = 0.74, kMiddle = kWidth / 2;
     enum Lane { kLeft, kUp, kDown, kRight, kLanes };
     constexpr double kAt[kLanes] = {10, 25, kWidth - 25, kWidth - 10};
@@ -455,16 +455,37 @@ void play_dance(double time, const Board& on) {
     on.box(kMiddle - 31, 70, kMiddle + 31, 75, glass);
     on.box(kMiddle - 19, 69, kMiddle + 19, 76, 0xD8FFFC);
 
-    const double goes = std::min(part * 3, 1.0), air = std::sin(goes * kPi);
+    // Once in the third round she steps the wrong way, then stands still for a beat.
+    const bool lost = dance && dance->round == 2 && beat % 32 == 19;
+    const bool wrong = dance && dance->round == 2 && beat % 32 == 18;
+    const double goes = lost ? 1 : std::min(part * 3, 1.0), air = std::sin(goes * kPi);
     const auto across = [](int plate) { return 11.0 * (plate % 3 - 1); };
     const auto down = [](int plate) { return 3.0 * (plate / 3 - 1); };
-    const double x = kMiddle + across(last) + (across(step) - across(last)) * goes, y = 72 + down(last) + (down(step) - down(last)) * goes;
+    const double x = kMiddle + across(last) + (across(wrong || lost ? 3 : step) - across(last)) * goes;
+    const double y = 72 + down(last) + (down(step) - down(last)) * goes;
     const bool stays = step == 4, turns = stays && static_cast<int>(part * 4) % 2, west = step % 3 == 0;
     const double lands = goes >= 1 ? std::max(1 - (part - 0.34) * 6, 0.0) : 0, size = 2.3;
     const double wide = size * (1 - 0.08 * air + 0.12 * lands), high = size * (1 + 0.10 * air - 0.14 * lands);
     on.box(x - 13 + 3 * air, y - 1, x + 13 - 3 * air, y + 2, 0x48B8C0);
-    on.to.push_back({ArcadeScenes::kCucco, west || turns, 0xFFFFFF, x, y - 7.5 * high - 9 * air, wide, high, std::floor(time / (stays ? 4 : 6))});
+    on.to.push_back({ArcadeScenes::kCucco, wrong || west || turns, 0xFFFFFF, x, y - 7.5 * high - 9 * air, wide, high, lost ? 0 : std::floor(time / (stays ? 4 : 6))});
 
+    // A player's two lanes: side to side on the outside, up and down on the inside. A corner needs both.
+    if (dance) {
+        for (int lane = 0; lane < kLanes; lane++) {
+            const bool outer = lane == kLeft || lane == kRight;
+            const int pad = lane < 2 ? 1 : 0, colour = dance->colour[pad];
+            for (int next = 0; next < 6; next++) {
+                const int plate = dance->plate[pad][next], axis = outer ? plate % 3 : plate / 3;
+                const int arrow = outer ? (axis == 2 ? kRight : kLeft) : (axis == 2 ? kDown : kUp);
+                const double rises = kAbove + (next ? (next - part) * kBeat * kRises : 0);
+                if (rises >= kHeight + 8 || (next && axis == 1)) continue;
+                const int light = axis == 1 ? mix_of(0x401860, colour, 0.65) : colour;
+                if (!next && axis != 1) on.oval(kAt[lane], kAbove, 7, 8, mix_of(0x401860, colour, 0.28 + 0.32 * fresh * dance->pulse));
+                on.to.push_back({ArcadeScenes::kPrint, false, light, kAt[lane], rises, 1, 1, static_cast<double>(arrow)});
+            }
+        }
+        return;
+    }
     for (int lane = 0; lane < kLanes; lane++) {
         const bool hit = is_on(step, lane) && part < 0.4;
         if (hit) on.oval(kAt[lane], kAbove, 7, 9, mix_of(0x401860, kColours[lane], 0.45)), on.oval(kAt[lane], kAbove, 5, 6, mix_of(0x401860, kColours[lane], 0.75));
@@ -513,7 +534,7 @@ Colour ArcadeScenes::light(int number, double time) {
     return {part(16), part(8), part(0)};
 }
 
-void ArcadeScenes::play(Scene scene, double time, std::vector<Piece>& to) {
+void ArcadeScenes::play(Scene scene, double time, std::vector<Piece>& to, const Dance* dance) {
     const Board on{to};
     if (scene >= 0 && shows_name(scene, time)) return show_title(kTitles[scene], time, on);
     if (scene >= kRace && scene < kEggs) return play_race(kTracks[scene - kRace], scene - kRace, time, on);
@@ -526,7 +547,7 @@ void ArcadeScenes::play(Scene scene, double time, std::vector<Piece>& to) {
         case kRobots: return play_robots(time, on);
         case kCards: return play_cards(time, on);
         case kMoth: return play_moth(time, on);
-        case kDance: return play_dance(time, on);
+        case kDance: return play_dance(time, on, dance);
         case kEggs: return play_eggs(time, on);
         default: return;
     }
