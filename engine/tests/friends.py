@@ -126,12 +126,19 @@ class Game:
                 *(['--every', str(given.batch)] if fast and given.batch else []), *map(str, options), given.original]
         home = folder.parent / (folder.name + '_home')
         home.mkdir(exist_ok=True)
+        sample = sys.platform == 'darwin' and os.environ.get('BEYOND_SAMPLE_MAC') == '1'
+        if sample:
+            call[-1:-1] = ['--shots', '59', '--shots-to', str(home)]
         self.log = open(folder.parent / (name + '.txt'), 'w', buffering=1, encoding='utf-8')
         self.log.write('# ' + ' '.join(call).replace(given.online or '\0', 'ONLINE') + '\n')
         self.process = subprocess.Popen(call, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
                                         env={**{key: value for key, value in os.environ.items() if key != 'XDG_CACHE_HOME'}, 'HOME': str(home), 'XDG_DATA_HOME': str(home / '.local/share')})
         self.reader = threading.Thread(target=self.read, daemon=True)
         self.reader.start()
+        if sample:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+            from tests.platforms import home_sample
+            home_sample.begin(self, home)
 
     def read(self):
         for line in self.process.stdout:
