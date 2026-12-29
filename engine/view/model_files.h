@@ -6,6 +6,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/bytes.h"
@@ -13,7 +14,7 @@
 
 namespace beyond::ModelFiles {
 
-enum Name { kChest, kGolden, kLarge, kGreen, kRed, kRibbon, kTorch, kSpikes, kPegged, kWaved, kSign, kStool, kNames };
+enum Name { kChest, kGolden, kLarge, kGreen, kRed, kRibbon, kTorch, kSpikes, kPegged, kWaved, kSign, kStool, kSlabTable, kDarkTable, kRoundStool, kCrate, kNames };
 constexpr size_t kMaxBytes = 4 * 1024 * 1024;
 struct Paint {
     std::string name;
@@ -68,6 +69,9 @@ uint32_t swatch(int number, uint32_t fallback);
 // Decode into an empty model, without installing it. A catalogue can have its own palette.
 bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Model& model, std::string& reason);
 bool replace(Name name, Bytes bytes, std::string& reason);
-void put(const Modeller& maker, Name name, int frame = 0);
+// An optional choice per named part, shared by both details. Zero omits
+// the part, one keeps its own colour, other values tint the surface.
+using Selection = std::function<double(std::string_view)>;
+void put(const Modeller& maker, Name name, int frame = 0, const Selection& select = {});
 
 }  // namespace beyond::ModelFiles

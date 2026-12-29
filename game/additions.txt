@@ -1549,8 +1549,12 @@ file models/everywhere/green-present.glb
 file models/everywhere/large-chest.glb
 file models/everywhere/red-present.glb
 file models/everywhere/ribbon-chest.glb
+file models/village/crate.glb
+file models/village/dark-table.glb
 file models/village/pegged-table.glb
+file models/village/round-stool.glb
 file models/village/shop-sign.glb
+file models/village/slab-table.glb
 file models/village/three-legged-stool.glb
 file models/village/waved-table.glb
 

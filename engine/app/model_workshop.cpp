@@ -29,15 +29,24 @@ bool extract(Files& files, const std::string& source, const std::string& path, s
 // The drawing is private. It goes beside the working copy, never into it.
 Pixels drawing(const Game& game, ModelFiles::Name model) {
     int index = -1, width = 32, height = 32, x = 0, y = 0;
-    if (model == kPegged || model == kWaved) {
+    struct Drawing {
+        ModelFiles::Name name;
+        int column, row, size;
+    };
+    constexpr Drawing kFurniture[] = {{kPegged, 62, 76, 32}, {kWaved, 50, 76, 32}, {kSlabTable, 54, 76, 32},
+                                      {kDarkTable, 58, 76, 32}, {kRoundStool, 50, 88, 16}, {kCrate, 48, 91, 16}};
+    for (const Drawing& piece : kFurniture) {
+        if (piece.name != model) continue;
         for (const auto& tiles : game.tilesets) {
             if (tiles.tiles != Sheet::kColumns * Sheet::kRows || tiles.tile_width != 8 || tiles.tile_height != 8) continue;
             index = tiles.picture;
-            x = (model == kPegged ? 62 : 50) * 8;
-            y = 76 * 8;
+            x = piece.column * 8;
+            y = piece.row * 8;
+            width = height = piece.size;
             break;
         }
-    } else {
+    }
+    if (model < kPegged || model == kSign) {
         const auto* drawing = drawing_of(model);
         const int sprite = find_sprite(game, model == kSign ? "sStoreSign" : drawing ? drawing->sprite : kChestTable[model].sprite);
         if (sprite < 0) return {};
@@ -80,15 +89,15 @@ bool ModelWorkshop::open(const Options& options, Files& files, const Game& game,
             !extract(files, "models/palette.json", folder + "palette.json", error)) return false;
         const auto picture = folder + title.substr(0, title.size() - 4) + ".png";
         FileReader existing;
-        if (name_ != kStool && !existing.open(picture)) {
+        if (!existing.open(picture)) {
             const Pixels pixels = drawing(game, name_);
             if (pixels.width > 0) {
                 const auto png = write_png(pixels);
                 if (!write_file(picture, {png.data(), png.size()}, error)) return false;
             }
         }
-        // Give the new stool the vacant place of the waved table in this preview only.
-        if (which == kStool) name_ = kWaved;
+        // Give these pieces the vacant place of the waved table in this preview only.
+        if (which >= kStool && which <= kCrate) name_ = kWaved;
         // Keep the preview independent of the last adventure. Nothing in
         // this room should write a save that changes the next visit.
         files.seal(true);
