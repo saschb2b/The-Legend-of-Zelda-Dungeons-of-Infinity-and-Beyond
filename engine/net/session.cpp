@@ -145,6 +145,7 @@ bool Session::read_code(std::string_view text, Meeting::Code& code) {
 void Session::use(std::unique_ptr<Meeting> meeting) { meeting_ = std::move(meeting); }
 
 void Session::invite(const std::string& name, int most) {
+    played_ = reported_ = false;
     most_ = most;
     failed_ = Meeting::Why::kNothing;
     if (!meeting_) failed_ = Meeting::Why::kNotInThisProgram;
@@ -195,7 +196,7 @@ void Session::part(int guest) {
 void Session::leave() {
     word_ = 0;
     name_.clear();
-    host_ = reported_ = false;
+    host_ = played_ = reported_ = false;
     failed_ = Meeting::Why::kNothing;
     packets_.reset();
     if (meeting_) meeting_->leave();
@@ -212,6 +213,7 @@ void Session::step(double now) {
         for (int i = 1; i < most_; ++i) {
             if (meeting_->state(i) != Meeting::State::kTogether) continue;
             if (auto wire = meeting_->take_wire(i)) {
+                played_ = true;
                 if (packets_) packets_->add(i, std::move(wire), now);
                 else packets_ = std::make_unique<Packets>(std::move(wire), true, now, i, most_);
             }
@@ -225,11 +227,23 @@ void Session::step(double now) {
     }
     if (!packets_) return;
     packets_->step(now);
-    if (packets_->gone()) return lost(packets_->other_version() ? Meeting::Why::kOtherVersion : Meeting::Why::kGone);
-    if (host_) for (int i = 1; i < most_; ++i) {
-        const auto state = meeting_->state(i);
-        if (!packets_->connected(i) && (state == Meeting::State::kTogether || state == Meeting::State::kFailed)) meeting_->part(i);
+    if (host_) {
+        bool any = false;
+        for (int i = 1; i < most_; ++i) {
+            if (packets_->connected(i)) {
+                any = true;
+                continue;
+            }
+            const auto state = meeting_->state(i);
+            if (state == Meeting::State::kTogether || state == Meeting::State::kFailed) meeting_->part(i);
+        }
+        // The last guest has gone. The host can play on and show the same invitation again.
+        if (!any && active_lobby()) {
+            packets_.reset();
+            return;
+        }
     }
+    if (packets_->gone()) lost(packets_->other_version() ? Meeting::Why::kOtherVersion : Meeting::Why::kGone);
 }
 
 void Session::lost(Meeting::Why reason) {
@@ -238,8 +252,9 @@ void Session::lost(Meeting::Why reason) {
     log_line("Together: %s", why());
 }
 
-bool Session::active() const {
-    if (packets_) return true;
+bool Session::active() const { return packets_ || active_lobby(); }
+
+bool Session::active_lobby() const {
     const auto state = meeting_ ? meeting_->state() : Meeting::State::kOff;
     return state != Meeting::State::kOff && state != Meeting::State::kFailed;
 }

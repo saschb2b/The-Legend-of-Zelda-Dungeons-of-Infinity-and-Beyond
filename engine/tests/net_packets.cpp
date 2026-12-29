@@ -17,7 +17,10 @@ struct Line {
     std::deque<Letter> to[2];
     int tick = 0, count = 0;
     int latency = 0;
-    bool quiet = false;
+    bool paced = false;
+    int buttons[2]{};
+    size_t largest = 0;
+    bool quiet = false, deaf = false;
 };
 
 struct End final : Wire {
@@ -25,8 +28,11 @@ struct End final : Wire {
     int me;
     End(Line& from, int who) : line(from), me(who) {}
     void step(double) override {}
+    double interval() const override { return line.paced ? 1.0 / 64 : 0; }
     void send(const uint8_t* bytes, size_t size) override {
-        if (line.quiet || ++line.count % 20 == 0) return;
+        line.largest = std::max(line.largest, size);
+        if (bytes[0] != kPackedState) ++line.buttons[me];
+        if (line.quiet || (!me && line.deaf) || ++line.count % 20 == 0) return;
         const int time = line.tick + (line.latency ? line.latency : line.tick < 800 ? 5 : 1);
         auto& queue = line.to[1 - me];
         queue.push_back({time, Block(bytes, bytes + size)});
@@ -149,6 +155,7 @@ void several(int guests) {
 
 void delays(int a, int b, int c, int host, int first, int second, int third, int players = 4) {
     Line lines[4];
+    for (auto& line : lines) line.paced = true;
     lines[1].latency = a;
     lines[2].latency = b;
     lines[3].latency = c;
@@ -168,6 +175,10 @@ void delays(int a, int b, int c, int host, int first, int second, int third, int
             if (tick % 16 == 0 && game->ready()) game->finish({});
         }
     }
+    for (int i = 1; i < players; ++i) {
+        check(lines[i].buttons[0] <= 6 * 64 && lines[i].buttons[1] <= 6 * 64, "at most one set of buttons per picture");
+        check(lines[i].largest <= 1100, "one packet holds all hands");
+    }
     const int want[] = {host, first, second, third};
     for (int i = 0; i < players; ++i) {
         check(!side[i]->gone() && side[i]->frame() >= 30, "playing despite delay");
@@ -175,12 +186,12 @@ void delays(int a, int b, int c, int host, int first, int second, int third, int
     }
 }
 
-void coming_back() {
+void coming_back(bool one_way) {
     Line lines[4];
     std::unique_ptr<Packets> side[4];
     side[0] = std::make_unique<Packets>(std::make_unique<End>(lines[1], 0), true, 0);
     int copies[4]{};
-    bool was_away = false, returned = false, caught = false;
+    bool was_away = false, returned = false, caught = false, waited[4]{};
     uint32_t first = 0;
     for (int tick = 0; tick < 2400; ++tick) {
         for (auto& line : lines) line.tick = tick;
@@ -191,11 +202,14 @@ void coming_back() {
         }
         if (tick == 900) first = side[0]->frame();
         if (tick == 1100) check(side[0]->frame() > first + 70, "the others did not wait for the missing guest");
-        lines[2].quiet = (tick >= 900 && tick < 1100) || tick >= 1600;
+        (one_way ? lines[2].deaf : lines[2].quiet) = (tick >= 900 && tick < 1100) || tick >= 1600;
         for (int i = 0; i < 4; ++i) {
             if (!side[i]) continue;
+            // While the third copy is on its way, the host stops for two seconds.
+            if (!i && tick >= 342 && tick < 462) continue;
             auto& game = *side[i];
             game.step(now);
+            if (tick >= 342 && tick < 462 && game.silent()) waited[i] = true;
             if (game.gone()) {
                 if (i == 2 && tick >= 2100) continue;
                 return check(false, "early departure at " + std::to_string(tick) + " place " + std::to_string(i));
@@ -214,6 +228,7 @@ void coming_back() {
             } while (game.catching_up());
         }
     }
+    check(waited[1] && waited[2] && waited[3], "every guest waited for the host during the copy");
     check(was_away && returned && caught, "away, caught up and back");
     check(copies[1] == 1 && copies[2] == 2 && copies[3] == 1, "only the guest who came back got a second copy");
     check(!side[0]->connected(2) && side[0]->connected(1) && side[0]->connected(3), "only the missing guest leaves after ten seconds");
@@ -316,7 +331,8 @@ int main() {
     delays(20, 40, 75, 6, 7, 8, 8);
     delays(130, 130, 130, 9, 12, 12, 12);
     delays(130, 0, 0, 8, 8, 0, 0, 2);
-    coming_back();
+    coming_back(false);
+    coming_back(true);
     slow_start();
     first_picture();
     two_only();
