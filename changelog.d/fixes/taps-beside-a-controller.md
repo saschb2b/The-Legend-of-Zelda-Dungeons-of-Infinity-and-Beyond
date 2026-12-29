@@ -1,0 +1,1 @@
+- **A tap on an item, the map or an answer no longer brings up the buttons on the glass while you play with a controller.** They still come when you touch the game itself.

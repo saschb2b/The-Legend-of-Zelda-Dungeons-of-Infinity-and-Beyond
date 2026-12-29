@@ -541,6 +541,55 @@ void check_keys(Program& program, Device& first, int one) {
     step_open(program, 3);
 }
 
+// Whether the buttons on the glass are there after a finger. In each step there are as many pictures as heroes who are apart, and each of them says what it is.
+bool brings(Program& program, std::initializer_list<TouchControls::Use> pictures) {
+    const auto play = [&](int steps) {
+        for (int i = 0; i < steps; i++) {
+            step_open(program);
+            for (const TouchControls::Use use : pictures) program.input.touch.set_use(use);
+        }
+    };
+    const auto send = [](Uint32 type) {
+        SDL_Event event = make_event(type);
+        event.tfinger.fingerId = 5;
+        event.tfinger.x = event.tfinger.y = 0.5f;
+        SDL_PushEvent(&event);
+    };
+    play(3);
+    send(SDL_FINGERDOWN);
+    play(2);
+    send(SDL_FINGERUP);
+    play(2);
+    return program.input.touch.shown();
+}
+
+// A finger beside a real controller brings up no buttons on a page, a question or a message. They are there to be touched.
+void check_finger(Program& program) {
+    using Touch = TouchControls;
+    const auto first = make_controller(1, "First"), second = make_controller(2, "Second");
+    settle(program);
+    take_in_hand(program, *first);
+    const int one = program.find("First"), two = program.find("Second");
+    step_open(program, 3);
+    check(!program.input.touch.shown(), "beside a controller there are no buttons on the glass");
+    check(!brings(program, {Touch::kPage}), "a finger on a page brings up none");
+    check(!brings(program, {Touch::kMessage}) && !brings(program, {Touch::kShow}), "nor does one on a message");
+    check(!brings(program, {Touch::kPage, Touch::kPlay}) && !brings(program, {Touch::kPlay, Touch::kPage}), "nor does one while one of two has a page open");
+    check(program.input.controller_in_hand() == one, "he keeps his controller");
+    check_same(press_open(program, *second, 0), two, "and somebody may come in with another one, whatever is open");
+    check(brings(program, {Touch::kPlay}), "a finger on the game brings them up");
+    check(brings(program, {Touch::kPage}), "and they stay when a page opens");
+}
+
+// Before the first adventure nobody says what a picture is, and whoever touches the title plays on the glass.
+void check_finger_on_title(Program& program) {
+    const auto first = make_controller(1, "First");
+    settle(program);
+    take_in_hand(program, *first);
+    step_open(program, 3);
+    check(!program.input.touch.shown() && brings(program, {}), "a finger on the title brings up the buttons");
+}
+
 }  // namespace
 
 int main() {
@@ -576,6 +625,14 @@ int main() {
         program.input.controllers.tell_apart_by([](SDL_GameController* device) { return own_name(device); });
         settle(program);
         check_four(program);
+    }
+    {
+        Program program(true);
+        check_finger(program);
+    }
+    {
+        Program program(true);
+        check_finger_on_title(program);
     }
 #if SDL_VERSION_ATLEAST(2, 30, 0)
     {
