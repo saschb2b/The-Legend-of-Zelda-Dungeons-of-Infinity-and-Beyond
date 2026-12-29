@@ -3743,35 +3743,35 @@ msgctxt "menus.pause.rows.5"
 msgid "Quit to title"
 msgstr "Voltar ao título"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part"
 msgid "Step back"
 msgstr "Sair da aventura"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part.ask"
 msgid "Step back?"
 msgstr "Sair da aventura?"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part.detail"
-msgid "You leave the adventure, and what you carry goes to your friend."
-msgstr "Você deixa a aventura, e o que carrega fica com a sua dupla."
+msgid "You leave the adventure. The first player gets what you carry."
+msgstr "Você sai da aventura. O primeiro jogador recebe o que você leva."
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone"
-msgid "Go on alone"
-msgstr "Continuar sem dupla"
+msgid "Send players home"
+msgstr "Dispensar jogadores"
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone.ask"
-msgid "Go on alone?"
-msgstr "Continuar sem dupla?"
+msgid "Send absent players home?"
+msgstr "Dispensar quem saiu?"
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone.detail"
-msgid "The light at your side goes out, and what it carried is yours."
-msgstr "A luz ao seu lado se apaga, e o que ela levava fica com você."
+msgid "You keep what the absent players carried."
+msgstr "Você fica com os itens de quem saiu."
 
 #. Below the picture of the hero stands what the row does.
 msgctxt "menus.pause.help.resume"
@@ -3897,10 +3897,10 @@ msgctxt "menus.saved.if_you_die"
 msgid "If you die, this save is lost."
 msgstr "Se você morrer, ele some."
 
-#. The same page on the device of the second one of two who play over the internet, where the answers would be: the first one gives them. One line
+#. A guest waits on the save page for the first player to answer. One line
 msgctxt "menus.saved.waits"
-msgid "Waiting for your friend"
-msgstr "Esperando a sua dupla"
+msgid "Waiting for the first player"
+msgstr "Esperando o primeiro jogador"
 
 #. The page in a Save Tent, after the game has been saved, or could not be.
 msgctxt "menus.saved.full"
