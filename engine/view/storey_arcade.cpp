@@ -125,7 +125,7 @@ std::vector<double> ArcadeWall::places(int pieces) const {
     return all;
 }
 
-// No two bricks are quite alike. In the lighter qualities one stands for four, and as plaster: their shader breaks stone like rock wherever a hall has a beat.
+// No two bricks are quite alike. In the lighter qualities one stands for four. They are painted ones: cut stone has veins, and those would be as large as a brick.
 void ArcadeWall::bricks(double low, double high, double out) const {
     constexpr PaintBox::Colour kColours[] = {PaintBox::kSlateViolet, PaintBox::kSlateViolet, PaintBox::kIron, PaintBox::kMauve};
     const double tall = site_.fine ? 4.7 : 9.4, wide = site_.fine ? 10.3 : 20.6, joint = site_.fine ? 0.30 : 0;
@@ -141,7 +141,7 @@ void ArcadeWall::bricks(double low, double high, double out) const {
             const double begin = std::max(i - (moved ? 0.5 : 0.0), 0.0), end = std::min(i + (moved ? 0.5 : 1.0), static_cast<double>(whole));
             const double one = from + (to - from) * begin / whole + (begin > 0 ? joint : 0), other = from + (to - from) * end / whole - (end < whole ? joint : 0);
             const double left = std::min(right_of(one), right_of(other)), right = std::max(right_of(one), right_of(other));
-            const Paint own = site_.fine ? painted(kColours[static_cast<int>(dice(i, row, 1) * 4)], Matter::kStone, 0.62 + 0.30 * dice(i, row, 2), 1) : painted(PaintBox::kSlateViolet, Matter::kPlaster, 0.66 + 0.16 * dice(i, row, 2), 1);
+            const Paint own = painted(site_.fine ? kColours[static_cast<int>(dice(i, row, 1) * 4)] : PaintBox::kSlateViolet, Matter::kPlaster, site_.fine ? 0.62 + 0.30 * dice(i, row, 2) : 0.66 + 0.16 * dice(i, row, 2), 1);
             model.surface(1, 1, own, [&](double across, double below) { return Vector{left + (right - left) * across, out, top + (foot - top) * below}; });
         }
     }
@@ -299,9 +299,9 @@ void ArcadeWall::rails() const {
 void ArcadeWall::tubes() const {
     constexpr double kGap = 2.6, kHigh = 27.6, kThick = 0.85, kBefore = 1.5;
     const PaintBox::Colour colour = run_.is_across() ? PaintBox::kNeonPink : PaintBox::kNeonTeal;
-    const Paint light = steady_glow(colour, 0.62), cap = iron(PaintBox::kSoot, 0.6);
+    const Paint light = steady_glow(colour, 0.92), cap = iron(PaintBox::kSoot, 0.6);
     Paint soft = painted(colour, Matter::kShade, 0.30, 1);
-    Modeller model = at(1), glows = at(1.17);
+    Modeller model = at(1), glows = at(1.35);
     for (int i = 0; i < kBays; i++) {
         double from = post(i) + kGap / 2, to = post(i + 1) - kGap / 2;
         if (i == 0) from = std::max(from, meets(run_.from, wide_) + kGap);
@@ -372,7 +372,7 @@ void ArcadeWall::add_lights(std::vector<Lamp>& to) const {
 // The cucco of the hall runs along the wall in three pictures, and the light goes with it (runs_along). Two bars hold it, before two of the posts.
 void ArcadeWall::sign() const {
     const double x = right_of(middle(kSignBay)), out = 8.5;
-    Modeller model = at(1), glows = at(1.4);
+    Modeller model = at(1), glows = at(1.9);
     const Paint bar = iron(PaintBox::kDarkIron, 0.62);
     for (const double high : {kSignFoot - 3.0, kSignFoot + 14.0}) {
         model.block({x - 63, 6.0, high - 0.8}, {x + 63, 7.0, high + 0.8}, 0.3, bar);
@@ -383,7 +383,7 @@ void ArcadeWall::sign() const {
     for (int step = 0; step < 3; step++) {
         const double middle_x = x + (step - 1) * kSignApart;
         for (const Tube& tube : cucco(step)) {
-            const Paint light = glow(tube.colour, 0.80);
+            const Paint light = glow(tube.colour, 1);
             std::vector<Knot> knots;
             for (const Dot& at : tube.line) knots.push_back({{middle_x + at.x, out, kSignFoot + at.y}, tube.thick});
             if (site_.fine) {
@@ -392,7 +392,7 @@ void ArcadeWall::sign() const {
             }
             for (size_t i = 0; i + 1 < knots.size(); i++) glows.rod({{knots[i].at, 0.85}, {knots[i + 1].at, 0.85}}, light);
         }
-        glows.ball({middle_x + 9.8, out, kSignFoot + 19 + (step == 1 ? 1.6 : 0)}, {0.8, 0.6, 0.8}, glow(PaintBox::kNeonPink, 0.8));
+        glows.ball({middle_x + 9.8, out, kSignFoot + 19 + (step == 1 ? 1.6 : 0)}, {0.8, 0.6, 0.8}, glow(PaintBox::kNeonPink, 1));
     }
 }
 
@@ -596,7 +596,7 @@ StoreyGlow::Beat runs_along(const StoreyGlow::Clock& clock) {
     if (clock.is_still) return beat;
     beat.part = static_cast<float>(clock.steps % kPeriod) / static_cast<float>(kPeriod);
     beat.per_row = static_cast<float>(1 / (3 * kSignApart)) / StoreyGlow::Beat::kAcross;
-    beat.rest = 0.38f, beat.swell = 0.62f;
+    beat.rest = 0.58f, beat.swell = 0.42f;
     return beat;
 }
 

@@ -131,7 +131,7 @@ void ArcadeSpots::draw_in_air(Graphics& graphics, const ShaderSet& shaders, cons
         put_way(graphics, "Along", way);
         put_way(graphics, "Aside", unit(aside));
         put(graphics, "Wide", {kMirror, static_cast<float>(beam.wide)});
-        put(graphics, "Tint", beam.colour * static_cast<float>(0.66 * strong));
+        put(graphics, "Tint", beam.colour * static_cast<float>(0.85 * strong));
         put_picture(graphics, graphics.plain().texture, {-1, 0, 1, 1});
     }
     if (camera.is_around()) draw_ribbons(graphics, camera, now);

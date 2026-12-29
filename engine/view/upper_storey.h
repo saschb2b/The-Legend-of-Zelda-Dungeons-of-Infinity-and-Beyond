@@ -145,7 +145,7 @@ struct UpperStorey {
     // between them sees nothing else.
     struct Eye {
         double column, row, up = 0;  // over the floor
-        double own_column;           // `column` is never behind a wall that leans
+        double own_column;           // `column` is never behind a wall that leans. This one may be
         Leaning leaning;
         Eye(double x, double y = -1e9) : column(x), row(y), own_column(x) {}
         Eye(const Leaning& leans, double x, double y, double z) : column(leans.between(x)), row(y), up(std::max(z - leans.foot, 0.0)), own_column(x), leaning(leans) {}
@@ -153,18 +153,14 @@ struct UpperStorey {
         bool is_before(const Run& run) const {
             constexpr double kPosts = 5, kRoof = 36, kRafters = 8, kSlope = 0.11;  // so far that is, up to the roof and from there on (storey_house.cpp)
             const double in_roof = up - leaning.high() - kRoof, stands_out = column < run.from || column > run.to ? 0 : in_roof < 0 ? kPosts : kRafters + kSlope * in_roof;
-            return before(run) > stands_out;
+            return run.out() * (row - run.at - leaning.goes_down(run.at) * leaning.reach(leaning.much, up)) > stands_out;
         }
-        // So far it is before the face of that
-        double before(const Run& run) const {
-            const double back = leaning.reach(leaning.much, up);
-            return run.out() * (run.is_across() ? row - run.at - leaning.goes_down(run.at) * back : own_column - run.at - leaning.goes_across(run.at) * back);
-        }
-        // From 0 to 1: how much it is among what hangs there. From below that is a ceiling. Whoever climbs into it would see nothing else.
+        // From 0 to 1: how much it is among what hangs there. From below that is a ceiling. Whoever climbs into it would see nothing else. The wall may lean back, but the further out something
+        // hangs the less it goes with that (Leaning::goes). So what counts is where the wall stands upright.
         double among(const Run& run) const {
             constexpr double kSoftly = 14, kRises = 8;
             if (run.hangs_out <= 0) return 0;
-            return std::clamp((up - run.hangs_from) / kRises + 1, 0.0, 1.0) * std::clamp((run.hangs_out - before(run)) / kSoftly + 1, 0.0, 1.0);
+            return std::clamp((up - run.hangs_from) / kRises + 1, 0.0, 1.0) * std::clamp((run.hangs_out - run.out() * ((run.is_across() ? row : own_column) - run.at)) / kSoftly + 1, 0.0, 1.0);
         }
     };
     static bool is_seen(const Run& run, const Eye& eye, bool passes) {

@@ -73,6 +73,13 @@ void check_what_hangs(const UpperStorey& storey) {
         };
         const auto sees = [&](double out, double up) { return UpperStorey::is_seen(run, eye(out, up), false); };
         makes_room = makes_room && sees(10, 70) == (run.hangs_out <= 0) && sees(20, 90) == (run.hangs_out <= 0);
+        // He stands right before it, so the wall leans back and the eye is over its foot.
+        Leaning leans;
+        leans.west = leans.north = kFirst, leans.east = leans.south = kLast, leans.much = 0.8, leans.there = true;
+        for (const double out : {-12.0, 0.0, 12.0, 22.0}) {
+            const UpperStorey::Eye own = eye(out, 100);
+            makes_room = makes_room && UpperStorey::Eye(leans, own.own_column, own.row, 100).among(run) == (run.hangs_out > 0 ? 1.0 : 0.0);
+        }
         stays = stays && sees(10, 40) && sees(60, 90) && sees(200, 40) && eye(10, 40).among(run) <= 0 && eye(60, 90).among(run) <= 0;
         has_light = has_light && storey.lights_of(i).size() == 7;
     }
