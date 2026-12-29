@@ -80,6 +80,14 @@ A room is the author's unless `NovaData_OwnRooms` (`game/scripts/NovaData.gml`) 
 
 A game that friends can join at any time is a child of `oNovaPlay`. The first lines of [NovaPlay.gml](../../game/scripts/NovaPlay.gml) say how to add one. It looks after each player from the press that brings him in until he can walk again, even if his controller goes or the party leaves the room. The game itself keeps its own rules and decides where everybody stands. Only those at the same game share its close view.
 
+## The table of ice
+
+In the arcade hall (6:7), face the table between the lamps and take a pole. Push with the stick or drag anywhere away from the buttons. The first side to light five lamps wins. Leave with Back. There is no stake or prize.
+
+- `NovaIce.gml` moves the blocks and the disc in four parts of each step. A moving block reflects the part of the disc's speed along the line between their centres. At the wood the block gives way so the disc can slip along the rail. The speed limit of 1.25 pixels per step leaves time to answer over a slow connection.
+- `NovaPlay` looks after joining, leaving and returning to the room. When one or three people play, the boy who usually walks behind the table takes the spare pole. Losing a controller or leaving mid-game changes the sides as little as possible and keeps both scores.
+- `tests/ice.py` plays through to five with one to four people, leaves from both ends, disconnects a controller and changes rooms and floors during play.
+
 ## Pool in the pub
 
 The table in the back of the pub (6:19) is the author's furniture. Whoever stands before it can play, alone or with up to three friends, at any time and for nothing (`game/scripts/NovaPool.gml`):

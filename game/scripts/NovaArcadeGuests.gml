@@ -61,6 +61,7 @@ function NovaArcade_Invite(_RoomIndex, floor) {
 
 // One step of somebody who walks between two places. He rests at both, and never walks into the hero: he looks at him and lets him pass
 function NovaArcade_Stroll() {
+    if (NovaIce_Guest()) return;
     var to = Way[Next];
     var far = Left + to[0] - x;
     var across = sign(far);

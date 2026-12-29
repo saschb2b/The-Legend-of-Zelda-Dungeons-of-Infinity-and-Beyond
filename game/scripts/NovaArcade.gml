@@ -194,6 +194,7 @@ function NovaArcade_Prompts(layout) {
     with (oArcades) if (NovaPartyScene_DrawsGame()) NovaArcade_AddPrompts(prompts);
     NovaFair_AddPrompts(prompts);
     NovaPool_AddPrompts(prompts);
+    NovaIce_AddPrompts(prompts);
     if (array_length(prompts) == 0) return;
     if (NovaHD_On()) NovaPrompt_DrawRow(layout, prompts, 1, global.ArcadeVP_Show);
     else NovaHint_DrawFlat(prompts, layout);

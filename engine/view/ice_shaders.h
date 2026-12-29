@@ -85,8 +85,10 @@ void main() {
         vec2 uv = vec2(0.5 + p.x * 0.42, 0.25 + p.y * 0.16);
         float mist = read_ice(uv + vec2(0.05 * sin(own), 0.07 * cos(p.x * 12.0 + own))).g;
         c = vec3(0.71, 0.87, 1.0);
-        a = smoothstep(0.27, 0.72, mist) * (1.0 - smoothstep(0.0, 1.0, abs(p.y))) * (1.0 - smoothstep(0.63, 1.0, abs(p.x))) * (kind < 18.5 ? 0.57 : 0.22);
+        a = smoothstep(0.20, 0.64, mist) * (1.0 - smoothstep(0.0, 1.0, abs(p.y))) * (1.0 - smoothstep(0.63, 1.0, abs(p.x))) * (kind < 18.5 ? 0.68 : 0.28);
     }
+    if (kind > 19.5) { c = vec3(0.87, 0.53, 0.18); a = 1.0; }
+    if (kind > 3.5 && kind < 4.5) c *= 1.55;
     gl_FragColor = vec4((1.0 - exp(-1.18 * c)) * (0.8 * a), a);
 }
 )";

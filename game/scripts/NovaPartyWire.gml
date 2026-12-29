@@ -103,6 +103,8 @@ function NovaPartyWire_Step() {
         wire.repeats--;
     }
     var pull = NovaPlay_Finger();
+    // A small turn of the near end of the pole, for this picture alone. The block waits for both devices.
+    if (instance_exists(oNovaIce)) wire.ice = [beyond_party_only(), pushes[3] - pushes[2], pushes[1] - pushes[0], pull[0], pull[1]];
     beyond_party_hold(down, pushes[3] - pushes[2], pushes[1] - pushes[0], pull[0], pull[1]);
     beyond_party_listen(false);
     NovaPartyWire_Hears();

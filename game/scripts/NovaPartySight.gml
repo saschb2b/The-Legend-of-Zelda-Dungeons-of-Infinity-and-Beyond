@@ -837,6 +837,7 @@ function NovaPartySight_DrawGlow(upright, from, long, far, alpha) {
 // Who is who, as soon as they are in one picture again: a small sign over each head, one stone for the first one and one more for each after him. Under a door nobody is seen, so there
 // it is gone as well, and its time goes on behind it
 function NovaPartySight_DrawSign(layout, sight, who, feet = undefined) {
+    if (!NovaHD_On() && NovaPlay_Plays(oNovaIce)) return;
     var comes = global.NovaParty.comes[who], age = (current_time - max(sight.heroes[who].one, comes == undefined ? 0 : comes[2])) / NovaPartyMarked;
     if (age >= 1 || !instance_exists(oLink) || NovaPartyCrystal_IsThere()) return;
     feet ??= NovaHD_Point(oLink.x, oLink.y);

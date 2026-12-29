@@ -100,9 +100,10 @@ void Staging::play_ice() {
     stage_.close = {ice_centre_, 2, part};
     Spotlight spot;
     spot.at = ice_centre_;
-    spot.reach = mix(420, 73, part);
-    spot.high = 0.92f;
-    spot.edge = 0.82f;
+    spot.at.y += 10;
+    spot.reach = mix(420, 87, part);
+    spot.high = 0.56f;
+    spot.edge = 0.29f;
     spot.outside = mix(kWhite, {0.35f, 0.31f, 0.42f}, part);
     spot.blur = 0.92f * part;
     stage_.show(spot);

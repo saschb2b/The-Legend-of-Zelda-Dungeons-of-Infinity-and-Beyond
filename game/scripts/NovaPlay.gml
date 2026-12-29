@@ -204,9 +204,16 @@ function NovaPlay_Pull() {
     return pull[0] == 0 && pull[1] == 0 ? undefined : pull;
 }
 
+// Only the outline under the finger needs the pointer itself.
+function NovaPlay_FingerState() {
+    static finger = {pointer: -1, x: 0, y: 0};
+    return finger;
+}
+
 // The same of whoever sits at this device, or zero. A finger, or the mouse with its left button, may come down everywhere but on a button of the glass
 function NovaPlay_Finger() {
-    static none = [0, 0], finger = {pointer: -1, x: 0, y: 0};
+    static none = [0, 0];
+    var finger = NovaPlay_FingerState();
     if (!instance_exists(oNovaPlay)) {
         finger.pointer = -1;
         return none;

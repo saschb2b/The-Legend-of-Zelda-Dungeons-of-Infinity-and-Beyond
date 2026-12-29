@@ -36,6 +36,7 @@
 //   opens [CHESTS], keys  tries with the stage every switch and torch, hidden chest, or key of the floor
 //   stick, gaze, duel, lock, hits  with both sticks and ZL, for the eye behind him (NovaPilot.gml)
 //   pool [ROUNDS] [N]     plays at the pool table before him, so many rounds or until so many strokes are on it (NovaBotPool.gml)
+//   ice [ROUNDS] [MISSES] pushes at the table of ice. A 1 in the repeating pattern aims wide for a moment
 function NovaBot_New() { return {queue: [], tries_room: 0, task: undefined, frame: 0, age: 0, phase: 0, keys: [], held: "", target: noone, path: [], goal: [-1, -1],
     leg: 0, tries: 0, still: 0, was: [0, 0], box: noone, boxed: 0, boxtext: "", since: 0, bad: {}, bold: {}, missed: {}, answers: "no", inside: undefined, swing: 0, calm: 0,
     waits: 0, begun: 0, pressed: {}, fresh: [], miss: 0, tells: false, begins: 0, far: [], known: [], wide: 0, one: 0, watch: noone, often: 20,
