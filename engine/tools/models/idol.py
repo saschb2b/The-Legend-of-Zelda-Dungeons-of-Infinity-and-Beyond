@@ -194,5 +194,5 @@ if __name__ == '__main__':
     figure = Figure('idol', halves=HALVES)
     for fine, faces, step, how in LEVELS:
         build(figure, fine, faces, step, **how)
-    size = write(out / 'idol.model', figure.grades, figure.views, __file__)
+    size = write(out / 'temple/idol.glb', figure.grades, figure.views, __file__)
     figure.say(f'{size} bytes')

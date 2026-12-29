@@ -4,18 +4,27 @@ import struct
 from collections import defaultdict
 
 
+def carving_palette():
+    # The drawing stays in the room. One slot chooses a pair of its colours.
+    # These shades make the boundaries between slots visible in Blender.
+    return {f'carving-{i}': dict(matter='stone', colours=[colour], gloss=0)
+               for i, colour in enumerate('aba394 e0ccad ab6961 72a7a5 434452 897161 647782 d4b271 7b8661 998681'.split())}
+
+
 def chunk(kind, data, fill):
     data += fill * (-len(data) % 4)
     return struct.pack('<I4s', len(data), kind) + data
 
 
-def write(path, palette, scenes):
+def write(path, palette, scenes, generator=None):
     """Scenes contain named parts with an origin and faces. A face has a material
     name, its four corners in strip order, and optional surface information.
     A triangle repeats the last corner. Only the first scene opens by default.
     """
     doc = dict(asset=dict(version='2.0'), scene=0, scenes=[], nodes=[], meshes=[],
                materials=[], accessors=[], bufferViews=[])
+    if generator:
+        doc['asset']['generator'] = generator
     blob = bytearray()
     materials = {}
 

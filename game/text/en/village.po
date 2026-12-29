@@ -27,10 +27,10 @@ msgid ""
 "'My dearest Doris,\n"
 "I lay here in my cold cell, thinking about you.\n"
 "Jail is lonely at night and my heart aches living without you.\n"
-"Sleeping alone between these cold walls, I cry. I have thought about us under warm blankets, caressing you, as moonbeams guide us through our dreams.\n"
+"Sleeping alone between these cold walls, I cry. I imagine us under warm blankets. I caress you as moonbeams guide us through our dreams.\n"
 "I sense you're not feeling well, my heart aches thinking of you in pain. I wish I could take it away from you, carry your burden.\n"
 "\n"
-"I will always be with you, in our dreams riding the clouds, holding hands, laughing and smiling, as we once did.\n"
+"I will always be with you. In our dreams we ride the clouds, holding hands, laughing and smiling, as we once did.\n"
 "Though distance may keep us apart\n"
 "for the moment, you are embedded deep within my heart.\n"
 "Love always,\n"
@@ -378,7 +378,7 @@ msgid "Drunkenness is nothing but voluntary madness."
 
 #. She stands in the pub beside the stranger who talks to her
 msgctxt "village.barmaid.creep"
-msgid "This creep's been bothering me,| can you ask him to leave me alone?"
+msgid "This creep's been bothering me.| Can you ask him to leave me alone?"
 
 #. She stands in the pub beside the stranger who talks to her
 msgctxt "village.barmaid.smell"
@@ -508,7 +508,7 @@ msgid ""
 
 #. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
 msgctxt "village.elder.gives"
-msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter, so make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
+msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
 
 #. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
 msgctxt "village.elder.pond"

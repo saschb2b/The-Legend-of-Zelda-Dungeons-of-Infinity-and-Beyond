@@ -76,7 +76,17 @@ if(ShowMenu && !Quit){
 		audio_play_sound(Sound_Text, 1, false);
 	}
 
-	if((NovaConfirmPressed() || NovaPartyPads_FriendPresses("menu_input", NovaVerb_Confirm)) && alarm[4] == -1 && Rests == 0){
+	var _Tapped = false;
+	if(beyond_party_apart() && Rests == 0){
+		for(var _Who = 0; _Who >= 0; _Who = beyond_party_next(_Who)){
+			var _Choice = NovaPartyWire_Tapped(_Who) - NovaWireTap.Fate;
+			if(_Choice < 0 || _Choice >= _Count) continue;
+			Selector_Index = _Choice;
+			_Tapped = true;
+			break;
+		}
+	}
+	if((_Tapped || NovaConfirmPressed() || NovaPartyPads_FriendPresses("menu_input", NovaVerb_Confirm)) && alarm[4] == -1 && Rests == 0){
 		audio_stop_all();
 		audio_play_sound(Sound_TextDone, 1, false);
 		alarm[3] = -1;

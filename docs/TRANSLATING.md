@@ -29,7 +29,7 @@ msgstr "Bienvenue au village rebelle ! Pas d'entourloupe, ou c'est la fosse du S
 | `*magic mushroom*` | Stands out in gold. Mark the same thing |
 | `{@action}` `{@sword}` | The picture of a button, or "action button" in the flat view. An article stands in front of the @, as in `{the @action}`: only the words have it, and in the case that your language needs there, `{dem @action}` |
 | `\n` | The line ends here. All other lines break by themselves |
-| `\n\n` | Here begins the next page of a message. A page has three lines. Put one in where a joke would be cut |
+| `\n\n` | Here begins the next page of a message. A page holds three lines of whole sentences. Keep the final question to two lines to leave room for the answers |
 | `\|` | People say what stands before it as Link walks by, so put it behind a sentence or a comma. It is never seen |
 | `(Zelda) ` | At the beginning of a page: who says it. The names are in `play.names` |
 | `^` | Ends a title |
@@ -62,3 +62,15 @@ The game has all letters of the Latin alphabet with their accents, from Portugue
 | `… text find dragon` | Every text with this word, in all languages |
 
 When an English sentence changes, its translations stay in the game and count as old until somebody has looked at them.
+
+## The home page
+
+Copy [site.en.json](../game/text/site.en.json) to `game/text/site.CODE.json`, with the same language code as the game. Keep the keys in order. Write the name of the language in that language, and its locale as in `fr_FR`. A heading needs fewer words than a paragraph. Try the longer buttons on a phone.
+
+When you add a sentence to English, run `python3 -m unittest tests.platforms.test_site.SiteTest.test_home_pages`. It lists every file and key that still needs a translation. The page uses English for missing or blank texts until you fill them in.
+
+Keep `@@VERSION@@` and `@@LANGUAGES@@`. The latter becomes the list of languages in the game. The note beside the downloads disappears when the game's translation is enabled. Two stars mark the gold word in each caption or the link in the note without JavaScript. Keep the spaces that join the short phrases in the installation instructions.
+
+When a heading changes, check its letters in the browser, including all eight choices in the downloads. The small fonts in [web/fonts](../web/fonts/) hold just what the headings use. Japanese uses Zen Antique, Korean and Chinese use Noto Serif CJK SemiBold for their region. Russian uses a subset of PT Serif Bold named Beyond Serif. Polish and Turkish add the letters missing from the Latin subset of Cinzel. Their licences lie beside the fonts.
+
+`python3 -m unittest tests.platforms.test_site tests.host.test_website` checks the pages and their links. The root follows the browser's languages until a visitor chooses one. Each translated address always opens in its own language.

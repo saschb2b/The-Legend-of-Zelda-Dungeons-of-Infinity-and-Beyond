@@ -134,5 +134,5 @@ if __name__ == '__main__':
     figure = Figure('owl', halves=HALVES)
     for fine, faces, step_wide, how in LEVELS:
         build(figure, fine, faces, step_wide, **how)
-    size = write(out / 'owl.model', figure.grades, figure.views, __file__)
+    size = write(out / 'ruins/owl.glb', figure.grades, figure.views, __file__)
     figure.say(f'{size} bytes')
