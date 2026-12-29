@@ -6,6 +6,7 @@
   film.py NAME…             these shots in any case (deep films all that begin with "deep")
   film.py --size 3840x2160  for the last cut. The old drawing keeps its size, and what is cropped is recorded as much larger as the cut needs it
   film.py --look NAME       only a sheet with five pictures of each, build/trailer/NAME.png
+  film.py --accept          what lies there already counts as right, unless it is too small, and is not recorded again
   film.py --build FOLDER    by the program of another build (FOLDER/beyond and FOLDER/stage/beyond.pack)
 
 Then `node tools/trailer/render.mjs trailer OUT.mp4 --sound MUSIC.wav` cuts the whole.
@@ -75,9 +76,9 @@ STATUES = '--at 6:3 --do "203 place 276 430" --do "204 face up" --input 240:12:6
 SKY = '--at 12:54 --do "202 face up" --do "240 set global NovaCamera 1" --do "590 floor 13" --do "776 set global NovaThirdTurn 0" --do "776 face up"'
 
 # The four heroes in the clearing of the first forest. They look at us, each in the light of his lamp. The frog who sits there makes room for the name of the game
-HEROES = '--at 0:1 --do "1 day 5 10" --do "2 most 4" --do "210 auto party 4" --do "239 set oIntro alarm.1 4000" --do "300 give Shield 0" --do "325 set oFrog x -300" ' + ' '.join(
-    f'--do "300 {who}give Lamp" --do "302 {who}equip Lamp" --do "{330 + i} {who}place {x} {y}" --do "{340 + i} {who}face down" --do "{345 + i} {who}use Lamp"'
-    for i, (who, x, y) in enumerate([('', 80, 238), ('as 1 ', 106, 247), ('as 2 ', 138, 247), ('as 3 ', 165, 238)]))
+HEROES = '--at 0:1 --do "1 day 5 10" --do "2 most 4" --do "210 auto party 4" --do "239 set oIntro alarm.1 4000" --do "305 as 2 call Inventory_DeleteItemClass 41" --do "325 set oFrog x -300" ' + ' '.join(
+    f'--do "300 {who}give Lamp" --do "302 {who}equip Lamp" --do "{330 + i} {who}place {x} {y}" --do "{340 + i} {who}face {way}" --do "{345 + i} {who}use Lamp"'
+    for i, (who, x, y, way) in enumerate([('', 109, 250, 'down'), ('as 1 ', 82, 240, 'right'), ('as 2 ', 136, 250, 'down'), ('as 3 ', 163, 240, 'left')]))
 
 def couch():
     soldier, do = 'oEnemy_Soldier_Simple', ['2 most 4', '199 safe', '212 clear', '214 place 88 150', '216 auto party 4', '216 auto safe']
@@ -177,7 +178,7 @@ CELLS = [
     (352, '--at 1 --do "200 room 7" --do "202 place 120 98" --do "203 face up" --input 352:12:366,372:1:376'),
 ]
 for number, (first, how) in enumerate(CELLS, 1):
-    SHOTS[f'cell-{number:02}'] = (f'{first}:{first + 290}', 3, how)
+    SHOTS[f'cell-{number:02}'] = (f'{first}:{first + 290}', 4, how)
     SHOTS[f'cell-{number:02}-old'] = (f'{first}:{first + 290}', 0, how)
 
 # Name: room, its upper edge in the world, how high it is, and where our view begins in it in the opening
@@ -189,7 +190,8 @@ def wanted():
     ask = """import {CUTS} from './tools/trailer/cuts.js'; const films = {}, windows = {}, see = (name, part = 1) => { if (name) films[name] = Math.min(films[name] ?? 1, part); };
         for (const {part = [0, 0, 1], film, old, ours, along, films: many = [], glimpse, melts, title, windows: all = []} of CUTS.trailer.shots) {
           for (const name of [film, old, ours, ...many]) see(name, part[0].length ? Math.min(...part.map(one => one[2])) : part[2]);
-          for (const name of [along, glimpse?.film, melts?.film, title?.film]) see(name);
+          for (const name of [along, melts?.film, title?.film]) see(name);
+          see(glimpse?.film, 2 / 3); // it begins half as large again
           for (const {film: name, frame, part: seen = [0, 0, 1]} of all) windows[name] = [frame[2] / seen[2], frame[3] / seen[2]];
         }
         console.log(JSON.stringify({films, windows}));"""
@@ -206,10 +208,20 @@ def play(name, words, program=()):
     return ROOT / 'build/scenes' / f'trailer-{name}'
 
 
+def size_of(name):
+    """How much larger than the trailer a recording has to be, so that its smallest part still has all its pixels"""
+    return 0.5 if name.startswith('cell-') else 1 / wanted()['films'].get(name, 1)
+
+
+def width(path):
+    told = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width', '-of', 'csv=p=0', path], stdout=subprocess.PIPE, text=True).stdout.strip() if path.exists() else ''
+    return int(told) if told.isdigit() else 0
+
+
 def film(name, size, looks):
     steps, quality, how = SHOTS[name]
     first, last = map(int, steps.split(':'))
-    scale = 0.5 if name.startswith('cell-') else 1 / wanted()['films'].get(name, 1) if not looks else 1
+    scale = 1 if looks else size_of(name)
     size = '{}x{}'.format(*(2 * math.ceil(int(side) * scale / 2) for side in size.split('x')))
     call = [*shlex.split(how), '--quality', quality, '--size', size if quality else OLD, '--lines', 0, '--do', '1 safe']
     program = []
@@ -310,17 +322,17 @@ def mosaic(size):
 
 # Programs that play one adventure, each in a window of its own shape (cuts.js) with the picture of its own hero: first and last step, room, what happens, and the buttons
 # of each of them. All steps are those of the first one, who invites the others
-JOINED = {
-    'online': ('600:880', '1:4', ['1 safe', '558 as 2 room 6', '559 as 3 room 6', '562 place 112 158', '563 as 1 place 148 168', '564 as 2 place 104 262', '565 as 3 place 146 250', '570 auto fight 400'],
+JOINED = {  # all four fight in one hall, so it does not matter who comes in as which hero
+    'online': ('600:880', '1:6', ['1 safe', '559 as 1 room 6', '559 as 2 room 6', '559 as 3 room 6', '562 place 124 236', '563 as 1 place 156 250', '564 as 2 place 104 262', '565 as 3 place 136 276', '570 auto fight 400'],
                ['240:12:241', '604:12:612,616:0:620,634:0:638,660:15:676,682:0:686,704:0:708,740:14:752,760:0:764,800:0:804,830:12:842,850:0:854', '606:12:626,632:0:636,652:0:656,672:14:690,696:0:700,730:0:734,752:12:764,772:0:776,810:0:814,840:0:844',
                 '600:12:616,622:0:626,646:0:650,668:15:684,690:0:694,716:0:720,744:12:760,768:0:772,806:0:810,836:0:840']),
 }
 LATER = 120  # the others are so many steps behind
-APART = 0.25  # and come so many seconds one after the other, so that everyone gets his own colour. With more of them the invitation has ended
+WARM = 150  # so many pictures before the shot are drawn and thrown away: the first ones take seconds, and who is late gets the adventure sent anew and leaves steps out
 
 
 def together(name, sizes):
-    """One try. Whether everybody was there until the end"""
+    """One try. As which hero each of them has played, or nothing if somebody was lost"""
     sys.path.insert(0, str(ROOT / 'engine/tools'))
     import scene
     steps, room, do, press = JOINED[name]
@@ -340,8 +352,8 @@ def together(name, sizes):
         keys = ','.join(f'{int(down) - late}:{button}:{int(up) - late}' for down, button, up in (one.split(':') for one in press[i].split(',')))
         call = ['timeout', 600, BUILD / 'beyond', '--additions', BUILD / 'stage/beyond.pack', '--saves', here / 'saves', '--hidden', '--fast', '--strict', '--every-picture', '--seed', 6 + i,
                 '--screen', '{}x{}'.format(*sizes[i]), '--steps', last - late + (2 if i else 3000), '--together', 'join:' + code if i else 'invite', '--through', f'home:{port}', '--input', keys,
-                '--film', f'{first - late}:{last - late}', '-', os.environ['BEYOND_ORIGINAL']]
-        write = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pixel_format', 'rgba', '-video_size', '{}x{}'.format(*sizes[i]), '-framerate', 60, '-i', '-', '-c:v', 'libx264', '-crf', 12,
+                '--film', f'{first - WARM - late}:{last - late}', '-', os.environ['BEYOND_ORIGINAL']]
+        write = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pixel_format', 'rgba', '-video_size', '{}x{}'.format(*sizes[i]), '-framerate', 60, '-i', '-', '-c:v', 'libx264', '-crf', 6,
                  '-preset', 'veryfast', '-pix_fmt', 'yuv420p', here / 'film.mp4']
         with (here / 'log.txt').open('w') as log:
             game = subprocess.Popen(list(map(str, call)), stdout=subprocess.PIPE, stderr=log)
@@ -354,8 +366,7 @@ def together(name, sizes):
         invites = re.search(r'Together: code (\d+-\d+-\d+-\d+)', (folder / '0/log.txt').read_text(errors='replace'))
         time.sleep(0.05)
     for i in range(1, len(sizes)) if invites else ():
-        begin(i, invites[1])
-        time.sleep(APART)
+        begin(i, invites[1])  # all at once, or the invitation has ended
     for game, writer in running[1:]:
         game.wait()
         writer.wait()
@@ -363,9 +374,17 @@ def together(name, sizes):
     running[0][0].terminate()
     for one in running[0]:
         one.wait()
-    places = [re.search(r'as place (\d)', (folder / str(i) / 'log.txt').read_text(errors='replace')) for i in range(1, len(sizes))] if invites else []
-    print(f'{name}: places', *(place and place[1] for place in places), flush=True)
-    return bool(invites) and all(pictures(folder / str(i) / 'film.mp4') >= last - first for i in range(len(sizes))) and all(place and int(place[1]) == i for i, place in enumerate(places, 1))
+    logs = [(folder / str(i) / 'log.txt').read_text(errors='replace') for i in range(len(running))]
+    places = [re.search(r'as place (\d)', log) for log in logs[1:]]
+    steady = [all(int(step) <= first for step in re.findall(r'received step (\d+)', log)) and 'back home' not in log for log in logs]
+    many = [pictures(folder / str(i) / 'film.mp4') for i in range(len(running))]
+    print(f'{name}: heroes', *(place and place[1] for place in places), 'without a break', *steady, 'pictures', *many, flush=True)
+    if len(running) < len(sizes) or not all(places) or not all(steady) or min(many) < last - first:
+        return None
+    for i, had in enumerate(many):
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', folder / str(i) / 'film.mp4', '-vf', f'trim=start_frame={had - (last - first)},setpts=PTS-STARTPTS', '-c:v', 'libx264', '-crf', '12',
+                        '-preset', 'fast', '-pix_fmt', 'yuv420p', folder / str(i) / 'shot.mp4'], check=True)
+    return [0, *(int(place[1]) for place in places)]
 
 
 def pictures(path):
@@ -377,12 +396,14 @@ def joined(name, size):
     """NAME-0.mp4, NAME-1.mp4 … On a busy computer one of them can lose the others, so it is tried three times"""
     windows, scale, many = wanted()['windows'], int(size.split('x')[0]) / 1920, len(JOINED[name][3])
     sizes = [tuple(2 * round(side * scale / 2) for side in windows[f'{name}-{i}']) for i in range(many)]
-    if not any(together(name, sizes) for _ in range(3)):
+    places = next(filter(None, (together(name, sizes) for _ in range(3))), None)
+    if not places:
         sys.exit(f'{name}: somebody was lost in all three tries, see build/scenes/trailer-{name}/*/log.txt')
     KEPT.mkdir(parents=True, exist_ok=True)
     for i in range(many):
-        shutil.move(ROOT / 'build/scenes' / f'trailer-{name}' / str(i) / 'film.mp4', KEPT / f'{name}-{i}.mp4')
+        shutil.move(ROOT / 'build/scenes' / f'trailer-{name}' / str(i) / 'shot.mp4', KEPT / f'{name}-{i}.mp4')
         print(f'build/trailer/{name}-{i}.mp4', flush=True)
+    (KEPT / f'{name}.json').write_text(json.dumps({'places': places}))
 
 
 def everything():
@@ -413,6 +434,7 @@ if __name__ == '__main__':
     parser.add_argument('--size', default='1920x1080')
     parser.add_argument('--look', action='store_true')
     parser.add_argument('--list', action='store_true')
+    parser.add_argument('--accept', action='store_true')
     parser.add_argument('--build', type=Path, default=BUILD)
     given = parser.parse_args()
     BUILD, needs = given.build.resolve(), shown()
@@ -425,6 +447,14 @@ if __name__ == '__main__':
             continue
         if given.list:
             print(one)
+            continue
+        if given.accept:
+            wide, needs_wide = width(KEPT / f'{one}.mp4'), int(given.size.split('x')[0]) * size_of(one)
+            if make is not film or one.endswith('-old') or wide >= needs_wide:
+                if wide or (KEPT / f'{one}.png').exists() or (KEPT / f'{one}.json').exists():
+                    note.write_text(how)
+            elif wide:
+                print(f'{one}: {wide} pixels wide, the cut needs {needs_wide:.0f}')
             continue
         make(one, given.size, given.look)
         if not given.look:

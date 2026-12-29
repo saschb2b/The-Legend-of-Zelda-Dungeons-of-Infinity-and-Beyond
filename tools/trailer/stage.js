@@ -44,6 +44,26 @@ void main() {
     + (texture(film, vec2(before.x, behind.y)).rgb * a.x + texture(film, vec2(here.x, behind.y)).rgb * m.x + texture(film, behind).rgb * d.x) * d.y;
   colour = vec4(clamp(all, 0.0, 1.0), 1.0);
 }`,
+  // A picture through a lens that is set to one place, a soft box [middle across, middle down, half its width, half its height]: there it is crisp, and around it
+  // everything goes soft. Four lamps stand in it with the light around them
+  lens: HEAD + `uniform sampler2D film;
+uniform vec4 part, set, two, more;
+uniform float unit, time;
+uniform vec2 size;
+float lamp(vec2 where, float number) {
+  float away = length((at - where) * size) / unit;
+  return (0.5 * exp(-away * away / 900.0) + 0.26 * exp(-away / 78.0)) * (1.0 + 0.07 * sin(time * 7.3 + number * 2.1) + 0.05 * sin(time * 11.9 + number * 4.7));
+}
+void main() {
+  vec2 place = part.xy + on * part.zw, one = part.zw / size, off = (at - set.xy) / set.zw;
+  float away = pow(dot(off * off, off * off), 0.25), far = smoothstep(1.0, 2.1, away) * 11.0 * unit;
+  vec3 all = texture(film, place).rgb, near = vec3(0.0);
+  for (int i = 0; i < 8; ++i) { float turn = 0.7854 * float(i); near += texture(film, place + vec2(cos(turn), sin(turn)) * 2.2 * unit * one).rgb; }
+  vec3 crisp = clamp(all + 0.85 * (all - near / 8.0), 0.0, 1.0), soft = all;
+  for (int i = 1; i < 48; ++i) { float turn = 2.39996 * float(i); soft += texture(film, place + vec2(cos(turn), sin(turn)) * sqrt(float(i) / 47.0) * far * one).rgb; }
+  vec3 light = vec3(1.0, 0.72, 0.4) * (lamp(two.xy, 0.0) + lamp(two.zw, 1.0) + lamp(more.xy, 2.0) + lamp(more.zw, 3.0));
+  colour = vec4(1.0 - (1.0 - mix(crisp, soft / 48.0, clamp(far / (2.0 * unit), 0.0, 1.0))) * (1.0 - min(light, 1.0)), 1.0);
+}`,
   // Words and signs. They come out of the middle with a light at the edge of what is there, and another light can pass over them (`sweep`, a place across the picture)
   letters: HEAD + `uniform sampler2D film;
 uniform vec4 rect;
@@ -526,15 +546,16 @@ const KINDS = {
     paint('light', {before, after, wakes: wakes(now, shot.lamps), front: between(-0.1, 1.14, comes), time, glow: 0, warm: shot.warm ?? WARM, shape: [1, height / width],
       part: [left, top, wide, wide], lamp: [(shot.lamps[0][0] - left) / wide, (shot.lamps[0][1] - top) / wide]}, WHOLE, onto);
   },
-  /** Recordings in windows of their own, one before the other: {film, at: when it lights up, frame: [left, top, wide, high] of a picture 1080 high, part: what one sees of it, marks: the colours below it} */
+  /** Recordings in windows of their own, one before the other: {film, at: when it lights up, frame: [left, top, wide, high] of a picture 1080 high, part: what one sees of it}. Below each stand the marks of its hero */
   async windows(shot, time, onto) {
     const [first] = shot.windows;
     paint('spread', {film: await film(first.film, Math.round(time * RATE) + (first.starts ?? 0), 32, 18, 'spread'), part: WHOLE, light: 0.42 * soft(passed(time, 0, 0.4))}, WHOLE, onto);
-    for (const [i, {film: name, at, frame, starts = 0, marks = [], part = [0, 0, 1]}] of shot.windows.entries()) {
+    for (const [i, {film: name, at, frame, starts = 0, part = [0, 0, 1]}] of shot.windows.entries()) {
       if (time < at) continue;
       const place = frame.map(value => value * height / 1080), one = await film(name, Math.round(time * RATE) + starts, ...[2, 3].map(k => 2 * Math.round(place[k] / part[2] / 2)));
       onDark(one, [...part, part[2]], place, soft(passed(time, at, at + 0.25)), 1 - soft(passed(time, at, at + 0.7)), onto);
-      if (marks.length) { const sign = heroes(i, marks); over(sign, centred(sign, frame[1] + frame[3] + 1.6, frame[0] + frame[2] / 2), soft(passed(time, at + 0.1, at + 0.4)), onto); }
+      const hero = shot.track.places[i], sign = heroes(hero, Array(hero + 1).fill(shot.colours[hero])); // as many of his marks as the game gives him
+      over(sign, centred(sign, frame[1] + frame[3] + 1.6, frame[0] + frame[2] / 2), soft(passed(time, at + 0.1, at + 0.4)), onto);
     }
   },
   /** One recording of a program whose window changes its shape (film.py, PULLED). Its places stand in a list, and below it the systems light up that have such a screen */
@@ -550,7 +571,8 @@ const KINDS = {
   /** The last card. From the lamps of the heroes the light goes over the title of the game, whose name stays, and below it comes what one can do now */
   async card(shot, time, onto) {
     const number = Math.round(time * RATE), ours = await taken(shot, shot.film, number + (shot.starts ?? 0)), [left, top, wide] = view(shot, time), comes = passed(time, 0, shot.takes), after = comes < 1 ? layer('after') : onto;
-    paintView(ours, [left, top, wide], after);
+    const lit = shot.lamps.flatMap(([x, y]) => [(x - left) / wide, (y - top) / wide]);
+    paint('lens', {film: ours, part: [left, top, wide, wide], set: shot.lens, two: lit.slice(0, 4), more: lit.slice(4), time, unit: height / 1080, size: [width, height]}, WHOLE, after);
     over(TOP(), WHOLE, 1, after);
     over(FOOT(), WHOLE, 1, after);
     const grows = soft(passed(time, shot.takes - 0.1, shot.takes + 0.9)), across = between(712, 800, grows), name = sheet('name', () => { const [one, pen] = easel(800 * height / 1080, 364 * height / 1080); pen.imageSmoothingQuality = 'high'; pen.drawImage(logo, 0, 0, one.width, one.height); return one; });
@@ -597,7 +619,9 @@ window.begin = async (name, wide, high) => {
   texts = await (await fetch('/game/text/site.en.json')).json();
   await Promise.all(['600 40px Cinzel', '700 40px Cinzel', '400 40px "Alegreya Sans"', '700 40px "Alegreya Sans"'].map(font => document.fonts.load(font)));
   for (const shot of cut.shots) if (shot.along) {
-    const track = await (await fetch(`/kept/${shot.along}.json`)).json(), room = track.places ? null : await picture(`/kept/${shot.along}.png`);
+    const noted = await fetch(`/kept/${shot.along}.json`);
+    if (!noted.ok) continue; // not recorded yet. The rest of the cut can be drawn without it
+    const track = await noted.json(), room = track.places ? null : await picture(`/kept/${shot.along}.png`);
     shot.track = {...track, room: room && sheet(shot.along, () => room)};
   }
   return {length: Math.round(cut.seconds * RATE)};

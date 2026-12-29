@@ -65,18 +65,18 @@ CUTS.trailer = {
     // Together: four on one screen until they part and the picture divides, then four programs in one adventure, each on a screen of its own shape
     {from: 63, to: 64.5, kind: 'film', film: 'together-one', starts: 36, says: {text: 'Up to four players', marks: FOUR, from: 0.3, to: 9}},
     {from: 64.5, to: 66, kind: 'film', film: 'together-one', starts: 372, says: {text: 'Up to four players', marks: FOUR, from: -1, to: 1.4}},
-    {from: 66, to: 70.5, kind: 'windows', says: {text: 'On one screen · Or online', from: 0.5, to: 4.4}, goes: 0.3, windows: [
-      {film: 'online-0', at: 0, frame: [228, 56, 1072, 452], part: [0.1, 0, 0.8], marks: [FOUR[0]]}, {film: 'online-1', at: 0.5, frame: [228, 536, 550, 310], part: [0.12, 0, 0.8], marks: [FOUR[1], FOUR[1]]},
-      {film: 'online-2', at: 1, frame: [806, 536, 494, 310], part: [0.05, 0, 0.9], marks: [FOUR[2], FOUR[2], FOUR[2]]}, {film: 'online-3', at: 1.5, frame: [1328, 56, 364, 790], marks: [FOUR[3], FOUR[3], FOUR[3], FOUR[3]]}]},
+    {from: 66, to: 70.5, kind: 'windows', along: 'online', colours: FOUR, says: {text: 'On one screen · Or online', from: 0.5, to: 4.4}, goes: 0.3, windows: [
+      {film: 'online-0', at: 0, frame: [275, 56, 854, 366], part: [0, 0, 1]}, {film: 'online-1', at: 0.5, frame: [275, 450, 706, 398], part: [0, 0, 1]},
+      {film: 'online-2', at: 1, frame: [1009, 450, 636, 398], part: [0, 0, 1]}, {film: 'online-3', at: 1.5, frame: [1157, 56, 488, 366], part: [0, 0, 1]}]},
     // Further down
-    ...after(70.5, [1.5, 1.5, 1.5, 1.5], ['deep-sand', 0, [[0.18, 0.17, 0.62], [0.18, 0.08, 0.62]]], ['deep-lake', 0, [[0.06, 0.03, 0.78], [0.13, 0.03, 0.76]]],
-      ['deep-falls', 0, [[0.2, 0.14, 0.62], [0.2, 0.05, 0.62]]], ['deep-fountain', 0, [[0.17, 0.02, 0.69], [0.21, 0.06, 0.6]]]),
+    ...after(70.5, [1.5, 1.5, 1.5, 1.5], ['deep-sand', 0, [[0.18, 0.33, 0.62], [0.18, 0.18, 0.62]]], ['deep-lake', 0, [[0.03, 0.17, 0.78], [0.21, 0.17, 0.76]]],
+      ['deep-falls', 0, [[0.2, 0.18, 0.62], [0.2, 0.13, 0.62]]], ['deep-fountain', 0, [[0.17, 0.28, 0.69], [0.21, 0.29, 0.6]]]),
     // The castle in the sky, behind him
     {from: 76.5, to: 79.5, kind: 'film', film: 'sky-arrival', starts: 115, comes: 0.3},
     {from: 79.5, to: 82.5, kind: 'film', film: 'sky-door', starts: 0, goes: 0.5},
     // Any screen: its window changes on every beat, and below it the systems light up that have such a one. They stay for the card, and so does the name
     {from: 82.5, to: 90.5, kind: 'shapes', film: 'any-screen', along: 'any-screen', beats: [0, 1, 2, 3, 4, 5, 6, 7], systems: SYSTEMS},
-    {from: 90.5, to: 97.5, kind: 'card', film: 'heroes', starts: 0, part: [[0.226, 0.215, 0.56], [0.24, 0.232, 0.53]], lamps: [[0.36, 0.5], [0.45, 0.56], [0.55, 0.56], [0.64, 0.5]], takes: 1, title: {film: 'any-screen', starts: 480}, systems: SYSTEMS,
+    {from: 90.5, to: 97.5, kind: 'card', film: 'heroes', starts: 0, part: [[0.205, 0.215, 0.56], [0.219, 0.232, 0.53]], lamps: [[0.34, 0.489], [0.466, 0.547], [0.553, 0.547], [0.632, 0.484]], takes: 1, lens: [0.5, 0.475, 0.35, 0.2], title: {film: 'any-screen', starts: 480}, systems: SYSTEMS,
       offers: ['Available now', 'Free download'], address: 'saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond', whose: 'Based on Dungeons of Infinity\nby Justin Bohemier.\nUnofficial fan project. The Legend\nof Zelda belongs to Nintendo.'},
   ],
 };
