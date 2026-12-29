@@ -1,0 +1,49 @@
+{
+  "id": 29733,
+  "type": "House",
+  "x": 1280,
+  "y": 1792,
+  "width": 256,
+  "height": 256,
+  "name": "Library",
+  "properties": {
+    "ForceWallTheme": 12,
+    "House_MapGridX": 5,
+    "House_MapGridY": 7
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "FloorObjs": [
+    {"id":30715, "gid":190, "x":48, "y":144, "width":104, "height":64},
+    {"id":40547, "gid":187, "type":"0", "x":64, "y":192, "width":16, "height":16}
+  ],
+  "Objs": [
+    {"id":29742, "gid":170, "x":160, "y":144, "width":48, "height":32},
+    {"id":29743, "gid":170, "x":160, "y":104, "width":48, "height":32},
+    {"id":29751, "gid":173, "x":48, "y":80, "width":32, "height":24},
+    {"id":29752, "gid":209, "type":"Sitting", "x":48, "y":56, "width":16, "height":23, "name":"Villager_Librarian", "properties":{"Dialogue":"Welcome to the library, instructions are located on the sign.", "NoWall":"", "Response":"Oh! Where did you find this book? It was missing for some time. Thanks for returning it, here's an item from our lost & found.\nThank you for delivering the book."}},
+    {"id":29753, "gid":174, "x":40, "y":80, "width":8, "height":24},
+    {"id":29754, "gid":179, "x":80, "y":80, "width":16, "height":24},
+    {"id":29755, "gid":176, "x":80, "y":40, "width":16, "height":8},
+    {"id":29756, "gid":177, "x":80, "y":48, "width":16, "height":32},
+    {"id":29761, "gid":216, "x":144, "y":120, "width":16, "height":16, "properties":{"Text":"\\Shhh!"}},
+    {"id":29762, "gid":158, "type":"0", "x":56, "y":160, "width":32, "height":32},
+    {"id":29814, "gid":170, "x":160, "y":24, "width":48, "height":32},
+    {"id":29815, "gid":170, "x":160, "y":64, "width":48, "height":32},
+    {"id":32256, "gid":158, "type":"3", "x":112, "y":32, "width":32, "height":32},
+    {"id":32257, "gid":222, "x":121, "y":38, "width":14, "height":16},
+    {"id":32258, "gid":216, "x":120, "y":48, "width":16, "height":16, "properties":{"Hidden":"", "Text":"\\Book of Gems\\\\There are 9 known gem types,\\here's a list ordered from least\\valuable to most valuable:\\Quartz (Pink)\\Amethyst (Purple)\\Citrine (Yellow)\\Turquoise (Cyan)\\Jade (Green)\\Diamond (Silver)\\Ruby (Red)\\Sapphire (Blue)\\Opal (Black)\\Find one of Zora's ponds to\\trade gems for items."}},
+    {"id":40495, "gid":87, "x":192, "y":64, "width":16, "height":16},
+    {"id":40497, "gid":87, "x":160, "y":64, "width":16, "height":16},
+    {"id":40498, "gid":88, "x":176, "y":64, "width":16, "height":16}
+  ],
+  "WallsUpper": [
+    {"id":29734, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":29735, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":29736, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":29737, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":29738, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":29739, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":29740, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":29741, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ]
+}

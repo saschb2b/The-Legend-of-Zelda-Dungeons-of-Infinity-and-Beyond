@@ -306,6 +306,18 @@ bool Files::set_added(Bytes pack, const std::vector<std::string>& names, std::st
     return true;
 }
 
+bool Files::read_level(std::string_view name, std::vector<uint8_t>& contents, std::string& error) const {
+    contents.clear();
+    std::vector<std::string> parts;
+    if (added_.empty() || !split(name, parts)) return true;
+    const ArchiveEntry* const entry = pack_.find("levels/" + small(join(parts, '/')));
+    if (!entry) return true;
+    if (!pack_.read(*entry, contents, error)) return false;
+    if (!contents.empty()) return true;
+    error = "empty level file";
+    return false;
+}
+
 bool Files::all_stored() {
 #if defined(__EMSCRIPTEN__)
     return store_now();
