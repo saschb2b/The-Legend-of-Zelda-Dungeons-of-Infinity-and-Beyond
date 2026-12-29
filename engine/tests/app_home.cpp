@@ -114,14 +114,14 @@ void write(const std::string& name, const std::string& text) {
 }
 
 // What the game has kept of the player's choices for the window counts from the first picture on.
-void check_choices(const std::string& text, bool window, bool hdr, float white) {
+void check_choices(const std::string& text, bool window, bool hdr, float white, float light = 0) {
     write("savedata/options.ini", text);
     Options options;
     options.data = kFolder;
     options.saves = kFolder + "/savedata";
     Home home;
     home.open(options);
-    check(options.window == window && options.hdr.wanted == hdr && options.hdr.white == white,
+    check(options.window == window && options.hdr.wanted == hdr && options.hdr.white == white && options.hdr.light == light,
           "chosen with " + text + " are: " + (options.window ? "a window" : "the whole display") + (options.hdr.wanted ? ", HDR, " : ", no HDR, ") + std::to_string(options.hdr.white));
 }
 
@@ -159,10 +159,10 @@ int main() {
     check_left_lock();
     check_privacy();
     std::filesystem::create_directories(kFolder + "/savedata", unknown);
-    check_choices("", false, true, 0);
-    check_choices("[Display]\r\nFullScreen=\"0\"\r\n", true, true, 0);
-    check_choices("[Display]\r\nFullScreen=\"1.000000\"\r\nHDR=\"0.000000\"\r\nHDRWhite=\"150.000000\"\r\n", false, false, 150);
-    check_choices("[Audio]\r\nHDR=\"0\"\r\n", false, true, 0);
+    check_choices("", false, HdrChoice::kAtFirst, 0);
+    check_choices("[Display]\r\nFullScreen=\"0\"\r\n", true, HdrChoice::kAtFirst, 0);
+    check_choices("[Display]\r\nFullScreen=\"1.000000\"\r\nHDR=\"0.000000\"\r\nHDRWhite=\"150.000000\"\r\nHDRLight=\"600.000000\"\r\n", false, false, 150, 600);
+    check_choices("[Audio]\r\nHDR=\"0\"\r\n", false, HdrChoice::kAtFirst, 0);
     const std::string begins = std::string(kHdrBegins) + "\n", holds = std::string(kHdrHolds) + "\n";
     const std::string crashes = std::string(kCrashes) + " with signal 11\n";
     check_hdr(begins, false);

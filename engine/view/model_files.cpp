@@ -10,6 +10,7 @@
 #include "script/array.h"
 #include "script/json.h"
 #include "script/struct.h"
+#include "view/chest.h"
 #include "view/paint_box.h"
 #include "view/pots.h"
 #include "view/all_around.h"
@@ -19,14 +20,22 @@ namespace beyond::ModelFiles {
 
 namespace {
 
-constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest", "everywhere/large-chest", "everywhere/green-present",
-                                  "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/pot", "everywhere/torch", "everywhere/spiked-block", "everywhere/block",
-                                  "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
-                                  "village/slab-table", "village/dark-table", "village/round-stool", "village/crate",
-                                  "village/blue-bed", "village/open-bed", "village/low-bed",
-                                  "village/wardrobe", "village/cabinet", "village/drawers", "village/long-drawers", "village/short-drawers", "village/till",
-                                  "catacombs/gravestone"};
+struct File {
+    const char* path;
+    TileDrawing tile{};
+};
+constexpr File kFiles[] = {
+#define MODEL(name, ...) {__VA_ARGS__},
+#include "view/model_list.h"
+#undef MODEL
+};
 static_assert(std::size(kFiles) == kNames);
+static_assert([] {
+    for (size_t i = 1; i < std::size(kFiles); i++) {
+        if (std::string_view(kFiles[i - 1].path) >= kFiles[i].path) return false;
+    }
+    return true;
+}(), "Keep model_list.h sorted by path, with each model listed once.");
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
 struct Files {
@@ -66,7 +75,8 @@ bool palette(Bytes bytes, std::vector<Paint>& paints, std::string& error) {
     if (!json(bytes, memory, doc, error) || doc.structure()->size() > 128) return false;
     const std::pair<const char*, Matter::Kind> kinds[] = {
         {"stone", Matter::kStone}, {"clay", Matter::kClay}, {"blade", Matter::kBlade}, {"wood", Matter::kWood}, {"gold", Matter::kGold}, {"iron", Matter::kIron}, {"steel", Matter::kSteel}, {"cloth", Matter::kCloth},
-        {"lacquer", Matter::kLacquer}, {"glass", Matter::kGlass}, {"glaze", Matter::kGlaze}, {"sand", Matter::kSand}};
+        {"lacquer", Matter::kLacquer}, {"glass", Matter::kGlass}, {"glaze", Matter::kGlaze}, {"bone", Matter::kBone},
+        {"figure", Matter::kFigure}, {"sand", Matter::kSand}};
     std::array<bool, 9> found{};
     for (size_t i = 0; i < doc.structure()->size(); i++) {
         const Value& value = doc.structure()->values[i];
@@ -563,7 +573,9 @@ const Drawing* drawing_of(Name name) {
     return name == kTorch ? &torch : name == kSpikes ? &spikes : name == kBlock ? &block : nullptr;
 }
 
-std::string path(Name name) { return std::string("models/") + kFiles[name] + ".glb"; }
+TileDrawing tile_drawing(Name name) { return kFiles[name].tile; }
+bool furniture(Name name) { return name != kPot && !drawing_of(name) && !chest_for(name); }
+std::string path(Name name) { return std::string("models/") + kFiles[name].path + ".glb"; }
 
 const Part* Model::part(const std::string& name, bool fine) const {
     const std::string wanted = fine ? name : name + ".light";
@@ -614,7 +626,7 @@ bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Mod
 bool replace(Name name, Bytes bytes, std::string& reason) {
     reason = "Please save this model again as a complete GLB.";
     Model next;
-    Reader reader{{}, {}, {}, kMostFaces, name >= kPegged, reason, files().paints, drawing_of(name), name == kPot};
+    Reader reader{{}, {}, {}, kMostFaces, furniture(name), reason, files().paints, drawing_of(name), name == kPot};
     if (!reader.read(bytes, next) || (name == kPot && !reader.pot(next))) return false;
     for (const bool fine : {true, false}) {
         const auto need = [&](const char* piece) {
@@ -636,7 +648,7 @@ bool replace(Name name, Bytes bytes, std::string& reason) {
             if (!marker("foot") || (name == kTorch && !marker("flame"))) return false;
             continue;
         }
-        if (name == kPot || name >= kPegged) continue;
+        if (name == kPot || furniture(name)) continue;
         if (!need("lid")) return false;
         const Part* hinge = next.part("hinge", fine);
         const Part* light = next.part("light", fine);
@@ -667,6 +679,16 @@ const Model& get(Name name) {
             log_line("%s is left out. %s", path(name).c_str(), reason.c_str());
     }
     return all.models[name];
+}
+
+bool furniture_set(std::string_view part, int choice) {
+    if (part.size() < 3 || part[part.size() - 2] != ' ') return true;
+    const auto kind = part.substr(0, part.size() - 2);
+    for (const auto* group : {"quilt", "pillow", "bottom books", "middle books", "top books", "left door", "right door",
+                              "cups", "jugs", "bowls", "flasks"}) {
+        if (kind == group) return part.back() - '0' == choice;
+    }
+    return true;
 }
 
 // A carving stands upright in Blender. The roof mount uses rows down its
@@ -722,6 +744,8 @@ void put(const Modeller& maker, Name name, int frame, const Selection& select) {
         }
         Corner* corners = &out[out.size() - 4];
         if (ink.matter != Matter::kBone) find_small_light(corners, (flags & 2) != 0);
+        // A book spine uses the grain channels for the distance to each end of the binding.
+        if (fine && around && ink.matter == Matter::kFigure && (flags & 64)) WoodGrain::tell(corners, wood, false);
         if (fine && has_fibres(ink.matter)) {
             bool cut = (flags & (around ? 1 : 4)) != 0;
             if (!sign) cut = lay_wood(space, face, flags, wood, cut);
@@ -743,9 +767,8 @@ void put(const Modeller& maker, Name name, int frame, const Selection& select) {
         if (sign ? &part != body : light_part(part.name) != light) continue;
         std::string_view title(part.name);
         if (light) title.remove_suffix(6);
-        // In the workshop the waved table stands in for other furniture.
-        // Show just the first set of bedding there, even after a Blender edit.
-        if (!select && (title == "quilt 2" || title == "quilt 3" || title == "pillow 2" || title == "pillow 3")) continue;
+        // A preview of numbered sets shows the first set by default.
+        if (!select && !furniture_set(title, 1)) continue;
         const double shade = select ? select(title) : 1;
         if (shade == 0) continue;
         for (const Face& face : part.faces) {
