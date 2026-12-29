@@ -20,6 +20,21 @@ def burst(seconds, dice, low, high, lasts):
     return level([value * math.exp(-i / RATE / lasts) for i, value in enumerate(high_pass(low_pass(noise(seconds, dice), high), low))], 1)
 
 
+def in_the_pub(dry, seconds):
+    """With what comes back from its boards and its walls"""
+    whole, dull = [0.0] * int(seconds * RATE), low_pass(dry, 3200)
+    add(whole, dry, 1)
+    for late, much in ((0.0067, 0.42), (0.0113, 0.34), (0.0179, 0.27), (0.0263, 0.20), (0.0371, 0.14), (0.0523, 0.09)):
+        add(whole, dull, much, late)
+    return end(whole, seconds)
+
+
+def pressed(sound, much):
+    """Its highest points a little lower, so all of it can be louder"""
+    most = max(abs(value) for value in sound)
+    return [math.tanh(much * value / most) for value in sound]
+
+
 def stroke(seconds=0.16):
     """Leather on stone, and the wood of the cue behind it."""
     dice = random.Random(4)
@@ -101,8 +116,10 @@ def won(seconds=2.0):
 
 
 SOUNDS = {
-    'Stroke': lambda: as_loud(stroke(), 0.075), 'Click': lambda: as_loud(click(), 0.075), 'Cushion': lambda: as_loud(cushion(), 0.024), 'Pocket': lambda: as_loud(pocket(), 0.060),
-    'Gold': lambda: as_loud(pocket(gold=True), 0.075), 'Put': lambda: as_loud(put(), 0.050), 'Knock': lambda: as_loud(knock(), 0.050), 'Won': lambda: as_loud(won(), 0.085),
+    'Stroke': lambda: as_loud(pressed(in_the_pub(stroke(), 0.26), 1.6), 0.095), 'Click': lambda: as_loud(pressed(in_the_pub(click(), 0.22), 2.2), 0.090), 'Cushion': lambda: as_loud(cushion(), 0.038),
+    'Pocket': lambda: as_loud(in_the_pub(pocket(), 0.80), 0.085),
+    'Gold': lambda: as_loud(pocket(gold=True), 0.095), 'Put': lambda: as_loud(in_the_pub(put(), 0.20), 0.065), 'Knock': lambda: as_loud(in_the_pub(knock(), 0.28), 0.060),
+    'Won': lambda: as_loud(won(), 0.095),
 }
 
 

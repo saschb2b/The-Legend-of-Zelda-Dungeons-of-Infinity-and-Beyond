@@ -745,42 +745,42 @@ sound Sound_NovaGlint
 
 sound Sound_NovaPool_Stroke
   file sounds/Sound_NovaPool_Stroke.ogg
-  volume 0.6
+  volume 0.9
   group audiogroup_SFX
 
 sound Sound_NovaPool_Click
   file sounds/Sound_NovaPool_Click.ogg
-  volume 0.6
+  volume 0.9
   group audiogroup_SFX
 
 sound Sound_NovaPool_Cushion
   file sounds/Sound_NovaPool_Cushion.ogg
-  volume 0.6
+  volume 0.9
   group audiogroup_SFX
 
 sound Sound_NovaPool_Pocket
   file sounds/Sound_NovaPool_Pocket.ogg
-  volume 0.6
+  volume 0.9
   group audiogroup_SFX
 
 sound Sound_NovaPool_Gold
   file sounds/Sound_NovaPool_Gold.ogg
-  volume 0.6
+  volume 0.9
   group audiogroup_SFX
 
 sound Sound_NovaPool_Put
   file sounds/Sound_NovaPool_Put.ogg
-  volume 0.6
+  volume 0.9
   group audiogroup_SFX
 
 sound Sound_NovaPool_Knock
   file sounds/Sound_NovaPool_Knock.ogg
-  volume 0.6
+  volume 0.9
   group audiogroup_SFX
 
 sound Sound_NovaPool_Won
   file sounds/Sound_NovaPool_Won.ogg
-  volume 0.6
+  volume 0.9
   group audiogroup_SFX
 
 sprite sNovaButtons

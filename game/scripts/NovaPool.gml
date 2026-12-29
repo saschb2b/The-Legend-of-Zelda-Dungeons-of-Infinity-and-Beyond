@@ -120,7 +120,19 @@ function NovaPool_Step() {
     NovaPool_StepBalls();
     if (State == NovaPoolState.Aims) NovaPool_FindLine();
     NovaPool_StepHeroes();
+    NovaPool_Hush();
 }
+
+// One should hear the balls, so the song of the pub is softer as long as all who are in this adventure are there
+function NovaPool_Hush() {
+    static takes = 40;
+    var to = array_length(Players) > 0 && (!NovaParty_IsOn() || NovaPartyScene_AreAllWithFirst()) ? 1 : 0;
+    if (Hushed == to) return;
+    Hushed = Hushed < to ? min(Hushed + 1 / takes, 1) : max(Hushed - 1 / takes, 0);
+    if (oMusic.State == MusicState.Playing) _Music_SetGain(oMusic.SongPlaying_Gain);
+}
+
+function NovaPool_SongIs() { return instance_exists(oNovaPool) ? 1 - 0.6 * oNovaPool.Hushed : 1; }
 
 function NovaPool_SetState(state) {
     State = state;

@@ -12,6 +12,7 @@ Winner = -1;  // his place
 Cheers = 0;   // steps since then
 Passed = false; // whoever had the table has gone, and the next one is there already
 Tired = false; // the white one has already stepped aside once
+Hushed = 0;   // how far the song of the pub has stepped back
 
 AimX = 0;     // where the cue points
 AimY = -1;
