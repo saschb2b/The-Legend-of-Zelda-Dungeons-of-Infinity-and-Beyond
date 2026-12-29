@@ -16,13 +16,15 @@ def chunk(kind, data, fill):
     return struct.pack('<I4s', len(data), kind) + data
 
 
-def write(path, palette, scenes, generator=None):
+def write(path, palette, scenes, generator=None, extras=None):
     """Scenes contain named parts with an origin and faces. A face has a material
     name, its four corners in strip order, and optional surface information.
     A triangle repeats the last corner. Only the first scene opens by default.
     """
     doc = dict(asset=dict(version='2.0'), scene=0, scenes=[], nodes=[], meshes=[],
                materials=[], accessors=[], bufferViews=[])
+    if extras:
+        doc['extras'] = extras
     if generator:
         doc['asset']['generator'] = generator
     blob = bytearray()

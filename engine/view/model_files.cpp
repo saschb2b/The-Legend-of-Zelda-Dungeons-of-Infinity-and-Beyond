@@ -11,6 +11,7 @@
 #include "script/json.h"
 #include "script/struct.h"
 #include "view/paint_box.h"
+#include "view/pots.h"
 #include "view/all_around.h"
 #include "view/solids.h"
 
@@ -19,7 +20,7 @@ namespace beyond::ModelFiles {
 namespace {
 
 constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest", "everywhere/large-chest", "everywhere/green-present",
-                                  "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/torch", "everywhere/spiked-block",
+                                  "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/pot", "everywhere/torch", "everywhere/spiked-block",
                                   "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
                                   "village/slab-table", "village/dark-table", "village/round-stool", "village/crate"};
 static_assert(std::size(kFiles) == kNames);
@@ -61,7 +62,7 @@ bool palette(Bytes bytes, std::vector<Paint>& paints, std::string& error) {
     Value doc;
     if (!json(bytes, memory, doc, error) || doc.structure()->size() > 128) return false;
     const std::pair<const char*, Matter::Kind> kinds[] = {
-        {"blade", Matter::kBlade}, {"wood", Matter::kWood}, {"gold", Matter::kGold}, {"iron", Matter::kIron}, {"steel", Matter::kSteel}, {"cloth", Matter::kCloth},
+        {"clay", Matter::kClay}, {"blade", Matter::kBlade}, {"wood", Matter::kWood}, {"gold", Matter::kGold}, {"iron", Matter::kIron}, {"steel", Matter::kSteel}, {"cloth", Matter::kCloth},
         {"lacquer", Matter::kLacquer}, {"glass", Matter::kGlass}, {"glaze", Matter::kGlaze}, {"sand", Matter::kSand}};
     std::array<bool, 9> found{};
     for (size_t i = 0; i < doc.structure()->size(); i++) {
@@ -228,8 +229,10 @@ struct Reader {
     std::string& reason;
     const std::vector<Paint>& paints;
     const Drawing* drawing = nullptr;
+    bool clay = false;
 
     bool accepts(const Paint& p) const {
+        if (clay) return p.drawing == "pot";
         if (drawing) return p.patch >= 0 || p.drawing == drawing->sprite;
         return village ? p.swatch >= 0 : p.patch >= 0;
     }
@@ -370,7 +373,7 @@ struct Reader {
             !pos.open(doc, bin, whole(attrs, "POSITION"), 3) || !normal.open(doc, bin, whole(attrs, "NORMAL"), 3) ||
             !uv.open(doc, bin, whole(attrs, "TEXCOORD_0"), 2) ||
             !info.open(doc, bin, whole(field(p, "extras"), "surface"), 1) ||
-            ((village || drawing) && (!finish.open(doc, bin, whole(attrs, "_FINISH"), 4) || finish.count != pos.count)) ||
+            ((village || drawing || clay) && (!finish.open(doc, bin, whole(attrs, "_FINISH"), 4) || finish.count != pos.count)) ||
             pos.count > 65536 || pos.count != normal.count || uv.count != pos.count || index.count % 6 || info.count != index.count / 6 * 8 ||
             index.count / 6 > left) return reason = "Use Save to the game. The faces or their surface data are incomplete or too large.", false;
         left -= index.count / 6;
@@ -401,6 +404,33 @@ struct Reader {
             part.faces.push_back(face);
         }
         return true;
+    }
+
+    bool pot(Model& model) {
+        const auto extras = field(doc, "extras");
+        const auto line = field(extras, "profile");
+        auto& profile = model.profile.emplace();
+        reason = "Keep the pot's profile and both meshes. Use Save to the game.";
+        if (model.ordinary || count(line) != profile.knots.size() || model.parts.size() != 4) return false;
+        const auto row = [](const Value& a, double& x, double& y, double& z, double& w) {
+            if (count(a) != 4) return false;
+            x = number(item(a, 0), -1);
+            y = number(item(a, 1), -1);
+            z = number(item(a, 2), -1);
+            w = number(item(a, 3), -1);
+            return x >= 0 && y >= 0 && z >= 0 && w >= 0;
+        };
+        auto& ball = profile.ball;
+        auto& ring = profile.ring;
+        if (!row(field(extras, "ball"), ball.wide, ball.high, ball.across, ball.up) ||
+            !row(field(extras, "ring"), ring.wide, ring.high, ring.across, ring.up)) return false;
+        profile.middle = number(field(extras, "middle"), -1);
+        for (size_t i = 0; i < profile.knots.size(); i++) {
+            auto& p = profile.knots[i];
+            if (!row(item(line, i), p.way, p.wide, p.high, p.light) || p.wide > 7.5 || p.high > 12.6 || p.light > 1 ||
+                (i && p.way - profile.knots[i - 1].way < .1)) return false;
+        }
+        return check_pot(model, reason);
     }
 
     bool read(Bytes bytes, Model& model) {
@@ -566,8 +596,8 @@ bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Mod
 bool replace(Name name, Bytes bytes, std::string& reason) {
     reason = "Please save this model again as a complete GLB.";
     Model next;
-    Reader reader{{}, {}, {}, kMostFaces, name >= kPegged, reason, files().paints, drawing_of(name)};
-    if (!reader.read(bytes, next)) return false;
+    Reader reader{{}, {}, {}, kMostFaces, name >= kPegged, reason, files().paints, drawing_of(name), name == kPot};
+    if (!reader.read(bytes, next) || (name == kPot && !reader.pot(next))) return false;
     for (const bool fine : {true, false}) {
         const auto need = [&](const char* piece) {
             const Part* p = next.part(piece, fine);
@@ -588,7 +618,7 @@ bool replace(Name name, Bytes bytes, std::string& reason) {
             if (!marker("foot") || (name == kTorch && !marker("flame"))) return false;
             continue;
         }
-        if (name >= kPegged) continue;
+        if (name == kPot || name >= kPegged) continue;
         if (!need("lid")) return false;
         const Part* hinge = next.part("hinge", fine);
         const Part* light = next.part("light", fine);

@@ -4,7 +4,7 @@ For a quick look, open **Blender 4.2 or newer**, choose **File → Import → gl
 
 | Folder | Files |
 | --- | --- |
-| [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb`, `torch.glb`, `spiked-block.glb`, `fairy.glb`, `watcher.glb` |
+| [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb`, `torch.glb`, `spiked-block.glb`, `pot.glb`, `fairy.glb`, `watcher.glb` |
 | [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb`, `slab-table.glb`, `dark-table.glb`, `round-stool.glb` and `crate.glb` (take the waved table's place in the preview) |
 | [fortress/](../game/models/fortress/) | `boar.glb`, `demon.glb`, `horned.glb`, `knight.glb`, `tusked.glb`, `wizard.glb` |
 | [lanmola/](../game/models/lanmola/) | `tortoise.glb` also supplies the other shell finishes |
@@ -69,6 +69,31 @@ and stays out of the GLB.
 - Green means the **visible** triangles fit this view. The limit is 10% above the higher of the original count and the allowance (500 full or 160 light for small objects). Orange means simplify the shape or follow the message.
 
 [Discuss a new look first](../CONTRIBUTING.md#what-needs-a-word-before). Copy the edited GLB back into `game/models/` at its original path and commit it. Attach before and after pictures to the pull request. Keep the drawing and `.blend` private. No copies from other games, other people’s models or generated pictures.
+
+## Shape a clay pot
+
+Open `pot.glb` with the workshop script. All pots use this one shape.
+The game turns each pot to show a different tooth of its belt. Blender and the
+large inspection view show the bands in guide colours. Watch the room for the teeth and gleam.
+
+1. Choose **Profile** in the Outliner and use front view (Numpad 1).
+   In Edit Mode move a point along X with **G X**. Try widening the foot by 0.3.
+   The 29 points run from the foot over the gold lip and down to the inside floor.
+   Leave the last point on the axis. Keep the inner wall inside with at least
+   a quarter pixel of clay between it and the belly.
+2. To resize the whole pot, select **body** in Object Mode. Use **S Shift Z**
+   for width or **S Z** for height. Keep the belly 10–15 game pixels across
+   and the lip 8.4–12.6 high. Keep the foot on the floor.
+3. Choose **Save to the game**. The room shows the new contour. Both detail
+   levels, the belt, the pivot for throwing and the pieces follow it. Reopen
+   the GLB to see the fitted rings in Blender. Leave the meshes and UVs intact.
+   A regular glTF export loses the profile.
+
+For a separate check, `python3 tools/beyond.py model out everywhere/pot` copies
+the complete model into `build/models/everywhere/pot/1/`. Edit that copy and
+run `python3 tools/beyond.py model check everywhere/pot`. It checks the closed
+wall, dimensions and fit of both meshes. A bad save leaves the last good pot
+in the room. Send only `pot.glb`.
 
 ## Check a body built in code
 

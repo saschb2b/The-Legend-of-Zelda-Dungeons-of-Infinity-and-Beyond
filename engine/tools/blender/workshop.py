@@ -5,6 +5,7 @@ it. Export evaluated geometry while leaving modifiers and the drawing in
 the artist's scene. Keep the optional finish if nothing has changed.
 """
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -35,7 +36,7 @@ objects = {}
 materials = {}
 original = path.read_bytes()
 chest = path.stem in ('chest', 'golden-chest', 'large-chest', 'ribbon-chest', 'red-present', 'green-present')
-drawn = {'torch': 'sTorch', 'spiked-block': 'sSpikeBlock'}.get(path.stem, '')
+drawn = {'pot': 'pot', 'torch': 'sTorch', 'spiked-block': 'sSpikeBlock'}.get(path.stem, '')
 needs_lock = chest and not path.stem.endswith('present')
 
 
@@ -144,7 +145,8 @@ def signature(ignore_scale=False):
                        tuple(m.name for m in obj.modifiers)))
         if mesh:
             result.append(tuple((slot.material.name if slot.material else '') for slot in obj.material_slots))
-            result.append(tuple(tuple(v.co) for v in mesh.vertices))
+            if obj != guide or not ignore_scale:
+                result.append(tuple(tuple(v.co) for v in mesh.vertices))
             result.append(tuple((tuple(p.vertices), p.material_index, p.use_smooth) for p in mesh.polygons))
             result.append(tuple(e.use_edge_sharp for e in mesh.edges))
             result.append(tuple(tuple(n.vector) for n in mesh.corner_normals))
@@ -221,6 +223,104 @@ def scaled_chest():
     return scenes
 
 
+def pot_line():
+    size = int.from_bytes(original[12:16], 'little')
+    return json.loads(original[20:20 + size])['extras']
+
+
+def add_profile():
+    line = pot_line()['profile']
+    mesh = bpy.data.meshes.new('Profile')
+    mesh.from_pydata([(r, 0, h) for _, r, h, _ in line], [(i, i + 1) for i in range(len(line) - 1)], [])
+    guide = bpy.data.objects.new('Profile', mesh)
+    bpy.context.scene.collection.objects.link(guide)
+    guide.parent = objects['body']
+    guide.show_in_front = True
+    guide.hide_render = True
+    guide.lock_location = guide.lock_rotation = guide.lock_scale = (True, True, True)
+    return guide
+
+
+def profile_point(line, way):
+    # The same cubic section as PotLine::at. Move the existing rings with
+    # their control points and leave the angle, belt coordinates and cuts alone.
+    i = next(i for i in range(len(line) - 1) if way <= line[i + 1][0])
+    a, b = line[i:i + 2]
+    before = line[i - 1] if i else [2 * v - w for v, w in zip(a, b)]
+    after = line[i + 2] if i + 2 < len(line) else [2 * w - v for v, w in zip(a, b)]
+    span = b[0] - a[0]
+    t = (way - a[0]) / span
+
+    def curve(j):
+        start = span * (b[j] - before[j]) / (b[0] - before[0])
+        end = span * (after[j] - a[j]) / (after[0] - a[0])
+        second = 3 * (b[j] - a[j]) - 2 * start - end
+        third = start + end - 2 * (b[j] - a[j])
+        return a[j] + t * (start + t * (second + t * third)), start + t * (2 * second + 3 * t * third)
+
+    return curve(1), curve(2)
+
+
+def save_pot(temp):
+    # The painted surface, both body meshes and the profile that breaks into
+    # shards belong together. One scale on the closed body changes all four.
+    if not source or signature(ignore_scale=True) != unscaled:
+        raise ValueError('Scale body in Object Mode. Keep the pot round and its paint and rings intact.')
+    for obj in geometry():
+        if obj.name != 'body' and tuple(obj.scale) != (1, 1, 1):
+            raise ValueError('Scale body alone. Its paint and simpler version follow automatically.')
+    x, y, z = objects['body'].scale
+    if abs(x - y) > 1e-6 or min(x, z) <= 0:
+        raise ValueError('Use S, Shift Z for the width and S, Z for the height.')
+    scale = (x, z, x)
+    extras = pot_line()
+    line = extras['profile']
+    if not guide or len(guide.data.vertices) != len(line):
+        raise ValueError('Keep all 29 points of Profile.')
+    for knot, vertex in zip(line, guide.data.vertices):
+        r, depth, h = vertex.co
+        if abs(depth) > .0001 or abs(h - knot[2]) > .0001 or r < 0:
+            raise ValueError('Move the points of Profile only along X, to the right of the axis.')
+        if abs(knot[1] - r) > .00001:
+            knot[1] = r
+        knot[1] *= x
+        knot[2] *= z
+    if line[-1][1] or any(k[1] > 7.5 for k in line):
+        raise ValueError('Keep the last point on the axis and every radius within 7.5 pixels.')
+    for key in ('ball', 'ring'):
+        extras[key] = [v * s for v, s in zip(extras[key], (x, z, x, z))]
+    extras['ball'][2] = line[4][1]
+    extras['ring'][0] = line[13][1] - extras['ring'][2]
+    extras['middle'] *= z
+    width = 2 * extras['ball'][2]
+    height = extras['ring'][1] + extras['ring'][3]
+    if not (10 <= width <= 15 and 8.4 <= height <= 12.6):
+        raise ValueError('Keep the pot 10 to 15 pixels across and 8.4 to 12.6 high.')
+
+    def resized(point, origin, painted):
+        p, n, uv, finish = point
+        pos = tuple((v + o) * s - o for v, o, s in zip(p, origin, scale))
+        normal = tuple(Vector(tuple(v / s for v, s in zip(n, scale))).normalized())
+        if not painted or uv[1] < 16:
+            (radius, dr), (height, dh) = profile_point(line, round(uv[1], 2))
+            angle = uv[0] * math.tau / (8 if painted else 1)
+            across, down = math.sin(angle), math.cos(angle)
+            pos = radius * across - origin[0], height, radius * down - origin[2]
+            if painted or abs(n[1]) != 1:
+                normal = tuple(Vector((across * dh, -dr, down * dh)).normalized())
+        if painted:
+            finish = (*(round(127.5 + 127.5 * v) / 255 for v in (normal[0], normal[2], normal[1])), finish[3])
+        return pos, normal, uv, finish
+
+    scenes = {}
+    for title, parts in source.items():
+        group = scenes[title] = {}
+        for name, (origin, faces) in parts.items():
+            group[name] = (origin, [(ink, [resized(p, origin, name.startswith('paint')) for p in corners], surface)
+                                    for ink, corners, surface in faces])
+    binary.write(temp, palette, scenes, extras=extras)
+
+
 def save():
     if bpy.context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
@@ -235,6 +335,11 @@ def save():
     drawings = [(obj, list(obj.users_collection)) for obj in bpy.context.scene.objects
                 if obj.type == 'EMPTY' and obj.empty_display_type == 'IMAGE']
     try:
+        if path.stem == 'pot':
+            save_pot(temp)
+            binary.read(temp)
+            temp.replace(path)
+            return
         scaled = scaled_chest()
         if scaled:
             binary.write(temp, palette, scaled)
@@ -411,5 +516,6 @@ def setup():
 
 stale_drawings = []
 setup()
+guide = add_profile() if path.stem == 'pot' and source else None
 initial = signature()
 unscaled = signature(ignore_scale=True)
