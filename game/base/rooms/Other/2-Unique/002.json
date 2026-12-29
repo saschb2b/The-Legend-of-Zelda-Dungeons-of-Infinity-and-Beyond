@@ -1,0 +1,77 @@
+{
+  "id": 39400,
+  "type": "Unique",
+  "x": 1176,
+  "y": 384,
+  "width": 256,
+  "height": 512,
+  "name": "TreasureRoom",
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "FloorObjs": [
+    {"id":39399, "gid":239, "x":104, "y":144, "width":48, "height":296}
+  ],
+  "Objs": [
+    {"id":39484, "gid":42, "x":72, "y":72, "width":112, "height":72},
+    {"id":39485, "gid":41, "type":"3", "x":72, "y":144, "width":32, "height":32},
+    {"id":39486, "gid":41, "type":"3", "x":152, "y":144, "width":32, "height":32},
+    {"id":39488, "gid":60, "x":80, "y":256, "width":16, "height":32},
+    {"id":39489, "gid":60, "x":80, "y":208, "width":16, "height":32},
+    {"id":39490, "gid":60, "x":80, "y":400, "width":16, "height":32},
+    {"id":39491, "gid":60, "x":80, "y":352, "width":16, "height":32},
+    {"id":39492, "gid":60, "x":80, "y":304, "width":16, "height":32},
+    {"id":39493, "gid":60, "x":160, "y":256, "width":16, "height":32},
+    {"id":39494, "gid":60, "x":160, "y":208, "width":16, "height":32},
+    {"id":39495, "gid":60, "x":160, "y":400, "width":16, "height":32},
+    {"id":39496, "gid":60, "x":160, "y":352, "width":16, "height":32},
+    {"id":39497, "gid":60, "x":160, "y":304, "width":16, "height":32},
+    {"id":39499, "gid":35, "x":80, "y":176, "width":16, "height":16, "properties":{"Item":"oItem_Rupee"}},
+    {"id":39501, "gid":35, "x":160, "y":176, "width":16, "height":16, "properties":{"Item":"oItem_Rupee"}},
+    {"id":39503, "gid":35, "x":104, "y":80, "width":16, "height":16, "properties":{"Item":"oItem_Rupee"}},
+    {"id":39504, "gid":86, "x":112, "y":144, "width":16, "height":16},
+    {"id":39505, "gid":86, "x":128, "y":144, "width":16, "height":16},
+    {"id":39506, "gid":86, "x":112, "y":160, "width":16, "height":16},
+    {"id":39507, "gid":86, "x":128, "y":160, "width":16, "height":16},
+    {"id":39508, "gid":86, "x":112, "y":176, "width":16, "height":16},
+    {"id":39509, "gid":86, "x":128, "y":176, "width":16, "height":16},
+    {"id":39510, "gid":86, "x":112, "y":192, "width":16, "height":16},
+    {"id":39511, "gid":86, "x":128, "y":192, "width":16, "height":16},
+    {"id":39512, "gid":86, "x":112, "y":208, "width":16, "height":16},
+    {"id":39513, "gid":86, "x":128, "y":208, "width":16, "height":16},
+    {"id":39514, "gid":86, "x":112, "y":224, "width":16, "height":16},
+    {"id":39515, "gid":86, "x":128, "y":224, "width":16, "height":16},
+    {"id":39516, "gid":86, "x":120, "y":152, "width":16, "height":16},
+    {"id":39517, "gid":86, "x":120, "y":168, "width":16, "height":16},
+    {"id":39518, "gid":86, "x":120, "y":184, "width":16, "height":16},
+    {"id":39519, "gid":86, "x":120, "y":200, "width":16, "height":16},
+    {"id":39520, "gid":86, "x":120, "y":216, "width":16, "height":16},
+    {"id":39521, "gid":86, "x":120, "y":232, "width":16, "height":16},
+    {"id":39871, "gid":35, "x":120, "y":80, "width":16, "height":16, "properties":{"Item":"oItem_Rupee"}},
+    {"id":39872, "gid":35, "x":136, "y":80, "width":16, "height":16, "properties":{"Item":"oItem_Rupee"}}
+  ],
+  "WallsUpper": [
+    {"id":39380, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":39381, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":39382, "gid":9, "x":16, "y":472, "width":24, "height":24},
+    {"id":39383, "gid":10, "x":216, "y":472, "width":24, "height":24},
+    {"id":39384, "gid":29, "x":40, "y":472, "width":176, "height":24},
+    {"id":39385, "gid":30, "x":16, "y":40, "width":24, "height":432},
+    {"id":39386, "gid":31, "x":216, "y":40, "width":24, "height":432},
+    {"id":39387, "gid":32, "x":40, "y":16, "width":176, "height":24}
+  ],
+  "Doors": [
+    {"id":39401, "gid":1, "x":112, "y":448, "width":32, "height":24}
+  ],
+  "WallsLower": [
+    {"id":39389, "gid":17, "x":40, "y":448, "width":24, "height":24},
+    {"id":39390, "gid":18, "x":192, "y":448, "width":24, "height":24},
+    {"id":39391, "gid":19, "x":40, "y":40, "width":24, "height":24},
+    {"id":39392, "gid":20, "x":192, "y":40, "width":24, "height":24},
+    {"id":39393, "gid":25, "x":64, "y":448, "width":128, "height":24},
+    {"id":39394, "gid":26, "x":40, "y":64, "width":24, "height":384},
+    {"id":39395, "gid":27, "x":192, "y":64, "width":24, "height":384},
+    {"id":39396, "gid":28, "x":64, "y":40, "width":128, "height":24}
+  ],
+  "LowerFloor": [
+    {"id":39388, "x":40, "y":40, "width":176, "height":432}
+  ]
+}
