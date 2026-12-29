@@ -155,6 +155,15 @@ GroundTexel GroundLooks::shade(const GroundPlace& here, float edge, const Slab* 
             if (much < 1) texel = has_earth ? shade_earth(here, out) : style.sort == Style::kSand ? shade_sand(here) : has_joints ? shade_joint(here, out, style) : shade_path(here, style);
             if (much < 1 && !has_earth && style.sort == Style::kPath) carve(here, style, 0.9f, texel);
             if (much > 0) texel.mix(shade_stone(here, std::max(edge, 0.0f), *slab), much);
+            if (much > 0 && slab->sunk > 0 && style_of(slab->ground).outdoors) {
+                // Earth covers the low side first. Its grains break up the line across a tilted stone.
+                const float fall = (here.at_x - slab->x) * slab->tilt_across + (here.at_y - slab->y) * slab->tilt_down;
+                const float over = slab->sunk - 0.76f - fall + 0.22f * here.wide + 0.12f * here.rough - 0.08f * edge;
+                // A thin coat left by rain warms the grain without taking the relief away.
+                const float dust = slab->sunk * unit(0.54f - fall + 0.22f * here.wide + 0.15f * here.rough);
+                texel.cover(style_of(Style::kTrodden).earth.light, dust);
+                if (over > -0.15f) texel.mix(shade_earth(here, -1.6f), soft_step(-0.15f, 0.19f, over));
+            }
             if (slab && style.sort == Style::kSand) {
                 // Whoever has laid a stone there keeps it free, but for its edges. The sun has bleached it, and sand has gathered around it.
                 const bool is_kept = slab->ground == Style::kSteps || slab->ground == Style::kDoorstep;

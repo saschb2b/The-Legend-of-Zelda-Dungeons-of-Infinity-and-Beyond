@@ -198,6 +198,7 @@ private:
     std::unique_ptr<Surroundings> around_;  // only that of the title has any, and the game's first floor in some windows,
     std::unique_ptr<Uplands> uplands_;      // where the village has these
     std::unique_ptr<MeadowBuilder> meadow_;
+    std::vector<GroundPlan::End> ends_[2];  // for what grows on the sides of the street
     std::unique_ptr<GroundPlan> plans_[2];  // of floors whose picture is there already, but nothing of what an eye close to them sees (ground_bodies.h),
     Footing footing_[2];                    // what touches them,
     std::unique_ptr<GroundBodies> bodies_;  // of the one in hand,

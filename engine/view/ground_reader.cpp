@@ -545,7 +545,10 @@ bool GroundReader::step(const RoomTiles& tiles) {
             sort_stones();
             if (tiles.is_outdoors) maps_->read_beyond(tiles, upper_);
             break;
-        case kAround: find_around(tiles); break;
+        case kAround:
+            find_around(tiles);
+            if (tiles.is_outdoors) fray_streets(tiles, ground_);
+            break;
         default: return false;
     }
     stage_++;

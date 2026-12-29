@@ -22,6 +22,7 @@ public:
     // it `is_low`.
     MeadowBuilder(const CellGrid& grid, const Props& props, const std::vector<GrassEdge>& edges, const Flora::Wayside& wayside = {}, std::vector<Rectangle> hung = {}, std::vector<Door> doors = {},
                   double further = 0, const GroundForm::Land* land = nullptr, bool is_low = false);
+    void see_streets(bool upper, const std::vector<GroundPlan::End>& ends) { ends_[upper] = ends; }
     bool step();  // one of a few of about the same length. False if nothing was left to do
     Planter& planter() { return planter_; }
     Meadow take() { return planter_.take(); }
@@ -91,6 +92,7 @@ private:
     const SoftNoise patches_;
     Planter planter_;
     std::vector<Ground> grounds_;
+    std::vector<GroundPlan::End> ends_[2];
     bool has_lawn_ = false;
     uint32_t known_roots_ = 0;  // a bit for each variant (wood_over)
     std::vector<float> to_shut_, to_path_;  // how far it is from the middle of every tile, in pixels
