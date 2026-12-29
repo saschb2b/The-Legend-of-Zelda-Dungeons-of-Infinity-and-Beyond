@@ -129,6 +129,9 @@ SnowyDome Clipped::snow_on(const Dome& dome) const {
     return snow;
 }
 
+// The two red crowns share their lower branches. They fill the space between them below the smaller one.
+double spread_below(double up) { return 0.18 + 0.38 * softly(0.5, -0.5, up); }
+
 // The shade under a dense crown closes it even when the eye looks straight through two leaves.
 // In the tub the lowest ring sinks two pixels into the soil. The drawing has no trunk.
 void Clipped::add_inside(const Dome& dome) {
@@ -137,6 +140,7 @@ void Clipped::add_inside(const Dome& dome) {
     const double radius = tree_.radius * size_ * dome.size;
     const auto at = [&](int side, int row) {
         constexpr double kBush[] = {0.12, 0.42, 0.74, 0.53};
+        constexpr double kWinter[] = {0.39, 0.74, 0.84, 0.56};
         constexpr double kWidth[] = {0.37, 0.71, 0.84, 0.58};
         constexpr double kHeight[] = {-0.64, -0.34, 0.04, 0.55};
         const double turn = side * 2 * kPi / kSides;
@@ -147,7 +151,9 @@ void Clipped::add_inside(const Dome& dome) {
         p.light = 0.10;
         p.turned_x = std::cos(turn);
         p.turned_y = std::sin(turn);
-        const double wide = radius * (tub ? kWidth[row] : kBush[row]);
+        // Winter berries leave more room between them than blossoms. The inner branches follow the broad skirt of each crown.
+        const bool berries = tree_.snows && tree_.picture == kPinkBush;
+        const double wide = radius * (tub ? kWidth[row] : berries ? kWinter[row] : kBush[row]);
         // The shade must lean with the flowers or its upper rim cuts through the back.
         Vector middle = dome.middle;
         if (tree_.picture == kYellowPicture) {
@@ -159,6 +165,10 @@ void Clipped::add_inside(const Dome& dome) {
         }
         p.x += p.turned_x * wide + middle.x;
         p.y = p.turned_y * wide + middle.y;
+        if (berries) {
+            p.colours = kNeedleColours;
+            if (dome.size == 1) p.y += p.turned_y * wide * spread_below(kHeight[row]);
+        }
         p.z += middle.z;
         return p;
     };
@@ -306,8 +316,7 @@ void Clipped::add_twig(const Dome& dome, int which, const Vector& way) {
     Vector root = around_ && tree_.picture == kYellowPicture ? yellow(dome, way, wide, rise)
                                                             : dome.middle + Vector{way.x * wide, way.y * wide, way.z * (way.z > 0 ? rise : below_by)};
     if (around_ && tree_.blooms) {
-        // The red crowns share their lower branches. Fill the space between them below the smaller one.
-        if (tree_.behind > 0 && dome.size == 1) root.y += way.y * wide * (0.18 + 0.38 * softly(0.5, -0.5, way.z));
+        if (tree_.behind > 0 && dome.size == 1) root.y += way.y * wide * spread_below(way.z);
         root.z += (tree_.tub > 0 ? 1.25 : 0.90) * waves * softly(-0.9, 0.2, way.z);
     }
     const Vector outline = way - eye_ * dot(way, eye_), aside = unit(cross(way, Vector{0.3, 0.9, 0.1})), above = cross(way, aside);
@@ -321,6 +330,9 @@ void Clipped::add_twig(const Dome& dome, int which, const Vector& way) {
     like.bough = static_cast<int>((std::atan2(way.y, way.x) / kPi + 1) * 3) * 5;
     // Below the edge of the snow it is dark.
     if (tree_.snows) like.light *= 1 - 0.35 * softly(0.22, 0.02, snow_on(dome).line_at(std::atan2(way.y, way.x)) - way.z);
+    // Snow on the ground reflects a little light into the low branches of the berry hedge.
+    const bool hedge = around_ && tree_.snows && tree_.picture == kPinkBush;
+    if (hedge) like.light += (1 - like.light) * (0.18 + 0.10 * order) * softly(0.25, -0.5, way.z);
     const bool berries = tree_.snows && tree_.blooms;
     SeasonLeaf season{tree_.blooms ? SeasonLeaf::kBlossom : SeasonLeaf::kGreen, tree_.blooms ? tree_.blossoms : tree_.colours};
     // What the light reaches turns first, and all around in soft patches.
@@ -340,6 +352,10 @@ void Clipped::add_twig(const Dome& dome, int which, const Vector& way) {
         const double low = around_ && tree_.tub <= 0 ? 0.09 + 0.16 * softly(0.1, 0.75, -way.z) : 0;
         const double half = (tree_.blooms ? tree_.leaf : 3.3) * (0.44 + 0.16 * chances(5)) * (1 + low);
         if (berries) {
+            // Along the lower edge the berries turn away from the path. A sprig behind them closes the gaps between clusters.
+            if (hedge && way.z < -0.08 && which % 2 == 0) {
+                add_sprig(like, which, root, way, aside * std::cos(turn) + above * std::sin(turn), nearer);
+            }
             like.own *= 0.62;
             leaves_.add_berries(like, root, faces, half * 1.1, dome.nearer + 1.4 * order);
             return;

@@ -4983,30 +4983,65 @@ msgctxt "options.frame_limit.help"
 msgid "How many pictures a second there are at most. At first as many as your display shows. Fewer keep your device cooler and quieter."
 msgstr "So viele Bilder pro Sekunde gibt es höchstens, anfangs so viele, wie dein Bildschirm zeigt. Mit weniger bleibt dein Gerät kühler und leiser."
 
-#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+#. How bright the picture is on a screen with a higher range of brightness (HDR). It opens a page with two numbers, options.hdr_page
 msgctxt "options.hdr_white"
 msgid "HDR brightness"
 msgstr "HDR-Helligkeit"
 
-#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+#. How bright the picture is on a screen with a higher range of brightness (HDR). It opens a page with two numbers, options.hdr_page
 msgctxt "options.hdr_white.help"
-msgid "How bright white is. All that shines goes above it. Automatic takes the brightness of your other games. In a dark room less is easier on the eyes."
-msgstr "Wie hell Weiß ist. Alles, was leuchtet, liegt darüber. „Automatisch“ übernimmt die Helligkeit deiner anderen Spiele. Im Dunkeln schont ein kleinerer Wert die Augen."
+msgid "How bright white is, and how bright a flame may be. The page behind this shows both. In a dark room less is easier on the eyes."
+msgstr "Wie hell Weiß ist und wie hell eine Flamme sein darf. Die Seite dahinter zeigt beides. Im Dunkeln schont weniger die Augen."
 
 #. This word itself is what one looks at: it is as white as it gets
 msgctxt "options.hdr_white.sample"
 msgid "White"
 msgstr "Weiß"
 
-#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+#. How bright the picture is on a screen with a higher range of brightness (HDR): as the screen itself says
 msgctxt "options.hdr_white.automatic"
 msgid "Automatic"
 msgstr "Automatisch"
 
-#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+#. The same, if the player has chosen a number
+msgctxt "options.hdr_white.custom"
+msgid "Custom"
+msgstr "Eigene"
+
+#. How bright white or the brightest light is on a screen with a higher range of brightness (HDR). "nits" is the unit
 msgctxt "options.hdr_white.nits"
 msgid "{number} nits"
 msgstr "{number} Nits"
+
+#. The page for the brightness of a screen with HDR: the first of its two rows, and the heading on a sheet of parchment above them. White paper and white
+#. words are as bright as this
+msgctxt "options.hdr_page.white"
+msgid "White"
+msgstr "Weiß"
+
+#. The page for the brightness of a screen with HDR: the second of its two rows, and the heading on a sheet of parchment above them. No flame and no lightning
+#. is brighter than this
+msgctxt "options.hdr_page.light"
+msgid "Brightest light"
+msgstr "Hellstes Licht"
+
+#. The page for the brightness of a screen with HDR: the value of a row that the player has not changed. The number is what the screen says of itself. One line
+#. between two arrows
+msgctxt "options.hdr_page.automatic"
+msgid "Automatic ({number} nits)"
+msgstr "Automatisch ({number} Nits)"
+
+#. The page for the brightness of a screen with HDR: what to look for while the first row is chosen. It stands on the sheet of parchment that is meant with
+#. "this page"
+msgctxt "options.hdr_page.white.help"
+msgid "This page should be easy to read, and never dazzle you. Automatic is as bright as your other programs."
+msgstr "Diese Seite soll gut lesbar sein und dich nie blenden. „Automatisch“ ist so hell wie deine anderen Programme."
+
+#. The page for the brightness of a screen with HDR: what to look for while the second row is chosen. Beside it there is a window full of light with a small
+#. sun in it, which one sees less and less
+msgctxt "options.hdr_page.light.help"
+msgid "Go up until the sun in the light has just disappeared. That is as bright as your display can be."
+msgstr "Geh so weit hoch, bis die Sonne im Licht gerade verschwunden ist. Heller kann dein Bildschirm nicht."
 
 msgctxt "options.frame_rate"
 msgid "Frame rate"
@@ -5785,24 +5820,24 @@ msgstr ""
 "Basiert auf Dungeons of Infinity {version}\n"
 "von Justin Bohemier"
 
-#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+#. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep"
 msgid "Keep HDR?"
 msgstr "HDR behalten?"
 
-#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+#. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep.wait"
 msgid "If anything looks wrong, just wait. It goes off in {count} second."
 msgid_plural "If anything looks wrong, just wait. It goes off in {count} seconds."
 msgstr[0] "Wenn etwas falsch aussieht, warte einfach. In {count} Sekunde geht es aus."
 msgstr[1] "Wenn etwas falsch aussieht, warte einfach. In {count} Sekunden geht es aus."
 
-#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+#. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep.yes"
 msgid "Keep it"
 msgstr "Behalten"
 
-#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+#. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep.no"
 msgid "Switch it off"
 msgstr "Ausschalten"
