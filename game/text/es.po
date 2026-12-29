@@ -7155,7 +7155,7 @@ msgstr "{number} %"
 #. Main menu row and page heading
 msgctxt "together.title"
 msgid "Together"
-msgstr "A dúo"
+msgstr "Juntos"
 
 #. Together and Pause, one row
 msgctxt "together.invite"
@@ -7172,7 +7172,7 @@ msgctxt "together.couch"
 msgid "On one screen"
 msgstr "En la misma pantalla"
 
-#. The whole page for two players with two controllers
+#. How to join on one screen with another controller
 msgctxt "together.couch_detail"
 msgid "While you play, press {@join} on another controller."
 msgstr "Mientras juegas, presiona {@join} en otro mando."
@@ -7222,14 +7222,14 @@ msgctxt "together.connecting"
 msgid "Connecting"
 msgstr "Conectando"
 
-#. Below the invitation code, one line
-msgctxt "together.waiting"
-msgid "Waiting for your friend"
-msgstr "Esperando visita"
+#. An unoccupied place on the invitation and pause pages, one short word
+msgctxt "together.empty"
+msgid "Open"
+msgstr "Libre"
 
 #. Looking up a code, one line
 msgctxt "together.looking"
-msgid "Looking for your friend"
+msgid "Looking for the adventure"
 msgstr "Buscando la partida"
 
 #. The adventure is being sent, one line
@@ -7245,7 +7245,7 @@ msgstr "Esperando la conexión"
 #. Pause heading, one line. Your friend's name has up to twelve letters
 msgctxt "together.friend"
 msgid "Friend: {name}"
-msgstr "A dúo con {name}"
+msgstr "Con {name}"
 
 #. Host's pause menu and page heading, one word for the four pictures friends enter
 msgctxt "together.code"
@@ -7329,13 +7329,13 @@ msgstr "No hay ninguna partida con este código."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.other_version"
-msgid "Your friend has another version."
-msgstr "Ustedes necesitan la misma versión."
+msgid "You need the same version."
+msgstr "Necesitan la misma versión."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.full"
-msgid "This game is full."
-msgstr "Ya hay dos personas jugando."
+msgid "This adventure is full."
+msgstr "Ya no hay sitio en esta aventura."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.refused"

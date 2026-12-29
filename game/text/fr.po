@@ -7140,7 +7140,7 @@ msgstr "{number} %"
 #. Main menu row and page heading
 msgctxt "together.title"
 msgid "Together"
-msgstr "À deux"
+msgstr "Ensemble"
 
 #. Together and Pause, one row
 msgctxt "together.invite"
@@ -7157,7 +7157,7 @@ msgctxt "together.couch"
 msgid "On one screen"
 msgstr "Sur le même écran"
 
-#. The whole page for two players with two controllers
+#. How to join on one screen with another controller
 msgctxt "together.couch_detail"
 msgid "While you play, press {@join} on another controller."
 msgstr "Pendant la partie, appuyez sur {@join} sur une autre manette."
@@ -7207,15 +7207,15 @@ msgctxt "together.connecting"
 msgid "Connecting"
 msgstr "Connexion en cours"
 
-#. Below the invitation code, one line
-msgctxt "together.waiting"
-msgid "Waiting for your friend"
-msgstr "En attente de votre partenaire"
+#. An unoccupied place on the invitation and pause pages, one short word
+msgctxt "together.empty"
+msgid "Open"
+msgstr "Libre"
 
 #. Looking up a code, one line
 msgctxt "together.looking"
-msgid "Looking for your friend"
-msgstr "Recherche de votre partenaire"
+msgid "Looking for the adventure"
+msgstr "Recherche de la partie"
 
 #. The adventure is being sent, one line
 msgctxt "together.joining"
@@ -7230,7 +7230,7 @@ msgstr "En attente de connexion"
 #. Pause heading, one line. Your friend's name has up to twelve letters
 msgctxt "together.friend"
 msgid "Friend: {name}"
-msgstr "À deux avec {name}"
+msgstr "Avec {name}"
 
 #. Host's pause menu and page heading, one word for the four pictures friends enter
 msgctxt "together.code"
@@ -7314,13 +7314,13 @@ msgstr "Aucune partie avec ce code."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.other_version"
-msgid "Your friend has another version."
-msgstr "Vos deux jeux doivent avoir la même version."
+msgid "You need the same version."
+msgstr "Il faut la même version du jeu."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.full"
-msgid "This game is full."
-msgstr "Cette partie est déjà complète."
+msgid "This adventure is full."
+msgstr "Cette aventure est complète."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.refused"
@@ -7330,7 +7330,7 @@ msgstr "Votre partenaire a dit non."
 #. Together, one line when a connection fails
 msgctxt "together.error.gone"
 msgid "You are no longer connected."
-msgstr "Votre partenaire n'est plus là."
+msgstr "Vous n’êtes plus connecté."
 
 #. Windows needs this package to start Epic Online Services
 msgctxt "together.error.runtime"

@@ -6897,7 +6897,7 @@ msgctxt "together.couch"
 msgid "On one screen"
 msgstr "同じ画面で遊ぶ"
 
-#. The whole page for two players with two controllers
+#. How to join on one screen with another controller
 msgctxt "together.couch_detail"
 msgid "While you play, press a button on a second controller."
 msgstr "プレイ中に別のコントローラーのボタンを押します。"
@@ -6937,15 +6937,15 @@ msgctxt "together.connecting"
 msgid "Connecting"
 msgstr "接続中"
 
-#. Below the invitation code, one line
-msgctxt "together.waiting"
-msgid "Waiting for your friend"
-msgstr "友だちを待っています"
+#. An unoccupied place on the invitation and pause pages, one short word
+msgctxt "together.empty"
+msgid "Open"
+msgstr "空き"
 
 #. Looking up a code, one line
 msgctxt "together.looking"
-msgid "Looking for your friend"
-msgstr "友だちを探しています"
+msgid "Looking for the adventure"
+msgstr "冒険を探しています"
 
 #. The adventure is being sent, one line
 msgctxt "together.joining"
@@ -7014,12 +7014,12 @@ msgstr "このコードの冒険はありません。"
 
 #. Together, one line when a connection fails
 msgctxt "together.error.other_version"
-msgid "Your friend has another version."
-msgstr "友だちとバージョンが違います。"
+msgid "You need the same version."
+msgstr "同じバージョンが必要です。"
 
 #. Together, one line when a connection fails
 msgctxt "together.error.full"
-msgid "This game is full."
+msgid "This adventure is full."
 msgstr "定員に達しています。"
 
 #. Together, one line when a connection fails
