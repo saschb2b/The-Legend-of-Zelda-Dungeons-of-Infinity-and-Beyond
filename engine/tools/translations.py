@@ -32,6 +32,7 @@ KNOWN = {
     'ca': ('Català', NOT_ONE), 'cs': ('Čeština', 'nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);'), 'da': ('Dansk', NOT_ONE), 'de': ('Deutsch', NOT_ONE),
     'es': ('Español', NOT_ONE), 'et': ('Eesti', NOT_ONE), 'eu': ('Euskara', NOT_ONE), 'fi': ('Suomi', NOT_ONE), 'fr': ('Français', ABOVE_ONE), 'gl': ('Galego', NOT_ONE),
     'hr': ('Hrvatski', f'nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : {SLAVIC});'), 'hu': ('Magyar', NOT_ONE), 'it': ('Italiano', NOT_ONE),
+    'ja': ('日本語', 'nplurals=1; plural=0;'),
     'nb': ('Norsk bokmål', NOT_ONE), 'nl': ('Nederlands', NOT_ONE), 'pl': ('Polski', f'nplurals=3; plural=(n==1 ? 0 : {SLAVIC});'), 'pt': ('Português', NOT_ONE),
     'pt-BR': ('Português (BR)', ABOVE_ONE), 'ro': ('Română', 'nplurals=3; plural=(n==1 ? 0 : n==0 || (n%100>0 && n%100<20) ? 1 : 2);'),
     'sk': ('Slovenčina', 'nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);'), 'sv': ('Svenska', NOT_ONE), 'tr': ('Türkçe', NOT_ONE),
@@ -190,8 +191,9 @@ def look_at(language, english):
             found.append(Finding('old', entry, f'the English was "{entry.source}" and is now "{source.source}"'))
     texts = {key: entry.texts for key, entry in said.items() if key in known and any(entry.texts)}
     for key in filter(text_space.is_message, texts):
-        for alone in sorted({measure.left_alone(text_space.filled(text, texts)) for text in texts[key]} - {''}):
-            found.append(Finding('hint', said[key], f'"{alone}" stands on a page of its own. Say it a little shorter, or let the next page begin before that sentence, with an empty line'))
+        for text in texts[key]:
+            for page, last, first in measure.cut_sentences(text_space.filled(text, texts)):
+                found.append(Finding('hint', said[key], f'page {page} breaks a sentence between "{last}" and "{first}"'))
     for key, text, lacks in text_space.too_long(texts):
         found.append(Finding('long', said[key], '"{}" {}'.format(text.replace('\n', ' / '), lacks)))
     lines = {entry.key: entry for entry in language.entries}

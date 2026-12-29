@@ -18,7 +18,7 @@ public:
     static constexpr int kTop = 2, kHeight = 11;  // where the capitals of a line begin, and how high they are
 
     // Takes the picture out of the pack. False with a reason if something in it is wrong.
-    bool start(Graphics& graphics, const Archive& pack, std::string& error);
+    bool start(Graphics& graphics, const Archive& pack, std::string& error, const std::string& language = {});
 
     // Texts are UTF-8. All sizes are pixels of the picture. A letter that it does not have is as wide as a space and stays empty.
     int width(std::string_view text) const;

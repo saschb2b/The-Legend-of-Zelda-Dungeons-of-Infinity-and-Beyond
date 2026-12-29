@@ -65,7 +65,8 @@ Pixels make_light() {
 
 // --- Beginning and end --------------------------------------------------------------------------------------------------------------
 
-bool FirstPage::start(Bytes pack, std::string& error, bool can_lose_context) {
+bool FirstPage::start(Bytes pack, std::string& error, bool can_lose_context, const std::string& language) {
+    language_ = language;
     if (can_lose_context) graphics_.keep_copies();
     started_ = archive_.open(pack, error) && read_picture("setup/scene.png", scene_, error) && read_picture("setup/title.png", title_, error) &&
                graphics_.start(Window::find_function, error);
@@ -107,7 +108,7 @@ bool FirstPage::start_text() {
         panel_texts_[vertex ? 0 : 1] = read_shader(archive_, "shd_NovaPanel", vertex);
         spark_texts_[vertex ? 0 : 1] = read_shader(archive_, "shd_NovaSpark", vertex);
     }
-    if (!letters_.start(graphics_, archive_, error)) {
+    if (!letters_.start(graphics_, archive_, error, language_)) {
         log_line("beyond: the first page has no text: %s", error.c_str());
         return false;
     }

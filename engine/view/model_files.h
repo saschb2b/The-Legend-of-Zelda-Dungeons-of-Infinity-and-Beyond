@@ -6,6 +6,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/bytes.h"
@@ -13,7 +14,7 @@
 
 namespace beyond::ModelFiles {
 
-enum Name { kChest, kGolden, kLarge, kGreen, kRed, kRibbon, kPegged, kWaved, kSign, kStool, kNames };
+enum Name { kChest, kGolden, kLarge, kGreen, kRed, kRibbon, kTorch, kSpikes, kPegged, kWaved, kSign, kStool, kSlabTable, kDarkTable, kRoundStool, kCrate, kNames };
 constexpr size_t kMaxBytes = 4 * 1024 * 1024;
 struct Paint {
     std::string name;
@@ -21,6 +22,7 @@ struct Paint {
     int patch = -1, swatch = -1;
     uint32_t tones[4]{};
     double grain = 0, streaks = 1;
+    std::string drawing;
 };
 struct Point {
     float x, y, z, nx, ny, nz;
@@ -47,6 +49,14 @@ struct Model {
 };
 
 using Read = std::function<bool(const std::string&, std::vector<uint8_t>&)>;
+// Meshes that take their colours directly from a sprite. In an ordinary
+// export each named part also owns any new geometry parented under it.
+struct Drawing {
+    const char* sprite;
+    const char* upper;  // first part above the base
+    std::vector<std::string> parts;
+};
+const Drawing* drawing_of(Name name);
 std::string path(Name name);
 void start(Read read);
 void stop();
@@ -59,6 +69,9 @@ uint32_t swatch(int number, uint32_t fallback);
 // Decode into an empty model, without installing it. A catalogue can have its own palette.
 bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Model& model, std::string& reason);
 bool replace(Name name, Bytes bytes, std::string& reason);
-void put(const Modeller& maker, Name name, int frame = 0);
+// An optional choice per named part, shared by both details. Zero omits
+// the part, one keeps its own colour, other values tint the surface.
+using Selection = std::function<double(std::string_view)>;
+void put(const Modeller& maker, Name name, int frame = 0, const Selection& select = {});
 
 }  // namespace beyond::ModelFiles

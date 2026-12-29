@@ -29,14 +29,14 @@ msgstr "Bienvenue au village rebelle ! Pas d'entourloupe, ou c'est la fosse du S
 | `*magic mushroom*` | Stands out in gold. Mark the same thing |
 | `{@action}` `{@sword}` | The picture of a button, or "action button" in the flat view. An article stands in front of the @, as in `{the @action}`: only the words have it, and in the case that your language needs there, `{dem @action}` |
 | `\n` | The line ends here. All other lines break by themselves |
-| `\n\n` | Here begins the next page of a message. A page has three lines. Put one in where a joke would be cut |
+| `\n\n` | Here begins the next page of a message. A page holds three lines of whole sentences. Keep the final question to two lines to leave room for the answers |
 | `\|` | People say what stands before it as Link walks by, so put it behind a sentence or a comma. It is never seen |
 | `(Zelda) ` | At the beginning of a page: who says it. The names are in `play.names` |
 | `^` | Ends a title |
 | `\-` | A long word may break here where it has little space, as in the title on the map: `Schloss\-keller`. Everywhere else nobody sees it |
 | `msgstr[0]` `msgstr[1]` | The forms for one and for many, by the rule in the head |
 
-In Japanese, write without spaces. The game keeps small kana and closing punctuation with the sign before them, and keeps an opening bracket with the sign after it. A number, a Latin word, a button or a word in gold stays whole.
+In Japanese, write without spaces between words. Between sentences after ！ or ？ put one Japanese space (U+3000). It takes half a cell in the pixel letters and a third in the smooth ones, and goes away at a line break. The game keeps small kana and closing punctuation with the sign before them, and keeps an opening bracket with the sign after it. A number, a Latin word, a button or a word in gold stays whole.
 
 Buttons, rows and hints have little space, so look for the shorter word first. `python3 tools/beyond.py text it` measures every text and says which ones are too wide for their place. GitHub does the same with every pull request, and the page of its checks has the list.
 
@@ -62,6 +62,8 @@ The game has all letters of the Latin alphabet with their accents, from Portugue
 | `… text find dragon` | Every text with this word, in all languages |
 
 When an English sentence changes, its translations stay in the game and count as old until somebody has looked at them.
+
+The Japanese pack holds just the signs in its texts. When a new word needs a sign the pack lacks, [add its drawings](../engine/docs/TEXT.md#japanese-letters) and build again before trying the new file.
 
 ## The home page
 

@@ -4,6 +4,7 @@
 //   test_app_setup package ZIP PORT [FOLDER]   with the real one: PortMaster's zeldadoi.zip, and what `unzip -p` gives as
 //                                              zeldadoi/zeldadoi.port. Takes about two minutes
 //   test_app_setup slow ZIP PORT [FOLDER]      only once each, to see on a slow disk how long the program stands still
+//   test_app_setup both OLD_ZIP NEW_ZIP FOLDER    install each in 64 KiB pieces, counting memory
 #include "app/setup.h"
 
 #include <algorithm>
@@ -257,9 +258,38 @@ void check_others(const fs::path& folder) {
     check(!install((folder / "small.zip").u8string(), folder.u8string(), error) && error.find("version") != error.npos, "install takes only the real one: " + error);
 }
 
+// Keep neither the source nor the result in memory, even in the test.
+void from_disk(const char* path, const fs::path& folder, OriginalGame wanted) {
+    FileReader source;
+    if (!source.open(path)) return check(false, "cannot open the package");
+    std::string error;
+    const size_t before = most_used = used;
+    Setup setup;
+    if (!setup.start(folder.u8string(), error)) return check(false, error);
+    std::vector<uint8_t> piece(65536);
+    while (setup.received() < source.size()) {
+        const auto size = static_cast<size_t>(std::min<uint64_t>(piece.size(), source.size() - setup.received()));
+        if (!source.read(setup.received(), piece.data(), size)) return check(false, "short read");
+        if (!setup.put({piece.data(), size}, error)) return check(false, error);
+    }
+    const size_t took = most_used - before + sizeof(Setup);
+    check(took < 1000000, "under one MB during installation");
+    check(setup.expected() == wanted.zip_size && setup.progress() == 1, "the right package");
+    if (!setup.finish(error)) return check(false, error);
+    check(file_size((folder / "zeldadoi.port").u8string()) == wanted.size, "the right file");
+    printf("      %llu bytes installed, peak %zu bytes with the input buffer\n", static_cast<unsigned long long>(wanted.size), took);
+}
+
 }  // namespace
 
 int main(int count, char** arguments) {
+    if (count == 5 && strcmp(arguments[1], "both") == 0) {
+        const fs::path folder = fs::path(arguments[4]) / "test_app_setup.tmp";
+        from_disk(arguments[2], folder, {});
+        from_disk(arguments[3], folder, kNewer);
+        fs::remove_all(folder);
+        return result();
+    }
     const bool slow = count > 3 && strcmp(arguments[1], "slow") == 0, real = slow || (count > 3 && strcmp(arguments[1], "package") == 0);
     const fs::path root = fs::path(count > (real ? 4 : 1) ? arguments[count - 1] : ".") / "test_app_setup.tmp";
     std::error_code ignored;

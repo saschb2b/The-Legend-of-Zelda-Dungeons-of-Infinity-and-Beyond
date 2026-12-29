@@ -26,6 +26,7 @@
 namespace beyond {
 
 struct Game {
+    bool from_tables = false;  // the packed game uses checked external sound groups
     // --- The game ----------------------------------------------------------------------------------------------------
     struct General {
         int bytecode = 0;                    // version of the bytecode, always 17

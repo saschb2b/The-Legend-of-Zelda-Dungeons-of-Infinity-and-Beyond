@@ -226,6 +226,7 @@ constexpr const char* kLensMain = R"(
 uniform sampler2D gm_BaseTexture;  // alpha is the row in which something stands
 uniform sampler2D Soft;
 uniform sampler2D Air;
+uniform float Lift;
 uniform vec4 Haze;                 // its colour at the far end
 #ifdef HDR
 uniform sampler2D Light;           // what is brighter than white, as blurred as Soft
@@ -327,6 +328,12 @@ void main() {
 #endif
     colour += air.rgb * bare * (1.0 - colour) * (1.0 - clear.z * smoothstep(clear.x, clear.y, dot(soft - colour, vec3(0.4))));
     colour = graded(colour, 0.05, 0.6);
+    // Only what the game already shows. No light reaches a pixel that was black, and a lamp keeps its highlights.
+    if (Lift > 0.0) {
+        float visible = max(colour.r, max(colour.g, colour.b));
+        float shade = 1.0 + 8.0 * visible;
+        colour *= 1.0 + 3.0 * Lift * smoothstep(0.008, 0.030, visible) / (shade * shade);
+    }
 #ifdef FAR
     // Most of this picture is a forest at night, so its darkest places get a little lighter still.
     float known = dot(colour, vec3(2.4, 4.7, 0.9));

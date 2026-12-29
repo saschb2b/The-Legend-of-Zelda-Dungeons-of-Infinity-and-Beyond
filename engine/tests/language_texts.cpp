@@ -115,6 +115,7 @@ void check_plural() {
 void check_choice() {
     const std::vector<std::string> there = {"de", "en", "es", "fr", "pt-BR"};
     const auto choose = [&there](std::vector<std::string> wanted) { return choose_language(wanted, there); };
+    for (const char* locale : {"ja", "ja-JP", "ja_JP.UTF-8"}) check_same(choose_language({locale}, {"en", "ja"}), "ja", locale);
     check_same(choose({"es-MX"}), "es", "Mexico");
     check_same(choose({"pt-PT"}), "pt-BR", "Portugal has nothing closer");
     check_same(choose({"pt_BR.UTF-8"}), "pt-BR", "a name of Linux");

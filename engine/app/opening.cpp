@@ -72,7 +72,7 @@ void Opening::draw(Window& window, const Input& input, uint32_t canvas, double n
     std::string error;
     if (!is_quiet_) light_.stop();
     if (!draws() && !is_missing_) {
-        is_missing_ = is_quiet_ ? !light_.start(pack_, error, can_lose_context_) : !page_.start(pack_, error, can_lose_context_);
+        is_missing_ = is_quiet_ ? !light_.start(pack_, error, can_lose_context_, texts_->language()) : !page_.start(pack_, error, can_lose_context_, texts_->language());
         if (is_missing_) log_line("there is no first page: %s", error.c_str());
         lit_ = now;
     }

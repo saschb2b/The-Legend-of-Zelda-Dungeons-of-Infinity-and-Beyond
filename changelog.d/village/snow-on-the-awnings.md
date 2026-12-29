@@ -1,0 +1,1 @@
+- **Soft snow gathers on the little awnings above village windows.** It thins towards the wooden edges.

@@ -29,48 +29,93 @@ function NovaWords_Button(mark) {
 }
 
 // Only a real space disappears at the start of a line. Keep marks until the box has measured their whole words.
-function NovaWords_Wrap(words, width, size, room) {
-    var lines = [], message = room > 0;
+function NovaWords_Wrap(words, width, size, message) {
+    var lines = [];
     for (var first = 0; first < array_length(words);) {
-        var line = "", past = first, sentence = first, thought = "";
+        var line = "", past = first, half = array_length(words);
         while (past < array_length(words)) {
             var word = words[past];
-            if (past == first && first > 0 && string_char_at(word, 1) == " ") word = string_delete(word, 1, 1);
+            if (past == first && first > 0 && string_pos(string_char_at(word, 1), " 　") > 0) word = string_delete(word, 1, 1);
             var longer = line + (message ? NovaWords_Plain(word) : word);
-            if (past > first && (message ? string_width(longer) >= width : NovaUI_RunsWidth(NovaUI_SplitRuns(longer), size) > width)) break;
+            var used = message ? string_width(longer) : NovaUI_RunsWidth(NovaUI_SplitRuns(longer), size);
+            if (past > first && (message ? used >= width : used > width)) break;
             line = longer;
             past++;
-            if (room == 1 && NovaWords_EndsSentence(line)) {
-                sentence = past;
-                thought = line;
-            }
+            if (used * 2 >= width) half = min(past, half);
         }
-        if (room == 1 && sentence > first && past < array_length(words)) {
-            past = sentence;
-            line = thought;
+        if (past < array_length(words)) {
+            var chosen = beyond_line_end(words, first, half, past);
+            if (chosen < past) {
+                past = chosen;
+                line = string_join_ext("", words, first, past - first);
+                if (first > 0 && string_pos(string_char_at(line, 1), " 　") > 0) line = string_delete(line, 1, 1);
+                if (message) line = NovaWords_Plain(line);
+            }
         }
         array_push(lines, line);
         first = past;
-        if (message) room = room == 1 ? 3 : room - 1;
     }
     return lines;
 }
 
-// The lines of a text as the box of the game has them, three on a page. On a sign the first page is `centred` if it is a single line
-function NovaWords_Lines(text, font, width, centred = false) {
+// Keep the author's line breaks inside a sentence. A list can turn after its heading or between entries.
+function NovaWords_Thoughts(text) {
+    var parts = string_split(text, "\n"), thoughts = [], thought = "";
+    for (var i = 0; i < array_length(parts); i++) {
+        if (i > 0) thought += "\n";
+        var words = NovaPassing_Words(parts[i]);
+        for (var j = 0; j < array_length(words); j++) {
+            thought += words[j];
+            var last = j + 1 == array_length(words);
+            if (last ? (NovaWords_EndsSentence(thought) || string_pos(string_char_at(thought, string_length(thought)), ":)：）") > 0) : NovaPassing_Ends(words, j + 1)) {
+                array_push(thoughts, thought);
+                thought = "";
+            }
+        }
+    }
+    if (thought != "") array_push(thoughts, thought);
+    return thoughts;
+}
+
+// Measure the whole page again when another sentence joins its last line. An author's own line has two pixels more, as in Pezo's letter.
+function NovaWords_Rows(text, font, width, most) {
+    var parts = string_split(text, "\n"), lines = [];
+    for (var i = 0; i < array_length(parts); i++) {
+        var plain = NovaWords_Plain(parts[i]);
+        if (string_width(plain) <= most) array_push(lines, plain);
+        else {
+            var words = beyond_line_words(parts[i]);
+            if (words == undefined) lines = array_concat(lines, SplitSentenceToArray(plain, font, width));
+            else lines = array_concat(lines, NovaWords_Wrap(words, width, 1, true));
+        }
+    }
+    return lines;
+}
+
+// A page takes whole sentences. In the flat view the answers need the third line of the last page.
+function NovaWords_Lines(text, font, width, centred = false, answers = false) {
     var lines = [], pages = string_split(text, "\n\n");
     draw_set_font(font);
     for (var i = 0; i < array_length(pages); i++) {
-        while (array_length(lines) mod 3 != 0) array_push(lines, "");
-        var parts = string_split(pages[i], "\n");
-        // A line that the text ends itself has two pixels more: one in Pezo's letter needs them
-        var most = array_length(parts) > 1 ? width + 2 : width;
-        for (var j = 0; j < array_length(parts); j++) {
-            var plain = NovaWords_Plain(parts[j]);
-            if (string_width(plain) <= most) array_push(lines, plain);
-            else lines = array_concat(lines, NovaMessage_BreakLines(parts[j], font, width, 3 - array_length(lines) mod 3));
+        var thoughts = NovaWords_Thoughts(pages[i]), most = string_pos("\n", pages[i]) > 0 ? width + 2 : width;
+        var here = "", rows = [];
+        for (var j = 0; j < array_length(thoughts); j++) {
+            var longer = here + thoughts[j];
+            var together = NovaWords_Rows(longer, font, width, most);
+            var last = i + 1 == array_length(pages) && j + 1 == array_length(thoughts);
+            if (here != "" && array_length(together) > (answers && last ? 2 : 3)) {
+                lines = array_concat(lines, rows);
+                while (array_length(lines) mod 3 != 0) array_push(lines, "");
+                longer = string_trim(thoughts[j]);
+                if (string_char_at(longer, 1) == "　") longer = string_delete(longer, 1, 1);
+                together = NovaWords_Rows(longer, font, width, most);
+            }
+            here = longer;
+            rows = together;
         }
+        lines = array_concat(lines, rows);
         if (centred && array_length(lines) == 1) array_insert(lines, 0, "");
+        if (i + 1 < array_length(pages)) while (array_length(lines) mod 3 != 0) array_push(lines, "");
     }
     return lines;
 }
@@ -78,11 +123,11 @@ function NovaWords_Lines(text, font, width, centred = false) {
 // Whether a sentence is over with the last sign. « Vraiment ? » and „Wirklich?“ end with their quotes
 function NovaWords_EndsSentence(text) {
     var last = string_length(text);
-    while (last > 1 && string_pos(string_char_at(text, last), "»“”」』）】〉》" + chr($A0) + chr($202F)) > 0) last--;
+    while (last > 1 && string_pos(string_char_at(text, last), "»“”」』）】〉》'" + chr(34) + chr($A0) + chr($202F)) > 0) last--;
     return string_pos(string_char_at(text, last), ".!?…。！？") > 0;
 }
 
-function NovaWords_Letters(text) { return string_length(string_replace_all(text, " ", "")); }
+function NovaWords_Letters(text) { return string_length(string_replace_all(string_replace_all(text, " ", ""), "　", "")); }
 
 // What the author has written for somebody, a sentence in each line. A "?" in front of one makes a question of it, to which one can say yes or no
 function NovaWords_Authors(text) {
@@ -108,7 +153,7 @@ function NovaWords_Mark(lines, text) {
             repeat (length) array_push(kinds, array_length(buttons) + 1);
             i += string_length(mark) + 1;
         } else if (sign == "{" || sign == "}") out = sign == "{" ? 1 : 0;
-        else if (string_pos(sign, " \n|^") == 0) array_push(kinds, out);
+        else if (string_pos(sign, " 　\n|^") == 0) array_push(kinds, out);
     }
     var marked = [], letter = 0, last = 0, waits = "";
     for (var i = 0; i < array_length(lines); i++) {
@@ -117,7 +162,7 @@ function NovaWords_Mark(lines, text) {
         out = 0;
         for (var j = 1; j <= string_length(lines[i]); j++) {
             var sign = string_char_at(lines[i], j);
-            if (sign == " ") {
+            if (sign == " " || sign == "　") {
                 spaces += sign;
                 continue;
             }
