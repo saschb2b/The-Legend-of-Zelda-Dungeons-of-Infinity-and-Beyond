@@ -98,12 +98,12 @@ function NovaMinds_Friends() {
 
 // Of oLink, in his moment: [what is wrong, whether it is so now, for how many steps it may be so]
 function NovaMinds_Look(frame, notes) {
-    if (State != notes.state) {
+    var himself = NovaDoes == NovaPartyDoes.Himself, room_now = Dungeon_GetRoomIndex(x, y);
+    var falls = State == LinkState.Falling || State == LinkState.FallingOverEdge, told = NovaPartyScene_IsTold() || NovaPartyScene_HoldsFriend();
+    if (State != notes.state || !himself || told) { // as a light, and while something is told to all, he may do nothing for as long as it takes
         notes.state = State;
         notes.since = frame;
     }
-    var himself = NovaDoes == NovaPartyDoes.Himself, room_now = Dungeon_GetRoomIndex(x, y);
-    var falls = State == LinkState.Falling || State == LinkState.FallingOverEdge, told = NovaPartyScene_IsTold() || NovaPartyScene_HoldsFriend();
     var page = instance_exists(oInventory) || instance_exists(oMap) || instance_exists(oMenu_Game) || instance_exists(oDialogueBox) || instance_exists(oChessBoard) || instance_exists(oSave) || instance_exists(oLinkDeath)
         || instance_exists(oLinkRevive) || global.ArcadeVP_Show;
     var moves = NovaMinds_Moves(), walks = himself && (State == LinkState.Walking || State == LinkState.Standing) && !InDoor && !InDoor_House && InDoorPassage == 0 && NovaBreach == noone;
@@ -127,7 +127,7 @@ function NovaMinds_Look(frame, notes) {
         ["follows for too long", NovaFollows > 0, 240],
         ["waits for nothing", NovaWaits != noone && !instance_exists(NovaWaits), 3],
         ["is a light far from his friend", !is_near, 180],
-        ["does one thing for too long", himself && !page && !told && !global.Paused && State != LinkState.Standing && State != LinkState.Walking && frame - notes.since > 1500, 1],
+        ["does one thing for too long", !page && !global.Paused && State != LinkState.Standing && State != LinkState.Walking && frame - notes.since > 1500, 1],
     ];
 }
 

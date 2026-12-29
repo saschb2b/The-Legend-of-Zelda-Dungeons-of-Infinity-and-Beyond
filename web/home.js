@@ -120,6 +120,9 @@ if (!calm) {
   }, '120px 0px');
 }
 
+// The pictures below the header wait for world.js, which says when each of them is loaded. If it does not come, they are simply there.
+$('script[src^="world.js"]').addEventListener('error', () => $$('.mosaic a').forEach(link => link.classList.add('near')));
+
 // The close-ups that move
 if (!calm) for (const video of $$('.board video')) {
   Object.assign(video, {muted: true, loop: true, playsInline: true, tabIndex: -1});

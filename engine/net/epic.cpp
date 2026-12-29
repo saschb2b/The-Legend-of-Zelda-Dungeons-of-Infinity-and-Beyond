@@ -11,7 +11,7 @@ struct EpicMeeting final : Meeting {
     State current = State::kOff;
 
     void step(double) override {}
-    void invite(const std::string&) override { current = State::kFailed; }
+    void invite(const std::string&, int) override { current = State::kFailed; }
     void join(const Code&, const std::string&) override { current = State::kFailed; }
     void answer(bool) override {}
     void leave() override { current = State::kOff; }
@@ -50,53 +50,96 @@ namespace beyond::epic {
 namespace {
 
 struct EpicWire final : Wire {
-    explicit EpicWire(const std::shared_ptr<Room>& current) : link(current), generation(current->generation) {}
+    EpicWire(const std::shared_ptr<Room>& current, Peer& other) : link(current), peer(other), generation(peer.generation) {}
 
     std::shared_ptr<Room> link;
+    Peer& peer;
     uint64_t generation;
 
     void step(double now) override {
-        if (link->generation == generation) link->step(now);
+        if (peer.generation == generation) link->step(now);
     }
     void send(const uint8_t* bytes, size_t size) override {
-        if (state() != State::kClosed && bytes && size && size <= 1100) link->send(bytes, size, false);
+        if (state() != State::kClosed && bytes && size && size <= 1100) link->send(peer, bytes, size, false);
     }
     bool take(std::vector<uint8_t>& packet) override {
-        if (state() == State::kClosed || link->packets.empty()) return false;
-        packet = std::move(link->packets.front());
-        link->packets.pop_front();
+        if (state() == State::kClosed || peer.packets.empty()) return false;
+        packet = std::move(peer.packets.front());
+        peer.packets.pop_front();
         return true;
     }
     State state() const override {
-        if (link->generation != generation || link->state != Meeting::State::kTogether) return State::kClosed;
-        return link->now - link->heard > 1 ? State::kSilent : State::kOpen;
+        if (peer.generation != generation || peer.state != Meeting::State::kTogether) return State::kClosed;
+        return link->now - peer.heard > 1 ? State::kSilent : State::kOpen;
     }
-    bool relayed() const override { return link->relay; }
+    bool relayed() const override { return peer.generation == generation && peer.relay; }
 };
 
 struct EpicMeeting final : Meeting {
-    explicit EpicMeeting(const std::string& file) : link(std::make_shared<Room>(file)) {}
+    explicit EpicMeeting(std::shared_ptr<Room> room) : link(std::move(room)) {}
     ~EpicMeeting() override { leave(); }
 
     std::shared_ptr<Room> link;
 
     void step(double now) override { link->step(now); }
-    void invite(const std::string& name) override { link->start(State::kAsking, {}, name); }
-    void join(const Code& code, const std::string& name) override { link->start(State::kLooking, code, name); }
-    void answer(bool yes) override { link->answer(yes); }
-    void leave() override { link->stop(); }
-    State state() const override { return link->state; }
-    Why why() const override { return link->why; }
-    Code code() const override { return link->code; }
-    std::string friend_name() const override { return link->other; }
-    std::unique_ptr<Wire> take_wire() override {
-        if (state() != State::kTogether || link->taken) return {};
-        link->taken = true;
-        return std::make_unique<EpicWire>(link);
+    void invite(const std::string& name, int most) override {
+        link->most = most;
+        link->start(State::kAsking, {}, name);
     }
+    void join(const Code& code, const std::string& name) override { link->start(State::kLooking, code, name); }
+    void leave() override { link->stop(); }
+    Code code() const override { return link->code; }
+
+    Peer* guest(int place) const {
+        return link->host && place > 0 && place < link->most ? &link->peers[static_cast<size_t>(place)] : nullptr;
+    }
+    State state(int place) const override {
+        const auto* peer = guest(place);
+        return peer ? peer->state : State::kOff;
+    }
+    unsigned visit(int place) const override {
+        const auto* peer = guest(place);
+        return peer ? peer->visit : 0;
+    }
+    std::string friend_name(int place) const override {
+        const auto* peer = guest(place);
+        return peer ? peer->name : "";
+    }
+    void answer(int place, bool yes) override {
+        if (auto* peer = guest(place)) link->answer(*peer, yes);
+    }
+    void part(int place) override {
+        if (auto* peer = guest(place)) {
+            if (peer->id) link->kick(peer->id);
+            link->disconnect(*peer);
+        }
+    }
+    std::unique_ptr<Wire> take_wire(int place) override { return take(guest(place)); }
+    std::unique_ptr<Wire> take(Peer* peer) {
+        if (!peer || peer->state != State::kTogether || peer->taken) return {};
+        peer->taken = true;
+        return std::make_unique<EpicWire>(link, *peer);
+    }
+
+    // The guest knows only the host. A caller for two sees the first guest as before.
+    Peer& other() const { return link->peers[link->host ? 1 : 0]; }
+    void answer(bool yes) override { answer(1, yes); }
+    State state() const override {
+        if (!link->host || link->state != State::kOpen) return link->state;
+        if (kWireVersion == 1 && other().state == State::kFailed) return State::kFailed;
+        for (State active : {State::kTogether, State::kJoining, State::kKnocking}) {
+            for (const auto& peer : link->peers) if (peer.state == active) return active;
+        }
+        return State::kOpen;
+    }
+    Why why() const override { return kWireVersion == 1 && other().state == State::kFailed ? Why::kGone : link->why; }
+    std::string friend_name() const override { return other().name; }
+    std::unique_ptr<Wire> take_wire() override { return take(&other()); }
 };
 
 }  // namespace
+
+std::unique_ptr<Meeting> meeting(std::shared_ptr<Room> link) { return std::make_unique<EpicMeeting>(std::move(link)); }
 
 Room::~Room() {
     if (!platform) return;
@@ -122,7 +165,7 @@ void Room::step(double seconds) {
     if (starting) {
         starting = false;
         host = state == State::kAsking;
-        taken = relay = any_version = false;
+        any_version = false;
         attempts = 0;
         began = now;
         deadline = now + 30;
@@ -132,10 +175,13 @@ void Room::step(double seconds) {
         again = 0;
         find();
     }
-    if (peer && !lobby.empty()) receive();
+    if (!lobby.empty()) receive();
     if (deadline != 0 && now >= deadline) stop(Why::kNoAnswer);
     // Packets gives a slow device longer for a new copy than for the next buttons. Leave that decision to it.
-    if (state == State::kTogether && now - heard >= 30) stop(Why::kGone);
+    for (auto& peer : peers) {
+        if (peer.deadline != 0 && now >= peer.deadline) lost(peer);
+        else if (peer.state == State::kTogether && now - peer.heard >= 30) lost(peer);
+    }
 }
 
 void Room::stop(Why reason) {
@@ -143,9 +189,9 @@ void Room::stop(Why reason) {
     why = reason;
     starting = false;
     deadline = again = 0;
-    ++generation;
-    disconnect();
     retiring = true;
+    early = {};
+    for (auto& peer : peers) disconnect(peer);
     if (!busy) depart();
 }
 
@@ -250,7 +296,7 @@ void Room::ready(EOS_ProductUserId user) {
 namespace beyond {
 
 bool epic_compiled() { return true; }
-std::unique_ptr<Meeting> epic_meeting(const std::string& file) { return std::make_unique<epic::EpicMeeting>(file); }
+std::unique_ptr<Meeting> epic_meeting(const std::string& file) { return epic::meeting(std::make_shared<epic::Room>(file)); }
 
 }  // namespace beyond
 
