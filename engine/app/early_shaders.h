@@ -33,6 +33,9 @@ public:
     // Whether it says that it gives them out, and then does not.
     bool gives_none() const;
 
+    // The full list, including the pages, without submitting any of it to the driver.
+    std::vector<int> for_start(Quality quality, bool bright);
+
     // A portion of what a quality needs. False if all of that is there.
     bool work(Quality quality, bool title = false);
     // And when all of that is there: lets them draw for the first time, for about so many seconds (view/first_uses.h). False if all have.

@@ -10,6 +10,7 @@
 
 #include <vector>
 
+#include "system/first_window.h"
 #include "system/hdr_display.h"
 #include "system/windows_parts.h"
 
@@ -78,7 +79,7 @@ bool find_display(Com<IDXGIFactory1>& factory, Take take) {
         for (UINT j = 0; chip->EnumOutputs(j, output.put()) == S_OK; j++) {
             const auto newer = output.as<IDXGIOutput6>();  // since 2017
             DXGI_OUTPUT_DESC1 says = {};
-            if (newer && SUCCEEDED(newer->GetDesc1(&says)) && take(says)) return true;
+            if (newer && SUCCEEDED(newer->GetDesc1(&says)) && take(says, *chip.get())) return true;
         }
     }
     return false;
@@ -88,7 +89,7 @@ void look_anew(HMONITOR place, Look& look) {
     look = {};
     look.place = place;
     DXGI_OUTPUT_DESC1 its = {};
-    const bool is_known = find_display(look.factory, [&](const DXGI_OUTPUT_DESC1& says) {
+    const bool is_known = find_display(look.factory, [&](const DXGI_OUTPUT_DESC1& says, IDXGIAdapter1&) {
         its = says;
         return says.Monitor == place;
     });
@@ -103,9 +104,29 @@ void look_anew(HMONITOR place, Look& look) {
 
 }  // namespace
 
+#if defined(_WIN64)
+FirstDisplay first_display() {
+    FirstDisplay display;
+    const HMONITOR primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    Com<IDXGIFactory1> factory;
+    find_display(factory, [&](const DXGI_OUTPUT_DESC1& says, IDXGIAdapter1& adapter) {
+        if (says.Monitor != primary) return false;
+        DXGI_ADAPTER_DESC1 chip = {};
+        LARGE_INTEGER version = {};
+        if (FAILED(adapter.GetDesc1(&chip))) return true;
+        display.vendor = chip.VendorId;
+        display.device = chip.DeviceId;
+        if (SUCCEEDED(adapter.CheckInterfaceSupport(__uuidof(IDXGIDevice), &version))) display.driver = static_cast<uint64_t>(version.QuadPart);
+        display.hdr = has_hdr(says);
+        return true;
+    });
+    return display;
+}
+#endif
+
 bool has_hdr_display() {
     Com<IDXGIFactory1> factory;
-    return find_display(factory, has_hdr);
+    return find_display(factory, [](const DXGI_OUTPUT_DESC1& says, IDXGIAdapter1&) { return has_hdr(says); });
 }
 
 HdrDisplay look_at_hdr_display(SDL_Window* window) {
