@@ -33,7 +33,6 @@ const FirstUses::Way FirstUses::kWays[] = {
     {kTitle, 2, "2426", "shape|touch"},
     {kTitle, 2, "2612", "card"},
     {kTitle, 2, "2612", "fog|mist|particles|rain|torch", 15, Way::kScene},
-    {kTitle, 2, "2626", "shd_PixelRender", 8},
     {kTitle, 2, "2626", "shd_NovaLogo|shd_NovaLogoGate|shd_NovaSpark", 15, Way::kScene},
     {kTitle, 2, "26m6", "bank of clouds|bank of clouds, small|card", 15, Way::kScene},
     {kTitle, 2, "5252", "shd_NovaSoft"},
@@ -54,6 +53,8 @@ const FirstUses::Way FirstUses::kWays[] = {
     // A direct start can show the status display without having used the ink and parchment of a menu.
     {kForest, 2, "", "shd_NovaPlan"},
     {kForest, 2, "5626", "shd_NovaHeart|shd_NovaShade|shd_PixelRender|figure on its page|shd_NovaPanel|shd_NovaSprite|shd_NovaLetters|shd_NovaLight|shd_NovaParchment|shd_NovaInk"},
+    // By the bushes a mesh writes only alpha to an ordinary surface, even with HDR.
+    {kForest, 3, "2626", "shd_PixelRender", 8},
     {kForest, 3, "5626", "shd_PixelRender"},
     {kForest, 2, "5656", "shd_NovaHeart|shd_NovaLetters|shd_NovaPanel|shd_NovaSerif|shd_NovaShade", 15, Way::kWindow},
     {kForest, 2, "5656", "shd_PixelRender", 15, Way::kBoth},
