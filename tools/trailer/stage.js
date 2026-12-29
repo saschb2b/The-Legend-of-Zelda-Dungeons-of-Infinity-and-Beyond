@@ -1,0 +1,337 @@
+// Draws any picture of a cut (cuts.js) and gives it back to render.mjs. Everything here only depends on the number of the picture, so a cut looks the same
+// every time, and each second of it can be drawn alone.
+import {CUTS} from './cuts.js';
+
+const RATE = 60, DEGREE = Math.PI / 180;
+const within = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value)), between = (a, b, part) => a + (b - a) * part;
+const soft = part => { part = within(part); return part * part * (3 - 2 * part); };
+const passed = (time, from, to) => within((time - from) / (to - from));
+
+const canvas = document.querySelector('canvas');
+let gl, width, height, cut, shapes = {}, made = {}, sheets = {};
+
+const CORNERS = `#version 300 es
+in vec2 corner;
+uniform vec4 rect;   // left, top, wide and high of the whole picture
+out vec2 at, on;     // where in the picture, and where in the thing
+void main() {
+  on = corner;
+  at = rect.xy + corner * rect.zw;
+  gl_Position = vec4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 0.0, 1.0);
+}`;
+const HEAD = `#version 300 es
+precision highp float;
+in vec2 at, on;
+out vec4 colour;
+`;
+const SHADERS = {
+  // A piece of a recording, or a drawn sheet
+  picture: HEAD + `uniform sampler2D film;
+uniform vec4 part;      // left, top, wide and high of the recording
+uniform float light, seen;
+void main() { vec4 c = texture(film, part.xy + on * part.zw); colour = vec4(c.rgb * light * seen, c.a * seen); }`,
+  // The ground of the old drawing as the camera sees it that leans back. Its pixels stay sharp and have smooth edges.
+  old: HEAD + `uniform sampler2D view, room;
+uniform mat3 lies;
+uniform vec2 size, corner;   // of the drawing of the whole room, and where our view begins in it
+uniform float below, lean;    // the old camera stood so many dots lower. Its picture slides there while it leans back
+uniform vec4 window;         // the old picture has the shape of an old television
+uniform float lift, opens;
+uniform vec3 near;           // the place that stays where it is when one is closer to it, and how much closer
+vec3 drawn(sampler2D from, vec2 dots, vec2 one, vec2 many) {
+  vec2 seam = floor(dots + 0.5);
+  return texture(from, (seam + clamp((dots - seam) / one, -0.5, 0.5)) / many).rgb;
+}
+void main() {
+  vec2 at = near.xy + (at - near.xy) / near.z;
+  vec3 place = lies * vec3(at, 1.0);
+  vec2 dots = place.xy / max(place.z, 1e-4) + vec2(0.0, below * (1.0 - lean)), seen = dots - vec2(0.0, below), one = max(fwidth(dots), 1e-4);
+  vec2 there = dots + corner, inside = clamp(there / one + 0.5, 0.0, 1.0) * clamp((size - there) / one + 0.5, 0.0, 1.0);
+  vec3 c = drawn(room, there, one, size) * inside.x * inside.y;
+  if (all(greaterThan(seen, vec2(0.0))) && all(lessThan(seen, vec2(256.0, 224.0)))) c = drawn(view, seen, one, vec2(256.0, 224.0));
+  c *= mix(1.0, lift, smoothstep(0.0, 0.06, max(c.r, c.g)));
+  vec2 edge = clamp((at - window.xy) / fwidth(at) + 0.5, 0.0, 1.0) * clamp((window.xy + window.zw - at) / fwidth(at) + 0.5, 0.0, 1.0);
+  colour = vec4(c * max(edge.x * edge.y, opens), 1.0);
+}`,
+  // Where the light has come the picture is ours. Its edge licks upwards as fire does.
+  light: HEAD + `uniform sampler2D before, after, wakes;
+uniform float front, time, glow;
+uniform vec3 warm;
+uniform vec2 shape, lamp;
+float chance(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float cloud(vec2 p) {
+  vec2 cell = floor(p), part = fract(p);
+  part *= part * (3.0 - 2.0 * part);
+  return mix(mix(chance(cell), chance(cell + vec2(1, 0)), part.x), mix(chance(cell + vec2(0, 1)), chance(cell + vec2(1, 1)), part.x), part.y) - 0.5;
+}
+void main() {
+  vec2 p = at * shape;
+  float when = texture(wakes, at).r + cloud(p * 5.0 + vec2(0.0, time * 1.5)) * 0.09 + cloud(p * 16.0 + vec2(time * 0.7, time * 2.6)) * 0.035;
+  float dark = smoothstep(front - 0.09, front + 0.09, when), warmed = 1.0 - smoothstep(front + 0.02, front + 0.4, when);
+  float edge = exp(-pow((when - front) / 0.07, 2.0)) * smoothstep(-0.14, 0.03, front) * (1.0 - smoothstep(0.85, 1.12, front));
+  vec2 turned = vec2(at.x, 1.0 - at.y);
+  vec3 old = texture(before, turned).rgb * mix(vec3(1.0), 0.95 + 0.4 * warm, warmed), ours = texture(after, turned).rgb;
+  vec3 c = mix(ours, old, dark) + warm * edge * 0.16;
+  c += warm * glow * exp(-dot((at - lamp) * shape, (at - lamp) * shape) * 90.0);
+  colour = vec4(c, 1.0);
+}`,
+  // The finished picture, with a grain far finer than one step of its light, so that no dusk has bands
+  out: HEAD + `uniform sampler2D film;
+uniform float light, time;
+float chance(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+void main() { colour = vec4(texture(film, vec2(at.x, 1.0 - at.y)).rgb * light + (chance(gl_FragCoord.xy + 5.588 * mod(time * 60.0, 64.0)) - 0.5) / 255.0, 1.0); }`,
+};
+
+function program(name) {
+  if (shapes[name]) return shapes[name];
+  const one = gl.createProgram();
+  for (const [kind, text] of [[gl.VERTEX_SHADER, CORNERS], [gl.FRAGMENT_SHADER, SHADERS[name]]]) {
+    const shader = gl.createShader(kind);
+    gl.shaderSource(shader, text);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(name + ': ' + gl.getShaderInfoLog(shader));
+    gl.attachShader(one, shader);
+  }
+  gl.bindAttribLocation(one, 0, 'corner');
+  gl.linkProgram(one);
+  const places = {};
+  for (let i = 0; i < gl.getProgramParameter(one, gl.ACTIVE_UNIFORMS); ++i) {
+    const {name: word, type} = gl.getActiveUniform(one, i);
+    places[word] = [gl.getUniformLocation(one, word), type];
+  }
+  return shapes[name] = {one, places};
+}
+/** Draws a rectangle with one of the shaders. Pictures among the values are textures. */
+function paint(name, values, rect = [0, 0, 1, 1], onto = null) {
+  const {one, places} = program(name);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, onto?.frame ?? null);
+  gl.viewport(0, 0, width, height);
+  gl.useProgram(one);
+  let unit = 0;
+  for (const [word, value] of Object.entries({rect, ...values})) {
+    if (!places[word]) continue;
+    const [place, type] = places[word];
+    if (type === gl.SAMPLER_2D) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, value.texture ?? value);
+      gl.uniform1i(place, unit++);
+    } else if (type === gl.FLOAT_MAT3) gl.uniformMatrix3fv(place, false, value);
+    else if (type === gl.FLOAT) gl.uniform1f(place, value);
+    else gl[`uniform${value.length}fv`](place, value);
+  }
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function texture(linear = true) {
+  const one = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, one);
+  for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, name, linear ? gl.LINEAR : gl.NEAREST);
+  for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, name, gl.CLAMP_TO_EDGE);
+  return one;
+}
+/** Something to draw onto. What is drawn into it lies upside down for OpenGL, so it is turned when it is read (all others begin at their top). */
+function layer(name) {
+  if (made[name]) return made[name];
+  const one = texture(), frame = gl.createFramebuffer();
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, one, 0);
+  return made[name] = {texture: one, frame};
+}
+
+// ---- Recordings
+const asked = new Map();
+const ask = path => { if (!asked.has(path)) asked.set(path, fetch(path).then(async file => { if (!file.ok) throw new Error('not there: ' + path); return new Uint8Array(await file.arrayBuffer()); })); return asked.get(path); };
+/** This picture of a recording as a texture, and its pixels */
+async function film(name, number, wide = width, high = height, slot = name) {
+  const path = `/film/${name.replaceAll('/', '+')}/${wide}x${high}/${number}`, pixels = await ask(path);
+  asked.delete(path);
+  const one = made['film ' + slot] ??= texture();
+  gl.bindTexture(gl.TEXTURE_2D, one);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, wide, high, 0, gl.RGB, gl.UNSIGNED_BYTE, pixels);
+  return {texture: one, pixels, wide, high};
+}
+/** A canvas or a picture as a texture, once */
+function sheet(name, draws, linear = true) {
+  if (sheets[name]) return sheets[name];
+  const drawn = draws(), one = texture(linear);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawn);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  return sheets[name] = {texture: one, wide: drawn.width, high: drawn.height};
+}
+const easel = (wide, high) => { const one = Object.assign(document.createElement('canvas'), {width: Math.ceil(wide), height: Math.ceil(high)}); return [one, one.getContext('2d', {willReadFrequently: true})]; };
+const picture = async path => { const file = await fetch(path); if (!file.ok) throw new Error('not there: ' + path); return createImageBitmap(await file.blob()); };
+
+// ---- The old drawing lies on the floor of our picture (engine/view/camera.cpp, place_at). web/world.js does the same for the home page.
+function floor({cos, sin, away, shift, across, down, height: high}) {
+  const far = away - high * cos, up = shift + high * sin, side = (far * cos - up * sin) / across;
+  return [[0, 0, 2 * side], [2 * sin / down, 2 * far / down, 0], [cos - sin / down, up - far / down, -side]].flatMap(([part, row, right]) => [128 * part + right, 112 * part + row, part]);
+}
+function tilted(lean, shape, rim, high) {
+  const angle = lean * 34 * DEGREE, sin = Math.sin(angle), cos = Math.cos(angle), over = 34 * rim * lean, away = 460;
+  const top = -112 * cos - over * sin, bottom = 112 * cos, far = away + 112 * sin - over * cos, near = away - 112 * sin, down = (far + near) / (bottom - top);
+  return floor({cos, sin, away, shift: top + far / down, across: (far + (near - far) * 0.3) / 128 * Math.min(1, 4 / 3 / shape), down: down * Math.min(1, shape * 3 / 4), height: high * lean});
+}
+
+/** When the light comes to each place: near the lamp first, and to what is bright before what is dark. As much of the picture wakes in one moment as in another. */
+function wakes({pixels, wide, high}, [x0, y0]) {
+  const across = 128, down = Math.round(across * high / wide), size = across * down, STEPS = 2048, most = 0.75 * Math.hypot(across, down), step = wide / across;
+  const bright = new Float32Array(size), late = new Uint16Array(size), counts = new Uint32Array(STEPS + 1), when = new Float32Array(size);
+  for (let y = 0; y < down; ++y) for (let x = 0; x < across; ++x) {
+    let sum = 0, many = 0;
+    for (let v = 0; v < step; v += 5) for (let u = 0; u < step; u += 5) {
+      const i = 3 * (Math.min(high - 1, Math.floor(y * step + v)) * wide + Math.min(wide - 1, Math.floor(x * step + u)));
+      sum += 0.3 * pixels[i] + 0.55 * pixels[i + 1] + 0.15 * pixels[i + 2];
+      ++many;
+    }
+    bright[y * across + x] = sum / many;
+  }
+  for (let y = 0; y < down; ++y) for (let x = 0; x < across; ++x) { // a little blurred, or each drop of the rain would light up
+    let sum = 0, many = 0;
+    for (let v = -2; v <= 2; ++v) for (let u = -2; u <= 2; ++u) if (x + u >= 0 && x + u < across && y + v >= 0 && y + v < down) { sum += bright[(y + v) * across + x + u]; ++many; }
+    const i = y * across + x;
+    late[i] = within((Math.hypot(x + 0.5 - x0 * across, y + 0.5 - y0 * down) / most - 0.42 * Math.sqrt(sum / many / 255) + 0.42) / 1.8) * (STEPS - 1);
+    ++counts[late[i] + 1];
+  }
+  for (let i = 1; i <= STEPS; ++i) counts[i] += counts[i - 1];
+  for (let i = 0; i < size; ++i) when[i] = counts[late[i]] / size;
+  const one = made.wakes ??= texture();
+  gl.bindTexture(gl.TEXTURE_2D, one);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, across, down, 0, gl.RED, gl.FLOAT, when);
+  return one;
+}
+
+// ---- The name of the game, once in the pixels of the old picture and once as it is now
+const LOGO = {wide: 1600, high: 728, first: 474};
+let logo;
+function namePart(which) {
+  return sheet('name ' + which, () => {
+    const [one, pen] = easel(LOGO.wide, LOGO.high), first = new Path2D(), second = new Path2D();
+    second.rect(700, 424, 200, 60);
+    second.rect(0, LOGO.first, LOGO.wide, LOGO.high);
+    first.rect(0, 0, LOGO.wide, 424);
+    first.rect(0, 424, 700, 50);
+    first.rect(900, 424, 700, 50);
+    pen.clip(which === 'first' ? first : second);
+    pen.drawImage(logo, 0, 0);
+    return one;
+  });
+}
+function oldName(wide, high) { // so many dots of the old picture
+  return sheet(`old name ${wide}x${high}`, () => {
+    const [small, pen] = easel(wide, high), [whole, first] = easel(LOGO.wide, LOGO.high);
+    first.drawImage(logo, 0, 0);
+    first.clearRect(700, 424, 200, 60);
+    first.clearRect(0, LOGO.first, LOGO.wide, LOGO.high);
+    pen.imageSmoothingQuality = 'high';
+    pen.drawImage(whole, 0, 0, LOGO.wide, LOGO.first, 2, 2, wide - 4, high - 4);
+    const all = pen.getImageData(0, 0, wide, high), {data} = all, there = new Uint8Array(wide * high), COLOURS = [[70, 36, 12], [176, 104, 32], [240, 192, 88], [255, 246, 214]];
+    for (let i = 0; i < there.length; ++i) {
+      const light = (0.3 * data[4 * i] + 0.55 * data[4 * i + 1] + 0.15 * data[4 * i + 2]) / 255;
+      there[i] = data[4 * i + 3] > 120 && light > 0.22;
+      const [r, g, b] = COLOURS[light < 0.4 ? 0 : light < 0.6 ? 1 : light < 0.82 ? 2 : 3];
+      data.set([r, g, b, there[i] ? 255 : 0], 4 * i);
+    }
+    for (let y = 0; y < high; ++y) for (let x = 0; x < wide; ++x) { // a dark line around it, as letters over a picture had then
+      const i = y * wide + x;
+      if (!there[i] && [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([u, v]) => there[(y + v) * wide + x + u] && x + u >= 0 && x + u < wide)) data.set([12, 10, 24, 255], 4 * i);
+    }
+    pen.putImageData(all, 0, 0);
+    return small;
+  }, false);
+}
+const over = (what, rect, seen, onto, light = 1) => {
+  if (seen <= 0) return;
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  paint('picture', {film: what, part: [0, 0, 1, 1], light, seen}, rect, onto);
+  gl.disable(gl.BLEND);
+};
+
+// ---- Shots
+const KINDS = {
+  /** A recording as it is */
+  async film(shot, time, onto) {
+    paint('picture', {film: await film(shot.film, Math.round(time * RATE) + (shot.starts ?? 0)), part: [0, 0, 1, 1], light: 1, seen: 1}, [0, 0, 1, 1], onto);
+  },
+  /** The walk through the old drawing, and through ours from the moment on in which his lamp lights it */
+  async light(shot, time, onto) {
+    const step = Math.round(time * RATE), [begins, ends] = shot.light, shape = width / height, name = shot.name, before = layer('before'), after = layer('after');
+    const front = between(-0.1, 1.14, shot.spreads(passed(time, begins, ends))) + 0.012 * Math.sin(time * 13) * Math.sin(time * 7.3);
+    const lit = time >= begins - 0.035, whole = time >= ends + 0.15;
+    if (!whole) {
+      const near = shot.near ?? {at: [0.5, 0.5], scale: 1, from: 0, to: 1}, closer = near.scale ** (1 - soft(passed(time, near.from, near.to)));
+      const lean = soft(passed(time, begins, between(begins, ends, 0.86))), view = await film(shot.old, step + shot.first, 256, 224), track = shot.track;
+      const [left, top] = track ? track.camera[Math.min(track.camera.length - 1, step + shot.first)] : [0, 0];
+      paint('old', {view, room: track ? track.room : view, size: track ? [track.room.wide, track.room.high] : [256, 224], corner: [left, top], lies: tilted(lean, shape, shot.rim, shot.high), lift: shot.lift, below: shot.below ?? 0, lean,
+        window: [0.5 - 2 / 3 / shape, 0, 4 / 3 / shape, 1], opens: 0,
+        near: [...near.at, closer]}, [0, 0, 1, 1], before);
+      const glimpse = shot.glimpse, shows = glimpse && time >= glimpse.at ? 1 - soft(passed(time, glimpse.at + glimpse.holds, glimpse.at + glimpse.holds + glimpse.fades)) : 0;
+      if (shows > 0) { // our forest in a lightning, with him on the same spot and as close
+        const part = [0, 1].map(i => glimpse.stands[i] - (near.at[i] + (glimpse.was[i] - near.at[i]) * closer) / closer), one = await film(glimpse.film, step - glimpse.starts, 1.5 * width, 1.5 * height);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        paint('picture', {film: one, part: [...part, 1 / closer, 1 / closer], light: glimpse.light, seen: shows}, [0, 0, 1, 1], before);
+        gl.disable(gl.BLEND);
+      }
+      if (name) {
+        const dots = [4 * height / 3 / 256, height / 224], wide = Math.round(name.wide * width / dots[0]), high = Math.round(name.wide * width * LOGO.first / LOGO.wide / dots[1]);
+        const left_ = Math.round((width / 2 - 2 * height / 3) / dots[0]) , x = (width / 2 - wide * dots[0] / 2) / width, y = Math.round(name.top * height / dots[1]) * dots[1] / height;
+        over(oldName(wide, high), [x, y, wide * dots[0] / width, high * dots[1] / height], soft(passed(time, name.comes, name.comes + 0.5)), before);
+      }
+      if (!lit) return paint('picture', {film: before, part: [0, 1, 1, -1], light: 1, seen: 1}, [0, 0, 1, 1], onto);
+    }
+    const ours = await film(shot.ours, step - shot.starts, width, height);
+    paint('picture', {film: ours, part: [0, 0, 1, 1], light: 1, seen: 1}, [0, 0, 1, 1], after);
+    const melts = shot.melts, left = melts && time >= melts.at ? 1 - soft(passed(time, melts.at, melts.at + melts.for)) : 0;
+    if (left > 0) over(await film(melts.film, step - melts.starts), [0, 0, 1, 1], left, after);
+    if (name) {
+      const rect = [0.5 - name.wide / 2, name.top, name.wide, name.wide * width * LOGO.high / LOGO.wide / height], joins = soft(passed(time, name.joins, name.joins + 0.5)), stays = 1 - soft(passed(time, name.goes, name.goes + 0.4));
+      over(namePart('first'), rect, stays, after);
+      over(namePart('second'), rect, joins * stays, after, 1 + 0.6 * (1 - passed(time, name.joins, name.joins + 0.9)) * joins);
+    }
+    if (whole) return paint('picture', {film: after, part: [0, 1, 1, -1], light: 1, seen: 1}, [0, 0, 1, 1], onto);
+    const flare = passed(time, begins - 0.035, begins + 0.05) * (1 - soft(passed(time, begins + 0.1, begins + 0.9)));
+    paint('light', {before, after, wakes: wakes(ours, shot.lamp), front, time, glow: 0.55 * flare, warm: [1, 0.72, 0.4], shape: [1, height / width], lamp: shot.lamp}, [0, 0, 1, 1], onto);
+  },
+};
+
+// ---- What render.mjs calls
+window.begin = async (name, wide, high) => {
+  cut = CUTS[name];
+  if (!cut) throw new Error('no such cut: ' + name);
+  [canvas.width, canvas.height] = [width, height] = [wide, high];
+  gl = canvas.getContext('webgl2', {antialias: false, alpha: false, depth: false, preserveDrawingBuffer: true});
+  gl.getExtension('EXT_color_buffer_float');
+  gl.getExtension('OES_texture_float_linear');
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  logo = await picture('/game/pictures/sNovaLogo.png');
+  for (const shot of cut.shots) if (shot.along) {
+    const track = await (await fetch(`/kept/${shot.along}.json`)).json(), room = await picture(`/kept/${shot.along}.png`);
+    shot.track = {...track, room: sheet(shot.along, () => room)};
+  }
+  return {length: Math.round(cut.seconds * RATE)};
+};
+async function compose(number) {
+  const time = number / RATE, shot = cut.shots.find(({from, to}) => time >= from && time < to) ?? cut.shots.at(-1);
+  await KINDS[shot.kind](shot, time - shot.from, layer('whole'));
+  paint('out', {film: layer('whole'), light: cut.fades ? cut.fades(time) : 1, time});
+}
+const pixels = () => { const all = new Uint8Array(width * height * 4); gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, all); return all; };
+const give = body => fetch('/out', {method: 'POST', body}).then(answer => { if (!answer.ok) throw new Error('not taken'); });
+window.draw = async number => { await compose(number); await give(pixels()); };
+window.run = async (from, to) => {
+  let last = Promise.resolve();
+  for (let number = from; number < to; ++number) {
+    await compose(number);
+    const all = pixels();
+    await last;
+    last = give(all);
+  }
+  await last;
+};
+window.ready = true;
