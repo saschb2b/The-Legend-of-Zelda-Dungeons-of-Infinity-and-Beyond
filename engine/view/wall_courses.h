@@ -65,6 +65,7 @@ public:
         bool around = false;              // it is seen from all sides, also if it looks to the north, and from below
         bool undrawn = false;             // the game shows nothing of it
         bool is_unseen() const { return way == kNorth && !around; }
+        bool cliff = false;               // under the grass or snow around the village
         bool burnt = false;               // rock beside lava: what one sees between its lumps glows a little
 
         // How far up on the wall a part of this half is, from 0 to 1.

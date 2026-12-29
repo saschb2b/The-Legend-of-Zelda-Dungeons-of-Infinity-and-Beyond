@@ -59,6 +59,7 @@ const WallFaces::Run& WallFaces::run_of(int column, int row, const Face& face, R
     };
     WallCourses::Run& wall = run.wall;
     wall = {};
+    wall.cliff = walls_.is_cliff();
     wall.way = south ? WallCourses::kSouth : face.way == kEast ? WallCourses::kEast : WallCourses::kWest;
     wall.part = storey_ == CellGrid::kLower ? WallPart::kLower : WallPart::kUpper;
     wall.line = line;

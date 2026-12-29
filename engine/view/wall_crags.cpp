@@ -20,10 +20,15 @@ int whole(double at) { return static_cast<int>(std::floor(at)); }
 // The rows of the game's drawings, from the top down: around the village and in caves, below an upper floor, and where one looks at a low wall
 // from behind
 constexpr Crag::Row kCliff[] = {{13.5, 16, 0.80, 3.6, 1, 4}, {9.5, 8.6, 0.66, 2.8, 1.4, 4}, {8, 8, 0.60, 2.6, 1, 4, true}, {8.5, 8, 0.50, 2.0, 0.6, 2.8}, {8.5, 8, 0.40, 1.6, 0, 1.6, true}};
+// Under the same crest, the village cliffs have long shelves broken by smaller stones. Let the joints wander across rows
+// and vary how far the stones jut out, so the shade between them does not repeat in little wedges.
+constexpr Crag::Row kVillage[] = {kCliff[0], {9.5, 11.4, 0.56, 2.4, 1.4, 4, false, 1.9, 0.17}, {8, 9.2, 0.55, 1.65, 1, 4, true, 2.1, 0.20},
+                                  {8.5, 12.6, 0.45, 2.25, 0.6, 2.8, false, 1.7, 0.12}, {8.5, 9.5, 0.40, 1.2, 0, 1.6, true, 1.8, 0.18}};
 constexpr Crag::Row kBelow[] = {{8, 8.4, 0.60, 2.0, 1, 4}, {8, 8, 0.55, 2.0, 0.6, 3, true}, {8, 8, 0.45, 1.8, 0, 2}, {8, 8, 0.45, 1.6, 0, 1.4, true}};
 constexpr Crag::Row kFromBehind[] = {{12, 15, 0.70, 3.0, 1, 4}, {10, 9, 0.60, 2.4, 1, 3.4, true}, {10, 9, 0.50, 2.0, 0, 2.6}};
 template <int kCount>
 constexpr Crag::Pattern all_of(const Crag::Row (&rows)[kCount]) { return {rows, kCount}; }
+constexpr Crag::Pattern kVillageCliff = all_of(kVillage);
 constexpr Crag::Pattern kPatterns[] = {all_of(kCliff), all_of(kBelow), all_of(kFromBehind)};
 const Crag::Pattern& pattern_of(WallPart part, bool is_tall) { return kPatterns[part == WallPart::kLow ? 2 : part == WallPart::kLower && !is_tall ? 1 : 0]; }
 
@@ -46,7 +51,7 @@ Crag::Wall WallCourses::crag_of(const Run& run, bool whole_wall) const {
     wall.begins = all * lower;
     wall.tall = all * (upper - lower);
     wall.all = all;
-    wall.pattern = &pattern_of(run.part, run.lower > 0 || run.upper < 1);
+    wall.pattern = run.cliff ? &kVillageCliff : &pattern_of(run.part, run.lower > 0 || run.upper < 1);
     // The lower half knows nothing of the top.
     wall.top = run.far > 0 ? run.far - run.lean : whole_wall && run.upper < 1 ? Walls::kReach * kTile - Walls::kCut - run.lean : 0;
     // Whoever looks along that edge sees nothing but its splinters.

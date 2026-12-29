@@ -1,0 +1,1 @@
+- The rock behind the statues at the village gate now breaks into uneven ledges in summer and winter.
