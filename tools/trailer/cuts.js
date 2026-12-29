@@ -41,9 +41,9 @@ CUTS.trailer = {
     CUTS['opening-glimpse'].shots[0],
     // The castle: four long pictures. Two of them begin as they were drawn
     {from: 15, to: 18, kind: 'film', film: 'castle-light', starts: 4, part: [[0.13, 0.03, 0.72], [0.02, 0.01, 0.72]]},
-    {from: 18, to: 21, kind: 'light', old: 'castle-hall-old', first: 0, ours: 'castle-hall', starts: 0, light: [0.75, 1.9], lamps: HALL, part: [[0.1, 0.14, 0.8], [0.155, 0, 0.69]]},
+    {from: 18, to: 21, kind: 'light', old: 'castle-hall-old', first: 0, ours: 'castle-hall', starts: 0, light: [0.75, 1.9], lamps: HALL, part: [[0.125, 0.165, 0.75], [0.155, 0, 0.69]]},
     {from: 21, to: 24, kind: 'film', film: 'castle-windows', starts: 0, part: [[0.11, 0, 0.78], [0.17, 0, 0.67]], says: {text: 'An old world in a new light', from: 0.3, to: 2.9}},
-    {from: 24, to: 27, kind: 'light', old: 'castle-pool-old', first: 0, ours: 'castle-pool', starts: 0, light: [0.75, 1.7], lamps: POOL, part: [[0.09, 0.095, 0.82], [0.13, 0.05, 0.73]]},
+    {from: 24, to: 27, kind: 'light', old: 'castle-pool-old', first: 0, ours: 'castle-pool', starts: 0, light: [0.75, 1.7], lamps: POOL, part: [[0.126, 0.13, 0.748], [0.13, 0.05, 0.73]]},
     // Every run is another one. One long, two short, as the drums do it
     ...after(27, [1, 0.5, 0.5, 1, 0.5, 0.5, 1, 1],
       ['run-door', 0, [[0.18, 0.12, 0.62], [0.18, 0.02, 0.62]]], ['run-chest', 20, [[0.16, 0.03, 0.62], [0.2, 0.06, 0.55]]], ['run-rupees', 14, [[0.22, 0.25, 0.56], [0.22, 0.23, 0.56]]],

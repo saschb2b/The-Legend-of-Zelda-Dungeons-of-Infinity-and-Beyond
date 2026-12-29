@@ -46,7 +46,7 @@ def glide(*keys, soft=12):
 # The walk of the opening. Second 0 of the trailer is step 320, 9.0 (his lamp) step 860. In the second room the camera stays ahead of him, which leaves room for
 # the name above him: 15 dots in the old drawing and 30 in ours, so that he stands on the same spot of the screen in both. From step 1082 on it sinks behind him.
 WALK = '--input 240:12:656,303:15:352,644:14:704,694:12:807,778:15:814 --do "828 face down" --do "860 use Lamp" --do "1066 face up"'
-OLD_EYE = glide((631, 800), (644, 779), (656, 768), (694, 768), (704, 763), (778, 653), (807, 625))
+OLD_EYE = glide((631, 784), (644, 779), (656, 768), (694, 768), (704, 763), (778, 653), (807, 625))  # it begins where the game's own camera stands, or the picture jumps
 EYE = glide((620, 800), (644, 764), (656, 753), (694, 753), (704, 748), (778, 638), (807, 610))
 RAIN = '--do "1 day 5 10" --do "239 give Lamp" --do "239 equip Lamp" --do "239 set oIntro alarm.1 4000"'
 BEHIND = ('--do "1060 set oIntro alarm.1 100" --do "1166 set oIntro alarm.1 4000" --do "1082 set global NovaCamera 1" --do "1083 auto gaze 0" --do "1087 auto stick 166 224 168 150 150 112" '
