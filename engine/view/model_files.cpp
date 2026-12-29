@@ -19,7 +19,8 @@ namespace beyond::ModelFiles {
 namespace {
 
 constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest", "everywhere/large-chest", "everywhere/green-present",
-                                  "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/torch", "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool"};
+                                  "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/torch", "everywhere/spiked-block",
+                                  "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool"};
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
 struct Files {
@@ -58,7 +59,7 @@ bool palette(Bytes bytes, std::vector<Paint>& paints, std::string& error) {
     Value doc;
     if (!json(bytes, memory, doc, error) || doc.structure()->size() > 128) return false;
     const std::pair<const char*, Matter::Kind> kinds[] = {
-        {"wood", Matter::kWood}, {"gold", Matter::kGold}, {"iron", Matter::kIron}, {"steel", Matter::kSteel}, {"cloth", Matter::kCloth},
+        {"blade", Matter::kBlade}, {"wood", Matter::kWood}, {"gold", Matter::kGold}, {"iron", Matter::kIron}, {"steel", Matter::kSteel}, {"cloth", Matter::kCloth},
         {"lacquer", Matter::kLacquer}, {"glass", Matter::kGlass}, {"glaze", Matter::kGlaze}, {"sand", Matter::kSand}};
     std::array<bool, 9> found{};
     for (size_t i = 0; i < doc.structure()->size(); i++) {
@@ -69,7 +70,8 @@ bool palette(Bytes bytes, std::vector<Paint>& paints, std::string& error) {
         if (p.matter == Matter::kNone || p.name.empty()) return false;
         p.patch = whole(value, "patch");
         p.swatch = whole(value, "swatch");
-        if ((p.patch >= 0) == (p.swatch >= 0) || p.swatch >= PaintBox::kTops) return false;
+        p.drawing = word(field(value, "drawing"));
+        if ((p.patch >= 0) + (p.swatch >= 0) + !p.drawing.empty() != 1 || p.swatch >= PaintBox::kTops) return false;
         if (p.patch >= 0) {
             const size_t index = static_cast<size_t>(p.patch);
             if (index >= found.size() || found[index]) return false;
@@ -223,13 +225,18 @@ struct Reader {
     bool village = false;
     std::string& reason;
     const std::vector<Paint>& paints;
-    bool drawing = false;  // keep glTF UVs on the original sprite
+    const Drawing* drawing = nullptr;
+
+    bool accepts(const Paint& p) const {
+        if (drawing) return p.patch >= 0 || p.drawing == drawing->sprite;
+        return village ? p.swatch >= 0 : p.patch >= 0;
+    }
 
     bool triangles(const Value& p, Part& part, const Basis& basis) {
         const Value material = entry(doc, "materials", whole(p, "material"));
         const auto name = word(field(material, "name"));
         const auto match = std::find_if(paints.begin(), paints.end(), [&](const Paint& a) { return a.name == name; });
-        if (match == paints.end() || village != (match->swatch >= 0))
+        if (match == paints.end() || !accepts(*match))
             return reason = "Choose a palette material for " + part.name + ".", false;
         const Value attrs = field(p, "attributes");
         Column pos, normals, indices, uv;
@@ -301,8 +308,8 @@ struct Reader {
             const bool light = light_part(title);
             const auto base = light ? title.substr(0, title.size()-6) : title;
             bool named = base == "body";
-            if (drawing) named |= base == "flame" || base == "foot" || base == "base" || base == "rim" || base == "well" || base == "cup" ||
-                                  base == "back left" || base == "back right" || base == "front left" || base == "front right";
+            if (drawing) named |= base == "flame" || base == "foot" ||
+                                  std::find(drawing->parts.begin(), drawing->parts.end(), base) != drawing->parts.end();
             else if (!village) for (const auto* n : {"lid","lining","left","right","left-grip","right-grip","lock","hinge","light"}) named |= base == n;
             if (village) for (const auto* n : kSigns) named |= base == n;
             if (named) {
@@ -335,7 +342,7 @@ struct Reader {
             for (const auto& p : primitives.array()->values) if (!triangles(p,part,transforms[k])) return false;
         }
         for (auto& part : model.parts) {
-            finish(part, village, drawing);
+            finish(part, village, drawing != nullptr);
             std::stable_sort(part.faces.begin(),part.faces.end(),[](const Face& a,const Face& b){return a.surface[0]<b.surface[0];});
         }
         return true;
@@ -345,7 +352,7 @@ struct Reader {
         const Value material = entry(doc, "materials", whole(p, "material"));
         const auto name = word(field(material, "name"));
         const auto match = std::find_if(paints.begin(), paints.end(), [&](const Paint& a) { return a.name == name; });
-        if (match == paints.end() || village != (match->swatch >= 0)) return reason = "Choose a paint for this model from the palette.", false;
+        if (match == paints.end() || !accepts(*match)) return reason = "Choose a paint for this model from the palette.", false;
         const Value attrs = field(p, "attributes");
         Column pos, normal, uv, finish, index, info;
         if (whole(p, "mode", 4) != 4 || !index.open(doc, bin, whole(p, "indices"), 1, true) ||
@@ -485,6 +492,13 @@ bool lay_wood(const ModelSpace& space, const Face& face, int flags, WoodPlace (&
 
 }  // namespace
 
+const Drawing* drawing_of(Name name) {
+    static const Drawing torch{"sTorch", "body", {"back left", "back right", "front left", "front right", "base", "body", "rim", "well", "cup"}};
+    static const Drawing spikes{"sSpikeBlock", "cap", {"body", "cap", "plate", "west rear", "north left", "northwest", "west front", "north right", "northeast",
+                                                     "east rear", "south left", "southwest", "east front", "south right", "southeast"}};
+    return name == kTorch ? &torch : name == kSpikes ? &spikes : nullptr;
+}
+
 std::string path(Name name) { return std::string("models/") + kFiles[name] + ".glb"; }
 
 const Part* Model::part(const std::string& name, bool fine) const {
@@ -536,7 +550,7 @@ bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Mod
 bool replace(Name name, Bytes bytes, std::string& reason) {
     reason = "Please save this model again as a complete GLB.";
     Model next;
-    Reader reader{{}, {}, {}, kMostFaces, name >= kPegged, reason, files().paints, name == kTorch};
+    Reader reader{{}, {}, {}, kMostFaces, name >= kPegged, reason, files().paints, drawing_of(name)};
     if (!reader.read(bytes, next)) return false;
     for (const bool fine : {true, false}) {
         const auto need = [&](const char* piece) {
@@ -548,14 +562,14 @@ bool replace(Name name, Bytes bytes, std::string& reason) {
         if (name == kSign) {
             for (const char* piece : kSigns) if (!need(piece)) return false;
         } else if (!need("body")) return false;
-        if (name == kTorch) {
-            for (const auto* mark : {"flame", "foot"}) {
+        if (reader.drawing) {
+            const auto marker = [&](const char* mark) {
                 const auto* part = next.part(mark, fine);
-                if (!part || !part->faces.empty()) {
-                    reason = std::string("Keep the empty named ") + mark + " in the torch.";
-                    return false;
-                }
-            }
+                if (part && part->faces.empty()) return true;
+                reason = std::string("Keep the empty named ") + mark + (fine ? "" : ".light") + ".";
+                return false;
+            };
+            if (!marker("foot") || (name == kTorch && !marker("flame"))) return false;
             continue;
         }
         if (name >= kPegged) continue;

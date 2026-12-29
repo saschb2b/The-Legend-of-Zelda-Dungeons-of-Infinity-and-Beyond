@@ -10,7 +10,7 @@ import model
 
 class ModelTransfer(unittest.TestCase):
     def test_round_trip(self):
-        rows = ['paint iron-drawing iron aabbcc 900', 'view body 0 1 1', 'foot.body.0 0 1 2', 'face 0 bell 8 6 -1']
+        rows = ['paint iron drawing iron aabbcc 900', 'view body 0 1 1', 'foot.body.0 0 1 2', 'face 0 bell 8 6 -1']
         rows += [f'{x} {z} 9 4278222976 131072.5 262145.5' for x, z in [(2, 1), (6, 1), (2, 5), (6, 5)]]
         palette, scenes = model.capture(io.StringIO('\n'.join(rows)))
         with tempfile.TemporaryDirectory() as folder:
@@ -20,7 +20,7 @@ class ModelTransfer(unittest.TestCase):
         self.assertEqual(parts['foot.body.0'], ([0, 1, 2], []))
         pivot, [(paint, points, surface)] = parts['bell']
         self.assertEqual(pivot, [8, 6, -1])
-        self.assertEqual(paint, 'iron-drawing')
+        self.assertEqual(paint, 'iron drawing')
         self.assertEqual(surface[:2], (0, 1))
         self.assertEqual([p[0] for p in points], [(-6, -5, 10), (-2, -5, 10), (-6, -1, 10), (-2, -1, 10)])
         self.assertEqual(tuple(n * 2048 for n in points[1][2]), (131072.5, 262145.5))
