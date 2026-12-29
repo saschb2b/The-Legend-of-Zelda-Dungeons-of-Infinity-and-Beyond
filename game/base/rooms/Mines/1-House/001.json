@@ -1,0 +1,40 @@
+{
+  "id": 41695,
+  "type": "House",
+  "x": 256,
+  "y": 0,
+  "width": 256,
+  "height": 256,
+  "name": "Store",
+  "properties": {
+    "ForceWallTheme": 14,
+    "House_MapGridX": 1,
+    "House_MapGridY": 0
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Objs": [
+    {"id":41708, "gid":85, "type":"Potions", "x":144, "y":152, "width":64, "height":32, "name":"Store"},
+    {"id":41709, "gid":85, "type":"Potions", "x":144, "y":96, "width":64, "height":32, "name":"Store"},
+    {"id":41748, "gid":85, "type":"Potions", "x":48, "y":152, "width":64, "height":32, "name":"Store"},
+    {"id":41753, "gid":167, "x":40, "y":24, "width":48, "height":32},
+    {"id":41754, "gid":160, "type":"0", "x":104, "y":24, "width":32, "height":32},
+    {"id":41761, "gid":173, "x":48, "y":80, "width":40, "height":24, "properties":{"Dialogue":"dfjhfgjhf"}},
+    {"id":41762, "gid":209, "type":"Sitting", "x":56, "y":48, "width":16, "height":23, "name":"Miner_ShopKeeper", "properties":{"Dialogue":"Gluck Buck Gorp", "NoWall":""}},
+    {"id":41763, "gid":174, "x":40, "y":80, "width":8, "height":24, "properties":{"Dialogue":"dfjhfgjhf"}},
+    {"id":41764, "gid":179, "x":88, "y":80, "width":16, "height":24, "properties":{"Dialogue":"dfjhfgjhf"}},
+    {"id":41765, "gid":176, "x":88, "y":40, "width":16, "height":8, "properties":{"Dialogue":"dfjhfgjhf"}},
+    {"id":41766, "gid":177, "x":88, "y":48, "width":16, "height":32, "properties":{"Dialogue":"dfjhfgjhf"}},
+    {"id":41769, "gid":85, "type":"Potions", "x":144, "y":40, "width":64, "height":32, "name":"Store"},
+    {"id":42185, "gid":192, "x":88, "y":64, "width":16, "height":16}
+  ],
+  "WallsUpper": [
+    {"id":41698, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":41699, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":41700, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":41701, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":41702, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":41703, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":41704, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":41705, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ]
+}

@@ -215,10 +215,21 @@ const Stand* find_hero_of(const std::vector<Stand>& stands, const Stand& thing) 
     return nearest;
 }
 
+HeroGear Things::gear() const { return hero_sprites_.gear(world_.scripts.globals()); }
+
 // What he has bought or been given he holds over his head. The game only draws it there, and its foot is where it lay until then. Today's eye sees no difference, but one that
 // goes around him sees it stand on the floor behind him.
+constexpr int kHoldsUp = 9;  // LinkState
+
+void Things::lay_in_fist(Instance& instance, int hero, Stand& stand) const {
+    const bool is_tool = instance.object == cane_ || instance.object == hookshot_ || (instance.object == boomerang_ && read(instance, known_.thrown) < 0.5);
+    Instance* const link = world_.first(link_);
+    const bool is_find = link && read_whole(link->find(known_.state), -1) == kHoldsUp && read_whole(link->find(known_.holds), 0) == instance.id;
+    if (is_find) stand.middle = link->x;
+    if (is_tool || is_find) stand.in_fist = static_cast<int8_t>(hero);
+}
+
 int Things::find_held_up() const {
-    constexpr int kHoldsUp = 9;  // LinkState
     Instance* const link = AllAround::is_on() ? world_.first(link_) : nullptr;
     return link && read_whole(link->find(known_.state), -1) == kHoldsUp ? std::max(read_whole(link->find(known_.holds), 0), 0) : 0;
 }
@@ -493,6 +504,28 @@ Stand::Lifting Things::lifting_of(Instance& hero) const {
     return {static_cast<float>(hero.image_index), state == kPutsDown, static_cast<int8_t>((way == kRight) - (way == kLeft)), static_cast<int8_t>((way == kDown) - (way == kUp))};
 }
 
+HeroMoment Things::moment_of(Instance& hero) {
+    HeroMoment moment;
+    const SpriteFacts* const facts = world_.sprites.find(hero.sprite);
+    if (!facts || !hero_sprites_.find(world_.scripts.globals(), hero.sprite, moment)) return {};
+    moment.picture = static_cast<float>(hero.image_index);
+    moment.pictures = std::max(facts->pictures, 1);
+    moment.x = hero.x, moment.y = hero.y;
+    moment.gear = gear();
+    moment.gear.is_lit = is_lit_;
+    moment.is_hidden = read_whole(hero.find(known_.cape), 0) != 0;
+    moment.dies = death_ >= 0 && world_.first(death_);
+    moment.sits = read(hero, known_.up) > 0 && read(hero, known_.sits) > 0;
+    if (InDoorway::is_one(moment.act)) moment.turned = InDoorway::of(moment, AllAround::is_on()).turned;
+    if (on_stair_ != 0) {
+        moment.act = HeroMoment::kWalk;
+        moment.way = on_stair_ > 0 ? HeroMoment::kRight : HeroMoment::kLeft;
+        moment.turned = HeroMoment::kAsWay;
+        moment.x = on_stair_, moment.y = 0;
+    }
+    return moment;
+}
+
 bool Things::unhide(Instance& hero) {
     Value* const blinks = hero.find(known_.blinks);
     const Value* const shield = hero.find(known_.shield);
@@ -626,6 +659,7 @@ void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
     }
     stand.condition = condition_of(instance);
     if (stand.type->hero) stand.lifting = lifting_of(instance);
+    if (follows_hero_) stand.shown = moment_of(stand.type->hero ? instance : *world_.first(link_));
     if (stand.type->weighs > 0 && stand.borne) stand.lifting = lifting_of(*world_.first(link_));
     if (stand.type->statue) stand.asleep = static_cast<float>(glide(instance, kStone, is_asleep(instance) ? 1 : 0));
     stand.burns = instance.object == torch_ && (read(instance, known_.lit) > 0.5 || read(instance, known_.lighting) > 0.5);

@@ -1,0 +1,38 @@
+{
+  "id": 40352,
+  "type": "House",
+  "x": 0,
+  "y": 0,
+  "width": 256,
+  "height": 256,
+  "name": "Store",
+  "properties": {
+    "ForceWallTheme": 13,
+    "House_MapGridX": 0,
+    "House_MapGridY": 0
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Objs": [
+    {"id":40353, "gid":85, "type":"Bombs", "x":48, "y":48, "width":104, "height":32, "name":"Store"},
+    {"id":40354, "gid":85, "type":"Bombs", "x":48, "y":104, "width":64, "height":32, "name":"Store"},
+    {"id":40355, "gid":85, "type":"Bombs", "x":144, "y":160, "width":64, "height":32, "name":"Store"},
+    {"id":40356, "gid":85, "type":"Bombs", "x":48, "y":160, "width":64, "height":32, "name":"Store"},
+    {"id":41687, "gid":177, "x":160, "y":48, "width":16, "height":24},
+    {"id":41690, "gid":173, "x":176, "y":72, "width":32, "height":24},
+    {"id":41691, "gid":175, "x":208, "y":72, "width":8, "height":24},
+    {"id":41693, "gid":209, "type":"Sitting", "x":184, "y":40, "width":16, "height":23, "name":"Miner_ShopKeeper", "properties":{"Dialogue":"Gib Gub Blib", "NoWall":""}},
+    {"id":41696, "gid":178, "x":160, "y":72, "width":16, "height":24},
+    {"id":41697, "gid":176, "x":160, "y":40, "width":16, "height":8},
+    {"id":42184, "gid":192, "type":"Flip", "x":160, "y":56, "width":16, "height":16}
+  ],
+  "WallsUpper": [
+    {"id":40344, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":40345, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":40346, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":40347, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":40348, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":40349, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":40350, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":40351, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ]
+}

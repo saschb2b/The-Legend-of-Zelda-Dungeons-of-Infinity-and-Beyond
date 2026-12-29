@@ -9,6 +9,12 @@ global.NovaEnd = undefined;
 // Hearts and counters go when the picture gets dark
 function NovaEnd_Comes() { return instance_exists(oAghanim_End) && oAghanim_End.BlackoutFade > 0; }
 
+// Whom the last words thank, in both views
+function NovaEnd_Thanks() {
+    var heroes = beyond_party_size();
+    return heroes > 2 ? Say("play.end.thanks_all") : (heroes > 1 ? Say("play.end.thanks_both") : Say("play.end.thanks"));
+}
+
 function NovaEnd_Draw(layout) {
     if (!instance_exists(oAghanim_End) || !oAghanim_End.EndGraphics) return;
     if (global.NovaEnd == undefined) {
@@ -38,11 +44,11 @@ function NovaEnd_Draw(layout) {
     var aside = NovaParty_IsOn() ? 17 : 0; // two of them hold it, one at each corner, and the others stand beside these
     var beside = [-1, 1, -2.7, 2.7];
     for (var i = NovaPartyMost - 1; i > 0; i--) if (NovaParty_Has(i)) NovaUI_Sprite(NovaPartyLook_Winner(i), 0, aside * beside[i], stands, 2, 1, colour, 0.3);
-    NovaUI_Sprite(global.LinkSpr_HoldingItem2, 0, -aside, stands, 2, 1, colour, 0.3);
+    if (!NovaOwn_DrawWinner(-aside, stands, 2, colour, 0.3)) NovaUI_Sprite(global.LinkSpr_HoldingItem2, 0, -aside, stands, 2, 1, colour, 0.3);
     NovaEnd_DrawTriforce(0, stands - 38, 2);
     NovaEnd_DrawMotes(stands + 10, shines, strong);
 
-    NovaEnd_Write(20, string_replace_all(aside > 0 ? Say("play.end.thanks_both") : Say("play.end.thanks"), "\n", " "), step - 50);
+    NovaEnd_Write(20, string_replace_all(NovaEnd_Thanks(), "\n", " "), step - 50);
     NovaEnd_Write(37, string_replace_all(Say("play.end.peace"), "\n", " "), step - 270);
     var written = step - 500;
     if (written > 0) {

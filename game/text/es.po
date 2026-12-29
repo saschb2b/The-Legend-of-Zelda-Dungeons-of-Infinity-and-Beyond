@@ -3714,6 +3714,11 @@ msgctxt "menus.setup.heroes.9"
 msgid "Mouse"
 msgstr "Ratón"
 
+#. A hero of our own: a wandering lamp lighter with a wide hat and a long knife. Taper is their name, after the thin candle that lights others, and after the way a blade runs to its point
+msgctxt "menus.setup.heroes.10"
+msgid "Taper"
+msgstr "Taper"
+
 #. Its rows.
 msgctxt "menus.pause.rows.1"
 msgid "Resume"
@@ -6495,6 +6500,11 @@ msgctxt "play.alert.waits"
 msgid "Waiting for your friend"
 msgstr "Aquí se sigue a dúo"
 
+#. The same when three or four play together. One line
+msgctxt "play.alert.waits_all"
+msgid "Waiting for your friends"
+msgstr "Aquí se sigue en grupo"
+
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
 msgid "A secret door is near!"
@@ -6536,6 +6546,15 @@ msgid ""
 "the heroes of Hyrule."
 msgstr ""
 "Gracias a los dos,\n"
+"héroes de Hyrule."
+
+#. After the last fight, when three or four have played together
+msgctxt "play.end.thanks_all"
+msgid ""
+"Thanks to all of you,\n"
+"the heroes of Hyrule."
+msgstr ""
+"Gracias a todos,\n"
 "héroes de Hyrule."
 
 #. After the last fight

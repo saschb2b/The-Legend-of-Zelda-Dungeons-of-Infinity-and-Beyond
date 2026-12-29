@@ -1,0 +1,366 @@
+// A hero of our own (view/hero_body.h, view/hero_motion.h): his file has a movement for everything that the game's hero does, and where the game shows the blade
+// in a blow, his is.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "tests/files.h"
+#include "system_checks.h"
+#include "view/hero_face.h"
+#include "view/hero_motion.h"
+
+using namespace beyond;
+
+namespace {
+
+constexpr double kDegrees = 180 / 3.14159265358979;
+
+HeroBody read_hero(const std::string& name) {
+    const std::vector<uint8_t> file = read_file(std::string(BEYOND_CHECKOUT) + "/game/models/heroes/" + name + ".glb");
+    HeroBody body;
+    std::string error;
+    check(body.read({file.data(), file.size()}, error), name + " can be read: " + error);
+    std::vector<uint8_t> half(file.begin(), file.begin() + static_cast<std::ptrdiff_t>(file.size() / 2));
+    HeroBody none;
+    check(!none.read({half.data(), half.size()}, error) && none.bones.empty(), "and half of the file is none");
+    return body;
+}
+
+struct Place {
+    double x, y, z;
+};
+Place moved(const std::vector<float>& rows, size_t bone, const float (&at)[3]) {
+    const float* const row = &rows[12 * bone];
+    const auto one = [&](size_t k) { return static_cast<double>(row[4 * k] * at[0] + row[4 * k + 1] * at[1] + row[4 * k + 2] * at[2] + row[4 * k + 3]); };
+    return {one(0), one(1), one(2)};
+}
+
+// The end of what hangs on a bone, as far as it can be from the joint
+void find_tip(const HeroBody& body, size_t bone, float (&tip)[3]) {
+    double far = -1;
+    for (const Corner& corner : body.corners) {
+        if ((corner.colour & 63) != bone || (corner.colour >> 16) != 0) continue;
+        const double away = std::hypot(corner.x - body.bones[bone].at[0], corner.y - body.bones[bone].at[1], corner.z - body.bones[bone].at[2]);
+        if (away <= far) continue;
+        far = away;
+        tip[0] = corner.x, tip[1] = corner.y, tip[2] = corner.z;
+    }
+}
+
+double apart(double a, double b) { return std::fabs(a - b - 360 * std::round((a - b) / 360)); }
+
+void test_movements(const HeroBody& body) {
+    check(body.bones.size() <= HeroBody::kMostBones, "he has no more bones than the shader has room for");
+    for (int act = 0; act < HeroMoment::kActs; act++) {
+        const std::string name = HeroMotion::name_of(static_cast<HeroMoment::Act>(act));
+        const bool has_each = body.movement(name + "_up") && body.movement(name + "_down") && body.movement(name + "_left") && body.movement(name + "_right");
+        check(body.movement(name) || has_each, "he has the movement " + name + ", or one for each way");
+    }
+    check(body.movement("carry") && body.movement("blow_right"), "and those that one of the game's drawings hides in another one");
+    check(body.movement("guard") && body.movement("guard_side") && body.bone("shield") >= 0, "and both ways of holding a shield");
+    std::vector<float> rows;
+    body.bend(body.at_rest(), rows, {});
+    double most = 0;
+    for (size_t i = 0; i < rows.size(); i++) most = std::max(most, std::fabs(rows[i] - (i % 12 == 0 || i % 12 == 5 || i % 12 == 10 ? 1.0 : 0.0)));
+    check(most < 1e-3, "at rest no bone moves anything");
+}
+
+// Where the shader has a place that hangs on some bones, by the same steps (hero_shaders.h)
+Place wrapped(const std::vector<float>& turns, const std::vector<std::pair<size_t, double>>& on, const float (&at)[3]) {
+    double q[4] = {}, d[4] = {};
+    for (const auto& [bone, much] : on) {
+        for (size_t k = 0; k < 4; k++) q[k] += much * static_cast<double>(turns[8 * bone + k]), d[k] += much * static_cast<double>(turns[8 * bone + 4 + k]);
+    }
+    const double size = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+    for (size_t k = 0; k < 4; k++) q[k] /= size, d[k] /= size;
+    const auto cross = [&](const Place& b) { return Place{q[1] * b.z - q[2] * b.y, q[2] * b.x - q[0] * b.z, q[0] * b.y - q[1] * b.x}; };
+    const Place p{at[0], at[1], at[2]}, one = cross(p), two = cross({one.x + q[3] * p.x + d[0], one.y + q[3] * p.y + d[1], one.z + q[3] * p.z + d[2]});
+    return {p.x + 2 * (two.x + q[3] * d[0] - d[3] * q[0]), p.y + 2 * (two.y + q[3] * d[1] - d[3] * q[1]), p.z + 2 * (two.z + q[3] * d[2] - d[3] * q[2])};
+}
+
+// The shader gets the bones in another form: each has its things at the same places, and what lies between two of them keeps its distance from their joint.
+void test_skin(const HeroBody& body) {
+    double worst = 0, least = 1, thinnest = 1;
+    std::string who;
+    for (const Corner& corner : body.corners) {
+        const uint32_t c = corner.colour, third = (c >> 6 & 3) | (c >> 14 & 3) << 2 | (c >> 23 & 1) << 4 | c >> 31 << 5, much = (c >> 16 & 127) + (c >> 24 & 127);
+        if ((c & 63) >= body.bones.size() || (c >> 8 & 63) >= body.bones.size() || third >= body.bones.size() || much > 127) worst = 99;
+    }
+    check(worst < 1, "each corner hangs on bones that he has");
+    for (const HeroBody::Movement& movement : body.movements) {
+        for (int moment = 0; moment <= 8; moment++) {
+            HeroPose pose;
+            body.pose(movement, static_cast<float>(moment) / 8, pose);
+            for (HeroPose::Bone& bone : pose.bones) bone.size = 1;
+            std::vector<float> rows, turns;
+            body.bend(pose, rows, {});
+            body.turns(pose, {}, turns);
+            for (size_t bone = 0; bone < body.bones.size(); bone++) {
+                const float(&joint)[3] = body.bones[bone].at;
+                const float there[3] = {joint[0] + 1, joint[1] - 2, joint[2] + 3};
+                const Place a = moved(rows, bone, there), b = wrapped(turns, {{bone, 1.0}}, there);
+                worst = std::max(worst, std::hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+                if (body.bones[bone].parent < 0) continue;
+                const auto over = static_cast<size_t>(body.bones[bone].parent);
+                double same = 0;
+                for (size_t k = 0; k < 4; k++) same += static_cast<double>(turns[8 * bone + k] * turns[8 * over + k]);
+                least = std::min(least, same);
+                if (body.bones[bone].name.rfind("cap_", 0) != 0 && body.bones[bone].name.rfind("arm_", 0) != 0 && body.bones[bone].name.rfind("fore_", 0) != 0) continue;
+                const Place middle = wrapped(turns, {{bone, 0.5}, {over, 0.5}}, there), held = moved(rows, bone, joint);
+                const double far = std::hypot(middle.x - held.x, middle.y - held.y, middle.z - held.z) / std::sqrt(14.0);
+                if (far < thinnest) thinnest = far, who = movement.name + ", " + body.bones[bone].name;
+            }
+        }
+    }
+    check(worst < 0.01, "as dual quaternions the bones are where they are as matrices, but for " + std::to_string(worst));
+    check(least > -1e-4, "and each turns the short way from the one that it hangs on");
+    check(thinnest > 0.98, "no shoulder and no elbow shrinks: " + std::to_string(thinnest) + " " + who);
+}
+
+// Where the game has the blade in the pictures of a blow that hit, from straight ahead on, and to his right it counts up (oSword)
+void test_blow(const HeroBody& body, int sword, double far) {
+    constexpr double kGame[14] = {90, 67.5, 45, 22.5, 22.5, 0, 0, 0, 0, -22.5, -45, -67.5, -67.5, -67.5};
+    constexpr int kFirst = 2, kLast = 9;
+    constexpr double kNear = 24;
+    const auto knife = static_cast<size_t>(body.bone("knife"));
+    float tip[3] = {};
+    find_tip(body, knife, tip);
+    for (const HeroMoment::Way way : {HeroMoment::kUp, HeroMoment::kDown, HeroMoment::kLeft, HeroMoment::kRight}) {
+        const double facing = way == HeroMoment::kUp ? 0 : way == HeroMoment::kRight ? 90 : way == HeroMoment::kDown ? 180 : 270;
+        HeroMotion motion;
+        motion.begin(body);
+        HeroMoment moment;
+        moment.act = HeroMoment::kStand;
+        moment.way = way;
+        moment.pictures = 2;
+        for (int i = 0; i < 40; i++) motion.step(body, moment, 1);
+        moment.act = HeroMoment::kSword;
+        moment.pictures = 14;
+        moment.gear.sword = sword;
+        double worst = 0, reach = 99;
+        for (int picture = 0; picture < 14; picture++) {
+            moment.picture = static_cast<float>(picture);
+            motion.step(body, moment, 1);
+            std::vector<float> rows;
+            body.bend(motion.pose(), rows, {});
+            const Place grip = moved(rows, knife, body.bones[knife].at), end = moved(rows, knife, tip);
+            // He looks to z and has his left at x. On the floor that is turned by what turned() says: 0 to the south, 90 to the east.
+            const double turned = motion.turned() / kDegrees, x = end.x - grip.x, z = end.z - grip.z;
+            const double east = x * std::cos(turned) + z * std::sin(turned), south = z * std::cos(turned) - x * std::sin(turned);
+            const double bearing = std::atan2(east, -south) * kDegrees, wanted = facing + (way == HeroMoment::kRight ? -1 : 1) * kGame[picture];
+            if (picture >= kFirst && picture <= kLast) {
+                worst = std::max(worst, apart(bearing, wanted));
+                reach = std::min(reach, std::hypot(end.x, end.z));
+            }
+            if (std::getenv("BEYOND_TELL")) std::printf("%d %d: %.0f, the game %.0f, reach %.1f\n", way, picture, bearing, wanted, std::hypot(end.x, end.z));
+        }
+        check(worst < kNear, "a blow has the blade where the game has it, but for " + std::to_string(worst) + " degrees");
+        check(reach > far - 3 && reach < far + 3, "and reaches " + std::to_string(far) + " pixels as the game counts it: " + std::to_string(reach));
+    }
+}
+
+// From any movement into any other one nothing of him jumps, but for a blow, which has to be there at once.
+void test_changes(const HeroBody& body, int shield) {
+    double worst = 0;
+    std::string who;
+    for (int from = 0; from < HeroMoment::kActs; from++) {
+        for (int to = 0; to < HeroMoment::kActs; to++) {
+            if (from == HeroMoment::kDead && to != HeroMoment::kStand) continue;  // who gets up again gets up first
+            if (to == HeroMoment::kThrowing && from != HeroMoment::kCarrying) continue;  // nothing to throw
+            HeroMotion motion;
+            motion.begin(body);
+            HeroMoment moment;
+            moment.pictures = 8;
+            moment.gear.shield = shield;
+            std::vector<float> before, now;
+            const auto step = [&](int act) {
+                moment.act = static_cast<HeroMoment::Act>(act);
+                motion.step(body, moment, 1);
+                before = now;
+                body.bend(motion.pose(), now, {});
+            };
+            for (int i = 0; i < 12; i++) step(from);
+            step(to);
+            for (size_t bone = 0; bone < body.bones.size(); bone++) {
+                const std::string& name = body.bones[bone].name;
+                if (name == "knife" || name.rfind("finger_", 0) == 0 || name.rfind("tip_", 0) == 0 || name.rfind("thumb_", 0) == 0) continue;  // Fingers go with their hand, only farther out
+                const Place a = moved(before, bone, body.bones[bone].at), b = moved(now, bone, body.bones[bone].at);
+                const double far = std::hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+                if (far > worst) worst = far, who = std::string(HeroMotion::name_of(static_cast<HeroMoment::Act>(from))) + " to " + HeroMotion::name_of(static_cast<HeroMoment::Act>(to)) + ", " + body.bones[bone].name;
+            }
+        }
+    }
+    check(worst < 11, "the largest jump is " + std::to_string(worst) + " pixels: " + who);
+}
+
+// Nothing of him stops dead: an arm that swings while he runs goes on for a moment when he stops, and what hangs on him stays behind when he turns round, swings back and comes to rest.
+void test_trails(const HeroBody& body) {
+    const auto place = [&](const HeroMotion& motion, const char* name) {
+        std::vector<float> rows;
+        body.bend(motion.pose(), rows, {});
+        const auto bone = static_cast<size_t>(body.bone(name));
+        return moved(rows, bone, body.bones[bone].at);
+    };
+    double worst = 0;
+    for (int ran = 30; ran < 54; ran++) {
+        HeroMotion motion;
+        motion.begin(body);
+        HeroMoment moment;
+        moment.gear.shield = -1;
+        Place at[3] = {};
+        const auto step = [&](HeroMoment::Act act) {
+            moment.act = act, moment.y += act == HeroMoment::kWalk ? 1.5 : 0;
+            motion.step(body, moment, 1);
+            at[0] = at[1], at[1] = at[2], at[2] = place(motion, "fore_l");
+        };
+        for (int i = 0; i < ran; i++) step(HeroMoment::kWalk);
+        for (int i = 0; i < 6; i++) {  // how much faster or slower the elbow gets from one picture to the next
+            step(HeroMoment::kStand);
+            worst = std::max(worst, std::hypot(at[2].x - 2 * at[1].x + at[0].x, at[2].y - 2 * at[1].y + at[0].y, at[2].z - 2 * at[1].z + at[0].z));
+        }
+    }
+    check(worst < 1.3, "who stops running does not stop his arm at once: " + std::to_string(worst));
+
+    HeroMotion motion;
+    motion.begin(body);
+    HeroMoment moment;
+    moment.act = HeroMoment::kStand, moment.gear.shield = -1;
+    const auto turns = [&](HeroMoment::Way way, int steps) {
+        moment.way = way;
+        double least = 0, most = 0;
+        const double before = place(motion, "plait5").x;
+        for (int i = 0; i < steps; i++) {
+            motion.step(body, moment, 1);
+            const double now = place(motion, "plait5").x - before;
+            least = std::min(least, now), most = std::max(most, now);
+        }
+        return std::pair{least, most};
+    };
+    turns(HeroMoment::kDown, 200);
+    const double still = place(motion, "plait5").x;
+    const auto [left, right] = turns(HeroMoment::kRight, 200);
+    check(left < -2 && right > 0.5, "a plait stays behind when he turns round and swings back: " + std::to_string(left) + " and " + std::to_string(right));
+    check(std::fabs(place(motion, "plait5").x - still) < 0.6, "and hangs still after that");
+}
+
+// Whatever his face can do is in his file, and it neither stands still nor blinks at the wrong time.
+void test_face(const HeroBody& body) {
+    using F = HeroFace;
+    const auto has = [&](const std::string& name) { check(std::count_if(body.parts.begin(), body.parts.end(), [&](const HeroBody::Part& part) { return part.name == name; }) == 1, "he has the " + name); };
+    for (int i = 0; i < F::kEyes; i++) has(std::string("right eye ") + F::name_of(static_cast<F::Eye>(i))), has(std::string("left eye ") + F::name_of(static_cast<F::Eye>(i)));
+    for (int i = 0; i < F::kMouths; i++) has(std::string("mouth ") + F::name_of(static_cast<F::Mouth>(i)));
+
+    constexpr int kMinute = 3600;
+    HeroFace face, other;
+    face.begin();
+    other.begin();
+    HeroMoment moment;
+    moment.act = HeroMoment::kStand;
+    const auto shows = [&](F::Eye right, F::Eye left, F::Mouth mouth) { return face.eye(F::kHisRight) == right && face.eye(F::kHisLeft) == left && face.mouth() == mouth; };
+    const auto go = [&](HeroMoment::Act act, int steps) {
+        moment.act = act;
+        for (int step = 0; step < steps; step++) face.step(moment, 0, 1);
+    };
+    int blinks = 0, shut = 0, longest = 0, still = 0, stillest = 0, glances = 0, apart = 0;
+    bool is_same = true;
+    for (int step = 0; step < kMinute; step++) {
+        const F::Eye right = face.eye(F::kHisRight), left = face.eye(F::kHisLeft);
+        face.step(moment, 0, 1);
+        other.step(moment, 0, 1);
+        is_same = is_same && face.eye(F::kHisRight) == other.eye(F::kHisRight) && face.eye(F::kHisLeft) == other.eye(F::kHisLeft) && face.mouth() == other.mouth();
+        const bool is_other = face.eye(F::kHisRight) != right || face.eye(F::kHisLeft) != left, blinks_now = shows(F::kShut, F::kShut, F::kSmile);
+        blinks += blinks_now && shut == 0;
+        shut = blinks_now ? shut + 1 : 0;
+        longest = std::max(longest, shut);
+        glances += is_other && face.eye(F::kHisLeft) == face.eye(F::kHisRight) && (face.eye(F::kHisLeft) == F::kLeft || face.eye(F::kHisLeft) == F::kRight) && left != F::kHalf;
+        apart += is_other && face.mouth() == F::kSmirk;
+        still = is_other ? 0 : still + 1;
+        stillest = std::max(stillest, still);
+    }
+    check(blinks >= 10 && blinks <= 30, "standing for a minute he blinks " + std::to_string(blinks) + " times");
+    check(longest == 5, "his eyes are shut for " + std::to_string(longest) + " steps then");
+    check(glances >= 5, "he looks around " + std::to_string(glances) + " times");
+    check(apart >= 1, "his eyes do not agree " + std::to_string(apart) + " times");
+    check(stillest < 360, "and his face never stays the same for longer than " + std::to_string(stillest) + " steps");
+    check(is_same, "the same steps give the same face");
+
+    bool blinked = false;
+    for (int step = 0; step < kMinute; step++) {
+        go(HeroMoment::kSword, 1);
+        blinked = blinked || face.eye(F::kHisLeft) != F::kFirm;
+    }
+    check(!blinked, "in a blow he does not blink");
+    go(HeroMoment::kStand, 20);
+    check(face.mouth() == F::kSmirk, "and afterwards he is pleased with it");
+    go(HeroMoment::kSword, 14);
+    moment.sight = {HeroMoment::Sight::kDanger, 90};
+    go(HeroMoment::kStand, 30);
+    check(shows(F::kLeft, F::kLeft, F::kPressed), "but not as long as somebody is after him: he looks there");
+    moment.sight = {};
+    go(HeroMoment::kHurt, 1);
+    check(shows(F::kHurt, F::kHurt, F::kPain), "hurt he shuts his eyes at once");
+    go(HeroMoment::kHurt, 10);
+    check(face.is_shut(F::kHisRight) && !face.is_shut(F::kHisLeft), "and then he has a look with one of them");
+    go(HeroMoment::kHoldingItem, 1);
+    check(shows(F::kWide, F::kWide, F::kOh), "a find first surprises him");
+    go(HeroMoment::kHoldingItem, 30);
+    check(shows(F::kGlad, F::kGlad, F::kGrin), "then he is glad");
+    go(HeroMoment::kStand, 24);
+    check(shows(F::kGlad, F::kOpen, F::kSmirk), "and at last he winks");
+    go(HeroMoment::kBow, 2);
+    check(face.is_shut(F::kHisRight) != face.is_shut(F::kHisLeft), "he aims with one eye");
+    moment.dies = true;
+    go(HeroMoment::kHurt, 3);
+    check(face.mouth() == F::kFright, "the last blow frightens him");
+    go(HeroMoment::kStand, 3);
+    check(face.eye(F::kHisRight) != face.eye(F::kHisLeft), "then the world turns round him");
+    moment.picture = 2, moment.pictures = 3;
+    go(HeroMoment::kDead, 50);
+    check(face.is_shut(F::kHisRight) != face.is_shut(F::kHisLeft), "one of his eyes closes,");
+    go(HeroMoment::kDead, 30);
+    check(face.is_shut(F::kHisRight) && face.is_shut(F::kHisLeft), "and then the other one");
+}
+
+// What the game has nothing for: he takes his blade home after a blow, but only if nobody wants anything else of him.
+void test_after(const HeroBody& body) {
+    const auto knife = static_cast<size_t>(body.bone("knife"));
+    const auto plays = [&](HeroMoment::Act then, int steps) {
+        HeroMotion motion;
+        motion.begin(body);
+        HeroMoment moment;
+        moment.act = HeroMoment::kSword, moment.pictures = 14;
+        for (int picture = 0; picture < moment.pictures; picture++) moment.picture = static_cast<float>(picture), motion.step(body, moment, 1);
+        moment.act = then, moment.picture = 0, moment.pictures = 1;
+        for (int step = 0; step < steps; step++) moment.y += then == HeroMoment::kWalk ? 1.5 : 0, motion.step(body, moment, 1);
+        const HeroPose::Bone now = motion.pose().bones[knife];
+        const HeroPose home = body.at_rest();
+        double apart = 0;
+        for (int k = 0; k < 3; k++) apart += std::pow(static_cast<double>(now.at[k] - home.bones[knife].at[k]), 2);
+        return std::sqrt(apart);
+    };
+    constexpr double kOut = 4, kHome = 3;
+    check(plays(HeroMoment::kStand, 12) > kOut, "after a blow his blade is still out for a moment");
+    check(plays(HeroMoment::kStand, 60) < kHome, "and then it is in its sheath");
+    check(plays(HeroMoment::kWalk, 8) < kHome, "but who walks on has it there at once");
+    for (const char* const name : {"blow_after", "spin_after", "throw_after", "hurt_first", "hurt_after", "find_first", "walk_after", "doomed", "swoon"}) check(body.movement(name) != nullptr, std::string("he has the movement ") + name);
+}
+
+}  // namespace
+
+int main() {
+    const HeroBody taper = read_hero("taper");
+    if (taper.bones.empty()) return result();
+    test_movements(taper);
+    test_skin(taper);
+    test_face(taper);
+    test_after(taper);
+    test_blow(taper, 0, 25);
+    test_blow(taper, 3, 28);
+    test_changes(taper, -1);
+    test_changes(taper, 0);
+    test_trails(taper);
+    return result();
+}

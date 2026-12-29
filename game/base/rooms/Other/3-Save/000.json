@@ -1,0 +1,31 @@
+{
+  "id": 39812,
+  "type": "Save",
+  "x": 384,
+  "y": 640,
+  "width": 256,
+  "height": 256,
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Objs": [
+    {"id":39838, "gid":316, "x":160, "y":32, "width":32, "height":32},
+    {"id":39846, "gid":223, "type":"Light", "x":112, "y":96, "width":32, "height":24}
+  ],
+  "WallsUpper": [
+    {"id":39814, "gid":9, "x":16, "y":96, "width":24, "height":24},
+    {"id":39815, "gid":10, "x":200, "y":96, "width":24, "height":24},
+    {"id":39816, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":39817, "gid":12, "x":200, "y":16, "width":24, "height":24},
+    {"id":39818, "gid":32, "x":40, "y":16, "width":160, "height":24},
+    {"id":39819, "gid":31, "x":200, "y":40, "width":24, "height":56},
+    {"id":39820, "gid":30, "x":16, "y":40, "width":24, "height":56},
+    {"id":39821, "gid":29, "x":40, "y":96, "width":160, "height":24}
+  ],
+  "OutOfBounds": [
+    {"id":39840, "x":16, "y":120, "width":224, "height":120},
+    {"id":39847, "x":224, "y":16, "width":16, "height":104}
+  ],
+  "Doors": [
+    {"id":39836, "gid":4, "x":56, "y":16, "width":32, "height":24},
+    {"id":39837, "gid":4, "x":112, "y":16, "width":32, "height":24}
+  ]
+}

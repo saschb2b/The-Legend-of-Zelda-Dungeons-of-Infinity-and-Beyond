@@ -168,6 +168,15 @@ size_t Graphics::memory() const {
     return bytes;
 }
 
+size_t Graphics::corners_memory() const {
+    size_t bytes = 0;
+    for (const Block& one : blocks_) {
+        if (one.buffer) bytes += one.bytes;
+    }
+    for (const size_t size : buffer_sizes_) bytes += size;
+    return bytes;
+}
+
 // --- Surfaces --------------------------------------------------------------------------------------------------------
 
 int Graphics::add_surface(int width, int height) { return add_surface(width, height, false); }

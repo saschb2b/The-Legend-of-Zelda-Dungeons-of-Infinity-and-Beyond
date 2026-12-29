@@ -102,6 +102,7 @@ public:
     // --- Textures and surfaces ---------------------------------------------------------------------------------------
     int largest_texture() const { return largest_texture_; }  // side length in pixels
     size_t memory() const;  // bytes that all pictures have in the graphics chip, by their sizes
+    size_t corners_memory() const;  // and the corners of everything that is drawn
     bool corners_read() const { return corners_read_; }       // whether the first half of a shader can have textures, too
     int add_texture(const Pixels& picture);
     // One with half of the memory: 5 bits for red, the highest ones, 6 for green and 5 for blue. All of it is there.
