@@ -7,9 +7,10 @@
 #include "core/log.h"
 
 namespace beyond::epic {
-namespace {
 
-std::string bucket() { return "Beyond" + std::to_string(kWireVersion); }
+std::string Room::bucket() const { return "Beyond" + std::to_string(kWireVersion) + "-" + std::to_string(rules); }
+
+namespace {
 
 std::string letters(Code code) {
     std::string result;

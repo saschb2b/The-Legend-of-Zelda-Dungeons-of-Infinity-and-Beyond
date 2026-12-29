@@ -31,6 +31,8 @@ struct Room {
     explicit Room(const std::string& path, Sdk& service = library()) : sdk(service), file(path) {}
     ~Room();
 
+    std::string bucket() const;
+    uint32_t rules = 0;
     Sdk& sdk;
     std::string file;
     EOS_HPlatform platform = nullptr;

@@ -33,7 +33,7 @@ int check_epic() {
 
 bool test_epic_pages(bool) { return false; }
 bool epic_available(const std::string&) { return false; }
-std::unique_ptr<Meeting> epic_meeting(const std::string&) { return std::make_unique<EpicMeeting>(); }
+std::unique_ptr<Meeting> epic_meeting(const std::string&, uint32_t) { return std::make_unique<EpicMeeting>(); }
 
 }  // namespace beyond
 
@@ -308,7 +308,11 @@ void Room::ready(EOS_ProductUserId user) {
 namespace beyond {
 
 bool epic_compiled() { return true; }
-std::unique_ptr<Meeting> epic_meeting(const std::string& file) { return epic::meeting(std::make_shared<epic::Room>(file)); }
+std::unique_ptr<Meeting> epic_meeting(const std::string& file, uint32_t rules) {
+    auto room = std::make_shared<epic::Room>(file);
+    room->rules = rules;
+    return epic::meeting(room);
+}
 
 }  // namespace beyond
 

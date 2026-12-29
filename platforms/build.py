@@ -125,7 +125,7 @@ def languages():
 def number_anew(out):
     """The compiler remembers the numbers that names and texts got in earlier builds. With them the same source would not give the same
     program as in an empty folder."""
-    for name in ('numbers.json', 'made.txt', 'texts.json', 'words.txt'):
+    for name in ('numbers.json', 'made.txt', 'texts.json', 'words.txt', 'rules.txt'):
         (out / 'scripts' / name).unlink(missing_ok=True)
 
 
@@ -657,6 +657,16 @@ def version(text):
     return text
 
 
+def game_rules(target):
+    """Both programs in the Android app must agree too."""
+    folder = WORK / ('iphoneos' if target == 'ios' else target)
+    builds = [folder / abi for abi in ABIS] if target == 'android' else [folder]
+    sums = {(out / 'scripts/rules.txt').read_text().strip() for out in builds}
+    if len(sums) != 1 or not re.fullmatch('[0-9a-f]{8}', next(iter(sums))):
+        sys.exit(f'{target} has different or missing game rules: {sorted(sums)}')
+    return sums.pop()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('target', choices=TARGETS)
@@ -671,6 +681,11 @@ def main():
         lacks = [name for name in ('BEYOND_EOS', *VALUES) if not os.environ.get(name)]
         print(f'Without online play: {", ".join(lacks)} is not there.' if lacks else 'With online play.')
     TARGETS[args.target](args.version, args.program, **({'sdk': 'iphonesimulator'} if args.simulator else {}))
+    if not args.program and not args.simulator and args.target != 'web':
+        rules = game_rules(args.target)
+        print(f'Game rules: {args.target} {rules}')
+        if os.environ.get('GITHUB_REF_TYPE') == 'tag':
+            (DIST / 'rules.txt').write_text(rules + '\n')
 
 
 if __name__ == '__main__':

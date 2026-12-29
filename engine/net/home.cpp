@@ -71,7 +71,7 @@ struct Peer : Visitor {
 };
 
 std::string read_name(Bytes message) {
-    return {reinterpret_cast<const char*>(message.data + kHeader), message.size - kHeader};
+    return {reinterpret_cast<const char*>(message.data + kGreeting), message.size - kGreeting};
 }
 
 struct HomePort {
@@ -87,6 +87,7 @@ struct HomePort {
     struct Past { Visitor who; Kind reply; };
     std::deque<Past> refused;
     Why why = Why::kNothing;
+    uint32_t rules = 0;
     std::array<uint8_t, kHeader> header{};
     std::string name;
 #ifdef _WIN32
@@ -171,12 +172,15 @@ struct HomePort {
         std::memcpy(packet, header.data(), kHeader);
         packet[5] = kind;
         std::memcpy(packet + 10, &number, 8);
+        size_t first = kHeader;
         if (kind == kKnock || kind == kWait || kind == kYes) {
+            std::memcpy(packet + kHeader, &rules, 4);
+            first = kGreeting;
             size = name.size();
             bytes = reinterpret_cast<const uint8_t*>(name.data());
         }
-        if (size) std::memcpy(packet + kHeader, bytes, size);
-        write(peer, packet, kHeader + size);
+        if (size) std::memcpy(packet + first, bytes, size);
+        write(peer, packet, first + size);
     }
 
     void write(const sockaddr_in& peer, const void* bytes, size_t size) const {
@@ -241,7 +245,7 @@ struct HomePort {
                 auto& one = *peers[0];
                 if (from.sin_port != htons(port) || one.number != number || (one.state == State::kJoining && !peer)) continue;
                 if (kind == kGame || kind == kKnock || (kind == kLeft && one.state != State::kJoining)) continue;
-                if (kind == kWrong || message.u8(4) != kWireVersion) why = Why::kOtherVersion;
+                if (kind == kWrong || message.u8(4) != kWireVersion || ((kind == kYes || kind == kWait) && message.u32(kHeader) != rules)) why = Why::kOtherVersion;
                 else if (kind == kLeft) why = Why::kGone;
                 else if (kind == kNo) why = Why::kRefused;
                 else if (kind == kBusy) why = Why::kFull;
@@ -267,7 +271,7 @@ struct HomePort {
     }
 
     void knock(const sockaddr_in& from, int64_t number, Bytes message) {
-        if (message.u8(4) != kWireVersion) return send(from, number, kWrong);
+        if (message.u8(4) != kWireVersion || message.u32(kHeader) != rules) return send(from, number, kWrong);
         for (const auto& past : refused) {
             if (past.who.number == number && past.who.address.sin_port == from.sin_port) return send(from, number, past.reply);
         }
@@ -338,7 +342,7 @@ private:
 
 class HomeMeeting : public Meeting {
 public:
-    HomeMeeting(uint16_t port, bool loop) : port_(port), loop_(loop) {}
+    HomeMeeting(uint16_t port, bool loop, uint32_t rules) : port_(port), loop_(loop), rules_(rules) {}
     bool at_home() const override { return true; }
     bool online() const override { return false; }
     void invite(const std::string& name, int most, const Code* shared) override {
@@ -441,6 +445,7 @@ public:
 private:
     const uint16_t port_;
     const bool loop_;
+    const uint32_t rules_;
     std::shared_ptr<HomePort> line_;
     Why why_ = Why::kNothing;
     Code code_{};
@@ -460,6 +465,7 @@ private:
         leave();
         next_ = 0;
         line_ = std::make_shared<HomePort>();
+        line_->rules = rules_;
         if (line_->open(host, loop_, port_, name)) return true;
         fail(Why::kNoConnection);
         return false;
@@ -473,18 +479,18 @@ private:
 
 class LoopMeeting final : public HomeMeeting {
 public:
-    LoopMeeting() : HomeMeeting(43876, true) {}
+    explicit LoopMeeting(uint32_t rules) : HomeMeeting(43876, true, rules) {}
 };
 
 }  // namespace
 
-std::unique_ptr<Meeting> home_meeting(uint16_t port) { return std::make_unique<HomeMeeting>(port, false); }
-std::unique_ptr<Meeting> loop_meeting() { return std::make_unique<LoopMeeting>(); }
+std::unique_ptr<Meeting> home_meeting(uint16_t port, uint32_t rules) { return std::make_unique<HomeMeeting>(port, false, rules); }
+std::unique_ptr<Meeting> loop_meeting(uint32_t rules) { return std::make_unique<LoopMeeting>(rules); }
 
 }  // namespace beyond
 #else
 namespace beyond {
-std::unique_ptr<Meeting> home_meeting(uint16_t) { return {}; }
-std::unique_ptr<Meeting> loop_meeting() { return {}; }
+std::unique_ptr<Meeting> home_meeting(uint16_t, uint32_t) { return {}; }
+std::unique_ptr<Meeting> loop_meeting(uint32_t) { return {}; }
 }  // namespace beyond
 #endif

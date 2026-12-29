@@ -107,6 +107,13 @@ int main() {
     guest->step(6);
     check(host->state() == State::kOpen && guest->why() == Meeting::Why::kNoGame, "wrong code");
 
+    auto other = loop_meeting(0xab123456);
+    other->join(host->code(), "Robin");
+    other->step(7);
+    host->step(7);
+    other->step(7);
+    check(host->state() == State::kOpen && other->why() == Meeting::Why::kOtherVersion, "other rules, no place taken");
+
     for (bool yes : {false, true}) {
         guest->join(host->code(), "Robin");
         guest->step(10);

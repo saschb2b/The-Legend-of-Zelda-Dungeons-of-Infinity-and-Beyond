@@ -50,6 +50,17 @@ class Case(unittest.TestCase):
 
 
 class ComputerTests(Case):
+    def test_game_rules(self):
+        for folder in ('windows', 'iphoneos', *(f'android/{abi}' for abi in build.ABIS)):
+            path = build.WORK / folder / 'scripts/rules.txt'
+            path.parent.mkdir(parents=True)
+            path.write_text('1234abcd\n')
+        for target in ('windows', 'ios', 'android'):
+            self.assertEqual(build.game_rules(target), '1234abcd')
+        path.write_text('87654321\n')
+        with self.assertRaises(SystemExit):
+            build.game_rules('android')
+
     def test_windows(self):
         with patch.object(build, 'in_container', self.container):
             setup = self.make(build.windows, version='3.0.0-beta.2')

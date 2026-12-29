@@ -65,6 +65,13 @@ jobs:
           path: packages
           run-id: ${{ inputs.run }}
           github-token: ${{ github.token }}
+      - name: Check that the games can play together
+        run: |
+          files=(packages/{android,handheld,ios,linux,switch,windows}/rules.txt)
+          if [ -d packages/macos ]; then files+=(packages/macos/rules.txt); fi
+          grep -H -E '^[0-9a-f]{8}$' "${files[@]}"
+          for file in "${files[@]}"; do cmp packages/linux/rules.txt "$file"; done
+          rm "${files[@]}"
       - name: Sign the app for Android
         run: PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH" sh platforms/apk/sign.sh packages/android
         env:

@@ -291,16 +291,19 @@ void home_packets() {
     for (unsigned kind = 0; kind < 256; ++kind) {
         packet[5] = static_cast<uint8_t>(kind);
         for (size_t size = 0; size <= packet.size(); ++size) {
-            const bool name = kind <= kYes && size > kHeader && size <= kHeader + kName;
+            const bool name = kind <= kYes && size > kGreeting && size <= kGreeting + kName;
             const bool answer = ((kind >= kNo && kind <= kBusy) || kind == kLeft) && size == kHeader;
             const bool game = kind == kGame && size > kHeader && size <= kHeader + kMost;
             if (valid({packet.data(), size}, things) != (name || answer || game)) return check(false, "broken home packet");
         }
     }
     packet[5] = kKnock;
-    const Bytes knock{packet.data(), kHeader + kName};
+    packet[4] = 3;
+    check(valid({packet.data(), kHeader + 1}, things), "a knock from the previous version");
+    packet[4] = kWireVersion;
+    const Bytes knock{packet.data(), kGreeting + kName};
     for (size_t i = 0; i < knock.size; ++i) {
-        if (i == 4 || i == 5 || (i >= 10 && i < kHeader)) continue;
+        if (i == 4 || i == 5 || (i >= 10 && i < kGreeting)) continue;
         packet[i] ^= 128;
         check(!valid(knock, things), "wrong header, code or name");
         packet[i] ^= 128;

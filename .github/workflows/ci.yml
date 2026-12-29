@@ -228,6 +228,7 @@ jobs:
       - name: Start it
         if: matrix.target != 'web'
         run: |
+          rm -f dist/rules.txt
           for package in dist/*; do
             python tests/platforms/start.py "$package" "start/${package##*.}" --version "$VERSION" ${ONLINE:+--epic} ${PLAY:+--play --update}
           done

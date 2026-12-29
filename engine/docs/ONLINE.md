@@ -14,6 +14,8 @@ If no knock arrives, check that the host allows the game to receive UDP on port 
 
 ## Over the internet
 
+Before a guest can knock, both games compare the wire version and a sum of the scripts and their generated tables. A different sum gives the same page as a different version. The numbers in a packed adventure only make sense with those tables. Each package build prints this sum. The release checks all of them before signing the Android app.
+
 Where Epic is available, a guest looks at home for a second first. An answer at home ends the search, even a refusal. Without an answer the guest can let the game look online. The host can open the same invitation over the internet while waiting for friends at home. No is selected first. The game remembers the answer under `[Together]` in `options.ini`. The question names Epic Online Services and says what it receives.
 
 ## Build
@@ -47,7 +49,7 @@ For a local test, `--online FILE` replaces the built-in settings. Give each key 
 
 Epic sees the network address, the device login and the product user ID it assigns. The SDK keeps a random identity on the device. No account is needed. The game uses no overlay, social presence or voice chat.
 
-The host opens a public lobby. The lobby takes its size from the game (`Party::most_apart`). There is room for the host and three friends. Since version 3 the copy of the game carries the key and values of each translated text. The same code works until the host leaves. A full lobby has room again as soon as a guest goes. Its ID reserves the code of four things. The code is a public search attribute and the bucket gives the wire version. Other players using this service can find the lobby. A guest searches for the code and version, then tries without the version to explain a mismatch. Anyone who finds the code can knock. The code and the name are no proof of identity.
+The host opens a public lobby. The lobby takes its size from the game (`Party::most_apart`). There is room for the host and three friends. Since version 3 the copy of the game carries the key and values of each translated text. The same code works until the host leaves. A full lobby has room again as soon as a guest goes. Its ID reserves the code of four things. The code is a public search attribute and the bucket gives the wire version and the sum of the rules. Other players using this service can find the lobby. A guest searches for the code and version, then tries without the version to explain a mismatch. Anyone who finds the code can knock. The code and the name are no proof of identity.
 
 Each guest opens a Beyond socket to the host. Guests do not open connections to each other. The host checks membership before accepting and replies to the guest’s greeting. They exchange short names there. The names are not public lobby attributes. A direct connection can reveal each player's network address to the other, even before the host answers. If a direct connection fails, Epic can relay the traffic. The SDK handles transport encryption.
 

@@ -6,7 +6,7 @@
 
 namespace beyond {
 
-std::unique_ptr<Meeting> home_meeting(uint16_t port);
-std::unique_ptr<Meeting> loop_meeting();
+std::unique_ptr<Meeting> home_meeting(uint16_t port, uint32_t rules = 0);
+std::unique_ptr<Meeting> loop_meeting(uint32_t rules = 0);
 
 }  // namespace beyond
