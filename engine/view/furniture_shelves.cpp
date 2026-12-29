@@ -84,17 +84,6 @@ void add_planks(Modeller& to, const Case& size, double left, double right, std::
     to.block({left, size.front() - 1.6, high - apron}, {right, size.front() + 0.1, high - 1.4}, 0.4, wood(Box::kBrown, 1.02));
 }
 
-// A drawer that stands out a little, light along its upper edge, between two rows
-void add_drawer(Modeller& front, const Case& size, double left, double right, double top, double bottom, const Paint& edge, const Paint& body) {
-    front.block({left, size.line(top), -1.4}, {right, size.line(bottom), 0.5}, 0.4, body);
-    front.block({left, size.line(top), -1}, {right, size.line(top) + 1.7, 0.95}, 0.45, edge);
-}
-// Room for two fingers, and the lip below it
-void add_pull(Modeller& front, const Case& size, double x, double row, double half = 1) {
-    if (front.is_fine()) front.block({x - half, size.line(row), 0.3}, {x + half, size.line(row + 1), 0.62}, 0.1, wood(Box::kUmber, 0.55));
-    front.block({x - half, size.line(row + 1), 0.4}, {x + half, size.line(row + 2) - 0.2, 1.5}, 0.35, honey());
-}
-
 // A full depth carcase. The back is rebated between the two ends. Build from the bottom up
 // so the front edge of the next shelf cuts off the tops of the things under it.
 void open_shelves(Modeller& to, const Case& size, double top = 2) {
@@ -108,9 +97,9 @@ void open_shelves(Modeller& to, const Case& size, double top = 2) {
     }
 }
 
-double ledge(Modeller& to, const Case& size, double row, bool pale = false, double setback = 0) {
+double ledge(Modeller& to, const Case& size, double row, bool pale = false) {
     const double z = -size.line(row);
-    const double front = size.front() + 0.24 - setback, back = size.back() + 0.85;
+    const double front = size.front() + 0.24, back = size.back() + 0.85;
     // The ends fit into the posts. Only the rounded nose is in full light.
     const Paint shade = wood(Box::kUmber, 0.62, 0.75);
     const Paint edge = wood(Box::kBrown, pale ? 1.38 : 1.24, 0.52);
