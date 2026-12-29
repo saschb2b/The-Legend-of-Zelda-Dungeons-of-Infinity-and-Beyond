@@ -275,7 +275,7 @@ void Scene::take_ways(const Scene& other, int hero) {
 // Everything that several pictures of the same step have in common
 void Scene::lay(const Frame& frame, const Contents& contents) {
     if (!contents.same_flat) finish_flat(contents);
-    figures_.draw(contents.stands, camera, contents.lighting.mood().ambient);
+    figures_.draw(contents.stands, camera, contents.lighting.mood().ambient, passed_, frame.density.across);
     follow(contents);
     ground_fog_.step(frame, contents.time, passed_, contents.effects.stirs());
     // A picture that stays does not keep the light of lightning.
@@ -390,7 +390,7 @@ int Scene::draw_stair(Stairwell& stairwell, int64_t time) {
     const TiltedCamera& seen = stairwell.camera();
     graphics_.set_colour_writes(true, true, true, true);
     graphics_.set_blending(true);
-    figures_.draw(stairwell.stands(), seen, stairwell.lighting().mood().ambient);
+    figures_.draw(stairwell.stands(), seen, stairwell.lighting().mood().ambient, 1, density_of(seen, size_).across);
     const Heroes nobody;  // on any ground
     for (Trail& trail : trails_) trail.clear();
     for (Prints& prints : prints_) prints.clear();
