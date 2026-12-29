@@ -1636,6 +1636,10 @@ object oNovaPlay
   parent oNovaArcade
   invisible
 
+object oNovaDance
+  parent oNovaPlay
+  invisible
+
 object oNovaPool
   parent oNovaPlay
   invisible

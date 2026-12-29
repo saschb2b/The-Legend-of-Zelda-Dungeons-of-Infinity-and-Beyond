@@ -222,6 +222,7 @@ function NovaPlay_Finger() {
         finger.pointer = -1;
         return none;
     }
+    with (oNovaDance) if (NovaPlay_Find(max(0, beyond_party_only())) >= 0) return NovaDance_Finger(finger.pointer);
     var across = (device_mouse_x_to_gui(finger.pointer) - finger.x) / (NovaPlayFinger * high), down = (device_mouse_y_to_gui(finger.pointer) - finger.y) / (NovaPlayFinger * high);
     if (NovaHD_On()) down /= 0.829; // that view looks at the table from the side, and this is the way on its cloth
     var far = sqrt(across * across + down * down);

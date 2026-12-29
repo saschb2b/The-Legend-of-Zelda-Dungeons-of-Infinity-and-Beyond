@@ -50,14 +50,17 @@ function NovaArcade_Dance() {
     image_index = (Floor.Timer div NovaArcadeEighth) mod max(1, image_number);
 }
 
+function NovaArcade_PlateNote(plate, above) {
+    static notes = [0, 2, 4, 7, 9, 12, 14, 16, 19];
+    NovaArcade_Hear(Sound_Poker_Blip, 0.30, power(2, (notes[plate] + above - 5) / 12));
+}
+
 // Called every step: which of the free plates the hero stands on, and the note that a new one plays
 function NovaArcade_FeelPlates() {
+    if (instance_exists(oNovaDance)) return;
     var under = -1;
     if (instance_exists(oLink)) under = NovaArcade_PlateUnder(oLink.x - x - NovaArcadeHisPad, oLink.y - y - NovaArcadePadsFoot);
-    if (under != Under && under != -1) {
-        static notes = [0, 2, 4, 7, 9, 12, 14, 16, 19];
-        NovaArcade_Hear(Sound_Poker_Blip, 0.30, power(2, (notes[under] - 5) / 12));
-    }
+    if (under != Under && under != -1) NovaArcade_PlateNote(under, 0);
     Under = under;
 }
 

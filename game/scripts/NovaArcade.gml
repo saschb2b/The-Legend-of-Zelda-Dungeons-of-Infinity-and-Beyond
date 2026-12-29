@@ -194,6 +194,10 @@ function NovaArcade_Prompts(layout) {
     with (oArcades) if (NovaPartyScene_DrawsGame()) NovaArcade_AddPrompts(prompts);
     NovaFair_AddPrompts(prompts);
     NovaPool_AddPrompts(prompts);
+    if (NovaPlay_Plays(oNovaDance)) {
+        if (NovaHD_On()) NovaTouch_Need([NovaVerb_Confirm, NovaVerb_Back]);
+        NovaArcade_AddPrompt(prompts, NovaVerb_Back, Say("arcade.do.leave"));
+    }
     if (array_length(prompts) == 0) return;
     if (NovaHD_On()) NovaPrompt_DrawRow(layout, prompts, 1, global.ArcadeVP_Show);
     else NovaHint_DrawFlat(prompts, layout);
