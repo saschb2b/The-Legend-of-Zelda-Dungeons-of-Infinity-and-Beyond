@@ -632,8 +632,9 @@ private:
     void hold_passes();
     bool send_held(Held& from, double until);
     void wait_for(const Command& command);
-    bool is_held(size_t slot) const;
+    bool is_held(size_t slot, bool but_empties = false) const;
     void submit_for(size_t slot);
+    void submit_drawn(size_t slot);
 
     // What is left out or held back may still need what somebody removes now.
     bool keeps_removed() const { return watches_ || holds_back_ || !held_.empty(); }

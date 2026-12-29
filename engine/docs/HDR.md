@@ -99,7 +99,7 @@ What else can happen:
 | New pictures a second in a room full of lava | 52.0 with HDR, 52.2 without |
 | Memory of the game | 865 MB before, 1177 with HDR, and 1221 to 1269 after switching it off and on five more times |
 | HDR switched off and on again | 2 to 3 ms, in the same context |
-| The first time that it is switched on | half a second, when the driver knows the shaders. Otherwise they are [made in portions](PICTURE.md#a-context-for-hdr) |
+| The first time that it is switched on | 14.0 seconds, or 2.9 when the driver knows the shaders. For 4.5 seconds of that the window did not answer. That piece goes [in portions](PICTURE.md#a-context-for-hdr) now, which is not measured there yet |
 
 At 1920 x 1044 OpenGL waits 0.7 ms for the shared texture and gives it back in 0.9, and Windows takes it in 0.3.
 
@@ -237,7 +237,7 @@ The view draws on canvases that need twice the memory, and blurs one small canva
 ## Known and left
 
 - Seen by a person on one display so far, a television at a Radeon RX 9060 XT. On a Steam Deck OLED nobody has tried it yet. Its chip should need less than half a millisecond for the way to the display at 1280 x 800, which is an estimate.
-- **The first time that HDR is switched on, a driver has to make all shaders for that light.** With `--steps`, where that happens in one go, it took 21 seconds on the fastest Radeon. By the clock, as a player has it, only a notebook has done it yet (Intel Arc B390, 5 to 13 seconds). Making them beforehand would need a second OpenGL beside that of the game, because it plays in one of the other kind.
+- **The first time that HDR is switched on, a driver has to make all shaders for that light.** By the clock that took 14 seconds on a Radeon RX 7900 XTX with Windows and 5 to 13 on a notebook (Intel Arc B390). A slower card needs longer, and Windows calls a window that does not answer for five seconds "not responding". A single shader is one piece, and so are the pages of the title's landscape. Making them beforehand would need a second OpenGL beside that of the game, because it plays in one of the other kind.
 - **On Windows nobody has looked at it yet.** What can be measured there was measured with one Radeon. For the chips of NVIDIA and Intel the log of a player has to say whether it works. When it is right `HdrChoice::kAtFirst` can be true there, too.
 - Other systems: SDL2 has no way for HDR, and each system has one of its own. A Mac needs one that does not disturb what the desktop shows.
 - **No phone has shown it yet**, only an emulated one with Android 16. When one does it well `HdrChoice::kAtFirst` can be true there, too.

@@ -125,6 +125,9 @@ bool Graphics::renew(OpenGL::Find find, std::string& error) {
     aside_ = {};
     held_.clear();
     holds_back_ = false;
+    // The driver begins anew as well. So the first picture waits for each kind of drawing again (wait_for), or all of its work would come in one piece.
+    tried_.clear();
+    looks_ = {};
     submit();
 
     if (!open(find, error)) {

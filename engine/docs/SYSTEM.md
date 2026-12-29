@@ -172,7 +172,7 @@ So that picture goes out in portions while the light in the dark goes on breathi
 
 It has to be the real picture, with its canvases and its blending: a drawing of another kind would have the driver do some of the work twice. Nothing of it is lost either, because the measuring needs a first picture anyway that does not count.
 
-In between others draw what they like on other surfaces and in the window. What they remove stays until the queue is empty, and no new surface gets the place of one that may still be needed. Whoever reads a surface that waits, or changes what it is drawn with, sends the whole queue by that, so it is never wrong, only not in portions.
+In between others draw what they like on other surfaces and in the window. What they remove stays until the queue is empty, and no new surface gets the place of one that may still be needed. Whoever reads a surface that waits, or changes what it is drawn with, sends the whole queue by that, so it is never wrong, only not in portions. A surface that was made for this very picture has nothing on it yet and can still get another size or colours brighter than white. In a new OpenGL context every kind of drawing is one that the chip has not seen.
 
 ## The app
 
