@@ -151,8 +151,8 @@ public:
 private:
     static bool add_pack(const Program& program, Game& game, std::string& error);
     void recall_shaders();
-    struct RoomPrograms;
-    void begin_rooms();
+    struct BackgroundPrograms;
+    void begin_programs(bool title);
     bool work_on_shaders();
     void keep_shaders();
     void draw_rooms();
@@ -194,7 +194,8 @@ private:
     double busy_ = 0;       // seconds of the steps since the last one
     Graphics::Keeping keeping_ = Graphics::Keeping::kNowhere;  // who keeps translated shaders for the next start,
     double waited_ = 0;                                        // and how long somebody had waited for them when all were there
-    std::unique_ptr<RoomPrograms> room_programs_;
+    std::unique_ptr<BackgroundPrograms> programs_;
+    int title_quality_ = -1;
     bool has_head_start_ = false;                              // Some were made while the original came.
     bool knows_computer_ = false;
     uint32_t drawn_on_ = 0;  // the framebuffer of the last picture

@@ -126,7 +126,7 @@ function NovaUI_Lines(text, width, size = 1) {
     for (var i = 0; i < array_length(parts); i++) {
         var signs = beyond_line_words(parts[i]);
         if (signs != undefined) {
-            lines = array_concat(lines, NovaWords_Wrap(signs, width, size, 0));
+            lines = array_concat(lines, NovaWords_Wrap(signs, width, size, false));
             continue;
         }
         var words = string_split(parts[i], " ");

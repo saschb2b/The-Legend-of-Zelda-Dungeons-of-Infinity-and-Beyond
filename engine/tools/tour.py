@@ -188,13 +188,13 @@ WALKS = {
     'dissolve': ('book', MENU, 'down A =menu_setup_row_3 [let oMenu NovaMenu_Dissolve 40] +20 up B +40 =menu_setup_row_3 @gone'),
     # From the title into the menu and back, faster than the camera, by somebody who doesn't look at it
     'title': ('book', ('1 state', 100), '''
-        =Room A =menu_home_row_0 down down A =menu_players @quick B =menu_home_row_2 @home +60 B +4 =Room +20 A&down +4 =menu_home A&down +20 X +10 =menu +60 @again
-        B +20 =menu_home B +4 =Room +20 TAP +4 =menu_home_row_0'''),
+        =opening A =menu_home_row_0 B +4 =standing A =menu_home_row_0 down down A =menu_players @quick B =menu_home_row_2 @home +60 B +4 =standing +20 A&down +4 =menu_home A&down +20 X +10 =menu +60 @again
+        B +20 =menu_home B +4 =standing +20 TAP +4 =menu_home_row_0'''),
     # From the title into a new adventure, through its pages and back. For a film: tour.py way --film
     'way': (None, ('1 state', 100), '''
         < +90 A =menu_home_row_0 +150 A =menu_setup_row_3 +40 up +20 right +50 left +20 up up +20 right +40 right +60 down*3 +30 @ready A +240 =playing @storm
         up~40 +30 START +8 =inventory_page_1_cell_0 +50 @items B +24 Y +10 =map +60 @map B +24 SELECT +8 =pause_row_0 +50 @pause down +14 A =pause_options_Game +30 R =options_Display +50 @options B +20
-        down*3 +20 A =asks_row_0 +24 down +24 @quit A +90 =Room +540 >'''),
+        down*3 +20 A =asks_row_0 +24 down +24 @quit A +90 =standing +540 >'''),
     # The very first start (docs/MENUS.md): the first touch leads from the title into the forest. The main menu comes when this adventure is left, and knows
     # that one. For a film: tour.py first-touch --film
     'first-touch': ('new', ('1 state', 800), '''

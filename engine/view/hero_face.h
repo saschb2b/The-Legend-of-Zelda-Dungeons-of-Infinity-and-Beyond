@@ -21,7 +21,8 @@ public:
 
     void begin();
     // So many steps after the last one. `aside`: how far his face is turned to us from where he looks, in degrees, above 0 to his right
-    void step(const HeroMoment& moment, double aside, int passed);
+    // `motion`: what his body does meanwhile. It may have a face of its own.
+    void step(const HeroMoment& moment, double aside, int passed, const HeroMotion* motion = nullptr);
 
     Eye eye(Side side) const { return seen_[side]; }
     Mouth mouth() const { return look_.mouth; }
@@ -39,7 +40,7 @@ private:
     static bool blinks(Eye eye) { return !is_shut(eye) && eye != kFirm && eye != kWide && eye != kTiny; }
     static Look both(Eye eye, Mouth mouth) { return {eye, eye, mouth}; }
     Look mixed(Eye one, Eye other, Mouth mouth) const { return side_ > 0 ? Look{one, other, mouth} : Look{other, one, mouth}; }
-    void feel(const HeroMoment& moment, double aside, int passed);
+    void feel(const HeroMoment& moment, double aside, int passed, const HeroMotion* motion);
     void die(const HeroMoment& moment, int passed);
     void go_round();
     void look_at(const HeroMoment& moment, double way, int passed);

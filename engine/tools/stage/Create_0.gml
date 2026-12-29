@@ -902,6 +902,7 @@ function TouchPlaces() {
 function State() {
     if (NovaBench_Runs()) return "benchmark " + string(global.NovaBench.place) + " part " + string(global.NovaBench.part) + " step " + string(global.NovaBench.time);
     if (room == Room_Menu && instance_exists(oMenu)) return MenuState();
+    if (room == Room_Title && instance_exists(oTitle)) return room_get_name(room) + (oTitle.Time >= NovaTitle_Stands ? " standing" : " opening");
     if (room != Room_Dungeon || !instance_exists(oLink)) return room_get_name(room);
     var text = "playing";
     if (instance_exists(oMenu_Game)) text = PauseState();

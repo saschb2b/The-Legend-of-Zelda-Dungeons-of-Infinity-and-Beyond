@@ -108,7 +108,7 @@ bool HeroFigure::choose(const std::string& name, int rows) {
         body_.corners = {};
         motion_.begin(body_);
         feels_.begin();
-        head_ = body_.bone("head"), shield_ = body_.bone("shield"), hand_ = body_.bone("hand_l");
+        head_ = body_.bone("head"), shield_ = body_.bone("shield"), hand_ = body_.bone("hand_l"), eyes_ = body_.bone("eyes"), sideways_ = body_.movement("aside");
         return true;
     }
     log_line("The hero %s cannot be drawn: %s", name.c_str(), error.c_str());
@@ -171,33 +171,57 @@ void HeroFigure::close() {
     }
     if (mesh_) graphics_.remove_block(mesh_);
     mesh_ = side_ = 0;
+    sideways_ = nullptr;
     body_ = {};
     name_.clear();
 }
 
 void HeroFigure::step(const HeroMoment& moment, int passed) {
     motion_.step(body_, moment, passed);
-    feels_.step(moment, aside_, passed);
+    feels_.step(moment, aside_, passed, &motion_);
     if (moment.act == HeroMoment::kNone) return;
     shown_ = moment;
-    const int worn[] = {moment.gear.tunic, moment.gear.gloves + 1};
-    if (body_.dyes.empty() || !mesh_ || std::equal(worn, worn + 2, worn_)) return;
-    std::copy(worn, worn + 2, worn_);
+    const int worn[] = {moment.gear.tunic, moment.gear.gloves + 1, moment.gear.place};
+    if (body_.dyes.empty() || !mesh_ || std::equal(std::begin(worn), std::end(worn), worn_)) return;
+    std::copy(std::begin(worn), std::end(worn), worn_);
     read_colours("models/heroes/" + name_);
 }
 
 // From above a hat hides the face below it. So he lifts his to who plays, and turns it halfway there when he walks to the side. The lower the eye is, the
 // less. `around`: where the eye is, from ahead of him. What he feels turns it, too.
 HeroBody::Turned HeroFigure::face(double around, const TiltedCamera& camera, const Vector& right) {
-    constexpr double kPi = 3.14159265358979, kTurns = 0.5, kLifts = 0.32, kLow = 0.5, kHigh = 0.8;
+    constexpr double kPi = 3.14159265358979, kLifts = 0.32, kLow = 0.5, kHigh = 0.8;
     const double steep = std::clamp((camera.cosine() - kLow) / (kHigh - kLow), 0.0, 1.0) * motion_.looks();
     around = std::remainder(around, 2 * kPi);
-    const double half = std::copysign(std::min(std::abs(around), kPi - std::abs(around)) * kTurns * steep / 2, around), lift = kLifts * (std::cos(around) > 0 ? 1 : std::abs(std::sin(around))) * steep / 2;
+    const HeroBody::Share& side = body_.shares[around < 0 ? 0 : 1];
+    const double share = side.stands + (side.goes - side.stands) * motion_.going();
+    const double half = std::copysign(std::min(std::abs(around), kPi - std::abs(around)) * share * steep / 2, around), lift = kLifts * (std::cos(around) > 0 ? 1 : std::abs(std::sin(around))) * steep / 2;
     const auto part = [](double number) { return static_cast<float>(number); };
     aside_ = -half * 360 / kPi;
-    const double after = half + feels_.turned() * kPi / 360, leans = feels_.tilted() * kPi / 360;
+    const double after = half + (feels_.turned() + motion_.leads()) * kPi / 360, leans = feels_.tilted() * kPi / 360;
     const Quaternion turn{0, part(std::sin(after)), 0, part(std::cos(after))}, lean{0, 0, part(std::sin(leans)), part(std::cos(leans))}, back{part(-right.x * std::sin(lift)), part(-right.y * std::sin(lift)), part(-right.z * std::sin(lift)), part(std::cos(lift))};
     return {head_, back * turn * lean};
+}
+
+// No one shape of such a face is right from everywhere. From above the brows would hide eyes that lie as deep as they have to for who sees him from the side. So they slide back only there, and his
+// nose, lips and chin come forward. His file says how far, as the first and the last moment of the movement "aside". `right`, `eye`: the ways of the picture. His bones have to be there already.
+const HeroPose& HeroFigure::slid(const TiltedCamera& camera, const Vector& right, const Vector& eye) {
+    constexpr double kFrom = 28, kTo = 58, kLow = 0.5, kHigh = 0.8;  // degrees, and as in `face`
+    if (!sideways_ || head_ < 0) return motion_.pose();
+    const float* const row = &rows_[12 * static_cast<size_t>(head_)];
+    const Vector ahead{static_cast<double>(row[2]), static_cast<double>(row[6]), static_cast<double>(row[10])};
+    const double turned = std::atan2(std::abs(dot(ahead, right)), dot(ahead, eye)) * 180 / 3.14159265358979, part = std::clamp((turned - kFrom) / (kTo - kFrom), 0.0, 1.0);
+    const double much = part * part * (3 - 2 * part), low = 1 - std::clamp((camera.cosine() - kLow) / (kHigh - kLow), 0.0, 1.0);
+    if (much <= 0) return motion_.pose();
+    posed_ = motion_.pose();
+    for (const HeroBody::Movement::Track& track : sideways_->tracks) {
+        if (track.what != HeroBody::Movement::Track::kAt) continue;
+        const float* const first = track.numbers.data();
+        const float* const last = first + track.numbers.size() - 3;
+        const auto goes = static_cast<float>(much * (track.bone == eyes_ ? low : 1));  // Under his brows deep eyes would be hidden from above.
+        for (int k = 0; k < 3; k++) posed_.bones[static_cast<size_t>(track.bone)].at[k] += (last[k] - first[k]) * goes;
+    }
+    return posed_;
 }
 
 // Of what he has several of, only the one that he has now is there.
@@ -226,7 +250,7 @@ void HeroFigure::look(const TiltedCamera& camera, const TiltedCamera::Point&, in
     fine_ = fine;
     const HeroBody::Turned looks = face(turned, camera, right);
     body_.bend(motion_.pose(), rows_, looks);
-    sizes_ = body_.turns(motion_.pose(), looks, turns_);
+    sizes_ = body_.turns(slid(camera, right, eye), looks, turns_);
     // A place in the box around what hangs on a bone, each of them from 0 to 1
     const auto seen = [&](size_t which, float x, float y, float z) {
         const HeroBody::Bone& bone = body_.bones[which];
@@ -272,10 +296,17 @@ void HeroFigure::draw_body(int surface, Shader shader, int texture, const Area& 
     as_large("Right", right_);
     as_large("Up", up_);
     as_large("Eye", eye_);
-    const float(&joint)[3] = body_.bones[static_cast<size_t>(sizes_.bone)].at;
-    const float grown = static_cast<float>(sizes_.bone);
-    put(graphics_, "Grows", {joint[0], joint[1], joint[2], sizes_.more});
-    graphics_.set_uniform(graphics_.find_uniform(graphics_.shader(), "Grown"), &grown, 1);
+    std::array<float, 8> grows{};
+    std::array<float, 2> grown{};
+    for (size_t i = 0; i < grown.size(); i++) {
+        const HeroBody::Sizes::Grown& one = sizes_.grown[i];
+        const float(&joint)[3] = body_.bones[static_cast<size_t>(one.bone)].at;
+        for (size_t k = 0; k < 3; k++) grows[4 * i + k] = joint[k];
+        grows[4 * i + 3] = one.more;
+        grown[i] = static_cast<float>(one.bone);
+    }
+    graphics_.set_uniform(graphics_.find_uniform(graphics_.shader(), "Grows"), grows.data(), grows.size());
+    graphics_.set_uniform(graphics_.find_uniform(graphics_.shader(), "Grown"), grown.data(), grown.size());
     graphics_.set_filter(true);
     uint32_t first = 0, last = 0;  // what lies side by side at once
     for (const HeroBody::Part& one : body_.parts) {

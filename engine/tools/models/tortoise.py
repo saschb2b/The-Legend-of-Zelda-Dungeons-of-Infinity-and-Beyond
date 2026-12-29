@@ -302,5 +302,5 @@ if __name__ == '__main__':
     near, far = parts(True), parts(False)
     tortoise.build(near, tone)
     tortoise.build(far, tone)
-    size = write(out / 'tortoise.model', tortoise.grades, tortoise.views, __file__)
+    size = write(out / 'lanmola/tortoise.glb', tortoise.grades, tortoise.views, __file__)
     tortoise.say(f'{size} bytes')

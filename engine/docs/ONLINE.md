@@ -33,7 +33,7 @@ For a local test, `--online FILE` replaces the built-in settings. Give each key 
 
 Epic sees the network address, the device login and the product user ID it assigns. The SDK keeps a random identity on the device. No account is needed. The game uses no overlay, social presence or voice chat.
 
-The host opens a public lobby. The lobby takes its size from the game (`Party::most`). Two places are open. Wire version 2 can carry up to four when a test opens the others. The same code works until the host leaves. A full lobby has room again as soon as a guest goes. Its ID reserves the code of four things. The code is a public search attribute and the bucket gives the wire version. Other players using this service can find the lobby. A guest searches for the code and version, then tries without the version to explain a mismatch. Anyone who finds the code can knock. The code and the name are no proof of identity.
+The host opens a public lobby. The lobby takes its size from the game (`Party::most`). Two places are open. The wire can carry up to four when a test opens the others. Since version 3 the copy of the game carries the key and values of each translated text. The same code works until the host leaves. A full lobby has room again as soon as a guest goes. Its ID reserves the code of four things. The code is a public search attribute and the bucket gives the wire version. Other players using this service can find the lobby. A guest searches for the code and version, then tries without the version to explain a mismatch. Anyone who finds the code can knock. The code and the name are no proof of identity.
 
 Each guest opens a Beyond socket to the host. Guests do not open connections to each other. The host checks membership before accepting and replies to the guest’s greeting. They exchange short names there. The names are not public lobby attributes. A direct connection can reveal each player's network address to the other, even before the host answers. If a direct connection fails, Epic can relay the traffic. The SDK handles transport encryption.
 
@@ -62,7 +62,7 @@ Ctrl-C leaves the meeting. Each end sends 1,000 small packets at 60 per second a
 
 Add `cut5` or `cut40` to both commands to withhold game packets for five or forty seconds after four seconds of play. The SDK keeps ticking. For a crash, give the survivor `gone` and kill the other process after the guest verifies the block. Use `refuse` on the host with `refused` on the guest to test No. A guest can also expect `no_game`, `other_version` or `full`. Either player can use `cancel` to go back during sign-in, or `no_connection` to test a machine without a network.
 
-With wire version 2, test the lobby on Linux with separate device homes under the build directory. These tests contact the real service.
+Test the lobby on Linux with separate device homes under the build directory. These tests contact the real service.
 
 ```sh
 python3 engine/tests/epic_four.py build "$SETTINGS"
