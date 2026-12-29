@@ -215,8 +215,6 @@ def leave(phone, number, server):
     if 'pace' not in server.told:
         raise SystemExit(f'{phone.name}: the app did not say how it ran when it was left, only {[*server.told]}.')
     print(f'{phone.name}: {server.told["pace"] - left:.1f} s after it was left the app has said how it ran', flush=True)
-    time.sleep(10)  # until nothing moves on the display but the app
-    phone.wait('the game again', lambda: phone.kept > 2, 600, 'again')
 
 
 def play(phone, original):
@@ -259,6 +257,9 @@ def play(phone, original):
             phone.wait('the pause', (shots / 'shot_2299.png').exists, SLOW, 'pause', 20)
             leave(phone, number, server)
         phone.wait(f'the end of the walk {name}', lambda: not phone.runs(), SLOW, name, 20)
+        # In flat view the walk can finish before the Simulator takes three screenshots after returning. Compare the game's own pictures after unpausing.
+        if way == UPRIGHT and len({(shots / f'shot_{step}.png').read_bytes() for step in (3599, 3699, 3799)}) < 3:
+            raise SystemExit(f'{phone.name}: the game stood still after coming back.')
         (phone.out / f'log-{name}.txt').write_text(phone.log())
         if 'The program ends.' not in phone.log():
             raise SystemExit(f'{phone.name}: the app has not ended well.')
