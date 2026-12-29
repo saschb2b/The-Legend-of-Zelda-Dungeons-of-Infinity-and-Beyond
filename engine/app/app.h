@@ -8,6 +8,7 @@
 #include "app/app_list.h"
 #include "app/extra_pictures.h"
 #include "app/film.h"
+#include "app/hdr_trial.h"
 #include "app/head_start.h"
 #include "app/home.h"
 #include "app/opening.h"
@@ -97,6 +98,8 @@ private:
     bool is_shot(int64_t step) const;
     void save_picture(int64_t step, bool is_last = true);
     void pretend_hdr();
+    void judge_hdr();
+    bool is_hdr_away() const { return steps_ >= hdr_away_from_ && steps_ < hdr_away_until_; }
     // app/app_log.cpp
     void tell_graphics();
     void tell_start();
@@ -152,6 +155,8 @@ private:
     bool is_whole_ = true;
     double renewed_ = 0;
     bool is_for_hdr_ = false;     // The player has switched that on, and it needs one of another kind.
+    HdrTrial hdr_trial_;
+    bool was_asked_ = false;      // Somebody has closed the window. The way out through the menu is another one.
     WaitingLight light_;          // Until that is ready it waits in the dark,
     double lit_ = 0;              // since its last picture,
     double asked_ = 0;            // and that is when it last asked the window what the player does,
@@ -165,6 +170,7 @@ private:
     bool is_unpacking_ = false;  // It comes so fast that it needs all of the time it gets.
     int64_t steps_ = 0;     // taken so far, also by the first page
     int minimize_at_ = -1, minimize_seconds_ = 0;  // for tests
+    int hdr_away_from_ = 0, hdr_away_until_ = 0;   // steps
     double restore_at_ = 0;
     double next_hidden_step_ = 0;  // without the display to set the pace
     int64_t first_ = 0;     // step of the game

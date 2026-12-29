@@ -32,6 +32,7 @@ struct WindowSettings {
     bool loses = false;          // for tests: and lose_context()
     bool has_alpha = false;      // for tests: in any case. Elsewhere the driver decides: on a Radeon with Windows 11 it has one
     std::function<void()> leaves;  // called when the program is about to leave the display, as long as it still has its OpenGL context
+    std::function<void()> before_hdr;  // and before anything is made for HDR, which some driver may not survive
 };
 
 // Whether there shall be more pictures than the game has steps, for a display that can show them (view/between.h). The player chooses (NovaSmooth.gml), and
@@ -81,6 +82,12 @@ public:
     bool can_lose_context() const;
     void lose_context();  // now, for tests, and when everything has to be made anew for another reason (HdrChoice::needs_context)
     bool changes_for_hdr() const { return may_change_; }  // HDR needs another one than that of the beginning.
+    // Whether HDR goes a way here that few graphics chips have shown yet: on Windows, and with BEYOND_OPENGL=hdr. There whoever switches it on is asked whether
+    // it can stay, and what comes by itself is on trial (app/hdr_trial.h).
+    static bool has_new_hdr();
+    void begin_hdr() const {
+        if (settings_.before_hdr) settings_.before_hdr();
+    }
     // Whether the numbers of our shaders stand in the window as they are, and what was done for that.
     const WindowCurve& curve() const { return curve_; }
 

@@ -64,6 +64,9 @@ int App::start(int count, char** arguments) {
         home_.open(options_, true);  // most likely nobody plays there, and it hangs
     }
     if (options_.saves.empty()) options_.saves = find_app_folder({}).saves;
+    if (options_.tries_hdr) hdr_trial_.start(options_.keep);
+    const std::string away = options_.hidden ? environment("BEYOND_TEST_HDR_AWAY") : std::string();
+    if (std::sscanf(away.c_str(), "%d:%d", &hdr_away_from_, &hdr_away_until_) != 2) hdr_away_until_ = 0;
     pack_.open(options_);
     choose_language();
     if (by_player && pack_.bytes().size == 0) error = pack_.missing();
@@ -77,6 +80,7 @@ int App::start(int count, char** arguments) {
         if (by_player && !options_.hidden) show_box(kName, languages_.texts.say(text::start_cannot_begin) + " " + error);
         return exit_code_;
     }
+    hdr_trial_.know(screen_.chip());
     if (options_.reports()) tell_graphics();
     if (options_.hdr_white > 0) pretend_hdr();
     if (options_.hidden) {
@@ -133,6 +137,8 @@ WindowSettings App::window_settings() {
     window.full_screen = !options_.window && options_.width == 0;
     window.fixed = options_.width > 0;
     window.hdr = options_.hdr;
+    window.hdr.is_away = is_hdr_away();
+    window.before_hdr = [this] { hdr_trial_.begin(); };
     window.pretends = options_.touched;
     window.touch = options_.touch;
     window.changes = !options_.turns.empty() || !options_.pulls.empty();
@@ -318,7 +324,8 @@ bool App::frame() {
         options_.losses.erase(loss);
         window_.lose_context();
     }
-    // The player has just switched HDR on. The last picture says already that this takes a moment.
+    window_.hdr.is_away = is_hdr_away();
+    // The player has just switched HDR on, or the window has come to a display that has it. The last picture says already that this takes a moment.
     if (std::exchange(window_.hdr.needs_context, false)) {
         is_for_hdr_ = true;
         window_.lose_context();
@@ -354,6 +361,7 @@ bool App::frame() {
         step();
     }
     settle();  // before the picture that says that something is saved
+    judge_hdr();
     updates_.work(play_.about(), kPart);  // after the steps: a script that wants the new version to begin ends the game at once
     app_list_.work(play_.about().app_list, options_.counted());
     const double begin = Clock::now();
@@ -659,6 +667,7 @@ int App::stop() {
     }
     // First of all, because Android ends an app that the player has wiped away in the middle of the rest.
     if (exit_code_ == kDone && !options_.log.empty()) log_line("%s", kProgramEnds);
+    if (begun_ && play_.ended() && !was_asked_) hdr_trial_.leave();
     if (updates_.restarts()) updates_.take_place();  // here already, or a player whose device hangs at the end would have to load it again
     if (begun_) tell_standstill();
     if (begun_ && !options_.log.empty()) play_.log_report("At the end");

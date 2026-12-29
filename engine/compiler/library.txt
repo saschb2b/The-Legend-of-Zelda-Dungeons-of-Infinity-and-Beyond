@@ -52,7 +52,7 @@ looks R: NovaTap_Picture/0 NovaTouch_Finger/0 NovaTouch_Size/0 NovaHD_Strains/0 
     sprite_get_bbox_left/1 sprite_get_bbox_top/1 sprite_get_bbox_right/1 sprite_get_bbox_bottom/1 sprite_get_bbox_mode/1 sprite_get_texture/2
     surface_exists/1 surface_get_width/1 surface_get_height/1 surface_get_target/0 surface_getpixel/3 get_timer/0 os_is_paused/0 extension_exists/1
     asset_get_type/1 window_get_width/0 window_get_height/0 window_get_x/0 window_get_y/0 window_get_fullscreen/0 window_has_focus/0
-    display_get_width/0 display_get_height/0 NovaWindow_Density/0 NovaWindow_Calm/0 NovaWindow_Hdr/0 NovaWindow_HdrAtFirst/0 NovaWindow_HdrLight/0 NovaWindow_HdrOnPhone/0 NovaWindow_HdrWhite/0 NovaWindow_Smooth/0 NovaWindow_Rate/0 NovaPad_Kind/0-1 NovaPad_Place/1 NovaPad_Former/0 NovaPad_Lost/0 NovaPad_Locked/0
+    display_get_width/0 display_get_height/0 NovaWindow_Density/0 NovaWindow_Calm/0 NovaWindow_Hdr/0 NovaWindow_HdrAsks/0 NovaWindow_HdrAtFirst/0 NovaWindow_HdrLight/0 NovaWindow_HdrOnPhone/0 NovaWindow_HdrStays/0 NovaWindow_HdrWalks/0 NovaWindow_HdrWhite/0 NovaWindow_Smooth/0 NovaWindow_Rate/0 NovaPad_Kind/0-1 NovaPad_Place/1 NovaPad_Former/0 NovaPad_Lost/0 NovaPad_Locked/0
     NovaWay_To/6 NovaKey_Number/1
 looks T: Say/1- beyond_language/0 NovaTouch_Layout/1 buffer_md5/3 buffer_base64_encode/3 gamepad_get_description/1 gamepad_get_guid/1 gamepad_get_mapping/1 font_get_name/1 json_stringify/1-2
     beyond_version/0 beyond_looks/0 NovaSave_Trouble/0 NovaQuiet_Read/1 NovaKey_Written/1 script_get_name/1 ds_list_write/1 object_get_name/1 room_get_name/1 path_get_name/1 audio_get_name/1 sprite_get_name/1 os_get_language/0

@@ -284,10 +284,14 @@ function NovaMenu_DialogNow() {
 }
 
 // The same window before its question can be asked, because something has to get ready first. The line below the title grows with that (NovaLoading.gml), and when the
-// question comes it is whole. All of it is there at once: often this is the last picture for a moment
+// question comes it is whole. All of it is there at once: often this is the last picture for a moment. Without a question it is only as high as its title and the line
 function NovaMenu_DialogWaits(title, detail) {
     if (NovaClose_Covers()) return;
     var box = NovaMenu_DialogBox(NovaMenu_DialogLines(detail, 228)), dialog = NovaMenu_DialogNow();
+    if (detail == "") {
+        box.y += (box.height - 50) / 2;
+        box.height = 50;
+    }
     dialog.motion.part = 1;
     dialog.motion.time = current_time;
     NovaTap_Mark(dialog);
