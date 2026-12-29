@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "library/engine.h"
+#include "library/said.h"
 #include "library/whole_state.h"
 #include "net/packets.h"
 #include "script/code.h"
@@ -169,6 +170,7 @@ struct WholeState::Packing {
 
     // --- Texts, names, shapes --------------------------------------------------------------------------------------------------
     std::vector<Ref<Text>> texts;
+    std::unordered_map<uint64_t, Value> said;
     std::unordered_map<std::string_view, uint32_t> text_numbers;
     std::vector<Name> names;
     std::vector<uint32_t> name_numbers;  // by the name, from 1 on
@@ -443,7 +445,7 @@ struct WholeState::Packing {
         return nullptr;
     }
 
-    enum Tag : uint8_t { kNothing, kUnsetTag, kReal, kFloat, kWhole, kNo, kYes, kInt32, kInt64, kPointer, kReferenceTag, kTextTag, kContainerTag, kSmall = 16 };
+    enum Tag : uint8_t { kNothing, kUnsetTag, kReal, kFloat, kWhole, kNo, kYes, kInt32, kInt64, kPointer, kReferenceTag, kTextTag, kContainerTag, kSaidTag, kSmall = 16 };
     static constexpr int kSmallest = 256 - kSmall;
     void value(Value& value) {
         if (!reads) {
@@ -489,8 +491,10 @@ struct WholeState::Packing {
                     return whole(thing, reference.number);
                 }
                 case Kind::kText: {
-                    byte(kTextTag);
-                    std::string_view view = slot.text->view();
+                    // Two equal strings may answer differently when a shop asks for the price.
+                    const auto from = slot.text->origin();
+                    byte(from.empty() ? kTextTag : kSaidTag);
+                    std::string_view view = from.empty() ? slot.text->view() : from;
                     return text(view);
                 }
                 default: {
@@ -550,10 +554,21 @@ struct WholeState::Packing {
                 value = Value::reference(static_cast<Thing>(thing), which);
                 break;
             }
-            case kTextTag: {
+            case kTextTag:
+            case kSaidTag: {
                 uint64_t place = 0;
                 number(place);
-                value = Value(text_at(place));
+                const auto& stored = text_at(place);
+                if (tag == kTextTag) value = Value(stored);
+                else {
+                    auto& word = said[place];
+                    if (word.is_undefined()) {
+                        word = say_from_copy(engine, stored->view());
+                        if (!word.text() || word.text()->size > bytes_left) return fail("bad offer or message");
+                        bytes_left -= word.text()->size;
+                    }
+                    value = word;
+                }
                 break;
             }
             case kContainerTag: {

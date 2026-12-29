@@ -18,6 +18,8 @@ struct SnowyDome {
     static constexpr double kEdge = 0.14;
     double line_at(double turn) const;  // where it ends on this side, in the same measure as `ends`
 };
+// For the eye behind the player. The edge sinks into the plant, and the centre stands this far above it.
+void add_snow_cap(Leaves& leaves, const SnowyDome& dome, double thick);
 void add_snow(Leaves& leaves, const SnowyDome& dome);
 
 }  // namespace beyond

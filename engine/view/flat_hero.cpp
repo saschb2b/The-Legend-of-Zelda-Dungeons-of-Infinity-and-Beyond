@@ -22,7 +22,7 @@ bool FlatHero::draw(int surface, int hero, const char* name, int sprite, double 
     moment.picture = static_cast<float>(picture);
     moment.pictures = std::max(facts->pictures, 1);
     moment.x = x, moment.y = y;
-    moment.gear = sprites_.gear(world_.scripts.globals());
+    moment.gear = sprites_.gear(world_.scripts.globals(), world_.party);
     moment.gear.is_lit = is_lit;
     one->figure.step(moment, passed);
 

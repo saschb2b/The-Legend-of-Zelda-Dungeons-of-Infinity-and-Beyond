@@ -230,7 +230,7 @@ void main() {
 
     async load() {
       const {name, link} = this;
-      this.drawings ??= Promise.all([unpacked(`media/world/${name}-old.webp`), link.dataset.stands && unpacked(`media/world/${name}-under.webp`)]);
+      this.drawings ??= Promise.all([unpacked(asset(`media/world/${name}-old.webp`)), link.dataset.stands && unpacked(asset(`media/world/${name}-under.webp`))]);
       [this.old, this.under] = await this.drawings;
       if (!this.awake) this.rest();
     }
@@ -421,7 +421,7 @@ void main() {
     if (!best.film) {
       const {name} = best, shape = best.upright ? '-phone' : '', kind = newer ? '-av1' : '';
       best.film = Object.assign(document.createElement('video'), {loop: true, playsInline: true, disablePictureInPicture: true, tabIndex: -1,
-        src: `media/world/${name}${shape}${kind}.mp4`});
+        src: asset(`media/world/${name}${shape}${kind}.mp4`)});
       best.film.setAttribute('aria-hidden', 'true');
       best.film.addEventListener('playing', event => event.target.classList.add('on'), {once: true});
       best.canvas.before(best.film);

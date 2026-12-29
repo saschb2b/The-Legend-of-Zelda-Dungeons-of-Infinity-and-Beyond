@@ -208,6 +208,7 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     intro_ = find_object(game, "oIntro");
     fairy_queen_ = find_object(game, "oFairy_Queen");
     death_ = find_object(game, "oLinkDeath");
+    talk_ = find_object(game, "oDialogueBox");
     ring_ = find_object(game, "oSwitchBlock");
     roller_ = find_object(game, "oEnemy_RollingSpike");
     torch_ = find_object(game, "oTorch");
