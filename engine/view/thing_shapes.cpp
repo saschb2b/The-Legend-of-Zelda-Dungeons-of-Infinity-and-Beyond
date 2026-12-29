@@ -92,22 +92,7 @@ void add_eye(ShapeMaker& make) {
 
 // --- What a mason cuts and a smith forges ----------------------------------------------------------------------------
 
-void add_block(ShapeMaker& make) {
-    constexpr double kX = 8, kY = -6.6, kWide = 7.8, kDeep = 6.4;
-    constexpr Matter::Kind kPale = Matter::kClay;  // so smooth, and as well known by its colour
-    constexpr ShapeMaker::Ring kRings[] = {
-        {kWide, kDeep, 0.9, 0, 0.62, kPale, kSoft, {1.05, 1.05, 14.95, 14.95}},
-        {kWide, kDeep, 0.9, 5.2, 0.90, kPale, kRounded, {1.05, 1.05, 14.95, 13.6}},
-        {kWide - 0.35, kDeep - 0.35, 0.9, 5.8, 1, kPale, kSoft, {1.3, 1.3, 14.7, 13.3}},
-        {5.1, 3.9, 0.6, 8.6, 1, kPale, kRounded, {3.95, 2.95, 12.05, 11.05}},
-        {4.6, 3.4, 0.5, 8.9, 1, kPale, kSoft, {4.3, 3.3, 11.7, 10.7}},
-        {0, 0, 0.5, 8.9, 1, kPale, kSoft, {8, 7, 8, 7}},
-    };
-    make.turn(kRings, kX, kY);
-    make.add_foot(kX, kY, kWide + 2, kDeep + 2, false);
-}
-
-// The same of steel, with its lock on top.
+// A steel block with a lock on top.
 void add_key_block(ShapeMaker& make, int frame) {
     constexpr double kX = 8, kY = -6.6, kWide = 7.6, kDeep = 6.4, kPlate = 7.0, kLock = 7.7, kThin = 0.05;
     constexpr double kHead = kY - 1.3, kSkirt = kY + 1.4;
@@ -298,6 +283,7 @@ void add_drawn(ShapeMaker& make, ModelFiles::Name model) {
     }
     if (const auto* foot = file.part("foot", fine)) {
         if (torch) make.add_foot(foot->pivot.x, foot->pivot.y, 10, 8.4, false);
+        else if (model == ModelFiles::kBlock) make.add_foot(foot->pivot.x, foot->pivot.y, 9.8, 8.4, false);
         else make.add_foot(foot->pivot.x, foot->pivot.y, 8, 8, true);
     }
 }
@@ -540,7 +526,7 @@ void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces
         case ThingShape::kSwitchWall: return;
         case ThingShape::kPot: add_pot(make, {}, detail >= kFineShapes); break;
         case ThingShape::kSkull: add_skull(make); break;
-        case ThingShape::kBlock: add_block(make); break;
+        case ThingShape::kBlock: add_drawn(make, ModelFiles::kBlock); break;
         case ThingShape::kPlate: add_plate(make); break;
         case ThingShape::kKnob: add_knob(make, frame); break;
         case ThingShape::kSpikes: add_drawn(make, ModelFiles::kSpikes); break;

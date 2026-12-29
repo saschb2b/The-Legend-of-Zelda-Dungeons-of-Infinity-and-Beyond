@@ -203,6 +203,13 @@ int run(const char* game, const char* pack, const std::string& name, const std::
         fprintf(stderr, "%zu %s %s\n", index, b.key.c_str(), b.state.c_str());
     }
     if (!body) return fprintf(stderr, "Choose an area/name and a state from the catalogue.\n"), 1;
+    if (file && name == "everywhere/pot") {
+        std::vector<uint8_t> pot;
+        if (!read_file(file, pot) || !ModelFiles::replace(ModelFiles::kPot, {pot.data(), pot.size()}, error))
+            return fprintf(stderr, "Check the pot. %s\n", error.c_str()), 1;
+        printf("Both meshes follow the pot profile. Its wall is closed.\n");
+        return 0;
+    }
     Palette palette = ModelFiles::palette_of_game();
     View views[2][2];
     for (const bool fine : {true, false}) for (const bool around : {true, false}) {
