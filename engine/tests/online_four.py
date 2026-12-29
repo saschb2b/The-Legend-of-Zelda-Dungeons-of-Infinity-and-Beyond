@@ -85,7 +85,7 @@ class Adventure:
     steps = 90000
 
     def stage(self, i):
-        lines = ['1 day 5 10', *(['2 menu'] if i else ['2 play 0', '16 floor 1', '205 safe'])]
+        lines = ['1 day 5 10', *(['2 menu'] if i else ['2 play 0', '60 floor 1', '205 safe'])]
         if not i and self.args.fault == 'journey':
             lines.append('11200 net leave 2')
         if not i and self.args.fault == 'leave':
@@ -134,6 +134,8 @@ class Adventure:
                 self.buffers[i] = lines.pop()
                 for raw in lines:
                     line = raw.decode(errors='replace')
+                    if line.startswith('[stage]') and ' error:' in line:
+                        raise RuntimeError(f'{i} {line}')
                     if match := CODE.search(line):
                         self.code = match[1]
                     if line.startswith('Together:'):
