@@ -390,7 +390,7 @@ WALKS = {
         A =Controls_layout_picks_none,_is_usual CLOSE +20 @asks B +20 =layout_picks_none,_is_usual A =layout_picks_A_B_X_Y_at_100,_is_usual @goes-on CLOSE +20 down +20 A +20 END'''),
     # Whoever takes the keyboard meanwhile has no buttons on the glass any more. The key that did it closes this page and not the options as well, also while they try it
     'taps-phone-layout-keys': (None, play(0, 6), '''[room 3] [clear] +20 SELECT +12 110,58 =pause_options_Game_row_0 222,13 =options_Controls_row_0_at_1 60,167 =Controls_row_3
-        A =Controls_layout_picks_none,_is_usual ESCAPE +20 =options_Controls_row 60,167 +20 60,167 +20 =Controls_layout_picks_none,_is_usual 259,66 =layout_tries
+        A =Controls_layout_picks_none,_is_usual ESCAPE +20 =options_Controls_row 60,167 +20 up*4 =Controls_row_3 A +20 =Controls_layout_picks_none,_is_usual 259,66 =layout_tries
         ESCAPE +20 =options_Controls_row ESCAPE +20 =pause_row_1 ESCAPE +20 =playing'''),
     # The answers there take a finger as far as their edges, and one that slides away has said nothing
     'taps-phone-answers': (None, play(0, 6), THINGS + '''[room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 @offer 262,215>196,215~20 =dialogue_asks_0 340,233 +20 =playing
