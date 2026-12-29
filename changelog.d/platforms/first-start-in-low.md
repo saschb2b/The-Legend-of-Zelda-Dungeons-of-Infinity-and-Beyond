@@ -1,1 +1,0 @@
-- **The first start in Low prepares its shaders faster.** Unused branches and loops are left out of Low's shaders instead of staying compiled behind zeros, with the same picture on every floor.

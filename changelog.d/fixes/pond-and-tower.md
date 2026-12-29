@@ -1,2 +1,0 @@
-- **Butterflies stay outside the pond cave.** Bird shadows, pollen, petals and leaves stay under the open sky too.
-- **The shop lantern in Moldorm’s tower hangs clear of the wall.**
