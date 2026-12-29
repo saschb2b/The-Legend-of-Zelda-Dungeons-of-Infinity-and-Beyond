@@ -1,0 +1,1 @@
+- **A fallen bough shows what blocks the way behind the oldest tree in the forest.** Its silver bark has grown moss, and ferns and brambles fill the gaps between the roots.

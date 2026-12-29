@@ -92,7 +92,7 @@ void Staging::die() {
         rays.behind = true;
         stage_.glows.push_back(rays);
     }
-    stage_.veil.colour = {1.0f, 0.97f, 0.86f};
+    stage_.veil.colour = Colour{1.0f, 0.97f, 0.86f} * static_cast<float>(global("NovaFlashes", 10) / 10);
     stage_.veil.much = returns ? white : softly(out);
     stage_.veil.from = returns ? 1000 : 700 * out * out;
     stage_.veil.to = returns ? 2000 : 60 + 1400 * out;

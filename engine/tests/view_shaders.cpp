@@ -320,8 +320,9 @@ void test_shared(Graphics& graphics) {
 }
 
 // The same when they only say what everything is, and that the colours for that cannot be taken for each other.
-void test_kinds(Graphics& graphics, Quality quality) {
+void test_kinds(Graphics& graphics, Quality quality, bool around) {
     ShaderSet shaders(graphics);
+    shaders.go_around(around);
     shaders.choose(quality);
     std::vector<int> before;
     for (int kind = 0; kind < ShaderSet::kKinds; kind++) before.push_back(shaders[static_cast<ShaderSet::Kind>(kind)]);
@@ -916,7 +917,7 @@ int main(int count, char** arguments) {
         test_shared(drawing.graphics);
         for (int quality = 0; quality < kQualities; quality++) test_waiting(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < 2 * kQualities; quality++) test_quality(drawing.graphics, static_cast<Quality>(quality % kQualities), quality >= kQualities);
-        for (int quality = 0; quality < kQualities; quality++) test_kinds(drawing.graphics, static_cast<Quality>(quality));
+        for (int quality = 0; quality < 2 * kQualities; quality++) test_kinds(drawing.graphics, static_cast<Quality>(quality % kQualities), quality >= kQualities);
         for (int quality = 0; quality < kQualities; quality++) test_painted(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_shade(drawing.graphics, static_cast<Quality>(quality));
         for (int quality = 0; quality < kQualities; quality++) test_storey(drawing.graphics, static_cast<Quality>(quality));
