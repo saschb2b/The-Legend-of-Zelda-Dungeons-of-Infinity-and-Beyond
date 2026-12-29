@@ -99,7 +99,8 @@ function NovaOptions_State(context) {
     NovaLanguage_Find();
     var tabs = ["game", "display", "audio", "controls", "assist"];
     if (context == "title") array_push(tabs, "about");
-    return {context: context, origin: "options", tabs: tabs, tab: 0, focus: 0, memory: array_create(array_length(tabs), 0),
+    return {context: context, origin: "options", tabs: tabs, tab: 0,
+        rows: NovaOption_Rows(tabs[0], false, context == "title"), focus: 0, memory: array_create(array_length(tabs), ""),
         page: "list", list: NovaList_New(), confirm: "", confirm_focus: 0,
         device: Input_Index.Gamepad, bind_focus: 1, bind_key: 0, bind_list: NovaList_New(), capture: false, chosen: false, notice: "", notice_time: 0, statistics: undefined, hdr: undefined};
 }
@@ -142,8 +143,16 @@ function NovaOptions_TabNames(state) {
     return names;
 }
 
-// Those of the open tab
-function NovaOptions_Rows(state) { return NovaOption_Rows(state.tabs[state.tab], false, state.context == "title"); }
+// Those of the open tab. They come and go with the display, its HDR and the size of the window, and the marker stays on its row, whatever number that has then
+function NovaOptions_Rows(state) {
+    var rows = NovaOption_Rows(state.tabs[state.tab], false, state.context == "title");
+    if (!array_equals(rows, state.rows)) {
+        var at = array_get_index(rows, state.rows[state.focus]);
+        state.focus = at >= 0 ? at : min(state.focus, array_length(rows) - 1);
+        state.rows = rows;
+    }
+    return rows;
+}
 
 // kind: "toggle", "choice" between `names`, "volume" for a bar from 0 to 10, or "link" to another page. A bar can end at another number (`last`), say
 // something else than that (`first`, `step`), and leave more room for it (`space`). Two words about this device can stand after the label (`note`)
@@ -441,9 +450,9 @@ function NovaOptions_Step(state, close) {
     var tab_delta = NovaPage_Turned();
     if (tab_delta != 0) {
         var tabs = array_length(state.tabs);
-        state.memory[state.tab] = state.focus;
+        state.memory[state.tab] = state.rows[state.focus];
         state.tab = (state.tab + tab_delta + tabs) mod tabs;
-        state.focus = min(state.memory[state.tab], array_length(NovaOptions_Rows(state)) - 1);
+        state.focus = max(0, array_get_index(NovaOptions_Rows(state), state.memory[state.tab]));
         NovaList_Begin(state.list);
         audio_play_sound(Sound_Text, 1, false);
         return "";
@@ -458,7 +467,6 @@ function NovaOptions_Step(state, close) {
     if (NovaHDR_Comes()) return "";
     var rows = NovaOptions_Rows(state);
     var count = array_length(rows);
-    state.focus = min(state.focus, count - 1);
     if (way.y != 0) {
         state.focus = (state.focus + way.y + count) mod count;
         audio_play_sound(Sound_Text, 1, false);
