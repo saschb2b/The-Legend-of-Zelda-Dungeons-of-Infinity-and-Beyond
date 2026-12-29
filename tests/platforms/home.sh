@@ -13,7 +13,15 @@ case "$1" in
   handheld)
     python3 "$source_tree/platforms/build.py" handheld
     cp "$source_tree/.build/packages/handheld/beyond" "$work/arm"
-    docker build -q -t doi-beyond-try-handheld - < tests/platforms/handheld.Dockerfile
+    docker build -q -t doi-beyond-processors - <<'IMAGE'
+# The same handheld program as in handheld.sh. For a long play use SDL with offscreen video.
+FROM debian:bookworm-slim
+RUN dpkg --add-architecture arm64 && apt-get update && apt-get install -y --no-install-recommends \
+    qemu-user libsdl2-2.0-0:arm64 libegl1:arm64 libgles2:arm64 libegl-mesa0:arm64 libgl1-mesa-dri:arm64 \
+    && rm -rf /var/lib/apt/lists/*
+IMAGE
+    # The package compiler always numbers names and texts from the beginning.
+    rm -f "$work/linux/scripts/"{numbers.json,texts.json,made.txt,words.txt}
     python3 engine/tools/scene.py --build "$work/linux" --jobs "${JOBS:-3}" --target beyond
     host=$work/linux/beyond
     pack=$work/linux/stage/beyond.pack
@@ -25,10 +33,10 @@ case "$1" in
     (cd "$source_tree" && python3 -c 'from platforms import build; build.compile_on_mac("0.0.0")')
     program=$source_tree/.build/packages/macos/beyond
     lipo -info "$program"
-    host=$work/intel
-    guest=$work/apple
-    lipo "$program" -thin x86_64 -output "$host"
-    lipo "$program" -thin arm64 -output "$guest"
+    host=$work/apple
+    guest=$work/intel
+    lipo "$program" -thin x86_64 -output "$guest"
+    lipo "$program" -thin arm64 -output "$host"
     codesign -f -s - "$host"
     codesign -f -s - "$guest"
     pack=-
@@ -36,4 +44,4 @@ case "$1" in
   *) exit 2 ;;
 esac
 exec python3 engine/tests/friends.py "$host" "$pack" "$2" direct --guest-program "$guest" --guest-pack - --join-limit 360 \
-    --limit 240 --jobs 1 --seeds 2 --keep "$work/games"
+    --batch 60 --limit 240 --jobs 1 --seeds 2 --keep "$work/games"

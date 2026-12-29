@@ -123,7 +123,7 @@ class Game:
         (folder / 'nova-stage.txt').write_text(commands)
         call = [given.program, *['--additions', given.pack] * (given.pack != '-'), '--saves', str(folder), '--hidden', '--strict', '--seed', str(seed),
                 '--screen', '320x240', *['--fast'] * fast,
-                *map(str, options), given.original]
+                *(['--every', str(given.batch)] if fast and given.batch else []), *map(str, options), given.original]
         home = folder.parent / (folder.name + '_home')
         home.mkdir(exist_ok=True)
         self.log = open(folder.parent / (name + '.txt'), 'w', buffering=1, encoding='utf-8')
@@ -647,6 +647,7 @@ def own_play(given, port):
 def guest_options(parser):
     parser.add_argument('--guest-program', help='run this program as the guest')
     parser.add_argument('--guest-pack', help='its additions, or - for those inside it')
+    parser.add_argument('--batch', type=int, help='take this many fast steps between pictures, also with a hidden window')
     parser.add_argument('--join-limit', type=int, default=90, metavar='SECONDS', help='an emulator may take longer to start')
 
 
