@@ -72,6 +72,8 @@ struct EpicWire final : Wire {
         if (peer.generation != generation || peer.state != Meeting::State::kTogether) return State::kClosed;
         return link->now - peer.heard > 1 ? State::kSilent : State::kOpen;
     }
+    // A picture can ask several times. One packet holds the steps since the last answer.
+    double interval() const override { return 1.0 / 64; }
     bool relayed() const override { return peer.generation == generation && peer.relay; }
 };
 

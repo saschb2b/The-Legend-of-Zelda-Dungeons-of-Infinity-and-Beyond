@@ -22,7 +22,7 @@ msgid "Join a friend"
 msgctxt "together.couch"
 msgid "On one screen"
 
-#. The whole page for two players with two controllers
+#. How to join on one screen with another controller
 msgctxt "together.couch_detail"
 msgid "While you play, press {@join} on another controller."
 
@@ -62,13 +62,13 @@ msgid "Play"
 msgctxt "together.connecting"
 msgid "Connecting"
 
-#. Below the invitation code, one line
-msgctxt "together.waiting"
-msgid "Waiting for your friend"
+#. An unoccupied place on the invitation and pause pages, one short word
+msgctxt "together.empty"
+msgid "Open"
 
 #. Looking up a code, one line
 msgctxt "together.looking"
-msgid "Looking for your friend"
+msgid "Looking for the adventure"
 
 #. The adventure is being sent, one line
 msgctxt "together.joining"
@@ -148,11 +148,11 @@ msgid "No game with this code."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.other_version"
-msgid "Your friend has another version."
+msgid "You need the same version."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.full"
-msgid "This game is full."
+msgid "This adventure is full."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.refused"

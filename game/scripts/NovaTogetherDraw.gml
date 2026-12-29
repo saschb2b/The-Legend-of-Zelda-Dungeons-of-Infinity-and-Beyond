@@ -36,7 +36,7 @@ function NovaTogether_DrawChoice() {
 function NovaTogether_DrawQuestion() {
     var knock = Together.page == "knock";
     var step = max(29, NovaMenu_Finger()), first = knock ? 108 : 212 - 2 * step;
-    var top = knock ? 56 : 8, question = knock ? Say("together.knock", {name: Together.visitor}) : Say("together.internet");
+    var top = knock ? 56 : 8, question = knock ? Say("together.knock", {name: NovaTogether_PlaceName(Together.visitor)}) : Say("together.internet");
     var side = knock ? 63 : 25;
     NovaUI_Panel(side, top, 400 - 2 * side, first + step * 2 + 6 - top);
     NovaUI_Text(200, top + 10, question, NovaUI_Fitting(question, 376 - 2 * side, 1.25), NovaWhite, 0.5);
@@ -50,7 +50,11 @@ function NovaTogether_DrawQuestion() {
     var answers = [Say("menus.no"), Say("menus.yes")];
     for (var i = 0; i < 2; i++) {
         var py = first + i * step;
-        var press = Together.delay > 0 ? NovaPress.None : NovaTap_Answer(i, Together.answer, 110, py, 180, step);
+        var press = NovaPress.None;
+        if (Together.delay <= 0) {
+            if (knock && beyond_party_apart()) press = NovaTap_Choose(NovaTap_Place(110, py, 180, step), NovaWireTap.Reply + i);
+            else press = NovaTap_Answer(i, Together.answer, 110, py, 180, step);
+        }
         NovaUI_Button(110, py + 3, 180, step - 6, answers[i], Together.answer == i, 1.05, 1, press);
     }
     NovaMenu_Cursor(110, first + 3 + Together.answer * step, 180, step - 6);
@@ -67,9 +71,9 @@ function NovaTogether_Wait() {
     NovaUI_End();
 }
 
-// Only the host sees the visitor, and only while a friend already plays. Nobody's game stops.
+// While a room change or another page keeps the host from answering.
 function NovaTogether_DrawKnock() {
-    var places = beyond_net_told(), who = NovaTogether_First(places, NovaTogetherPlace.Knocking);
+    var places = beyond_net_told(), who = NovaTogether_Knocking(places);
     if (who == 0 || NovaTogether_First(places, NovaTogetherPlace.Playing) == 0) return;
     NovaUI_BeginOver();
     var words = Say("together.knock", {name: NovaTogether_PlaceName(who)});
@@ -89,7 +93,13 @@ function NovaTogether_DrawWait(text, y) {
 }
 
 // Keep the same head, colour and number of stones as in the room. When a friend goes nobody changes places.
-function NovaTogether_DrawPlayer(place, x, y, width, beside) {
+function NovaTogether_DrawPlayer(places, place, x, y, width, beside) {
+    var state = NovaTogether_At(places, place);
+    if (state == NovaTogetherPlace.Free || state == NovaTogetherPlace.Knocking) {
+        NovaPartyStatus_Stones(x, y + (place >= 2 ? 3.75 : 0) - (beside ? 3 : 0), place, 0.75);
+        NovaUI_Text(beside ? x + 23 : x, beside ? y - 10 : y + 11, Say("together.empty"), 1, NovaQuiet, beside ? 0 : 0.5);
+        return;
+    }
     var name = NovaTogether_PlaceName(place);
     // The map sprite is anchored at the hero's feet.
     NovaUI_Sprite(NovaPartyLook_Head(place), 0, x, y + 16, 1.25, 1, c_white, 0.9);
@@ -99,16 +109,13 @@ function NovaTogether_DrawPlayer(place, x, y, width, beside) {
 }
 
 function NovaTogether_DrawPlayers(layout) {
-    var left = layout.run_x + 14, width = layout.run_w - 28, top = layout.top + 10;
+    var left = layout.run_x + 14, width = layout.run_w - 28, top = layout.top + 1;
     NovaUI_Panel(layout.run_x, layout.top, layout.run_w, layout.height);
-    var count = NovaTogether_Count(Together.places);
-    // Three and four stones take two lines. Use the extra room at the ends when all four places are taken.
-    if (count == 4) top -= 6;
-    var high = layout.help_y - (count == 4 ? 4 : 10) - top, step = min(47, high / max(1, count));
-    var py = top + (high - step * count) / 2 + step / 2 + 4;
+    // Keep each place in its row, even when somebody in the middle goes home.
+    var high = layout.help_y - 1 - top, step = min(47, high / 4);
+    var py = top + (high - step * 4) / 2 + step / 2 + 4;
     for (var i = 0; i < 4; i++) {
-        if (NovaTogether_At(Together.places, i) != NovaTogetherPlace.Playing) continue;
-        NovaTogether_DrawPlayer(i, left + 14, py, width - 37, true);
+        NovaTogether_DrawPlayer(Together.places, i, left + 14, py, width - 37, true);
         py += step;
     }
     if (NovaPad_Lost() > 0) NovaPause_DrawLost(left, left + width, layout.help_y);
@@ -122,7 +129,7 @@ function NovaTogether_DrawCode() {
     var wheels = Together.page == "wheels", guest = Together.page == "guest", state = beyond_net_state();
     var names = SayAll("together.things"), middle = wheels ? 112 : 87;
     var shared = Together.page == "code";
-    NovaMenu_Heading([Say("together.title"), shared ? Say("together.code") : (wheels || guest ? Say("together.join") : Say("together.invite"))]);
+    NovaMenu_Heading([Say("together.title"), wheels || guest ? Say("together.join") : Say("together.invite")]);
     if (state == "asking") {
         NovaUI_Panel(60, 75, 280, 74);
         NovaTogether_DrawWait(Say("together.connecting"), 97);
@@ -150,17 +157,13 @@ function NovaTogether_DrawCode() {
             NovaUI_Text(px, middle + 22, label, NovaUI_Fitting(label, 77, 1), chosen ? NovaGold : NovaCream, 0.5);
         }
         if (wheels) NovaMenu_Cursor(34 + Together.wheel * 84, 41, 80, 142);
-        else if (shared) {
-            NovaUI_Line(50, 137, 300, 0.65, NovaGold);
-            var at = 200 - (NovaTogether_Count(Together.places) - 1) * 42;
-            for (var i = 0; i < 4; i++) {
-                if (NovaTogether_At(Together.places, i) != NovaTogetherPlace.Playing) continue;
-                NovaTogether_DrawPlayer(i, at, 168, 77, false);
-                at += 84;
-            }
+        else if (!guest) {
+            NovaUI_Line(50, 134, 300, 0.65, NovaGold);
+            var places = shared ? Together.places : beyond_net_told();
+            for (var i = 0; i < 4; i++) NovaTogether_DrawPlayer(places, i, 74 + 84 * i, 168, 77, false);
         } else {
             NovaUI_Line(50, 141, 300, 0.65, NovaGold);
-            var words = guest ? Say("together.looking") : Say("together.waiting");
+            var words = Say("together.looking");
             if (state == "joining" || state == "together") words = Say("together.joining");
             if (state == "silent") words = Say("together.silent");
             NovaTogether_DrawWait(words, 156);

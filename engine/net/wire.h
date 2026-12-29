@@ -17,6 +17,7 @@ struct Wire {
     virtual void send(const std::uint8_t* bytes, std::size_t size) = 0;
     virtual bool take(std::vector<std::uint8_t>& packet) = 0;
     virtual State state() const = 0;
+    virtual double interval() const { return 0; }  // seconds between sets of buttons
     virtual bool relayed() const { return false; }
 };
 
