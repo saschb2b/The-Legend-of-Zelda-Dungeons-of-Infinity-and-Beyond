@@ -287,6 +287,7 @@ class WidthTests(unittest.TestCase):
         self.assertEqual(measure.message('Well.\nI have a question\nfor you.', answers=True), ['Well.', '', '', 'I have a question', 'for you.'])
         self.assertEqual(measure.message('A.\nB C.\nD\nE.'), ['A.', 'B C.', '', 'D', 'E.'])
         self.assertEqual(list(measure.cut_sentences('Quartz (pink)\nTopaz (orange)\nJade (green)\nRuby (red)\nThe end.')), [])
+        self.assertEqual(list(measure.cut_sentences('The last\n\nbreath.')), [(1, 'The last', 'breath.')])
         self.assertEqual(list(measure.cut_sentences('One\ntwo\nthree\nfour.')), [(1, 'three', 'four.')])
 
 

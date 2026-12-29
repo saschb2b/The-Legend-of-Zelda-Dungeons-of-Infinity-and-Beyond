@@ -144,6 +144,9 @@ def cut_sentences(text):
     """Where the next page goes on in mid-sentence, even after moving whole sentences to a fresh page."""
     lines = message(text.replace('^', '\n').replace('|', ''))
     for at in range(3, len(lines), 3):
-        last = lines[at - 1]
+        last = next((line for line in reversed(lines[at - 3:at]) if line), '')
+        # A book title may have a short first page to itself. A lower-case continuation still needs a warning.
+        if not lines[at - 1] and not lines[at][:1].islower() and not last.endswith(','):
+            continue
         if last and not ends_sentence(last) and not last.endswith((':', ')')):
             yield at // 3, last, lines[at]

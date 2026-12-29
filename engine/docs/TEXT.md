@@ -88,7 +88,7 @@ The game breaks a line at a space, or between signs in kana, Han or Hangul. `cor
 
 `line_words` gives the pieces of one paragraph. It keeps a real space at the beginning of the next piece, so joining them gives the original text. Drop that space only at the beginning of a new line. The first page and the drawing of text ask it directly. Scripts ask `beyond_line_words(text)`, which gives `undefined` when the old split at spaces suffices. A button or a word in gold stays whole, with a following particle if there is one. A word too wide for a line stays whole too, so that the tools can name it.
 
-The box of a message keeps one pixel free on a line it breaks itself. Each sentence stays together. If another sentence would overflow, the rest of the page stays empty. In the flat view a question leaves the third line for the answers. The host tests measure every language and give the text key, page and words around a broken sentence. Words said in passing use the same breaks, but balance the two lines above a head.
+The box of a message keeps one pixel free on a line it breaks itself. Each sentence stays together. If another sentence would overflow, the rest of the page stays empty. In the flat view a question leaves the third line for the answers. Run `python3 -m unittest discover -s tests/host -p test_texts.py -k whole_sentences` to check all languages. A failure gives the language, key, page and words around the break. This includes item descriptions and the combinations of curse effects and tasks. Words said in passing use the same breaks, but balance the two lines above a head.
 
 A space before `!` in French is narrow, and no line ends there. Translators write a plain one, and `text update` makes the right one of it.
 
