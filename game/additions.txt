@@ -594,6 +594,11 @@ sound Sound_NovaShard4
   volume 0.6
   group audiogroup_SFX
 
+sound Sound_NovaPot
+  file sounds/Sound_NovaPot.ogg
+  volume 0.6
+  group audiogroup_SFX
+
 # engine/tools/sewer_sounds.py makes this.
 sound Sound_NovaStormDrain
   file sounds/Sound_NovaStormDrain.ogg
