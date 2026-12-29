@@ -34,6 +34,7 @@ struct GroundPlan {
         uint32_t colour = 0;             // the mean one, red in the lowest byte
         uint8_t ground = GroundStyle::kNothing;
         bool covered = false;            // a path lies over it. Nobody sees it, but its neighbours end where it begins
+        float buried = 0;            // how far it has sunk into the earth at the end of a street, from 0 to 1
         int corners = 0;
         float corner_x[kMost] = {}, corner_y[kMost] = {};
     };
@@ -60,6 +61,13 @@ struct GroundPlan {
     std::vector<float> snow;             // and how high snow lies (ground_snow.h). Empty: there is none
     std::shared_ptr<const LeafFall> fall;  // and what has fallen from trees (leaf_fall.h). None: nothing has
     std::vector<Stone> stones;
+    // The middle of the last row of a street, how it runs out into the open and half its width, in pixels (street_end.cpp).
+    struct End {
+        float x, y, right, down, half;
+        float along(float at_x, float at_y) const { return (at_x - x) * right + (at_y - y) * down; }
+        float across(float at_x, float at_y) const { return (at_y - y) * right - (at_x - x) * down; }
+    };
+    std::vector<End> ends;
     bool is_swept = false;              // Whoever sells or keeps something there has cleaned it: nothing small lies about, and no dust.
     std::vector<float> trodden;          // How far inside of a way that people have trodden every fourth pixel lies, one more in each row and one more row
                                          // (woodland.h). Empty: there is none that does not end where its tiles do

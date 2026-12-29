@@ -293,7 +293,7 @@ Slab SlabLayer::make(Stone stone) {
         };
         for (int i = 0; i < stone.corners; i++) slip(stone.corner_x[i], stone.corner_y[i]);
     }
-    const float gap = laying.gap * (1 + laying.uneven * around(2));
+    const float gap = laying.gap * (1 + laying.uneven * around(2)) + 0.85f * stone.buried;
     laying.way == GroundStyle::kShared ? share(stone, laying, gap) : keep(stone, gap);
     shape(stone, sides_, laying, [&](int which) { return static_cast<float>(chance(column_of(stone.x, 5), row_of(stone.y, 5), which)); }, slab);
     if (is_arm) slab.x = middle;
@@ -304,6 +304,12 @@ Slab SlabLayer::make(Stone stone) {
     slab.lift = laying.lift * around(3) - 0.40f * loose;
     slab.tilt_across = laying.tilt * around(4) + 0.05f * loose * around(24);
     slab.tilt_down = laying.tilt * around(5) + laying.slant + 0.04f * loose * around(25);
+    if (stone.buried > 0) {
+        slab.sunk = stone.buried;
+        slab.lift -= 0.46f * slab.sunk;
+        slab.tilt_across += 0.085f * slab.sunk * around(26);
+        slab.tilt_down += 0.085f * slab.sunk * around(27);
+    }
     if (laying.waves > 0) {
         // It lies on the earth below it, as that slopes there.
         constexpr float kReach = 4;
@@ -374,7 +380,7 @@ void SlabLayer::share(const Stone& stone, const GroundStyle::Laying& laying, flo
     constexpr int kAround = 7;
     for (int i = 0; i < kAround; i++) {
         const float way = (static_cast<float>(i) + 0.35f) * 6.2832f / kAround;
-        const float far = laying.far * (0.72f + 0.28f * static_cast<float>(chance(column_of(stone.x, 7), row_of(stone.y, 7), 50 + i)));
+        const float far = laying.far * (1 - 0.46f * stone.buried) * (0.72f + 0.28f * static_cast<float>(chance(column_of(stone.x, 7), row_of(stone.y, 7), 50 + i)));
         sides_.push_back(side_through(stone.x + std::cos(way) * far, stone.y + std::sin(way) * far, -std::cos(way), -std::sin(way)));
     }
 }

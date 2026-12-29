@@ -230,6 +230,17 @@ void GroundUse::tread(const GroundPlan& ground) {
     // Nobody walks on a line. Soft passes make a band of it.
     soften<2>(walked_, across_, down_, 3);
     for (float& number : walked_) number = std::min(number * 3.2f, 1.0f);
+    // Where the last stones give way to a path, feet have pressed the middle flat.
+    for (const GroundPlan::End& end : ground.ends) {
+        for (int row = 0; row < down_; row++) {
+            for (int column = 0; column < across_; column++) {
+                const float x = static_cast<float>(column * kStep), y = static_cast<float>(row * kStep);
+                const float much = soft_step(-100, -30, end.along(x, y)) * soft_step(34, 15, end.along(x, y)) * soft_step(12, 4, std::fabs(end.across(x, y)));
+                float& worn = walked_[static_cast<size_t>(row * across_ + column)];
+                worn = std::max(worn, much);
+            }
+        }
+    }
 }
 
 }  // namespace beyond
