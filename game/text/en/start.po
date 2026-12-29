@@ -94,6 +94,10 @@ msgid "Another window is loading the game."
 msgctxt "start.busy.help"
 msgid "This one goes on when it is there."
 
+#. On the first page when neither download works. One large line above the name of the folder for a manual installation
+msgctxt "start.missing_media"
+msgid "The pictures and sounds are missing."
+
 #. The large line
 msgctxt "start.wrong_file"
 msgid "What came is not the right file."

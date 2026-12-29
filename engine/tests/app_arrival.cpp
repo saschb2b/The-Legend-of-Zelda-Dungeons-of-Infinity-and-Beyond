@@ -1,7 +1,7 @@
 // Brings the game into a folder as the app does at its first start, a piece in every frame, and prints each page that a player would
 // see. For tests/first_start.py.
 //
-//   test_app_arrival FOLDER ADDRESS SIZE ZIP_SIZE CHECKSUM [SECONDS [PRESSES [BESIDE]]]
+//   test_app_arrival FOLDER ADDRESS SIZE ZIP_SIZE CHECKSUM [SECONDS [PRESSES [BESIDE [SECOND]]]]
 //
 // It takes at most SECONDS, and presses a button so often when the page stands. BESIDE is the folder of the program. The last line
 // says whether the game is there, and how long the longest frame was.
@@ -24,6 +24,7 @@ int main(int count, char** arguments) {
     const double seconds = count > 6 ? atof(arguments[6]) : 60;
     int presses = count > 7 ? atoi(arguments[7]) : 0;
     if (count > 8) request.beside_program = arguments[8];
+    if (count > 9) request.second = arguments[9];
 
     const Texts texts;
     Arrival arrival(texts, request);
