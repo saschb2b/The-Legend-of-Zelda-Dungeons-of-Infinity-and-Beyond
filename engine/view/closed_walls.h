@@ -23,12 +23,13 @@ public:
 
     // Those of a room without courses show the game's drawing. Of a house `drawing` tells which tile of it is which piece of a wall.
     ClosedWalls(const Walls& walls, const WallCourses* courses, const WallDrawing* drawing, const std::vector<Door>& doors, CellGrid::Over over = CellGrid::kDark);
-    // One of their faces: which way it looks, where it stands, as x or y, where its corners begin, and whether it is the dark upper storey of an interior wall
+    // One of their faces: which way it looks, where it stands, as x or y, where its corners begin, and whether it is an interior wall's upper storey or cap
     struct Face {
         int across, down;
         double line;
         size_t first;
         bool above = false;
+        bool cap = false;
     };
     // Adds the part of them that has the pictures of a floor, face by face. All quads go around their corners the same way, seen from the room.
     void add(CellGrid::Storey storey, std::vector<Corner>& to, std::vector<Face>& faces) const;
@@ -50,7 +51,7 @@ private:
     bool has_face(Way way, int line, int at) const;
     bool has_storey(const Run& run) const;  // of the building (upper_storey.h). A wall that juts into the room has none, and one in the south only in a house.
     bool is_inner(const Run& run) const;    // Open floor of this room lies beyond it (or on both sides of its tip), so its dark upper storey would stand before lit floor.
-    void add_inner_caps(CellGrid::Storey storey, std::vector<Corner>& to) const;
+    void add_inner_caps(CellGrid::Storey storey, const std::vector<Run>& inner_runs, std::vector<Corner>& to) const;
     int thickness(Way way, int line, int at) const;
     void find(Way way);
     void add_run(const Run& run, CellGrid::Storey storey, std::vector<Corner>& to) const;

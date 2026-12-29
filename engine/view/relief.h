@@ -42,6 +42,7 @@ struct Relief {
         int across = 0, down = 0;
         float line = 0;
         bool above = false;           // dark upper storey of a wall standing in the room (fades once the eye looks over its crown)
+        bool cap = false;             // finished stone top over an interior wall (drawn only while its dark upper storey is fading or gone)
         bool has_trodden = false;     // whether any quad carries Relief::kTrodden
         bool has_bricks = false;      // whether any quad can satisfy is_a_brick()
         bool has_hewn = false;        // whether any quad can satisfy is_hewn()

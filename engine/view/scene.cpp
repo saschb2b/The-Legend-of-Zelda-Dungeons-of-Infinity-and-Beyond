@@ -962,6 +962,7 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last, boo
         rooms_.each_part(pass, top, bottom, [&](const RoomModel& room, const Relief::Part& part) {
             const float way = pass == Relief::kWays ? room.ways[part.side] : 1;
             const bool is_face = part.across || part.down;
+            if (part.cap && (thin_above || above_gone(room) <= 0.001)) return;
             if (thin_above != part.above) {
                 if (part.above) {
                     const double gone = above_gone(room);

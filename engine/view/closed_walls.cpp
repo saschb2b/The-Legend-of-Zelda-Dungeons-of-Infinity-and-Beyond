@@ -161,7 +161,7 @@ void ClosedWalls::find(Way way) {
 void ClosedWalls::add(CellGrid::Storey storey, std::vector<Corner>& to, std::vector<Face>& faces) const {
     const bool lower = storey == CellGrid::kLower, is_tall = walls_.is_lower() && !walls_.is_storey();
     if (lower != walls_.is_lower() && !is_tall) return;
-    bool has_inner = false;
+    std::vector<Run> inner_runs;
     for (Run run : runs_) {
         run.base = walls_.base();
         run.high = walls_.high() - (walls_.is_storey() ? kBevel : 0);
@@ -174,7 +174,7 @@ void ClosedWalls::add(CellGrid::Storey storey, std::vector<Corner>& to, std::vec
         }
         const size_t first = to.size();
         const int out = -inward(run.way);
-        faces.push_back({goes_across(run.way) ? 0 : out, goes_across(run.way) ? out : 0, run.line, first, false});
+        faces.push_back({goes_across(run.way) ? 0 : out, goes_across(run.way) ? out : 0, run.line, first, false, false});
         add_run(run, storey, to);
         if (walls_.is_cliff()) {
             close_corners(run, first, to);
@@ -190,15 +190,7 @@ void ClosedWalls::add(CellGrid::Storey storey, std::vector<Corner>& to, std::vec
             continue;
         }
         const bool inner = is_inner(run);
-        if (inner) {
-            has_inner = true;
-            if (courses_ && courses_->has(storey)) {
-                const size_t top = to.size();
-                faces.push_back({0, 0, 0, top, false});
-                courses_->add_top(run, run.from - kPast, run.to + kPast, to);
-                turn(run, top, to);
-            }
-        }
+        if (inner) inner_runs.push_back(run);
         // The next ones stand on them, a little further back.
         const double back = run.lean;
         const auto moves = [&](const WallCourses::End& end) { return end.kind == WallCourses::End::kInner ? back : -back; };
@@ -212,12 +204,19 @@ void ClosedWalls::add(CellGrid::Storey storey, std::vector<Corner>& to, std::vec
         run.upper = 1;
         run.part = WallPart::kAbove;
         run.undrawn = true;  // what the drawing has on the wall, a door above all, ends where the drawing does
-        if (inner) faces.push_back({goes_across(run.way) ? 0 : out, goes_across(run.way) ? out : 0, run.line, to.size(), true});
+        if (inner) faces.push_back({goes_across(run.way) ? 0 : out, goes_across(run.way) ? out : 0, run.line, to.size(), true, false});
         add_run(run, storey, to);
     }
-    if (!lower && !walls_.is_cliff() && over_ != CellGrid::kSky && has_inner) {
-        faces.push_back({0, 0, 0, to.size(), false});
-        add_inner_caps(storey, to);
+    if (!lower && !walls_.is_cliff() && over_ != CellGrid::kSky && !inner_runs.empty()) {
+        faces.push_back({0, 0, 0, to.size(), false, true});
+        if (courses_ && courses_->has(storey)) {
+            for (const Run& run : inner_runs) {
+                const size_t top = to.size();
+                courses_->add_top(run, run.from - kPast, run.to + kPast, to);
+                turn(run, top, to);
+            }
+        }
+        add_inner_caps(storey, inner_runs, to);
     }
 }
 
@@ -241,9 +240,55 @@ bool ClosedWalls::is_inner(const Run& run) const {
     return run.first.kind == WallCourses::End::kOuter && run.last.kind == WallCourses::End::kOuter;
 }
 
-// Level stone over every solid tile of a room that has interior walls, closing the crown of thick walls and of junctions with outer walls.
+// Level stone over solid tiles that belong to interior walls (and their 1-tile junction with outer walls), closing thick crowns.
 // A darker mortar seal sits below the coping stones' front bevels so no light shines through stone joints.
-void ClosedWalls::add_inner_caps(CellGrid::Storey storey, std::vector<Corner>& to) const {
+void ClosedWalls::add_inner_caps(CellGrid::Storey storey, const std::vector<Run>& inner_runs, std::vector<Corner>& to) const {
+    const int width = walls_.width(), height = walls_.height();
+    std::vector<uint8_t> marked(static_cast<size_t>(width * height), 0);
+    for (const Run& run : inner_runs) {
+        const bool across = goes_across(run.way);
+        const int in = inward(run.way), lines = across ? height : width;
+        const double start = across ? walls_.x() : walls_.y(), zero = across ? walls_.y() : walls_.x();
+        const int line = static_cast<int>(std::lround((run.line - zero) / kTile)) - (in < 0 ? 1 : 0);
+        const int first_tile = static_cast<int>(std::lround((run.from - start) / kTile));
+        const int last_tile = static_cast<int>(std::lround((run.to - start) / kTile));
+        for (int at = first_tile; at < last_tile; at++) {
+            int reach = 0;
+            for (int deep = 0; ; deep++) {
+                const int step = line + in * deep;
+                if (step < 0 || step >= lines) break;
+                const int column = across ? at : step, row = across ? step : at;
+                if (!walls_.tile(column, row).inner) break;
+                if (!is_solid(column, row)) {
+                    reach = deep;
+                    break;
+                }
+            }
+            if (reach == 0) reach = std::min(2, lines);
+            for (int deep = 0; deep < reach; deep++) {
+                const int step = line + in * deep;
+                if (step < 0 || step >= lines) break;
+                const int column = across ? at : step, row = across ? step : at;
+                if (column >= 0 && column < width && row >= 0 && row < height && walls_.tile(column, row).inner && is_solid(column, row)) {
+                    marked[static_cast<size_t>(row * width + column)] = 1;
+                }
+            }
+        }
+    }
+    std::vector<uint8_t> capped = marked;
+    for (int row = 0; row < height; row++) {
+        for (int column = 0; column < width; column++) {
+            if (!marked[static_cast<size_t>(row * width + column)]) continue;
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    const int c = column + dx, r = row + dy;
+                    if (c >= 0 && c < width && r >= 0 && r < height && walls_.tile(c, r).inner && is_solid(c, r)) {
+                        capped[static_cast<size_t>(r * width + c)] = 1;
+                    }
+                }
+            }
+        }
+    }
     const bool has_courses = courses_ && courses_->has(storey);
     const double top_z = walls_.base() + walls_.high() - (has_courses ? 0.35 : 0.0);
     const double seal_z = walls_.base() + walls_.high() - 2.0;
@@ -264,11 +309,11 @@ void ClosedWalls::add_inner_caps(CellGrid::Storey storey, std::vector<Corner>& t
         to.push_back({static_cast<float>(east), static_cast<float>(south), fz, colour, u1, v1});
     };
     const double bevel = has_courses ? 2.2 : 0.0;
-    for (int row = 0; row < walls_.height(); row++) {
+    for (int row = 0; row < height; row++) {
         const double top = walls_.y() + row * kTile, bottom = top + kTile;
-        for (int column = 0; column < walls_.width(); column++) {
+        for (int column = 0; column < width; column++) {
+            if (!capped[static_cast<size_t>(row * width + column)]) continue;
             const double left = walls_.x() + column * kTile, right = left + kTile;
-            if (!walls_.tile(column, row).inner || !is_solid(column, row)) continue;
             const bool open_w = !is_solid(column - 1, row), open_e = !is_solid(column + 1, row);
             const bool open_n = !is_solid(column, row - 1), open_s = !is_solid(column, row + 1);
             add_quad(left + (open_w ? lean + bevel : 0), right - (open_e ? lean + bevel : 0),

@@ -333,7 +333,7 @@ void ReliefBuilder::close() {
             const uint32_t count = static_cast<uint32_t>(relief_.corners.size() / 4) - first;
             if (count == 0) continue;
             Relief::Part part{pass, Relief::kSteep, first, count, top, bottom};
-            if (!relief_.meadow) part.across = faces[face].across, part.down = faces[face].down, part.line = static_cast<float>(faces[face].line), part.above = faces[face].above;
+            if (!relief_.meadow) part.across = faces[face].across, part.down = faces[face].down, part.line = static_cast<float>(faces[face].line), part.above = faces[face].above, part.cap = faces[face].cap;
             relief_.parts.push_back(part);
         }
     }
