@@ -1,0 +1,1 @@
+- **"Defaults" works on a phone held upright without HD-2D, too.** The buttons on the glass go back to their usual places again. It stayed grey there, whatever you had moved.

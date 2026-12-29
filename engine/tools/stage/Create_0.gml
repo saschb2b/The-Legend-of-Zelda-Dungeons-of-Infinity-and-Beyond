@@ -1042,7 +1042,9 @@ function OptionsState(options) {
 function LayoutState() {
     var edit = NovaTouchEdit_State(), names = ["A", "B", "X", "Y", "L", "R", "SELECT", "START", "STATUS", "pad"], picks = "";
     for (var i = 0; i < array_length(edit.picked); i++) picks += " " + names[edit.picked[i]];
-    var is = NovaTouch_Layout(window_get_height() >= window_get_width());
+    // The game's part above the buttons of an upright phone is wider than high in the flat view
+    var high = window_get_height() >= window_get_width(), is = NovaTouch_Layout(high);
+    if (is == "" && NovaTouch_IsMoved()) is = NovaTouch_Layout(!high);
     return "layout " + (global.NovaTouchPage.tries ? "tries" : (picks == "" ? "picks none" : "picks" + picks + " at " + string(edit.size))) + (edit.can_undo ? " can undo" : "") + ", is " + (is == "" ? "usual" : is);
 }
 
