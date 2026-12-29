@@ -600,9 +600,15 @@ bool HdView::take_instance(Layer& layer, const Element& element) {
             FloorPiece piece;
             const bool is_piece = things_.find_piece(instance, piece);
             if (is_piece) broken_.keep_off(piece.part);
-            if ((place == Atlas::kLower || place == Atlas::kUpper) && is_piece && rooms_.is_ground(piece.part, place == Atlas::kLower)) {
-                lay_piece(layer, element, piece);
-                return true;
+            if ((place == Atlas::kLower || place == Atlas::kUpper) && is_piece) {
+                // A visible warp on water tiles stays open in the water so its gold diamond and dark rim stay legible.
+                if (piece.kind == GroundStyle::kWarp && instance.visible && instance.active && instance.image_alpha > 0 && rooms_.has_liquid(piece.part, place == Atlas::kLower)) {
+                    scene_.water.add_plate(place == Atlas::kUpper, piece.part);
+                }
+                if (rooms_.is_ground(piece.part, place == Atlas::kLower)) {
+                    lay_piece(layer, element, piece);
+                    return true;
+                }
             }
             const Things::Size size = things_.size_of(instance);
             const float left = static_cast<float>(instance.x - size.left), top = static_cast<float>(instance.y - size.top);

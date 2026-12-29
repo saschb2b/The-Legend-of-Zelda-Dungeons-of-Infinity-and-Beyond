@@ -86,6 +86,7 @@ public:
     ShaderSet& shaders() { return shaders_; }          // for another view that draws in the same way
     bool shows_water() const { return on_ && shows_water_; }  // Where several draw with them, the beds wait for all of these (ShaderSet::lay_beds)
     const RoomModels& rooms() const { return rooms_; }
+    const Water& water() const { return scene_.water; }
 
     // global.NovaHDQuality is the player's choice: 1 smallest, 2 light, 3 full, 4 best, 0 to leave it to this.
     QualityChoice choice;
