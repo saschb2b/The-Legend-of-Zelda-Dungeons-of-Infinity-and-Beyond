@@ -31,9 +31,13 @@ class Link:
         self.loss = loss / 100
         self.random = random.Random(seed)
         self.until = 0
+        self.one_way = False
         self.done = False
         self.thread = threading.Thread(target=self.forward)
         self.thread.start()
+
+    def open(self, now, to):
+        return now >= self.until or (self.one_way and to == self.host)
 
     def forward(self):
         guest = None
@@ -43,7 +47,7 @@ class Link:
             now = time.monotonic()
             while queue and queue[0][0] <= now:
                 _, _, to, packet = heapq.heappop(queue)
-                if now >= self.until:
+                if self.open(now, to):
                     self.socket.sendto(packet, to)
             self.socket.settimeout(max(0.0001, min(0.05, queue[0][0] - now)) if queue else 0.05)
             try:
@@ -53,7 +57,7 @@ class Link:
             if peer != self.host:
                 guest = peer
             to = guest if peer == self.host else self.host
-            if to and time.monotonic() >= self.until and self.random.random() >= self.loss:
+            if to and self.open(time.monotonic(), to) and self.random.random() >= self.loss:
                 number += 1
                 heapq.heappush(queue, (time.monotonic() + self.delay, number, to, packet))
 
@@ -224,8 +228,9 @@ class Adventure:
                 raise RuntimeError(f'Unexpected copies {self.visits}')
             print('Only the guest with a bad sum got another copy')
 
-        if self.args.fault == 'silence':
+        if self.args.fault in ('silence', 'one-way'):
             before = max(self.sums[0])
+            self.lines[2].one_way = self.args.fault == 'one-way'
             self.lines[2].until = time.monotonic() + 3
             self.wait(lambda: (0, 'Together: place 2 away') in self.notices)
             self.wait(lambda: (0, 'Together: place 2 back') in self.notices)
@@ -269,7 +274,7 @@ if __name__ == '__main__':
     parser.add_argument('--timeout', type=int, default=360)
     parser.add_argument('--keep', type=Path)
     parser.add_argument('--hd', action='store_true', help='play in HD-2D')
-    parser.add_argument('--fault', choices=['silence', 'leave', 'kill', 'resync', 'journey'])
+    parser.add_argument('--fault', choices=['silence', 'one-way', 'leave', 'kill', 'resync', 'journey'])
     args = parser.parse_args()
     if args.fault == 'journey' and args.players != 4:
         parser.error('The journey is for four players')

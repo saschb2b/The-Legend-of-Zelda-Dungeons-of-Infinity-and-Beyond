@@ -37,7 +37,7 @@ The host opens a public lobby. The lobby takes its size from the game (`Party::m
 
 Each guest opens a Beyond socket to the host. Guests do not open connections to each other. The host checks membership before accepting and replies to the guest’s greeting. They exchange short names there. The names are not public lobby attributes. A direct connection can reveal each player's network address to the other, even before the host answers. If a direct connection fails, Epic can relay the traffic. The SDK handles transport encryption.
 
-The host can refuse each knock separately. Only after Yes and its receipt does the host send the adventure. The guest receives the running game, including the host's game settings. Only the host owns the save. Packed state travels in reliable ordered pieces. Button packets may arrive out of order or go missing. Each carries recent button history too.
+The host can refuse each knock separately. Only after Yes and its receipt does the host send the adventure. The guest receives the running game, including the host's game settings. Only the host owns the save. Packed state travels in reliable ordered pieces. Button packets may arrive out of order or go missing. Each carries recent button history too. On Epic each end sends at most 64 such packets per second to each friend. Each packet from the host carries the buttons of all the other players.
 
 ## Lifetime
 
@@ -45,7 +45,9 @@ Use one meeting for the life of the program. Step it every picture with time in 
 
 The host keeps one wire per guest. Place 0 belongs to the host and places 1 to 3 can hold guests. A knock takes the lowest free place. Its visit number changes even when a new guest has the previous name. Each wire has its own queue, clock and relay status. When a guest leaves, the wire closes and the place stays marked as gone until the session calls `part`. The old wire cannot reach a new guest in that place. Everybody else keeps their place.
 
-During play a line closes after ten seconds without packets. While a new copy of the game is arriving, and in its first two seconds of play, the wire allows up to thirty seconds of silence. A page that waits for shaders takes no steps, but it steps the meeting, so the line stays. Whoever waits for such a program reads the same as when the line is silent. After two minutes the other one counts as gone. The host can play on alone. The guest returns to the main menu. An earlier notice from the service that the other player has left can end the wait sooner.
+With several guests the others play on after one second of silence on one line. A guest who can still send but hears nothing asks whether the host is there. The host waits for buttons again before counting that guest as back and sending a fresh copy.
+
+During play a line closes after ten seconds of silence. While a new copy of the game is arriving, and in its first two seconds of play, the wire allows up to thirty seconds of silence. A page that waits for shaders takes no steps, but it steps the meeting, so the line stays. Whoever waits for such a program reads the same as when the line is silent. After two minutes the other one counts as gone. The host can play on alone. The guest returns to the main menu. An earlier notice from the service that the other player has left can end the wait sooner.
 
 ## Try it
 
