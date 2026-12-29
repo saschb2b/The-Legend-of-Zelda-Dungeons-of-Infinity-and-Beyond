@@ -1,0 +1,31 @@
+{
+  "id": 39342,
+  "type": "Kinstone",
+  "x": 2048,
+  "y": 768,
+  "width": 256,
+  "height": 256,
+  "Objs": [
+    {"id":39355, "gid":83, "x":112, "y":112, "width":32, "height":32, "properties":{"Color":"Random"}},
+    {"id":40099, "gid":60, "x":48, "y":176, "width":16, "height":32},
+    {"id":40100, "gid":60, "x":192, "y":176, "width":16, "height":32},
+    {"id":40101, "gid":60, "x":192, "y":32, "width":16, "height":32},
+    {"id":40102, "gid":60, "x":48, "y":32, "width":16, "height":32}
+  ],
+  "WallsUpper": [
+    {"id":39343, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":39344, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":39345, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":39346, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":39347, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":39348, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":39349, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":39350, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ],
+  "Doors": [
+    {"id":39351, "gid":1, "x":112, "y":216, "width":32, "height":24, "Position":6, "Location":"Bottom"},
+    {"id":39352, "gid":2, "x":16, "y":112, "width":24, "height":32, "Position":9, "Location":"Left"},
+    {"id":39353, "gid":3, "x":216, "y":112, "width":24, "height":32, "Position":3, "Location":"Right"},
+    {"id":39354, "gid":4, "x":112, "y":16, "width":32, "height":24, "Position":12, "Location":"Top"}
+  ]
+}

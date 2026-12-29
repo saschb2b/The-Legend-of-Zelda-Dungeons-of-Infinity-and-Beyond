@@ -1,0 +1,66 @@
+{
+  "id": 40149,
+  "type": "Exit",
+  "x": 1792,
+  "y": 512,
+  "width": 256,
+  "height": 512,
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Holes": [
+    {"id":40179, "gid":46, "x":56, "y":208, "width":40, "height":128},
+    {"id":40342, "gid":46, "x":136, "y":416, "width":64, "height":40},
+    {"id":40494, "gid":46, "x":104, "y":56, "width":96, "height":80},
+    {"id":40530, "gid":46, "x":56, "y":336, "width":56, "height":48},
+    {"id":40535, "gid":46, "x":152, "y":320, "width":48, "height":96},
+    {"id":40539, "gid":46, "x":96, "y":176, "width":56, "height":80}
+  ],
+  "Objs": [
+    {"id":40173, "gid":41, "type":"1", "x":72, "y":64, "width":32, "height":32},
+    {"id":40338, "gid":41, "type":"1", "x":104, "y":416, "width":32, "height":32},
+    {"id":40356, "gid":216, "x":80, "y":96, "width":16, "height":16, "properties":{"Text":"!Warning!\\Beyond this point lies great\\danger! Make sure you equip\\yourself before proceeding."}},
+    {"id":40536, "gid":41, "type":"1", "x":96, "y":256, "width":32, "height":32},
+    {"id":40538, "gid":41, "type":"1", "x":64, "y":176, "width":32, "height":32}
+  ],
+  "WallsUpper": [
+    {"id":40150, "gid":30, "x":16, "y":40, "width":24, "height":432},
+    {"id":40151, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":40152, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":40153, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":40154, "gid":31, "x":216, "y":40, "width":24, "height":432},
+    {"id":40155, "gid":29, "x":40, "y":472, "width":176, "height":24},
+    {"id":40156, "gid":9, "x":16, "y":472, "width":24, "height":24},
+    {"id":40157, "gid":10, "x":216, "y":472, "width":24, "height":24}
+  ],
+  "ExtraCeilings": [
+    {"id":40169, "x":0, "y":0, "width":256, "height":16},
+    {"id":40170, "x":0, "y":16, "width":16, "height":480},
+    {"id":40171, "x":240, "y":16, "width":16, "height":480},
+    {"id":40172, "x":0, "y":496, "width":256, "height":16}
+  ],
+  "Doors": [
+    {"id":40166, "gid":2, "x":40, "y":112, "width":24, "height":32},
+    {"id":40167, "gid":1, "x":72, "y":448, "width":32, "height":24}
+  ],
+  "WallsLower": [
+    {"id":40158, "gid":17, "x":40, "y":448, "width":24, "height":24},
+    {"id":40159, "gid":26, "x":40, "y":64, "width":24, "height":384},
+    {"id":40160, "gid":27, "x":192, "y":64, "width":24, "height":384},
+    {"id":40161, "gid":20, "x":192, "y":40, "width":24, "height":24},
+    {"id":40162, "gid":28, "x":64, "y":40, "width":128, "height":24},
+    {"id":40163, "gid":19, "x":40, "y":40, "width":24, "height":24},
+    {"id":40164, "gid":25, "x":64, "y":448, "width":128, "height":24},
+    {"id":40165, "gid":18, "x":192, "y":448, "width":24, "height":24}
+  ],
+  "LowerFloor": [
+    {"id":40168, "x":40, "y":40, "width":176, "height":432}
+  ],
+  "Pit": [
+    {"id":40198, "gid":302, "x":136, "y":432, "width":40, "height":15},
+    {"id":40200, "gid":304, "x":176, "y":320, "width":15, "height":112},
+    {"id":40334, "gid":307, "x":176, "y":432, "width":16, "height":16},
+    {"id":40490, "gid":309, "x":176, "y":64, "width":16, "height":16},
+    {"id":40491, "gid":305, "x":104, "y":64, "width":72, "height":15},
+    {"id":40545, "gid":303, "x":64, "y":200, "width":15, "height":184},
+    {"id":40546, "gid":304, "x":176, "y":80, "width":15, "height":56}
+  ]
+}

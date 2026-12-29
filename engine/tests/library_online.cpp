@@ -20,8 +20,8 @@ int main(int argc, char** argv) {
     session.use(std::string_view(argv[1]) == "loop" ? loop_meeting() : home_meeting(43877));
     if (!session.can()) return 1;
     Meeting::Code code{};
-    if (host) session.invite("Host");
-    else if (Session::read_code(argv[2], code)) session.join(code, "Guest");
+    if (host) session.invite("Host", world.party.most);
+    else if (Session::read_code(argv[2], code)) session.join(code, "Guest", world.party.most);
     else return 1;
     world.steps_taken = host ? 300 : 25;
     const auto home = WholeState::sum(engine);

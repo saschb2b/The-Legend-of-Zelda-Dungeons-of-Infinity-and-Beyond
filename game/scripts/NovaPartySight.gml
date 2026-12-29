@@ -490,6 +490,12 @@ function NovaPartySight_Between(heroes, who) {
     return [clamp(x, place.x, max(place.x, place.x + place.width - CAM_W)), clamp(y, place.y, max(place.y, place.y + place.height - 16 - CAM_H))];
 }
 
+// With whom of these something goes on that is told to all, or undefined. It is made for the picture of one hero, so that is where they all look then, however far away the others stand
+function NovaPartySight_Teller(heroes, who) {
+    for (var n = 0; n < array_length(who); n++) if (heroes[who[n]].told) return heroes[who[n]];
+    return undefined;
+}
+
 // So far it goes in this picture, never faster than one can follow
 function NovaPartySight_Glide(far, passed) {
     var most = max(4, abs(far) / 8) * passed;
@@ -514,7 +520,7 @@ function NovaPartySight_MoveTogether(picture, heroes, who, passed) {
     picture.led = -1;
     var first = heroes[stands[0]], way = first.way;
     if (way == undefined) {
-        var to = NovaPartySight_Between(heroes, stands);
+        var teller = NovaPartySight_Teller(heroes, stands), to = teller == undefined ? NovaPartySight_Between(heroes, stands) : [teller.camera[0], teller.camera[1]];
         picture.aside = undefined;
         picture.lag = 0;
         if (picture.place == undefined || point_distance(picture.place[0], picture.place[1], to[0], to[1]) > NovaPartyWide) picture.place = to;

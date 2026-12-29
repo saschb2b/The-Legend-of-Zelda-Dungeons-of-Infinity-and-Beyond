@@ -17,6 +17,7 @@
 #include "library/view.h"
 #include "script/native_code.h"
 #include "system/platform.h"
+#include "view/hero_body.h"
 #include "system/side_context.h"
 #include "view/sculptures.h"
 #include "view/model_files.h"
@@ -196,6 +197,7 @@ bool Play::add_pack(const Program& program, Game& game, std::string& error) {
     }
     if (add_additions(program.pack.bytes(), game, error, program.meanwhile)) {
         if (!program.files.set_added(program.pack.bytes(), game.added_files, error)) return false;
+        HeroBody::set_files([&program](const std::string& path, std::vector<uint8_t>& to) { return program.files.read(path, to); });
         ModelFiles::start([&program](const std::string& path, std::vector<uint8_t>& to) { return program.files.read(path, to); });
         Sculpture::load([&](const std::string& path, std::vector<uint8_t>& to) { return program.files.read(path, to); });
         return true;
@@ -284,9 +286,9 @@ void Play::log_report(const char* when) const {
 }
 
 std::string Play::memory() const {
-    const int taken = memory_in_use(), pictures = static_cast<int>(drawing_.graphics.memory() >> 20);
+    const int taken = memory_in_use(), pictures = static_cast<int>(drawing_.graphics.memory() >> 20), corners = static_cast<int>(drawing_.graphics.corners_memory() >> 20);
     const std::string all = taken > 0 ? std::to_string(taken) + " of " + std::to_string(memory_of_device()) + " MB of memory taken, " : std::string();
-    return all + std::to_string(pictures) + " MB of pictures";
+    return all + std::to_string(pictures) + " MB of pictures, " + std::to_string(corners) + " MB of corners";
 }
 
 bool Play::ended() const { return !engine_ || engine_->world.ended(); }

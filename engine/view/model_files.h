@@ -4,6 +4,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,7 @@ struct Part {
 struct Model {
     std::vector<Part> parts;
     bool ordinary = false;
+    std::optional<bool> workshop_detail;  // the mesh the artist has selected, independent of automatic room quality
     const Part* part(const std::string& name, bool fine) const;
     size_t triangles() const;
 };
@@ -48,10 +50,14 @@ using Read = std::function<bool(const std::string&, std::vector<uint8_t>&)>;
 std::string path(Name name);
 void start(Read read);
 void stop();
+void preview_detail(Name name, bool fine);
 const Model& get(Name name);
 const Paint& paint(int index);
+const std::vector<Paint>& palette_of_game();
 const Paint& patch(int number);
 uint32_t swatch(int number, uint32_t fallback);
+// Decode into an empty model, without installing it. A catalogue can have its own palette.
+bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Model& model, std::string& reason);
 bool replace(Name name, Bytes bytes, std::string& reason);
 void put(const Modeller& maker, Name name, int frame = 0);
 

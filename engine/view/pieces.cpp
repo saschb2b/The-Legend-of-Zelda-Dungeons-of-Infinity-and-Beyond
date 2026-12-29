@@ -19,7 +19,7 @@ const Piece kPieceTable[kPieceCount] = {
     // A block. Those that can be pushed are things (forms.cpp), and nobody shall see which they are
     {1, 0, 2, 2, {{Solid::kBox, Matter::kClay, 1, 15, 3, 3, 13, 16, 0, 9}}, 0, false, ThingShape::kBlock},
     // The plate under a pot
-    {1, 2, 2, 2, {{Solid::kBox, Matter::kStone, 1, 15, 1, 1, 14, 15, 0}}, 0, true, ThingShape::kPlate},
+    {1, 2, 2, 2, {{Solid::kBox, Matter::kStone, 1, 15, 1, 1, 14, 15, 0, 2}}, 0, true, ThingShape::kPlate},
     // And the stand under a globe with snow
     {9, 2, 2, 2, {{Solid::kBox, Matter::kVarnish, 1, 15, 1, 1, 14, 15, 0, 2}}, 0, true, ThingShape::kGlobeStand},
     // Tables, ovens and stoves

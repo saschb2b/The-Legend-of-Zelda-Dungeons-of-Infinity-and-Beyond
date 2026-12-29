@@ -13,7 +13,9 @@ void RoomModels::light_up(bool is_first, float passed) {
     const int here = level_.here(), next = level_.next();
     const bool is_wide = beside_ != TiltedCamera::Sides(), stays_outside = is_open(here) && (next < 0 || is_open(next));
     const RoomModel *const from = find(here), *const to = next == here ? nullptr : find(next);
-    const bool passes = from && to && (from->hall || to->hall);
+    const int left = leaving_;
+    leaving_ = slides_ ? here : -1;
+    const bool passes = !slides_ && from && to && (from->hall || to->hall);
     const double gone = passes ? way(from->place, to->place, x_, y_) : 0;
     const bool is_around = AllAround::is_on();
     // What lies around the village gives way to a cave before that lights up, and comes back when nobody sees the cave any more.
@@ -28,7 +30,9 @@ void RoomModels::light_up(bool is_first, float passed) {
         const bool is_left = model.get() == from, is_near = is_left || model.get() == to;
         // Around an eye behind the player every room has what rises over its walls, and their depths say what hides what.
         const Passing now = is_around ? Passing() : !is_near ? Passing{1, 0, 1, 0} : !passes ? Passing() : Passing::after(is_left ? gone : 1 - gone);
-        light(*model, is_first || (!model->relief.indoors && (!is_wide || (stays_outside && model->dark <= 0))), passed, now.room);
+        if (slides_ && is_near) model->present = 1, model->dark = 0;
+        else if (model->index == left && !is_near) model->present = model->dark = 0;
+        else light(*model, is_first || (!model->relief.indoors && (!is_wide || (stays_outside && model->dark <= 0))), passed, now.room);
         if (is_wide && was_dark != (model->present <= 0)) version_++;  // whoever keeps what `each` visits has to look again: the water
         model->rises = now.rises;
         model->above = now.above;
@@ -38,7 +42,7 @@ void RoomModels::light_up(bool is_first, float passed) {
     for (const std::unique_ptr<RoomModel>& model : models_) {
         for (const Relief::Side side : {Relief::kNorth, Relief::kWest, Relief::kEast, Relief::kSouth}) {
             float& way = model->ways[side];
-            way = neighbour(*model, side) ? 0 : !is_wide ? 1 : std::min(way + 0.1f * passed, 1.0f);
+            way = slides_ ? 1 : neighbour(*model, side) ? 0 : !is_wide ? 1 : std::min(way + 0.1f * passed, 1.0f);
         }
         join(*model, passed);
     }
@@ -116,7 +120,7 @@ RoomModels::Shown RoomModels::shown_at(double x, double y) const {
     const bool is_wide = beside_ != TiltedCamera::Sides();
     const RoomModel* const room = room_at(x, y);
     const int here = level_.here(), next = level_.next();
-    if (!room || (!is_wide && !room->passes)) return {};
+    if (slides_ || !room || (!is_wide && !room->passes)) return {};
     // Of a hall that lies in the dark nothing is seen at all.
     Shown shown{room->present, room->passes ? room->present : std::min(room->dark + room->present, 1.0f)};
     if (is_wide && next >= 0 && next != here && (room->index == here || room->index == next)) {

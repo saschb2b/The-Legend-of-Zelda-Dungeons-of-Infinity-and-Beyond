@@ -130,7 +130,13 @@ def listen(given, work, stage, steps, measure, _):
     try:
         programs.append(begin(given, folders[1], 'invite', through, 60000, stage, listens=True))
         code = wait_for(CODE, folders[1], programs[0])[1]
-        programs.append(begin(given, folders[0], 'join:' + code, through, steps, GUEST, listens=True))
+        # On a busy machine the host could already have passed the guest's turn to open his bag.
+        programs[0].send_signal(signal.SIGSTOP)
+        try:
+            programs.append(begin(given, folders[0], 'join:' + code, through, steps, GUEST + '230 net tell\n', listens=True))
+            wait_for('Together: heroes', folders[0], programs[1])
+        finally:
+            programs[0].send_signal(signal.SIGCONT)
         if programs[1].wait(timeout=90) or programs[0].poll() is not None:
             raise RuntimeError(f'They ended with {programs[1].returncode} and {programs[0].returncode}:\n' + said(folders[0])[-1000:] + said(folders[1])[-1000:])
         programs[0].kill()  # so what both have heard ends at the same time, however long the guest has needed to come

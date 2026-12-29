@@ -11,7 +11,6 @@
 #include "view/fire_drawing.h"
 #include "view/flame_drawing.h"
 #include "view/fog.h"
-#include "view/glaze.h"
 #include "view/glows.h"
 #include "view/ground_fog.h"
 #include "view/grove.h"
@@ -33,7 +32,7 @@ public:
     // changes on their walls, `swinging` what swings there, `glows` the light that belongs to some things, and `mist` the fog in which they stand.
     Standing(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms, ParticleDrawing& air, BrokenDrawing& broken, DoorDrawing& doors, WallThings& hung, const HungThings& swinging, Glows& glows, GroundFog& mist)
         : graphics_(graphics), shaders_(shaders), rooms_(rooms), figures_(graphics, shaders, rooms), air_(air), broken_(broken), doors_(doors), hung_(hung),
-          swinging_(swinging), glows_(glows), fog_(graphics, shaders, rooms), mist_(mist), fires_(graphics, shaders, rooms), flames_(graphics, shaders), glaze_(graphics) {}
+          swinging_(swinging), glows_(glows), fog_(graphics, shaders, rooms), mist_(mist), fires_(graphics, shaders, rooms), flames_(graphics, shaders) {}
 
     void close() { fires_.close(); }
 
@@ -68,13 +67,14 @@ public:
     void draw_soft(const Frame& frame);
 
 private:
-    enum Using { kNothing, kScenery, kStoreys, kBodies, kPlants, kGrownThings, kMeadow };  // the shader that is ready, and for what
+    enum Using { kNothing, kScenery, kStoreys, kBodies, kPlants, kGrownThings, kMeadow, kPaintedThings };  // the shader that is ready, and for what
     ShaderSet::Kind shader_for(Using what) const;
     void use(const Frame& frame, Using what);
     enum OfStoreys { kMasses, kRising, kLyingThere };  // the last one only for an eye that goes around him: the shades and the light on what stands free up there
     void draw_storeys(const Frame& frame, OfStoreys what);
     void begin_storey(const Frame& frame, const RoomModel& room, Using with);
     void prepare(const Frame& frame, Using what);
+    void put_kept_lamps(const Frame& frame, const Vector& middle, bool low) const;
     void put_weathercock(const Frame& frame);
     void put_veil(double row);
     void put_kept(float part) const;
@@ -102,7 +102,6 @@ private:
     static Matrix room_of(const Frame& frame, const Stand& stand);
     void draw_body(const Frame& frame, const Stand& stand, SolidThings::How how = SolidThings::kSeen);
     void draw_broken(const Frame& frame, double until, bool only_glass = false);
-    void draw_glaze(const Frame& frame, const Stand& stand);
     void draw_light_on(const Frame& frame, const Stand& stand, int flat);
     void draw_flame(const Frame& frame, const Stand& stand, float left = 1);
     void look_at(const Frame& frame, const Matrix& view);
@@ -124,10 +123,9 @@ private:
     GroundFog& mist_;
     FireDrawing fires_;
     FlameDrawing flames_;
-    Glaze glaze_;
     AirMarks marks_;
     Using using_ = kNothing;
-    Using known_[4] = {kNothing, kNothing, kNothing, kNothing};  // what the values are for that those of bodies, plants, the meadow and storeys have in this picture
+    Using known_[5] = {kNothing, kNothing, kNothing, kNothing, kNothing};  // what the values are for that those of bodies, plants, the meadow, storeys and painted things have in this picture
     Meadow::Layer layer_ = Meadow::kLayers;  // of the meadow, that belongs to what is being drawn. kLayers for none
     double grown_ = 0;                       // and up to which row it is there already
     const Thinning* thins_ = nullptr;        // What of the scenery is on its way out comes later (draw_thin).

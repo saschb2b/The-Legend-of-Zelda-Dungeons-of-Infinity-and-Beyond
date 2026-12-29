@@ -75,7 +75,7 @@ void Effects::add_flash(const Particle& from, float size, int life, const Colour
     flash.life = life;
     flash.fades = 1;
     flash.colour = flash.last = colour;
-    flash.strength = strength * kFaint;
+    flash.strength = strength * kFaint * lighting_.flashes();
     add(flash);
 }
 

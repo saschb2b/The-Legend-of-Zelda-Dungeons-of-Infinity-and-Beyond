@@ -1,0 +1,198 @@
+{
+  "id": 33044,
+  "x": 256,
+  "y": 0,
+  "width": 256,
+  "height": 256,
+  "properties": {
+    "Split_MainSectionIDs": "0,0,0,0",
+    "Symetry": 0
+  },
+  "Carpets": [
+    {"id":45053, "gid":239, "x":104, "y":152, "width":48, "height":32, "properties":{"DoorsFrom":"18", "DoorsTo":"15,21", "Room":40419}},
+    {"id":45054, "gid":248, "x":104, "y":104, "width":48, "height":48, "properties":{"Room":40419}},
+    {"id":45055, "gid":238, "x":72, "y":104, "width":32, "height":48, "properties":{"DoorsFrom":"21", "DoorsTo":"15,18", "Room":40419}},
+    {"id":45056, "gid":238, "x":152, "y":104, "width":32, "height":48, "properties":{"DoorsFrom":"15", "DoorsTo":"21,18", "Room":40419}}
+  ],
+  "Water": [
+    {"id":38703, "gid":93, "x":80, "y":72, "width":32, "height":56},
+    {"id":38704, "gid":93, "x":112, "y":96, "width":32, "height":32},
+    {"id":38705, "gid":93, "x":144, "y":96, "width":32, "height":32},
+    {"id":44824, "gid":93, "x":112, "y":128, "width":32, "height":48, "properties":{"Room":40419}}
+  ],
+  "CarpetsFull": [
+    {"id":45146, "gid":249, "x":72, "y":72, "width":56, "height":56},
+    {"id":45148, "gid":249, "x":72, "y":96, "width":112, "height":32},
+    {"id":45153, "gid":249, "x":72, "y":128, "width":112, "height":24, "properties":{"Room":40419}},
+    {"id":45154, "gid":249, "x":104, "y":128, "width":48, "height":56, "properties":{"Room":40419}}
+  ],
+  "WallsUpper": [
+    {"id":33045, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":33046, "gid":12, "x":160, "y":16, "width":24, "height":24},
+    {"id":33049, "gid":32, "x":184, "y":40, "width":32, "height":24},
+    {"id":33051, "gid":32, "x":40, "y":16, "width":120, "height":24},
+    {"id":33053, "gid":30, "x":16, "y":40, "width":24, "height":144},
+    {"id":33054, "gid":16, "x":160, "y":40, "width":24, "height":24},
+    {"id":33055, "gid":12, "x":216, "y":40, "width":24, "height":24},
+    {"id":33056, "gid":31, "x":216, "y":64, "width":24, "height":120},
+    {"id":40424, "gid":9, "x":48, "y":216, "width":24, "height":24, "properties":{"Room":40419}},
+    {"id":40425, "gid":10, "x":184, "y":216, "width":24, "height":24, "properties":{"Room":40419}},
+    {"id":40426, "gid":29, "x":72, "y":216, "width":112, "height":24, "properties":{"Room":40419}},
+    {"id":40428, "gid":14, "x":184, "y":184, "width":24, "height":24, "properties":{"Room":40419}},
+    {"id":40429, "gid":10, "x":216, "y":184, "width":24, "height":24, "properties":{"Room":40419}},
+    {"id":40431, "gid":9, "x":16, "y":184, "width":24, "height":24, "properties":{"Room":40419}},
+    {"id":40432, "gid":13, "x":48, "y":184, "width":24, "height":24, "properties":{"Room":40419}},
+    {"id":40447, "gid":29, "x":40, "y":184, "width":8, "height":24, "properties":{"Room":40419}},
+    {"id":40448, "gid":29, "x":208, "y":184, "width":8, "height":24, "properties":{"Room":40419}},
+    {"id":40451, "gid":30, "x":48, "y":208, "width":24, "height":8, "properties":{"Room":40419}},
+    {"id":40452, "gid":31, "x":184, "y":208, "width":24, "height":8, "properties":{"Room":40419}}
+  ],
+  "OutOfBounds": [
+    {"id":33066, "x":184, "y":16, "width":56, "height":24},
+    {"id":40455, "x":16, "y":208, "width":32, "height":32, "properties":{"Room":40419}},
+    {"id":40456, "x":208, "y":208, "width":32, "height":32, "properties":{"Room":40419}}
+  ],
+  "Doors": [
+    {"id":33067, "gid":4, "type":"Lower", "x":72, "y":40, "width":32, "height":24, "Position":23, "Location":"Top"},
+    {"id":33068, "gid":2, "type":"Lower", "x":40, "y":112, "width":24, "height":32, "Position":21, "Location":"Left"},
+    {"id":33069, "gid":3, "type":"Lower", "x":192, "y":112, "width":24, "height":32, "Position":15, "Location":"Right"},
+    {"id":33070, "gid":2, "type":"Lower", "x":40, "y":72, "width":24, "height":32, "Position":22, "Location":"Left"},
+    {"id":40442, "gid":1, "type":"Lower", "x":112, "y":192, "width":32, "height":24, "Position":18, "Location":"Bottom", "properties":{"Room":40419}}
+  ],
+  "WallsLower": [
+    {"id":33057, "gid":19, "x":40, "y":40, "width":24, "height":24},
+    {"id":33058, "gid":20, "x":136, "y":40, "width":24, "height":24},
+    {"id":33059, "gid":26, "x":40, "y":64, "width":24, "height":96},
+    {"id":33061, "gid":28, "x":64, "y":40, "width":72, "height":24},
+    {"id":33062, "gid":24, "x":136, "y":64, "width":24, "height":24},
+    {"id":33063, "gid":28, "x":160, "y":64, "width":32, "height":24},
+    {"id":33064, "gid":20, "x":192, "y":64, "width":24, "height":24},
+    {"id":33065, "gid":27, "x":192, "y":88, "width":24, "height":72},
+    {"id":40433, "gid":17, "x":72, "y":192, "width":24, "height":24, "properties":{"Room":40419}},
+    {"id":40434, "gid":18, "x":160, "y":192, "width":24, "height":24, "properties":{"Room":40419}},
+    {"id":40436, "gid":25, "x":96, "y":192, "width":64, "height":24, "properties":{"Room":40419}},
+    {"id":40437, "gid":22, "x":160, "y":160, "width":24, "height":24, "properties":{"Room":40419}},
+    {"id":40438, "gid":18, "x":192, "y":160, "width":24, "height":24, "properties":{"Room":40419}},
+    {"id":40440, "gid":21, "x":72, "y":160, "width":24, "height":24, "properties":{"Room":40419}},
+    {"id":40441, "gid":17, "x":40, "y":160, "width":24, "height":24, "properties":{"Room":40419}},
+    {"id":40445, "gid":25, "x":64, "y":160, "width":8, "height":24, "properties":{"Room":40419}},
+    {"id":40446, "gid":25, "x":184, "y":160, "width":8, "height":24, "properties":{"Room":40419}},
+    {"id":40449, "gid":26, "x":72, "y":184, "width":24, "height":8, "properties":{"Room":40419}},
+    {"id":40450, "gid":27, "x":160, "y":184, "width":24, "height":8, "properties":{"Room":40419}}
+  ],
+  "LowerFloor": [
+    {"id":33072, "x":40, "y":40, "width":120, "height":88},
+    {"id":33073, "x":160, "y":64, "width":56, "height":64},
+    {"id":40453, "x":40, "y":128, "width":176, "height":56, "properties":{"Room":40419}},
+    {"id":40454, "x":72, "y":184, "width":112, "height":32, "properties":{"Room":40419}}
+  ],
+  "SplitConnections": [
+    {"id":33075, "x":40, "y":112, "width":24, "height":32},
+    {"id":33076, "x":192, "y":112, "width":24, "height":32},
+    {"id":40457, "x":40, "y":112, "width":24, "height":32, "properties":{"Room":40419}},
+    {"id":40458, "x":192, "y":112, "width":24, "height":32, "properties":{"Room":40419}}
+  ],
+  "Sections": {
+    "0": {
+      "Enemies": [
+        {"id":37795, "x":88, "y":88, "width":32, "height":40},
+        {"id":37796, "x":120, "y":104, "width":48, "height":24},
+        {"id":44043, "x":112, "y":144, "width":32, "height":24, "properties":{"Room":40419}},
+        {"id":44044, "x":88, "y":128, "width":80, "height":16, "properties":{"Room":40419}}
+      ],
+      "GuruBars": [
+        {"id":44158, "gid":220, "x":64, "y":120, "width":128, "height":16},
+        {"id":44163, "gid":220, "x":64, "y":120, "width":128, "height":16, "properties":{"Room":40419}}
+      ],
+      "Altars": [
+        {"id":36011, "gid":42, "x":64, "y":64, "width":64, "height":64},
+        {"id":37720, "gid":2147483690, "x":64, "y":64, "width":64, "height":64, "rotation":-90},
+        {"id":42979, "gid":42, "x":96, "y":128, "width":64, "height":64, "rotation":180, "properties":{"Room":40419}}
+      ],
+      "Kinstones": [
+        {"id":44221, "gid":83, "x":104, "y":80, "width":32, "height":32},
+        {"id":44224, "gid":83, "x":144, "y":88, "width":32, "height":32, "rotation":90},
+        {"id":44230, "gid":83, "x":64, "y":112, "width":32, "height":32, "rotation":180},
+        {"id":44243, "gid":83, "x":112, "y":144, "width":32, "height":32, "rotation":180, "properties":{"Room":40419}},
+        {"id":44244, "gid":83, "x":112, "y":112, "width":32, "height":32, "properties":{"Room":40419}},
+        {"id":44245, "gid":83, "x":112, "y":112, "width":32, "height":32, "rotation":-90, "properties":{"Room":40419}},
+        {"id":44246, "gid":83, "x":112, "y":112, "width":32, "height":32, "rotation":90, "properties":{"Room":40419}},
+        {"id":44247, "gid":83, "x":80, "y":120, "width":32, "height":32, "rotation":-90, "properties":{"Room":40419}},
+        {"id":44248, "gid":83, "x":144, "y":120, "width":32, "height":32, "rotation":90, "properties":{"Room":40419}}
+      ],
+      "Monuments": [
+        {"id":43970, "gid":41, "x":72, "y":72, "width":32, "height":32},
+        {"id":43983, "gid":41, "x":112, "y":152, "width":32, "height":32, "properties":{"Room":40419}},
+        {"id":43984, "gid":41, "x":72, "y":120, "width":32, "height":32, "properties":{"Room":40419}},
+        {"id":43985, "gid":41, "x":152, "y":120, "width":32, "height":32, "properties":{"Room":40419}}
+      ],
+      "Torches": [
+        {"id":38726, "gid":265, "x":120, "y":64, "width":16, "height":16},
+        {"id":38727, "gid":265, "x":176, "y":88, "width":16, "height":16},
+        {"id":43013, "gid":265, "x":64, "y":144, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":43014, "gid":265, "x":176, "y":144, "width":16, "height":16, "properties":{"Room":40419}}
+      ],
+      "Crystals": [
+        {"id":40354, "gid":36, "x":112, "y":72, "width":16, "height":16},
+        {"id":40355, "gid":36, "x":168, "y":96, "width":16, "height":16},
+        {"id":40357, "gid":36, "x":136, "y":96, "width":16, "height":16},
+        {"id":40360, "gid":36, "x":104, "y":96, "width":16, "height":16},
+        {"id":40398, "gid":36, "x":72, "y":72, "width":16, "height":16},
+        {"id":43413, "gid":36, "x":120, "y":120, "width":16, "height":16},
+        {"id":43417, "gid":36, "x":72, "y":120, "width":16, "height":16},
+        {"id":43418, "gid":36, "x":168, "y":120, "width":16, "height":16},
+        {"id":43427, "gid":36, "x":120, "y":168, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":43428, "gid":36, "x":120, "y":152, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":43432, "gid":36, "x":120, "y":120, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":43433, "gid":36, "x":72, "y":120, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":43434, "gid":36, "x":168, "y":120, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":43435, "gid":36, "x":136, "y":136, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":43436, "gid":36, "x":104, "y":136, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":43437, "gid":36, "x":120, "y":136, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":45375, "gid":36, "x":168, "y":136, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":45376, "gid":36, "x":72, "y":136, "width":16, "height":16, "properties":{"Room":40419}}
+      ],
+      "PotTreasures": [
+        {"id":34009, "gid":37, "x":64, "y":64, "width":48, "height":16},
+        {"id":34010, "gid":37, "x":136, "y":88, "width":48, "height":16},
+        {"id":34011, "gid":37, "x":64, "y":64, "width":16, "height":48, "rotation":-90},
+        {"id":34013, "gid":37, "x":176, "y":88, "width":16, "height":32, "rotation":90},
+        {"id":40135, "gid":37, "x":104, "y":64, "width":32, "height":16},
+        {"id":43196, "gid":37, "x":96, "y":176, "width":64, "height":16, "rotation":180, "properties":{"Room":40419}},
+        {"id":43197, "gid":37, "x":64, "y":144, "width":32, "height":16, "rotation":180, "properties":{"Room":40419}},
+        {"id":43198, "gid":37, "x":160, "y":144, "width":32, "height":16, "rotation":180, "properties":{"Room":40419}},
+        {"id":43246, "gid":37, "x":96, "y":160, "width":16, "height":32, "rotation":-90, "properties":{"Room":40419}},
+        {"id":43281, "gid":37, "x":144, "y":160, "width":16, "height":32, "rotation":90, "properties":{"Room":40419}}
+      ],
+      "Treasures": [
+        {"id":44484, "gid":35, "x":112, "y":72, "width":16, "height":16},
+        {"id":44485, "gid":35, "x":168, "y":96, "width":16, "height":16},
+        {"id":44486, "gid":35, "x":136, "y":96, "width":16, "height":16},
+        {"id":44487, "gid":35, "x":72, "y":72, "width":16, "height":16},
+        {"id":44488, "gid":35, "x":120, "y":120, "width":16, "height":16},
+        {"id":44489, "gid":35, "x":168, "y":120, "width":16, "height":16},
+        {"id":44490, "gid":35, "x":72, "y":120, "width":16, "height":16},
+        {"id":44491, "gid":35, "x":96, "y":96, "width":16, "height":16},
+        {"id":44519, "gid":35, "x":120, "y":168, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":44520, "gid":35, "x":120, "y":120, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":44521, "gid":35, "x":72, "y":120, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":44522, "gid":35, "x":72, "y":136, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":44523, "gid":35, "x":168, "y":136, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":44524, "gid":35, "x":168, "y":120, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":44525, "gid":35, "x":120, "y":136, "width":16, "height":16, "properties":{"Room":40419}},
+        {"id":44527, "gid":35, "x":120, "y":152, "width":16, "height":16, "properties":{"Room":40419}}
+      ],
+      "Pots": [
+        {"id":40320, "gid":34, "x":104, "y":64, "width":32, "height":16, "properties":{"SpawnDir":"L"}},
+        {"id":40322, "gid":34, "x":144, "y":88, "width":48, "height":16, "properties":{"SpawnDir":"L"}},
+        {"id":40338, "gid":34, "x":64, "y":64, "width":16, "height":48, "properties":{"SpawnDir":"D"}},
+        {"id":40405, "gid":34, "x":64, "y":64, "width":32, "height":16, "properties":{"SpawnDir":"R"}},
+        {"id":43053, "gid":34, "x":64, "y":144, "width":32, "height":16, "properties":{"Room":40419, "SpawnDir":"R"}},
+        {"id":43083, "gid":34, "x":160, "y":144, "width":32, "height":16, "properties":{"Room":40419, "SpawnDir":"L"}},
+        {"id":43111, "gid":34, "x":96, "y":160, "width":16, "height":32, "properties":{"Room":40419, "SpawnDir":"U"}},
+        {"id":43112, "gid":34, "x":144, "y":160, "width":16, "height":32, "properties":{"Room":40419, "SpawnDir":"U"}},
+        {"id":43174, "gid":34, "x":96, "y":176, "width":64, "height":16, "properties":{"Room":40419, "SpawnDir":"Full"}}
+      ]
+    }
+  }
+}

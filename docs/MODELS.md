@@ -40,11 +40,32 @@ For another model, change `chest` in both commands. The game keeps your edits in
 
 **3. Select `lid` in Object Mode.** Press **S**, **Z**, type **1.2** and press **Enter**. Click **Save to the game** at the top left of the 3D Viewport. The game checks every second. **← / →** turn the model. **F6** changes the camera, **F7** the detail and **F8** the hour.
 
+The room and the close-up use the same detail. Scaling the lid in Object Mode keeps
+the original finish and scales the matching hidden lid too, unless you scale it
+separately. On reopening, the new size is in the mesh. Its scale starts at one.
+Each visible point stays joined across material seams. The drawing is a local guide
+and stays out of the GLB.
+
 ## What to keep
 
 - Keep names and origins. The `body` stays still, the `lid` turns around the `hinge` empty, and the `lock`, `left-grip` and `right-grip` swing. Keep the `light` empty at the opening. None of these models uses a separate `flame` or `grip` marker.
-- Edit the hidden `.light` parts too for Low and Medium detail. Choose materials by name from [game/models/palette.json](../game/models/palette.json).
+- For shape changes and modifiers, edit the hidden `.light` parts too for Low and Medium detail. Choose materials by name from [game/models/palette.json](../game/models/palette.json).
 - Save one GLB without pictures, up to **4 MiB** and **24,000 triangles** including variants and modifiers. Above that count Blender warns “Reduce the number of triangles before saving.” The game explains rejected files and keeps the last good model.
 - Green means the **visible** triangles fit this view. The limit is 10% above the higher of the original count and the allowance (500 full or 160 light for small objects). Orange means simplify the shape or follow the message.
 
 [Discuss a new look first](../CONTRIBUTING.md#what-needs-a-word-before). Copy the edited GLB back into `game/models/` at its original path and commit it. Attach before and after pictures to the pull request. Keep the drawing and `.blend` private. No copies from other games, other people’s models or generated pictures.
+
+## Check a body built in code
+
+Use `python3 tools/beyond.py model out village/cabinet` to capture a catalogue state.
+The command lists its states. Add `--state 2` to select the second one. The GLB and
+preview palette go in `build/models/village/cabinet/1/` for the first state.
+Copy them before editing. A successful export replaces that state's copy.
+
+Use `python3 tools/beyond.py model check village/cabinet` to compare that GLB with
+the builder. It checks ordered corners, materials, drawing coordinates, marks and pivots
+and compares isolated catalogue pictures for both cameras at all four qualities.
+The GLB holds the two views and their lighter meshes. No drawing travels with it.
+An ordinary Blender export drops the comparison data. Keep the original capture.
+Check placement, shadows, animation and lighting in a room when connecting the model
+to the game. Growing plants and bodies over 24,000 face pairs need smaller pieces first.

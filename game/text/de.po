@@ -3709,6 +3709,11 @@ msgctxt "menus.setup.heroes.9"
 msgid "Mouse"
 msgstr "Maus"
 
+#. A hero of our own: a wandering lamp lighter with a wide hat and a long knife. Taper is their name, after the thin candle that lights others, and after the way a blade runs to its point
+msgctxt "menus.setup.heroes.10"
+msgid "Taper"
+msgstr "Taper"
+
 #. Its rows.
 msgctxt "menus.pause.rows.1"
 msgid "Resume"
@@ -5166,6 +5171,41 @@ msgctxt "options.button_pictures.help"
 msgid "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."
 msgstr "Wessen Knöpfe das Spiel zeigt. „Automatisch“ erkennt die meisten Controller selbst. Wähle einen, wenn deiner andere Buchstaben hat."
 
+#. Small heading above a group of options.
+msgctxt "options.motion"
+msgid "Motion"
+msgstr "Bewegung"
+
+#. Small heading above a group of options.
+msgctxt "options.light"
+msgid "Light"
+msgstr "Licht"
+
+#. Small heading above a group of options.
+msgctxt "options.play"
+msgid "Play"
+msgstr "Spielen"
+
+#. A row in Accessibility, one line.
+msgctxt "options.shaking"
+msgid "Shaking"
+msgstr "Wackeln"
+
+#. Help below the option, two lines.
+msgctxt "options.shaking.help"
+msgid "How much the camera shakes. At 0 it stays still."
+msgstr "Wie stark das Bild wackelt. Bei 0 bleibt es ruhig."
+
+#. A row in Accessibility, one line.
+msgctxt "options.flashes"
+msgid "Flashes"
+msgstr "Blitze"
+
+#. Help below the option, two lines.
+msgctxt "options.flashes.help"
+msgid "How bright lightning and explosions get. At 0 the storm leaves only a soft glow."
+msgstr "Wie hell Blitze und Explosionen sind. Bei 0 leuchten im Gewitter nur die Wolken sanft auf."
+
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
 msgstr "Unendlich Herzen"
@@ -5223,9 +5263,9 @@ msgid "Restore default audio settings?"
 msgstr "Toneinstellungen zurücksetzen?"
 
 #. The question before the defaults come back, and below it what happens then.
-msgctxt "options.restore.assist"
-msgid "Restore default assist settings?"
-msgstr "Hilfen zurücksetzen?"
+msgctxt "options.restore.accessibility"
+msgid "Reset accessibility settings?"
+msgstr "Barrierefreiheit zurücksetzen?"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.others_stay"
@@ -5679,8 +5719,8 @@ msgstr "Steuerung"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.5"
-msgid "Assist"
-msgstr "Hilfen"
+msgid "Accessibility"
+msgstr "Barrierefreiheit"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.6"
