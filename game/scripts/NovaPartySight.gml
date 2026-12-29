@@ -156,12 +156,14 @@ function NovaPartySight_LookAlone(sight, only, passed) {
 
 // What each of them does, by his place
 function NovaPartySight_Ask() {
+    static sees = [0, 0, 0, 0];
     var heroes = array_create(NovaPartyMost, undefined), before = beyond_party_now();
     for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         heroes[i] = {room: global.CurrentRoomIndex, place: global.CurrentRoom, x: oLink.x, y: oLink.y, camera: [oCamera.X, oCamera.Y], speed: oCamera.MoveSpeed, way: NovaPartySight_Way(),
-            told: NovaPartyScene_IsTold(), floats: oLink.NovaDoes == NovaPartyDoes.Floats && oLink.NovaLeaves != 1, friend: oLink.NovaDoes == NovaPartyDoes.Floats ? oLink.NovaLed : -1, parts: oLink.NovaParts, reads: NovaPartySight_Reads(), pools: NovaPool_Plays(),
+            told: NovaPartyScene_IsTold(), floats: oLink.NovaDoes == NovaPartyDoes.Floats && oLink.NovaLeaves != 1, friend: oLink.NovaDoes == NovaPartyDoes.Floats ? oLink.NovaLed : -1, parts: oLink.NovaParts, reads: NovaPartySight_Reads(), pools: NovaPool_Sees(sees[i]),
             dark: global.FadeIn || global.FadeOut || global.RoomFadeBlackOut || global.MosaicDo, under: NovaPartySight_IsUnderDoor()};
+        sees[@ i] = heroes[i].pools;
     }
     beyond_party_turn(before);
     return heroes;
@@ -320,7 +322,7 @@ function NovaPartySight_RestApart(sight, heroes, one, other_one, passed, is_apar
 function NovaPartySight_AreApart(one, other_one, were_apart) {
     if (one.reads || other_one.reads) return true;
     if (one.told || other_one.told) return one.room != other_one.room;
-    if (one.pools != other_one.pools) return true; // those who play pool see the table from near
+    if (max(one.pools, other_one.pools) == 2 && min(one.pools, other_one.pools) == 0) return true; // whoever plays pool sees the table from near
     if (one.dark != other_one.dark) return true;
     if (one.way != undefined || other_one.way != undefined) return were_apart || NovaPartySight_DoorParts(one, other_one);
     return one.room != other_one.room || NovaPartySight_AreFar(one, other_one, were_apart ? NovaPartyNear : 1);

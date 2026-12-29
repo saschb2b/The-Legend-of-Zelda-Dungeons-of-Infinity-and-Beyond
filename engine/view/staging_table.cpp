@@ -1,6 +1,7 @@
 // The pool table of the pub (NovaPool.gml). When somebody takes a cue the picture goes down to it: the table lies in its middle, a lamp of its own comes up over it, and the pub around it gets
 // dark and soft. Whoever has won is worth a look, too. When he puts his cue away all of that goes back.
 #include <algorithm>
+#include <cmath>
 
 #include "script/instance.h"
 #include "view/pool_game.h"
@@ -24,34 +25,56 @@ bool Staging::has_cue(Instance& game) const {
     return false;
 }
 
+// Whether he stands so near that he is in the picture of whoever plays (NovaPool_Sees says from where on)
+bool Staging::is_at_table(Instance& game) const {
+    const Instance* const link = find(kLink);
+    return link && std::abs(link->x - static_cast<float>(PoolGame::kAcross + PoolGame::kWide / 2) - game.x) < 44 && std::abs(link->y - static_cast<float>(PoolGame::kDown + PoolGame::kLong / 2) - game.y) < 42;
+}
+
+// So far that one sees whoever stands in the south from his cap to his boots, but only half as far if another one stands in the north, whose cap would be cut off then
+float Staging::leans_at_table(Instance& game) const {
+    constexpr float kBoots = 8.6f, kCap = 23.5f, kBelow = 36.4f, kAbove = 49.4f;  // from what the game calls his place, and from the middle of the table to the edges of the picture
+    float south = 0, room = kAbove;
+    const Value* const players = game.find("Players");
+    for (int i = 0; i < read_length(players); i++) {
+        const float down = static_cast<float>(read_number(read_member(read_item(players, i), world_.memory.names.number("ShownY")), table_.y)) - table_.y;
+        south = std::max(south, down + kBoots - kBelow);
+        room = std::min(room, down - kCap + kAbove);
+    }
+    return std::min(south, (south + std::max(room, 0.0f)) / 2);
+}
+
 void Staging::play_pool() {
-    constexpr float kIn = 42, kOut = 36, kCheers = 56, kTimes = 3.15f, kLess = 2.7f;
+    constexpr float kIn = 42, kOut = 36, kCheers = 56, kTimes = 3.15f, kNearer = 3.3f, kBefore = 10, kFollows = 0.04f;
     Instance* const game = find(kPoolGame);
-    // Of two in one picture both have to play there.
-    bool plays = game != nullptr;
-    world_.party.each_shown([&](int) { plays = plays && has_cue(*game); });
+    // Of two in one picture somebody has to play there, and the other one to stand at it.
+    bool plays = false, are_there = game != nullptr;
+    world_.party.each_shown([&](int) {
+        const bool has = game && has_cue(*game);
+        plays = plays || has;
+        are_there = are_there && (has || is_at_table(*game));
+    });
+    plays = plays && are_there;
     goes_down_.go(plays, kIn, kOut);
     if (goes_down_.part <= 0) {
         cheers_ = {};
+        leans_ = 0;
         return;
     }
     if (game) {
         const float left = game->x + static_cast<float>(PoolGame::kAcross), top = game->y + static_cast<float>(PoolGame::kDown);
         table_ = {left + static_cast<float>(PoolGame::kWide / 2), top + static_cast<float>(PoolGame::kLong / 2), static_cast<float>(PoolGame::kCloth)};
-        const bool has_winner = read(game, "Winner", -1) >= 0;
-        cheers_.go(plays && has_winner, kCheers, kCheers / 2);
-        const Value *const xs = game->find("BallX"), *const ys = game->find("BallY");
-        constexpr int kGold = 1;  // He holds it up.
-        if (has_winner) winner_ = {left + static_cast<float>(read_number(read_item(xs, kGold), 0)), top + static_cast<float>(read_number(read_item(ys, kGold), 0)), table_.z};
+        cheers_.go(plays && read(game, "Winner", -1) >= 0, kCheers, kCheers / 2);  // He comes before the table.
+        leans_ += (leans_at_table(*game) - leans_) * kFollows;
     }
-    const float there = goes_down_.soft(), cheers = 0.42f * cheers_.soft();
-    const Place at{mix(table_.x, winner_.x, cheers), mix(table_.y, winner_.y - 8, cheers), table_.z};
-    stage_.close = {at, mix(kTimes, kLess, cheers_.soft()), there};
+    const float there = goes_down_.soft(), cheers = cheers_.soft();
+    const Place at{table_.x, table_.y + mix(leans_, kBefore, cheers), table_.z};
+    stage_.close = {at, mix(kTimes, kNearer, cheers), there};
     stage_.light = both(stage_.light, mix(kWhite, {0.46f, 0.42f, 0.43f}, there));
     stage_.lamps *= 1 - 0.62f * there;
     Spotlight spot;
     spot.at = at;
-    spot.reach = mix(430, mix(84, 96, cheers_.soft()), there);
+    spot.reach = mix(430, 84, there);
     spot.high = 0.92f;
     spot.edge = 0.75f;
     spot.outside = mix(kWhite, {0.38f, 0.32f, 0.33f}, there);

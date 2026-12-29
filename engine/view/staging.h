@@ -200,6 +200,8 @@ private:
     // --- A game of pool: staging_table.cpp ---------------------------------------------------------------------------
     void play_pool();
     bool has_cue(Instance& game) const;
+    bool is_at_table(Instance& game) const;
+    float leans_at_table(Instance& game) const;
 
     // --- Out into the open, and by the pond: staging_village.cpp -----------------------------------------------------
     bool leads_out(const Door& door) const;
@@ -354,7 +356,8 @@ private:
     static constexpr int kFreed = 170;
     int freed_ = kFreed;                // pictures since he is rid of it
     Ease goes_down_, cheers_;           // the picture to the pool table, and from there to whoever has won
-    Place table_, winner_;
+    Place table_;
+    float leans_ = 0;                   // and it leans to the south, for whoever stands there
 };
 
 }  // namespace beyond

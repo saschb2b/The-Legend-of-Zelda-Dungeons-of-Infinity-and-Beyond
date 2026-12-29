@@ -268,7 +268,9 @@ void main() {
         if (kind < 0.5) {
             colour = mix(vec3(0.84, 0.81, 0.73), vec3(0.66, 0.07, 0.055), edge(0.20 - from, fine));
         } else if (kind < 1.5) {
-            colour = mix(kGold, kGold * vec3(0.42, 0.32, 0.22), edge(in_star(side, 0.56), fine));
+            // In it lies a star of pale gold, with a fine line around that.
+            float star = in_star(side, 0.56);
+            colour = mix(kGold, vec3(1.0, 0.92, 0.66), edge(star, fine)) * (1.0 - 0.6 * edge(0.04 - abs(star), fine));
         } else {
             vec3 stone = stone_of(kind - 2.0);
             colour = stone;
@@ -288,7 +290,7 @@ void main() {
         float shows = lamp_in(normal, way), grazes = 1.0 - max(dot(normal, kEye), 0.0);
         shines = light * (1.15 * smoothstep(0.905, 0.935, shows) + 0.08 * smoothstep(0.45, 0.9, shows)) + (room * vec3(0.55, 0.45, 0.36) + kFelt * light) * (0.55 * grazes * grazes * grazes * grazes);
         if (kind > 0.5 && kind < 1.5) {
-            colour = as_metal(colour, normal, way, light, room);
+            colour = as_metal(colour, normal, way, light, room) + colour * light * (0.30 * max(dot(normal, way), 0.0));
             lit = vec3(1.0);
             shines *= 0.35;
         }

@@ -58,6 +58,14 @@ function NovaPool_Plays() {
     with (oNovaPool) return NovaPool_Find(place) >= 0;
 }
 
+// How much he sees of the table. 2: he plays, 1: he stands at it, so that he fits into the picture of whoever does, 0: neither. Only pictures ask this, and `sees` is what he saw before
+function NovaPool_Sees(sees) {
+    if (NovaPool_Plays()) return 2;
+    if (!instance_exists(oNovaPool) || !NovaHD_On()) return 0; // in the flat view the table is a picture of its own
+    var room_left = sees > 0 ? 6 : 0;
+    return abs(oLink.x - oNovaPool.x - NovaPoolClothX - NovaPoolWide / 2) < 34 + room_left && abs(oLink.y - oNovaPool.y - NovaPoolClothY - NovaPoolLong / 2) < 32 + room_left ? 1 : 0;
+}
+
 // For how many steps he has done so, or -1. Only pictures ask this
 function NovaPool_PlaysFor() {
     if (!NovaPool_Plays()) return -1;

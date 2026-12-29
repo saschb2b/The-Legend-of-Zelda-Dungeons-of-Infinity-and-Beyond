@@ -119,10 +119,10 @@ void PoolDrawing::begin(const Frame& frame) {
             const Vector held = winner + Vector{kHeldBeside, 0.2, 0} + lean * kHeldAt;
             add_ball(ball, held);
             // Now and then it gleams, first on one side and then on the other.
-            constexpr double kEvery = 84, kLasts = 40, kFirst = 16;
+            constexpr double kEvery = 72, kLasts = 40, kFirst = 30;
             for (const int side : {0, 1}) {
                 const double time = std::fmod(now.cheers - kFirst - side * 26 + kEvery, kEvery), much = time < kLasts ? std::sin(kPi * time / kLasts) : 0;
-                if (now.cheers > kFirst + side * 26 && much > 0) add_star(held + Vector{side ? 0.45 : -0.40, 0.1, 0} + lean * (side ? 0.1 : 0.45), (side ? 2.4 : 4.2) * (0.6 + 0.4 * much), much);
+                if (now.cheers > kFirst + side * 26 && much > 0) add_star(held + Vector{side ? 0.45 : -0.40, 0.1, 0} + lean * (side ? 0.1 : 0.45), (side ? 3.2 : 6.0) * (0.6 + 0.4 * much), much);
             }
         }
         end_part(now.players[i].hero, kAfter, true);

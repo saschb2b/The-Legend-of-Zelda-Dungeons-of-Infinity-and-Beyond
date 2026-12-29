@@ -89,7 +89,8 @@ function NovaPool_WayOnTrack(from, to) {
 function NovaPool_StepHeroes() {
     for (var i = 0; i < array_length(Players); i++) {
         var player = Players[i];
-        if (i == Turn && State != NovaPoolState.Won) NovaPool_StandBehind(player);
+        if (State == NovaPoolState.Won && player.Place == Winner) NovaPool_StandBefore(player);
+        else if (i == Turn && State != NovaPoolState.Won) NovaPool_StandBehind(player);
         else NovaPool_StandAside(player);
         NovaPool_Walk(player);
         NovaPool_Carry(player, i == Turn);
@@ -162,6 +163,15 @@ function NovaPool_StandBehind(player) {
     player.GoalY = way_y * more;
 }
 
+// Whoever has won comes before the table and turns around: so one sees the golden ball in his hand before the cloth, below the lamp
+function NovaPool_StandBefore(player) {
+    static middle = 91.12;
+    player.Spot = -1;
+    player.GoalAt = middle;
+    player.GoalX = -NovaPoolBeside;
+    player.GoalY = 1;
+}
+
 // Everybody else leaves him room, and stays where he is as long as there is enough of it
 function NovaPool_StandAside(player) {
     // Along the track, and beside it. West of the table and before it there is a floor, behind it and to the east only a step to the wall
@@ -189,7 +199,7 @@ function NovaPool_RoomAt(but, spot) {
         if (player.Place == but.Place) continue;
         var there = NovaPool_OnTrack(player.GoalAt), dx = there[0] + player.GoalX - here[0] - spot[1], dy = there[1] + player.GoalY - here[1] - spot[2], far = sqrt(dx * dx + dy * dy);
         // Two who wait may stand closer to each other than to him
-        least = min(least, i == Turn ? far : far + 12);
+        least = min(least, (State == NovaPoolState.Won ? player.Place == Winner : i == Turn) ? far : far + 12);
     }
     return least;
 }
