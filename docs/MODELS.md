@@ -115,3 +115,7 @@ The GLB holds the two views and their lighter meshes. No drawing travels with it
 An ordinary Blender export drops the comparison data. Keep the original capture.
 Check placement, shadows, animation and lighting in a room when connecting the model
 to the game. Growing plants and bodies over 24,000 face pairs need smaller pieces first.
+
+## Check a replacement in its room
+
+When a model changes format and should look identical, run `python3 tools/beyond.py model proof village/cabinet --base origin/main`. It compares the ordered faces and their paints in every state, finds the cabinet in the game and compares whole pictures from above and behind in all four qualities. Inspect any differences in `build/model-proof/`. The first run builds both versions and the catalogue.

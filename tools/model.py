@@ -63,6 +63,9 @@ def capture(lines):
 def command(given):
     if not re.fullmatch('[a-z0-9-]+/[a-z0-9-]+', given.thing) or given.state < 1:
         raise Problem('Use an area/name such as village/cabinet and a state starting at 1.')
+    if given.action == 'proof':
+        import model_proof
+        return model_proof.proof(given.thing, given.base)
     area, name = given.thing.split('/')
     folder = BUILD / 'models' / area / name / str(given.state)
     target = folder / (name + '.glb')

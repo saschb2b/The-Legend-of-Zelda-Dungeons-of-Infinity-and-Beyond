@@ -22,7 +22,8 @@ from shared import BUILD, PLAYED, ROOT, Problem, alone_in, build, fingerprint, g
 
 OUT = BUILD / 'check'
 GAME = ('engine', 'game', ':!*.md')  # what the program and its small tests are made of
-WITH_GAME = ('library_files', 'library_system')  # tests that need the original game and no recordings
+DRIVERS = {'network': 'system_download', 'first_start': 'app_arrival', 'updates': 'app_updates', 'online': 'library_online'}
+WITH_GAME = ('library_files', 'library_system', 'view_owners')  # tests that need the original game and no recordings
 GITHUB = (('Clang 18', 'clang++', 'strict'), ('GCC 13', 'g++', 'strict-gcc'))  # the compilers of .github/workflows/ci.yml, each with its folder in build/
 
 
@@ -105,9 +106,14 @@ def check_build(since):
 def tests_there(names=()):
     """The tests whose names begin so: those that need nothing, those that need the original game, and the others, which need the recordings,
     the network or a floor to be named."""
-    alone, every = [*small.programs(), *small.SCRIPTS, *small.WITH_BUILD], [path.stem for path in (ROOT / 'engine/tests').glob('*.cpp')]
-    begins = lambda name: not names or any(name.startswith(word) for word in names)
+    alone, every = [*small.programs(), *small.SCRIPTS, *small.WITH_BUILD, 'online'], [path.stem for path in (ROOT / 'engine/tests').glob('*.cpp')]
+    begins = lambda name: not names or any(name.startswith(word.partition(" ")[0]) for word in names)
     return [sorted(filter(begins, group)) for group in (alone, WITH_GAME, {*every} - {*alone, *WITH_GAME})]
+
+
+def targets_for(names):
+    programs = {DRIVERS.get(name, name) for name in names}
+    return sorted(f'test_{name}' for name in programs if (ROOT / f'engine/tests/{name}.cpp').is_file())
 
 
 def small_ones(targets):
@@ -118,15 +124,24 @@ def small_ones(targets):
 def small_tests(names=()):
     """The small tests of the engine, and those that need only the original game. Gives back whether all are right, and what they said."""
     alone, chosen, _ = tests_there(names)
-    done = heavy([sys.executable, ROOT / 'engine/tools/small_tests.py', BUILD, *(alone if names else [])], limit=1800, capture=True) if alone else None
+    reference = BUILD / 'tests/reference'
+    if chosen:
+        shutil.rmtree(reference, ignore_errors=True)
+        reference.mkdir(parents=True)
+        for link in ('game', 'original'):
+            (reference / link).symlink_to(original())
+    # Keep the caller's prefixes and explicit room lists. The full name asks for every room.
+    small_names = [word for word in names if any(name.startswith(word.partition(' ')[0]) for name in (*alone, 'view_owners'))]
+    done = None
+    if alone or 'view_owners' in chosen:
+        done = heavy([sys.executable, ROOT / 'engine/tools/small_tests.py', BUILD, *small_names, '--game', reference], limit=1800, capture=True)
     right, text = done is None or done.returncode == 0, done.stdout if done else ''
-    reference = BUILD / 'tests/reference'  # they expect the game in the folder of the recordings
     for name in chosen:
+        if name == 'view_owners':
+            continue
         folder = BUILD / 'tests' / name
-        shutil.rmtree(BUILD / 'tests', ignore_errors=True)
+        shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
-        reference.mkdir()
-        (reference / 'game').symlink_to(original())
         done = heavy([BUILD / f'test_{name}', reference, folder], capture=True, environment={'SDL_VIDEODRIVER': 'offscreen', 'SDL_AUDIODRIVER': 'dummy'})
         right &= done.returncode == 0
         text += f'{"BAD" if done.returncode else "ok":4}{name:24}{last(done.stdout, 1)[0]}\n' + ('  ' + '\n  '.join(last(done.stdout, 40)) + '\n' if done.returncode else '')
