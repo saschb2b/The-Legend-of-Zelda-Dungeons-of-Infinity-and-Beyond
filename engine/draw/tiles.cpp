@@ -103,10 +103,17 @@ void TileMap::draw(float x, float y, int64_t time, const TileChoice& choice) {
     };
     auto found = std::find_if(windows_.begin(), windows_.end(), holds);
     if (found == windows_.end()) {
-        found = std::min_element(windows_.begin(), windows_.end(), [](const Window& a, const Window& b) { return a.used < b.used; });
-        constexpr size_t kMost = 32;
-        const bool all_in_use = found->used > 0 && draws_ - found->used < windows_.size();  // the oldest one has been drawn a moment ago, and will be again
-        if (all_in_use && windows_.size() < kMost) found = windows_.insert(windows_.end(), Window{});
+        // What has the same choice with another version will not be asked for again: take its place before making a new one.
+        const auto older = [&](const Window& window) {
+            return window.used > 0 && window.choice.self == choice.self && window.choice.choose == choice.choose && window.choice.version != choice.version;
+        };
+        found = std::find_if(windows_.begin(), windows_.end(), older);
+        if (found == windows_.end()) {
+            found = std::min_element(windows_.begin(), windows_.end(), [](const Window& a, const Window& b) { return a.used < b.used; });
+            constexpr size_t kMost = 32;
+            const bool all_in_use = found->used > 0 && draws_ - found->used < windows_.size();  // the oldest one has been drawn a moment ago, and will be again
+            if (all_in_use && windows_.size() < kMost) found = windows_.insert(windows_.end(), Window{});
+        }
         constexpr int kMargin = 8;  // tiles that the view can move on before all of this is done again
         *found = {found->block, std::max(left - kMargin, 0), std::max(top - kMargin, 0), std::min(right + kMargin, columns_),
                   std::min(bottom + kMargin, rows_), x, y, choice};

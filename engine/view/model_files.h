@@ -83,6 +83,7 @@ bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Mod
 bool replace(Name name, Bytes bytes, std::string& reason);
 // A frame or fixed board belongs to every set.
 bool furniture_set(std::string_view part, int choice);
+void put_wood(const Modeller& to, Name name, int seed);
 // An optional choice per named part, shared by both details. Zero omits
 // the part, one keeps its own colour, other values tint the surface.
 using Selection = std::function<double(std::string_view)>;

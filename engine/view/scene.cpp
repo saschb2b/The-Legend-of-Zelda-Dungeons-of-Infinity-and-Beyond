@@ -309,7 +309,7 @@ int Scene::draw_rooms(const Contents& contents) {
     graphics_.set_blending(true);
     const auto make_frame = [&](const std::vector<Stand>& stands) {
         return Frame{camera, atlas, contents.lighting, contents.stage, stands, bodies_, figures_, plants_, shades_, shadows_.lamp_shade(), shadows_.fire_shadows(), shadows_, returned_, flat_,
-                     density_of(camera, size_), static_cast<float>(contents.time % 100000) - contents.early, contents.heroes, trails_, contents.kinds, rooms_.floor(), &falls_, contents.last, contents.broken, contents.pool};
+                     density_of(camera, size_), static_cast<float>(contents.time % 100000) - contents.early, contents.heroes, trails_, contents.kinds, rooms_.floor(), &falls_, contents.last, contents.broken, contents.pool, contents.ice};
     };
     const Frame frame = make_frame(contents.stands);
     doors_.look_back(contents.early);
@@ -1039,7 +1039,7 @@ void Scene::drape_room(const Frame& frame, const RoomModel& room, Relief::Pass p
     const bool has_lava = room.lava.right > room.lava.left;
     const Water::Place floor = place_of(pass) == Atlas::kLower ? Water::kOnLower : Water::kOnUpper;
     put(graphics_, "Lava", has_lava ? water.mapping(Water::kLava).numbers[0] - water.mapping(floor).numbers[0] : 0.0f);
-    if (!shaders_.are_bright()) return;
+    if (!is_full(quality_)) return;
     // Below the stage of the arcade: hers and his (NovaArcade_DrawPlates)
     constexpr float kLeft = 218, kTop = 362, kRight = 293, kLow = 398;
     const float x = static_cast<float>(room.left), y = static_cast<float>(room.top);

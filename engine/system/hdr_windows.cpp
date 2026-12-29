@@ -434,22 +434,42 @@ std::string HdrWindows::description() const {
     return parts_->chip_name + " copies " + std::to_string(width()) + " x " + std::to_string(height()) + " pixels, 16 bits for each colour";
 }
 
-std::vector<uint16_t> HdrWindows::read() {
+uint32_t HdrWindows::look_back() {
+    constexpr int kRows = 64;
+    constexpr uint16_t kDark = 0x2800, kEndless = 0x7c00;  // with 16 bits and a point: a light of 2.5 candelas, and what is no light any more
+    const int rows = std::min(kRows, height());
+    const std::vector<uint16_t> numbers = read((height() - rows) / 2, rows);
+    bool has_light = false;
+    uint32_t number = 0;
+    for (size_t i = 0; i < numbers.size(); i++) {
+        if (i % 4 == 3) continue;  // how much one sees through it
+        has_light = has_light || (numbers[i] > kDark && numbers[i] < kEndless);
+        number = number * 31 + numbers[i];
+    }
+    return has_light ? std::max(number, uint32_t{1}) : 0;
+}
+
+std::vector<uint16_t> HdrWindows::read() { return read(0, height()); }
+
+std::vector<uint16_t> HdrWindows::read(int from, int rows) {
     if (!is_open() || !parts_->is_drawn || parts_->is_opengls) return {};
     D3D11_TEXTURE2D_DESC wish = {};
     parts_->picture->GetDesc(&wish);
+    wish.Width = static_cast<UINT>(width());
+    wish.Height = static_cast<UINT>(rows);
     wish.Usage = D3D11_USAGE_STAGING;
     wish.BindFlags = 0;
     wish.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
     Com<ID3D11Texture2D> copy;
-    D3D11_MAPPED_SUBRESOURCE rows = {};
+    D3D11_MAPPED_SUBRESOURCE has = {};
+    const D3D11_BOX part = {0, static_cast<UINT>(from), 0, wish.Width, static_cast<UINT>(from + rows), 1};
     if (FAILED(parts_->device->CreateTexture2D(&wish, nullptr, copy.put()))) return {};
-    parts_->commands->CopyResource(copy.get(), parts_->picture.get());
-    if (FAILED(parts_->commands->Map(copy.get(), 0, D3D11_MAP_READ, 0, &rows))) return {};
+    parts_->commands->CopySubresourceRegion(copy.get(), 0, 0, 0, 0, parts_->picture.get(), 0, &part);
+    if (FAILED(parts_->commands->Map(copy.get(), 0, D3D11_MAP_READ, 0, &has))) return {};
     const size_t length = 4 * static_cast<size_t>(width());
-    std::vector<uint16_t> numbers(length * static_cast<size_t>(height()));
-    for (size_t y = 0; y < static_cast<size_t>(height()); y++) {
-        std::memcpy(numbers.data() + y * length, static_cast<const uint8_t*>(rows.pData) + y * rows.RowPitch, length * sizeof(uint16_t));
+    std::vector<uint16_t> numbers(length * wish.Height);
+    for (size_t y = 0; y < wish.Height; y++) {
+        std::memcpy(numbers.data() + y * length, static_cast<const uint8_t*>(has.pData) + y * has.RowPitch, length * sizeof(uint16_t));
     }
     parts_->commands->Unmap(copy.get(), 0);
     return numbers;

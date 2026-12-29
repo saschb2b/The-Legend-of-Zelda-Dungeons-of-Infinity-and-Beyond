@@ -6,43 +6,10 @@
 #macro NovaPoolSheetY 14
 #macro NovaPoolRimX 20      // and the cloth in the large table
 #macro NovaPoolRimY 20
-#macro NovaPoolFinger 0.27  // of the height of a window: so far a finger draws the cue all the way back
-
-// ---- What is pressed
-
-// How far whoever plays has pulled with his finger, 1 for all of the way, to the east and to the south, or undefined. In his moment
-function NovaPool_Pull() {
-    var pull = beyond_party_apart() ? [beyond_party_held(3), beyond_party_held(4)] : NovaParty_IsOn() && beyond_party_now() != 0 ? [0, 0] : NovaPool_Finger();
-    return pull[0] == 0 && pull[1] == 0 ? undefined : pull;
-}
-
-// The same of whoever sits at this device, or zero. A finger, or the mouse with its left button, may come down everywhere but on a button of the glass
-function NovaPool_Finger() {
-    static none = [0, 0], finger = {pointer: -1, x: 0, y: 0};
-    if (!instance_exists(oNovaPool)) {
-        finger.pointer = -1;
-        return none;
-    }
-    var high = display_get_gui_height();
-    if (finger.pointer < 0) {
-        finger.pointer = NovaTap_Catch(0, 0, display_get_gui_width(), high);
-        if (finger.pointer < 0) return none;
-        finger.x = device_mouse_x_to_gui(finger.pointer);
-        finger.y = device_mouse_y_to_gui(finger.pointer);
-    }
-    if (!device_mouse_check_button(finger.pointer, mb_left)) {
-        finger.pointer = -1;
-        return none;
-    }
-    var across = (device_mouse_x_to_gui(finger.pointer) - finger.x) / (NovaPoolFinger * high), down = (device_mouse_y_to_gui(finger.pointer) - finger.y) / (NovaPoolFinger * high);
-    if (NovaHD_On()) down /= 0.829; // that view looks at the table from the side, and this is the way on its cloth
-    var far = sqrt(across * across + down * down);
-    return far > 1 ? [across / far, down / far] : [across, down];
-}
 
 // In the moment of the one whose picture this is. Two at one screen see what whoever has the cue can do, with the buttons that he has in his hands
 function NovaPool_AddPrompts(prompts) {
-    if (!instance_exists(oNovaPool) || !NovaPool_Plays()) return;
+    if (!instance_exists(oNovaPool) || !NovaPlay_Plays(oNovaPool)) return;
     if (NovaHD_On()) NovaTouch_Need([NovaVerb_Confirm, NovaVerb_Back]);
     var before = -1;
     if (NovaParty_IsOn() && beyond_party_only() < 0 && array_length(oNovaPool.Players) > 0) before = beyond_party_turn(oNovaPool.Players[oNovaPool.Turn].Place);
@@ -83,12 +50,13 @@ function NovaPool_BallLook(ball) {
 // ---- The large table of the flat view
 
 // Whether the hero of this moment sees it
-function NovaPool_IsLarge() { return !NovaHD_On() && NovaPool_Plays(); }
+function NovaPool_IsLarge() { return !NovaHD_On() && NovaPlay_Plays(oNovaPool); }
 
 // In pixels of its own, before the picture of the room is made. A function of oRender
 function NovaPool_Paint() {
     static sheet = -1;
-    if (!NovaPool_IsLarge()) {
+    var ice = !NovaHD_On() && NovaPlay_Plays(oNovaIce);
+    if (!NovaPool_IsLarge() && !ice) {
         if (surface_exists(sheet)) surface_free(sheet);
         sheet = -1;
         return -1;
@@ -96,7 +64,8 @@ function NovaPool_Paint() {
     if (!surface_exists(sheet)) sheet = surface_create(256, 224);
     surface_set_target(sheet);
     draw_clear_alpha(c_black, 0);
-    with (oNovaPool) NovaPool_DrawLarge();
+    if (!ice) with (oNovaPool) NovaPool_DrawLarge();
+    else with (oNovaIce) NovaIce_DrawLarge();
     surface_reset_target();
     return sheet;
 }

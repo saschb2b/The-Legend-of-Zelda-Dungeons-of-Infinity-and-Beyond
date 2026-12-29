@@ -95,12 +95,12 @@ class Release:
     def __init__(self, given):
         if not changelog.VERSION.fullmatch(given.version):
             raise Problem(f'A version is a number like 3.0.0 or 3.0.0-beta.6, not "{given.version}".')
-        self.given, self.version, self.tag, self.branch = given, given.version, f'v{given.version}', f'release-{given.version}'
+        self.given, self.version, self.tag, self.branch = given, given.version, f'v{given.version}', f'release/{given.version}'
         self.all = shared.shared().parent / 'release'
         self.place = self.all / self.version
         self.files, self.tree, self.is_pre, self.next = self.place / 'files', self.place / 'tree', '-' in self.version, ''
         self.media, self.saves, self.switch = (Path(named or usual).resolve() for named, usual in (
-            (given.media, self.all.parent / 'pr-media'), (given.saves, self.all / 'saves'), (given.switch, self.all / 'switch')))
+            (given.media, self.all.parent / 'pr-media'), (given.saves, self.place / 'saves'), (given.switch, self.all / 'switch')))
         self.state = git('rev-parse', '--verify', f'{given.state or "HEAD"}^{{commit}}')
 
     def read(self, name):

@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <string>
 
+#include "tests/model_pack.h"
 #include "view/furniture.h"
 #include "view/logs.h"
 #include "view/matter.h"
@@ -101,6 +102,7 @@ void test_stool() {
 }  // namespace
 
 int main() {
+    open_models();
     test_logs();
     test_stool();
     return result();
