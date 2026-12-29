@@ -30,11 +30,11 @@ TRIES = 3
 # floor, room: the door, where somebody strolls (left, top, wide, high), and what there is: name, the place before it, which way he looks there, whether a
 # screen opens
 PLACES = {
-    (6, 7): ((256, 452), [(111, 271, 288, 12), (169, 125, 178, 8)], [
+    (6, 7): ((256, 452), [(111, 242, 288, 10), (169, 125, 178, 8)], [
         ('the claw machine', (62, 416), UP, False), ('the pop machine', (98, 416), UP, False), ('Pitfall', (170, 416), UP, True), ('Zerberk', (196, 416), UP, True),
         ('the plates of the stage', (275, 383), UP, False), ('the manager', (380, 456), UP, False), ('the pinball machines', (84, 119), UP, False), ('the rain of balls', (256, 106), UP, False),
-        ('the race', (390, 150), UP, False), ('the round table', (136, 246), UP, False), ('the machines in the corner', (400, 231), UP, False), ('a small table', (70, 182), UP, False),
-        ('the tower with the bell', (256, 230), UP, False), ('the cucco to ride', (450, 280), UP, False)]),
+        ('the race', (390, 150), UP, False), ('the round table', (154, 230), UP, False), ('the machines in the corner', (400, 231), UP, False), ('a small table', (70, 182), UP, False),
+        ('the tower with the bell', (256, 230), UP, False), ('the cucco to ride', (450, 280), UP, False), ('the ice table', (300, 284), LEFT, False)]),
 }
 
 
