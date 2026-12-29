@@ -82,8 +82,8 @@ function NovaMessage_PrisonerName(index) {
 function NovaMessage_Break() {
     var words = string_replace_all(NovaMarked, "|", ""), title = string_pos("^", words);
     NovaTitle = title == 0 ? 0 : array_length(NovaWords_Lines(string_copy(words, 1, title - 1), global.Font_Blue, SurfaceW));
-    DialogueArray = NovaWords_Lines(string_replace(words, "^", "\n"), global.Font_Blue, SurfaceW, CenterText);
-    NovaMessage_KeepTogether(DialogueArray, array_length(NovaAnswer_Words(ScriptCode)) > 0);
+    var answers = NovaMessage_IsFlat() && array_length(NovaAnswer_Words(ScriptCode)) > 0;
+    DialogueArray = NovaWords_Lines(string_replace(words, "^", "\n"), global.Font_Blue, SurfaceW, CenterText, answers);
 }
 
 // In another language the open text goes on with the same page, or with its last one if it has fewer. An answer is always below the last one
@@ -96,48 +96,6 @@ function NovaMessage_BreakAgain() {
     SurfaceY = -48 * page;
     LinesLeft = array_length(DialogueArray) - 3 * page;
     if (Status == DialogueBoxStatus.ShiftLine || (Status == DialogueBoxStatus.ShiftDelay && SurfaceShiftDelayLastState == DialogueBoxStatus.ShiftLine)) Status = DialogueBoxStatus.NextLineWait;
-}
-
-// The lines of a text without breaks of its own. A page ends with a sentence if one ends in its last line, and what follows begins the next page, in
-// both views. `room` is how many lines the first page has left
-function NovaMessage_BreakLines(text, font, width, room = 3) {
-    var words = beyond_line_words(text);
-    if (words != undefined) {
-        draw_set_font(font);
-        return NovaWords_Wrap(words, width, 1, room);
-    }
-    text = NovaWords_Plain(text);
-    var lines = [];
-    while (true) {
-        var rest = SplitSentenceToArray(text, font, width);
-        if (array_length(rest) <= room) return array_concat(lines, rest);
-        rest[room - 1] = string_copy(rest[room - 1], 1, NovaMessage_SentenceEnd(rest[room - 1]));
-        for (var i = 0; i < room; i++) {
-            array_push(lines, rest[i]);
-            text = string_delete(text, 1, string_length(rest[i]) + 1);
-        }
-        room = 3;
-    }
-}
-
-// Where the last sentence in a line ends, or the line if none does
-function NovaMessage_SentenceEnd(line) {
-    var length = string_length(line);
-    for (var i = length; i > 0; i--) {
-        if (i < length && string_char_at(line, i + 1) != " ") continue;
-        if (NovaWords_EndsSentence(string_copy(line, 1, i))) return i;
-    }
-    return length;
-}
-
-// A question stands together with its answers: if only its last line would come to their page, the one before goes there too, and so it does where a
-// text would end with a page for a single word. What the author has set apart by an empty line stays so. Both views break their pages after three, but in the
-// box of the flat view the answers take the third line
-function NovaMessage_KeepTogether(lines, asks) {
-    var last = array_length(lines) - 1;
-    if (asks && last mod 3 == 2 && NovaMessage_IsFlat()) array_insert(lines, last - 1, "", "");
-    if (last < 3 || last mod 3 != 0 || lines[last - 1] == "") return;
-    if (asks || string_pos(" ", lines[last]) == 0) array_insert(lines, last - 1, "");
 }
 
 function NovaMessage_ReadRows(message, box) {

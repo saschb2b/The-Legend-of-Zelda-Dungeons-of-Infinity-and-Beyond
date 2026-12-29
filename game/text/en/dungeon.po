@@ -26,7 +26,7 @@ msgid "I have 13 sons at home, I hope they are ok."
 
 #. Somebody in a prison cell, who says one of these sentences after the other
 msgctxt "dungeon.prisoner.mother.2"
-msgid "Their names are Marky, Ricky, Danny, Terry, Mikey, Davey, Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
+msgid "Their names are Marky, Ricky, Danny, Terry, Mikey and Davey. Then come Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
 
 #. The man who lived under the bridge in A Link to the Past and gave Link a bottle there
 msgctxt "dungeon.prisoner.bottle.1"
@@ -146,7 +146,7 @@ msgid "You are cleverly disguised as a responsible adult."
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.11"
-msgid "You don’t have to be faster than the bear, you just have to be faster than the slowest guy running from it."
+msgid "You don’t have to be faster than the bear. You just have to be faster than the slowest guy running from it."
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.12"
@@ -242,7 +242,7 @@ msgid "Ok, thanks anyways, goodbye my friend."
 
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
 msgctxt "dungeon.pezo.tells"
-msgid "Great! I have a friend who lives in the rebel village, she is ill and I can only assume she is on her last breath. Could you deliver a *letter* to her?"
+msgid "Great! I have a friend who lives in the rebel village. She is ill and I can only assume she is on her last breath. Could you deliver a *letter* to her?"
 
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
 msgctxt "dungeon.pezo.gives"
