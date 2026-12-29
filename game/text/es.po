@@ -4904,6 +4904,11 @@ msgctxt "options.hd2d.help"
 msgid "Raised rooms under a tilted camera, with upright figures, light and shadows. Off shows the flat picture of the original."
 msgstr "Salas en relieve bajo una cámara inclinada, con figuras de pie, luz y sombras. Con «No» se ve la imagen plana del original."
 
+#. Options, Display. Two lines below the HD-2D switch, or seven beside it on a phone. Only on a device where the driver took too long.
+msgctxt "options.hd2d_slow.help"
+msgid "Raised rooms under a tilted camera. This device's graphics driver needs many minutes to get them ready, at every start, so they are off."
+msgstr "Salas en relieve con cámara inclinada. El controlador gráfico tarda muchos minutos en prepararlas en cada inicio. Por eso están desactivadas."
+
 msgctxt "options.hd2d_quality"
 msgid "HD-2D quality"
 msgstr "Calidad HD-2D"

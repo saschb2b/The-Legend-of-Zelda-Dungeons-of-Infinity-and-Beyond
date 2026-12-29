@@ -35,6 +35,9 @@ function NovaVista_Show(X, Y, W, H){}
 function NovaVista_Cover(surface, alpha){}
 function NovaVista_Expect(W, H, Long, X, Y){ return false; }
 
+// The distant castle and sky keep moving on the drivers that would spend minutes on the trees.
+function NovaVista_OnlySky() { return global.NovaSlowDriver && !global.NovaHDView; }
+
 // How large the game will show its rooms
 function NovaVista_Rooms() {
     var part = NovaTouch_Part();
@@ -48,6 +51,7 @@ function NovaVista_Open() {
 
 // For every picture in which not much moves. Then the flight into the game never has to wait. In the dark there is more time
 function NovaVista_Prepare(dark = false) {
+    if (NovaVista_OnlySky()) return false;
     var shown = NovaVista_Rooms(), part = NovaTouch_Part();
     return NovaVista_Expect(shown.w, shown.h, dark ? 12 : 3, part[0] + shown.x, part[1] + shown.y);
 }
@@ -96,6 +100,7 @@ function NovaVista_Remember() {
 global.NovaVista_Walk = [[96, 16, 2], [0, 32, 1], [112, 288, 0], [48, 304, 2], [112, 304, 2], [64, 304, 1], [80, 304, 0], [96, 304, 2]];
 
 function NovaVista_DrawHero(x, y, walk = -1, who = global.NovaVista_Who, looks_up = false, lamp = global.NovaVista_Lamp, swing = 0) {
+    if (NovaVista_OnlySky()) return;
     var sheet = global.LinkCharacterSpr[who];
     var left = floor(x) - 8, top = floor(y) - 21;
     var body = [16, 32], down = looks_up ? 1 : 0, low = 8;

@@ -8,6 +8,7 @@ global.NovaDarkRooms = 0;
 global.NovaSquarePixels = false;
 global.NovaIntegerScale = false;
 global.NovaHDView = true;
+global.NovaSlowDriver = false;
 global.NovaHDQuality = 0;  // chosen by the program, or 1 to 4
 global.NovaHDBlur = 5;
 global.NovaAppList = true;  // the program puts the game into the list of apps, where it can
@@ -15,7 +16,13 @@ global.NovaAppList = true;  // the program puts the game into the list of apps, 
 // The settings of this device. A player's own are in their Prefs and under [Assist].
 function NovaOptions_Load() {
     ini_open("options.ini");
+    global.NovaSlowDriver = NovaWindow_SlowDriver();
     NovaFirst_Load();
+    // Only the first finding changes the switch. 1 means that nobody had touched it, 2 that somebody had.
+    if (global.NovaSlowDriver && ini_read_real("Display", "HD2DSlow", 0) <= 0) {
+        ini_write_real("Display", "HD2DSlow", ini_key_exists("Display", "HD2D") ? 2 : 1);
+        ini_write_string("Display", "HD2D", "0");
+    }
     // The device's first answer does not count as a choice by the player (NovaFirst_HasChosen).
     if (global.NovaFirst) NovaFirst_Calm();
     NovaOptions_ReadDevice();
@@ -202,7 +209,7 @@ function NovaOption_Info(row) {
         case "lantern": return {label: Say("options.lantern"), kind: "toggle", fallback: 1, help: Say("options.lantern.help")};
         case "app_list": return {label: Say("options.app_list"), kind: "toggle", fallback: 1, help: Say("options.app_list.help")};
         case "statistics": return {label: Say("options.statistics"), kind: "link", fallback: 0, help: Say("options.statistics.help")};
-        case "hd2d": return {label: Say("options.hd2d"), kind: "toggle", fallback: 1, help: Say("options.hd2d.help")};
+        case "hd2d": return {label: Say("options.hd2d"), kind: "toggle", fallback: global.NovaSlowDriver ? 0 : 1, help: NovaVista_OnlySky() ? Say("options.hd2d_slow.help") : Say("options.hd2d.help")};
         case "camera": return {label: Say("options.camera"), kind: "choice", names: SayAll("options.camera"), fallback: 0, help: Say("options.camera.help"), note: NovaHD_Strains() > 0 ? Say("options.camera.slower") : ""};
         case "hd2d_quality": return {label: Say("options.hd2d_quality"), kind: "choice", names: SayAll("options.hd2d_quality"), fallback: 0, help: Say("options.hd2d_quality.help")};
         case "hd2d_blur": return {label: Say("options.hd2d_blur"), kind: "volume", fallback: 5, help: Say("options.hd2d_blur.help")};
@@ -317,6 +324,7 @@ function NovaOption_Set(row, value) {
         case "hd2d":
             global.NovaHDView = value == 1;
             NovaOption_Write("Display", "HD2D", value);
+            if (global.NovaSlowDriver) NovaOption_Write("Display", "HD2DSlow", 2);
             break;
         case "camera":
             global.NovaCamera = value;

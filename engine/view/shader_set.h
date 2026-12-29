@@ -140,6 +140,9 @@ public:
 
     // The textures that these shaders read again and again (made_pictures.h), once there is a quality that needs them.
     enum Pattern { kNoise, kGrain, kLeaves, kBark, kPatterns };
+#ifdef __APPLE__
+    void prepare_noise() { while (make_part(kNoise)) {} }  // just the clouds, without the patterns of the rooms
+#endif
     int pattern(Pattern pattern) const { return patterns_[pattern]; }
     const Pixels& noise() const { return noise_; }  // the first of them, for who wants to know what the shaders see
     // A half of the second one is only for water, and nobody waits for it (bed_pictures.h). Whoever has time between two pictures paints a portion, which takes

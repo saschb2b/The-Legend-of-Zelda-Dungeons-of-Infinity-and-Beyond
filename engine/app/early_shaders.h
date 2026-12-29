@@ -20,6 +20,9 @@ class EarlyShaders {
 public:
     // Needs a current OpenGL context, like all that follows. False if there is nothing to be had.
     bool start(Bytes pack, bool bright);
+#ifdef __APPLE__
+    bool try_one(int which);  // one small shader, up to and including the first picture
+#endif
     void stop() {
         uses_.stop();
         graphics().stop();
