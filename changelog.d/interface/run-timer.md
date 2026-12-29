@@ -1,0 +1,1 @@
+- **Show your time beneath the hearts.** Turn on Run timer in Options > Display to follow the same clock that records your best time.

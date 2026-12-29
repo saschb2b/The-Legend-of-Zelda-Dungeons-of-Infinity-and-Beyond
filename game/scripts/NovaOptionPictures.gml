@@ -4,6 +4,7 @@
 function NovaOptions_DrawPicture(state, row, x, y, width, height) {
     var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "camera", "crt", "square_pixels", "integer_scale"], row);
     if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
+    else if (row == "run_timer") NovaTimer_DrawSample(x, y, width, height);
     else if (row == "frame_rate") NovaPace_DrawSample(x, y, width, height);
     else if (row == "smooth_motion") NovaSmooth_DrawSample(x, y, width, height);
     else if (row == "frame_limit") NovaSmooth_DrawSample(x, y, width, height, NovaLimit_Pictures());

@@ -4993,6 +4993,14 @@ msgctxt "options.integer_scale.help"
 msgid "Enlarges the picture by whole numbers only, so that all pixels have the same size. Leaves wider borders."
 msgstr "Só amplia a imagem por números inteiros, para que todos os pixels tenham o mesmo tamanho. As bordas ficam maiores."
 
+msgctxt "options.run_timer"
+msgid "Run timer"
+msgstr "Cronômetro"
+
+msgctxt "options.run_timer.help"
+msgid "Show the time that counts towards your best time."
+msgstr "Mostra o tempo que conta para o seu recorde."
+
 msgctxt "options.gore"
 msgid "Blood and remains"
 msgstr "Sangue e corpos"

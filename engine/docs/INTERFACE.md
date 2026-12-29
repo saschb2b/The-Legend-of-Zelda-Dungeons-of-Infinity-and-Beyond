@@ -21,6 +21,7 @@ Messages, hearts and counters, names of places, prices, prompts and "Game Over" 
 | `NovaArcade` | The window of the claw machine, the frame around the screens of the other machines, what the buttons do there |
 | `NovaArcadeFront` | In the HD-2D view the front of that machine instead of the frame: its painted boards, the glass with its name, the screen behind a curved pane, and a panel whose stick, buttons and lever move with what the player presses. A machine gets one with a line in `NovaArcadeFront_Looks` |
 | `NovaTouch` | Where the buttons of a touch screen lie, and which of them go away for a while |
+| `NovaTimer` | The optional run timer below the hearts, once per device even when the picture splits |
 | `NovaPace` | [The frame rate](PLATFORMS.md#the-frame-rate) in the corner, for who has switched it on |
 
 ## Rules
@@ -46,6 +47,12 @@ Messages, hearts and counters, names of places, prices, prompts and "Game Over" 
 - **Calm.** Things come within 5 to 10 steps and stay. What stands in the room is as calm as a breath: it comes in 14 and goes in 8, and neither slides nor grows (`NovaThingComes`). What moves for longer means something: low hearts beat, also between two warnings of the game, an arrow says that there is more.
 - **Nobody is told to press what isn't there** (`NovaHint_CanPress`). Small controllers and many handhelds have no stick that clicks. ZL opens Status there, and every hint shows it (`NovaBinding_Here`), as long as the player has neither chosen another button for it nor put something else on that one. Where there is no ZL either, "Status" stays out of the corner, and `Options > Controls` says that the button is missing.
 - **Who knows a button isn't told again.** "Status" in the corner, the word at a thing and the button of the item in hand each go once the player has used that button twice for it (`NovaKnown.gml`). They come back softly while Link stands still, the word at a thing after a second and a half, the others after four. "Status" also comes for eight seconds after a find that the panels show, and the button of the item after another one is in his hand. Whoever never opens the panels loses the word after ten minutes. A name with its price always stays. The uses are counted for each player and each button and lie in `nova-menu.ini` under `[Known]`, so another controller or another button begins anew. Pages and machines keep their hints, and so does the flat picture. The walk `hints` of `engine/tools/tour.py` goes through all of it.
+
+## Run timer
+
+`Options > Display > Run timer` starts off. The switch belongs to the device (`[Display] RunTimer` in `options.ini`), so restoring Display defaults turns it off and loading an adventure leaves it alone.
+
+The timer reads `Time_PlayingTotal()`. During a pause it uses the start of the pause until the clock deducts that time on resume. Once the final blow sets `Time_PlayingTotalEnd`, the timer uses that value and the ending's own `Time_Str` down to the hundredths. Only the leading zeroes differ. Draw it outside the cached hearts so a ticking clock need not repaint them. The `run-timer` and `run-timer-again` walks in `engine/tools/tour.py` cover the switch, restart, pause, finish and reset.
 
 ## In every window
 
