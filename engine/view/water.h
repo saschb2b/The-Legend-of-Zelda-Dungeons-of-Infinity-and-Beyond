@@ -75,6 +75,7 @@ public:
     int canvas() const { return canvases_[kShores]; }
     // Whether any of it, with its softest edge, lies on that canvas between two rows of the world. Ground without it need not ask how far the next shore is.
     bool reaches(bool upper, double top, double bottom) const;
+    bool has_pond(bool upper) const { return pond_.liquid != Liquid::kNone && pond_.upper == upper; }
     bool is_dry() const { return clear_; }  // none was near the last picture
     // A place in the room times the last two plus the first two is its place there, from 0 to 1.
     FloorPair::Mapping mapping(Place place) const;

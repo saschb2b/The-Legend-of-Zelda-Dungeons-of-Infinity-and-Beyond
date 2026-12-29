@@ -73,8 +73,9 @@ uniform vec3 OneHue;     // Stones differ from each other (StoneVariety): so muc
 uniform vec4 OtherHue;   // and in another way. The last number: so much wider is a joint at most
 uniform vec3 WholeHue;   // So much more or less than the colour of the drawing do all of them have,
 uniform vec3 TimberHue;  // and what is of wood between them
+uniform vec2 StoneKind;  // whether this piece has bricks, and whether it has hewn beams
 // A brick is known by its light, which is less than that of any stone. Where it stands in a wall it gets that back: its paint is dark enough.
-bool is_a_brick() { return shade.y > 0.53 && shade.y < 0.71; }
+bool is_a_brick() { return StoneKind.x > 0.0 && shade.y > 0.53 && shade.y < 0.71; }
 float light_of_bricks(bool crown) { return !crown && is_a_brick() ? 1.5 : 1.0; }
 // The number of a stone is its light. What has no stones has all of that, and the pale edge of a wall less than any stone. Cut stones are chosen by what follows from it here
 // (Tint, wall_masonry.cpp).
@@ -82,7 +83,7 @@ vec2 dice_of_stone() { return fract(floor(shade.y * 255.0 + 0.5) * vec2(0.618034
 float is_a_stone() { return step(0.53, shade.y) * step(shade.y, 0.986); }
 // A beam without joints has a number that says which way it lies, and whether it is hewn (WallCourses::kTimberAside).
 bool lies_across() { return mod(floor(shade.y * 255.0 + 0.5), 2.0) > 0.5; }
-bool is_hewn() { return shade.y > 0.986 && shade.y < 0.994; }
+bool is_hewn() { return StoneKind.y > 0.0 && shade.y > 0.986 && shade.y < 0.994; }
 // The strokes of the axe on that run along it, short and a little aslant, as the game draws them. So much is this the lower end of one, where the next one lies deeper.
 // `up` is that of on_stone().
 float stroke(float up, float wide) {

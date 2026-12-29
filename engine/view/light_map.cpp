@@ -133,6 +133,14 @@ void LightMap::draw_coarse(const Frame& frame, bool upper, const Shadows& shadow
         // Around the floor of the title the land goes on (valley.h). In the temple a floor may be only a small
         // part of the room, or missing altogether (trim_floors).
         Rectangle area = frame.camera.is_low() ? seen : room.with_land();
+        if (!frame.camera.is_low() && !frame.camera.is_around()) {
+            constexpr double kMargin = 48;
+            area = {std::max(area.left, static_cast<float>(frame.camera.first_column(kMargin))),
+                    std::max(area.top, static_cast<float>(frame.camera.north() - kMargin)),
+                    std::min(area.right, static_cast<float>(frame.camera.last_column(kMargin))),
+                    std::min(area.bottom, static_cast<float>(frame.camera.south() + kMargin))};
+            if (area.right <= area.left || area.bottom <= area.top) return;
+        }
         if (!room.around && room.hall && room.hall->windows == RoomWindow::kLake) {
             const Rectangle& lit = room.lit_floor[upper];
             area = {std::max(area.left, lit.left), std::max(area.top, lit.top), std::min(area.right, lit.right), std::min(area.bottom, lit.bottom)};

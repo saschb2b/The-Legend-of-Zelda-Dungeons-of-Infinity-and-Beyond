@@ -59,6 +59,23 @@ GroundTrace chips_of(const WallCrack& crack) {
 // In this order: the joined ground has more faces, and a picture asks for the piece of each of them.
 void RoomModel::finish_relief() {
     if (AllAround::is_on()) join_ground(relief);
+    for (Relief::Part& part : relief.parts) {
+        part.has_trodden = part.has_bricks = part.has_hewn = false;
+        const size_t begin = size_t{part.first} * 4, end = std::min(begin + size_t{part.count} * 4, relief.corners.size());
+        for (size_t i = begin; i + 3 < end; i += 4) {
+            float min_a = 1.0f, max_a = 0.0f;
+            for (size_t j = 0; j < 4; j++) {
+                const Corner& corner = relief.corners[i + j];
+                const bool trodden = corner.u > Relief::kTrodden - Relief::kMatter;
+                if (trodden) part.has_trodden = true;
+                const float a = trodden ? 1.0f : static_cast<float>((corner.colour >> 24) & 255u) / 255.0f;
+                min_a = std::min(min_a, a);
+                max_a = std::max(max_a, a);
+            }
+            if (min_a < 0.71f && max_a > 0.53f) part.has_bricks = true;
+            if (min_a < 0.994f && max_a > 0.986f) part.has_hewn = true;
+        }
+    }
     ground_and_walls.measure(relief.corners, relief.corners.size() / 4);
 }
 
@@ -268,6 +285,37 @@ bool RoomBuilder::step(const RoomModel* old) {
             }
             model.shown.add(model.props);
             model.scenery.measure_scenery(model.props.corners);
+            model.props.crystal_quads.clear();
+            model.props.globe_quads.clear();
+            model.props.window_quads.clear();
+            model.props.pool_quads.clear();
+            for (size_t i = 0; i + 3 < model.props.corners.size(); i += 4) {
+                bool has_crystal = false, has_globe = false, has_window = false, has_pool = false;
+                for (size_t j = 0; j < 4; j++) {
+                    const Corner& corner = model.props.corners[i + j];
+                    const uint32_t flags = (corner.colour >> 24) & 255u;
+                    const uint32_t kind = flags & 31u;
+                    if (kind == Matter::kCrystal) {
+                        has_crystal = true;
+                        if ((flags & 0xc0u) == 0x80u) has_globe = true;
+                    } else if (kind == Matter::kWet && flags >= 128u) {
+                        has_pool = true;
+                    }
+                    if (corner.u >= 98304.0f) {
+                        float v = corner.v;
+                        if (v >= 32768.0f) {
+                            v -= 65536.0f;
+                            if (v >= 65536.0f) v -= std::floor(v / 65536.0f) * 65536.0f;
+                        }
+                        if (v >= static_cast<float>(Atlas::kPaints) - 0.5f && v <= static_cast<float>(Atlas::kPaints) + 2.5f) has_window = true;
+                    }
+                }
+                const uint32_t quad = static_cast<uint32_t>(i / 4);
+                if (has_crystal) model.props.crystal_quads.push_back(quad);
+                if (has_globe) model.props.globe_quads.push_back(quad);
+                if (has_window) model.props.window_quads.push_back(quad);
+                if (has_pool) model.props.pool_quads.push_back(quad);
+            }
             model.props_mesh = send(model.props.corners);
             if (model.hall) {
                 StoreySite site = site_of_storey();
@@ -355,7 +403,8 @@ bool RoomBuilder::paint_pools() {
     if (pools_) {
         const FreePools::Part& part = pools_->part();
         const float left = static_cast<float>(model.left) + static_cast<float>(part.left), top = static_cast<float>(model.top) + static_cast<float>(part.top);
-        if (part.width) model.pools[pools_on_] = {graphics_.add_texture(pools_->take()), {left, top, left + static_cast<float>(part.width), top + static_cast<float>(part.height)}};
+        const bool has_built = part.width == 0 || std::any_of(part.tiles.begin(), part.tiles.end(), [](uint8_t k) { return k == FreePools::kBuilt; });
+        model.pools[pools_on_] = {part.width ? graphics_.add_texture(pools_->take()) : 0, {left, top, left + static_cast<float>(part.width), top + static_cast<float>(part.height)}, has_built};
         pools_.reset();
         pools_on_++;
     }

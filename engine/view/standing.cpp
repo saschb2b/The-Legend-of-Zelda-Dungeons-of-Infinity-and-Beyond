@@ -595,6 +595,7 @@ void Standing::prepare(const Frame& frame, Using what) {
     look.put_scenery();
     if (what == kScenery) put_weathercock(frame);
     else if (what == kBodies || what == kStoreys) put(graphics_, "Vane", {0, 0, 0, 0});
+    if (what == kBodies || what == kScenery) put(graphics_, "BodyFlags", {0, 0, 0});
     if (frame.kinds && what == kScenery) frame.kinds->put_scenery(frame.camera, rooms_);
     put(graphics_, "Rain", frame.lighting.rain() ? 1.0f : 0.0f);
     constexpr float kLeast = 0.05f;  // Nobody gets lost in the dark.
@@ -829,10 +830,21 @@ void Standing::draw_kind(const Frame& frame, RoomModels::Which which, Props::Gro
         put_kind(frame, room, group, kind, from, to, light);
         const Look look(graphics_, shaders_, frame);
         const auto draw = [&](const Props::Range& part, float there) {
+            const auto has_in = [&](const std::vector<uint32_t>& list) {
+                if (list.empty()) return false;
+                const auto it = std::lower_bound(list.begin(), list.end(), part.first);
+                return it != list.end() && *it < part.first + part.count;
+            };
+            const float crystal = kind == Props::kPlants ? 0.0f : has_in(room.props.globe_quads) ? 2.0f : has_in(room.props.crystal_quads) ? 1.0f : 0.0f;
+            const float window = kind != Props::kPlants && has_in(room.props.window_quads) ? 1.0f : 0.0f;
+            const float pool = kind != Props::kPlants && has_in(room.props.pool_quads) ? 1.0f : 0.0f;
+            const bool has_flags = crystal > 0.0f || window > 0.0f || pool > 0.0f;
+            if (has_flags) put(graphics_, "BodyFlags", {crystal, window, pool});
             if (there < 1) put(graphics_, "There", there);
             if (kind == Props::kBodies) swinging_.draw(room, part, look.picture(kind));
             else graphics_.draw_mesh(room.props_mesh, part.first, part.count, look.picture(kind));
             if (there < 1) put(graphics_, "There", 1.0f);
+            if (has_flags) put(graphics_, "BodyFlags", {0, 0, 0});
         };
         const auto draw_others = [&](const Props::Range& part) {  // without those that are on their way out
             if (thins_) thins_->each_other(room, part.first, part.count, [&](uint32_t first, uint32_t count) { draw({first, count}, 1); });
@@ -970,7 +982,9 @@ void Standing::draw_broken(const Frame& frame, double until, bool only_glass) {
         put(graphics_, "Own", kOwn);
         put_veil(run->y);
         if (shaders_.has_rows()) graphics_.set_alpha_mark(row_of(frame, run->x, run->y, 0));
+        if (!is_painted) put(graphics_, "BodyFlags", {2.0f, 1.0f, 1.0f});
         broken_.draw(*run, look.picture(Props::kBodies), shaders_.have_all(), frame.density);
+        if (!is_painted) put(graphics_, "BodyFlags", {0, 0, 0});
         if (is_painted) continue;
         look.put_flat(Atlas::kScenery, frame.density);
         if (canvases_.structure) canvases_.structure->put_things();

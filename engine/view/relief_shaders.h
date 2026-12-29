@@ -433,6 +433,7 @@ vec4 print_at(vec2 on) {
 vec4 print_at(vec2 on) { return texture2D(Shadow, vec2(on.x, OnPrints.x + clamp(on.y, 0.001, 0.999) * OnPrints.y)); }
 #endif
 uniform float Parapet;
+uniform float HasTrodden;     // 1 if this piece carries Relief::kTrodden, 0 otherwise
 void main() {
     if (Parapet > 0.0 && world.y > Parapet) discard;
 #ifdef AROUND
@@ -454,7 +455,7 @@ void main() {
     vec4 made = matter, woven = weave;
     float off = 99.0;
     float soil = 0.0;
-    if (is_trodden()) {
+    if (HasTrodden > 0.0 && is_trodden()) {
         // Its edge is frayed as far as blades reach. On its other side there is soil between them.
         float blades = turf_at(world.xy / 72.0).b - 0.60;
         off = from_way();
@@ -479,7 +480,7 @@ void main() {
     // Whoever looks into water sees what lies below it, somewhere else than on a dry floor. The steps of a wall stand in it and are none.
     vec4 shore = Wet.x > 0.0 && !plain ? texture2D(Water, OnWater.xy + world.xy * OnWater.zw) : vec4(0.0);
     float water = shore.r * level;
-    vec2 middle = vec2(0.0), from = off < 90.0 ? trodden(off, middle) : at.xy, where = from;
+    vec2 middle = vec2(0.0), from = HasTrodden > 0.0 && off < 90.0 ? trodden(off, middle) : at.xy, where = from;
     if (Wet.x > 0.0 && !plain && shore.b < 0.03 && Ground.a <= 0.0) {
         lies = 1.0;
         hollow = shore.r * 5.0 - 1.0;
@@ -498,7 +499,7 @@ void main() {
     from += fine.rg * (CloseHue.a * near * smoothstep(0.965, 0.995, shade.x));
 #endif
     where = plain ? its_pixel() : mix(read_skin(from), from, ground);
-    if (off > 0.0 && off < 90.0) where = middle;
+    if (HasTrodden > 0.0 && off > 0.0 && off < 90.0) where = middle;
     float moves = ground * step(skin.r, 0.42), ember = ground * clamp((0.47 - skin.g) * 2.4, 0.0, 1.0), loose = ground * (1.0 - moves) * clamp((0.6 - skin.r) * 7.1, 0.0, 1.0);
     if (moves > 0.5) {
         // A floor that moves: 0 up, 1 down, 2 to the left, 3 to the right. What it shows comes again after eight pixels.
@@ -507,8 +508,8 @@ void main() {
         read_skin(at.xy + (way < 1.5 ? vec2(0.0, gone) : vec2(gone, 0.0)));
     }
     vec4 pixel = picture(roof, where);
-    if (soil > 0.0) pixel.rgb = mix(pixel.rgb, flat_at(at.xy).rgb, soil) * (1.0 - 3.0 * soil * (0.75 - soil));  // dark where one ends and the other begins
-    if (abs(off) < kSoftEdge) pixel.rgb = mix(flat_at(off > 0.0 ? at.xy : middle).rgb, pixel.rgb, 0.5 + 0.5 * smoothstep(0.0, kSoftEdge, abs(off)));
+    if (HasTrodden > 0.0 && soil > 0.0) pixel.rgb = mix(pixel.rgb, flat_at(at.xy).rgb, soil) * (1.0 - 3.0 * soil * (0.75 - soil));  // dark where one ends and the other begins
+    if (HasTrodden > 0.0 && abs(off) < kSoftEdge) pixel.rgb = mix(flat_at(off > 0.0 ? at.xy : middle).rgb, pixel.rgb, 0.5 + 0.5 * smoothstep(0.0, kSoftEdge, abs(off)));
     float there = smoothstep(0.0, 0.35, shade.y) * pixel.a * (1.0 - Gone);
     if (there < 0.004) {
         gl_FragColor = vec4(0.0);
@@ -525,7 +526,7 @@ void main() {
     float sunk = !skinned ? 0.0 : depth_there() * (1.0 - ground);
     vec2 own = clamp((skin.rg - 0.6) * 2.5, 0.0, 1.0);
     own.x = mix(own.x, 0.5, moves);
-    vec3 colour = pixel.rgb * (skinned ? skin.a * 2.0 : 1.0) * edge_shade(off);
+    vec3 colour = pixel.rgb * (skinned ? skin.a * 2.0 : 1.0) * (HasTrodden > 0.0 && off < 90.0 ? edge_shade(off) : 1.0);
 #ifdef AROUND
     if (plain && !roof) colour *= left_above(world);
 #endif
@@ -956,6 +957,7 @@ uniform vec4 Screen;          // the last: the height of the floor that it belon
 uniform float Darker;         // so much darker is a floor without the main light,
 uniform vec3 ShadeHue;        // and what is left has this colour
 uniform float Parapet;
+uniform float HasTrodden;     // 1 if this piece carries Relief::kTrodden, 0 otherwise
 void main() {
     if (Parapet > 0.0 && world.y > Parapet) discard;
 #ifdef AROUND
@@ -972,8 +974,8 @@ void main() {
     float off = 99.0;
     // Only the ground of the forest says so (Relief::kTrodden), and nothing is read for it anywhere else. Its rooms have a `Roof` like those of a dungeon:
     // below 0 is the turf around the village.
-    if (is_trodden()) off = from_way();
-    vec2 middle = vec2(0.0), from = off < 90.0 ? trodden(off, middle) : at.xy;
+    if (HasTrodden > 0.0 && is_trodden()) off = from_way();
+    vec2 middle = vec2(0.0), from = HasTrodden > 0.0 && off < 90.0 ? trodden(off, middle) : at.xy;
 #ifdef SMALL
     from = at.xy;  // In its skin lies the shade of what stands still, too (structure.h), and that of another place is another one.
 #endif
@@ -991,15 +993,15 @@ void main() {
     from += fine.rg * (CloseHue.a * near * smoothstep(0.965, 0.995, shade.x));
 #endif
     vec2 where = plain ? its_pixel() : read_skin(from);
-    vec4 pixel = picture(roof, off > 0.0 && off < 90.0 ? middle : where);
+    vec4 pixel = picture(roof, HasTrodden > 0.0 && off > 0.0 && off < 90.0 ? middle : where);
     // There are no blades and no soil between them as in the full quality. One lies over the other a little, or that edge would have steps.
-    if (abs(off) < kSoftEdge) pixel = mix(flat_at(off > 0.0 ? at.xy : middle), pixel, 0.5 + 0.5 / kSoftEdge * abs(off));
+    if (HasTrodden > 0.0 && abs(off) < kSoftEdge) pixel = mix(flat_at(off > 0.0 ? at.xy : middle), pixel, 0.5 + 0.5 / kSoftEdge * abs(off));
     float there = smoothstep(0.0, 0.35, shade.y) * pixel.a * (1.0 - Gone);
     if (there < 0.004) {
         gl_FragColor = vec4(0.0);
         return;
     }
-    vec3 colour = pixel.rgb * (plain ? hue_of_stone() * worked_stone(roof && !is_ledge()) : vec3(roof && Roof.x < 0.0 ? 1.0 : skin_tone)) * (off < 90.0 ? edge_shade(off) : 1.0);
+    vec3 colour = pixel.rgb * (plain ? hue_of_stone() * worked_stone(roof && !is_ledge()) : vec3(roof && Roof.x < 0.0 ? 1.0 : skin_tone)) * (HasTrodden > 0.0 && off < 90.0 ? edge_shade(off) : 1.0);
     // The better qualities also find more of the sky over the uppermost ledge of a wall. Here that of smooth stone has all of the light from above instead, though something stands
     // behind it: by that line one sees where a wall goes on further up. The pale edge of a rough one shows them no lamps for it, and here it never does. With all of that light
     // it would be a line of chalk around the whole room.
@@ -1117,7 +1119,7 @@ void main() {
         colour = mix(colour, sea * mix(1.0, seen, surface), covers);
         much = mix(much, vec4(max(much.rgb, vec3(Deep.a * body * (1.7 + 2.0 * depth))), much.a * lies), water);
         water *= body;
-    } else if (lies < 0.5 && shore.g > 0.01) {
+    } else if (FreeOnly <= 0.5 && lies < 0.5 && shore.g > 0.01) {
         float gloss = 0.0;
         much.rgb += Shallow.rgb * lay_edge(shore, 1.0, colour, gloss);
         much.a *= 1.0 + 2.0 * gloss;
@@ -1137,7 +1139,7 @@ void main() {
     float white = dot(much.rgb, vec3(0.30, 0.59, 0.11));
     much.rgb = mix(much.rgb, vec3(white), max((Roof.x < 0.0 ? 0.65 : 0.85) * water, 0.70 * skin_own));
     if (Roof.x >= 0.0) much.rgb /= 1.0 + 0.90 * max(white - 0.62, 0.0) * water;
-    float of_pit = rock_of_pit();
+    float of_pit = plain ? rock_of_pit() : 0.0;
     vec3 glow_there = from_lava(world, of_pit);
     much.rgb += glow_there * mix(0.26 + 0.49 * shade.x, 0.16 + 0.83 * shade.x, of_pit);
     // Here its rock has no bumps with a shade of their own, so what lies higher is darker as a whole, and so is what looks up and away from the lava. Right over that it glows.

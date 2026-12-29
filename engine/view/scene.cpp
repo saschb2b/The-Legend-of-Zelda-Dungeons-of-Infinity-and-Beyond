@@ -898,7 +898,8 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             const float way = pass == Relief::kWays ? room.ways[part.side] : 1;
             const bool is_face = part.across || part.down;
             if (way <= 0 || (pass == Relief::kWays && room.is_buried(part.side)) || (is_face && camera.is_around() && !is_before(part))) return;
-            if (is_face && &room == before && faces.count > 0 && part.first == faces.first + faces.count) {
+            if (is_face && &room == before && faces.count > 0 && part.first == faces.first + faces.count &&
+                part.has_trodden == faces.has_trodden && part.has_bricks == faces.has_bricks && part.has_hewn == faces.has_hewn) {
                 faces.count += part.count;
                 return;
             }
@@ -920,6 +921,8 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             before = &room;
             lit = light;
             put(graphics_, "Level", part.layer == Relief::kLevel ? std::max(room.relief.goes_on, 1.0f) : 0.0f);
+            put(graphics_, "HasTrodden", part.has_trodden ? 1.0f : 0.0f);
+            put(graphics_, "StoneKind", {part.has_bricks ? 1.0f : 0.0f, part.has_hewn ? 1.0f : 0.0f});
             if (is_face) {
                 faces = part;
                 return;
@@ -963,7 +966,18 @@ const LiquidLook& Scene::liquid_on(const RoomModel& room, Relief::Pass pass) con
 // Only ground near a liquid asks how far its shore is. The castle's moat is a few rows of all the forest, and pools are a corner of their room.
 void Scene::put_wet(const Frame& frame, const RoomModel& room, Relief::Pass pass, bool is_near) {
     const Lighting::Room& light = frame.lighting.room(room.index);
-    put(graphics_, "Wet", {is_near ? liquid_on(room, pass).on : 0.0f, light.mood.polish, frame.time, light.open});
+    const LiquidLook& liquid = liquid_on(room, pass);
+    put(graphics_, "Wet", {is_near ? liquid.on : 0.0f, light.mood.polish, frame.time, light.open});
+    const bool upper = pass != Relief::kLowerRim && pass != Relief::kLower;
+    bool only_free = is_near && liquid.on > 0 && liquid.ground[3] <= 0 && !water.has_pond(upper);
+    if (only_free) {
+        rooms_.each([&](const RoomModel& other) {
+            only_free = only_free && !other.pools[upper].has_built &&
+                        (other.liquids[upper] == Liquid::kNone || other.pools[upper].texture != 0) &&
+                        !(other.fairy_pool.picture && other.fairy_pool.upper == upper);
+        });
+    }
+    put(graphics_, "FreeOnly", only_free ? 1.0f : 0.0f);
 }
 
 // What the shader of the relief has to know of a room.

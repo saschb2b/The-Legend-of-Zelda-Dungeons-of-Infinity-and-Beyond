@@ -72,6 +72,7 @@ struct RoomModel {
     struct Pools {
         int texture = 0;                               // how deep they are (free_pools.h). 0: there are none,
         Rectangle place;                               // or in this part of the engine's room
+        bool has_built = false;                        // whether any liquid on this floor lies in a built basin
     };
     Pools pools[2];                                    // of a liquid that lies free on its lower floor and on the upper one
     FairyPoolPlace fairy_pool;                         // that of the fairies, if this room is theirs
