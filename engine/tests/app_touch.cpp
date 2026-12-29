@@ -121,7 +121,7 @@ void check_picture(const TouchScreen& size, const char* turn) {
     if (!rig.ready) return;
     std::string error;
     const std::vector<uint8_t> file = make_picture();
-    check(rig.picture.start({file.data(), file.size()}, error) && rig.picture.started(), name + ": " + error);
+    check(rig.picture.start({file.data(), file.size()}, error, {}) && rig.picture.started(), name + ": " + error);
     const Pixels nothing_held = rig.draw(0);
     check(nothing_held.width == size.width && nothing_held.height == size.height, name + ", size");
 
@@ -177,7 +177,7 @@ void check_filled() {
     if (!rig.ready) return;
     std::string error;
     const std::vector<uint8_t> file = make_picture();
-    check(rig.picture.start({file.data(), file.size()}, error), error);
+    check(rig.picture.start({file.data(), file.size()}, error, {}), error);
     const auto corner = [&](double time) { return at(rig.draw(time), 2, 636); };  // of the window, where no button is
     const auto fill = [&](bool on) {
         rig.touch.fill(on);
@@ -206,7 +206,7 @@ void check_thing() {
     if (!rig.ready) return;
     std::string error;
     const std::vector<uint8_t> file = make_picture();
-    check(rig.picture.start({file.data(), file.size()}, error), error);
+    check(rig.picture.start({file.data(), file.size()}, error, {}), error);
     check(rig.graphics.start(Window::find_function, error), "for the surface: " + error);
     const int surface = rig.graphics.add_surface(40, 40);
     constexpr Colour kQuarters[] = {{250, 0, 0}, {0, 250, 0}, {0, 0, 250}, {240, 240, 240}};
@@ -270,7 +270,7 @@ void check_editor() {
     if (!rig.ready) return;
     std::string error;
     const std::vector<uint8_t> file = make_picture();
-    check(rig.picture.start({file.data(), file.size()}, error), error);
+    check(rig.picture.start({file.data(), file.size()}, error, {}), error);
     const auto draw = [&](double time) {
         rig.touch.set_use(Controls::kPlay);
         return rig.draw(time);
@@ -307,7 +307,7 @@ void check_broken() {
     if (!rig.ready) return;
     std::string error;
     const uint8_t nonsense[] = {1, 2, 3};
-    check(!rig.picture.start({nonsense, sizeof nonsense}, error) && !error.empty(), "a picture that is none: " + error);
+    check(!rig.picture.start({nonsense, sizeof nonsense}, error, {}) && !error.empty(), "a picture that is none: " + error);
     check(rig.picture.started(), "it is not tried again in every step");
     const Pixels pixels = rig.draw(0);
     const Controls::Shape& a = rig.touch.shape(Controls::kA);
@@ -316,7 +316,7 @@ void check_broken() {
     rig.picture.stop();
     check(!rig.picture.started(), "stopped");
     const std::vector<uint8_t> file = make_picture();
-    check(rig.picture.start({file.data(), file.size()}, error), "it works again afterwards");
+    check(rig.picture.start({file.data(), file.size()}, error, {}), "it works again afterwards");
     rig.picture.stop();
     rig.picture.stop();
 }

@@ -229,6 +229,16 @@ void TiltedCamera::widen(const Sides& more) {
     east_ = std::max(middle() + (1 - off_x_) * far / across_ - x - width_, 0.0);
 }
 
+void TiltedCamera::slide(double across, double down) {
+    // middle() and axis() stay where they were. Move both the projection and the centre of any close-up.
+    x -= across;
+    y -= down;
+    off_x_ += 2 * across / width_;
+    off_y_ += 2 * down / height_;
+    near_x_ += 2 * across / width_;
+    near_y_ += 2 * down / height_;
+}
+
 void TiltedCamera::show_beside(const Sides& more) {
     const double left = x + more_.left, top = y + more_.top;
     more_ = more;

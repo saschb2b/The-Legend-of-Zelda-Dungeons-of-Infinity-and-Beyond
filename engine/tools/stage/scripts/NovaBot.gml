@@ -407,7 +407,7 @@ function NovaBot_Plan(bot, tx, ty, begins = undefined) {
     var wide = place.width div NovaBot_Cell, high = place.height div NovaBot_Cell, one = wide * high;
     var known = array_create(one * 2, 0), far = array_create(one * 2, -1), from = array_create(one * 2, -1);
     var list = ds_list_create();
-    var best = -1, least = 1000000, order = [], head = 0, open = NovaBot_IsOpen(), warps = instance_exists(oWarp), fights = bot.inside != undefined && bot.inside[0] == "fight";
+    var best = -1, least = 1000000, ledge = undefined, order = [], head = 0, open = NovaBot_IsOpen(), warps = instance_exists(oWarp), fights = bot.inside != undefined && bot.inside[0] == "fight";
     var gi = clamp(round(tx / NovaBot_Cell), 0, wide - 1), gj = clamp(round((ty - NovaBot_Down) / NovaBot_Cell), 0, high - 1);
     with (oLink) {
         // He stands beside the grid: the free point of it that is nearest to him, or to the place from which the way begins
@@ -419,6 +419,18 @@ function NovaBot_Plan(bot, tx, ty, begins = undefined) {
             if (away < near && NovaBot_IsFreePlace(left + i * NovaBot_Cell, top + j * NovaBot_Cell, up ? UPPER : LOWER, list)) {
                 near = away;
                 start = (up ? one : 0) + j * wide + i;
+            }
+        }
+        if (start < 0 && begins == undefined) {
+            // Somebody has thrown him onto a ledge between a wall and a pit, too narrow for the grid. He goes straight along it, to the nearest free point in one of the four directions
+            for (var way = 0; way < 4; way++) for (var gone = 2; gone <= 72 && gone < near; gone += 2) {
+                var px = x + ((way == 3) - (way == 2)) * gone, py = y + ((way == 1) - (way == 0)) * gone;
+                if (!NovaParty_CanStand(px, py)) break;
+                var i = round((px - left) / NovaBot_Cell), j = round((py - top) / NovaBot_Cell);
+                if (i < 0 || j < 0 || i >= wide || j >= high || !NovaBot_IsFreePlace(left + i * NovaBot_Cell, top + j * NovaBot_Cell, up ? UPPER : LOWER, list)) continue;
+                near = gone;
+                start = (up ? one : 0) + j * wide + i;
+                ledge = [px - left, py - global.CurrentRoomY];
             }
         }
         if (start >= 0) {
@@ -500,6 +512,7 @@ function NovaBot_Plan(bot, tx, ty, begins = undefined) {
         }
         at = chosen;
     }
+    if (ledge != undefined) array_insert(path, 0, ledge);
     if (bot.tells) NovaBot_Say("way to " + string(tx) + "," + string(ty) + " misses " + string(bot.miss) + ": " + string(path));
     return array_length(path) > 0;
 }

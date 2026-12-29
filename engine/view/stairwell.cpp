@@ -148,10 +148,10 @@ void Stairwell::look(const Stage& rooms, const std::vector<Stand>& stands, int64
     float ahead = 4;  // His light goes before him,
     for (const Stand& one : stands) {
         if (!one.type->hero && !one.type->held) continue;
-        constexpr double kFeet = 2;    // so far below his place his picture ends
-        constexpr float kBehind = 32;  // and so far the other one is behind him
-        const bool is_first = std::max<int>(one.hero, 0) == stair_.first;
-        const Place at = is_first ? hero_ : place_of(stair_.walked - kBehind, stair_.side);
+        constexpr double kFeet = 2;  // so far below his place his picture ends
+        const float behind = stair_.behind[static_cast<size_t>(std::max<int>(one.hero, 0))];
+        const bool is_first = behind <= 0;
+        const Place at = is_first ? hero_ : place_of(stair_.walked - behind, stair_.side);
         if (one.type->lantern && (is_first || ahead > 0)) lit = at, ahead = -6;  // or it hangs at a belt, on the side that one sees from behind
         Stand stand = one;
         stand.level = kLevelUpper;

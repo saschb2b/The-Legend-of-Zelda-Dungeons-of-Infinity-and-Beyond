@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""One hidden game per player, through a separate UDP line per guest with a fixed round trip."""
+import argparse
+import heapq
+import os
+from pathlib import Path
+import random
+import selectors
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+
+from online import CODE, ROOT, SUM, fill_memory
+
+
+def port():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
+
+
+class Link:
+    def __init__(self, host, delay, loss, seed):
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.socket.bind(('127.0.0.1', 0))
+        self.port = self.socket.getsockname()[1]
+        self.host = ('127.0.0.1', host)
+        self.delay = delay / 2000
+        self.loss = loss / 100
+        self.random = random.Random(seed)
+        self.until = 0
+        self.done = False
+        self.thread = threading.Thread(target=self.forward)
+        self.thread.start()
+
+    def forward(self):
+        guest = None
+        queue = []
+        number = 0
+        while not self.done:
+            now = time.monotonic()
+            while queue and queue[0][0] <= now:
+                _, _, to, packet = heapq.heappop(queue)
+                if now >= self.until:
+                    self.socket.sendto(packet, to)
+            self.socket.settimeout(max(0.0001, min(0.05, queue[0][0] - now)) if queue else 0.05)
+            try:
+                packet, peer = self.socket.recvfrom(2048)
+            except socket.timeout:
+                continue
+            if peer != self.host:
+                guest = peer
+            to = guest if peer == self.host else self.host
+            if to and time.monotonic() >= self.until and self.random.random() >= self.loss:
+                number += 1
+                heapq.heappush(queue, (time.monotonic() + self.delay, number, to, packet))
+
+    def close(self):
+        self.done = True
+        self.thread.join()
+        self.socket.close()
+
+
+class Adventure:
+    def __init__(self, args, folder):
+        self.args = args
+        self.folder = folder
+        self.host = port()
+        self.lines = {}
+        self.players = {}
+        self.sums = {}
+        self.buffers = {}
+        self.events = selectors.DefaultSelector()
+        self.limit = time.monotonic() + args.timeout
+        self.code = None
+        self.notices = []
+        self.visits = {}
+        self.left = False
+        self.bad_sum = False
+
+    def start(self, i):
+        folder = self.folder / str(i)
+        folder.mkdir()
+        (folder / 'options.ini').write_text('[Display]\nHD2D="0"\n')
+        stage = '1 day 5 10\n2 play 0\n16 floor 1\n205 safe\n' if not i else '1 day 5 10\n2 menu\n'
+        stage = '1 most 4\n' + stage
+        if not i and self.args.fault == 'leave':
+            stage += '2100 net leave 2\n'
+        (folder / 'nova-stage.txt').write_text(stage)
+        if i:
+            self.lines[i] = Link(self.host, self.args.delay, self.args.loss, i)
+        through = f'home:{self.lines[i].port if i else self.host}'
+        buttons = '206:12:210,' + ','.join(f'{at}:{12 + (n + i) % 4}:{at + 16},{at + 25}:0:{at + 28}'
+                                         for n, at in enumerate(range(480, 15000, 103)))
+        command = [self.args.build / 'beyond', '--hidden', '--fast', '--strict', '--screen', '320x240', '--seed', str(2 + i),
+                   '--saves', folder, '--additions', self.args.build / 'stage/beyond.pack', '--input', buttons,
+                   '--through', through, '--steps', '90000', '--together', 'invite' if not i else 'join:' + self.code, self.args.game]
+        if self.args.fault == 'resync' and i == self.args.players - 1:
+            command[-1:-1] = ['--set', 'oLink.x=12345@359']
+        env = dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='1')
+        game = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+        self.events.register(game.stdout, selectors.EVENT_READ, i)
+        self.players[i] = game
+        self.buffers[i] = b''
+        self.sums[i] = {}
+
+    def wait(self, ready):
+        while not ready():
+            events = self.events.select(max(0, self.limit - time.monotonic()))
+            if not events:
+                raise RuntimeError('No matching steps before the time limit')
+            for key, _ in events:
+                i = key.data
+                data = os.read(key.fd, 65536)
+                if not data:
+                    raise RuntimeError(f'{i} went home')
+                with (self.folder / str(i) / 'output').open('ab') as log:
+                    log.write(data)
+                lines = (self.buffers[i] + data).split(b'\n')
+                self.buffers[i] = lines.pop()
+                for raw in lines:
+                    line = raw.decode(errors='replace')
+                    if match := CODE.search(line):
+                        self.code = match[1]
+                    if line.startswith('Together:'):
+                        self.notices.append((i, line))
+                    if 'Together: received step' in line:
+                        self.visits.setdefault(i, []).append(int(line.split()[-1]))
+                    if i == 2 and self.args.fault == 'leave' and 'Together: back home' in line:
+                        self.left = True
+                        break
+                    if self.args.fault == 'resync' and ' differs,' in line and i in (0, self.args.players - 1):
+                        self.bad_sum = True
+                        continue
+                    if ' differs,' in line or 'Together: gone' in line or 'Together: back home' in line:
+                        raise RuntimeError(f'{i} {line}')
+                    if match := SUM.search(line):
+                        frame, value, heroes, delay = match.groups()
+                        entry = value, int(heroes)
+                        if self.args.fault == 'resync' and i == self.args.players - 1 and len(self.visits[i]) < 2:
+                            continue
+                        for other in self.sums.values():
+                            if other.get(int(frame), entry) != entry:
+                                raise RuntimeError(f'{i} disagrees at {frame}')
+                        self.sums[i][int(frame)] = entry
+                        if not 2 <= int(delay) <= 12:
+                            raise RuntimeError(f'Bad delay {delay}')
+
+    def together(self, seconds):
+        count = len(self.players)
+        first = max(max(sums, default=0) for sums in self.sums.values())
+        def ready():
+            end = min(max(sums, default=0) for sums in self.sums.values())
+            return end >= first + seconds * 60 and all(sums.get(n, ('', 0))[1] == count for sums in self.sums.values()
+                                                      for n in range(end - (seconds - 1) * 60, end + 1, 60))
+        self.wait(ready)
+        end = min(max(sums) for sums in self.sums.values())
+        print(f'{count} programs, {self.args.delay} ms, {self.args.loss}% loss, {seconds} matching sums through {end}, last {self.sums[0][end][0]}', flush=True)
+
+    def play(self):
+        self.start(0)
+        self.wait(lambda: self.code)
+        for i in range(1, self.args.players):
+            self.start(i)
+            if self.args.fault == 'resync' and i == self.args.players - 1:
+                self.wait(lambda: len(self.visits.get(i, [])) == 2)
+                if not self.bad_sum:
+                    raise RuntimeError('No difference before replacement')
+            self.together(self.args.seconds if i >= 2 else 2)
+        if self.args.fault == 'resync':
+            if self.visits != {i: [i, i] if i == self.args.players - 1 else [i] for i in range(1, self.args.players)}:
+                raise RuntimeError(f'Unexpected copies {self.visits}')
+            print('Only the guest with a bad sum got another copy')
+
+        if self.args.fault == 'silence':
+            before = max(self.sums[0])
+            self.lines[2].until = time.monotonic() + 3
+            self.wait(lambda: (0, 'Together: place 2 away') in self.notices)
+            self.wait(lambda: (0, 'Together: place 2 back') in self.notices)
+            if max(self.sums[0]) <= before + 60:
+                raise RuntimeError('The others waited for the missing guest')
+            self.wait(lambda: len(self.visits[2]) == 2)
+            self.together(5)
+            if self.visits != {i: [i, i] if i == 2 else [i] for i in range(1, self.args.players)}:
+                raise RuntimeError(f'Unexpected copies {self.visits}')
+            print('Only place 2 caught up after three seconds away')
+        if self.args.fault in ('leave', 'kill'):
+            if self.args.fault == 'leave':
+                self.wait(lambda: self.left)
+            game = self.players.pop(2)
+            self.events.unregister(game.stdout)
+            self.sums.pop(2)
+            game.kill()
+            game.wait()
+            self.together(4)
+            self.start(4)
+            self.together(5)
+            if self.visits.get(4) != [2]:
+                raise RuntimeError(f'Unexpected place after replacement {self.visits}')
+            print('The new guest took the empty middle place')
+
+    def close(self):
+        for game in self.players.values():
+            if game.poll() is None:
+                game.kill()
+            game.wait()
+        self.events.close()
+        for line in self.lines.values():
+            line.close()
+
+
+if __name__ == '__main__':
+    fill_memory()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--build', type=Path, default=ROOT / 'build')
+    parser.add_argument('--game', type=Path, default=os.environ.get('BEYOND_ORIGINAL', ROOT.parent / 'data'))
+    parser.add_argument('--players', type=int, default=4, choices=[3, 4])
+    parser.add_argument('--delay', type=int, default=40)
+    parser.add_argument('--loss', type=int, default=0)
+    parser.add_argument('--seconds', type=int, default=60)
+    parser.add_argument('--timeout', type=int, default=360)
+    parser.add_argument('--keep', type=Path)
+    parser.add_argument('--fault', choices=['silence', 'leave', 'kill', 'resync'])
+    args = parser.parse_args()
+    if args.fault == 'leave' and args.seconds > 5:
+        parser.error('Use --seconds 5 or less so all guests arrive before the departure')
+    with tempfile.TemporaryDirectory() as work:
+        folder = args.keep or Path(work)
+        folder.mkdir(exist_ok=True, parents=True)
+        adventure = Adventure(args, folder)
+        try:
+            adventure.play()
+        finally:
+            adventure.close()

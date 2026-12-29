@@ -1,0 +1,1 @@
+- **Turn down camera shake and flashes in Options > Accessibility.** At zero the camera stays still when the ground shakes and lightning becomes a soft glow. These choices stay on this device. Infinite hearts and rupees are on the same page and still belong to each player.

@@ -4,6 +4,9 @@
 function NovaHD_Native(){ return false; }
 function NovaHD_On(){ return false; }
 
+//How the view goes through doors indoors. Both players use this choice, also when the picture splits.
+function NovaHD_Between(way) { global.NovaRoomMotion = way; } // 0 slide, 1 fade, 2 fly
+
 //Whether the view gives threads in a carpet light of their own
 function NovaHD_Shines(){ return false; }
 

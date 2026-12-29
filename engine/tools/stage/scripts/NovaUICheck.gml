@@ -306,7 +306,7 @@ function NovaUI_CheckFingers() {
 // Wherever the hero falls, "Game Over" and what one can do then lie beside him and in the picture. With --touch 3 for the row of a phone
 function NovaUI_CheckOver() {
     var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height()), scale = min(layout.world_height / 240, layout.world_width / 270);
-    var over = NovaOver_New(), y_before = oLink.y;
+    var over = NovaOver_New(3), y_before = oLink.y;
     over.finger = NovaTouch_Finger() / scale;
     for (var y = 24; y <= 220; y += 4) {
         oLink.y = oCamera.Y + y;
