@@ -991,10 +991,22 @@ void HdView::keep_old_view() {
     const int scene = scene_.last_picture();
     if (!scene || graphics_.is_blank(scene)) return;
     const Size size = fitting_.finished;
-    old_view_ = graphics_.add_surface(size.width, size.height);
+    const Rectangle all = window_.is_there() ? window_.all() : Rectangle{0, 0, static_cast<float>(size.width), static_cast<float>(size.height)};
+    const Rectangle part = window_.game_part();
+    old_view_ = graphics_.add_surface(static_cast<int>(all.right), static_cast<int>(all.bottom));
     graphics_.set_bright(old_view_, shaders_.are_bright());
     if (!graphics_.set_target(old_view_)) return drop_old_view();
-    finish(scene, scene_.camera, lighting_, staging_.stage(), {0, 0, static_cast<float>(size.width), static_cast<float>(size.height)});
+    if (window_.is_there()) {
+        // The middle and the two sides were drawn separately. They travel as one picture.
+        const Graphics::Settings before = graphics_.settings();
+        graphics_.set_matrix(Graphics::kWorld, {});
+        graphics_.set_shader(-1);
+        graphics_.set_blending(false);
+        window_.show(all, window_.placing());
+        graphics_.set_settings(before);
+    }
+    finish(scene, scene_.camera, lighting_, staging_.stage(),
+           {part.left * all.right, part.top * all.bottom, part.right * all.right, part.bottom * all.bottom});
     graphics_.reset_target();
     changed_view_ = time_;
 }
@@ -1016,7 +1028,13 @@ void HdView::show_old_view(const Rectangle& to, float early) {
     graphics_.set_blending(true);
     graphics_.set_blend_mode(0);
     graphics_.set_colour_writes(true, true, true, false);
-    put_part(graphics_, old_view_, to, {0, 0, 1, 1}, (alpha << 24) | 0xffffff);
+    const auto show = [&](const Rectangle& place, const Rectangle& from) { put_part(graphics_, old_view_, place, from, (alpha << 24) | 0xffffff); };
+    show(to, window_.game_part());
+    if (window_.is_there()) {
+        window_.begin();
+        window_.each_piece(show);
+        window_.end();
+    }
     graphics_.set_settings(before);
 }
 
