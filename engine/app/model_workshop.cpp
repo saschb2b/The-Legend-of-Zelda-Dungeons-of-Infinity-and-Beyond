@@ -47,7 +47,8 @@ Pixels drawing(const Game& game, ModelFiles::Name model) {
         }
     }
     if (model < kPegged || model == kSign) {
-        const int sprite = find_sprite(game, model == kSign ? "sStoreSign" : model == kTorch ? "sTorch" : kChestTable[model].sprite);
+        const auto* drawing = drawing_of(model);
+        const int sprite = find_sprite(game, model == kSign ? "sStoreSign" : drawing ? drawing->sprite : kChestTable[model].sprite);
         if (sprite < 0) return {};
         const auto& picture = game.sprites[static_cast<size_t>(sprite)];
         if (picture.pictures.empty()) return {};
@@ -103,11 +104,11 @@ bool ModelWorkshop::open(const Options& options, Files& files, const Game& game,
         // A stage run can bring its own camera moves and shutter times.
         if (!files.exists("nova-stage.txt")) {
             const bool village = name_ >= kPegged, large = name_ == kLarge;
-            const std::string room = name_ == kTorch ? "1\n200 room 6" : large ? "10\n200 room 36" : name_ == kSign ? "6\n200 room 1" : village ? "6\n200 room 15" : "1\n200 room 7";
-            const std::string position = large ? "beside oTreasureLarge 8 32" : name_ == kSign ? "near 104 212" :
+            const std::string room = name_ == kSpikes ? "7\n200 room 16" : name_ == kTorch ? "1\n200 room 6" : large ? "10\n200 room 36" : name_ == kSign ? "6\n200 room 1" : village ? "6\n200 room 15" : "1\n200 room 7";
+            const std::string position = name_ == kSpikes ? "beside oEnemy_MovingSpikeBlock 52 24" : large ? "beside oTreasureLarge 8 32" : name_ == kSign ? "near 104 212" :
                                          name_ == kTorch ? "beside oTorch 32 24" : name_ == kPegged ? "near 128 84" : name_ == kWaved ? "near 72 198" : "beside oItem_Treasure -8 34";
             files.set_stand_in("nova-stage.txt", "1 day 5 10\n1 bare\n1 safe\n2 play 0\n16 floor " + room +
-                               "\n204 clear\n240 " + position + "\n242 face up\n");
+                               (name_ == kSpikes ? "\n220 " : "\n204 clear\n240 ") + position + "\n242 face up\n");
         }
         if (which == kGolden || which == kGreen || which == kRed || which == kRibbon)
             sprite_ = find_sprite(game, kChestTable[which].sprite);
