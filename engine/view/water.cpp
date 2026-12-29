@@ -267,6 +267,7 @@ void Water::draw_shapes() {
         }
         graphics_.set_blending(true);
     }
+    graphics_.set_blend_factors(2, 6, 2, 6);
     graphics_.set_colour_writes(true, true, true, true);
     graphics_.reset_target();
 }

@@ -190,6 +190,7 @@ void main() {
             // A coloured pane keeps its colour while it flashes behind it, and only gets a little paler. None is white: beside whoever stands there it would be a lamp in his hand.
             if (Others.a > 0.0) sky_there = mix(through * min(1.0 / max(max(through.r, max(through.g, through.b)), 0.01), 1.0), sky_there, 0.08);
             sky_there *= 0.25 + 0.75 * found;
+            // Lead and iron, with a little of the light on their edges
             lit_colour = vec3(0.15, 0.14, 0.15);
             lit_open = 0.6;
             branch = 3;
@@ -202,6 +203,7 @@ void main() {
         if (pass == 0 && skip_bars) continue;
         if (pass == 1) {
             if (!need_dull) break;
+            // In a dark room the panes only take a little of the light that is in there.
             vec2 pane = vec2(floor(at.x / 8.0 + 0.5), floor((at.y - Pane.z) / 9.5));
             float own = random(pane);
             vec2 slope = (vec2(fract(own * 7.3), fract(own * 13.7)) - 0.5) * 1.2;

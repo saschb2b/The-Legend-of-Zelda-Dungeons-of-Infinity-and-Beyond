@@ -645,15 +645,18 @@ float flakes_in(vec2 at) {
     }
     return min(much, 1.0);
 }
-// What dull_panes asks lit_there for: colour, slope and open.
-vec3 dull_panes_finish(vec3 taken) {
-    return taken * min(0.30 + 0.07 / max(max(taken.r, max(taken.g, taken.b)), 0.01), 1.0);
-}
+// No sky shines into a room that is dark. There one sees the panes, which take a little of the light that the room has, each at its own angle.
+// Without them a window beside a lamp would be a hole in the wall, or a way out.
 float dull_panes_own(vec2 at) {
     vec2 pane = vec2(step(0.0, at.x), floor((at.y - 1.0) / (Pane.x < 5.5 ? 5.2 : 13.0)));
     if (Pane.x < 1.5) pane = floor(vec2(at.x + at.y * 0.771, at.x - at.y * 0.771) / 5.4);
     else if (Pane.x < 2.5) pane.y = floor((at.y - 1.4) / 4.6);
     return random(pane);
+}
+// Brighter than glass is: with less one does not see its bars on a small screen, and it is a hole again. But beside a fire it would be the brightest thing of the
+// wall, as if it were day outside, so it has less than a third of what is more than a dim light.
+vec3 dull_panes_finish(vec3 taken) {
+    return taken * min(0.30 + 0.07 / max(max(taken.r, max(taken.g, taken.b)), 0.01), 1.0);
 }
 void main() {
     float edge = edge_of(on), soft = Body.z;
@@ -708,6 +711,7 @@ void main() {
             extra = toned(Frame, vec3(0.8, 1.0, 1.0)) * sky * (0.30 + 0.55 * side / max(Body.y, 0.1));
             branch = 1;
         } else if (has_jewels()) {
+            // Stones with round edges in dark metal. Light comes through them, and some falls on them.
             vec4 stone = jewel_at(at);
             vec2 slope = vec2(0.0);
 #ifdef FULL

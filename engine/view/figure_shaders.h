@@ -334,6 +334,7 @@ void main() {
         if (pass == 0 && Own <= 0.0) continue;
         if (pass == 2 && Wading.y <= 0.0) continue;
         if (pass == 3 && !has_ice) break;
+        // pass 0: what a plane has that looks up to the eye. The others have as much, or a step more or less.
         vec3 p_at = pass == 2 ? vec3(where, stands.z) : at;
         vec3 p_normal = pass == 0 ? normalize(vec3(0.0, Facing.y, Facing.x)) : pass == 1 ? normal : pass == 2 ? vec3(0.0, 0.0, 1.0) : ice_normal;
         float p_open = pass < 2 ? base_open : 1.0;
