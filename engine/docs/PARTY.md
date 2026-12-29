@@ -67,7 +67,7 @@ A friend who presses while the first one rests has his hero for a moment. The fi
 
 When there is a controller that nobody has touched in this adventure, a light invites its player for twelve seconds, and Start there is the answer. Two presses while the other controller lay still distinguish two devices from one that the system shows twice. The keyboard never calls up a light, and neither does a change from one thing to another.
 
-The scripts ask for the invitation only in a quiet room, away from pages, films and the network. The number of adventures in which it was seen stays on this device. After three, or once a friend has joined, it stays away.
+The scripts ask for the invitation only in a quiet room, away from pages, films and the network. In either view the light and *Join* take one place beside the hero, clear of the figures, the action prompt and the full prices of the wares. The number of adventures in which it was seen stays on this device. After three, or once a friend has joined, it stays away.
 
 Once several play, the first one keeps what he has in his hands. If he touches the keys, the controller that he had stays his. As soon as there is no room for one more, nobody feels a further controller: it may be somebody's in another slot, or a child's. If the first one's own goes, or he plays with keys, he takes up another one with a button that nobody else presses at the same time. So does any other one who plays with keys, as long as nobody could come in with it (`NovaPartyPads_FindEmpty`). Only a key takes the first one's controller out of his hands, not a click: Steam makes a mouse of the pads that some controllers have, and such a one may be somebody else's.
 

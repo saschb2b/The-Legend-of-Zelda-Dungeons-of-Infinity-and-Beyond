@@ -70,6 +70,7 @@ function NovaPrices_DrawFound(layout) {
 
 // Of oRender
 function NovaPrices_Draw(layout, there) {
+    if (global.NovaInvitation.quiet) Prices.tags = [];
     NovaPrices_DrawFound(layout);
     var shown = NovaUI_Move(Prices.motion, there, 6);
     var passed = clamp((current_time - Prices.time) * 0.06, 0, 6);
@@ -121,6 +122,7 @@ function NovaPrices_Draw(layout, there) {
         var tag = tags[i], left = tag.left, place = tag.place, width = tag.width, price = tag.price;
         global.NovaUI.alpha = tag.alpha;
         var top = (place[1] + NovaTagAside[1]) * high - NovaTagHeight / 2;
+        if (global.NovaInvitation.quiet) array_push(other.Prices.tags, [left, top, width, NovaTagHeight]);
         NovaUI_BeginSign(id, 1, left, top, width, NovaTagHeight);
         NovaUI_Breath(left + 3, top + NovaTagHeight / 2, width - 6, letters, NovaUI_Ease(NovaTag));
         NovaPrices_DrawPrice(left + 3, top + NovaTagHeight / 2, price, letters, NovaUI_Ease(NovaTag));
@@ -178,6 +180,12 @@ function NovaPrices_Box(item, across, down) {
     var left = min(-9, sprite_get_bbox_left(picture) - sprite_get_xoffset(picture)) * size;
     var right = max(9, sprite_get_bbox_right(picture) + 1 - sprite_get_xoffset(picture)) * size;
     var top = (sprite_get_bbox_top(picture) - sprite_get_yoffset(picture)) * size, bottom = NovaPrices_Point(item.x, item.y, 0, 9)[1] + NovaTagHeight / 2 / down;
+    if (!NovaHD_On()) { // oItem draws the number itself, four pixels below the item
+        var half = sprite_get_width(sHUD_Numbers) * string_length(string(item.Price_Modified)) / 2;
+        left = min(left, -half);
+        right = max(right, half);
+        bottom = max(bottom, foot[1] + 4 + sprite_get_height(sHUD_Numbers));
+    }
     return [(foot[0] + left) * across, (foot[1] + top) * down, (right - left) * across, (bottom - foot[1] - top) * down];
 }
 
