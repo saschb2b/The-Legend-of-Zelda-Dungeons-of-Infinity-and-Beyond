@@ -88,6 +88,12 @@ void test_drawing(Drawing& drawing, Quality quality) {
     for (const int shader : shaders.of(quality)) {
         if (kSmall.count(graphics.shader_name(shader))) small.push_back(shader);
     }
+    test::forget_calls();
+    for (const int shader : small) {
+        while (graphics.send_ahead(shader)) {}
+    }
+    check(test::calls["LinkProgram"] == static_cast<int>(small.size()) && test::calls["GetProgramiv"] == 0,
+          "all programs reach the driver before the first question");
     for (const int shader : small) {
         while (!graphics.is_prepared(shader)) graphics.prepare_shader(shader);
     }
@@ -108,7 +114,10 @@ void test_drawing(Drawing& drawing, Quality quality) {
         seen += count;
     }
     check(small.size() > 8 && seen > static_cast<int>(small.size()), std::to_string(small.size()) + " shaders draw in " + std::to_string(seen) + " ways");
+    check(graphics.first_drawings().size() == small.size(), "each shader is named just once, however many ways it draws");
+    graphics.clear_first_drawings();
     uses.work(quality, FirstUses::kTitle, small, 1000);
+    check(graphics.first_drawings().empty(), "a later picture does not claim their first uses");
     check(uses.done().count > seen, "somebody else may begin anew");
     uses.stop();
     check(graphics.count_blocks() == blocks && graphics.count_surfaces() == surfaces, "nothing of it is left");

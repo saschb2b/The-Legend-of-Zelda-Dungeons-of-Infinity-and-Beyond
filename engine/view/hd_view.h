@@ -82,7 +82,6 @@ public:
     // Nobody knows before.
     int strains() const;
 
-    void prepare_in_forest(bool does) { prepares_in_forest_ = does; }
     ShaderSet& shaders() { return shaders_; }          // for another view that draws in the same way
     bool shows_water() const { return on_ && shows_water_; }  // Where several draw with them, the beds wait for all of these (ShaderSet::lay_beds)
     const RoomModels& rooms() const { return rooms_; }
@@ -360,7 +359,6 @@ private:
         third_, third_turn_, third_down_, third_away_, third_high_, third_view_, third_flight_, third_x_, third_y_, third_through_, third_door_, character_, third_holds_, third_side_, third_talks_, third_off_;
     const int pond_;                    // the object of water that is not made of tiles, or -1
     bool on_ = false;
-    bool prepares_in_forest_ = false;  // the other context is getting the rooms ready while the title and forest draw
     bool is_expecting_ = false;         // Everything is open for a game that has not begun yet,
     Placing expected_;                  // which will be shown there,
     int learnt_ = 0;                    // and so many of two parts are taken over from the scene that has painted them.

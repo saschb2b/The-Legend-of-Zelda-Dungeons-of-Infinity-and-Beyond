@@ -72,10 +72,10 @@ struct Play::BackgroundPrograms {
             if (complete && graphics.start(Window::find_function, error)) {
                 const double start = Clock::now();
                 // Give drivers that link in parallel the same head start as ShaderSet::prepare.
-                constexpr size_t kAtOnce = 6;
+                const size_t at_once = graphics.sends_together() ? work.texts.size() : 6;
                 std::vector<int> pending, shaders;
                 for (size_t i = 0; i < work.texts.size() && !work.stops; ++i) {
-                    while (pending.size() < std::min(work.texts.size(), i + kAtOnce) && !work.stops) {
+                    while (pending.size() < std::min(work.texts.size(), i + at_once) && !work.stops) {
                         const Text& text = work.texts[pending.size()];
                         const int shader = graphics.add_shader(text.name, text.vertex, text.fragment);
                         pending.push_back(shader);
@@ -167,7 +167,6 @@ void Play::begin_programs(bool title) {
     }
     constexpr size_t kStack = 4 * 1024 * 1024;
     work.thread = SDL_CreateThreadWithStackSize(BackgroundPrograms::run, title ? "title shaders" : "room shaders", kStack, &work);
-    if (work.thread && !title) engine_->hd_view.prepare_in_forest(true);
 }
 
 Play::Play() = default;
@@ -283,6 +282,7 @@ void Play::stop() {
     if (programs_ && programs_->thread && program_->window.handle()) SDL_HideWindow(program_->window.handle());
     programs_.reset();
     drawing_.graphics.resume();
+    room_drawings_.stop();
     engine_->session.leave();
     if (begun_) keep_quality(*engine_);
     if (begun_) engine_->world.stop();
@@ -316,13 +316,14 @@ void Play::resume() {
 
 // It may come at any time while start() runs, so afterwards everybody can go on.
 bool Play::renew(std::string& error) {
-    if (programs_) engine_->hd_view.prepare_in_forest(false);
+    drawn_rooms_ = -1;
     programs_.reset();
     changes_light_ = false;
     aside_ = 0;
     if (drawing_.graphics.largest_texture() == 0) return true;
     if (program_->window.hdr.may_come) drawing_.graphics.expect_bright();
     const bool is_there = drawing_.renew(Window::find_function, error);
+    if (is_there) room_drawings_.stop();
     if (is_there && engine_) engine_->surfaces.clear();  // script surfaces went with the context
     if (is_there) suspend();
     resume();
@@ -342,6 +343,11 @@ void Play::leave() {
 }
 
 AboutProgram& Play::about() { return engine_->about; }
+
+int Play::castle_room() const {
+    const Level& level = engine_->hd_view.rooms().level();
+    return level.floor() == 1 && level.next() < 0 ? level.here() : -1;
+}
 
 std::string Play::looks() const { return engine_->hd_view.looks(); }
 
@@ -377,11 +383,33 @@ bool Play::prepare() {
     return goes_on;
 }
 
+// Both pictures at the change of floors are black (Staging::go_down). Hold the second one until
+// the driver has also seen the ways in which the rooms use the programs that the title already has.
+bool Play::at_stairs() const {
+    const HdView& view = engine_->hd_view;
+    const ShaderSet& shaders = engine_->hd_view.shaders();
+    return view.is_black() && shaders.is_asked() && !shaders.for_title() && view.rooms().level().floor() > 0 &&
+           drawn_rooms_ != static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright();
+}
+
+void Play::draw_for_rooms() {
+    const ShaderSet& shaders = engine_->hd_view.shaders();
+    constexpr double kPortion = 0.025;
+    const double began = Clock::now();
+    const bool more = room_drawings_.work(shaders.requested(), FirstUses::kRooms, shaders.all_asked_for(), kPortion);
+    program_->spent.add(TimeSpent::kDrawing, "first drawings", Clock::now() - began);
+    if (more) return;
+    drawn_rooms_ = static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright();
+    const FirstUses::Done& done = room_drawings_.done();
+    log_line("First drawings on the stairs: %d in %.3f seconds, the longest %.3f", done.count, done.seconds, done.longest);
+    room_drawings_.stop();
+}
+
 bool Play::holds() const {
     constexpr double kSettles = 0.4;  // seconds. On the way to one quality through the options others come by
     if (!begun_ || program_->options.counted() || engine_->vista.waits()) return false;
     const ShaderSet& shaders = engine_->hd_view.shaders();
-    return shaders.are_missing() && shaders.asked_for() > kSettles;
+    return at_stairs() || (shaders.are_missing() && shaders.asked_for() > kSettles);
 }
 
 namespace {
@@ -500,7 +528,9 @@ bool Play::draw(const ShownPart& part) {
     engine_->passage.before();
     if (engine_->passage.is_drawn()) draw_rooms();
     engine_->passage.over(window.width(), window.height());
-    if (holds || window.hdr.needs_context) draw_sign(holds ? "NovaLoading_Over" : "NovaHDR_Over");
+    const bool stairs = holds && at_stairs();
+    if (stairs) draw_sign("NovaLoading_Stairs");
+    else if (holds || window.hdr.needs_context) draw_sign(holds ? "NovaLoading_Over" : "NovaHDR_Over");
     engine_->overlay.draw(window.width(), window.height());
     if (workshop_.active()) {
         drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());
@@ -519,9 +549,11 @@ bool Play::draw(const ShownPart& part) {
             if (programs_->translated.count > 0) view.shaders().know(programs_->translated);
             if (programs_->state == BackgroundPrograms::kFailed) log_line("Title shaders: the second context failed, the window prepares them");
             programs_.reset();
-        } else view.prepare_in_forest(false);
+        }
     }
-    if (holds || engine_->vista.waits()) work_on_shaders();
+    if (stairs) {
+        if (!work_on_shaders()) draw_for_rooms();
+    } else if (holds || engine_->vista.waits()) work_on_shaders();
     else if (!programs_ && !waits && view.shaders().for_title() && !view.shaders().are_missing()) begin_programs(false);
     else if (waits && keeping_ != Graphics::Keeping::kHere) drawing_.graphics.forget_programs();  // The quality is found, and nobody wants another one now.
     // One of them from time to time, if there is a new one: a context can also be lost in front of the player.

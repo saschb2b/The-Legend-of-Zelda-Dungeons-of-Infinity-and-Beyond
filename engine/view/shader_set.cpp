@@ -507,8 +507,13 @@ void ShaderSet::add(Quality quality) {
     if (is_full(quality)) {
         for (const Kind kind : kInRooms) all.push_back(numbers_[set][kind]);
     }
+    auto& forest = forest_[set];
+    forest = outside;
     for (int kind = 0; goes_around_[set] && kind < kKinds; kind++) {
-        if (around_[set][kind] != numbers_[set][kind]) all.push_back(around_[set][kind]);
+        if (around_[set][kind] == numbers_[set][kind]) continue;
+        all.push_back(around_[set][kind]);
+        if (is_full(quality) && std::find(std::begin(kInRooms), std::end(kInRooms), kind) != std::end(kInRooms)) continue;
+        forest.push_back(around_[set][kind]);
     }
 }
 
@@ -548,9 +553,15 @@ constexpr std::string_view kOfEveryPage[] = {"shd_NovaLetters", "shd_NovaSprite"
 
 void ShaderSet::ask_for(Quality quality, const std::vector<int>& more, bool title) {
     title_ = title;
+    forest_around_ = false;
     if (asked_ != static_cast<int>(quality)) asked_since_ = Stopwatch::now();
     asked_ = static_cast<int>(quality);
     more_ = more;
+}
+
+void ShaderSet::ask_for_forest(Quality quality, bool around) {
+    ask_for(quality, {}, true);
+    forest_around_ = around;
 }
 
 double ShaderSet::asked_for() const { return Stopwatch::now() - asked_since_; }
@@ -559,13 +570,8 @@ std::vector<int> ShaderSet::all_asked_for() const {
     std::vector<int> all = first_pages_;
     if (!is_asked()) return all;
     for (const std::vector<int>* const some : {&pages_, &more_}) all.insert(all.end(), some->begin(), some->end());
-    const int set = set_of(static_cast<Quality>(asked_));
-    if (title_) {
-        for (const int shader : outside_[set]) if (shader >= 0) all.push_back(shader);
-        return all;
-    }
-    const int(&numbers)[kKinds] = numbers_[set];
-    std::copy_if(std::begin(numbers), std::end(numbers), std::back_inserter(all), [](int shader) { return shader >= 0; });
+    for (const int shader : wanted(requested())) if (shader >= 0) all.push_back(shader);
+    if (!title_ || forest_around_) all.insert(all.end(), more_around_.begin(), more_around_.end());
     return all;
 }
 
@@ -580,7 +586,7 @@ bool ShaderSet::ready(Quality quality) const {
     for (int pattern = 0; pattern < kPatterns; pattern++) {
         if (needs(quality, static_cast<Pattern>(pattern)) && !patterns_[pattern]) return false;
     }
-    return are_there(first_pages_) && are_there(pages_) && are_there(more_) && (title_ || are_there(more_around_));
+    return are_there(first_pages_) && are_there(pages_) && are_there(more_) && ((title_ && !forest_around_) || are_there(more_around_));
 }
 
 int ShaderSet::count_missing(Quality quality) const {
@@ -639,7 +645,7 @@ bool ShaderSet::prepare(const std::vector<int>& shaders) {
 // The next part of what this quality needs.
 bool ShaderSet::prepare(Quality quality) {
     if (!is_added(quality)) return add(quality), true;
-    if (prepare(wanted(quality)) || prepare(more_) || (!title_ && prepare(more_around_))) return true;
+    if (prepare(wanted(quality)) || prepare(more_) || ((!title_ || forest_around_) && prepare(more_around_))) return true;
     for (int pattern = 0; pattern < kPatterns; pattern++) {
         if (needs(quality, static_cast<Pattern>(pattern)) && make_part(static_cast<Pattern>(pattern))) return true;
     }
@@ -680,6 +686,15 @@ bool ShaderSet::work(double on_side) {
             if (needs(requested(), which) && make_part(which)) break;
         }
         return true;
+    }
+    if (is_asked() && graphics_.sends_together()) {
+        if (!is_added(requested())) add(requested());
+        for (const int shader : all_asked_for()) {
+            while (graphics_.send_ahead(shader)) {
+                is_translating_ = true;
+                if (Stopwatch::now() - begun >= kPortion) return true;
+            }
+        }
     }
     while (prepare_part() && Stopwatch::now() - begun < kPortion) {}
     if (are_missing()) return true;

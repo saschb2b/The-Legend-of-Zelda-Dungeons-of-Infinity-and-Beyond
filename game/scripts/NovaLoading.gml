@@ -13,6 +13,14 @@ function NovaLoading_Draw() {
     NovaUI_End();
 }
 
+// The two floors meet in black. Only the small light stays while the driver finishes the rooms.
+function NovaLoading_Stairs() {
+    var width = window_get_width(), height = window_get_height();
+    NovaUI_Begin(width / 2, height / 2, min(width / 400, height / 300));
+    NovaLoading_DrawLight(0, 0, 0.75 + 0.25 * cos(current_time * 2 * pi / 2800));
+    NovaUI_End();
+}
+
 // Over whatever there is: the player has chosen another look of the rooms in the options, and the program gets that ready first. The game stands still
 function NovaLoading_Over() {
     var width = window_get_width(), height = window_get_height();

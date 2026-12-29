@@ -224,6 +224,9 @@ public:
     // For who knows early which shader he will need: does a part of the work, a third of it or so. False if there is none to do now, either
     // because it is prepared, or because the system still translates it while the program goes on.
     bool prepare_shader(int shader);
+    // Hand a shader to the driver without asking for the result of this one or any other.
+    bool send_ahead(int shader);
+    bool sends_together() const;
     bool is_prepared(int shader) const { return shader < 0 || (shaders_[index(shader)].is_done() && (!gl_.mixes_uniforms || are_settled(shader))); }
     bool was_kept(int shader) const { return shaders_[index(shader)].was_kept; }  // from the last start, so that nobody had to translate it now
     // Whether the system translates on the side while the program goes on, and how many it has there now, as far as it says.
@@ -253,6 +256,9 @@ public:
     // For the next start, if there is something new since the last question, and after the first start what `file` had. nullptr if not.
     const std::vector<uint8_t>* programs_to_keep() { return programs_.has_news() ? &programs_.take() : nullptr; }
     // The names of all shaders that somebody has used before they were prepared, so that the picture had to wait for them.
+    // Shaders sent to the driver for the first time since the last picture reached the display.
+    const std::vector<std::string_view>& first_drawings() const { return first_drawings_; }
+    void clear_first_drawings() { first_drawings_.clear(); }
     const std::vector<std::string_view>& late_shaders() const { return late_shaders_; }
     Stopwatch late_time, driver_time;  // so long for these, and until the system had taken what was sent to it and had given pixels back
     void set_shader(int shader);  // -1 for normal drawing
@@ -657,7 +663,7 @@ private:
     std::vector<size_t> spare_surfaces_;    // removed ones that wait for a new surface of their size
     std::vector<Block> blocks_ = std::vector<Block>(1);
     std::vector<Shader> shaders_;
-    std::vector<std::string_view> late_shaders_;
+    std::vector<std::string_view> late_shaders_, first_drawings_;
     std::deque<std::string> settled_texts_;  // the names and texts of those that settle() has added
     KeptPrograms programs_;
     std::string version_;  // ours, for them

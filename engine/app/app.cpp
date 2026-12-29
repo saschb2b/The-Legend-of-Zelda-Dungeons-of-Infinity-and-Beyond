@@ -55,6 +55,7 @@ int App::start(int count, char** arguments) {
     // Without FOLDER a player has opened the app. Otherwise a test or a web page has put the game there.
     const bool by_player = options_.folder.empty();
     if (by_player && goes_back()) return kDone;
+    if (by_player) wait_for_previous_program();
     begin_program();
     if (by_player && !home_.open(options_)) {
         choose_language();
@@ -459,6 +460,7 @@ void App::interrupt() {
     if (begun_) play_.about().pace.interrupt(), play_.about().frame_rate.interrupt(), play_.about().journey.benchmark.interrupt();
     timings_.interrupt();
     standstill_.interrupt();
+    if (!window_.visible()) passage_.interrupt();  // count driver stalls even while the game waits on the stairs
 }
 
 // A picture of the first page. It goes by the clock, so that its light is no slower on a slow device. False if the program has to end.
@@ -633,7 +635,15 @@ void App::show_screen() {
 // One has come to the display. So many seconds since the last one were spare, for rooms that nobody sees yet.
 void App::note_picture(double ahead) {
     own_work_.add(steps_, spent_.work() - ahead, spent_.on("rooms"));
-    standstill_.shown(Clock::now(), spent_);
+    const double now = Clock::now();
+    standstill_.shown(now, spent_);
+    if (begun_ && !told_passage_ && options_.reports() && play_.about().pace.latest()) {
+        passage_.shown(now, spent_, play_.graphics().first_drawings());
+        const int room = play_.castle_room();
+        if (entrance_ < 0) entrance_ = room;
+        else if (room >= 0 && room != entrance_) tell_passage();
+    }
+    play_.graphics().clear_first_drawings();
     spent_.clear();
 }
 
@@ -706,6 +716,7 @@ int App::stop() {
     if (begun_ && play_.ended() && !was_asked_) hdr_trial_.leave();
     if (updates_.restarts()) updates_.take_place();  // here already, or a player whose device hangs at the end would have to load it again
     if (begun_) tell_standstill();
+    if (begun_ && play_.about().pace.latest()) tell_passage();
     if (begun_ && !options_.log.empty()) play_.log_report("At the end");
     timings_.print(clock_.late_after());
     tell_between();

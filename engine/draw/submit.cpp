@@ -295,6 +295,10 @@ void Graphics::send_shader(const State& state) {
         if (shader && shader->matrices >= 0) gl_.UniformMatrix4fv(shader->matrices, 5, 0, matrices.view.at);
     }
     if (!shader) return;
+    if (!shader->drew) {
+        shader->drew = true;
+        first_drawings_.push_back(shader->name);
+    }
     // What stays as it was between two drawings of the same submit has the same place in both lists.
     const uint32_t* const places = uniform_places_.data() + state.uniforms;
     const uint32_t* const before = shader->sent_in == submits_ ? uniform_places_.data() + shader->sent_last : nullptr;

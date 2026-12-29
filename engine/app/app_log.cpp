@@ -39,16 +39,28 @@ void App::tell_start() {
     if (!options_.log.empty()) log_line("%s", text.c_str());
 }
 
-// For how long the picture stood still, and which shaders it had to wait for because nobody had asked for them before.
-void App::tell_standstill() {
-    if (std::exchange(told_standstill_, true) || (options_.log.empty() && !options_.time)) return;
-    std::string text = "The longest standstills in the first " + std::to_string(std::lround(Standstill::kFirst)) + " seconds: ";
-    for (const Standstill::Still& still : standstill_.longest()) {
+static std::string longest(const Standstill& times) {
+    std::string text;
+    for (const Standstill::Still& still : times.longest()) {
+        if (still.length <= 0) break;
         char part[60];
-        std::snprintf(part, sizeof part, "%s%.0f ms after %.1f s", &still == standstill_.longest() ? "" : ", ", still.length * 1000, still.at);
+        std::snprintf(part, sizeof part, "%s%.0f ms after %.1f s", &still == times.longest() ? "" : ", ", still.length * 1000, still.at);
         text += part;
         if (!still.why.empty()) text += " (" + still.why + ")";
     }
+    return text;
+}
+
+// The title may have waited longer than the first twenty seconds. Keep the whole way to the castle separately.
+void App::tell_passage() {
+    if (std::exchange(told_passage_, true) || !options_.reports()) return;
+    const std::string text = longest(passage_);
+    if (!text.empty()) log_line("The longest standstills since the title opened: %s", text.c_str());
+}
+
+void App::tell_standstill() {
+    if (std::exchange(told_standstill_, true) || !options_.reports()) return;
+    std::string text = "The longest standstills in the first " + std::to_string(std::lround(Standstill::kFirst)) + " seconds: " + longest(standstill_);
     const char* between = ". Pictures waited for these shaders: ";
     for (const std::string_view name : play_.late_shaders()) (text += std::exchange(between, ", ")) += name;
     log_line("%s", text.c_str());
