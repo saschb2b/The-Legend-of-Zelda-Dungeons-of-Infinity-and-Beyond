@@ -40,9 +40,9 @@ function NovaOver_Told() {
     return Say("menus.over.told", {place: NovaFloor_Name(global.Level.Index), time: time});
 }
 
-function NovaOver_New() {
+function NovaOver_New(answer_count) {
     var choices = SayAll("menus.over.answers");
-    if (array_length(oLinkDeath.MenuText) > 2) array_push(choices, Say("menus.home.quit")); // as many as the arrows know, also when the friend has gone since then
+    if (answer_count > 2) array_push(choices, Say("menus.home.quit")); // as many as the arrows know, also when the friend has gone since then
     return {choices: choices, time: current_time, step: 0, words: 0, first: 0, screen: 0, finger: 0, in_row: false, wide: 116, high: 18, line: NovaUI_NewMotion(), answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor()};
 }
 
@@ -54,7 +54,7 @@ function NovaOver_Draw(layout) {
         Over = undefined;
         return;
     }
-    if (Over == undefined || array_length(Over.choices) != array_length(oLinkDeath.MenuText)) Over = NovaOver_New();
+    if (Over == undefined || array_length(Over.choices) != array_length(oLinkDeath.MenuText)) Over = NovaOver_New(array_length(oLinkDeath.MenuText));
     var over = Over;
     var scale = min(layout.stage_height / 240, layout.stage_width / 270), finger = NovaTouch_Finger() / scale;
     // The first time, when a phone is turned, and when somebody goes on with a controller

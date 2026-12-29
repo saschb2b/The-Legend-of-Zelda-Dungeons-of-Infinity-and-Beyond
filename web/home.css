@@ -27,6 +27,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 :focus-visible{outline:2px solid var(--gold);outline-offset:4px}
 .wrap{padding-inline:var(--side)}
 main>section{padding-top:clamp(84px,10.5vw,164px)}
+main>#world{padding-top:clamp(44px,5vw,80px)}
 h2{font:600 clamp(2rem,1.2rem + 2.9vw,3.5rem)/1.08 Cinzel,serif;color:var(--cream);letter-spacing:-.012em;text-wrap:balance}
 h2+p{margin-top:.9em}
 .lead{font-size:1.12em}
@@ -116,9 +117,12 @@ h2+p{margin-top:.9em}
   --unit:calc((100vw - 2*var(--side) - 11*8px)/12);
   display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:var(--unit);gap:8px;margin-top:clamp(30px,3.6vw,54px)
 }
-.board figure{position:relative;overflow:hidden;grid-area:span 2/span 3;background:#000}
-.board :is(.rain,.lava){grid-area:span 4/span 7}
-.board :is(.fall,.leaves){grid-area:span 4/span 5}
+.board figure{position:relative;overflow:hidden;background:#000}
+.board .rain{grid-area:span 4/span 7}
+.board .fall{grid-area:span 4/span 5}
+.board .fire{grid-area:span 3/span 4}
+.board .leaves{grid-area:span 3/span 3}
+.board .lava{grid-area:span 3/span 5}
 .board .wide{grid-area:span 6/span 12}
 .board.two{display:block}
 .two figure{aspect-ratio:8/3}
@@ -149,6 +153,8 @@ figcaption b{color:#fff}
 :is(.mosaic a,.large) :is(span,img,canvas,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 /* The light comes from world.js, which puts each picture into a box. Without it they are all there. */
 :is(.mosaic span,.large):not(.awake) img{visibility:hidden}
+/* It also says when each of them is loaded, as the film at the top comes first. */
+@media(scripting:enabled){.mosaic a:not(.near) img{display:none}}
 .mosaic video{opacity:0;transition:opacity .6s}
 .mosaic .on{opacity:1}
 .mosaic a::after{content:"";position:absolute;inset:0;border:3px solid var(--gold);opacity:0}
@@ -204,11 +210,16 @@ dialog button:focus-visible{outline-offset:-8px}
 .close{right:max(6px,env(safe-area-inset-right));top:max(6px,env(safe-area-inset-top))}
 
 @media(max-width:1000px){
-  .view{grid-template-columns:1fr}
-  .choose{display:flex;flex-wrap:wrap;gap:4px 22px}
+  /* The line to drag comes right below the words that ask for it. */
+  .view{display:flex;flex-direction:column;align-items:stretch;gap:0}
+  .view .text{display:contents}
+  .both{order:1;margin-top:26px}
+  .choose{order:2;display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:18px}
+  .view .note{order:3}
   .board{--unit:calc((100vw - 2*var(--side) - 5*8px)/6);grid-template-columns:repeat(6,1fr);grid-auto-flow:dense}
-  .board :is(.rain,.lava,.leaves,.wide){grid-area:span 4/span 6}
+  .board :is(.rain,.lava,.wide){grid-area:span 4/span 6}
   .board .fall{grid-area:span 4/span 3}
+  .board :is(.fire,.leaves){grid-area:span 2/span 3}
   .home span{display:none}
   .runs .text{grid-template-columns:1fr}
 }
@@ -248,7 +259,7 @@ dialog button:focus-visible{outline-offset:-8px}
   .scenes button:not([aria-current]){color:#0000;text-shadow:none}
   .scenes button{white-space:nowrap}
   figcaption{padding:34px 11px 8px;font-size:.86em}
-  .board .fall figcaption,.board figure:not(.rain,.lava,.leaves) figcaption{font-size:.8em}
+  .board :is(.fall,.fire,.leaves) figcaption{font-size:.8em}
   .maps{grid-template-columns:1fr 1fr}
   .maps img:last-child{display:none}
   .get{grid-template-columns:1fr}

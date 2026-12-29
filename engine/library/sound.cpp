@@ -23,7 +23,10 @@ bool is_elsewhere(Call& call, int number) {
 }
 
 Value audio_play_sound(Call& call) {
-    const double gain = is_elsewhere(call, call.whole(0)) ? 0 : call.real(3, 1), start = call.real(4, 0), pitch = call.real(5, 1);
+    // A passing sound belongs to a step we missed. A loop will still be heard when we arrive.
+    const auto* packets = call.engine().session.packets();
+    const bool past = !call.yes(2) && packets && packets->catching_up();
+    const double gain = past || is_elsewhere(call, call.whole(0)) ? 0 : call.real(3, 1), start = call.real(4, 0), pitch = call.real(5, 1);
     // From behind the player one hears where somebody is. From above everything comes from the middle, as the game has it.
     const Instance* const self = call.instance();
     return mixer(call).play(call.whole(0), call.real(1), call.yes(2), gain, start, pitch, self ? call.engine().hd_view.side_of(*self) : 0);

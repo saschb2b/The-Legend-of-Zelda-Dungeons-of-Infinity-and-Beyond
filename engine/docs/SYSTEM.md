@@ -90,7 +90,7 @@ Without `FOLDER` the program is [the app that a player opens](#the-app): it has 
 | `--language CODE` | The [language](TEXT.md) that the game speaks, whatever the options say. Without it that of the options counts, then that of the device. With `--steps` or `--fast` the device is not asked, and it is English |
 | `--screen WxH` | A window of this size, which nothing changes. Default: the whole display |
 | `--window` | Begin in a window, whatever the options say. The keys and the option for the full screen still change it |
-| `--together-test` | A friend without a network. When invited, Robin knocks after three seconds. To join, use 3-7-0-11. Any other code finds no game |
+| `--together-test` | A friend without a network. When invited, Robin knocks after three seconds. To join, use 3-7-0-11. Any other code finds no game. With `BEYOND_TEST_FOUR=1`, Robin, Iris and Finn knock in turn, or the guest joins in place 2 with three friends |
 | `--seed N` | The random numbers begin with this seed, and `randomize()` uses it again |
 | `--steps N` | End after N steps, with the clock running on steps |
 | `--every N` | With `--steps` or `--fast`: draw only after every N steps, as a slow device does. `--shots` and `--film` only see the steps that are drawn |
