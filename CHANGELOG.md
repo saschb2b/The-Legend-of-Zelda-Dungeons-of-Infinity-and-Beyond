@@ -129,11 +129,14 @@ The entries below are new since beta.7. The rest of 3.0 is recorded under the se
 - **Over the internet you no longer hear a waterfall at which only your friend stands.** And while your friend looks into the bag, your strokes in the catacombs keep their echo.
 - **From behind Link one no longer looks through a hill of the village into the sky.** Whoever stood right at its foot behind the statues saw a white hole. There is dark earth now.
 - **Hot rooms have no black line any more.** In windows of some heights, 900 pixels for example, a thin black line stood from top to bottom in the left part of the picture wherever the air shimmers above lava.
+- **The game no longer closes when the light inviting a second player appears beside a button prompt in HD-2D.**
 - **A guest can read the full offer at the arcade.** In HD-2D the machines show the item and its price beside the rupee even when the guest comes later.
 - **When you join a friend online in HD-2D, you see what you can do again.** A pot says “Lift” and a fallen friend says “Help up”. The map and bag also open in the view you chose.
+- **Whoever plays alone with a keyboard and a controller no longer gets a second hero by mistake.** You may change between the two, or from the touch screen to a controller, whenever you like. A friend comes in as before: with one press while you play, or with Start where the light is.
 - **Two who walk into the same door side by side both get through.** They pushed each other away from it, and could stand before it for as long as both went on.
 - **A star right behind a door no longer stops the room.** Whoever stepped on it while still coming in met enemies that stood still and that no sword could hit, until they left again. Now you take it as soon as you stand.
 - **When you play online, you can tap an item in the bag, an answer or a choice after Game Over.** Before, only the buttons worked there.
+- **A tap on an item, the map or an answer no longer brings up the buttons on the glass while you play with a controller.** They still come when you touch the game itself.
 
 ## 3.0.0-beta.7 (2026-12-28)
 
