@@ -1,6 +1,10 @@
 #include "sound/mixer.h"
 
 #include <cmath>
+#ifdef BEYOND_SOUND_PROBE
+#include <emscripten.h>
+EM_JS(int, sound_probe, (int number), { return Module["soundProbe"] ? Module["soundProbe"](number) : 0; });
+#endif
 
 #include "core/log.h"
 
@@ -118,6 +122,9 @@ int Mixer::make_room(double priority) {
 int Mixer::play(int number, double priority, bool loops, double gain, double start, double pitch, double side) {
     Sound* sound = this->sound(number);
     if (!sound || sound->frames == 0) return -1;
+#ifdef BEYOND_SOUND_PROBE
+    if (sound_probe(number)) gain = 0;
+#endif
     const int slot = make_room(priority);
     if (slot < 0) return -1;
 
