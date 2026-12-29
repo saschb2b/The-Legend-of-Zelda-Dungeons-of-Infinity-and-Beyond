@@ -11,6 +11,7 @@
 
 #include "draw/tiles.h"
 #include "system_checks.h"
+#include "tests/model_pack.h"
 #include "view/all_around.h"
 #include "view/cells.h"
 #include "view/forms.h"
@@ -709,6 +710,7 @@ void test_shades() {
 }  // namespace
 
 int main() {
+    open_models();
     test_sheet();
     test_pieces();
     test_mirrored_pieces();

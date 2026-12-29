@@ -4,7 +4,7 @@ For a quick look, open **Blender 4.2 or newer**, choose **File → Import → gl
 
 | Folder | Files |
 | --- | --- |
-| [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb`, `torch.glb`, `spiked-block.glb`, `pot.glb`, `fairy.glb`, `watcher.glb` |
+| [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb`, `torch.glb`, `spiked-block.glb`, `pot.glb`, `block.glb`, `fairy.glb`, `watcher.glb` |
 | [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb`, `slab-table.glb`, `dark-table.glb`, `round-stool.glb` and `crate.glb` (take the waved table's place in the preview) |
 | [fortress/](../game/models/fortress/) | `boar.glb`, `demon.glb`, `horned.glb`, `knight.glb`, `tusked.glb`, `wizard.glb` |
 | [lanmola/](../game/models/lanmola/) | `tortoise.glb` also supplies the other shell finishes |
@@ -61,6 +61,7 @@ and stays out of the GLB.
 ## What to keep
 
 - Keep names and origins. The `body` stays still, the `lid` turns around the `hinge` empty, and the `lock`, `left-grip` and `right-grip` swing. Keep the `light` empty at the opening.
+- The wall tile, push block, treasure block and fire bar share `block.glb`. The `body` and `body.light` meshes keep the same UVs on each drawing. The `foot` empty places the shadow. The fire bar’s moving flames stay in the room.
 - The stationary and moving spike blocks use `spiked-block.glb`. The twelve blades are separate parts. `foot` places the shadow.
 - In the torch, move the `flame` empty with the cup and `foot` with the base. The UV map picks pixels from the torch drawing, which stays on your computer.
 - On the round stool, keep the `split` pivot at the centre of the seat. The game turns that mark for each stool. On the crate, `body` goes behind the contents and the six boards named `slat 1` through `slat 6` vary in colour. The kitchen supplies the meal on the dark table. The workshop previews the empty furniture.

@@ -1541,6 +1541,7 @@ file setup/letters.png
 
 # Editable bodies
 file models/palette.json
+file models/everywhere/block.glb
 file models/everywhere/chest.glb
 file models/everywhere/torch.glb
 file models/everywhere/pot.glb

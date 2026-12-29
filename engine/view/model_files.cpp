@@ -20,7 +20,7 @@ namespace beyond::ModelFiles {
 namespace {
 
 constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest", "everywhere/large-chest", "everywhere/green-present",
-                                  "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/pot", "everywhere/torch", "everywhere/spiked-block",
+                                  "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/pot", "everywhere/torch", "everywhere/spiked-block", "everywhere/block",
                                   "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
                                   "village/slab-table", "village/dark-table", "village/round-stool", "village/crate"};
 static_assert(std::size(kFiles) == kNames);
@@ -542,7 +542,8 @@ const Drawing* drawing_of(Name name) {
     static const Drawing torch{"sTorch", "body", {"back left", "back right", "front left", "front right", "base", "body", "rim", "well", "cup"}};
     static const Drawing spikes{"sSpikeBlock", "cap", {"body", "cap", "plate", "west rear", "north left", "northwest", "west front", "north right", "northeast",
                                                      "east rear", "south left", "southwest", "east front", "south right", "southeast"}};
-    return name == kTorch ? &torch : name == kSpikes ? &spikes : nullptr;
+    static const Drawing block{"sItem_TreasureBlock", "", {"body"}};
+    return name == kTorch ? &torch : name == kSpikes ? &spikes : name == kBlock ? &block : nullptr;
 }
 
 std::string path(Name name) { return std::string("models/") + kFiles[name] + ".glb"; }

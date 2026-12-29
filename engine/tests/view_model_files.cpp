@@ -61,6 +61,17 @@ int main() {
         check(!replace(kTorch, view(broken), why) && why.find(name) != std::string::npos && torch_flame().z == mark.z, "keep the old torch if the flame is missing");
     }
     {
+        const auto& block = get(kBlock);
+        for (const bool fine : {true, false}) {
+            const auto* body = block.part("body", fine);
+            const auto* foot = block.part("foot", fine);
+            check(body && !body->faces.empty() && foot && foot->faces.empty(), "the blocks share a body and foot");
+            if (body && !body->faces.empty()) {
+                check(paint(body->faces.front().paint).matter == Matter::kClay, "the push block has the finish of a wall block");
+            }
+        }
+    }
+    {
         const auto& block = get(kSpikes);
         const auto* drawing = drawing_of(kSpikes);
         check(drawing && drawing->parts.size() == 15, "a base, a cap, a plate and twelve spikes");

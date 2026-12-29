@@ -6,6 +6,7 @@
   "dark steel": {"matter": "blade", "gloss": 1, "colours": ["393644"], "drawing": "sSpikeBlock"},
   "blade": {"matter": "blade", "gloss": 1, "colours": ["e6e9f4"], "drawing": "sSpikeBlock"},
   "steel plate": {"matter": "blade", "gloss": 1, "colours": ["706d79"], "drawing": "sSpikeBlock"},
+  "stone-block": {"matter": "clay", "gloss": 0, "colours": ["9a907f"], "drawing": "sItem_TreasureBlock"},
   "red clay": {"matter": "clay", "gloss": 0, "colours": ["bf6449"], "drawing": "pot"},
   "pot belt": {"matter": "clay", "gloss": 0, "colours": ["743535"], "drawing": "pot"},
   "pot neck": {"matter": "clay", "gloss": 0, "colours": ["591e29"], "drawing": "pot"},

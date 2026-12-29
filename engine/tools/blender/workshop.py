@@ -36,7 +36,7 @@ objects = {}
 materials = {}
 original = path.read_bytes()
 chest = path.stem in ('chest', 'golden-chest', 'large-chest', 'ribbon-chest', 'red-present', 'green-present')
-drawn = {'pot': 'pot', 'torch': 'sTorch', 'spiked-block': 'sSpikeBlock'}.get(path.stem, '')
+drawn = {'block': 'sItem_TreasureBlock', 'pot': 'pot', 'torch': 'sTorch', 'spiked-block': 'sSpikeBlock'}.get(path.stem, '')
 needs_lock = chest and not path.stem.endswith('present')
 
 
