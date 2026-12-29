@@ -312,6 +312,7 @@ void check_four(Program& program) {
         check(input.lost_controller() > 0, "all of them sleep");
         for (const size_t who : order) wake(who);
         check(input.lost_controller() == 0, "nobody misses his any more");
+        take_in_hand(program, *pads[0]);
         check_own("after a break");
     }
 
