@@ -102,6 +102,8 @@ NovaUI_End();
 - The way out of the main menu ends in `NovaMenu_Leave(go)` for "Begin adventure" and "Continue". `NovaMenu_Dissolve(steps)` lets glass, letters and blur go away while the place goes on, `NovaMenu_Hero()` says who has been chosen.
 - The notes of a new version come from the program as text with a few signs (see `NovaUpdate_ReadNotes`). A part of them has a fine line behind its heading, a thing in it has none. No page begins with an empty line or ends with a heading, and a point or a paragraph that has room on one page stays on one.
 
+Leaving an adventure with Quit or pressing Back on the home page returns to the complete title. If the menu has its picture already, the camera and logo move back from there. Otherwise the title starts with the prompt, rain and main theme. The opening still plays on launch.
+
 ## The very first start
 
 Whoever has never played here is asked nothing: **the first touch on the title leads into the forest**, as Link and on the Hero's Path. That is every start in which there are no players, nothing that comes with them (`Users`, `nova-menu.ini`) and no option that somebody has chosen, on every system (`NovaFirst_Load`, before the game writes anything). What the program or the original itself has written into `options.ini` does not count.
