@@ -29,6 +29,7 @@ namespace beyond {
 
 class Files {
 public:
+    const Archive& pack() const { return pack_; }
     static constexpr const char *kPackage = "zeldadoi.port", *kPlayers = "Users";
 
     Files() = default;
@@ -46,6 +47,11 @@ public:
     // The files with these names in the pack are there from now on. Its bytes have to stay until the next call. Without names there are none
     // any more. False with a reason if the pack is damaged or has no such file.
     bool set_added(Bytes pack, const std::vector<std::string>& names, std::string& error);
+    // After the compiled game has read its pictures and controller tables, only the sound groups
+    // may still come from the download. In particular, use the player's settings or the defaults.
+    void only_sound_groups() { sounds_only_ = true; }
+    // A prepared JSON file from the pack. Empty contents if this pack has none for that name.
+    bool read_level(std::string_view name, std::vector<uint8_t>& contents, std::string& error) const;
     // In the browser the saves come from a database, which takes a moment. Nothing may be read or written before.
     bool ready() const;
     // The other way round it takes a moment, too. This does not wait any longer for more changes, and says whether the database has them all.
@@ -133,6 +139,7 @@ private:
 
     std::string game_folder_, save_folder_;
     bool is_sealed_ = false, guest_ = false;
+    bool sounds_only_ = false;
     bool looks_ = true;           // whether the system knows what is in the game folder
     std::vector<Listed> listed_;  // the game folder's files, only if it does not, then the package's
     Archive package_, pack_;

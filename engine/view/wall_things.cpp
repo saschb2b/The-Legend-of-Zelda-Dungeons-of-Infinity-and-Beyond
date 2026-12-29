@@ -10,6 +10,7 @@
 #include "view/shader_tools.h"
 #include "view/shadows.h"
 #include "view/stage.h"
+#include "view/thing_shapes.h"
 
 namespace beyond {
 
@@ -56,7 +57,10 @@ void WallThings::lay(const std::vector<Stand>& stands, const Atlas& atlas, Struc
     const std::vector<Rectangle> falls = AllAround::is_on() ? rooms_.level().curtains() : std::vector<Rectangle>{};
     std::vector<WallFrame::Place> flames;
     for (const Stand& stand : stands) {
-        if (stand.form && stand.form->shape == ThingShape::kTorch) flames.push_back({stand.middle, stand.spot.y - 6, stand.spot.z + 8});  // as Standing::draw_flame has it
+        if (stand.form && stand.form->shape == ThingShape::kTorch) {
+            const auto mark = torch_flame();
+            flames.push_back({stand.middle + mark.x, stand.spot.y + mark.y, stand.spot.z + mark.z});
+        }
     }
     for (const Stand& stand : stands) {
         if (!stand.hung) continue;

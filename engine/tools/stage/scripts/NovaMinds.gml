@@ -1,10 +1,11 @@
 // "auto minds": looks in every step whether several heroes are as they should be, whoever plays them. What has been wrong for longer than it may be stands in the log
-// once each time: "[wrong] HERO 1 1234 stands in a wall, floor 1 room 3 at …". For whole adventures (tests/whole_game.py --two) and for hands that press anything
+// once each time: "[wrong] HERO 1 1234 stands in a wall, floor 1 room 3 at …". For whole adventures (tests/whole_game.py --heroes 2) and for hands that press anything
 // (tests/wild_hands.py).
 
 // For each place: for how many steps something has been so, since when he does what he does, how many steps he has done what (NovaPartyDoes), and whether somebody was there
 global.NovaMinds = undefined;
 global.NovaMindsApart = 0; // and how many the picture was apart
+global.NovaMindsFollow = 0; // 1: says in each step where each of them is and what he waits for, as soon as something of it is new
 global.NovaMindsWays = undefined; // `doors`: how often somebody has gone through one, `goes`: who does so now, `count`: how often pictures have opened or closed, `part`: how far they are
 
 function NovaMinds_New() { return {counts: {}, state: -1, since: 0, does: [0, 0, 0, 0, 0], falls: 0, fell: false, was: false}; }
@@ -36,6 +37,7 @@ function NovaMinds_Step(frame) {
         global.NovaMinds = undefined;
     }
     if (global.NovaMinds == undefined || !NovaParty_IsOn() || !instance_exists(oLink) || !is_struct(global.Level) || !variable_struct_exists(global.Level, "Map_RoomIndex")) return;
+    if (global.NovaMindsFollow) NovaMinds_Follow(frame);
     var before = beyond_party_now();
     if (is_struct(global.NovaSight) && (global.NovaSight.moves || array_length(global.NovaSight.groups) > 1)) global.NovaMindsApart++;
     NovaMinds_CountWays();
@@ -55,6 +57,19 @@ function NovaMinds_Step(frame) {
         }
     }
     beyond_party_turn(before);
+}
+
+function NovaMinds_Follow(frame) {
+    static last = "";
+    var before = beyond_party_now(), told = "";
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
+        beyond_party_turn(i);
+        told += "; " + string(i) + " at " + string(floor(oLink.x - global.CurrentRoomX)) + "," + string(floor(oLink.y - global.CurrentRoomY)) + " room " + string(global.CurrentRoomIndex)
+            + " state " + string(oLink.State) + " does " + string(oLink.NovaDoes) + (oLink.NovaWaits == noone ? "" : " waits as " + string(oLink.NovaTicket));
+    }
+    beyond_party_turn(before);
+    if (told != last) show_debug_message("[where] " + string(frame) + told);
+    last = told;
 }
 
 // The first one has chosen it in his page, or all have fallen and one of them has chosen what comes then
@@ -83,12 +98,12 @@ function NovaMinds_Friends() {
 
 // Of oLink, in his moment: [what is wrong, whether it is so now, for how many steps it may be so]
 function NovaMinds_Look(frame, notes) {
-    if (State != notes.state) {
+    var himself = NovaDoes == NovaPartyDoes.Himself, room_now = Dungeon_GetRoomIndex(x, y);
+    var falls = State == LinkState.Falling || State == LinkState.FallingOverEdge, told = NovaPartyScene_IsTold() || NovaPartyScene_HoldsFriend();
+    if (State != notes.state || !himself || told) { // as a light, and while something is told to all, he may do nothing for as long as it takes
         notes.state = State;
         notes.since = frame;
     }
-    var himself = NovaDoes == NovaPartyDoes.Himself, room_now = Dungeon_GetRoomIndex(x, y);
-    var falls = State == LinkState.Falling || State == LinkState.FallingOverEdge, told = NovaPartyScene_IsTold() || NovaPartyScene_HoldsFriend();
     var page = instance_exists(oInventory) || instance_exists(oMap) || instance_exists(oMenu_Game) || instance_exists(oDialogueBox) || instance_exists(oChessBoard) || instance_exists(oSave) || instance_exists(oLinkDeath)
         || instance_exists(oLinkRevive) || global.ArcadeVP_Show;
     var moves = NovaMinds_Moves(), walks = himself && (State == LinkState.Walking || State == LinkState.Standing) && !InDoor && !InDoor_House && InDoorPassage == 0 && NovaBreach == noone;
@@ -103,7 +118,7 @@ function NovaMinds_Look(frame, notes) {
     return [
         ["stands in a wall", walks && !moves && !NovaParty_IsFree(x, y), 60],
         ["is in another room than his picture", himself && !moves && !falls && room_now != global.CurrentRoomIndex, 60],
-        ["is not in the picture that he shares", !seen && !falls, 60],
+        ["is not in the picture that he shares", !seen && !falls && !NovaPartyScene_HoldsFriend(), 60], // while a friend is told something they all look there
         ["rides on nobody", NovaDoes == NovaPartyDoes.Rides && !is_held, 3],
         ["holds nobody", holds >= 0 && global.NovaParty.heroes[max(holds, 0)].NovaDoes != NovaPartyDoes.Rides, 3],
         ["flies for too long", NovaDoes == NovaPartyDoes.Flies, 120],
@@ -112,7 +127,7 @@ function NovaMinds_Look(frame, notes) {
         ["follows for too long", NovaFollows > 0, 240],
         ["waits for nothing", NovaWaits != noone && !instance_exists(NovaWaits), 3],
         ["is a light far from his friend", !is_near, 180],
-        ["does one thing for too long", himself && !page && !told && !global.Paused && State != LinkState.Standing && State != LinkState.Walking && frame - notes.since > 1500, 1],
+        ["does one thing for too long", !page && !global.Paused && State != LinkState.Standing && State != LinkState.Walking && frame - notes.since > 1500, 1],
     ];
 }
 

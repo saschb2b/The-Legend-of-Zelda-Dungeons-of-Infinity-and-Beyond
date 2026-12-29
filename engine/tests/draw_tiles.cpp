@@ -165,6 +165,17 @@ void Tester::choices() {
         graphics.submit();
     }
     failures.check(test::calls["BufferData"] == 0, "six parts of a map send " + std::to_string(test::calls["BufferData"]) + " buffers");
+
+    Stripes more[20];  // five parts for each of four who play
+    for (int step = 0; step < 20; step++) {
+        if (step == 2) test::forget_calls();
+        for (int part = 0; part < 20; part++) {
+            graphics.set_view(20 + static_cast<float>(step + part / 5 * 40), 30, kWidth, kHeight, {0, 0, kWidth, kHeight});
+            map.draw(0, 0, 0, more[part].choice());
+        }
+        graphics.submit();
+    }
+    failures.check(test::calls["BufferData"] == 0, "twenty parts of a map send " + std::to_string(test::calls["BufferData"]) + " buffers");
     graphics.reset_target();
     graphics.remove_texture(surface);
 }

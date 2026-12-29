@@ -94,7 +94,7 @@ int Drawing::add_sprite_font(int sprite, int first, bool proportional, int separ
     return add_sprite_font(sprite, characters, proportional, separation);
 }
 
-int Drawing::add_letters(int sprite, const LetterSheet& sheet, int separation) {
+int Drawing::add_letters(int sprite, const LetterSheet& sheet, int separation, std::string_view name) {
     std::string characters;
     for (const uint32_t letter : sheet.letters) append_character(characters, letter);
     const int number = add_sprite_font(sprite, characters, true, separation);
@@ -113,8 +113,66 @@ int Drawing::add_letters(int sprite, const LetterSheet& sheet, int separation) {
         more.push_back(glyph);
     }
     font.glyphs.insert(font.glyphs.end(), more.begin(), more.end());
-    font.sort();
+    font.sheet = name;
+    extend(font);
     return number;
+}
+
+// Only the selected language needs its extra pages. The font numbers that scripts keep do not change.
+void Drawing::use_letters(const Archive& pack, const std::string& code) {
+    // A switch between languages with the same sheets keeps their textures.
+    const std::string chosen = pack.find("letters/" + code + "/signs") ? code : "names";
+    if (language_ == chosen) return;
+    language_ = chosen;
+    letters_.read(pack, code);
+    for (Font& font : fonts_) {
+        if (font.sheet.empty()) continue;
+        const auto extra = [&](const Glyph& glyph) {
+            return std::find(font.pages.begin(), font.pages.end(), glyph.picture.texture) != font.pages.end();
+        };
+        font.glyphs.erase(std::remove_if(font.glyphs.begin(), font.glyphs.end(), extra), font.glyphs.end());
+        for (int texture : font.pages) graphics.remove_texture(texture);
+        font.pages.clear();
+        extend(font);
+    }
+}
+
+void Drawing::extend(Font& font) {
+    if (!letters_.signs.empty() && !font.sheet.empty() && !font.glyphs.empty()) {
+        const bool smooth = font.sheet == "sNovaSerif" || font.sheet == "sNovaSans";
+        const bool small = font.sheet == "sFont_Small", shaded = font.sheet == "sNovaLetters";
+        const int size = smooth ? 40 : shaded ? 20 : small ? 12 : 16;
+        // The shader snaps to the texels of the original sheet, even in a line with both alphabets.
+        const int texture = font.glyphs.front().picture.texture;
+        const int width = shaded ? graphics.width(texture) : std::min(24, static_cast<int>(letters_.signs.size())) * size;
+        const int columns = width / size;
+        const int height = shaded ? graphics.height(texture) : std::min(24, (static_cast<int>(letters_.signs.size()) + columns - 1) / columns) * size;
+        const size_t count = static_cast<size_t>(columns * (height / size));
+        for (size_t first = 0; count && first < letters_.signs.size(); first += count) {
+            Pixels page{width, height, std::vector<uint8_t>(static_cast<size_t>(width * height * 4))};
+            const size_t end = std::min(first + count, letters_.signs.size());
+            for (size_t i = first; i < end; i++) {
+                const int cell = static_cast<int>(i - first);
+                letters_.paint(page, cell % columns * size, cell / columns * size, i, font.sheet);
+            }
+            const Picture sheet = whole_texture(graphics.add_texture(page));
+            font.pages.push_back(sheet.texture);
+            for (size_t i = first; i < end; i++) {
+                const int cell = static_cast<int>(i - first);
+                Glyph glyph;
+                glyph.character = letters_.signs[i];
+                glyph.picture = part_of(sheet, static_cast<float>(cell % columns * size), static_cast<float>(cell / columns * size),
+                                        static_cast<float>(size), static_cast<float>(size));
+                if (smooth) {
+                    glyph.picture.width = 70;
+                    glyph.picture.height = 74;
+                }
+                glyph.advance = glyph.character == 0x3000 ? (smooth ? 17 : 6) : smooth ? 50 : small ? 13 : shaded ? 12 : 14;
+                font.glyphs.push_back(glyph);
+            }
+        }
+    }
+    font.sort();
 }
 
 const Drawing::Font* Drawing::find_font(int font) const {
@@ -128,8 +186,7 @@ const Drawing::Font* Drawing::find_font(int font) const {
 void Drawing::break_lines(const Font& font, std::string_view text, float most) {
     lines_.clear();
     Line line;
-    const auto words = most < 0 ? std::vector<std::string_view>() : line_words(text);
-    size_t word = 1, gap = 0;
+    size_t gap = 0;
     float gap_width = 0;
     const auto next = [&](size_t begin) {
         lines_.push_back(line);
@@ -137,6 +194,27 @@ void Drawing::break_lines(const Font& font, std::string_view text, float most) {
         gap = begin;
     };
     for (size_t at = 0; at < text.size();) {
+        if (most >= 0 && (at == 0 || text[at - 1] == '\n' || text[at - 1] == '\r')) {
+            const size_t end = text.find_first_of("\r\n", at);
+            const auto words = line_words(text.substr(at, end - at));
+            if (!words.empty()) {
+                const auto width = [&](std::string_view word) {
+                    float used = 0;
+                    for (size_t i = 0; i < word.size();) used += font.advance(read_character(word, i));
+                    return used;
+                };
+                for (const auto row : wrap_words(words, most, width)) {
+                    const auto begin = static_cast<size_t>(row.data() - text.data());
+                    lines_.push_back({begin, begin + row.size(), width(row)});
+                }
+                if (end == text.npos) return;
+                at = end + 1;
+                if (text[end] == '\r' && at < text.size() && text[at] == '\n') at++;
+                gap = at;
+                line = {at, at, 0};
+                continue;
+            }
+        }
         const size_t here = at;
         const uint32_t character = read_character(text, at);
         if (character == '\n' || character == '\r') {
@@ -144,9 +222,7 @@ void Drawing::break_lines(const Font& font, std::string_view text, float most) {
             next(at);
             continue;
         }
-        const bool boundary = word < words.size() && words[word].data() == text.data() + here;
-        if (boundary) word++;
-        if (words.empty() ? character == ' ' : boundary) {
+        if (character == ' ') {
             gap = here;
             gap_width = line.width;
         }
@@ -154,7 +230,7 @@ void Drawing::break_lines(const Font& font, std::string_view text, float most) {
         if (most >= 0 && line.width + advance > most && gap > line.begin) {
             line.end = gap;
             line.width = gap_width;
-            at = gap + (text[gap] == ' ' ? 1 : 0);
+            at = gap + 1;
             next(at);
             continue;
         }
@@ -238,7 +314,7 @@ void Drawing::text_ext_transformed(double x, double y, std::string_view text, do
                 one_quad(picture.texture, {left, top, left + picture.width * x_scale, top + picture.height * y_scale},
                          {picture.u1, picture.v1, picture.u2, picture.v2}, pen);
             };
-            const bool blank = character == ' ' || character == kFirmSpace || character == kNarrowSpace;
+            const bool blank = character == 0x3000 || character == ' ' || character == kFirmSpace || character == kNarrowSpace;
             if (!blank) show(glyph->picture, glyph->x, glyph->y);  // a sprite font may have a picture of a space, which is not drawn
             if (glyph->mark.texture) show(glyph->mark, glyph->mark_x, glyph->mark_y);
             go(pen, glyph->advance, 0);

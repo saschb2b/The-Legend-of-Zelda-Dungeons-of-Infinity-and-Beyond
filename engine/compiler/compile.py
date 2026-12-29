@@ -24,10 +24,6 @@ from parts import UNDEFINED, depend
 from words import Words
 
 
-# Input and XZip by other authors. They are not in game/, apart from Input's settings, so the interpreter runs them out of the game file.
-LIBRARIES = ['input_*', '__input_*', 'xzip_*', 'file_list', 'file_move', 'filename_is_dir']
-
-
 def analyse(scripts, names, trouble, words=None):
     """Everything that the compiler finds out about the scripts of a folder."""
     program = program_.Program(source.read(scripts, names, trouble), names, library.read(), trouble, words)
@@ -48,7 +44,7 @@ def main():
     parser.add_argument('--texts', type=Path, help='the numbers of the words of the game, from compiler/texts.py. Without it they come from the folder text/en of the scripts')
     parser.add_argument('--additions', type=Path, help='additions.txt, with the assets that come behind those of the original')
     parser.add_argument('--out', type=Path, required=True, help='the folder for the C++ files')
-    parser.add_argument('--leave-out', nargs='+', default=[], metavar='PATTERN', help='more scripts that stay in the game file, beside the two libraries')
+    parser.add_argument('--leave-out', nargs='+', default=[], metavar='PATTERN', help='scripts to interpret from the game file for comparison')
     parser.add_argument('--check-kinds', action='store_true', help='the code looks at every value whether it is of a kind that the compiler expects there')
     parser.add_argument('--lenient', action='store_true', help='mistakes in the scripts are only reported')
     given = parser.parse_args()
@@ -57,7 +53,7 @@ def main():
     sys.setrecursionlimit(20000)
     troubles = []
     report = lambda place, why: troubles.append(f'{place}: {"warning" if given.lenient else "error"}: {why}')
-    names = Names(json.loads(given.names.read_text(encoding='utf-8')), given.additions, LIBRARIES, given.leave_out)
+    names = Names(json.loads(given.names.read_text(encoding='utf-8')), given.additions, given.leave_out)
     try:
         known = json.loads(given.texts.read_text(encoding='utf-8')) if given.texts else texts.number(texts.read(given.scripts / 'text/en')) if (given.scripts / 'text/en').is_dir() else None
     except texts.po.Mistake as mistake:

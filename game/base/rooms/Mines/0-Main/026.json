@@ -1,0 +1,40 @@
+{
+  "id": 41658,
+  "type": "Main",
+  "x": 1280,
+  "y": 256,
+  "width": 256,
+  "height": 256,
+  "name": "1",
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Objs": [
+    {"id":41676, "gid":216, "x":152, "y":64, "width":16, "height":16, "properties":{"Text":"-Treasure Map-\\10, 7, 9, 5, 3,\\3, 4, 1, 8, 12"}}
+  ],
+  "WallsUpper": [
+    {"id":41659, "gid":9, "x":80, "y":184, "width":24, "height":24},
+    {"id":41660, "gid":10, "x":216, "y":184, "width":24, "height":24},
+    {"id":41661, "gid":11, "x":80, "y":16, "width":24, "height":24},
+    {"id":41662, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":41663, "gid":32, "x":104, "y":16, "width":112, "height":24},
+    {"id":41664, "gid":31, "x":216, "y":40, "width":24, "height":144},
+    {"id":41665, "gid":30, "x":80, "y":40, "width":24, "height":144},
+    {"id":41666, "gid":29, "x":104, "y":184, "width":112, "height":24}
+  ],
+  "OutOfBounds": [
+    {"id":41678, "x":16, "y":16, "width":64, "height":192},
+    {"id":41679, "x":16, "y":208, "width":224, "height":32}
+  ],
+  "WallsLower": [
+    {"id":41667, "gid":27, "x":192, "y":64, "width":24, "height":96},
+    {"id":41668, "gid":20, "x":192, "y":40, "width":24, "height":24},
+    {"id":41669, "gid":28, "x":128, "y":40, "width":64, "height":24},
+    {"id":41670, "gid":18, "x":192, "y":160, "width":24, "height":24},
+    {"id":41671, "gid":17, "x":104, "y":160, "width":24, "height":24},
+    {"id":41672, "gid":25, "x":128, "y":160, "width":64, "height":24},
+    {"id":41673, "gid":26, "x":104, "y":64, "width":24, "height":96},
+    {"id":41674, "gid":19, "x":104, "y":40, "width":24, "height":24}
+  ],
+  "LowerFloor": [
+    {"id":41677, "x":104, "y":40, "width":112, "height":144}
+  ]
+}

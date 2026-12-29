@@ -6,6 +6,7 @@ import plistlib
 import re
 import shutil
 import stat
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -77,6 +78,55 @@ class ComputerTests(Case):
         self.assertEqual((folder / 'LICENSE.txt').read_text(), build.licenses('linux'))
         self.assertTrue((folder / 'Dungeons of Infinity and Beyond').is_file())  # RecompLauncher unpacks the image and starts this one
         self.assertTrue((folder / 'recomplauncher.json').is_file())
+
+    def test_linux_catalogue(self):
+        with patch.object(build, 'in_container', self.container):
+            self.make(build.linux, version='3.0.0-beta.8')
+        folder = build.WORK / 'linux/image/folder'
+        entry = folder / f'{build.PACKAGE}.desktop'
+        desktop = dict(line.split('=', 1) for line in entry.read_text(encoding='utf-8').splitlines()[1:])
+        page = ET.parse(folder / f'usr/share/metainfo/{build.PACKAGE}.metainfo.xml').getroot()
+        self.assertEqual(page.findtext('id'), desktop['Icon'])
+        self.assertEqual(page.findtext('launchable'), entry.name)
+        self.assertEqual(page.findtext('name'), desktop['Name'])
+        self.assertEqual([node.text for node in page.findall('categories/category')], desktop['Categories'].strip(';').split(';'))
+        self.assertEqual(page.find('releases/release').get('version'), '3.0.0-beta.8')
+        self.assertRegex(page.find('releases/release').get('date'), r'^\d{4}-\d{2}-\d{2}$')
+        self.assertEqual(page.findtext('metadata_license'), 'CC0-1.0')
+        self.assertEqual(page.findtext('project_license'), 'GPL-3.0-only')
+        self.assertNotIn("project's terms", ''.join(page.find('description').itertext()))
+        links = {node.get('type'): node.text for node in page.findall('url')}
+        self.assertEqual(links['homepage'], build.HOME)
+        home = (build.ROOT / 'web/index.html').read_text(encoding='utf-8')
+        for kind in ('bugtracker', 'vcs-browser'):
+            self.assertIn(f'href="{links[kind]}"', home)
+
+        lang = '{http://www.w3.org/XML/1998/namespace}lang'
+        summaries = {node.get(lang, ''): node.text for node in page.findall('summary')}
+        for file in (build.ROOT / 'game/text').glob('site.*.json'):
+            with self.subTest(file=file.name):
+                words = json.loads(file.read_text(encoding='utf-8'))
+                language = build.locale_of(file.stem.split('.')[1])
+                self.assertEqual(words['game'], desktop['Name'])
+                self.assertEqual(summaries[language], desktop[f'Comment[{language}]' if language else 'Comment'])
+                one, two = [node.text for node in page.findall('description/p') if node.get(lang, '') == language]
+                self.assertIn(words['intro'], one)
+                self.assertIn(words['first'], two)
+                self.assertIn('GPL-3.0', two)
+
+        pictures = page.findall('screenshots/screenshot')
+        self.assertEqual(pictures[0].get('type'), 'default')
+        self.assertEqual(len(pictures), 4)
+        for picture in pictures:
+            image = picture.find('image')
+            self.assertTrue(image.text.startswith(build.HOME + 'media/linux/'))
+            self.assertEqual((image.get('width'), image.get('height')), ('1280', '720'))
+            file = build.ROOT / 'web' / image.text.removeprefix(build.HOME)
+            with file.open('rb') as stream:
+                self.assertEqual(stream.read(8), b'\x89PNG\r\n\x1a\n')
+                stream.seek(16)
+                self.assertEqual(struct.unpack('>II', stream.read(8)), (1280, 720))
+            self.assertEqual({node.get(lang, '') for node in picture.findall('caption')}, set(summaries))
 
     def test_the_switch(self):
         (self.folder / 'beyond.nacp').write_text('the name')
@@ -176,6 +226,9 @@ class OnlineTests(Case):
         folder = build.WORK / 'linux/image/folder'
         self.assertEqual((folder / 'lib/libEOSSDK-Linux-Shipping.so').read_text(), 'Epic: Bin/libEOSSDK-Linux-Shipping.so')
         self.assertEqual({file.relative_to(folder).as_posix() for file in folder.glob('licenses/**/*') if file.is_file()}, self.TERMS)
+        page = ET.parse(folder / f'usr/share/metainfo/{build.PACKAGE}.metainfo.xml').getroot()
+        self.assertEqual(page.findtext('project_license'), 'LicenseRef-proprietary=' + build.HOME + 'terms.txt')
+        self.assertIn("project's terms", ''.join(page.find('description').itertext()))
         self.assertIn(' -DBEYOND_EOS=/eos ', self.asked[0][-1])
         self.assertIn(f'{self.folder}/sdk:/eos:ro', self.asked[0])
 
@@ -358,18 +411,20 @@ class LicenseTests(unittest.TestCase):
     def test_everybody_whose_work_is_in_a_package_is_named_there(self):
         fonts = re.findall(r'(?m)^Copyright \d.+', (build.ROOT / 'game/setup/LICENSE.txt').read_text())  # of the letters in game/
         self.assertEqual(len(fonts), 3)
+        notice = (build.ROOT / 'game/libraries/input/LICENSE.txt').read_text().removeprefix('MIT License')
         for system, more in {'ios': (), 'macos': (), 'web': ('Emscripten', 'musl'), 'windows': ('MinGW-w64', 'NSIS', 'Igor Pavlov'),
                              'linux': ('Wayland', 'AppImage', 'mimalloc', 'musl', 'squashfuse', 'Zstandard', 'zlib', 'libfuse'),
                              'switch': ('libnx', 'Mesa', 'libdrm_nouveau', 'curl', 'Mbed TLS', 'zlib', 'newlib')}.items():
             with self.subTest(system):
                 text = build.licenses(system)
                 self.assertEqual([name for name in (*self.ALL, *fonts, *more) if name not in text], [])
+                self.assertIn(' '.join(notice.split()), ' '.join(text.split()))
 
     def test_no_other_works_are_in_the_game(self):
         """Whoever puts one there has to write it into platforms/licenses/, and then into this list."""
         found = {file.relative_to(build.ROOT).as_posix() for part in ('game', 'engine') for file in (build.ROOT / part).rglob('*')
                  if re.match('(licen[sc]e|copying|notice)', file.name, re.I)}
-        self.assertEqual(found, {'game/buttons/LICENSE.txt', 'game/setup/LICENSE.txt'})
+        self.assertEqual(found, {'game/buttons/LICENSE.txt', 'game/libraries/input/LICENSE.txt', 'game/setup/LICENSE.txt'})
         self.assertEqual([file.name for file in (build.ROOT / 'engine/third_party').iterdir()], ['stb_vorbis.c'])
 
     def test_the_glyphs_are_as_kenney_drew_them(self):
@@ -394,12 +449,16 @@ class WordsTests(Case):
         about, starts = (build.words('setup')['en'][f'setup.{name}'] for name in ('about', 'starts'))
         text = self.folder / 'game/text'
         shutil.copytree(build.ROOT / 'game/text/en', text / 'en')
-        for language, key, english, said in (('fr', 'about', about, 'Une aventure'), ('pt-BR', 'about', about, 'Uma aventura'), ('it', 'starts', starts, 'Si parte')):
+        for language, key, english, said in (('fr', 'about', about, 'Une aventure'), ('pt-BR', 'about', about, 'Uma aventura'), ('it', 'starts', starts, 'Si parte'),
+                                            ('ja', 'about', about, '冒険')):
             (text / f'{language}.po').write_text(f'msgid ""\nmsgstr "Language: {language}\\n"\n\nmsgctxt "setup.{key}"\nmsgid "{english}"\nmsgstr "{said}"\n', encoding='utf-8')
+        with (text / 'ja.po').open('a', encoding='utf-8') as file:
+            file.write(f'\nmsgctxt "setup.starts"\nmsgid "{starts}"\nmsgstr "始める"\n')
         with patch.object(build, 'ROOT', self.folder):
             entry, installer = build.entry_of_apps(), build.words_of_installer()
-            self.assertEqual(build.languages(), ['en', 'fr', 'it', 'pt-BR'])
-        self.assertIn(f'\nComment={about}\nComment[fr]=Une aventure\nComment[pt_BR]=Uma aventura\nExec', entry)  # nothing for a language without it
+            self.assertEqual(build.languages(), ['en', 'fr', 'it', 'ja', 'pt-BR'])
+        self.assertIn(f'\nComment={about}\nComment[fr]=Une aventure\nComment[ja]=冒険\nComment[pt_BR]=Uma aventura\nExec', entry)  # nothing for a language without it
+        self.assertIn('LangString starts ${LANG_JAPANESE} "始める"\n', installer)
         self.assertIn('LangString starts ${LANG_ITALIAN} "Si parte"\n', installer)
         self.assertIn(f'LangString starts ${{LANG_FRENCH}} "{starts}"\n', installer)
 

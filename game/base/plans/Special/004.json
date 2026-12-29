@@ -1,0 +1,13 @@
+{
+  "Rooms": [
+    {
+      "GridX": 3,
+      "GridY": 3,
+      "Lighting": false,
+      "Doors": [
+        {"x":56, "Location":"Top", "Status":3, "y":16, "ConnectedRoomIndex":-1, "ConnectedDoorPos":7, "Position":11},
+        {"x":112, "Location":"Top", "Status":4, "y":16, "ConnectedRoomIndex":-1, "ConnectedDoorPos":6, "Position":12}
+      ]
+    }
+  ]
+}

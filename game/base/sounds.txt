@@ -1,0 +1,1045 @@
+group audiogroup_default
+group audiogroup_SFX
+group audiogroup_Music
+audio 0 5489 b206baccaea3ae777e83953757819e1f522636d0eb871c48d04160cffebe77f7
+audio 1 5431 eced78fe5249ef6466cff8ac2c60d24f3aee6a4a6005c791a03fd1dd8b294029
+audio 2 5414 17dba0e29e8d73b238f8f472065e62268752508027b679d5fba143755b2bb001
+audio 3 5528 a005b480f0e9c763255fa5927c72c84bd970b7b561821ad10c863384c350f9d1
+sound Music_Boss_Defeated
+  file Music_Boss_Defeated.wav - 102 0
+  group audiogroup_Music 0
+  volume 0.8
+  pitch 0
+  seconds 10
+sound Music_Boss_Final_Hallway
+  file Music_Boss_Final_Hallway.wav - 102 0
+  group audiogroup_Music 1
+  volume 0.7
+  pitch 0
+  seconds 29.08
+sound Music_Boss_Final_Intro
+  file Music_Boss_Final_Intro.wav - 102 0
+  group audiogroup_Music 2
+  volume 0.7
+  pitch 0
+  seconds 4.52
+sound Music_Boss_Final_Main
+  file Music_Boss_Final_Main.wav - 102 0
+  group audiogroup_Music 3
+  volume 0.7
+  pitch 0
+  seconds 29.85
+sound Music_Boss_Intro
+  file Music_Boss_Intro.wav - 102 0
+  group audiogroup_Music 4
+  volume 0.7
+  pitch 0
+  seconds 4.32
+sound Music_Boss_Main
+  file Music_Boss_Main.wav - 102 0
+  group audiogroup_Music 5
+  volume 0.8
+  pitch 0
+  seconds 10.63
+sound Music_Castle_Intro
+  file Music_Castle_Intro.wav - 102 0
+  group audiogroup_Music 6
+  volume 0.8
+  pitch 0
+  seconds 6.7
+sound Music_Castle_Main
+  file Music_Castle_Main.wav - 102 0
+  group audiogroup_Music 7
+  volume 0.8
+  pitch 0
+  seconds 78.28
+sound Music_Cave_Intro
+  file Music_Cave_Intro.wav - 102 0
+  group audiogroup_Music 8
+  volume 0.7
+  pitch 0
+  seconds 9.35
+sound Music_Cave_Main
+  file Music_Cave_Main.wav - 102 0
+  group audiogroup_Music 9
+  volume 0.7
+  pitch 0
+  seconds 15.73
+sound Music_Crystals
+  file Music_Crystals.wav - 102 0
+  group audiogroup_Music 10
+  volume 0.8
+  pitch 0
+  seconds 11
+sound Music_Dungeon1_Intro
+  file Music_Dungeon1_Intro.wav - 102 0
+  group audiogroup_Music 11
+  volume 0.8
+  pitch 0
+  seconds 32.38
+sound Music_Dungeon1_Main
+  file Music_Dungeon1_Main.wav - 102 0
+  group audiogroup_Music 12
+  volume 0.8
+  pitch 0
+  seconds 40.68
+sound Music_Dungeon2_Intro
+  file Music_Dungeon2_Intro.wav - 102 0
+  group audiogroup_Music 13
+  volume 0.8
+  pitch 0
+  seconds 7.29
+sound Music_Dungeon2_Main
+  file Music_Dungeon2_Main.wav - 102 0
+  group audiogroup_Music 14
+  volume 0.8
+  pitch 0
+  seconds 44.07
+sound Music_Dungeon3_Intro
+  file Music_Dungeon3_Intro.wav - 102 0
+  group audiogroup_Music 15
+  volume 0.8
+  pitch 0
+  seconds 59.69
+sound Music_Dungeon3_Main
+  file Music_Dungeon3_Main.wav - 102 0
+  group audiogroup_Music 16
+  volume 0.8
+  pitch 0
+  seconds 59.69
+sound Music_Ending
+  file Music_Ending.wav - 102 0
+  group audiogroup_Music 17
+  volume 1
+  pitch 0
+  seconds 218.51
+sound Music_Fairy_Intro
+  file Music_Fairy_Intro.wav - 102 0
+  group audiogroup_Music 18
+  volume 0.7
+  pitch 0
+  seconds 2.38
+sound Music_Fairy_Main
+  file Music_Fairy_Main.wav - 102 0
+  group audiogroup_Music 19
+  volume 0.7
+  pitch 0
+  seconds 23.83
+sound Music_GemPond
+  file Music_GemPond.wav - 102 0
+  group audiogroup_Music 20
+  volume 0.6
+  pitch 0
+  seconds 19.03
+sound Music_Mines
+  file Music_Mines.wav - 102 0
+  group audiogroup_Music 21
+  volume 0.65
+  pitch 0
+  seconds 20.34
+sound Music_Star
+  file Music_Star.wav - 102 0
+  group audiogroup_Music 22
+  volume 0.7
+  pitch 0
+  seconds 3.01
+sound Music_Start_Intro
+  file Music_Start_Intro.wav - 102 0
+  group audiogroup_Music 23
+  volume 0.6
+  pitch 0
+  seconds 6.79
+sound Music_Start_Main
+  file Music_Start_Main.wav - 102 0
+  group audiogroup_Music 24
+  volume 0.6
+  pitch 0
+  seconds 20.34
+sound Music_Title_Intro
+  file Music_Title_Intro.wav - 102 0
+  group audiogroup_Music 25
+  volume 0.8
+  pitch 0
+  seconds 6.11
+sound Music_Title_Main
+  file Music_Title_Main.wav - 102 0
+  group audiogroup_Music 26
+  volume 0.8
+  pitch 0
+  seconds 9.89
+sound Music_TMNT_Intro
+  file Music_TMNT_Intro.wav - 102 0
+  group audiogroup_Music 27
+  volume 0.7
+  pitch 0
+  seconds 1.11
+sound Music_TMNT_Main
+  file Music_TMNT_Main.wav - 102 0
+  group audiogroup_Music 28
+  volume 0.7
+  pitch 0
+  seconds 44.68
+sound Music_Village_Arcade
+  file Music_Village_Arcade.wav - 102 0
+  group audiogroup_Music 29
+  volume 0.8
+  pitch 0
+  seconds 261.47
+sound Music_Village_Intro
+  file Music_Village_Intro.wav - 102 0
+  group audiogroup_Music 30
+  volume 0.7
+  pitch 0
+  seconds 0.52
+sound Music_Village_Letter
+  file Music_Village_Letter.wav - 102 0
+  group audiogroup_Music 31
+  volume 0.7
+  pitch 0
+  seconds 42.12
+sound Music_Village_Main
+  file Music_Village_Main.wav - 102 0
+  group audiogroup_Music 32
+  volume 0.7
+  pitch 0
+  seconds 49.15
+sound Music_Village_Pub
+  file Music_Village_Pub.wav - 102 0
+  group audiogroup_Music 33
+  volume 0.8
+  pitch 0
+  seconds 47.07
+sound Music_Village_Store
+  file Music_Village_Store.wav - 102 0
+  group audiogroup_Music 34
+  volume 0.8
+  pitch 0
+  seconds 12.29
+sound Music_WishRoom_Intro
+  file Music_WishRoom_Intro.wav - 102 0
+  group audiogroup_Music 35
+  volume 0.7
+  pitch 0
+  seconds 13.76
+sound Music_WishRoom_Main
+  file Music_WishRoom_Main.wav - 102 0
+  group audiogroup_Music 36
+  volume 0.7
+  pitch 0
+  seconds 23.59
+sound Music_ZeldaTheme
+  file Music_ZeldaTheme.wav - 102 0
+  group audiogroup_Music 37
+  volume 0.8
+  pitch 0
+  seconds 84
+sound Pitfall_Music1
+  file Pitfall_Music1.wav - 102 0
+  group audiogroup_Music 38
+  volume 1
+  pitch 0
+  seconds 19.24
+sound Pitfall_Music2
+  file Pitfall_Music2.wav - 102 0
+  group audiogroup_Music 39
+  volume 1
+  pitch 0
+  seconds 14.97
+sound Pitfall_Sound_Jump
+  file Pitfall_Sound_Jump.wav - 102 0
+  group audiogroup_SFX 0
+  volume 0.7
+  pitch 0
+  seconds 0.27
+sound Pitfall_Sound_Killed
+  file Pitfall_Sound_Killed.wav - 102 0
+  group audiogroup_SFX 1
+  volume 0.7
+  pitch 0
+  seconds 0.05
+sound Pitfall_Sound_Treasure
+  file Pitfall_Sound_Treasure.wav - 102 0
+  group audiogroup_SFX 2
+  volume 0.7
+  pitch 0
+  seconds 0.34
+sound sndZerberk_MiniArcade_Death
+  file sndZerberk_MiniArcade_Death - 102 0
+  group audiogroup_SFX 3
+  volume 0.6
+  pitch 0
+  seconds 1.1
+sound sndZerberk_MiniArcade_Hit1
+  file sndZerberk_MiniArcade_Hit1 - 102 0
+  group audiogroup_SFX 4
+  volume 0.6
+  pitch 0
+  seconds 0.2
+sound sndZerberk_MiniArcade_Hit2
+  file sndZerberk_MiniArcade_Hit2 - 102 0
+  group audiogroup_SFX 5
+  volume 0.6
+  pitch 0
+  seconds 0.24
+sound sndZerberk_MiniArcade_Hit3
+  file sndZerberk_MiniArcade_Hit3 - 102 0
+  group audiogroup_SFX 6
+  volume 0.6
+  pitch 0
+  seconds 0.18
+sound sndZerberk_MiniArcade_Laser
+  file sndZerberk_MiniArcade_Laser.wav - 102 0
+  group audiogroup_SFX 7
+  volume 0.8
+  pitch 0
+  seconds 0.14
+sound Sound_AghanimCharge
+  file Sound_AghanimCharge.wav - 102 0
+  group audiogroup_SFX 8
+  volume 0.8
+  pitch 0
+  seconds 1.61
+sound Sound_AghanimChargeFast
+  file Sound_AghanimChargeFast.wav - 102 0
+  group audiogroup_SFX 9
+  volume 0.8
+  pitch 0
+  seconds 0.5
+sound Sound_AghanimEnergyBeam
+  file Sound_AghanimEnergyBeam.wav - 102 0
+  group audiogroup_SFX 10
+  volume 0.7
+  pitch 0
+  seconds 0.72
+sound Sound_AghanimGravityBall
+  file Sound_AghanimGravityBall.wav - 102 0
+  group audiogroup_SFX 11
+  volume 0.8
+  pitch 0
+  seconds 0.2
+sound Sound_Antidote
+  file Sound_Antidote.wav - 102 0
+  group audiogroup_SFX 12
+  volume 0.8
+  pitch 0
+  seconds 0.96
+sound Sound_Arcade_InsertCoin
+  file Sound_Arcade_InsertCoin.wav - 102 0
+  group audiogroup_SFX 13
+  volume 0.7
+  pitch 0
+  seconds 0.82
+sound Sound_Arrow_Hit
+  file Sound_Arrow_Hit.wav - 102 0
+  group audiogroup_SFX 14
+  volume 1
+  pitch 0
+  seconds 0.41
+sound Sound_Arrow_Shoot
+  file Sound_Arrow_Shoot.wav - 102 0
+  group audiogroup_SFX 15
+  volume 1
+  pitch 0
+  seconds 0.16
+sound Sound_Beamos_Shoot
+  file Sound_Beamos_Shoot.wav - 102 0
+  group audiogroup_SFX 16
+  volume 0.7
+  pitch 0
+  seconds 0.64
+sound Sound_BombBlow
+  file Sound_BombBlow.wav - 102 0
+  group audiogroup_SFX 17
+  volume 1
+  pitch 0
+  seconds 0.95
+sound Sound_BombDrop
+  file Sound_BombDrop.wav - 102 0
+  group audiogroup_SFX 18
+  volume 1
+  pitch 0
+  seconds 0.23
+sound Sound_Boomerang
+  file Sound_Boomerang.wav - 102 0
+  group audiogroup_SFX 19
+  volume 1
+  pitch 0
+  seconds 0.14
+sound Sound_Boss_Destroy
+  file Sound_Boss_Destroy.wav - 102 0
+  group audiogroup_SFX 20
+  volume 0.9
+  pitch 0
+  seconds 3
+sound Sound_Boss_Hit
+  file Sound_Boss_Hit.wav - 102 0
+  group audiogroup_SFX 21
+  volume 1
+  pitch 0
+  seconds 0.43
+sound Sound_Bounce
+  file Sound_Bounce.wav - 102 0
+  group audiogroup_SFX 22
+  volume 1
+  pitch 0
+  seconds 0.57
+sound Sound_Cane_Magic
+  file Sound_Cane_Magic.wav - 102 0
+  group audiogroup_SFX 24
+  volume 1
+  pitch 0
+  seconds 0.35
+sound Sound_Cane
+  file Sound_Cane.wav - 102 0
+  group audiogroup_SFX 23
+  volume 1
+  pitch 0
+  seconds 0.43
+sound Sound_Cape_Off
+  file Sound_Cape_Off.wav - 102 0
+  group audiogroup_SFX 25
+  volume 1
+  pitch 0
+  seconds 0.32
+sound Sound_Cape_On
+  file Sound_Cape_On.wav - 102 0
+  group audiogroup_SFX 26
+  volume 1
+  pitch 0
+  seconds 0.3
+sound Sound_Chess_Capture
+  file Sound_Chess_Capture.wav - 102 0
+  group audiogroup_SFX 27
+  volume 1
+  pitch 0
+  seconds 0.4
+sound Sound_Chess_Check
+  file Sound_Chess_Check.wav - 102 0
+  group audiogroup_SFX 28
+  volume 1
+  pitch 0
+  seconds 0.38
+sound Sound_Chess_Checkmate
+  file Sound_Chess_Checkmate.wav - 102 0
+  group audiogroup_SFX 29
+  volume 1
+  pitch 0
+  seconds 0.68
+sound Sound_Chess_Move
+  file Sound_Chess_Move.wav - 102 0
+  group audiogroup_SFX 30
+  volume 1
+  pitch 0
+  seconds 0.18
+sound Sound_Chess_Notify
+  file Sound_Chess_Notify.wav - 102 0
+  group audiogroup_SFX 31
+  volume 1
+  pitch 0
+  seconds 0.2
+sound Sound_ChestAppear
+  file Sound_ChestAppear.wav - 102 0
+  group audiogroup_SFX 32
+  volume 1
+  pitch 0
+  seconds 1.12
+sound Sound_ChestOpen
+  file Sound_ChestOpen.wav - 102 0
+  group audiogroup_SFX 33
+  volume 0.65
+  pitch 0
+  seconds 1.9
+sound Sound_Chicken_Fly
+  file Sound_Chicken_Fly.wav - 102 0
+  group audiogroup_SFX 35
+  volume 1
+  pitch 0
+  seconds 0.72
+sound Sound_Chicken_Hit
+  file Sound_Chicken_Hit.wav - 102 0
+  group audiogroup_SFX 36
+  volume 1
+  pitch 0
+  seconds 0.18
+sound Sound_Chicken
+  file Sound_Chicken.wav - 102 0
+  group audiogroup_SFX 34
+  volume 1
+  pitch 0
+  seconds 0.31
+sound Sound_Crash
+  file Sound_Crash.wav - 102 0
+  group audiogroup_SFX 37
+  volume 1
+  pitch 0
+  seconds 0.95
+sound Sound_CrystalHit
+  file Sound_CrystalHit.wav - 102 0
+  group audiogroup_SFX 38
+  volume 0.75
+  pitch 0
+  seconds 0.22
+sound Sound_Cursed
+  file Sound_Cursed.wav - 102 0
+  group audiogroup_SFX 39
+  volume 0.9
+  pitch 0
+  seconds 3.17
+sound Sound_Curtain
+  file Sound_Curtain.wav - 102 0
+  group audiogroup_SFX 40
+  volume 1
+  pitch 0
+  seconds 0.57
+sound Sound_DoorClose
+  file Sound_DoorClose.wav - 102 0
+  group audiogroup_SFX 41
+  volume 1
+  pitch 0
+  seconds 0.37
+sound Sound_DoorOpen
+  file Sound_DoorOpen.wav - 102 0
+  group audiogroup_SFX 42
+  volume 1
+  pitch 0
+  seconds 0.36
+sound Sound_DoorUnlock
+  file Sound_DoorUnlock.wav - 102 0
+  group audiogroup_SFX 43
+  volume 1
+  pitch 0
+  seconds 0.65
+sound Sound_Enemy_Chase
+  file Sound_Enemy_Chase.wav - 102 0
+  group audiogroup_SFX 44
+  volume 0.7
+  pitch 0
+  seconds 1.02
+sound Sound_Enemy_Hit
+  file Sound_Enemy_Hit.wav - 102 0
+  group audiogroup_SFX 45
+  volume 1
+  pitch 0
+  seconds 0.21
+sound Sound_Enemy_Kill
+  file Sound_Enemy_Kill.wav - 102 0
+  group audiogroup_SFX 46
+  volume 0.8
+  pitch 0
+  seconds 0.52
+sound Sound_Error
+  file Sound_Error.wav - 102 0
+  group audiogroup_SFX 47
+  volume 1
+  pitch 0
+  seconds 0.57
+sound Sound_FairyGet
+  file Sound_FairyGet.wav - 102 0
+  group audiogroup_SFX 48
+  volume 0.7
+  pitch 0
+  seconds 0.45
+sound Sound_FairySprinkle
+  file sound_fairysprinkle.wav - 102 0
+  group audiogroup_SFX 49
+  volume 1
+  pitch 0
+  seconds 0.45
+sound Sound_Fall
+  file Sound_Fall.wav - 102 0
+  group audiogroup_SFX 50
+  volume 1
+  pitch 0
+  seconds 0.39
+sound Sound_Frog1
+  file Sound_Frog1.wav - 102 0
+  group audiogroup_default 0
+  volume 1
+  pitch 0
+  seconds 0.37
+sound Sound_Frog2
+  file Sound_Frog2.wav - 102 0
+  group audiogroup_default 1
+  volume 1
+  pitch 0
+  seconds 0.37
+sound Sound_Frog3
+  file Sound_Frog3.wav - 102 0
+  group audiogroup_default 2
+  volume 1
+  pitch 0
+  seconds 0.37
+sound Sound_Frog4
+  file Sound_Frog4.wav - 102 0
+  group audiogroup_default 3
+  volume 1
+  pitch 0
+  seconds 0.37
+sound Sound_HealthRefill
+  file Sound_HealthRefill.wav - 102 0
+  group audiogroup_SFX 51
+  volume 1
+  pitch 0
+  seconds 0.17
+sound Sound_HeartContainer
+  file Sound_HeartContainer.wav - 102 0
+  group audiogroup_SFX 52
+  volume 1
+  pitch 0
+  seconds 1.83
+sound Sound_Hookshot
+  file Sound_Hookshot.wav - 102 0
+  group audiogroup_SFX 53
+  volume 0.7
+  pitch 0
+  seconds 0.11
+sound Sound_Hurt
+  file Sound_Hurt.wav - 102 0
+  group audiogroup_SFX 54
+  volume 0.8
+  pitch 0
+  seconds 0.12
+sound Sound_ItemFallingSky
+  file Sound_ItemFallingSky.wav - 102 0
+  group audiogroup_SFX 55
+  volume 0.7
+  pitch 0
+  seconds 0.85
+sound Sound_ItemGet
+  file Sound_ItemGet.wav - 102 0
+  group audiogroup_SFX 56
+  volume 1
+  pitch 0
+  seconds 0.22
+sound Sound_ItemGetFanfare
+  file Sound_ItemGetFanfare.wav - 102 0
+  group audiogroup_SFX 57
+  volume 0.5
+  pitch 0
+  seconds 1.53
+sound Sound_KeyGet
+  file Sound_KeyGet.wav - 102 0
+  group audiogroup_SFX 58
+  volume 0.75
+  pitch 0
+  seconds 1.06
+sound Sound_KinstoneConnect
+  file Sound_KinstoneConnect.wav - 102 0
+  group audiogroup_SFX 59
+  volume 0.8
+  pitch 0
+  seconds 0.55
+sound Sound_KinstoneFuse
+  file Sound_KinstoneFuse.wav - 102 0
+  group audiogroup_SFX 60
+  volume 0.8
+  pitch 0
+  seconds 2.05
+sound Sound_KinstoneFuse2
+  file Sound_KinstoneFuse2.wav - 102 0
+  group audiogroup_SFX 61
+  volume 0.6
+  pitch 0
+  seconds 2.1
+sound Sound_KinstoneTreasureDrop
+  file Sound_KinstoneTreasureDrop.wav - 102 0
+  group audiogroup_SFX 62
+  volume 0.9
+  pitch 0
+  seconds 1.86
+sound Sound_KinstoneTreasureDrop2
+  file Sound_KinstoneTreasureDrop2.wav - 102 0
+  group audiogroup_SFX 63
+  volume 0.75
+  pitch 0
+  seconds 2.04
+sound Sound_Lamp
+  file Sound_Lamp.wav - 102 0
+  group audiogroup_SFX 64
+  volume 1
+  pitch 0
+  seconds 0.19
+sound Sound_LinkDying
+  file Sound_LinkDying.wav - 102 0
+  group audiogroup_SFX 65
+  volume 0.8
+  pitch 0
+  seconds 1.33
+sound Sound_LinkFall
+  file Sound_LinkFall.wav - 102 0
+  group audiogroup_SFX 66
+  volume 0.8
+  pitch 0
+  seconds 0.99
+sound Sound_LinkRevive
+  file Sound_LinkRevive.wav - 102 0
+  group audiogroup_SFX 67
+  volume 0.7
+  pitch 0
+  seconds 3.95
+sound Sound_LowHealth
+  file Sound_LowHealth.wav - 102 0
+  group audiogroup_SFX 68
+  volume 0.7
+  pitch 0
+  seconds 4
+sound Sound_MagicMeter
+  file Sound_MagicMeter.wav - 102 0
+  group audiogroup_SFX 69
+  volume 1
+  pitch 0
+  seconds 0.31
+sound Sound_Map
+  file Sound_Map.wav - 102 0
+  group audiogroup_SFX 70
+  volume 0.8
+  pitch 0
+  seconds 0.76
+sound Sound_Medusa
+  file Sound_Medusa.wav - 102 0
+  group audiogroup_SFX 71
+  volume 1
+  pitch 0
+  seconds 0.42
+sound Sound_MoldormSkitter
+  file Sound_MoldormSkitter.wav - 102 0
+  group audiogroup_SFX 72
+  volume 0.7
+  pitch 0
+  seconds 0.21
+sound Sound_Pause_Close
+  file Sound_Pause_Close.wav - 102 0
+  group audiogroup_SFX 73
+  volume 0.8
+  pitch 0
+  seconds 0.4
+sound Sound_Pause_Open
+  file Sound_Pause_Open.wav - 102 0
+  group audiogroup_SFX 74
+  volume 0.8
+  pitch 0
+  seconds 0.39
+sound Sound_Pickup
+  file Sound_Pickup.wav - 102 0
+  group audiogroup_SFX 75
+  volume 0.8
+  pitch 0
+  seconds 0.33
+sound Sound_Poker_Blip
+  file Sound_Poker_Blip.wav - 102 0
+  group audiogroup_SFX 76
+  volume 1
+  pitch 0
+  seconds 0.11
+sound Sound_Poker_CardDeal
+  file Sound_Poker_CardDeal.wav - 102 0
+  group audiogroup_SFX 77
+  volume 1
+  pitch 0
+  seconds 0.13
+sound Sound_Poker_Win1
+  file Sound_Poker_Win1.wav - 102 0
+  group audiogroup_SFX 78
+  volume 1
+  pitch 0
+  seconds 0.32
+sound Sound_Poker_Win2
+  file Sound_Poker_Win2.wav - 102 0
+  group audiogroup_SFX 79
+  volume 1
+  pitch 0
+  seconds 0.54
+sound Sound_Poker_Win3
+  file Sound_Poker_Win3.wav - 102 0
+  group audiogroup_SFX 80
+  volume 1
+  pitch 0
+  seconds 0.86
+sound Sound_Poker_Win4
+  file Sound_Poker_Win4.wav - 102 0
+  group audiogroup_SFX 81
+  volume 1
+  pitch 0
+  seconds 1.51
+sound Sound_Poker_Win5
+  file Sound_Poker_Win5.wav - 102 0
+  group audiogroup_SFX 82
+  volume 1
+  pitch 0
+  seconds 2.88
+sound Sound_PotShatter
+  file Sound_PotShatter.wav - 102 0
+  group audiogroup_SFX 83
+  volume 0.7
+  pitch 0
+  seconds 0.55
+sound Sound_Powder
+  file Sound_Powder.wav - 102 0
+  group audiogroup_SFX 84
+  volume 1
+  pitch 0
+  seconds 0.49
+sound Sound_Push
+  file Sound_Push.wav - 102 0
+  group audiogroup_SFX 85
+  volume 0.9
+  pitch 0
+  seconds 0.7
+sound Sound_Quake
+  file Sound_Quake.wav - 102 0
+  group audiogroup_SFX 86
+  volume 1
+  pitch 0
+  seconds 1.72
+sound Sound_Rain
+  file Sound_Rain.wav - 102 0
+  group audiogroup_SFX 87
+  volume 0.4
+  pitch 0
+  seconds 1.77
+sound Sound_RevivalPendant
+  file Sound_RevivalPendant.wav - 102 0
+  group audiogroup_SFX 88
+  volume 0.8
+  pitch 0
+  seconds 1.86
+sound Sound_Rod
+  file Sound_Rod.wav - 102 0
+  group audiogroup_SFX 89
+  volume 0.9
+  pitch 0
+  seconds 0.46
+sound Sound_RodCharger
+  file Sound_RodCharger.wav - 102 0
+  group audiogroup_SFX 90
+  volume 0.7
+  pitch 0
+  seconds 0.26
+sound Sound_RupeeGet
+  file Sound_RupeeGet.wav - 102 0
+  group audiogroup_SFX 91
+  volume 0.9
+  pitch 0
+  seconds 0.37
+sound Sound_RupeeGetRegister
+  file Sound_RupeeGetRegister.wav - 102 0
+  group audiogroup_SFX 92
+  volume 0.6
+  pitch 0
+  seconds 0.43
+sound Sound_Sand1
+  file Sound_Sand1.wav - 102 0
+  group audiogroup_SFX 93
+  volume 0.5
+  pitch 0
+  seconds 0.37
+sound Sound_Sand2
+  file Sound_Sand2.wav - 102 0
+  group audiogroup_SFX 94
+  volume 0.5
+  pitch 0
+  seconds 0.36
+sound Sound_Secret
+  file Sound_Secret.wav - 102 0
+  group audiogroup_SFX 95
+  volume 0.8
+  pitch 0
+  seconds 1.33
+sound Sound_Shield
+  file Sound_Shield.wav - 102 0
+  group audiogroup_SFX 96
+  volume 1
+  pitch 0
+  seconds 0.28
+sound Sound_Shock
+  file Sound_Shock.wav - 102 0
+  group audiogroup_SFX 97
+  volume 0.75
+  pitch 0
+  seconds 0.36
+sound Sound_StairsDown
+  file Sound_StairsDown.wav - 102 0
+  group audiogroup_SFX 98
+  volume 0.7
+  pitch 0
+  seconds 1.05
+sound Sound_StairsFloorDown
+  file Sound_StairsFloorDown.wav - 102 0
+  group audiogroup_SFX 99
+  volume 0.7
+  pitch 0
+  seconds 1.5
+sound Sound_StairsUp
+  file Sound_StairsUp.wav - 102 0
+  group audiogroup_SFX 100
+  volume 0.7
+  pitch 0
+  seconds 1.05
+sound Sound_Sword1
+  file Sound_Sword1.wav - 102 0
+  group audiogroup_SFX 101
+  volume 0.8
+  pitch 0
+  seconds 0.22
+sound Sound_Sword2
+  file Sound_Sword2.wav - 102 0
+  group audiogroup_SFX 102
+  volume 0.8
+  pitch 0
+  seconds 0.18
+sound Sound_Sword3
+  file Sound_Sword3.wav - 102 0
+  group audiogroup_SFX 103
+  volume 0.8
+  pitch 0
+  seconds 0.25
+sound Sound_Sword4
+  file Sound_Sword4.wav - 102 0
+  group audiogroup_SFX 104
+  volume 0.8
+  pitch 0
+  seconds 0.25
+sound Sound_Sword5
+  file Sound_Sword5.wav - 102 0
+  group audiogroup_SFX 105
+  volume 0.9
+  pitch 0
+  seconds 0.32
+sound Sound_Sword6
+  file Sound_Sword6.wav - 102 0
+  group audiogroup_SFX 106
+  volume 0.9
+  pitch 0
+  seconds 0.32
+sound Sound_SwordBeam
+  file Sound_SwordBeam.wav - 102 0
+  group audiogroup_SFX 107
+  volume 0.7
+  pitch 0
+  seconds 0.51
+sound Sound_Text
+  file Sound_Text.wav - 102 0
+  group audiogroup_SFX 108
+  volume 1
+  pitch 0
+  seconds 0.09
+sound Sound_TextDone
+  file Sound_TextDone.wav - 102 0
+  group audiogroup_SFX 109
+  volume 1
+  pitch 0
+  seconds 0.28
+sound Sound_Throw
+  file Sound_Throw.wav - 102 0
+  group audiogroup_SFX 110
+  volume 0.6
+  pitch 0
+  seconds 0.22
+sound Sound_Warp
+  file Sound_Warp.wav - 102 0
+  group audiogroup_SFX 111
+  volume 0.8
+  pitch 0
+  seconds 2.25
+sound Sound_Water_Walk
+  file Sound_Water_Walk.wav - 102 0
+  group audiogroup_SFX 112
+  volume 0.7
+  pitch 0
+  seconds 0.23
+sound Sound_Water_Zora
+  file Sound_Water_Zora.wav - 102 0
+  group audiogroup_SFX 113
+  volume 1
+  pitch 0
+  seconds 0.64
+sound Sound_Waterfall
+  file Sound_Waterfall.wav - 102 0
+  group audiogroup_SFX 114
+  volume 0.4
+  pitch 0
+  seconds 5.32
+sound Sound_Zerberk_Hero_Dead
+  file Sound_Zerberk_Hero_Dead.wav - 102 0
+  group audiogroup_SFX 115
+  volume 0.35
+  pitch 0
+  seconds 2.48
+sound Sound_Zerberk_Hero_Laser
+  file Sound_Zerberk_Hero_Laser.wav - 102 0
+  group audiogroup_SFX 116
+  volume 0.4
+  pitch 0
+  seconds 0.7
+sound Sound_Zerberk_Robot_Destroy
+  file Sound_Zerberk_Robot_Destroy.wav - 102 0
+  group audiogroup_SFX 117
+  volume 0.3
+  pitch 0
+  seconds 0.78
+sound Sound_Zerberk_Robot_Laser
+  file Sound_Zerberk_Robot_Laser.wav - 102 0
+  group audiogroup_SFX 118
+  volume 0.45
+  pitch 0
+  seconds 0.94
+sound Sound_Zerberk_Robot_Phrase_Alert
+  file Sound_Zerberk_Robot_Phrase_Alert.wav - 102 0
+  group audiogroup_SFX 119
+  volume 0.55
+  pitch 0
+  seconds 0.32
+sound Sound_Zerberk_Robot_Phrase_Charge
+  file Sound_Zerberk_Robot_Phrase_Charge.wav - 102 0
+  group audiogroup_SFX 120
+  volume 0.9
+  pitch 0
+  seconds 0.38
+sound Sound_Zerberk_Robot_Phrase_FightHuman
+  file Sound_Zerberk_Robot_Phrase_FightHuman.wav - 102 0
+  group audiogroup_SFX 121
+  volume 0.7
+  pitch 0
+  seconds 0.85
+sound Sound_Zerberk_Robot_Phrase_HumanDetected
+  file Sound_Zerberk_Robot_Phrase_HumanDetected.wav - 102 0
+  group audiogroup_SFX 122
+  volume 0.75
+  pitch 0
+  seconds 1.16
+sound Sound_Zerberk_Robot_Phrase_HumanEscape
+  file Sound_Zerberk_Robot_Phrase_HumanEscape.wav - 102 0
+  group audiogroup_SFX 123
+  volume 0.8
+  pitch 0
+  seconds 1.61
+sound Sound_Zerberk_Robot_Phrase_IntruderDetected
+  file Sound_Zerberk_Robot_Phrase_IntruderDetected.wav - 102 0
+  group audiogroup_SFX 124
+  volume 0.6
+  pitch 0
+  seconds 1.08
+sound Sound_Zerberk_Robot_Phrase_IntruderEscape
+  file Sound_Zerberk_Robot_Phrase_IntruderEscape.wav - 102 0
+  group audiogroup_SFX 125
+  volume 0.6
+  pitch 0
+  seconds 1.52
+sound Sound_Zerberk_Robot_Phrase_KillHuman
+  file Sound_Zerberk_Robot_Phrase_KillHuman.wav - 102 0
+  group audiogroup_SFX 126
+  volume 0.75
+  pitch 0
+  seconds 0.97
+sound Sound_Zerberk_Robot_Phrase_KillIntruder
+  file Sound_Zerberk_Robot_Phrase_KillIntruder.wav - 102 0
+  group audiogroup_SFX 127
+  volume 0.6
+  pitch 0
+  seconds 0.85
+sound Sound_Zerberk_Robot_Phrase_ShootIntruder
+  file Sound_Zerberk_Robot_Phrase_ShootIntruder.wav - 102 0
+  group audiogroup_SFX 128
+  volume 0.7
+  pitch 0
+  seconds 0.85

@@ -246,6 +246,29 @@ Props build_on(const Room& room, bool fine, const Day& day) {
     return props;
 }
 
+void test_awnings() {
+    House house;
+    house.columns = 12, house.rows = 8, house.door = 40;
+    house.windows = {20, 76};
+    house.front = House::Front::kPlaster;
+    AllAround::set(true);
+    for (const bool fine : {false, true}) {
+        for (const bool winter : {false, true}) {
+            house.snows = winter;
+            Corners wall;
+            add_front(space_on_floor(0, 0, 0, 0, 0), house, fine, wall);
+            bool soft = true, found = false;
+            for (const Corner& corner : wall) {
+                if (corner.z < 17 || !shows(corner, PaintBox::kSnow)) continue;
+                found = true;
+                soft = soft && is_made_of(corner, Matter::kSand);
+            }
+            check(found == winter && soft, "only in winter the awnings have the same snow as the roof");
+        }
+    }
+    AllAround::set(false);
+}
+
 void test_houses() {
     constexpr int kColumn = 8, kRow = 6, kWide = 12, kHigh = 6;
     const double left = kLeft + kColumn * kTile, back = kTop + kRow * kTile, foot = back + kHigh * kTile;
@@ -290,6 +313,26 @@ void test_hut() {
         check(snow.low > hut.z + Hut::kHigh && snow.high < hut.z + Hut::kHigh + 12, "it stays above the boards and the pillars" + told(snow));
         check(snow_in(bodies(build_on(room, fine, {}), Props::kOnLower)).empty(), "the reed is bare in summer");
     }
+}
+
+// Look at the cut end from the four sides. The small cap must rise above the wood all around its centre.
+void test_fence_posts() {
+    Room room;
+    constexpr int kColumn = 8, kRow = 6;
+    for (int i = 0; i < 8; i++) room.put_all(Props::kLower, kColumn + i * 2, kRow, 1, 2, i % 2 ? 26 : 29, 84);
+    AllAround::set(true);
+    for (const bool fine : {false, true}) {
+        const Corners winter = bodies(build_on(room, fine, {true}), Props::kOnLower);
+        bool covered = true;
+        for (int i = 0; i < 8; i++) {
+            const double x = kLeft + (kColumn + i * 2) * kTile + 4, y = kTop + kRow * kTile + 11;
+            for (const double dx : {-1.0, 1.0}) {
+                for (const double dy : {-1.0, 1.0}) covered = covered && top_at(winter, x + dx, y + dy).snow;
+            }
+        }
+        check(covered, "snow covers the middle of every cut end" + std::string(fine ? "" : ", also with fewer faces"));
+    }
+    AllAround::set(false);
 }
 
 // The end of a stake is hardly wider than coarse snow would be fine.
@@ -431,8 +474,10 @@ void test_light() {
 int main() {
     test_cushions();
     test_hedges();
+    test_awnings();
     test_houses();
     test_hut();
+    test_fence_posts();
     test_stakes();
     test_ice();
     test_square();

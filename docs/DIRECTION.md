@@ -161,7 +161,7 @@ Wood that has been cut stays wood: a stake and a root on a wall keep their bark,
 
 *Wind* is what sells a tree. It leans away from the wind and comes back, first quickly, then slowly with one or two small swings. Trunk and roots stand still, and the higher something is the further it goes. Every bough answers a little later than the one before. Leaves flutter while the gust passes and rest in a lull. Bushes only shiver. Lengths stay: what bends does not stretch.
 
-The ground of the forest has grown as well. People have trodden the way, so its edges wander and grass leans over them. Clover, broad leaves and moss lie between the tufts, and around each trunk what has fallen from it.
+The ground of the forest has grown as well. People have trodden the way, so its edges wander and grass leans over them. Clover, broad leaves and moss lie between the tufts, and around each trunk what has fallen from it. Where a tree stops Link, he can see what stands in his way. Behind the oldest tree a great broken bough lies across the grass.
 
 **Loved.** Grass that gives way when the hero walks through it and gets up again slowly.
 
@@ -361,6 +361,8 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 **Wanted.** Dark glass over a living picture: clear at first sight, quiet, precious, quick. Everything is made of the same parts (`game/scripts/NovaUI.gml`): a glass panel with cut corners, a fine weave of diamonds and a thin golden line. Four corners of light glide to what is chosen. The game's letters in cream without an outline, key words in orange, headings in Cinzel. What stands in the room itself has no glass: prompts, prices and first words are written small in Alegreya Sans, with a soft rim, all of them equally large. Lines are thin and letters sharp on every screen, because they are drawn in its own pixels.
 
 **It belongs to the picture.** Behind a page stands the place or the game, out of focus. A message never covers the hero or who speaks. A hint stands at the thing that it is about. Hearts are polished glass and answer when something happens, low ones beat calmly.
+
+[Japanese](../engine/docs/TEXT.md#japanese-letters) keeps narrow Latin letters and numbers, with upright ！ and ？ in full cells.
 
 **What is written keeps its material.** Who speaks speaks on glass. A sign is read from its board, a grave from its stone, a letter and a book from parchment, with the name as a heading in ink on the same sheet. So one sees before reading whether somebody speaks. The map is a sheet of that parchment, too: rooms one has been in are washed in the colour of the area, the others are only drawn.
 

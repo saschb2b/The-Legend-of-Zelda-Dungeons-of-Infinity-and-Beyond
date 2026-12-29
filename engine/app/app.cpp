@@ -153,6 +153,7 @@ void App::open_page() {
     request.folder = options_.folder;
     request.beside_program = program_folder();
     if (!options_.from.empty()) request.address = options_.from;
+    else request.second = Arrival::kSecond;
     request.fingers = input_.touch.shown();
     opening_.start(pack_.bytes(), languages_.texts, request, window_.can_lose_context());
     if (has_little_memory()) opening_.refuse(text::start_too_little_memory, text::start_too_little_memory_help);
@@ -362,7 +363,8 @@ bool App::frame() {
     const double stepped = Clock::now();
     const bool holds = window_.visible() && play_.holds();
     waits_ = window_.visible() && !holds && steps > 0 && linger(steps);
-    for (int i = 0; i < steps && !holds && !waits_ && goes_on(); i++) {
+    // Keep serving the window between short runs of steps that the host has already taken.
+    for (int i = 0; (i < steps || (i > 0 && i < 32 && play_.catching_up())) && !holds && !waits_ && goes_on(); i++) {
         if (i > 0) {
             take_events(window_, input_);
             if (!window_.visible()) break;
@@ -394,7 +396,7 @@ bool App::frame() {
         const double long_one = std::min(Clock::now() - stepped, 2 * step_takes_ + 0.001);
         step_takes_ += (long_one - step_takes_) * (long_one > step_takes_ ? 0.2 : 0.05);
     }
-    if (steps > 0 && steps_ > first_ && window_.visible()) show();
+    if (steps > 0 && steps_ > first_ && window_.visible() && !play_.catching_up()) show();
     if (steps > 0 && (holds || waits_)) play_.keep_line();
     if (steps > 0 && holds) interrupt();
     return goes_on();
@@ -622,11 +624,16 @@ void App::note_picture(double ahead) {
 // The buttons on a touch screen, and what is around the game's picture then.
 void App::draw_touch(bool is_new) {
     if (!input_.touch.shown()) return touch_picture_.stop();
+    const std::string labels = "touch/" + languages_.texts.language() + "/glass";
+    if (touch_picture_.started() && touch_picture_.language() != languages_.texts.language() &&
+        (files_.pack().find(labels) || files_.pack().find("touch/" + touch_picture_.language() + "/glass"))) touch_picture_.stop();
     if (!touch_picture_.started()) {
         std::vector<uint8_t> file;
         std::string error;
         files_.read("touch/controls.png", file);
-        if (!touch_picture_.start({file.data(), file.size()}, error)) log_line("beyond: the buttons cannot be drawn: %s", error.c_str());
+        std::vector<uint8_t> extra;
+        if (const auto* entry = files_.pack().find(labels)) files_.pack().read(*entry, extra, error);
+        if (!touch_picture_.start({file.data(), file.size()}, error, extra)) log_line("beyond: the buttons cannot be drawn: %s", error.c_str());
     }
     if (touch_picture_.language() != languages_.texts.language()) {
         std::vector<uint8_t> letters;

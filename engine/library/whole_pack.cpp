@@ -30,6 +30,7 @@ void WholeState::Packing::all() {
         const auto all = engine.languages.all();
         auto found = std::find_if(all.begin(), all.end(), [&](const auto& one) { return language == one.code; });
         if (found == all.end() || !engine.languages.speak(found->code)) return fail("unknown language");
+        engine.drawing.use_letters(engine.files.pack(), engine.texts.language());
         engine.said.clear();
     }
     auto dice = engine.random.state();
@@ -533,7 +534,7 @@ void WholeState::Packing::films() {
 // Several heroes: who they are, and what those of them have for themselves whose moment it is not.
 void WholeState::Packing::party() {
     Party& party = engine.world.party;
-    const size_t heroes = count(party.heroes_, Party::kMost);
+    const size_t heroes = count(party.heroes_, static_cast<size_t>(party.most));
     if (!heroes) return fail("no hero");
     if (reads) party.heroes_.assign(heroes, {});
     for (Party::Hero& hero : party.heroes_) {

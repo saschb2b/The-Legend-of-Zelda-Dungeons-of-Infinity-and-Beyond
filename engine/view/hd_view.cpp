@@ -1,8 +1,11 @@
 #include "view/hd_view.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <iterator>
 
 #include "view/all_around.h"
 #include "view/arcade_furniture.h"
@@ -38,10 +41,10 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
       scene_(drawing.graphics, shaders_, rooms_), workshop_(shaders_, rooms_, scene_.plants(), scene_.shades(), scene_.returned(), scene_.skins(), scene_.near_ground()), remembered_(drawing.graphics, rooms_), broken_(rooms_),
       lens_(drawing.graphics, shaders_), fringe_(drawing.graphics, shaders_), sides_(world.game),
       horizon_(drawing, shaders_, find_sprite(world.game, "sNovaPlace_Far")), wanted_(world.memory.names.number("NovaHDView")),
-      wanted_quality_(world.memory.names.number("NovaHDQuality")), wanted_eye_(world.memory.names.number("NovaCamera")), blur_(world.memory.names.number("NovaHDBlur")),
+      wanted_quality_(world.memory.names.number("NovaHDQuality")), wanted_eye_(world.memory.names.number("NovaCamera")), motion_(world.memory.names.number("NovaRoomMotion")), blur_(world.memory.names.number("NovaHDBlur")),
       room_(world.memory.names.number("CurrentRoomIndex")), camera_x_(world.memory.names.number("X")),
       camera_y_(world.memory.names.number("Y")), passes_(world.memory.names.number("RoomTransition")),
-      end_x_(world.memory.names.number("TransitionEndX")), end_y_(world.memory.names.number("TransitionEndY")), frame_(world.memory.names.number("NovaFrame")),
+      end_x_(world.memory.names.number("TransitionEndX")), end_y_(world.memory.names.number("TransitionEndY")), speed_(world.memory.names.number("MoveSpeed")), frame_(world.memory.names.number("NovaFrame")),
       shown_width_(world.memory.names.number("NovaShownWidth")), shown_height_(world.memory.names.number("NovaShownHeight")),
       shown_left_(world.memory.names.number("NovaShownLeft")), shown_top_(world.memory.names.number("NovaShownTop")), around_(world.memory.names.number("NovaAround")), leaves_(world.memory.names.number("OutsideCameraDestroy")),
       curtain_(world.memory.names.number("DarkScreenAlpha")), width_(world.memory.names.number("W")), height_(world.memory.names.number("H")),
@@ -51,7 +54,7 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
       third_view_(world.memory.names.number("NovaThirdView")), third_flight_(world.memory.names.number("NovaThirdFlight")),
       third_x_(world.memory.names.number("NovaThirdAtX")), third_y_(world.memory.names.number("NovaThirdAtY")),
       third_through_(world.memory.names.number("NovaThirdThrough")), third_door_(world.memory.names.number("NovaThirdDoor")),
-      third_holds_(world.memory.names.number("NovaThirdHolds")), third_side_(world.memory.names.number("NovaSide")), third_talks_(world.memory.names.number("NovaThirdTalks")), third_off_(world.memory.names.number("NovaThirdOff")), pond_(find_object(world.game, "oGemPondWater")), forest_(drawing.graphics, shaders_), window_(drawing.graphics), between_(drawing.graphics) {
+      character_(world.memory.names.number("LinkCharacterIndex")), third_holds_(world.memory.names.number("NovaThirdHolds")), third_side_(world.memory.names.number("NovaSide")), third_talks_(world.memory.names.number("NovaThirdTalks")), third_off_(world.memory.names.number("NovaThirdOff")), pond_(find_object(world.game, "oGemPondWater")), forest_(drawing.graphics, shaders_), window_(drawing.graphics), between_(drawing.graphics) {
     game_view_.aim(1);
     scene_.camera = game_view_;
     watch_.on = true;
@@ -167,6 +170,7 @@ void HdView::get_ready(const HdView& first, const Size& shown) {
     scene_.atlas.look_at(at.x, at.y);
     lighting_.look_at_sky(time_, passed_);
     scene_.draw_plants_for(lighting_.rains());
+    rooms_.slide(door_slide().moves());
     workshop_.begin(at.x, at.y, Workshop::Sight::kElsewhere, lighting_, passed_);
     workshop_.work(laid_out(), Workshop::Sight::kElsewhere);
     find_feet();
@@ -347,11 +351,18 @@ bool HdView::begin_view() {
     const Instance* const link = from_behind_ ? world_.first(things_.link()) : nullptr;
     if (link) scene_.begin_around(rooms_.seen(), rooms_.laid_around(Atlas::around(is_full(quality_))), x, y, link->x, link->y, passed_);
     else scene_.begin(x, y, passed_);
+    const RoomSlide slide = rooms_.slides() ? door_slide() : RoomSlide{};
+    const double gone = slide.across != 0 ? slide.part(x, y) : 0;
+    scene_.atlas.trim_sides = quality_ == Quality::kLight && !slide.fades && gone > 0 && gone < 1 && scene_.camera.sides() == TiltedCamera::Sides();
     if (link) look_ahead(*link, before);
     // The view begins at the upper edge of a wall. The more of a room's end is open, the less it is lifted there.
-    const double closed = here ? std::clamp(RoomModels::closed(*here, x) * 2 - 0.5, 0.0, 1.0) : 0;
-    const double rim = here ? closed * std::clamp(1 - (y - here->top - 16) / 48, 0.0, 1.0) : 0;
-    scene_.camera.aim(mix(scene_.camera.rim(), rim, jumped_ ? 1 : eased(0.15, passed_)));
+    if (here && fixed_rooms() && !here->place.is_outdoors) {
+        scene_.camera.aim(RoomModels::rim(*here));
+    } else {
+        const double closed = here ? std::clamp(RoomModels::closed(*here, x) * 2 - 0.5, 0.0, 1.0) : 0;
+        const double rim = here ? closed * std::clamp(1 - (y - here->top - 16) / 48, 0.0, 1.0) : 0;
+        scene_.camera.aim(mix(scene_.camera.rim(), rim, jumped_ ? 1 : eased(0.15, passed_)));
+    }
     staging_.shows_around = goes_on();
     staging_.lean = from_behind_ && before.is_around() ? SolidThings::leaning(before) : Staging::kLean;
     staging_.update(jumped_, lighting_.lamps(), scene_.flames_on_walls());
@@ -443,11 +454,29 @@ void HdView::begin_picture() {
                 static_cast<float>(fitting_.finished.height) / (Scene::kHeight * kOwnScale)});
     things_.begin(passed_);
     things_.hold_off(global(third_off_, 0));
+    choose_heroes();
     if (world_.cameras.find(world_.room.views[kView].camera)) {
         const TiltedCamera::Point at = place_of_camera();
+        rooms_.slide(door_slide().moves());
         workshop_.begin(at.x, at.y, staging_.stage().hides_rooms() ? Workshop::Sight::kNothing : Workshop::Sight::kRooms, lighting_, passed_);  // as in the last one
     }
 }
+
+void HdView::choose_heroes() {
+    std::array<bool, Heroes::kMost> plays{};
+    const auto choose = [&](int hero) {
+        if (hero < 0 || hero >= Heroes::kMost) return;
+        plays[static_cast<size_t>(hero)] = true;
+        has_own_[static_cast<size_t>(hero)] = scene_.choose_hero(hero, own_hero());
+    };
+    if (world_.party.on()) world_.party.each_hero(choose);
+    else choose(0);
+    for (int hero = 0; hero < Heroes::kMost; hero++) {  // whoever has left
+        if (!plays[static_cast<size_t>(hero)]) has_own_[static_cast<size_t>(hero)] = scene_.choose_hero(hero, "");
+    }
+}
+
+const char* HdView::own_hero() const { return HeroFigure::file_of(static_cast<int>(global(character_, 0))); }
 
 // A light only floats beside its friend.
 void HdView::find_heroes() {
@@ -594,10 +623,15 @@ bool HdView::take_instance(Layer& layer, const Element& element) {
     if (wanted && (on_stair || from_behind_ || stand.inside <= Stand::kGone) && (!is_below || from_behind_) && !is_sky) {
         stand.mark = mark_;
         if (ripple_.sprite >= 0) things_.set_wading(ripple_.sprite, ripple_.y, stand);
+        const bool is_own = (type.hero || type.held || stand.borne) && has_own_[static_cast<size_t>(std::clamp(world_.party.now(), 0, Heroes::kMost - 1))];
+        things_.follow_hero(is_own && (type.hero || things_.is_dying(instance)), std::any_of(pieces_.begin(), pieces_.end(), [](const Drawn& drawn) { return drawn.piece == Things::kFlame; }), on_stair ? stair() : 0);
+        if (const int who = std::clamp(world_.party.now(), 0, Heroes::kMost - 1); has_own_[static_cast<size_t>(who)]) things_.lay_in_fist(instance, who, stand);
         for (const Drawn& drawn : pieces_) {
             // Who hides draws nothing, and must not be given away by a shadow. The game's own shadow may be there before its owner is.
             if (drawn.drawing.count == 0 && (mark_.half <= 0 || guest_ >= 0 || pieces_.size() > 1)) continue;
             Stand& whose = drawn.piece == Things::kGuest ? guest : stand;
+            const bool is_gear = things_.is_blade(instance) || drawn.piece == Things::kGear || drawn.piece == Things::kLantern || drawn.piece == Things::kFlame;
+            if (is_own && is_gear) continue;  // He has his own.
             whose.drawing = drawn.drawing;
             whose.over = under + static_cast<int>(&drawn - pieces_.data());
             if (drawn.piece == Things::kItself) things_.add(instance, stand, stands_);
@@ -944,7 +978,7 @@ void HdView::play_games() {
     walker_.lay(drawing_, lighting_.moment());
 }
 
-void HdView::finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to, float early) {
+void HdView::finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to, float early, float light) {
     // The lighter qualities blur the rows that are far away from above. From behind him rows say nothing of that, and all of the picture is sharp.
     const double rows_tell = from_behind_ && !is_full(quality_) ? 1 - flown_ : 1;
     Lens::Sources from{scene, camera, lighting, stage, time_, global(blur_, 5) / 10 * rows_tell};
@@ -955,6 +989,7 @@ void HdView::finish(int scene, const TiltedCamera& camera, const Lighting& light
         from.far = {air.begins, air.thicker, air.most};
     }
     from.early = early;
+    from.light = light;
     if (is_coarse()) {
         from.enlarged = {static_cast<float>(fitting_.finished.width) / static_cast<float>(fitting_.scene.width),
                          static_cast<float>(fitting_.finished.height) / static_cast<float>(fitting_.scene.height)};
@@ -988,6 +1023,7 @@ void HdView::draw_rooms(float early) {
     Scene::Contents contents{stands_, falls_, lighting_, stage, effects_, time_, sky_, heroes_};
     contents.screens = {this, [](void* self) { static_cast<HdView*>(self)->play_games(); }};
     contents.again = again_;
+    if (rooms_.slides()) contents.slide = door_slide();
     contents.early = early;
     for (Heroes::Place& hero : contents.heroes) {
         const Between::Way& left = between_.left_for_player(hero.hero);
@@ -1007,7 +1043,14 @@ void HdView::draw_rooms(float early) {
         kinds_->end();
         return;
     }
-    if (stage.is_black() || is_hidden_) {  // the end of the adventure, and the moment between two circles
+    double dark = 0;
+    if (contents.slide.fades) {
+        const TiltedCamera::Point at = game_camera();
+        Instance* const walking = world_.first(things_.camera());
+        const double speed = walking ? read_number(walking->find(speed_), 4) : 4;
+        dark = contents.slide.darkness(contents.slide.part(at.x, at.y), speed, early);
+    }
+    if (stage.is_black() || is_hidden_ || dark >= 1 - 0.5 / 255) {
         darken(1);
         window_.cover(kBlack);
         return;
@@ -1072,7 +1115,7 @@ void HdView::draw_rooms(float early) {
         // The two flights use depth even for a player who normally looks straight down.
         const bool flight = !from_behind_ && camera.is_around() && rooms_.floor() == 13;
         if (flight) shaders_.go_around(true);
-        finish(scene_.draw(contents), camera, lighting_, stage, own, early);
+        finish(scene_.draw(contents), camera, lighting_, stage, own, early, static_cast<float>(1 - dark));
         if (flight) shaders_.go_around(false);
         if (!saved.empty()) stands_.swap(saved);
         scene_.camera = game;
@@ -1220,10 +1263,28 @@ TiltedCamera::Point HdView::game_camera() const {
     return {read_number(camera ? camera->find(camera_x_) : nullptr, 0), read_number(camera ? camera->find(camera_y_) : nullptr, 0), 1};
 }
 
+RoomSlide HdView::door_slide() const {
+    const Level& level = rooms_.level();
+    if (level.next() < 0 || !fixed_rooms()) return {};
+    Instance* const camera = world_.first(things_.camera());
+    if (!camera || read_number(camera->find(passes_), 0) == 0) return {};
+    Level::Room from, to;
+    if (!level.find_room(level.here(), from) || !level.find_room(level.next(), to) || from.is_outdoors || to.is_outdoors || from.is_house || to.is_house) return {};
+    const TiltedCamera::Point game = game_camera();
+    return RoomSlide::through(game.x, game.y, read_number(camera->find(end_x_), game.x), read_number(camera->find(end_y_), game.y), global(motion_, 0) == 1);
+}
+
 TiltedCamera::Point HdView::ahead() const {
     constexpr double kAcross = 256, kDown = 240;  // from one room to the next
     Instance* const camera = world_.first(things_.camera());
     if (!camera || read_number(camera->find(passes_), 0) == 0) return {0, 0, 1};
+    const RoomSlide slide = door_slide();
+    if (slide.moves()) {
+        const TiltedCamera::Point game = game_camera();
+        const double t = slide.part(game.x, game.y);
+        const double more = (slide.fades ? (t < 0.5 ? 0 : 1) : RoomSlide::ease(t)) - t;
+        return {slide.across * more, slide.down * more, 1};
+    }
     const auto pass = [&](double now, Name end, double whole) {
         const double left = read_number(camera->find(end), now) - now;
         return left - std::copysign(whole, left) * (1 - TiltedCamera::passage(std::clamp(1 - std::fabs(left) / whole, 0.0, 1.0)));
@@ -1241,20 +1302,30 @@ bool HdView::is_low(double x, double y) const {
 TiltedCamera::Point HdView::point(double x, double y) const {
     const TiltedCamera::Point camera = game_camera();
     if (!on_) return {x - camera.x, y - camera.y, 1};
-    const TiltedCamera::Point more = ahead();
+    return on_stage(x, y, is_low(x, y) ? kLowerFloor : 0);
+}
+
+TiltedCamera::Point HdView::on_stage(double x, double y, double height) const {
     if (from_behind_) {
-        const TiltedCamera::Point at = scene_.camera.project(x, y, is_low(x, y) ? kLowerFloor : 0);
+        const TiltedCamera::Point at = scene_.camera.project(x, y, height);
         return {at.x * narrow(), at.y, at.size};
     }
-    return scene_.camera.in_game(camera.x + more.x, camera.y + more.y, x, y, is_low(x, y) ? kLowerFloor : 0);
+    const TiltedCamera::Point camera = game_camera();
+    const RoomSlide slide = door_slide();
+    if (slide.moves() && rooms_.current() && rooms_.next()) {
+        const bool next = slide.enters(x, y);
+        const double gone = RoomSlide::ease(slide.part(camera.x, camera.y));
+        const TiltedCamera eye = slide.eye(scene_.camera, next, gone, RoomModels::rim(next ? *rooms_.next() : *rooms_.current()));
+        return eye.in_game(eye.x + eye.sides().left, eye.y + eye.sides().top, x, y, height);
+    }
+    const TiltedCamera::Point more = ahead();
+    return scene_.camera.in_game(camera.x + more.x, camera.y + more.y, x, y, height);
 }
 
 TiltedCamera::Point HdView::follow(double x, double y) const {
     if (!on_) return {0, 0, 1};
-    const TiltedCamera::Point camera = game_camera(), more = ahead();
-    const double high = rooms_.height_at(x, y, is_low(x, y));
-    TiltedCamera::Point at = from_behind_ ? scene_.camera.project(x, y, high) : scene_.camera.in_game(camera.x + more.x, camera.y + more.y, x, y, high);
-    if (from_behind_) at.x *= narrow();
+    const TiltedCamera::Point camera = game_camera();
+    const TiltedCamera::Point at = on_stage(x, y, rooms_.height_at(x, y, is_low(x, y)));
     return {at.x - (x - camera.x) * at.size, at.y - (y - camera.y) * at.size, at.size};
 }
 

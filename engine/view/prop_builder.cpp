@@ -14,6 +14,7 @@
 #include "view/chance.h"
 #include "view/coal_pits.h"
 #include "view/counters.h"
+#include "view/fallen_bough.h"
 #include "view/forest_trees.h"
 #include "view/furniture.h"
 #include "view/hen.h"
@@ -104,7 +105,12 @@ void PropBuilder::add_season() {
     hang_lanterns(*this, props_, fine_);
 }
 
-void PropBuilder::add_young_wood() { build_young_wood(*this, props_, fine_); }
+void PropBuilder::add_young_wood() {
+    for (const Props::Trunk& trunk : props_.trunks) {
+        if (trunk.of_forest && forest_kind_at(trunk.x, trunk.y) == ForestKind::kAncient) add_fallen_bough(*this, trunk, leaves_);
+    }
+    build_young_wood(*this, props_, fine_);
+}
 
 void PropBuilder::add_rampart() {
     if (Rampart::is_there(props_)) Rampart(*this, props_, fine_).build();
@@ -145,7 +151,7 @@ void PropBuilder::add_body(const Order& order, const std::vector<Corner>& corner
     if (corners.empty()) return;
     if (!props_.snows || order.turn == kRoofTurn) return keep(order, corners.data(), corners.size());
     std::vector<Corner> snowy = corners;
-    if (!fine_) cap.cell *= is_thin(corners) ? 1 : 2, cap.joins = kLargeSnow / cap.cell;
+    if (!fine_ && cap.joins == 1) cap.cell *= is_thin(corners) ? 1 : 2, cap.joins = kLargeSnow / cap.cell;
     cover_with_snow(snowy, cap);
     keep(order, snowy.data(), snowy.size());
 }
@@ -417,6 +423,8 @@ void PropBuilder::add_village_body(const VillageBody& body, const Piece& piece, 
     if (niches_ && !copies_) niches_->add(corners);
     SnowCap cap;
     if (body.snowed) cap.level = 2;  // Nothing is as level as that.
+    // A cut end is only six pixels across. Four-pixel faces would leave a notch through its snow.
+    if (!fine_ && body.row == 84 && (body.column == 26 || body.column == 29)) cap.joins = 1.5;
     if (body.seat) cap.much = [&](const Vector& at) { return std::clamp((std::fabs(at.x - place(body.x)) + 0.9 * std::sin(at.y * 1.1 + at.x * 0.3) - 6.8) / 1.6, 0.0, 1.0); };
     own_ = fence.corner ? kFixedPost : fence.run;
     if (piece.left == 30 && (piece.top == 86 || piece.top == 89)) own_ = kSquareGate;

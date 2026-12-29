@@ -7,6 +7,8 @@
 #include "tests/system_checks.h"
 #include "view/all_around.h"
 #include "view/models.h"
+#include "view/chest.h"
+#include "view/thing_shapes.h"
 
 using namespace beyond;
 
@@ -28,8 +30,90 @@ int main() {
             }
         }
     }
+    {
+        const auto& torch = get(kTorch);
+        for (const bool fine : {false, true}) {
+            const auto* cup = torch.part("cup", fine);
+            check(cup && !cup->faces.empty() && cup->faces[0].points[0].v > 0 && cup->faces[0].points[0].v < 1, "the cup shows the torch drawing");
+        }
+        const auto mark = torch_flame();
+        check(mark.x == 0 && mark.y == -6 && mark.z == 8, "the fire stands in its bowl");
+        auto broken = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kTorch));
+        const std::string name = "flame";
+        const auto at = std::search(broken.begin(), broken.end(), name.begin(), name.end());
+        if (at != broken.end()) *at = 'b';
+        std::string why;
+        check(!replace(kTorch, view(broken), why) && why.find(name) != std::string::npos && torch_flame().z == mark.z, "keep the old torch if the flame is missing");
+    }
+    {
+        const auto& block = get(kSpikes);
+        const auto* drawing = drawing_of(kSpikes);
+        check(drawing && drawing->parts.size() == 15, "a base, a cap, a plate and twelve spikes");
+        if (drawing) for (const bool fine : {true, false}) {
+            for (const auto& name : drawing->parts) {
+                const auto* part = block.part(name, fine);
+                check(part && !part->faces.empty() && paint(part->faces.front().paint).matter == Matter::kBlade, "a blade surface on " + name);
+            }
+        }
+    }
+    // A named part is positioned relative to its own pivot. The two
+    // cameras can omit different faces and interleave parts differently.
+    const auto& slab = get(kSlabTable);
+    for (bool fine : {true, false}) {
+        const auto* foot = slab.part("left foot", fine);
+        check(foot && foot->pivot.z == 0 && !foot->faces.empty(), "the table foot turns at the floor");
+        for (bool around : {true, false}) {
+            AllAround::set(around);
+            std::vector<Corner> made;
+            Modeller builder(space_on_floor(96, 64, 0, 0, 0), fine, made);
+            put(builder, kSlabTable);
+            size_t visible = 0;
+            bool placed = true;
+            for (const auto& part : slab.parts) {
+                if ((part.name.find(".light") == std::string::npos) != fine) continue;
+                for (const auto& face : part.faces) {
+                    const float rank = face.surface[around ? 1 : 0];
+                    if (rank < 0) continue;
+                    visible += 4;
+                    const size_t first = static_cast<size_t>(rank) * 4;
+                    if (first >= made.size()) {
+                        placed = false;
+                        continue;
+                    }
+                    const auto p = builder.space().place(part.pivot + face.points[0].place());
+                    const auto& at = made[first];
+                    placed &= length(p - Vector{at.x, at.y, at.z}) < .0001;
+                }
+            }
+            check(visible == made.size() && visible && placed, "every visible cut keeps its place and order across parts");
+        }
+    }
     const auto chest = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kChest));
     if (chest.empty()) return 1;
+    {
+        ModelFiles::Model copy, missing;
+        std::string why;
+        const Bytes bytes{chest.data(), chest.size()};
+        check(read_model(bytes, false, palette_of_game(), copy, why) && copy.triangles() == get(kChest).triangles(), "read a separate model");
+        check(!read_model(bytes, false, {}, missing, why), "use only the supplied palette");
+    }
+    // Automatic room detail can be low while the artist edits the detailed lid.
+    // Replacing the file must keep the selection, including after F7.
+    for (const bool around : {false, true}) {
+        AllAround::set(around);
+        const auto count_faces = [](bool fine) {
+            ShapeFaces shape;
+            add_chest(kChestTable[0], 0, shape, fine);
+            return shape.seen.size() + shape.behind.size();
+        };
+        const auto high = count_faces(true);
+        preview_detail(kChest, false);
+        const auto low = count_faces(false);
+        check(high > low && count_faces(true) == low, "F7 changes the room to the light chest");
+        preview_detail(kChest, true);
+        std::string warning;
+        check(replace(kChest, view(chest), warning) && count_faces(false) == high, "the room uses the edited mesh after a save");
+    }
     const size_t before = get(kChest).triangles();
     const auto refuse = [&](Bytes bytes) {
         std::string why;

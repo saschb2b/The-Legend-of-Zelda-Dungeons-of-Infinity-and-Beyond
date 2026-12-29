@@ -18,6 +18,7 @@ function NovaFirst_Load() {
 // Whether options.ini, which is open, has one of these. Everything else in it may have come with the original, or the program has written it by itself
 function NovaFirst_HasChosen() {
     var chosen = {
+        Accessibility: ["BetweenRooms", "Shaking", "Flashes"],
         Audio: ["Vibration"],
         Controls: ["ButtonPictures", "LookInvert", "LookSpeed", "TouchOpacity", "TouchSize", "TouchStick"],
         Display: ["Camera", "FrameLimit", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "HDR", "IntegerScale", "SmoothMotion", "SquarePixels"],

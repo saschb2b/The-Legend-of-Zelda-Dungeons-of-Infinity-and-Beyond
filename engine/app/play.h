@@ -85,6 +85,7 @@ public:
     // One step of the game: its events and scripts in GameMaker's order, but not the drawing. `number` counts from 0. The input
     // and the game's time were taken right before. Options::changes and the voices' time come at the end of it.
     bool meeting() const;  // already while the code is open
+    bool catching_up() const;
     bool online() const { return online_; }
     bool tells_silence() const { return tell_silence_; }
     void tell_silence(uint32_t canvas);
@@ -146,8 +147,8 @@ public:
 private:
     static bool add_pack(const Program& program, Game& game, std::string& error);
     void recall_shaders();
-    struct RoomPrograms;
-    void begin_rooms();
+    struct BackgroundPrograms;
+    void begin_programs(bool title);
     bool work_on_shaders();
     void keep_shaders();
     void draw_rooms();
@@ -159,7 +160,7 @@ private:
     void after_input();
     bool invited_ = false, online_ = false, silent_ = false, stands_ = false, tell_silence_ = false;
     double shared_at_ = 0;  // when the last step with a friend began
-    int floor_ = -1, rooms_[2] = {-1, -1};
+    int floor_ = -1, rooms_[4] = {-1, -1, -1, -1};
     std::string last_sum_;
     std::vector<uint8_t> own_game_;  // where the guest was before joining
     void note_works(TimeSpent::Part part);
@@ -185,7 +186,8 @@ private:
     double busy_ = 0;       // seconds of the steps since the last one
     Graphics::Keeping keeping_ = Graphics::Keeping::kNowhere;  // who keeps translated shaders for the next start,
     double waited_ = 0;                                        // and how long somebody had waited for them when all were there
-    std::unique_ptr<RoomPrograms> room_programs_;
+    std::unique_ptr<BackgroundPrograms> programs_;
+    int title_quality_ = -1;
     bool has_head_start_ = false;                              // Some were made while the original came.
     bool knows_computer_ = false;
     uint32_t drawn_on_ = 0;  // the framebuffer of the last picture

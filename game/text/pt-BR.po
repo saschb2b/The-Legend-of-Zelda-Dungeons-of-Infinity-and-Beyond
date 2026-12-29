@@ -331,7 +331,7 @@ msgstr "Tenho 13 filhos em casa, espero que eles estejam bem."
 
 #. Somebody in a prison cell, who says one of these sentences after the other
 msgctxt "dungeon.prisoner.mother.2"
-msgid "Their names are Marky, Ricky, Danny, Terry, Mikey, Davey, Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
+msgid "Their names are Marky, Ricky, Danny, Terry, Mikey and Davey. Then come Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
 msgstr "Marky, Ricky, Danny, Terry, Mikey, Davey, Timmy, Tommy, Joey, Robby, Johnny, Brian e Will."
 
 #. The man who lived under the bridge in A Link to the Past and gave Link a bottle there
@@ -487,7 +487,7 @@ msgstr "O seu disfarce de adulto responsável está ótimo."
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
 msgctxt "dungeon.fortune.says.11"
-msgid "You don’t have to be faster than the bear, you just have to be faster than the slowest guy running from it."
+msgid "You don’t have to be faster than the bear. You just have to be faster than the slowest guy running from it."
 msgstr "Você não precisa correr mais que o urso, só precisa correr mais que o último da fila."
 
 #. A fortune teller in a prison cell. Each saying is a small joke, wise only at first sight. It may be another joke in your language
@@ -612,7 +612,7 @@ msgstr "Tudo bem, obrigado mesmo assim, adeus."
 
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
 msgctxt "dungeon.pezo.tells"
-msgid "Great! I have a friend who lives in the rebel village, she is ill and I can only assume she is on her last breath. Could you deliver a *letter* to her?"
+msgid "Great! I have a friend who lives in the rebel village. She is ill and I can only assume she is on her last breath. Could you deliver a *letter* to her?"
 msgstr "Que bom! Tenho uma amiga que mora na vila rebelde. Ela está doente, e receio que esteja nas últimas. Você pode entregar uma *carta* a ela?"
 
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
@@ -812,7 +812,7 @@ msgstr "Tá bom, cai fora!"
 #. A man who asks for food
 msgctxt "dungeon.hungry_man.asks"
 msgid "I'm very hungry and weak, will you spare me some of your food?"
-msgstr "Estou com muita fome e sem forças, você me dá um pouco da sua comida?"
+msgstr "Estou com muita fome e sem forças. Você me dá um pouco da sua comida?"
 
 #. A man who asks for food
 msgctxt "dungeon.hungry_man.waits"
@@ -3713,6 +3713,11 @@ msgctxt "menus.setup.heroes.9"
 msgid "Mouse"
 msgstr "Ratinho"
 
+#. A hero of our own: a wandering lamp lighter with a wide hat and a long knife. Taper is their name, after the thin candle that lights others, and after the way a blade runs to its point
+msgctxt "menus.setup.heroes.10"
+msgid "Taper"
+msgstr "Taper"
+
 #. Its rows.
 msgctxt "menus.pause.rows.1"
 msgid "Resume"
@@ -5170,6 +5175,66 @@ msgctxt "options.button_pictures.help"
 msgid "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."
 msgstr "Que botões aparecem nas dicas. “Automático” reconhece a maioria dos controles. Escolha um se o seu tem outras letras."
 
+#. Small heading above a group of options.
+msgctxt "options.motion"
+msgid "Motion"
+msgstr "Movimento"
+
+#. Small heading above a group of options.
+msgctxt "options.light"
+msgid "Light"
+msgstr "Luz"
+
+#. Small heading above a group of options.
+msgctxt "options.play"
+msgid "Play"
+msgstr "Partida"
+
+#. A row in Accessibility, one line.
+msgctxt "options.shaking"
+msgid "Shaking"
+msgstr "Tremores"
+
+#. Help below the option, two lines.
+msgctxt "options.shaking.help"
+msgid "How much the camera shakes. At 0 it stays still."
+msgstr "Quanto a câmera treme. Em 0, ela fica parada."
+
+#. A row in Accessibility, one line.
+msgctxt "options.flashes"
+msgid "Flashes"
+msgstr "Clarões"
+
+#. Help below the option, two lines.
+msgctxt "options.flashes.help"
+msgid "How bright lightning and explosions get. At 0 the storm leaves only a soft glow."
+msgstr "Brilho de raios e explosões. Em 0, só há uma luz suave nas nuvens."
+
+#. A row in Accessibility, one line.
+msgctxt "options.between"
+msgid "Between rooms"
+msgstr "Entre salas"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.1"
+msgid "Slide"
+msgstr "Deslizar"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.2"
+msgid "Fade"
+msgstr "Escurecer"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.3"
+msgid "Fly"
+msgstr "Voar"
+
+#. Help below the option, two lines.
+msgctxt "options.between.help"
+msgid "Slide the rooms past each other, fade through black or fly over the doorway."
+msgstr "As salas deslizam, a tela escurece por um instante ou a câmera voa."
+
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
 msgstr "Corações infinitos"
@@ -5227,9 +5292,9 @@ msgid "Restore default audio settings?"
 msgstr "Restaurar o padrão do áudio?"
 
 #. The question before the defaults come back, and below it what happens then.
-msgctxt "options.restore.assist"
-msgid "Restore default assist settings?"
-msgstr "Restaurar o padrão da assistência?"
+msgctxt "options.restore.accessibility"
+msgid "Reset accessibility settings?"
+msgstr "Restaurar a acessibilidade?"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.others_stay"
@@ -5683,8 +5748,8 @@ msgstr "Controles"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.5"
-msgid "Assist"
-msgstr "Assistência"
+msgid "Accessibility"
+msgstr "Acessibilidade"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.6"
@@ -6459,6 +6524,11 @@ msgctxt "play.alert.waits"
 msgid "Waiting for your friend"
 msgstr "Esperando a sua dupla"
 
+#. The same when three or four play together. One line
+msgctxt "play.alert.waits_all"
+msgid "Waiting for your friends"
+msgstr "Esperando o seu grupo"
+
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
 msgid "A secret door is near!"
@@ -6500,6 +6570,15 @@ msgid ""
 "the heroes of Hyrule."
 msgstr ""
 "Obrigado a vocês dois,\n"
+"heróis de Hyrule."
+
+#. After the last fight, when three or four have played together
+msgctxt "play.end.thanks_all"
+msgid ""
+"Thanks to all of you,\n"
+"the heroes of Hyrule."
+msgstr ""
+"Obrigado a todos vocês,\n"
 "heróis de Hyrule."
 
 #. After the last fight
@@ -7029,8 +7108,8 @@ msgstr "Na mesma tela"
 
 #. The whole page for two players with two controllers
 msgctxt "together.couch_detail"
-msgid "While you play, press a button on a second controller."
-msgstr "Durante o jogo, aperte um botão em um segundo controle."
+msgid "While you play, press {@join} on another controller."
+msgstr "Durante o jogo, aperte {@join} em outro controle."
 
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"
@@ -7091,6 +7170,36 @@ msgstr "Esperando a conexão"
 msgctxt "together.friend"
 msgid "Friend: {name}"
 msgstr "Em dupla com {name}"
+
+#. Host's pause menu and page heading, one word for the four pictures friends enter
+msgctxt "together.code"
+msgid "Code"
+msgstr "Código"
+
+#. Host's first pause row, one short line. A visitor's name can have twelve letters
+msgctxt "together.let_in"
+msgid "Let {name} in"
+msgstr "Aceitar {name}"
+
+#. Host's question about a visitor, one line above No and Yes
+msgctxt "together.let_question"
+msgid "Let {name} in?"
+msgstr "Deixar {name} entrar?"
+
+#. Last row under Say goodbye, for all friends at once
+msgctxt "together.all"
+msgid "Everyone"
+msgstr "Todos"
+
+#. Host's question about ending the game for all guests, one line
+msgctxt "together.all_question"
+msgid "Say goodbye to everyone?"
+msgstr "Despedir-se de todos?"
+
+#. Below the question about one guest leaving, two lines
+msgctxt "together.others"
+msgid "The others can play on."
+msgstr "Os outros podem continuar."
 
 #. Guest's pause menu, one row
 msgctxt "together.leave"
@@ -7254,10 +7363,10 @@ msgid ""
 "'My dearest Doris,\n"
 "I lay here in my cold cell, thinking about you.\n"
 "Jail is lonely at night and my heart aches living without you.\n"
-"Sleeping alone between these cold walls, I cry. I have thought about us under warm blankets, caressing you, as moonbeams guide us through our dreams.\n"
+"Sleeping alone between these cold walls, I cry. I imagine us under warm blankets. I caress you as moonbeams guide us through our dreams.\n"
 "I sense you're not feeling well, my heart aches thinking of you in pain. I wish I could take it away from you, carry your burden.\n"
 "\n"
-"I will always be with you, in our dreams riding the clouds, holding hands, laughing and smiling, as we once did.\n"
+"I will always be with you. In our dreams we ride the clouds, holding hands, laughing and smiling, as we once did.\n"
 "Though distance may keep us apart\n"
 "for the moment, you are embedded deep within my heart.\n"
 "Love always,\n"
@@ -7737,7 +7846,7 @@ msgstr "A embriaguez nada mais é do que uma loucura voluntária."
 
 #. She stands in the pub beside the stranger who talks to her
 msgctxt "village.barmaid.creep"
-msgid "This creep's been bothering me,| can you ask him to leave me alone?"
+msgid "This creep's been bothering me.| Can you ask him to leave me alone?"
 msgstr "Esse chato não para de me incomodar.| Pode pedir para ele me deixar em paz?"
 
 #. She stands in the pub beside the stranger who talks to her
@@ -7932,7 +8041,7 @@ msgstr ""
 
 #. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
 msgctxt "village.elder.gives"
-msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter, so make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
+msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
 msgstr ""
 "Ah, Link, que bom ver você de novo. Oh? Você vai derrotar Agahnim? Que ótimo!\n"
 "\n"

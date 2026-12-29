@@ -1,6 +1,10 @@
 // With no arguments this test never goes online. Use separate homes for the two live players.
 #include "net/epic.h"
 #include "tests/system_checks.h"
+#ifdef BEYOND_EOS
+#include "tests/net_epic_live.h"
+#include "tests/net_epic_service.h"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -132,11 +136,15 @@ struct Traffic {
 
 int main(int argc, char** argv) {
     if (argc == 1) {
+#ifdef BEYOND_EOS
+        epic::test::orders();
+        epic::test::four();
+#endif
         const auto game = epic_meeting("missing-file-for-epic-test.ini");
         check(!epic_available("missing-file-for-epic-test.ini"), "unconfigured program");
         game->step(0);
         check(game->state() == State::kOff && !game->take_wire(), "off at start");
-        game->invite("Host");
+        game->invite("Host", 2);
         game->step(1);
         check(game->why() == Why::kNotInThisProgram && !game->take_wire(), "no configuration");
         game->leave();
@@ -149,6 +157,13 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && !std::strcmp(argv[1], "--online")) return check_epic();
     if (argc < 4 || std::strcmp(argv[1], "--online")) return 2;
+#ifdef BEYOND_EOS
+    if (!std::strcmp(argv[3], "four")) {
+        Meeting::Code things{};
+        if (argc != 4 && (argc != 6 || argv[4][0] < '1' || argv[4][0] > '4' || argv[4][1] || !read_code(argv[5], things))) return 2;
+        return epic::live::play(*epic_meeting(argv[2]), argc == 4 ? 0u : static_cast<unsigned>(argv[4][0] - '0'), things, pump, seconds);
+    }
+#endif
     const bool host = !std::strcmp(argv[3], "invite");
     Meeting::Code code{};
     if (!host && (argc < 5 || std::strcmp(argv[3], "join") || !read_code(argv[4], code))) return 2;
@@ -164,7 +179,7 @@ int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     seconds();
     auto game = epic_meeting(argv[2]);
-    if (host) game->invite("Host");
+    if (host) game->invite("Host", 2);
     else game->join(code, "Guest");
     Traffic traffic;
     std::unique_ptr<Wire> wire;
@@ -176,7 +191,8 @@ int main(int argc, char** argv) {
             passed = true;
             break;
         }
-        const auto state = game->state();
+        const bool departed = host && game->state(1) == State::kFailed;
+        const auto state = departed ? State::kFailed : game->state();
         if (last != state) {
             last = state;
             constexpr const char* steps[] = {"off", "asking", "open", "looking", "knocking", "joining", "together", "failed"};
@@ -202,9 +218,10 @@ int main(int argc, char** argv) {
                     std::printf("path %s\n", wire->relayed() ? "relay" : "direct");
                 }
             } else if (state == State::kFailed) {
-                const auto reason = reasons[static_cast<int>(game->why())];
+                const auto why = departed ? Why::kGone : game->why();
+                const auto reason = reasons[static_cast<int>(why)];
                 std::printf("reason %s\n", reason);
-                passed = expected == reason || ((mode.empty() || cut == 5) && wire && game->why() == Why::kGone && now - traffic.start >= kCount / 60.0);
+                passed = expected == reason || ((mode.empty() || cut == 5) && wire && why == Why::kGone && now - traffic.start >= kCount / 60.0);
                 break;
             }
         }
@@ -233,7 +250,10 @@ int main(int argc, char** argv) {
     check(passed || back, "expected outcome");
     if (!back && (mode.empty() || cut == 5)) traffic.report();
     if (!back && cut > 0) check(silent && resumed == (cut == 5), "silence and recovery");
-    if (!back && (cut == 40 || mode == "gone")) check(game->why() == Why::kGone && wire && wire->state() == Wire::State::kClosed, "peer gone");
+    if (!back && (cut == 40 || mode == "gone")) {
+        const bool gone = game->why() == Why::kGone || (host && game->state(1) == State::kFailed);
+        check(gone && wire && wire->state() == Wire::State::kClosed, "peer gone");
+    }
     game->leave();
     check(game->state() == State::kOff && game->why() == Why::kNothing, "back");
     const double until = !back && cut == 40 ? traffic.start + 44 : seconds() + 3;

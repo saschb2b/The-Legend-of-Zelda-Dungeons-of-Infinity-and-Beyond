@@ -16,6 +16,7 @@
 #include "view/chest.h"
 #include "view/floor_pieces.h"
 #include "view/forms.h"
+#include "view/hero_motion.h"
 #include "view/matter.h"
 #include "view/pot_form.h"
 #include "view/rooms.h"
@@ -55,6 +56,7 @@ struct ThingType {
     bool solid = false;   // stands on the floor even if the game paints it on that: it casts a shadow or has a form
     bool placed = false;  // may hang on a house, lie on a table or sit on a stool, and moves with it
     bool stays = false;   // never goes through a door
+    bool found = false;   // The player can take it.
     bool statue = false;  // looks like one until it wakes up
     bool falls = false;   // rain and leaves, which nothing lights by itself
     bool seal = false;    // the light between the posts of the last gate faces down the way
@@ -107,6 +109,8 @@ struct Stand {
         int8_t x = 0, y = 0;  // The way he looks in that drawing. What he lifts has the one in which he looks in the room, and only an eye behind him sees
                               // another one (NovaThird_Turn).
     } lifting;
+    HeroMoment shown;          // of the player: what the game shows of him
+    int8_t in_fist = -1;       // Which player has it in his hand. That of a hero of ours is a little elsewhere than where the game draws it (HeroFigure::off).
     // In the way through a wall, how deep in there, and through which door.
     double inside = 0;
     const Door* gate = nullptr;
@@ -175,6 +179,7 @@ struct Stand {
         float left = 0, top = 0;
         int fine = 1;          // pixels in a row for one of the game
         float seen = 1;        // less for a ghost
+        bool own = false;      // a hero of ours (hero_figure.h)
     } figure;
 
     // On a table or something else that is as high as that.
@@ -238,6 +243,14 @@ public:
     void begin(int passed = 1);
     // For an eye behind the player: how far north of his place he is drawn, before something solid (NovaThird_StandsOff).
     void hold_off(double off) { off_ = off; }
+    // Whether the next one that `add` gets is a hero of our own, who has to know what the game's does (Stand::shown), and whether his lamp burns.
+    // `stair`: how far he has gone on the one between two floors (HdView::stair)
+    void follow_hero(bool on, bool is_lit = false, double stair = 0) { follows_hero_ = on, is_lit_ = is_lit, on_stair_ = stair; }
+    bool is_blade(const Instance& instance) const { return instance.object == sword_; }
+    bool is_dying(const Instance& instance) const { return instance.object == death_; }  // It draws the hero then.
+    HeroGear gear() const;  // what the player has on
+    // If it is a rod, what is about to fly from the hand, or what he has just been given. That turns about him then, not about itself.
+    void lay_in_fist(Instance& instance, int hero, Stand& stand) const;
     const ThingType& type_of(int object) const { return types_[static_cast<size_t>(object)]; }
     const ThingType& type_of(const Instance& instance) const { return type_of(instance.object); }
     // An instance's sprite as it is drawn, with its origin from the upper left corner. All 0 without one.
@@ -314,6 +327,7 @@ private:
     void add_roller(Instance& instance, const Stand& roller, std::vector<Stand>& to);
     Stand::Condition condition_of(Instance& instance) const;
     Stand::Lifting lifting_of(Instance& hero) const;
+    HeroMoment moment_of(Instance& hero);
     bool is_asleep(Instance& instance) const;
     int inside_of(Instance& instance, ThingShape shape) const;
     const PotForm& pot_from(double x, double y);  // the one that stood there at first
@@ -325,12 +339,12 @@ private:
     struct Known {  // the game's own variables
         explicit Known(Names& names);
         Name foot, width, height, floor, state, colour, lit, lighting, which, shows_price, price, player, player_foot, pusher, leaves, load, ring,
-            screen, front, prizes, timer, blinks, shield, rod, facing, picked_up, spawns, high, holds, moved, up, drawn_at, flashes, stopped, stoned;
+            screen, front, prizes, timer, blinks, shield, rod, facing, picked_up, spawns, high, holds, thrown, cape, sits, moved, up, drawn_at, flashes, stopped, stoned;
     };
     const Known known_;
     const SwitchRing low_walls_;
     const ArcadeScenes& games_;           // on the screens of the arcade
-    int link_ = -1, camera_ = -1, renderer_ = -1, intro_ = -1, fairy_queen_ = -1, death_ = -1, ring_ = -1, roller_ = -1, torch_ = -1, cart_ = -1,
+    int link_ = -1, sword_ = -1, cane_ = -1, hookshot_ = -1, boomerang_ = -1, camera_ = -1, renderer_ = -1, intro_ = -1, fairy_queen_ = -1, death_ = -1, talk_ = -1, ring_ = -1, roller_ = -1, torch_ = -1, cart_ = -1,
         house_door_ = -1, turn_ = -1, pot_ = -1, floor_switch_ = -1, waterfall_ = -1, charger_ = -1;
     int across_[2] = {}, forward_ = -1;   // the sprites of a cart that rolls to the left, to the right and to the front,
     int turns_[kCartTurns] = {};          // those of a cart at a switch,
@@ -368,6 +382,9 @@ private:
     };
     std::vector<Gliding> gliding_;
     double off_ = 0;
+    HeroSprites hero_sprites_;
+    bool follows_hero_ = false, is_lit_ = false;
+    double on_stair_ = 0;
     struct Ring {
         int instance;
         SwitchWall::Rising rising;

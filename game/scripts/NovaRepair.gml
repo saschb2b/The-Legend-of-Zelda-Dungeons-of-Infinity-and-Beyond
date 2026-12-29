@@ -6,7 +6,7 @@ global.NovaStrangeRuns = []; // those of the file that was read last
 
 // The players of the file, or -1 if there are none in it. A program that was ended while it saved has left them under the other name
 function NovaUsers_Read() {
-    var found = xzip_read(USERSFILE, XZIPFILE_USERS);
+    var found = NovaArchive_Read(USERSFILE, XZIPFILE_USERS);
     if (found == -1) return -1;
     var users = -1;
     try {
@@ -161,7 +161,7 @@ function NovaScores_Fresh() {
 
 function NovaScores_Read() {
     var fresh = NovaScores_Fresh();
-    var found = xzip_read(USERSFILE, XZIPFILE_ARCADES);
+    var found = NovaArchive_Read(USERSFILE, XZIPFILE_ARCADES);
     if (found == -1) return fresh;
     var scores = -1;
     try {

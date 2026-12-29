@@ -83,7 +83,8 @@ async function store(action, place = own(), name = 'games') {
 async function keptFiles() {
   await bringFiles();
   const files = await store(games => games.get('files'));
-  return files && Object.entries(ORIGINAL.files).every(([name, [, size]]) => files[name]?.size === size) ? files : null;
+  const fits = table => Object.entries(table).every(([name, [, size]]) => files[name]?.size === size);
+  return files && (fits(ORIGINAL.files) || (ORIGINAL.second && fits(secondTable(ORIGINAL.second)))) ? files : null;
 }
 
 /** 3.0.0-beta.1 kept them in another database. This goes away with 3.0.0. */
@@ -96,13 +97,24 @@ async function bringFiles() {
   await store(games => games.delete('files'), existing('doi-beyond-zip'));
 }
 
-function cut(original) {
-  return Object.fromEntries(Object.entries(ORIGINAL.files).map(([name, [start, size]]) => [name, original.slice(start, start + size)]));
+// Keep only the intersections with the files in the table. Copy the small pieces so that a
+// reference to a view cannot keep the rest of the response in memory.
+function collect(chunks, table, at, bytes) {
+  for (const [name, [start, size]] of Object.entries(table)) {
+    const from = Math.max(start, at), to = Math.min(start + size, at + bytes.length);
+    if (from < to) (chunks[name] ??= []).push(bytes.slice(from - at, to - at));
+  }
 }
 
 const halves = [1, 2].map(number => ({
-  address: ORIGINAL.address + '00' + number, chunks: [], have: 0, size: Math.min(end - (number - 1) * ORIGINAL.half, ORIGINAL.half)
+  address: ORIGINAL.address + '00' + number, chunks: {}, have: 0, at: (number - 1) * ORIGINAL.half,
+  size: Math.min(end - (number - 1) * ORIGINAL.half, ORIGINAL.half)
 }));
+
+function secondTable(second) {
+  return Object.fromEntries(Object.entries(ORIGINAL.files).map(([name, [, size, hash]], i) =>
+    [name, [second.starts[i], ...(name === 'game.droid' ? second.game : [size, hash])]]));
+}
 
 // Whoever sends less than so many bytes in so many milliseconds would never come to an end.
 const LEAST = 4096, PATIENCE = 30000;
@@ -134,7 +146,7 @@ async function load(half, progress, ended) {
       if (busy) progress(say('browser.busy'));
       await new Promise(resolve => { setTimeout(resolve, 1000 * pause), ended.addEventListener('abort', resolve); });
       // Not every browser lets a page ask for the rest of a file. Then it has to begin again.
-      if (!busy && !ended.aborted && before && half.have === before && await answers(half.address)) half.chunks = [], half.have = 0;
+      if (!busy && !ended.aborted && before && half.have === before && await answers(half.address)) half.chunks = {}, half.have = 0;
     }
   }
 }
@@ -149,12 +161,12 @@ async function read(half, progress, ended) {
     const response = await fetch(half.address, {credentials: 'omit', signal: stop.signal, headers});
     if (response.status === 429 || response.status >= 500) throw new Busy(response);
     if (!response.ok) throw new Problem('browser.no_answer', 'server');
-    if (response.status !== 206) half.chunks = [], half.have = before = 0;
+    if (response.status !== 206) half.chunks = {}, half.have = before = 0;
     const reader = response.body.getReader();
     while (half.have < half.size) {
       const {value, done} = await reader.read();
       if (done) throw new Error('broken off');
-      half.chunks.push(value);
+      collect(half.chunks, ORIGINAL.files, half.at + half.have, value);
       half.have += value.length;
       progress();
     }
@@ -170,7 +182,7 @@ function answers(address) {
   return fetch(address, {method: 'HEAD', credentials: 'omit', signal: stop.signal}).then(response => response.ok, () => false);
 }
 
-async function download() {
+async function firstPackage() {
   const progress = text => {
     const have = halves.reduce((sum, half) => sum + Math.min(half.have, half.size), 0);
     show(text || say('browser.loading', {loaded: Math.floor(have / 1e6), all: Math.ceil(end / 1e6)}), have / end);
@@ -183,15 +195,67 @@ async function download() {
     stop.abort();
     await Promise.allSettled(loads);  // or the other half would go on behind the next try
   }
-  const files = cut(new Blob(halves.flatMap(half => half.chunks)));
-  for (const half of halves) half.chunks = [], half.have = 0;
-  for (const [name, [, , sha256]] of Object.entries(ORIGINAL.files)) {
+  const groups = halves.map(half => half.chunks);
+  for (const half of halves) half.chunks = {}, half.have = 0;
+  return checked(ORIGINAL.files, groups);
+}
+
+async function checked(table, groups) {
+  const files = {};
+  for (const [name, [, size, sha256]] of Object.entries(table)) {
+    files[name] = new Blob(groups.flatMap(group => group[name] || []));
+    if (files[name].size !== size) throw new Problem('browser.wrong_file', 'original');
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await files[name].arrayBuffer()));
     if (Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('') !== sha256) {
       throw new Problem('browser.wrong_file', 'original');
     }
   }
   return files;
+}
+
+// Feed the gzip reader as bytes arrive. Once every file has passed, cancel the rest of the
+// download. The checksums cover all the bytes that will go to the game.
+async function secondPackage(second) {
+  const table = secondTable(second), chunks = {}, stop = new AbortController();
+  const last = Math.max(...Object.values(table).map(([at, size]) => at + size));
+  let have = 0, before = 0, at = 0;
+  const watch = setInterval(() => have < before + LEAST ? stop.abort() : before = have, PATIENCE);
+  try {
+    const response = await fetch(second.address, {credentials: 'omit', signal: stop.signal});
+    if (!response.ok) throw new Problem('browser.no_answer', 'server');
+    const count = new TransformStream({transform(bytes, controller) {
+      have += bytes.length;
+      if (have > second.size) throw new Problem('browser.wrong_file', 'original');
+      show(say('browser.loading', {loaded: Math.floor(have / 1e6), all: Math.ceil(second.size / 1e6)}), have / second.size);
+      controller.enqueue(bytes);
+    }});
+    const reader = response.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip')).getReader();
+    while (at < last) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      collect(chunks, table, at, value);
+      at += value.length;
+    }
+    await reader.cancel();
+    return checked(table, [chunks]);
+  } finally {
+    clearInterval(watch);
+    stop.abort();
+  }
+}
+
+async function download() {
+  try {
+    return await firstPackage();
+  } catch (error) {
+    if (!ORIGINAL.second) throw error;
+    for (const half of halves) half.chunks = {}, half.have = 0;
+    try {
+      return await secondPackage(ORIGINAL.second);
+    } catch {
+      throw new Problem('browser.missing_game', 'original');
+    }
+  }
 }
 
 /** What the program has saved in this folder, each file with its path. Emscripten's IDBFS has a database for every such folder. */
@@ -412,7 +476,9 @@ async function play(take = false) {
     const {FS, callMain} = await program;
     await bringSaves().catch(console.error);  // the game starts without them, too
     if (!early) await giveUpFloor();
-    for (const [name, file] of Object.entries(files)) {
+    // A previous visit may have kept the two large level files. The pack now supplies them.
+    for (const name of Object.keys(ORIGINAL.files)) {
+      const file = files[name];
       const path = '/game/' + name;
       FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
       FS.writeFile(path, new Uint8Array(await file.arrayBuffer()), {canOwn: true});

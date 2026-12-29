@@ -262,6 +262,14 @@ public:
             for (int k = 0; k < piece.count(); k++) lump.points.push_back(on_front(piece.at(k).from));
         }
         lump.least = lump.most = middle_.along;
+        if (wall_.lies && wall_.closed) {
+            // The very same rim, in reverse order. The belly of the stone sinks into the cliff.
+            const Point bottom{middle_.along, middle_.up, 0, -std::min(size_ * 0.45, 4.0), 0.62, size_ * 0.45};
+            for (int i = 0; i < outline_.count(); i += 2) {
+                if (i + 1 == outline_.count()) add(lump, {bottom, rim(i + 1), rim(i)});
+                else add(lump, {bottom, rim(i + 2), rim(i + 1), rim(i)});
+            }
+        }
         for (const Point& point : lump.points) lump.least = std::min(lump.least, point.along), lump.most = std::max(lump.most, point.along);
         return lump;
     }

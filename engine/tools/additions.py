@@ -10,6 +10,9 @@ import sys
 import zipfile
 from pathlib import Path
 
+import letter_pages
+import levels
+import packed
 import po
 import translations
 from gamefile import GameFile
@@ -61,6 +64,8 @@ class Checker:
         self.folder, self.path = folder, folder / 'additions.txt'
         self.entries = read(self.path)
         self.files = {}
+        later = folder / 'later.txt'  # what no release has yet
+        self.later = {word for line in later.read_text(encoding='utf-8').splitlines() for word in line.split('#')[0].split()} if later.exists() else set()
         self.known = None  # what the original has, by kind: {name: something about it}
         if original:
             self.known = {
@@ -168,7 +173,9 @@ class Checker:
             seen.add((kind, name))
         for path in sorted(self.folder.rglob('*')):
             name = path.relative_to(self.folder).as_posix()
-            if path.suffix in ('.png', '.ogg', '.wav', '.vsh', '.fsh', '.model', '.glb') and name not in self.files:
+            if name in {f'pictures/letters_{code}.png' for code in letter_pages.NAMES}:
+                continue  # source of the sheets chosen below for each language
+            if path.suffix in ('.png', '.ogg', '.wav', '.vsh', '.fsh', '.glb') and name not in self.files and name not in self.later:
                 raise Mistake(f'{path}: nothing in {self.path.name} uses this file')
 
 
@@ -204,8 +211,14 @@ def pack(checker, out):
             info.compress_type, info.external_attr, info.create_system = method, 0o644 << 16, 3
             archive.writestr(info, data)
         add('additions.txt', checker.path.read_bytes(), zipfile.ZIP_DEFLATED)
+        for table in sorted((checker.folder / 'base').glob('*.txt')):
+            add('base/' + table.name, table.read_bytes(), zipfile.ZIP_DEFLATED)
         for name, data in sorted(checker.files.items()):
-            add(name, data, zipfile.ZIP_DEFLATED if name.endswith(('sh', '.model', '.glb', 'palette.json')) else zipfile.ZIP_STORED)
+            add(name, data, zipfile.ZIP_DEFLATED if name.endswith(('sh', '.glb', 'palette.json')) else zipfile.ZIP_STORED)
+        base = checker.folder / 'base'
+        if (base / 'rooms').is_dir() or (base / 'plans').is_dir():
+            for name in ('data_d', 'data_r'):
+                add('levels/data/' + name, packed.pack(levels.read(base, name)), zipfile.ZIP_STORED)
         for name, data in checker.languages.items():
             add(name, data, zipfile.ZIP_DEFLATED)
 
@@ -222,8 +235,10 @@ def main():
     try:
         checker = Checker(Path(words[0]), original)
         checker.check()
+        pages = letter_pages.pages(checker.folder)
         checker.languages = languages(checker.folder)
-    except (Mistake, po.Mistake) as mistake:
+        checker.languages.update(pages)
+    except (Mistake, po.Mistake, ValueError) as mistake:
         sys.exit(str(mistake))
     pack(checker, words[1])
     kinds = [kind for kind, *_ in checker.entries]

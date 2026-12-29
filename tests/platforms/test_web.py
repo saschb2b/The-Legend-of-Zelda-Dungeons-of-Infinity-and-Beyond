@@ -1,4 +1,5 @@
 """The page that brings the game into a browser, in a real browser (tests/platforms/web.html)."""
+import gzip
 import hashlib
 import http.server
 import json
@@ -149,6 +150,11 @@ class Request(http.server.SimpleHTTPRequestHandler):
     def original(self, part):
         fault, asked = self.server.fault, self.headers.get('Range')
         self.server.requests.append(f'{self.command} {part} {asked or "all"}')
+        if part == 'new':
+            raw = bytes(13) + self.server.data
+            return self.answer(200, gzip.compress(bytes(len(raw)) if fault == 'fallback-both' else raw))
+        if fault == 'fallback-404':
+            return self.answer(404, b'')
         data = self.server.data[:HALF] if part == '001' else self.server.data[HALF:]
         times = len([line for line in self.server.requests if part in line])
         if fault == 'gone' or fault == 'half' and part == '002':
@@ -158,6 +164,8 @@ class Request(http.server.SimpleHTTPRequestHandler):
             return self.answer(429, b'', Retry_After=20)
         if fault == 'always-busy' or fault == 'busy' and (2 <= times <= 6 if part == '001' else times <= 5):  # the first half breaks off before that
             return self.answer(503 if part == '001' else 429, b'')
+        if fault in ('fallback-wrong', 'fallback-both'):
+            data = bytes(len(data))
         if fault == 'other':
             data = data[:-1000] if part == '002' else bytes(len(data))
         if asked and fault == 'breaks-refuses':
@@ -199,8 +207,11 @@ class PageTests(unittest.TestCase):
             server = Server(*pages)
             server.buttons = buttons(folder)
             table = {'address': '/original/', 'half': HALF, 'size': len(server.data), 'files': server.files}
+            second = {'address': '/original/new', 'size': len(server.data) + 10000,
+                      'starts': [start + 13 for start, _, _ in server.files.values()], 'game': server.files['game.droid'][1:]}
             for page in pages:
-                (page / 'original.js').write_text(f'const ORIGINAL = {json.dumps(table)};')
+                (page / 'original.js').write_text(f'const ORIGINAL = {json.dumps(table)};\n'
+                                                   f'if (location.search === "?fallback") ORIGINAL.second = {json.dumps(second)};')
             self.addCleanup(server.server_close)
             threading.Thread(target=server.serve_forever, daemon=True).start()
             browser = subprocess.Popen([BROWSER, '--headless=new', '--password-store=basic', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-first-run',
@@ -224,7 +235,8 @@ class PageTests(unittest.TestCase):
         data = Path(os.environ['BEYOND_ORIGINAL'], 'zeldadoi.port').read_bytes()
         self.assertEqual(int(re.search(r'size: (\d+)', text)[1]), len(data))
         entries = re.findall(r"'([\w./]+)': \[(\d+), (\d+), '(\w{64})'\]", text)
-        self.assertEqual(len(entries), 8)
+        self.assertEqual(len(entries), 5)
+        self.assertFalse(any(name.startswith('data/data_') for name, *_ in entries))
         for name, start, size, sha256 in entries:
             with self.subTest(name):
                 self.assertEqual(hashlib.sha256(data[int(start):int(start) + int(size)]).hexdigest(), sha256)

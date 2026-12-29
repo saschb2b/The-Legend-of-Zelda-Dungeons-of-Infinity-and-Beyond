@@ -40,22 +40,22 @@ constexpr struct {
 // --- Shaders ---------------------------------------------------------------------------------------------------------
 
 constexpr const char* kNothing = "vec4 what_is_it() { return vec4(0.0); }\n";
-constexpr const char* kIsAround = "vec4 what_is_it() { return vec4(AROUND, 2.0); }\n";
-constexpr const char* kIsPlant = "vec4 what_is_it() { return vec4(PLANT, 1.0); }\n";
-constexpr const char* kIsLiquid = "vec4 what_is_it() { return vec4(LIQUID, 1.0); }\n";
-constexpr const char* kIsFlame = "vec4 what_is_it() { return vec4(FLAME, 1.0); }\n";
-constexpr const char* kIsWall = "vec4 what_is_it() { return vec4(WALL, 1.0); }\n";
-constexpr const char* kIsDoor = "vec4 what_is_it() { return vec4(DOOR, 1.0); }\n";
+constexpr const char* kIsAround = "vec4 what_is_it() { return vec4(PIXEL_AROUND, 2.0); }\n";
+constexpr const char* kIsPlant = "vec4 what_is_it() { return vec4(PIXEL_PLANT, 1.0); }\n";
+constexpr const char* kIsLiquid = "vec4 what_is_it() { return vec4(PIXEL_LIQUID, 1.0); }\n";
+constexpr const char* kIsFlame = "vec4 what_is_it() { return vec4(PIXEL_FLAME, 1.0); }\n";
+constexpr const char* kIsWall = "vec4 what_is_it() { return vec4(PIXEL_WALL, 1.0); }\n";
+constexpr const char* kIsDoor = "vec4 what_is_it() { return vec4(PIXEL_DOOR, 1.0); }\n";
 constexpr const char* kIsAsTold = "uniform vec4 Belongs;\nvec4 what_is_it() { return Belongs; }\n";
 
-constexpr const char* kIsPool = "vec4 what_is_it() { return vec4(inside(pool_at(place)) > 0.0 ? LIQUID : GROUND, 1.0); }\n";
+constexpr const char* kIsPool = "vec4 what_is_it() { return vec4(inside(pool_at(place)) > 0.0 ? PIXEL_LIQUID : PIXEL_GROUND, 1.0); }\n";
 
 // Level with stones on it is the top of a wall, or a ledge around a lower floor.
 constexpr const char* kIsRelief = R"(
 vec4 what_is_it() {
-    if (Wet.x > 0.0 && face.z > 0.93 && (lies > 0.5 ? hollow > 0.0 : texture2D(Water, OnWater.xy + world.xy * OnWater.zw).r > 0.5)) return vec4(LIQUID, 1.0);
-    if (normalize(face).z < 0.6) return vec4(WALL, 1.0);
-    return vec4(drawn.z > 0.5 ? TOP : GROUND, 1.0);
+    if (Wet.x > 0.0 && face.z > 0.93 && (lies > 0.5 ? hollow > 0.0 : texture2D(Water, OnWater.xy + world.xy * OnWater.zw).r > 0.5)) return vec4(PIXEL_LIQUID, 1.0);
+    if (normalize(face).z < 0.6) return vec4(PIXEL_WALL, 1.0);
+    return vec4(drawn.z > 0.5 ? PIXEL_TOP : PIXEL_GROUND, 1.0);
 }
 )";
 // Of scenery its matter says what it is, or where it stands.
@@ -69,18 +69,18 @@ bool is_of(float matter) { return abs(mod(floor(made + 0.5), 32.0) - matter) < 0
 vec4 what_is_it() {
     if (form.z > 5.5) return vec4(0.0);  // the shade of something, or water that runs down
     vec4 pixel = texture2D(gm_BaseTexture, at * Canvas.xy);
-    if (special > 0.5 && special < 3.5 && form.z < 0.5 && pixel.r > 0.87 && pixel.r - pixel.b > 0.42) return vec4(FLAME, 1.0);
+    if (special > 0.5 && special < 3.5 && form.z < 0.5 && pixel.r > 0.87 && pixel.r - pixel.b > 0.42) return vec4(PIXEL_FLAME, 1.0);
     if (Belongs.a >= 0.0) return Belongs;
-    if (is_of(GRASS) || is_of(LEAVES)) return vec4(PLANT, 1.0);
-    if (is_of(ROOF)) return vec4(TOP, 1.0);
-    if (made > 31.5 || is_of(PLASTER)) return vec4(facing.z > 0.7 ? TOP : WALL, 1.0);
+    if (is_of(GRASS) || is_of(LEAVES)) return vec4(PIXEL_PLANT, 1.0);
+    if (is_of(ROOF)) return vec4(PIXEL_TOP, 1.0);
+    if (made > 31.5 || is_of(PLASTER)) return vec4(facing.z > 0.7 ? PIXEL_TOP : PIXEL_WALL, 1.0);
     for (int i = 0; i < 8; i++) {
-        if (is_in(Doors[i])) return vec4(DOOR, 1.0);
+        if (is_in(Doors[i])) return vec4(PIXEL_DOOR, 1.0);
     }
     for (int i = 0; i < 4; i++) {
-        if (is_in(Steps[i])) return vec4(GROUND, 1.0);
+        if (is_in(Steps[i])) return vec4(PIXEL_GROUND, 1.0);
     }
-    return vec4(THING, 1.0);
+    return vec4(PIXEL_THING, 1.0);
 }
 )";
 constexpr const char* kBodyCorners = R"(
@@ -117,7 +117,7 @@ std::string names() {
     for (const Pixel& kind : kPixelKinds) {
         std::string name = kind.name;
         std::transform(name.begin(), name.end(), name.begin(), [](char letter) { return static_cast<char>(letter - 'a' + 'A'); });
-        std::snprintf(line, sizeof line, "#define %s vec3(%d.0, %d.0, %d.0) / 255.0\n", name.c_str(), kind.red, kind.green, kind.blue);
+        std::snprintf(line, sizeof line, "#define PIXEL_%s vec3(%d.0, %d.0, %d.0) / 255.0\n", name.c_str(), kind.red, kind.green, kind.blue);
         text += line;
     }
     constexpr struct {

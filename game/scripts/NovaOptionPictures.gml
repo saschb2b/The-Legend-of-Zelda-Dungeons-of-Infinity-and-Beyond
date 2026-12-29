@@ -274,8 +274,8 @@ function NovaOptions_DrawBars(px, py, value, beats) {
 }
 
 // Things hover a little over the stage
-function NovaOptions_DrawThing(sprite, frame, px, py, scale, colour = c_white) {
-    var lift = 5 + 1.5 * sin(current_time / 600);
+function NovaOptions_DrawThing(sprite, frame, px, py, scale, colour = c_white, hover = true) {
+    var lift = hover ? 5 + 1.5 * sin(current_time / 600) : 5;
     var wide = sprite_get_width(sprite) * scale;
     var high = sprite_get_height(sprite) * scale;
     NovaStage_Shade(px, py, wide * 0.9, 0.7);
@@ -304,8 +304,16 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
         case "item_messages":
             NovaOptions_DrawThing(sItem_Hookshot, 0, px, py, 2.2);
             if (value) {
-                NovaUI_Glass(NovaGlass.Tag, px - 47, y + 8, 94, 20);
-                NovaUI_Text(px, y + 10, Say("options.item_messages.sample"), 0.8, NovaCream, 0.5);
+                var sample = Say("options.item_messages.sample");
+                if (beyond_line_words(sample) != undefined) {
+                    var lines = NovaUI_Lines(sample, 86, 0.8);
+                    var top = y + 8 - (array_length(lines) - 1) * 8;
+                    NovaUI_Glass(NovaGlass.Tag, px - 47, top, 94, 8 + array_length(lines) * 12);
+                    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(px, top + 2 + i * 12, lines[i], 0.8, NovaCream, 0.5);
+                } else {
+                    NovaUI_Glass(NovaGlass.Tag, px - 47, y + 8, 94, 20);
+                    NovaUI_Text(px, y + 10, sample, 0.8, NovaCream, 0.5);
+                }
             }
             break;
         case "skip_title":
@@ -350,6 +358,37 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
         case "keyboard": NovaPad_DrawKeyboard(px, py - 24, 0.62); break;
         case "button_layout": NovaOptions_DrawLetters(px, y + height / 2); break;
         case "button_pictures": NovaPad_DrawGamepad(px, py - 35, 0.62); break;
+        case "between":
+            for (var side = -1; side <= 1; side += 2) {
+                NovaStage_Shade(px + side * 31, py, 32, 0.7);
+                NovaOptions_DrawGate(px + side * 31 - 14, py - 30, 28);
+            }
+            if (value == 2) {
+                static arch = NovaPen_Round([-30, -36, 0, -65, 30, -36], false);
+                NovaPen_Stroke(arch, px, py, 1, 1, 1.6, NovaGold, 1);
+                NovaUI_Arrow(px + 30, py - 37, 7);
+            } else if (value == 1) {
+                for (var i = -2; i <= 2; i++) NovaUI_Fill(px + 5 * i - 2, py - 25, 4, 19, c_black, 1 - abs(i) * 0.35);
+            } else {
+                NovaUI_Fill(px - 10, py - 17, 18, 2, NovaGold);
+                NovaUI_Arrow(px + 9, py - 16, 9, 3);
+            }
+            break;
+        case "shaking":
+            // Show the travel beside a still pot. Choosing a calmer picture should never shake the page.
+            NovaOptions_DrawThing(sPot, 0, px, py, 2.4, c_white, false);
+            for (var side = -1; side <= 1; side += 2) {
+                for (var i = 0; i < ceil(value / 3); i++) {
+                    NovaPen_Stroke([0, -10, 4, -4, 0, 3, 4, 10], px + side * (21 + i * 5), py - 23, 1, side, 1.5, NovaGold, 0.9 - i * 0.15);
+                }
+            }
+            break;
+        case "flashes":
+            // A steady pool of light, never a flashing sample.
+            NovaSoft_Draw(NovaSoft.Pool, px - 46, py - 69, 92, 80, #9ACBFF, 0.12 + value * 0.065);
+            NovaStage_Shade(px, py, 36, 0.7);
+            NovaPen_Stroke([8, -54, -10, -29, 9, -32, -8, -8], px, py, 1, 1, 5, merge_color(#675C78, #FFFADE, value / 10), 1);
+            break;
         case "assist_hearts":
             var beat = value ? 1 + 0.05 * power(0.5 + 0.5 * sin(current_time / 260), 4) : 1;
             NovaStage_Shade(px, py, 34, 0.7);

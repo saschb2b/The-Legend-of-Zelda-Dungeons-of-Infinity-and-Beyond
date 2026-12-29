@@ -25,6 +25,9 @@ Value say(Engine& engine, const Sentence& sentence);
 
 void say_again(Engine& engine);
 
+// From the origin of a text in a copy of the game. Undefined if the origin is incomplete or unknown.
+Value say_from_copy(Engine& engine, std::string_view from);
+
 // The number of the text that this is, -1 for one that does not come from Say.
 int text_number(const Value& value);
 

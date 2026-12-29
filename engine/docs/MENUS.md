@@ -63,6 +63,14 @@ Both views show the same pages, except three that keep their classic drawing in 
 
 `surface_set_target` keeps the matrix of the page. Whoever draws into a surface in the middle of a page sets the identity matrix first.
 
+## Accessibility
+
+On the title and in pause, *Accessibility* takes the place of *Assist*. The headings in the list take space but never focus. *Play* still belongs to each player in `nova-menu.ini` under `[Assist]`. The picture belongs to the device in `options.ini` under `[Accessibility]`. Both views use it, including both halves of a shared screen. A friend joining over the wire reads it again on their device in `NovaOptions_ReadDevice`.
+
+- *Between rooms* calls `NovaHD_Between` on load and on change. Slide (0) is the default, Fade (1) goes through dark and Fly (2) follows the camera over the doorway.
+- *Shaking* and *Flashes* go from 10 (the usual picture) down to 0. The previews never shake or flash.
+- Even at 0 the camera rolls both random numbers. Only the displacement of the picture changes. The storm also keeps its time and the game keeps its own light values. A quiet storm has one glow instead of the stroke and the dark after it. The explosions still show where they hit.
+
 ## Saved at the stairs
 
 On every floor that begins, and in the room of a tent, the game writes down what a tent would write, while the stairs are dark: a file for each player beside `Users`, `stairs-0` to `stairs-4`. If the next start finds it, *Continue* goes on from the beginning of that floor, and the card says so. **What ends the game without asking takes nothing away. Whoever is asked and says yes gives up the floor.**
@@ -76,6 +84,14 @@ On every floor that begins, and in the room of a tent, the game writes down what
 - **Closing the window** by its cross, with ALT and F4 or on a Mac with Command and Q asks as *Quit game* does, if a part of the adventure would be lost (`NovaClose_Ask`). The game stands still below the question. No is the first answer, and closing it once more is a yes. The buttons on the glass answer it also while the player moves them (Options > Controls > Layout). In a browser [the page asks](PLATFORMS.md#the-first-start). On a handheld SELECT and START together end every program from outside. Nobody can be asked there, so the file is gone as long as one of the two is held, and is there again a second later if nothing has happened.
 
 `tests/stairs.py` kills the program in any moment on every floor and compares the floor of the next start with that of the first one.
+
+## Invitations during play
+
+With two places open, the host still sees the friend's name above Resume and Say goodbye. Only the two walks for four raise the shared limit with `2 most 4`.
+
+With four places open and nobody else playing yet, the host gets a question with No first. With friends, a knock puts one line on the host's picture and a row above Resume on the host's pause page. Code shows the same invitation again. Back returns to Pause without closing it. The guest can only leave their own place.
+
+Every device computes each player's page. Only the host supplies the word with `beyond_net_tell`. All pages use `beyond_net_told` for their choices. Each place has a byte starting with place zero in the low byte. The low two bits mean free, knocking, joining or playing in that order. The upper six count visits to this place. Changing the word cancels an open question. The host checks it again before sending an answer so that a new visitor cannot receive an old answer. The pictures alone read names.
 
 ## A new page
 
@@ -95,6 +111,8 @@ NovaUI_End();
 - The way out of the main menu ends in `NovaMenu_Leave(go)` for "Begin adventure" and "Continue". `NovaMenu_Dissolve(steps)` lets glass, letters and blur go away while the place goes on, `NovaMenu_Hero()` says who has been chosen.
 - The notes of a new version come from the program as text with a few signs (see `NovaUpdate_ReadNotes`). A part of them has a fine line behind its heading, a thing in it has none. No page begins with an empty line or ends with a heading, and a point or a paragraph that has room on one page stays on one.
 
+Leaving an adventure with Quit or pressing Back on the home page returns to the complete title. If the menu has its picture already, the camera and logo move back from there. Otherwise the title starts with the prompt, rain and main theme. The opening still plays on launch.
+
 ## The very first start
 
 Whoever has never played here is asked nothing: **the first touch on the title leads into the forest**, as Link and on the Hero's Path. That is every start in which there are no players, nothing that comes with them (`Users`, `nova-menu.ini`) and no option that somebody has chosen, on every system (`NovaFirst_Load`, before the game writes anything). What the program or the original itself has written into `options.ini` does not count.
@@ -107,6 +125,7 @@ Whoever has never played here is asked nothing: **the first touch on the title l
 
 ```
 engine/tools/tour.py                      every walk with a gamepad through the pages. It ends with "0 mistakes"
+engine/tools/tour.py together-four together-four-guest   three visitors, a place left empty, one goodbye and all of them
 engine/tools/tour.py together together-host together-keys taps-together   meeting a test friend without a network, with the controller, keys and a finger
 engine/tools/tour.py players --pictures   one of them, with pictures and a sheet in BUILD/tour/players
 engine/tools/tour.py evening --film       a film of it: from the items to a full bag, the map and the tent

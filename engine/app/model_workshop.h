@@ -24,6 +24,7 @@ public:
     // The waved table stands on the west edge of the village room.
     int offset(int width) const {
         if (!active_) return 0;
+        if (name_ == ModelFiles::kTorch) return behind_ ? width / 7 : 0;
         if (name_ == ModelFiles::kWaved) return width / 20;
         if (name_ == ModelFiles::kPegged && behind_) return width / 10;
         return width / 4;

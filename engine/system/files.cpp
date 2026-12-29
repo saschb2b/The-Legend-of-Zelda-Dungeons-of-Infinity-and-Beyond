@@ -239,6 +239,7 @@ bool Files::open(const std::string& game_folder, const std::string& save_folder,
     };
     game_folder_ = without_end(game_folder);
     save_folder_ = without_end(save_folder);
+    sounds_only_ = false;
     listed_.clear();
     added_.clear();
     std::vector<uint8_t> list;
@@ -306,6 +307,18 @@ bool Files::set_added(Bytes pack, const std::vector<std::string>& names, std::st
     return true;
 }
 
+bool Files::read_level(std::string_view name, std::vector<uint8_t>& contents, std::string& error) const {
+    contents.clear();
+    std::vector<std::string> parts;
+    if (added_.empty() || !split(name, parts)) return true;
+    const ArchiveEntry* const entry = pack_.find("levels/" + small(join(parts, '/')));
+    if (!entry) return true;
+    if (!pack_.read(*entry, contents, error)) return false;
+    if (!contents.empty()) return true;
+    error = "empty level file";
+    return false;
+}
+
 bool Files::all_stored() {
 #if defined(__EMSCRIPTEN__)
     return store_now();
@@ -356,6 +369,7 @@ Files::Place Files::find_file(std::string_view name) const {
         return {};
     };
     if (Place added = in(pack_, added_); added.found()) return added;
+    if (sounds_only_ && !same(wanted, "audiogroup1.dat") && !same(wanted, "audiogroup2.dat")) return {};
     if (looks_) path = find_below(game_folder_, parts, complete);
     if (looks_ && complete && is_file(path)) return {path};
     return in(package_, listed_);

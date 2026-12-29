@@ -4,8 +4,11 @@ What makes the game apart from its engine: the author's scripts, our changes to 
 
 | Path | What it is |
 | --- | --- |
+| [base/](base/README.md) | The original rooms, objects and measurements in order. Only the comparison test uses these tables so far |
 | `scripts/NAME.gml` | Functions, enums and macros |
 | `objects/OBJECT/EVENT.gml` | What an object does in an event. The names of events are GameMaker's: `Create_0`, `Step_0` (step), `Step_1` (begin step), `Step_2` (end step), `Alarm_N`, `Draw_0`, `Draw_64` (GUI), `Other_N`, `Collision_OBJECT`, `Destroy_0`, `CleanUp_0` |
+| `rooms/ROOM/Create.gml` | What happens when the room opens |
+| `libraries/input/` | [Input 7.0.1 and the game’s settings](libraries/input/README.md) |
 | `text/` | [Every word that a player reads](../engine/docs/TEXT.md): English in `en/`, each other language in one file, with a page about how it sounds |
 | `additions.txt`, `pictures/`, `sounds/`, `shaders/` | What the original lacks, see [the format](../engine/docs/ADDITIONS.md) |
 | `setup/` | The first page, while the original is loading: `scene.png` lies behind it, the place of the title without its rain, `title.png` is our logo, whose letters are those of the font [Cinzel](setup/LICENSE.txt). `engine/tools/title_pictures.py` makes both. `letters.png` has the characters from space to ~ of the font [Silkscreen](setup/LICENSE.txt), 16 in a row, 8 x 9 pixels each |
@@ -21,7 +24,7 @@ What makes the game apart from its engine: the author's scripts, our changes to 
 
 Justin Bohemier wrote Dungeons of Infinity. He released its source, version 1.2.1, and allowed this project to use it. The first commit of `scripts/` and `objects/` is his text without changes other than line ends and spaces at the end of lines. The history shows every change since then.
 
-His project also contains the libraries Input by Juju Adams and Alynne Keith and XZip. They are not copied here. `StructCopy` in `scripts/__Struct.gml` is by Juju Adams, `explode` in `scripts/__Chess.gml` from gmlscripts.com.
+The two rooms’ creation scripts come from the same project. Input comes from its own release. `StructCopy` in `scripts/__Struct.gml` is by Juju Adams, `explode` in `scripts/__Chess.gml` from gmlscripts.com.
 
 `shaders/shd_NovaCRT.fsh` is Timothy Lottes' CRT shader, which is in the public domain, from [libretro's collection](https://github.com/libretro/glsl-shaders/blob/e808ca09c699db7a843154cf7dc4dfd766d18a8a/crt/shaders/crt-lottes.glsl) (SHA-256 `699a947fc2744eb7e2dc4adb2c08a8b74e31685baa77cbc1face9593106b57ef`). Its filters and its halo are as he wrote them. Ours are how it gets the 256 x 224 pixels of the game, the flat glass, and the numbers: stripes of 0.8 and 1.4, sharpness -3 across, a halo of 0.08, and a beam of -6 that gets wider, but not darker, where a pixel of the game is less than three high.
 

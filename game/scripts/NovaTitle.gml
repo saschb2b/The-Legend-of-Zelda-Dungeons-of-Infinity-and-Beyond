@@ -67,18 +67,29 @@ function NovaTitle_Swing(part) {
 // Lights up at once and fades
 function NovaTitle_Flash(from, length, at) { return at < from ? 0 : max(0, 1 - (at - from) / length); }
 
+// Both ways back begin with the whole title. Only a menu that has its picture already can hand over the camera as well.
+global.NovaTitle_Returning = false;
+function NovaTitle_Return() {
+    global.NovaTitle_Returning = true;
+    room_goto(Room_Title);
+}
+
 function NovaTitle_Init() {
     var back = global.NovaTitle_Back;
     if (back != undefined && back.used) back = undefined;
     if (back == undefined) {
         global.NovaTitle_Back = undefined;
+        NovaVista_Remember();
+    }
+    if (!global.NovaTitle_Returning) {
         global.NovaTitle_Course = beyond_title_stood() ? global.NovaTitle_First : global.NovaTitle_Film;
         Time = global.NovaTitle_Course.opens - NovaTitle_Spark;
-        NovaVista_Remember();
     } else {
-        back.used = true;
-        Time = back.time;
-        global.NovaTitle_Course = {opens: 0, light: [0, 1], rain: 0, bolt: NovaTitle_Bolt, keeps: [NovaTitle_Bolt, 620], theme: Time + 1, beyond: 660, words: Time + 50, leaves: 0, skips: true, far: 0};
+        global.NovaTitle_Returning = false;
+        if (back != undefined) back.used = true;
+        Time = back == undefined ? NovaTitle_Stands : back.time;
+        global.NovaTitle_Course = {opens: 0, light: [0, 1], rain: back == undefined ? Time + 1 : 0, bolt: NovaTitle_Bolt, keeps: [NovaTitle_Bolt, 620],
+            theme: Time + 1, beyond: 660, words: back == undefined ? Time - NovaTitleWords_Comes : Time + 50, leaves: 0, skips: true, far: 0};
     }
     Waits = beyond_waited();
     PlaceIsThere = false;
@@ -94,6 +105,7 @@ function NovaTitle_Init() {
 }
 
 function NovaTitle_Step() {
+    if (global.NovaFirst) NovaParty_Listen();
     AltTabCheck();
     // Started for the benchmark, which begins in the menu
     if (beyond_bench_asked() && PlaceIsThere) {
@@ -233,9 +245,9 @@ function NovaTitle_Logo(time) {
         closer: NovaTitle_Closer(time), stones: clamp((time - 140) / 40, 0, 1), wall: clamp((time - 174) / 58, 0, 1), painted: NovaTitle_Smooth(196, 232, time),
         reach: 0.05 + 2.3 * NovaTitle_Smooth(46, 112, time) + 6 * NovaTitle_Smooth(150, 200, time), strength: NovaTitle_Smooth(48, 64, time),
         around: (0.5 * NovaTitle_Smooth(50, 80, time) + 0.5 * NovaTitle_Smooth(156, 166, time) * sqr(NovaTitle_Flash(160, 44, time))) * (1 - NovaTitle_Smooth(196, 232, time)),
-        light: NovaLogo_Life(time) * NovaTitle_Smooth(232, 330, time) + 0.8 * sqr(NovaTitle_Flash(course.bolt, 40, time)),
+        light: NovaLogo_Life(time) * NovaTitle_Smooth(232, 330, time) + 0.8 * sqr(NovaTitle_Flash(course.bolt, 40, time)) * (global.NovaFlashes / 10),
         letters: [(time - 330) / 34, (time - 425) / 44, (time - course.beyond) / 20], steps: [7.5 / 34, 13 / 44, 3.2 / 20],
-        shine: sqr(shine), gleam: NovaTitle_Gleam(time)};
+        shine: sqr(shine) * (global.NovaFlashes / 10), gleam: NovaTitle_Gleam(time)};
 }
 
 // How much closer to us the castle is than at the end. Every gate is 0.7 times as large as the one before it, and six of them go by

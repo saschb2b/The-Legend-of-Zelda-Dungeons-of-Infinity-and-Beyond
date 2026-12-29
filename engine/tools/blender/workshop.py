@@ -8,6 +8,7 @@ import json
 import sys
 from pathlib import Path
 
+import bmesh
 import bpy
 from mathutils import Vector
 
@@ -34,6 +35,7 @@ objects = {}
 materials = {}
 original = path.read_bytes()
 chest = path.stem in ('chest', 'golden-chest', 'large-chest', 'ribbon-chest', 'red-present', 'green-present')
+drawn = {'torch': 'sTorch', 'spiked-block': 'sSpikeBlock'}.get(path.stem, '')
 needs_lock = chest and not path.stem.endswith('present')
 
 
@@ -45,18 +47,29 @@ def build(collection, name, origin, faces):
     mesh = None
     if faces:
         mesh = bpy.data.meshes.new(name)
-        points, polygons, keep = {}, [], []
+        points, polygons, keep, normals, pixels = {}, [], [], [], []
         for i, (paint, corners, _) in enumerate(faces):
-            poly = []
+            poly, directions, uv = [], [], []
             for n in (0, 2, 3, 1):
                 at = points.setdefault(corners[n][0], len(points))
                 if at not in poly:
                     poly.append(at)
+                    directions.append(blender(corners[n][1]))
+                    if drawn:
+                        u, v = corners[n][2]
+                        uv.append((u, 1 - v))
             if len(poly) >= 3:
                 keep.append(i)
                 polygons.append(poly)
+                normals.extend(directions)
+                pixels.extend(uv)
         mesh.from_pydata([blender(p) for p in points], [], polygons)
         mesh.update()
+        mesh.normals_split_custom_set(normals)
+        if pixels:
+            layer = mesh.uv_layers.new(name='Drawing')
+            for loop, point in zip(layer.data, pixels):
+                loop.uv = point
         for mat in materials.values():
             mesh.materials.append(mat)
         slots = list(materials)
@@ -71,18 +84,63 @@ def build(collection, name, origin, faces):
         obj.hide_set(True)
 
 
+def join_points(mesh):
+    """glTF splits a point at every material and normal seam. Keep the seams on loops."""
+    first = {}
+    pairs = []
+    for v in mesh.vertices:
+        other = first.setdefault(tuple(v.co), v.index)
+        if other != v.index:
+            pairs.append((v.index, other))
+    if not pairs:
+        return
+    # Carry every loop's normal through the weld, even if the operation
+    # renumbers loops. UVs and existing corner colours already travel with it.
+    normals = [n.vector.copy() for n in mesh.corner_normals]
+    name = mesh.attributes.new('workshop-normal', 'FLOAT_VECTOR', 'CORNER').name
+    for target, n in zip(mesh.attributes[name].data, normals):
+        target.vector = n
+    for colour in list(mesh.color_attributes.keys()):
+        attr = mesh.color_attributes[colour]
+        if attr.domain != 'POINT':
+            continue
+        values = [tuple(attr.data[loop.vertex_index].color) for loop in mesh.loops]
+        kind = attr.data_type
+        mesh.color_attributes.remove(attr)
+        corners = mesh.color_attributes.new(name=colour, type=kind, domain='CORNER')
+        for target, value in zip(corners.data, values):
+            target.color = value
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(mesh)
+        bm.verts.ensure_lookup_table()
+        bmesh.ops.weld_verts(bm, targetmap={bm.verts[i]: bm.verts[j] for i, j in pairs})
+        bm.to_mesh(mesh)
+    finally:
+        bm.free()
+    attribute = mesh.attributes[name]
+    normals = [v.vector.copy() for v in attribute.data]
+    mesh.attributes.remove(attribute)
+    mesh.update()
+    mesh.normals_split_custom_set(normals)
+
+
 def geometry():
     return [obj for obj in bpy.context.scene.objects if obj.type == 'MESH' or
             (obj.type == 'EMPTY' and obj.empty_display_type != 'IMAGE')]
 
 
-def signature():
+def signature(ignore_scale=False):
     # Keep the optional hand finish on an untouched original. For a changed
     # shape the evaluated mesh and its split normals are authoritative.
     result = []
     for obj in geometry():
         mesh = obj.data
-        result.append((obj.name, obj.parent.name if obj.parent else '', tuple(map(tuple, obj.matrix_basis)),
+        matrix = obj.matrix_basis.copy()
+        if ignore_scale:
+            for i in range(3):
+                matrix[i][i] = 1
+        result.append((obj.name, obj.parent.name if obj.parent else '', tuple(map(tuple, matrix)),
                        tuple(m.name for m in obj.modifiers)))
         if mesh:
             result.append(tuple((slot.material.name if slot.material else '') for slot in obj.material_slots))
@@ -90,11 +148,18 @@ def signature():
             result.append(tuple((tuple(p.vertices), p.material_index, p.use_smooth) for p in mesh.polygons))
             result.append(tuple(e.use_edge_sharp for e in mesh.edges))
             result.append(tuple(tuple(n.vector) for n in mesh.corner_normals))
+            if drawn:
+                for layer in mesh.uv_layers:
+                    result.append(tuple(tuple(p.uv) for p in layer.data))
     return result
 
 
 def check_scene():
     scene = bpy.context.scene.objects
+    if drawn:
+        for name in ('flame', 'foot') if path.stem == 'torch' else ('foot',):
+            if not scene.get(name) or scene[name].type != 'EMPTY':
+                raise ValueError('Keep the empty named ' + name + '.')
     if path.stem == 'shop-sign':
         for name in 'fruit smith treasure potion pub arcade book bombs jewels crystal'.split():
             if not scene.get(name):
@@ -125,18 +190,60 @@ def check_scene():
         raise ValueError('Keep at least one visible face in the model.')
 
 
+def scaled_chest():
+    # Keep the original finish, draw order and hinge for the common scale
+    # edit. Scale normals with the inverse transpose. The GLB stays editable.
+    if not chest or not source or signature(ignore_scale=True) != unscaled:
+        return None
+    scales = {}
+    for obj in geometry():
+        x, y, z = (obj.matrix_basis[i][i] for i in range(3))
+        if min(x, y, z) <= 0 or obj.type != 'MESH' and (x, y, z) != (1, 1, 1):
+            return None
+        scales[obj.name] = (x, z, y)
+
+    def resized(point, scale):
+        p, n, *rest = point
+        pos = tuple(v * a for v, a in zip(p, scale))
+        normal = Vector(tuple(v / a for v, a in zip(n, scale))).normalized()
+        return pos, tuple(normal), *rest
+
+    scenes = {}
+    for title, parts in source.items():
+        group = scenes[title] = {}
+        for name, (origin, faces) in parts.items():
+            scale = scales[name]
+            if name.endswith('.light') and scale == (1, 1, 1):
+                scale = scales.get(name[:-6], scale)
+            if scale != (1, 1, 1):
+                faces = [(paint, [resized(p, scale) for p in corners], finish) for paint, corners, finish in faces]
+            group[name] = (origin, faces)
+    return scenes
+
+
 def save():
     if bpy.context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
     bpy.context.view_layer.update()
-    if source and signature() == initial:
+    if signature() == initial and not stale_drawings:
         save_bytes(original)
         return
     # The standard exporter evaluates modifiers on a copy. Bring hidden
     # variants into the dependency graph only for the duration of the save.
     hidden = [c for c in bpy.context.scene.collection.children_recursive if c.hide_viewport]
     temp = path.with_suffix('.next.glb')
+    drawings = [(obj, list(obj.users_collection)) for obj in bpy.context.scene.objects
+                if obj.type == 'EMPTY' and obj.empty_display_type == 'IMAGE']
     try:
+        scaled = scaled_chest()
+        if scaled:
+            binary.write(temp, palette, scaled)
+            binary.read(temp)
+            temp.replace(path)
+            return
+        for obj, groups in drawings:
+            for group in groups:
+                group.objects.unlink(obj)
         for group in hidden:
             group.hide_viewport = False
         bpy.context.view_layer.update()
@@ -145,13 +252,17 @@ def save():
             filepath=str(temp), export_format='GLB', export_apply=True,
             export_animations=False, export_skins=False, export_morph=False,
             export_image_format='NONE', export_cameras=False, export_lights=False,
-            export_texcoords=False, export_normals=True, use_active_scene=True)
+            export_texcoords=bool(drawn), export_normals=True, use_active_scene=True)
         if 'FINISHED' not in status:
             raise ValueError('Blender could not export this mesh.')
         binary.read(temp)
         temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)
+        for obj, groups in drawings:
+            for group in groups:
+                if obj.name not in group.objects:
+                    group.objects.link(obj)
         for group in hidden:
             group.hide_viewport = True
 
@@ -189,6 +300,14 @@ def setup():
             bpy.data.materials.remove(mat)
     if source is None:
         bpy.ops.import_scene.gltf(filepath=str(path), merge_vertices=True)
+        for obj in geometry():
+            if obj.type == 'MESH':
+                join_points(obj.data)
+            elif obj.name.split('.')[0] == 'Drawing':
+                stale_drawings.append(obj.name)
+                bpy.data.objects.remove(obj, do_unlink=True)
+            else:
+                obj.hide_set(True)
         objects.update({obj.name: obj for obj in geometry()})
         # The standard exporter keeps both details in a single scene.
         # Put the simpler version out of sight when the artist comes back.
@@ -211,8 +330,16 @@ def setup():
             groups[title].objects.link(obj)
         for group in groups.values():
             group.hide_viewport = group.hide_render = True
-    for name, info in palette.items():
-        if ('patch' in info) != chest:
+    # A carving uses indexed tints of its own drawing. Only the slot
+    # numbers travel with it, so it has its own swatches in the editor.
+    carved = any(name.startswith('carving-') for parts in (source or {}).values()
+                 for _, faces in parts.values() for name, _, _ in faces)
+    carved |= any(m.name.startswith('carving-') for m in bpy.data.materials)
+    for name, info in (binary.carving_palette() if carved else palette).items():
+        if 'drawing' in info:
+            if info['drawing'] != drawn:
+                continue
+        elif ('patch' in info) != bool(chest or drawn):
             continue
         mat = materials[name] = bpy.data.materials.get(name) or bpy.data.materials.new(name)
         rgb = bytes.fromhex(info['colours'][len(info['colours']) // 3])
@@ -282,5 +409,7 @@ def setup():
     bpy.types.VIEW3D_HT_header.prepend(button)
 
 
+stale_drawings = []
 setup()
 initial = signature()
+unscaled = signature(ignore_scale=True)

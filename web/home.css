@@ -27,6 +27,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 :focus-visible{outline:2px solid var(--gold);outline-offset:4px}
 .wrap{padding-inline:var(--side)}
 main>section{padding-top:clamp(84px,10.5vw,164px)}
+main>#world{padding-top:clamp(44px,5vw,80px)}
 h2{font:600 clamp(2rem,1.2rem + 2.9vw,3.5rem)/1.08 Cinzel,serif;color:var(--cream);letter-spacing:-.012em;text-wrap:balance}
 h2+p{margin-top:.9em}
 .lead{font-size:1.12em}
@@ -61,7 +62,24 @@ h2+p{margin-top:.9em}
 }
 :is(.over,.past) .bar{background:#07131afa}
 .past .home span{opacity:1}
-.past .bar .now{visibility:visible;max-width:11em;padding-inline:17px;margin-left:0}
+.past .bar .now{visibility:visible;max-width:22em;padding-inline:17px;margin-left:0}
+
+/* A native disclosure and ordinary links also work before the scripts arrive. */
+.languages{position:relative;flex:none;color:var(--cream)}
+.languages summary{
+  display:flex;align-items:center;gap:9px;min-height:44px;list-style:none;cursor:pointer;white-space:nowrap;text-shadow:0 1px 6px #000a
+}
+.languages summary::-webkit-details-marker{display:none}
+.languages summary::after{content:"";width:6px;height:6px;transform:translateY(-2px) rotate(45deg);border:solid var(--gold);border-width:0 2px 2px 0}
+.languages[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.languages div{
+  position:absolute;right:0;top:calc(100% + 4px);min-width:12em;padding:6px;max-height:calc(100dvh - 90px);overflow:auto;
+  background:#07131afa;border:1px solid #f8cb665c;box-shadow:0 12px 35px #0007
+}
+.languages a{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:44px;padding:0 12px}
+.languages a:is(:hover,:focus-visible){background:#f8cb6614}
+.languages a[aria-current],.languages summary:hover{color:var(--gold)}
+.languages a[aria-current]::after{content:"";width:7px;height:7px;background:var(--gold);transform:rotate(45deg)}
 
 .hero{position:relative;display:grid;min-height:max(100svh,560px);background:var(--deep);isolation:isolate}
 .film{position:absolute;inset:0;overflow:hidden;z-index:-1}
@@ -116,9 +134,12 @@ h2+p{margin-top:.9em}
   --unit:calc((100vw - 2*var(--side) - 11*8px)/12);
   display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:var(--unit);gap:8px;margin-top:clamp(30px,3.6vw,54px)
 }
-.board figure{position:relative;overflow:hidden;grid-area:span 2/span 3;background:#000}
-.board :is(.rain,.lava){grid-area:span 4/span 7}
-.board :is(.fall,.leaves){grid-area:span 4/span 5}
+.board figure{position:relative;overflow:hidden;background:#000}
+.board .rain{grid-area:span 4/span 7}
+.board .fall{grid-area:span 4/span 5}
+.board .fire{grid-area:span 3/span 4}
+.board .leaves{grid-area:span 3/span 3}
+.board .lava{grid-area:span 3/span 5}
 .board .wide{grid-area:span 6/span 12}
 .board.two{display:block}
 .two figure{aspect-ratio:8/3}
@@ -149,6 +170,8 @@ figcaption b{color:#fff}
 :is(.mosaic a,.large) :is(span,img,canvas,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 /* The light comes from world.js, which puts each picture into a box. Without it they are all there. */
 :is(.mosaic span,.large):not(.awake) img{visibility:hidden}
+/* It also says when each of them is loaded, as the film at the top comes first. */
+@media(scripting:enabled){.mosaic a:not(.near) img{display:none}}
 .mosaic video{opacity:0;transition:opacity .6s}
 .mosaic .on{opacity:1}
 .mosaic a::after{content:"";position:absolute;inset:0;border:3px solid var(--gold);opacity:0}
@@ -167,7 +190,8 @@ a:is(.rain,.street){grid-area:span 5/span 12}
 :is(.cellar,.pool,.books,.hearth){grid-area:span 3/span 4}
 
 .get{display:grid;grid-template-columns:minmax(230px,1fr) 2.4fr;gap:clamp(24px,2.6vw,38px) clamp(34px,5vw,78px);padding-bottom:clamp(60px,8vw,120px)}
-.get h2{grid-column:1/-1}
+.get h2,.get .notice{grid-column:1/-1}
+.get .notice{color:var(--cream);max-width:55em}
 .platforms{display:grid;justify-items:start;align-content:start;gap:2px}
 .platforms label{position:relative;padding:7px 16px;margin-left:-16px;cursor:pointer;transition:color .2s}
 .platforms label:is(:hover,:has(:checked)){color:var(--cream)}
@@ -183,7 +207,10 @@ footer{position:relative;font-size:.92em;color:#a9b6b6;overflow:hidden}
 /* The place of the title, where every adventure begins */
 .pond{width:100%;height:clamp(300px,46vw,82svh);object-fit:cover;object-position:46% 40%;margin-bottom:-64px;-webkit-mask:linear-gradient(#0000,#000 34% 64%,#0000);mask:linear-gradient(#0000,#000 34% 64%,#0000)}
 footer .wrap{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 40px;padding-block:0 34px}
-footer a+a{margin-left:26px}
+footer p:has(a),footer nav{display:flex;flex-wrap:wrap;gap:8px 26px}
+footer nav{width:100%;margin-top:8px;font-size:.95em}
+footer nav a{color:inherit;text-decoration:none}
+footer nav a:is(:hover,[aria-current]){color:var(--gold)}
 
 /* One of them, as large as the window */
 dialog{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;overflow:hidden;background:#02060900;color:var(--cream);touch-action:pinch-zoom;transition:background-color .42s}
@@ -204,12 +231,16 @@ dialog button:focus-visible{outline-offset:-8px}
 .close{right:max(6px,env(safe-area-inset-right));top:max(6px,env(safe-area-inset-top))}
 
 @media(max-width:1000px){
-  .view{grid-template-columns:1fr}
-  .choose{display:flex;flex-wrap:wrap;gap:4px 22px}
+  /* The line to drag comes right below the words that ask for it. */
+  .view{display:flex;flex-direction:column;align-items:stretch;gap:0}
+  .view .text{display:contents}
+  .both{order:1;margin-top:26px}
+  .choose{order:2;display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:18px}
+  .view .note{order:3}
   .board{--unit:calc((100vw - 2*var(--side) - 5*8px)/6);grid-template-columns:repeat(6,1fr);grid-auto-flow:dense}
-  .board :is(.rain,.lava,.leaves,.wide){grid-area:span 4/span 6}
+  .board :is(.rain,.lava,.wide){grid-area:span 4/span 6}
   .board .fall{grid-area:span 4/span 3}
-  .home span{display:none}
+  .board :is(.fire,.leaves){grid-area:span 2/span 3}
   .runs .text{grid-template-columns:1fr}
 }
 /* Upright screens: the film stands above the name. */
@@ -224,6 +255,14 @@ dialog button:focus-visible{outline-offset:-8px}
   .scenes{grid-template-columns:repeat(4,minmax(0,1fr)) 40px;width:100%;gap:0 8px;align-items:start}
   .scenes button{padding:8px 0;font-size:.88em}
   .scenes .pause{display:grid;margin:0}
+}
+/* The four progress bars stay wide enough to tap. The playing scene has the whole line for its name. */
+@media(max-aspect-ratio:1/1) and (max-width:640px){
+  .scenes{position:relative}
+  .scenes button:not(.pause){position:static;height:44px;padding:0;display:grid;align-content:start}
+  .scenes button[aria-current]::before{display:block;position:relative}
+  .scenes button span{position:absolute;inset:10px 48px auto 0;text-align:center;pointer-events:none}
+  .scenes button:not([aria-current]) span{opacity:0}
 }
 /* Phones: two of them side by side at most, and those as wide as the page are upright. */
 @media(max-width:700px){
@@ -243,12 +282,9 @@ dialog button:focus-visible{outline-offset:-8px}
 }
 @media(max-width:640px){
   .bar{min-height:60px;--gap:18px}
-  .bar a[href*=github]{display:none}
   .past .bar a[href="#view"]{display:none}
-  .scenes button:not([aria-current]){color:#0000;text-shadow:none}
-  .scenes button{white-space:nowrap}
   figcaption{padding:34px 11px 8px;font-size:.86em}
-  .board .fall figcaption,.board figure:not(.rain,.lava,.leaves) figcaption{font-size:.8em}
+  .board :is(.fall,.fire,.leaves) figcaption{font-size:.8em}
   .maps{grid-template-columns:1fr 1fr}
   .maps img:last-child{display:none}
   .get{grid-template-columns:1fr}
@@ -269,3 +305,50 @@ dialog button:focus-visible{outline-offset:-8px}
 .alone{display:grid;justify-items:start;align-content:center;gap:22px;min-height:100svh;max-width:calc(620px + 2*var(--side))}
 .alone img{width:min(100%,420px);height:auto}
 .alone p{margin:0}
+
+/* The extra fonts contain only the letters in each language's headings. */
+@font-face{font-family:"Zen Antique";src:url(fonts/zen-antique.woff2) format('woff2');font-display:swap}
+@font-face{font-family:"Beyond Serif";src:url(fonts/beyond-serif.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Serif KR";src:url(fonts/noto-serif-kr.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:"Noto Serif SC";src:url(fonts/noto-serif-sc.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:"Noto Serif TC";src:url(fonts/noto-serif-tc.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:"Cinzel PL";src:url(fonts/cinzel-pl.woff2) format('woff2');font-weight:400 900;font-display:swap}
+@font-face{font-family:"Cinzel TR";src:url(fonts/cinzel-tr.woff2) format('woff2');font-weight:400 900;font-display:swap}
+:root:lang(pl) :is(h2,h3){font-family:Cinzel,"Cinzel PL",serif}
+:root:lang(tr) :is(h2,h3){font-family:Cinzel,"Cinzel TR",serif}
+:root:lang(ru) :is(h2,h3){font-family:"Beyond Serif",serif;font-weight:700;line-height:1.2}
+:root:lang(ko) :is(h2,h3){font-family:"Noto Serif KR",serif}
+:root:lang(zh-Hans) :is(h2,h3){font-family:"Noto Serif SC",serif}
+:root:lang(zh-Hant) :is(h2,h3){font-family:"Noto Serif TC",serif}
+:root:is(:lang(pl),:lang(tr),:lang(ru)){font-family:system-ui,sans-serif;font-size:clamp(1rem,.94rem + .24vw,1.14rem)}
+:root:is(:lang(zh),:lang(ko)){font:400 clamp(1rem,.94rem + .24vw,1.14rem)/1.8 system-ui,sans-serif;line-break:strict;overflow-wrap:anywhere}
+:root:lang(ko){word-break:keep-all}
+:root:is(:lang(zh),:lang(ko)) :is(h2,h3){line-height:1.4}
+:root:is(:lang(zh),:lang(ko)) .name p{line-height:1.65}
+
+:root:lang(ja){font:400 clamp(1rem,.94rem + .24vw,1.14rem)/1.85 "Hiragino Sans",Meiryo,"Noto Sans CJK JP",sans-serif;line-break:strict;overflow-wrap:anywhere}
+:lang(ja) :is(h2,h3){font-family:"Zen Antique",serif;font-weight:400;line-height:1.45}
+:lang(ja) :is(h2,h3,figcaption,.button,.lead,.name p){word-break:auto-phrase}
+:lang(ja) .name p{font-size:1.04em;line-height:1.75;max-width:31em}
+:lang(ja) .name .note{font-size:.88em;max-width:none}
+:lang(ja) .button{line-height:1.4;padding-inline:20px}
+
+@media(max-width:1150px){
+  .home span{display:none}
+}
+@media(max-width:760px){
+  .bar a[href*=github]{display:none}
+}
+@media(max-width:600px){
+  .bar{--gap:12px}
+  .past .bar a[href="#downloads"]{display:none}
+  .past .bar .now{padding-inline:10px;font-size:.92em}
+  :lang(ja) .name .button{padding-inline:10px}
+}
+@media(max-width:450px){
+  .bar a[href="#view"]{display:none}
+  .bar{font-size:.92rem}
+}
+@media(max-width:360px){
+  .past .bar .now{white-space:normal;text-align:center;text-wrap:balance;line-height:1.2;max-height:calc(2.4em + 16px)}
+}
