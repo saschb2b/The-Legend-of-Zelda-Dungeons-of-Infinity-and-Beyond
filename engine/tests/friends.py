@@ -402,7 +402,7 @@ def played(pair, play, *arguments, **more):
 def went(pair):
     broke(pair)
     ways = [m for m in (PLAYED.match(text) for _, text in pair.host.lines) if m and not m[2].endswith('s')]
-    lost = [f'hero {m[1] or 0} floor {m[2]} {m[4]}' for m in ways if 'WINS' not in m[4] and 'stairs' not in m[4] and 'goes on' not in m[4]]
+    lost = [f'hero {m[1] or 0} floor {m[2]} {m[4]}' for m in ways if m[4] != 'leaves' and 'WINS' not in m[4] and 'stairs' not in m[4] and 'goes on' not in m[4]]
     return f', {len(ways)} ways, the last: ' + (f'floor {ways[-1][2]} {ways[-1][4]} at step {ways[-1][9]}' if ways else 'none') + (', ' + '; '.join(lost[:4]) if lost else '')
 
 
