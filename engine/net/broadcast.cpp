@@ -74,7 +74,7 @@ int Networks::read(void* data) {
 }
 
 // Asking Windows for its adapters can take longer than a picture. The first knock need not wait for them.
-const std::vector<uint32_t>& Networks::destinations(double now) {
+const Broadcasts& Networks::destinations(double now) {
     if (search && search->done) {
         last = std::move(search->found);
         search.reset();
@@ -89,7 +89,7 @@ const std::vector<uint32_t>& Networks::destinations(double now) {
             search.reset();
         }
     }
-    return last.addresses;
+    return last;
 }
 
 }  // namespace beyond::home

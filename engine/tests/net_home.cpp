@@ -15,10 +15,20 @@ void interfaces() {
     list.add(0x1a010203, 0xff000000, true, true);
     list.add(0xc0a80207, 0xffffff00, true, true);
     list.add(0xc0a80208, 0xffffff00, true, true);
+    list.add(0xc0a80207, 0xffffff00, true, true);
     list.add(0x0a030405, 0xfffffe00, true, true);
     list.add(0x0a040001, 0xffffffff, true, true);
     list.add(0x0a050001, 0xffffff00, false, true);
     list.add(0x0a060001, 0xffffff00, true, false);
+    check(list.local == std::vector<uint32_t>{0x1a010203, 0xc0a80207, 0xc0a80208, 0x0a030405}, "ask for phones from each local address");
+    home::Attempts round;
+    check(!round.blocked(), "no network tried yet");
+    round.add(true);
+    round.add(true);
+    check(round.blocked(), "every network refused the knock");
+    round.add(false);
+    round.add(true);
+    check(!round.blocked(), "Wi-Fi worked between two refusals");
     check(list.addresses == std::vector<uint32_t>{0x1affffff, 0xc0a802ff, 0x0a0305ff}, "one call on each network with broadcast");
 }
 

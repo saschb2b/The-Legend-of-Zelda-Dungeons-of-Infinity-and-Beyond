@@ -92,7 +92,7 @@ struct HomePort {
     std::array<uint8_t, kHeader> header{};
     std::string name;
 #ifdef _WIN32
-    mutable bool blocked = false;
+    mutable Attempts attempts;
     WSADATA data{};
     bool started = WSAStartup(MAKEWORD(2, 2), &data) == 0;
 #endif
@@ -188,7 +188,8 @@ struct HomePort {
     void write(const sockaddr_in& peer, const void* bytes, size_t size) const {
         const auto sent = sendto(socket, static_cast<const char*>(bytes), static_cast<Count>(size), 0, reinterpret_cast<const sockaddr*>(&peer), sizeof peer);
 #ifdef _WIN32
-        if (sent == SOCKET_ERROR && WSAGetLastError() == WSAEACCES) blocked = true;
+        const bool denied = sent == SOCKET_ERROR && WSAGetLastError() == WSAEACCES;
+        if (listening && !host && peer.sin_addr.s_addr != htonl(INADDR_LOOPBACK)) attempts.add(denied);
 #else
         (void)sent;
 #endif
@@ -199,7 +200,19 @@ struct HomePort {
 #ifndef __IPHONEOS__
         if (!listening || port != kPort || now < question) return;
         question = now + (host ? 1 : 0.4);
-        write(address(0xe00000fb, 5353), kQuestion, sizeof kQuestion);
+        const auto group = address(0xe00000fb, 5353);
+        const auto& local = networks.destinations(now).local;
+        bool asked = false;
+        for (auto ip : local) {
+            const auto own = address(ip, 0).sin_addr;
+            if (setsockopt(socket, IPPROTO_IP, IP_MULTICAST_IF, reinterpret_cast<const char*>(&own), sizeof own) != 0) continue;
+            write(group, kQuestion, sizeof kQuestion);
+            asked = true;
+        }
+        if (asked) {
+            const auto any = address(INADDR_ANY, 0).sin_addr;
+            setsockopt(socket, IPPROTO_IP, IP_MULTICAST_IF, reinterpret_cast<const char*>(&any), sizeof any);
+        } else write(group, kQuestion, sizeof kQuestion);
 #endif
     }
 
@@ -371,6 +384,9 @@ public:
     void step(double now) override {
         if (!line_) return;
         line_->now = now;
+#ifdef _WIN32
+        const bool knocks = !line_->host && now >= next_;
+#endif
         line_->discover();
 #ifdef __IPHONEOS__
         if (line_->service && line_->service->denied() && state() != State::kTogether) return fail(Why::kPermission);
@@ -391,7 +407,7 @@ public:
 #else
                     if (!loop_) {
                         line_->send(host, kKnock);
-                        for (const auto ip : line_->networks.destinations(now)) line_->send(address(ip, port_), host.number, kKnock);
+                        for (const auto ip : line_->networks.destinations(now).addresses) line_->send(address(ip, port_), host.number, kKnock);
                         host.address = address(INADDR_BROADCAST, port_);
                     }
 #endif
@@ -402,7 +418,10 @@ public:
         }
         line_->receive();
 #ifdef _WIN32
-        if (line_->blocked && state() == State::kLooking) return fail(Why::kBlocked);
+        if (knocks && state() == State::kLooking) {
+            if (!line_->networks.looking() && line_->attempts.blocked()) return fail(Why::kBlocked);
+            line_->attempts = {};
+        }
 #endif
         if (!line_->host && line_->peers[0]->state == State::kFailed) return fail(line_->why == Why::kNothing ? Why::kGone : line_->why);
         for (int i = 1; i <= 3; i++)
