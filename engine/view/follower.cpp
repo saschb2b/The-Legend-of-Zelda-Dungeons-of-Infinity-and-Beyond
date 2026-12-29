@@ -11,8 +11,10 @@ namespace {
 constexpr double kDegree = 3.14159265358979323846 / 180;
 constexpr double kNearest = 64, kBeforeWall = 7;  // Outside: of the eye to him, and to a cliff
 constexpr double kOver = 5;                       // that it stays higher than what it looks over
-constexpr double kSteep = 56, kClose = 70;        // Inside it climbs until it looks down so far from there, as today's view does.
+constexpr double kSteep = 56, kClose = 70;        // Highest climb (over a higher floor ledge) and closest distance.
 const double kLeast = kClose * std::cos(kSteep * kDegree);
+constexpr double kWallSteep = 33, kWallClose = 79;  // For ordinary walls the eye climbs only enough to clear the leaning wall behind it.
+const double kWallLeast = kWallClose * std::cos(kWallSteep * kDegree);
 constexpr double kInDoor = 46, kDoorDown = 7, kDoorHigh = 15;  // In a door it is so far away, and lower than its lintel.
 
 double mix(double from, double to, double part) { return from + (to - from) * part; }
@@ -141,10 +143,21 @@ bool Follower::can_see(const EyeRooms& rooms, int here, double x, double y) cons
 
 // The place of an eye that has only so much room behind him, on the floor: first it comes nearer, then it climbs.
 Follower::Pose Follower::climbed(const Wish& wish, double back) {
-    constexpr double kLower = 0.8;  // So much of its height is left in the end: then the floor before him is seen instead of the air over him.
-    const double level = std::max(wish.away * std::cos(wish.down * kDegree), kLeast + 1), part = std::clamp((back - kLeast) / (level - kLeast), 0.0, 1.0);
-    const double away = mix(kClose, wish.away, part * part), down = std::acos(std::clamp(back / away, 0.0, 1.0)) / kDegree;
-    return {away, std::max(down, wish.down), wish.high * mix(kLower, 1, part)};
+    constexpr double kLower = 0.80, kWallLower = 0.90;
+    const double level = std::max(wish.away * std::cos(wish.down * kDegree), kLeast + 1);
+    const double wall_least = std::min(kWallLeast, level), wall_close = std::min(kWallClose, wish.away);
+    double away = wish.away, low = 1;
+    if (back >= wall_least && level > wall_least + 0.5) {
+        const double part = std::clamp((back - wall_least) / (level - wall_least), 0.0, 1.0);
+        away = mix(wall_close, wish.away, part * part);
+        low = mix(kWallLower, 1.0, part);
+    } else {
+        const double part = std::clamp((back - kLeast) / std::max(wall_least - kLeast, 1.0), 0.0, 1.0);
+        away = mix(kClose, wall_close, part * part);
+        low = mix(kLower, kWallLower, part);
+    }
+    const double down = std::acos(std::clamp(back / away, 0.0, 1.0)) / kDegree;
+    return {away, std::max(down, wish.down), wish.high * low};
 }
 
 // So much of that there is, and less if it has to look over the edge of a higher floor. It sees a wall or a corner coming as it turns and as he walks: what is so
@@ -179,8 +192,8 @@ double Follower::room_behind(const EyeRooms& rooms, int here, double x, double y
     while (room > least && !can_see(rooms, here, x + back_x * room, y + back_y * room)) room -= 2;
     for (double far = 4; far < room; far += 2) steep = std::max(steep, (rooms.floor_at(x + back_x * far, y + back_y * far) - floor_ - kFeet) / far);
     const double needed = std::atan(steep) / kDegree;
-    while (room > least && climbed(wish, room).down < needed) room--;
-    return std::max(room, least);
+    while (room > kLeast && climbed(wish, room).down < needed) room--;
+    return std::max(room, steep > 0 ? kLeast : least);
 }
 
 void Follower::look_for_place(const EyeRooms& rooms, int here, double his_x, double his_y, bool jumped) {
@@ -241,7 +254,7 @@ Follower::Reach Follower::reach_to(const EyeRooms& rooms, int here, double x, do
 // Around him are these walls. Only a wall over which the eye has gone gives way, each of the four for itself, while every wall at which one looks
 // stands upright. As long as a wall leans it does not jump.
 void Follower::lean_walls(const EyeRooms& rooms, int here, bool jumped, int passed) {
-    constexpr double kMost = 400, kStep = 9, kBegins = 26, kSteepEnough = 40, kBesideIt = 9;
+    constexpr double kMost = 400, kStep = 9, kBegins = 18, kSteepEnough = 28, kBesideIt = 9;
     const double sine = std::sin(eye_.turn * kDegree), cosine = std::cos(eye_.turn * kDegree), level = eye_.away * std::cos(eye_.down * kDegree);
     double eye_x = eye_.x - sine * level, eye_y = eye_.y + cosine * level;
     const double door = std::clamp(door_.at, 0.0, 1.0);
@@ -340,7 +353,7 @@ void Follower::look_under_lintel(double his, double level, double much) {
 // picture, too: he below in it, and the other one above. A face that talks with him is hardly above the middle, because the words may lie over that, and of
 // himself his head is enough then.
 void Follower::look_ahead(const Wish& wish, double climbs, bool jumped, int passed) {
-    constexpr double kAhead = 10, kMost = 64, kHead = 26;
+    constexpr double kAhead = 4, kMost = 64, kHead = 26;
     const bool holds = wish.holds > 0;
     const double other_far = holds ? wish.holds : wish.talks, to_feet = holds ? 21 : 30, to_head = holds ? 19 : 7;  // the last two: degrees from the middle of the picture
     const double level = eye_.away * std::cos(eye_.down * kDegree), rises = eye_.away * std::sin(eye_.down * kDegree);
@@ -392,21 +405,34 @@ void Follower::follow_inside(const EyeRooms& rooms, int here, double his_x, doub
     const double level = std::max(wish.away * std::cos(wish.down * kDegree), kLeast + 1);
     double left = free_to(rooms, here, free_x_, free_y_, -cosine, -sine, kReaches), right = free_to(rooms, here, free_x_, free_y_, cosine, sine, kReaches);
     // What stands beside its own way to him is nearer to it, and would be a third of the picture. So it stays further away from that.
-    constexpr double kPast = 25, kFurthest = 22;
+    constexpr double kPast = 20, kFurthest = 18;
+    const bool turning_now = std::fabs(turns_) > 0.15 && std::hypot(walks_x_, walks_y_) < 0.2;
+    const double aside_reach = std::min(level, std::max(back_.at, kWallLeast));
     for (const double part : {0.35, 0.7, 1.0}) {
-        const double by_x = free_x_ - sine * part * level, by_y = free_y_ + cosine * part * level;
+        const double by_x = free_x_ - sine * part * aside_reach, by_y = free_y_ + cosine * part * aside_reach;
         if (!rooms.is_free(here, by_x, by_y)) break;
         left = std::min(left, free_to(rooms, here, by_x, by_y, -cosine, -sine, kReaches + kPast) - kPast);
         right = std::min(right, free_to(rooms, here, by_x, by_y, cosine, sine, kReaches + kPast) - kPast);
     }
     const double least = std::min(kBeside - left, kFurthest), most = std::max(right - kBeside, -kFurthest);
-    aside_.go(least < most ? std::clamp(0.0, least, most) : (least + most) / 2, 0.14, passed, jumped);
+    aside_.go(least < most ? std::clamp(0.0, least, most) : (least + most) / 2, turning_now ? 0.05 : 0.11, passed, jumped);
     const double x = x_ + cosine * aside_.at, y = y_ + sine * aside_.at, above = smooth(kAbove, kFromAbove, wish.down);
     look_into_room(rooms, here, wish, above, jumped, passed);
+    // Stabilise pitch and zoom near walls/corners: sample wall proximity around him so horizontal turning does not pump pitch.
+    constexpr double kNearWall = 32, kOpenRoom = 44;
+    double nearest_wall = kOpenRoom;
+    for (int i = 0; i < 8; i++) {
+        const double angle = i * 45.0 * kDegree;
+        nearest_wall = std::min(nearest_wall, free_to(rooms, here, free_x_, free_y_, std::sin(angle), std::cos(angle), nearest_wall));
+    }
+    const double floor_least = mix(std::min(kWallLeast, level), level, above);
+    const double omni = mix(floor_least, level, smooth(kNearWall, kOpenRoom, nearest_wall));
     // It comes nearer quicker than it goes back, and most of all when a corner is between them.
     const bool is_free = rooms.is_free(here, x, y), sees_him = can_see(rooms, here, x - sine * back_.at, y + cosine * back_.at);
-    const double room = room_behind(rooms, here, is_free ? x : free_x_ + cosine * aside_.at, is_free ? y : free_y_ + sine * aside_.at, wish, mix(kLeast, level, above), level);
-    back_.go(room, room > back_.at ? 0.16 : sees_him ? 0.28 : 0.45, passed, jumped);
+    const double raw_room = room_behind(rooms, here, is_free ? x : free_x_ + cosine * aside_.at, is_free ? y : free_y_ + sine * aside_.at, wish, floor_least, level);
+    const double room = std::min(raw_room, omni);
+    const double back_speed = room > back_.at ? (turning_now ? 0.06 : 0.16) : sees_him ? 0.20 : 0.38;
+    back_.go(room, back_speed, passed, jumped);
     const Pose pose = climbed(wish, back_.at);
     // Through a door. When he has come out of it the eye waits in its frame, until he is as far away as he usually is.
     look_for_door(rooms, his_x, his_y, wish, level);

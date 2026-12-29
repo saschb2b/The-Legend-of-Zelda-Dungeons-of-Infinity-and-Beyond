@@ -620,11 +620,68 @@ void test_on_wall() {
     }
 }
 
+// Turning horizontally near walls, in a corner or in a narrow passage keeps pitch and distance steady instead of pumping vertically,
+// while intentional vertical tilt and open-room views respond normally.
+void test_steady_near_walls() {
+    const Halls halls;
+    const Passage passage;
+    struct Spot {
+        const char* name;
+        const EyeRooms& rooms;
+        double x, y, from, to;
+    };
+    const Spot spots[] = {
+        {"near wall", halls, 58, 158, -65, 65},
+        {"corner", halls, 744, 144, 140, 260},
+        {"passage", passage, 72, 140, -65, 65},
+    };
+    for (const Spot& spot : spots) {
+        Walk walk(spot.rooms);
+        walk.x = spot.x, walk.y = spot.y;
+        walk.wish.down = 12, walk.wish.away = 88;
+        walk.wish.turn = spot.from;
+        walk.stand(90);
+        double low_down = 1e9, high_down = -1e9, low_away = 1e9, high_away = -1e9;
+        int hidden = 0;
+        const int here = spot.rooms.room_at(walk.x, walk.y);
+        const auto sweep = [&](double start, double end) {
+            const int steps = static_cast<int>(std::fabs(end - start));
+            for (int i = 0; i <= steps; i++) {
+                walk.wish.turn = start + (end - start) * i / std::max(steps, 1);
+                walk.step();
+                const TiltedCamera::Follow& eye = walk.follower.eye();
+                low_down = std::min(low_down, eye.down), high_down = std::max(high_down, eye.down);
+                low_away = std::min(low_away, eye.away), high_away = std::max(high_away, eye.away);
+                if (walk.is_hidden(here, 0)) hidden++;
+            }
+        };
+        sweep(spot.from, spot.to);
+        sweep(spot.to, spot.from);  // slow reversal at the wall
+        const std::string name = std::string(spot.name);
+        check(high_down - low_down < 4, name + ": horizontal turning keeps pitch steady (" + say(low_down) + " to " + say(high_down) + ")");
+        check(high_away - low_away < 3, name + ": horizontal turning keeps distance steady (" + say(low_away) + " to " + say(high_away) + ")");
+        check(hidden == 0, name + ": Link stays visible down to his feet (" + std::to_string(hidden) + " hidden)");
+        check(walk.longest_jump < 16, name + ": no jump during turn or reversal (" + say(walk.longest_jump) + ")");
+    }
+    // Intentional vertical camera input is respected near a wall, and open rooms keep the low default pose.
+    Walk steep(halls);
+    steep.x = 58, steep.y = 158;
+    steep.wish.down = 45, steep.wish.away = 88;
+    steep.stand(60);
+    check(steep.follower.eye().down > 43, "intentional steep pitch near a wall is respected: " + say(steep.follower.eye().down));
+    Walk open(halls);
+    open.x = 128, open.y = 84;
+    open.wish.down = 12, open.wish.away = 88;
+    open.stand(60);
+    check(open.follower.eye().down < 13 && open.follower.eye().away > 85, "open room keeps low default pose: down=" + say(open.follower.eye().down) + " away=" + say(open.follower.eye().away));
+}
+
 }  // namespace
 
 int main() {
     test_leaning();
     test_upright_walls();
+    test_steady_near_walls();
     test_room();
     test_corner();
     test_beside();

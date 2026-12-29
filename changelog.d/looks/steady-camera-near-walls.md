@@ -1,0 +1,1 @@
+- **Turning the behind-Link camera near dungeon walls and corners stays steady instead of pitching and zooming up and down.** Because looked-at walls stay upright, the camera no longer has to climb sharply to stay inside the room, keeping the horizon calm as you look around.
