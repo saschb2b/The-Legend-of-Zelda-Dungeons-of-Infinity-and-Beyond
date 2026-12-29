@@ -30,7 +30,7 @@ public:
 
     // Before a picture: what the stage of the rooms says about it, and what stands there, the hero among them. The camera of the rooms shows so much more
     // on its sides.
-    void look(const Stage& rooms, const std::vector<Stand>& stands, int64_t time, const TiltedCamera::Sides& more);
+    void look(const Stage& rooms, const std::vector<Stand>& stands, int64_t time, bool steady, const TiltedCamera::Sides& more);
     const TiltedCamera& camera() const { return camera_; }
     const Lighting& lighting() const { return lighting_; }
     const Stage& stage() const { return stage_; }

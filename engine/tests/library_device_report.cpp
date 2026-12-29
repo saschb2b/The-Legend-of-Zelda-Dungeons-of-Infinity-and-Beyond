@@ -1,6 +1,7 @@
 // What a player can tell us about a device: library/device_report.h, without one.
 #include "library/device_report.h"
 
+#include "language/texts.h"
 #include "tests/system_checks.h"
 
 using namespace beyond;
@@ -89,6 +90,16 @@ void check_lines() {
     report.device.name.clear();
     report.width = 1080, report.height = 608, report.whole_width = 1080, report.whole_height = 2400;
     check_same(shown(report.parts()[0]), "[2.4.0][Android 14][Adreno 650]", "no name");
+    Texts language;
+    language.speak("mine", R"(msgctxt "system.decimal_sign"
+msgid "."
+msgstr ","
+
+msgctxt "options.device.line.speed"
+msgid "{rate} a second, slowest {wait}"
+msgstr "{wait} at {rate}"
+)");
+    check_same(shown(report.parts(&language)[1]), "[1080x608 of 1080x2400][High, automatic][2500 ms at 0,4][60 Hz display]", "the page follows the language");
     check_same(shown(report.parts()[1]), "[1080x608 of 1080x2400][High, automatic][0.4 a second, slowest 2500 ms][60 Hz display]", "a part of the window");
 }
 

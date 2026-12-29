@@ -90,6 +90,7 @@ public:
     // global.NovaHDQuality is the player's choice: 1 smallest, 2 light, 3 full, 4 best, 0 to leave it to this.
     QualityChoice choice;
     static const char* name_of(Quality quality);  // "High", in the words of the options
+    int wanted_quality() const;  // -1 for flat, 0 for automatic, 1 to 4 for a choice
     std::string looks() const;   // "High, automatic"
     std::string report() const;  // what the last pictures were drawn with, for --time and the log
     Quality quality() const { return quality_; }         // of the present picture, if it is on,

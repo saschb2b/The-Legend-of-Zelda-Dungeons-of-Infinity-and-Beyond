@@ -297,7 +297,8 @@ bool has_windows() {
 
 #if !defined(__IPHONEOS__)  // ios.mm
 
-void look_at_screen([[maybe_unused]] TouchScreen& screen) {
+void look_at_screen(TouchScreen& screen) {
+    screen.still = (calm_picture() & 1) != 0;
 #if defined(__ANDROID__)
     const Activity activity;
     const jmethodID method = activity.find("safeInsets", "()[I");
@@ -310,7 +311,6 @@ void look_at_screen([[maybe_unused]] TouchScreen& screen) {
 #elif defined(__EMSCRIPTEN__)
     const auto pixels = [&](const char* side) { return static_cast<int>(std::lround(covered_edge(side) * screen.density)); };
     screen.left = pixels("left"), screen.top = pixels("top"), screen.right = pixels("right"), screen.bottom = pixels("bottom");
-    screen.still = matches("(prefers-reduced-motion: reduce)") != 0;
 #endif
 }
 

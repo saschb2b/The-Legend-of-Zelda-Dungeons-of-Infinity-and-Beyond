@@ -116,9 +116,13 @@ bool HdView::can_draw(Quality quality) const { return !choice.on() || shaders_.r
 
 const char* HdView::name_of(Quality quality) { return kQualityNames[static_cast<int>(quality)]; }
 
+int HdView::wanted_quality() const {
+    return global(wanted_, 0) < 0.5 ? -1 : std::clamp(static_cast<int>(global(wanted_quality_, 0)), 0, kQualities);
+}
+
 std::string HdView::looks() const {
-    if (global(wanted_, 0) < 0.5) return "flat view";
-    const int own = std::clamp(static_cast<int>(global(wanted_quality_, 0)), 0, kQualities);
+    const int own = wanted_quality();
+    if (own < 0) return "flat view";
     return own ? kQualityNames[own - 1] : std::string(kQualityNames[static_cast<int>(choice.best())]) + ", automatic";
 }
 
@@ -1162,7 +1166,7 @@ void HdView::draw_rooms(float early) {
     if (stage.stair.light > 0) {
         // From behind him the picture is as wide as the window.
         const double wider = (aspect_ * 3 / 4 - 1) * TiltedCamera::kWidth / 2;
-        stairwell_.look(stage, stands_, time_, from_behind_ ? TiltedCamera::Sides{wider, 0, wider, 0} : camera.sides());
+        stairwell_.look(stage, stands_, time_, lighting_.burning().steady(), from_behind_ ? TiltedCamera::Sides{wider, 0, wider, 0} : camera.sides());
         finish(scene_.draw_stair(stairwell_, time_), stairwell_.camera(), stairwell_.lighting(), stairwell_.stage(), own);
     } else {
         const TiltedCamera game = camera;

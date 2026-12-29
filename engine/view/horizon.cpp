@@ -639,7 +639,7 @@ void Horizon::draw(const Frame& frame, const RoomModels& rooms) {
     }
     graphics_.set_depth(Graphics::kTested);
     draw_sky(frame);
-    if (forest_) castle_.draw_around({frame.camera, frame.lighting.night(), static_cast<double>(frame.time), 0, 0, 1, frame.lighting.fireworks()});
+    if (forest_) castle_.draw_around({frame.camera, frame.lighting.night(), static_cast<double>(frame.time), 0, 0, 1, frame.lighting.fireworks(), frame.lighting.burning().steady()});
     if (land_) {
         look_at_land();
         draw_trees(frame, look, kWhole);

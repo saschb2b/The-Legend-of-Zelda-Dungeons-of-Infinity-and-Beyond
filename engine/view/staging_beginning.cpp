@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "script/instance.h"
+#include "view/lighting.h"
 #include "view/staging.h"
 
 namespace beyond {
@@ -115,7 +116,7 @@ void Staging::open_wall() {
     }
     constexpr float kHalf = 16, kDeep = 24;  // of its picture
     const float x = static_cast<float>(door->x), y = static_cast<float>(door->y), time = static_cast<float>(time_ % 100000);
-    const float flicker = 1 + 0.05f * std::sin(time * 0.11f) + 0.05f * std::sin(time * 0.071f + 1) + 0.03f * std::sin(time * 0.23f + 2);
+    const float flicker = lighting_.burning().steady() ? 1 : 1 + 0.05f * std::sin(time * 0.11f) + 0.05f * std::sin(time * 0.071f + 1) + 0.03f * std::sin(time * 0.23f + 2);
     hole_ = {x + kHalf, y + kDeep, 0};
     if (!is_open_) {
         shines_ = {};

@@ -755,7 +755,7 @@ The [changelog](https://example.org/CHANGELOG.md) has every entry in full.
 - The letter Z is there in the names of items."""
 
 # What stands on the pages of the made-up language as it is, too: names of players, what this runs on, a hand of the poker machine, and the notes of a version
-AS_IT_IS = 'Mira Wanderer Wander Bo Old fox BA dev flat view High a second slowest discord doi pairs ' + NOTES
+AS_IT_IS = 'Mira Wanderer Wander Bo Old fox BA dev discord doi pairs ' + NOTES
 
 
 class Versions(BaseHTTPRequestHandler):

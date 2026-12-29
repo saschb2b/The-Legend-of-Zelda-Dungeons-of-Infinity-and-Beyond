@@ -7,11 +7,14 @@
 #include <utility>
 
 #include "core/log.h"
+#include "language/keys.h"
 #include "library/device_report.h"
 #include "library/engine.h"
 #include "library/library.h"
 #include "library/said.h"
+#include "library/view.h"
 #include "script/array.h"
+#include "script/convert.h"
 #include "script/json.h"
 #include "script/struct.h"
 #include "system/app_folder.h"
@@ -76,7 +79,16 @@ Value beyond_place(Call& call) {
 Value beyond_device(Call& call) {
     Memory& memory = call.memory();
     const Ref<Array> lines = memory.make_array();
-    for (const std::vector<std::string>& parts : report_of(call.engine()).parts()) {
+    Engine& engine = call.engine();
+    DeviceReport report = report_of(engine);
+    const int own = engine.hd_view.wanted_quality();
+    if (own < 0) report.looks = engine.texts.say(text::options_frame_rate_flat);
+    else {
+        const Quality quality = own ? static_cast<Quality>(own - 1) : engine.hd_view.choice.best();
+        report.looks = to_text(quality_name(engine, quality));
+        if (!own) report.looks = engine.texts.say(text::options_device_line_automatic, {{value::quality, report.looks}});
+    }
+    for (const std::vector<std::string>& parts : report.parts(&engine.texts)) {
         const Ref<Array> line = memory.make_array();
         for (const std::string& part : parts) line->values.push_back(part);
         lines->values.push_back(line);

@@ -66,6 +66,26 @@ msgid "{quality} would be smooth here."
 msgctxt "options.benchmark.verdict.is_faster"
 msgid "{quality} would be faster here."
 
+#. The game and window sizes on About, e.g. 960x720 of 1280x720
+msgctxt "options.device.line.size"
+msgid "{picture} of {screen}"
+
+#. The chosen quality on About when set to Automatic
+msgctxt "options.device.line.automatic"
+msgid "{quality}, automatic"
+
+#. About. Pictures a second and the longest time for one picture, e.g. 60 and 17 ms
+msgctxt "options.device.line.speed"
+msgid "{rate} a second, slowest {wait}"
+
+#. The refresh rate of the display on About
+msgctxt "options.device.line.display"
+msgid "{rate} Hz display"
+
+#. The chosen limit in pictures a second on About
+msgctxt "options.device.line.limit"
+msgid "limit {rate}"
+
 #. Below the page "About", after the data about the device and the log have been copied
 msgctxt "options.device.notice.copied"
 msgid "Copied, for a message to us."
