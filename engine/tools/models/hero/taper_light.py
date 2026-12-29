@@ -109,7 +109,7 @@ def beyond_wrist(p, back):
 
 
 GROUPS = [
-    dict(name='face', of='no ears', parts=['head'], bake=['marks'], where=lambda p: ~(under(BAND, p) | under(LIPS, p)), how='plain', faces=640, sharp=1.7, out=.10, below='hair'),
+    dict(name='face', of='no ears', parts=['head'], bake=['marks'], where=lambda p: ~(under(BAND, p) | under(LIPS, p)), how='plain', faces=640, small=240, sharp=1.7, out=.10, below='hair'),
     dict(name='ear', of='ear', parts=['head'], how='plain', faces=260, sharp=3.0, out=.05, flat=at_ear()),
     dict(name='ear drop', of='ear', parts=['drop'], how='plain', faces=60, sharp=1.5, out=.05),
     dict(name='hair', parts=['hair'], without=['brass'], how='skin', cut=True, fine=.055, faces=1700),

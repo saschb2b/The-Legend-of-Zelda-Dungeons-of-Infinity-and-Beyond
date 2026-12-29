@@ -275,6 +275,21 @@ bool HeroBody::read(Bytes file, std::string& error) {
     return true;
 }
 
+void HeroBody::keep_skin(bool small) {
+    constexpr std::string_view kSmall = "small ";
+    const auto is_small = [&](const Part& part) { return part.name.compare(0, kSmall.size(), kSmall) == 0; };
+    small = small && std::any_of(parts.begin(), parts.end(), is_small);
+    parts.erase(std::remove_if(parts.begin(), parts.end(), [&](const Part& part) { return is_small(part) != small; }), parts.end());
+    std::vector<Corner> kept;
+    for (Part& part : parts) {
+        if (small) part.name.erase(0, kSmall.size());
+        const auto from = corners.begin() + 4 * static_cast<std::ptrdiff_t>(part.first);
+        part.first = static_cast<uint32_t>(kept.size() / 4);
+        kept.insert(kept.end(), from, from + 4 * static_cast<std::ptrdiff_t>(part.quads));
+    }
+    corners = std::move(kept);
+}
+
 const HeroBody::Movement* HeroBody::movement(std::string_view name) const {
     const auto found = std::find_if(movements.begin(), movements.end(), [&](const Movement& one) { return one.name == name; });
     return found == movements.end() ? nullptr : &*found;

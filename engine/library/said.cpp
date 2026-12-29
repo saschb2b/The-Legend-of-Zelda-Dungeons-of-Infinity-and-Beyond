@@ -234,12 +234,14 @@ Value beyond_languages(Call& call) {
 Value beyond_speak(Call& call) {
     Engine& engine = call.engine();
     if (!engine.languages.speak(std::string(call.text(0)))) return false;
+    engine.drawing.use_letters(engine.files.pack(), engine.texts.language());
     say_again(engine);
     return true;
 }
 
 // Like string_upper, but for all letters, which that one leaves alone in the original.
-Value beyond_capitals(Call& call) { return to_capitals(call.text(0)); }
+Value beyond_capitals(Call& call) { return to_capitals(call.text(0), call.engine().texts.language() == "tr"); }
+Value beyond_unshifted(Call& call) { return unshifted(call.text(0), call.engine().texts.language() == "tr"); }
 
 // The letters without what stands above and below them, as many as before: E for É. Signs that are nothing without that stay.
 Value beyond_plain(Call& call) {
@@ -261,7 +263,24 @@ Value beyond_line_words(Call& call) {
     return parts;
 }
 
+// The scripts have measured a line with their own buttons and emphasis. All screens use the same choice of break.
+Value beyond_line_end(Call& call) {
+    const auto* parts = call.array(0);
+    if (!parts) return {};
+    std::vector<std::string_view> words;
+    words.reserve(parts->values.size());
+    for (const auto& value : parts->values) {
+        const auto* word = value.text();
+        if (!word || word->view().empty()) return call.fail("a line needs whole words");
+        words.push_back(*word);
+    }
+    const int first = call.whole(1), half = call.whole(2), past = call.whole(3);
+    if (first < 0 || half <= first || past <= first || static_cast<size_t>(past) > words.size()) return call.fail("the line is outside the words");
+    return static_cast<int>(line_end(words, static_cast<size_t>(first), static_cast<size_t>(half), static_cast<size_t>(past)));
+}
+
 const Function said_functions[] = {
+    {"beyond_line_end", 4, 4, beyond_line_end},
     {"beyond_line_words", 1, 1, beyond_line_words},
     {"Say", 1, kAnyNumber, say_one},
     {"SayAll", 1, kAnyNumber, say_all},
@@ -273,6 +292,7 @@ const Function said_functions[] = {
     {"beyond_language", 0, 0, beyond_language},
     {"beyond_languages", 0, 0, beyond_languages},
     {"beyond_speak", 1, 1, beyond_speak},
+    {"beyond_unshifted", 1, 1, beyond_unshifted},
     {"beyond_capitals", 1, 1, beyond_capitals},
     {"beyond_plain", 1, 1, beyond_plain},
 };

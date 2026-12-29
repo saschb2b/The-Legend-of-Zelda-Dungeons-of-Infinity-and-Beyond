@@ -11,6 +11,12 @@
 #macro NovaPassingRow 14.5    // from one to the next
 #macro NovaPassingMost 60     // letters. Nobody reads more of them while he walks
 
+// Full-height signs need air between the lines, both when finding room and when painting the greeting.
+function NovaPassing_StepY() {
+    var code = beyond_language();
+    return code == "ja" || code == "zh-Hans" || code == "zh-Hant" ? NovaPassingRow * 1.15 : NovaPassingRow;
+}
+
 function NovaPassing_New() {
     return {motion: NovaUI_NewMotion(), time: current_time, floor: -1, heard: [], person: noone, lines: [], left: 0, pause: 0, tall: 0,
         box: [0, 0, 0, 0], head_x: 0, aside: 0};
@@ -56,7 +62,8 @@ function NovaPassing_DrawWords(passing, alpha) {
     var box = passing.box, letters = NovaHint_LetterSize(), rows = array_length(passing.lines);
     NovaUI_BeginSign(passing.person, 0, box[0], box[1], box[2], box[3]);
     NovaUI_Breath(box[0] + 4, box[1] + box[3] / 2, box[2] - 8, letters, alpha, rows);
-    for (var i = 0; i < rows; i++) NovaUI_Text(box[0] + box[2] / 2, box[1] + i * NovaPassingRow * letters, passing.lines[i], letters, NovaCream, 0.5, alpha);
+    var step_y = NovaPassing_StepY() * letters;
+    for (var i = 0; i < rows; i++) NovaUI_Text(box[0] + box[2] / 2, box[1] + i * step_y, passing.lines[i], letters, NovaCream, 0.5, alpha);
     NovaUI_EndSign();
 }
 
@@ -150,7 +157,7 @@ function NovaPassing_FindPlace(passing, layout) {
     var width = 0;
     var letters = NovaHint_LetterSize();
     for (var i = 0; i < array_length(passing.lines); i++) width = max(width, NovaUI_TextWidth(passing.lines[i], letters) + 8);
-    var height = (array_length(passing.lines) * NovaPassingRow + 1) * letters;
+    var height = ((array_length(passing.lines) - 1) * NovaPassing_StepY() + NovaPassingRow + 1) * letters;
     var x = clamp(feet[0] * wide - width / 2 + passing.aside, 6, 256 * wide - 6 - width);
     var y = (feet[1] - passing.tall * size) * high - height - 2;
     var box = [x, y, width, height];
@@ -233,13 +240,14 @@ function NovaPassing_Words(text) {
 
 function NovaPassing_Join(words, from, to) {
     var text = string_trim(words[from]);
+    if (string_char_at(text, 1) == "　") text = string_delete(text, 1, 1);
     for (var i = from + 1; i < to; i++) text += words[i];
     return text;
 }
 
 // Whether a sentence ends after so many words: not in the middle of "B.O. and"
 function NovaPassing_Ends(words, count) {
-    var next = string_char_at(string_trim(words[count]), 1);
+    var next = string_char_at(NovaPassing_Join(words, count, count + 1), 1);
     return NovaWords_EndsSentence(words[count - 1]) && beyond_capitals(next) == next;
 }
 
@@ -253,10 +261,13 @@ function NovaPassing_Break(words, count) {
 function NovaPassing_InTwo(words, count) {
     var best = [];
     var shortest = infinity;
+    var korean = beyond_language() == "ko";
     for (var i = 1; i < count; i++) {
         var lines = [NovaPassing_Join(words, 0, i), NovaPassing_Join(words, i, count)];
         if (!NovaPassing_Fits(lines[0]) || !NovaPassing_Fits(lines[1])) continue;
         var width = max(NovaUI_TextWidth(lines[0]), NovaUI_TextWidth(lines[1])) * ((string_ends_with(lines[0], ",") || string_ends_with(lines[0], "、")) ? 0.8 : 1);
+        // A space wins whenever the two lines fit. A long word can still use the full line.
+        if (korean && string_char_at(words[i], 1) != " ") width += NovaPassingLine;
         if (width >= shortest) continue;
         shortest = width;
         best = lines;

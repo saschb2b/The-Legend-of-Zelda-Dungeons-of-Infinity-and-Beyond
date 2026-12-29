@@ -11,6 +11,7 @@
 #include "script/json.h"
 #include "script/struct.h"
 #include "view/paint_box.h"
+#include "view/pots.h"
 #include "view/all_around.h"
 #include "view/solids.h"
 
@@ -19,8 +20,10 @@ namespace beyond::ModelFiles {
 namespace {
 
 constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest", "everywhere/large-chest", "everywhere/green-present",
-                                  "everywhere/red-present", "everywhere/ribbon-chest", "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
-                                  "village/slab-table", "village/dark-table", "village/round-stool", "village/crate"};
+                                  "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/pot", "everywhere/torch", "everywhere/spiked-block", "everywhere/block",
+                                  "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
+                                  "village/slab-table", "village/dark-table", "village/round-stool", "village/crate",
+                                  "village/blue-bed", "village/open-bed", "village/low-bed"};
 static_assert(std::size(kFiles) == kNames);
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
@@ -60,7 +63,7 @@ bool palette(Bytes bytes, std::vector<Paint>& paints, std::string& error) {
     Value doc;
     if (!json(bytes, memory, doc, error) || doc.structure()->size() > 128) return false;
     const std::pair<const char*, Matter::Kind> kinds[] = {
-        {"wood", Matter::kWood}, {"gold", Matter::kGold}, {"iron", Matter::kIron}, {"steel", Matter::kSteel}, {"cloth", Matter::kCloth},
+        {"clay", Matter::kClay}, {"blade", Matter::kBlade}, {"wood", Matter::kWood}, {"gold", Matter::kGold}, {"iron", Matter::kIron}, {"steel", Matter::kSteel}, {"cloth", Matter::kCloth},
         {"lacquer", Matter::kLacquer}, {"glass", Matter::kGlass}, {"glaze", Matter::kGlaze}, {"sand", Matter::kSand}};
     std::array<bool, 9> found{};
     for (size_t i = 0; i < doc.structure()->size(); i++) {
@@ -71,7 +74,8 @@ bool palette(Bytes bytes, std::vector<Paint>& paints, std::string& error) {
         if (p.matter == Matter::kNone || p.name.empty()) return false;
         p.patch = whole(value, "patch");
         p.swatch = whole(value, "swatch");
-        if ((p.patch >= 0) == (p.swatch >= 0) || p.swatch >= PaintBox::kTops) return false;
+        p.drawing = word(field(value, "drawing"));
+        if ((p.patch >= 0) + (p.swatch >= 0) + !p.drawing.empty() != 1 || p.swatch >= PaintBox::kTops) return false;
         if (p.patch >= 0) {
             const size_t index = static_cast<size_t>(p.patch);
             if (index >= found.size() || found[index]) return false;
@@ -167,7 +171,7 @@ bool light_part(const std::string& name) {
 
 // Sorting hints for the two camera directions, in the same units as the
 // modeller. Use the actual height of the cut and depth of the relief.
-void finish(Part& part, bool village) {
+void finish(Part& part, bool village, bool drawing) {
     const auto name = part.name.substr(0, part.name.find('.'));
     const bool lid = name == "lid", lock = name == "lock", inside = name == "lining";
     Vector low{512,512,512}, high{-512,-512,-512};
@@ -204,7 +208,9 @@ void finish(Part& part, bool village) {
             const Vector at = v.place();
             const auto up = std::clamp((at.z - low.z) / std::max(.1, extent.z), 0.0, 1.0);
             const auto exposure = .65 + .22 * up + .13 * std::max(0.0, v.normal().z);
-            if (village) {
+            if (drawing) {
+                v.wear = static_cast<float>(exposure);
+            } else if (village) {
                 v.wear = v.worn = static_cast<float>(.3 + .7 * exposure);
                 v.u = v.along = vertical ? v.z : side && dy > dx ? v.y : v.x;
                 v.v = v.across = vertical ? (dy > dx ? v.y : v.x) : side ? v.z : v.y;
@@ -223,17 +229,27 @@ struct Reader {
     bool village = false;
     std::string& reason;
     const std::vector<Paint>& paints;
+    const Drawing* drawing = nullptr;
+    bool clay = false;
+
+    bool accepts(const Paint& p) const {
+        if (clay) return p.drawing == "pot";
+        if (drawing) return p.patch >= 0 || p.drawing == drawing->sprite;
+        return village ? p.swatch >= 0 : p.patch >= 0;
+    }
 
     bool triangles(const Value& p, Part& part, const Basis& basis) {
         const Value material = entry(doc, "materials", whole(p, "material"));
         const auto name = word(field(material, "name"));
         const auto match = std::find_if(paints.begin(), paints.end(), [&](const Paint& a) { return a.name == name; });
-        if (match == paints.end() || village != (match->swatch >= 0))
+        if (match == paints.end() || !accepts(*match))
             return reason = "Choose a palette material for " + part.name + ".", false;
         const Value attrs = field(p, "attributes");
-        Column pos, normals, indices;
+        Column pos, normals, indices, uv;
+        const bool mapped = drawing && has(attrs, "TEXCOORD_0");
         const bool indexed = has(p, "indices"), smooth = has(attrs, "NORMAL");
         if (whole(p, "mode", 4) != 4 || !pos.open(doc, bin, whole(attrs, "POSITION"), 3) ||
+            (mapped && (!uv.open(doc, bin, whole(attrs, "TEXCOORD_0"), 2) || uv.count != pos.count)) ||
             (indexed && !indices.open(doc, bin, whole(p, "indices"), 1, true)) ||
             (smooth && (!normals.open(doc, bin, whole(attrs, "NORMAL"), 3) || normals.count != pos.count))) return false;
         const size_t size = indexed ? indices.count : pos.count;
@@ -257,6 +273,12 @@ struct Reader {
                 }
                 face.points[j] = {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z),
                                   static_cast<float>(n.x), static_cast<float>(n.y), static_cast<float>(n.z), 0,0,0,0,0,0};
+                if (drawing) {
+                    const float u = mapped ? uv.at(2*k) : .5f, row = mapped ? uv.at(2*k+1) : .5f;
+                    if (!(std::abs(u) <= 4096 && std::abs(row) <= 4096)) return false;
+                    face.points[j].u = u;
+                    face.points[j].v = row;
+                }
             }
             auto& v = face.points;
             const Vector n = cross(v[1].place() - v[0].place(), v[2].place() - v[0].place());
@@ -301,7 +323,9 @@ struct Reader {
             // Workshop furniture is a set of independently editable objects.
             // Children still turn with their parent, as on the three-legged stool.
             bool named = base == "body" || (separate && owner.empty() && has(node, "mesh") && !title.empty());
-            if (!village) for (const auto* n : {"lid","lining","left","right","left-grip","right-grip","lock","hinge","light"}) named |= base == n;
+            if (drawing) named |= base == "flame" || base == "foot" ||
+                                  std::find(drawing->parts.begin(), drawing->parts.end(), base) != drawing->parts.end();
+            else if (!village) for (const auto* n : {"lid","lining","left","right","left-grip","right-grip","lock","hinge","light"}) named |= base == n;
             if (village) for (const auto* n : kSigns) named |= base == n;
             if (named) {
                 if (model.part(title, true)) return false;
@@ -333,7 +357,7 @@ struct Reader {
             for (const auto& p : primitives.array()->values) if (!triangles(p,part,transforms[k])) return false;
         }
         for (auto& part : model.parts) {
-            finish(part, village);
+            finish(part, village, drawing != nullptr);
             std::stable_sort(part.faces.begin(),part.faces.end(),[](const Face& a,const Face& b){return a.surface[0]<b.surface[0];});
         }
         return true;
@@ -343,14 +367,14 @@ struct Reader {
         const Value material = entry(doc, "materials", whole(p, "material"));
         const auto name = word(field(material, "name"));
         const auto match = std::find_if(paints.begin(), paints.end(), [&](const Paint& a) { return a.name == name; });
-        if (match == paints.end() || village != (match->swatch >= 0)) return reason = "Choose a paint for this model from the palette.", false;
+        if (match == paints.end() || !accepts(*match)) return reason = "Choose a paint for this model from the palette.", false;
         const Value attrs = field(p, "attributes");
         Column pos, normal, uv, finish, index, info;
         if (whole(p, "mode", 4) != 4 || !index.open(doc, bin, whole(p, "indices"), 1, true) ||
             !pos.open(doc, bin, whole(attrs, "POSITION"), 3) || !normal.open(doc, bin, whole(attrs, "NORMAL"), 3) ||
             !uv.open(doc, bin, whole(attrs, "TEXCOORD_0"), 2) ||
             !info.open(doc, bin, whole(field(p, "extras"), "surface"), 1) ||
-            (village && (!finish.open(doc, bin, whole(attrs, "_FINISH"), 4) || finish.count != pos.count)) ||
+            ((village || drawing || clay) && (!finish.open(doc, bin, whole(attrs, "_FINISH"), 4) || finish.count != pos.count)) ||
             pos.count > 65536 || pos.count != normal.count || uv.count != pos.count || index.count % 6 || info.count != index.count / 6 * 8 ||
             index.count / 6 > left) return reason = "Use Save to the game. The faces or their surface data are incomplete or too large.", false;
         left -= index.count / 6;
@@ -373,11 +397,41 @@ struct Reader {
                               uv.at(at * 2), uv.at(at * 2 + 1), finish.at(at * 4), finish.at(at * 4 + 1), finish.at(at * 4 + 2), finish.at(at * 4 + 3)};
                 if (!(length(v.place()) <= 256 && std::abs(length(v.normal()) - 1) < 0.001 && std::abs(v.u) <= 4096 && std::abs(v.v) <= 4096 &&
                       std::abs(v.wear) <= 4 && std::abs(v.worn) <= 4 && std::abs(v.along) <= 4096 && std::abs(v.across) <= 4096)) return false;
+                // The original artist's points have a sub-pixel remainder in
+                // the last three finish channels. Never let it move a surface.
+                if (drawing && (std::abs(v.worn) > .0001 || std::abs(v.along) > .0001 || std::abs(v.across) > .0001)) return false;
                 face.points[i] = v;
             }
             part.faces.push_back(face);
         }
         return true;
+    }
+
+    bool pot(Model& model) {
+        const auto extras = field(doc, "extras");
+        const auto line = field(extras, "profile");
+        auto& profile = model.profile.emplace();
+        reason = "Keep the pot's profile and both meshes. Use Save to the game.";
+        if (model.ordinary || count(line) != profile.knots.size() || model.parts.size() != 4) return false;
+        const auto row = [](const Value& a, double& x, double& y, double& z, double& w) {
+            if (count(a) != 4) return false;
+            x = number(item(a, 0), -1);
+            y = number(item(a, 1), -1);
+            z = number(item(a, 2), -1);
+            w = number(item(a, 3), -1);
+            return x >= 0 && y >= 0 && z >= 0 && w >= 0;
+        };
+        auto& ball = profile.ball;
+        auto& ring = profile.ring;
+        if (!row(field(extras, "ball"), ball.wide, ball.high, ball.across, ball.up) ||
+            !row(field(extras, "ring"), ring.wide, ring.high, ring.across, ring.up)) return false;
+        profile.middle = number(field(extras, "middle"), -1);
+        for (size_t i = 0; i < profile.knots.size(); i++) {
+            auto& p = profile.knots[i];
+            if (!row(item(line, i), p.way, p.wide, p.high, p.light) || p.wide > 7.5 || p.high > 12.6 || p.light > 1 ||
+                (i && p.way - profile.knots[i - 1].way < .1)) return false;
+        }
+        return check_pot(model, reason);
     }
 
     bool read(Bytes bytes, Model& model) {
@@ -485,6 +539,14 @@ bool lay_wood(const ModelSpace& space, const Face& face, int flags, WoodPlace (&
 
 }  // namespace
 
+const Drawing* drawing_of(Name name) {
+    static const Drawing torch{"sTorch", "body", {"back left", "back right", "front left", "front right", "base", "body", "rim", "well", "cup"}};
+    static const Drawing spikes{"sSpikeBlock", "cap", {"body", "cap", "plate", "west rear", "north left", "northwest", "west front", "north right", "northeast",
+                                                     "east rear", "south left", "southwest", "east front", "south right", "southeast"}};
+    static const Drawing block{"sItem_TreasureBlock", "", {"body"}};
+    return name == kTorch ? &torch : name == kSpikes ? &spikes : name == kBlock ? &block : nullptr;
+}
+
 std::string path(Name name) { return std::string("models/") + kFiles[name] + ".glb"; }
 
 const Part* Model::part(const std::string& name, bool fine) const {
@@ -536,7 +598,8 @@ bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Mod
 bool replace(Name name, Bytes bytes, std::string& reason) {
     reason = "Please save this model again as a complete GLB.";
     Model next;
-    if (!read_model(bytes, name >= kPegged, files().paints, next, reason)) return false;
+    Reader reader{{}, {}, {}, kMostFaces, name >= kPegged, reason, files().paints, drawing_of(name), name == kPot};
+    if (!reader.read(bytes, next) || (name == kPot && !reader.pot(next))) return false;
     for (const bool fine : {true, false}) {
         const auto need = [&](const char* piece) {
             const Part* p = next.part(piece, fine);
@@ -547,7 +610,17 @@ bool replace(Name name, Bytes bytes, std::string& reason) {
         if (name == kSign) {
             for (const char* piece : kSigns) if (!need(piece)) return false;
         } else if (!need("body")) return false;
-        if (name >= kPegged) continue;
+        if (reader.drawing) {
+            const auto marker = [&](const char* mark) {
+                const auto* part = next.part(mark, fine);
+                if (part && part->faces.empty()) return true;
+                reason = std::string("Keep the empty named ") + mark + (fine ? "" : ".light") + ".";
+                return false;
+            };
+            if (!marker("foot") || (name == kTorch && !marker("flame"))) return false;
+            continue;
+        }
+        if (name == kPot || name >= kPegged) continue;
         if (!need("lid")) return false;
         const Part* hinge = next.part("hinge", fine);
         const Part* light = next.part("light", fine);
@@ -593,7 +666,9 @@ void put(const Modeller& maker, Name name, int frame, const Selection& select) {
     const auto show = [&](const Part& part, const Face& face, double shade) {
         const auto& ink = paint(face.paint);
         const int flags = static_cast<int>(face.surface[2]);
-        const auto tint = painted(static_cast<PaintBox::Colour>(ink.swatch), ink.matter);
+        auto tint = painted(static_cast<PaintBox::Colour>(ink.swatch), ink.matter);
+        // The cloth shader distinguishes the nap of a fleece from linen.
+        if (ink.name == "sheepskin") tint.row -= .25;
         Vector normals[4], lit[4], sum, before;
         for (size_t i = 0; i < 4; i++) {
             const Vector n = face.points[i].normal();
@@ -647,6 +722,9 @@ void put(const Modeller& maker, Name name, int frame, const Selection& select) {
         if (sign ? &part != body : light_part(part.name) != light) continue;
         std::string_view title(part.name);
         if (light) title.remove_suffix(6);
+        // In the workshop the waved table stands in for other furniture.
+        // Show just the first set of bedding there, even after a Blender edit.
+        if (!select && (title == "quilt 2" || title == "quilt 3" || title == "pillow 2" || title == "pillow 3")) continue;
         const double shade = select ? select(title) : 1;
         if (shade == 0) continue;
         for (const Face& face : part.faces) {

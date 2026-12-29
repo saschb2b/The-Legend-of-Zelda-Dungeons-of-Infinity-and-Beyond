@@ -88,6 +88,7 @@ struct Preview {
         visible.clear();
         visible.push_back(false);  // Index zero is the background.
         const auto use = [&](const ModelFiles::Part& part) {
+            if (name == ModelFiles::kPot) return model.part("body",fine) == &part;
             if (name == ModelFiles::kSign) return model.part("fruit",fine) == &part;
             const auto base = part.name.substr(0,part.name.find('.'));
             return model.part(base,fine) == &part;

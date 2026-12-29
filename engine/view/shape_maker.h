@@ -126,11 +126,14 @@ public:
     void lie();  // everything is as low as kLies says
     void finish();  // everything in order, for the camera or for who looks at it from somewhere else (SolidPlace::eye)
 
-private:
+    // A drawn mesh supplies its own four corners, just as a ring does.
     struct Point {
         Vector at, normal;
         double light = 1, column = 0, row = 0;
     };
+    void add(const Point& a, const Point& b, const Point& c, const Point& d, Matter::Kind matter, int layer = 0);
+
+private:
     struct Face {
         Point corners[4];
         Matter::Kind matter = Matter::kStone;
@@ -139,7 +142,6 @@ private:
         double x = 0, y = 0, z = 0;
         bool inside = false, hidden = false;  // of something hollow, and then whether the wall before it hides it. That is drawn first
     };
-    void add(const Point& a, const Point& b, const Point& c, const Point& d, Matter::Kind matter, int layer = 0);
     void put(const Face& face, std::vector<Corner>& to) const;
     // A point of such a surface, which faces as what is around it does.
     template <typename Place>

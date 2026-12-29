@@ -43,10 +43,11 @@ public:
         double ragged = 1;         // how far the edge of that rises and falls
         double sideways = 1;       // so much of what stands out goes over the floor. Less on a slope, which one sees from above
         bool lies = false;         // it is no wall but level ground, on which they lie side by side (crests.h)
+        bool closed = false;       // the loose stones over the lip of a cliff can also be seen from below
         int seed = 0;
         bool operator==(const Wall& other) const {
             return first == other.first && last == other.last && pattern == other.pattern && all == other.all && begins == other.begins && tall == other.tall && top == other.top &&
-                   ragged == other.ragged && sideways == other.sideways && lies == other.lies && seed == other.seed;
+                   ragged == other.ragged && sideways == other.sideways && lies == other.lies && closed == other.closed && seed == other.seed;
         }
     };
     // A place on it: along the wall and up its face, before that, and higher. How much light gets there, and how far away the next joint is.

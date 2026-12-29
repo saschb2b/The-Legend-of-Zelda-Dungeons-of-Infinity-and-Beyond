@@ -31,10 +31,11 @@ Pixels drawing(const Game& game, ModelFiles::Name model) {
     int index = -1, width = 32, height = 32, x = 0, y = 0;
     struct Drawing {
         ModelFiles::Name name;
-        int column, row, size;
+        int column, row, width, height;
     };
-    constexpr Drawing kFurniture[] = {{kPegged, 62, 76, 32}, {kWaved, 50, 76, 32}, {kSlabTable, 54, 76, 32},
-                                      {kDarkTable, 58, 76, 32}, {kRoundStool, 50, 88, 16}, {kCrate, 48, 91, 16}};
+    constexpr Drawing kFurniture[] = {{kPegged, 62, 76, 32, 32}, {kWaved, 50, 76, 32, 32}, {kSlabTable, 54, 76, 32, 32},
+                                      {kDarkTable, 58, 76, 32, 32}, {kRoundStool, 50, 88, 16, 16}, {kCrate, 48, 91, 16, 16},
+                                      {kBlueBed, 50, 80, 32, 48}, {kOpenBed, 54, 80, 32, 48}, {kLowBed, 58, 80, 32, 40}};
     for (const Drawing& piece : kFurniture) {
         if (piece.name != model) continue;
         for (const auto& tiles : game.tilesets) {
@@ -42,12 +43,14 @@ Pixels drawing(const Game& game, ModelFiles::Name model) {
             index = tiles.picture;
             x = piece.column * 8;
             y = piece.row * 8;
-            width = height = piece.size;
+            width = piece.width;
+            height = piece.height;
             break;
         }
     }
     if (model < kPegged || model == kSign) {
-        const int sprite = find_sprite(game, model == kSign ? "sStoreSign" : kChestTable[model].sprite);
+        const auto* drawing = drawing_of(model);
+        const int sprite = find_sprite(game, model == kSign ? "sStoreSign" : drawing ? drawing->sprite : kChestTable[model].sprite);
         if (sprite < 0) return {};
         const auto& picture = game.sprites[static_cast<size_t>(sprite)];
         if (picture.pictures.empty()) return {};
@@ -88,7 +91,7 @@ bool ModelWorkshop::open(const Options& options, Files& files, const Game& game,
             !extract(files, "models/palette.json", folder + "palette.json", error)) return false;
         const auto picture = folder + title.substr(0, title.size() - 4) + ".png";
         FileReader existing;
-        if (!existing.open(picture)) {
+        if (name_ != kPot && !existing.open(picture)) {
             const Pixels pixels = drawing(game, name_);
             if (pixels.width > 0) {
                 const auto png = write_png(pixels);
@@ -96,18 +99,19 @@ bool ModelWorkshop::open(const Options& options, Files& files, const Game& game,
             }
         }
         // Give these pieces the vacant place of the waved table in this preview only.
-        if (which >= kStool && which <= kCrate) name_ = kWaved;
+        if (which >= kStool && which <= kLowBed) name_ = kWaved;
         // Keep the preview independent of the last adventure. Nothing in
         // this room should write a save that changes the next visit.
         files.seal(true);
         // A stage run can bring its own camera moves and shutter times.
         if (!files.exists("nova-stage.txt")) {
             const bool village = name_ >= kPegged, large = name_ == kLarge;
-            const std::string room = large ? "10\n200 room 36" : name_ == kSign ? "6\n200 room 1" : village ? "6\n200 room 15" : "1\n200 room 7";
-            const std::string position = large ? "beside oTreasureLarge 8 32" : name_ == kSign ? "near 104 212" :
-                                         name_ == kPegged ? "near 128 84" : name_ == kWaved ? "near 72 198" : "beside oItem_Treasure -8 34";
+            const std::string room = name_ == kSpikes ? "7\n200 room 16" : (name_ == kTorch || name_ == kPot || name_ == kBlock) ? "1\n200 room 6" : large ? "10\n200 room 36" : name_ == kSign ? "6\n200 room 1" : village ? "6\n200 room 15" : "1\n200 room 7";
+            const std::string position = name_ == kSpikes ? "beside oEnemy_MovingSpikeBlock 52 24" : large ? "beside oTreasureLarge 8 32" : name_ == kSign ? "near 104 212" :
+                                         name_ == kBlock ? "near 128 256\n241 spawn oPushBlock -24 -20" :
+                                         name_ == kPot ? "near 128 280\n241 spawn oPot -16 -18" : name_ == kTorch ? "beside oTorch 32 24" : name_ == kPegged ? "near 128 84" : name_ == kWaved ? "near 72 198" : "beside oItem_Treasure -8 34";
             files.set_stand_in("nova-stage.txt", "1 day 5 10\n1 bare\n1 safe\n2 play 0\n16 floor " + room +
-                               "\n204 clear\n240 " + position + "\n242 face up\n");
+                               (name_ == kSpikes ? "\n220 " : "\n204 clear\n240 ") + position + "\n242 face up\n");
         }
         if (which == kGolden || which == kGreen || which == kRed || which == kRibbon)
             sprite_ = find_sprite(game, kChestTable[which].sprite);

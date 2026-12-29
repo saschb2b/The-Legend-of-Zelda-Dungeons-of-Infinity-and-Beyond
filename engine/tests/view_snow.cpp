@@ -246,6 +246,29 @@ Props build_on(const Room& room, bool fine, const Day& day) {
     return props;
 }
 
+void test_awnings() {
+    House house;
+    house.columns = 12, house.rows = 8, house.door = 40;
+    house.windows = {20, 76};
+    house.front = House::Front::kPlaster;
+    AllAround::set(true);
+    for (const bool fine : {false, true}) {
+        for (const bool winter : {false, true}) {
+            house.snows = winter;
+            Corners wall;
+            add_front(space_on_floor(0, 0, 0, 0, 0), house, fine, wall);
+            bool soft = true, found = false;
+            for (const Corner& corner : wall) {
+                if (corner.z < 17 || !shows(corner, PaintBox::kSnow)) continue;
+                found = true;
+                soft = soft && is_made_of(corner, Matter::kSand);
+            }
+            check(found == winter && soft, "only in winter the awnings have the same snow as the roof");
+        }
+    }
+    AllAround::set(false);
+}
+
 void test_houses() {
     constexpr int kColumn = 8, kRow = 6, kWide = 12, kHigh = 6;
     const double left = kLeft + kColumn * kTile, back = kTop + kRow * kTile, foot = back + kHigh * kTile;
@@ -266,6 +289,20 @@ void test_houses() {
             }
             const double part = static_cast<double>(white) / all;
             check(golden ? part > 0.08 && part < 0.5 : part > 0.25 && part < 0.8, "one still sees which colour it has, " + name + ": " + std::to_string(part));
+            if (golden) {
+                AllAround::set(true);
+                const Corners shop = bodies(build_on(room, fine, {true}), Props::kOnLower);
+                AllAround::set(false);
+                bool stone = false, snow = false, lies = true;
+                for (const Corner& corner : shop) {
+                    if (corner.y >= house.y - 2 || corner.z > house.z + 4) continue;
+                    if (shows(corner, PaintBox::kSnow)) snow = true;
+                    else if (shows(corner, PaintBox::kDarkStone)) stone = true;
+                    else continue;
+                    lies = lies && (corner.colour >> 24 & kLies);
+                }
+                check(stone && snow && lies, "the paving behind the jeweller and the snow on it share the shade of the street");
+            }
             // Nobody's head meets anything that is not there on other days.
             const auto count_in_door = [&](const Corners& corners) {
                 return std::count_if(corners.begin(), corners.end(), [&](const Corner& corner) {
@@ -451,6 +488,7 @@ void test_light() {
 int main() {
     test_cushions();
     test_hedges();
+    test_awnings();
     test_houses();
     test_hut();
     test_fence_posts();

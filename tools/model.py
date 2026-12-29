@@ -33,7 +33,7 @@ def capture(lines):
     for line in lines:
         kind, *args = line.split()
         if kind == 'paint':
-            paint, matter, colour, swatch = args
+            paint, matter, colour, swatch = line.split(maxsplit=1)[1].rsplit(maxsplit=3)
             paints.append(paint)
             palette.setdefault(paint, dict(matter=matter, colours=[colour], swatch=int(swatch), gloss=0))
             continue
@@ -73,6 +73,17 @@ def command(given):
     if given.action == 'check':
         return shared.heavy([*call, target]).returncode
     folder.mkdir(parents=True, exist_ok=True)
+    if given.thing == 'everywhere/pot' and given.state == 1:
+        models = ROOT / 'game/models'
+        with tempfile.TemporaryDirectory(dir=folder) as temp:
+            path = Path(temp) / target.name
+            path.write_bytes((models / area / target.name).read_bytes())
+            if shared.heavy([*call, path]).returncode:
+                raise Problem('The pot profile differs from its meshes. Your working file is unchanged.')
+            shared.note_down(folder / 'palette.json', (models / 'palette.json').read_text())
+            path.replace(target)
+        print(target)
+        return 0
     with tempfile.TemporaryDirectory(dir=folder) as temp:
         path = Path(temp) / target.name
         with tempfile.TemporaryFile(mode='w+') as stream:

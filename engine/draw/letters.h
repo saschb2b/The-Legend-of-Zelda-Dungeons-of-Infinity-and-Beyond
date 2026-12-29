@@ -2,8 +2,12 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
+
+#include "core/archive.h"
+#include "core/png.h"
 
 namespace beyond {
 
@@ -20,6 +24,16 @@ struct LetterSheet {
 
     // The part of the file that tells of this sprite. Empty if there is none.
     static LetterSheet read(std::string_view file, std::string_view sprite);
+};
+
+// One language's extra letters. The same ink serves every colour and the first page.
+struct LetterPages {
+    std::vector<uint32_t> signs;
+    std::vector<uint8_t> pixels, heading, world;
+
+    void read(const Archive& pack, const std::string& code, bool pixels_only = false);
+    int advance(size_t index, std::string_view sprite) const;
+    void paint(Pixels& page, int left, int top, size_t index, std::string_view sprite) const;
 };
 
 }  // namespace beyond

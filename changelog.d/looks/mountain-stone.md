@@ -1,0 +1,1 @@
+- **The rocks around the doors in Moldorm’s Lair sit closer to the wall.** They leave more of the floor in sight behind Link. The rows of black slits between the wall stones have closed up.

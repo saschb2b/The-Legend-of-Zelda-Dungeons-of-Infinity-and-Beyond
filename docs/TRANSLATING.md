@@ -36,7 +36,7 @@ msgstr "Bienvenue au village rebelle ! Pas d'entourloupe, ou c'est la fosse du S
 | `\-` | A long word may break here where it has little space, as in the title on the map: `Schloss\-keller`. Everywhere else nobody sees it |
 | `msgstr[0]` `msgstr[1]` | The forms for one and for many, by the rule in the head |
 
-In Japanese, write without spaces. The game keeps small kana and closing punctuation with the sign before them, and keeps an opening bracket with the sign after it. A number, a Latin word, a button or a word in gold stays whole.
+In Japanese, write without spaces between words. Between sentences after ！ or ？ put one Japanese space (U+3000). It takes half a cell in the pixel letters and a third in the smooth ones, and goes away at a line break. The game keeps small kana and closing punctuation with the sign before them, and keeps an opening bracket with the sign after it. A number, a Latin word, a button or a word in gold stays whole.
 
 Buttons, rows and hints have little space, so look for the shorter word first. `python3 tools/beyond.py text it` measures every text and says which ones are too wide for their place. GitHub does the same with every pull request, and the page of its checks has the list.
 
@@ -46,7 +46,7 @@ Buttons, rows and hints have little space, so look for the shorter word first. `
 - **Say no more than the English does.** The game wants to be discovered. Where the English only hints, you only hint.
 - **Things have the names that the series gives them** in your language, if it has any. The page of a thing in [Zelda Wiki](https://zeldawiki.wiki) has them in a table at its end.
 - **Where the English is nothing but `{text}`,** somebody is quoted whose words we do not publish. Write something of your own there, as odd as its note says.
-- Each language has a page about its tone, who says *tu* and who says *vous*, and its words: [French](../game/text/fr.md), [Spanish](../game/text/es.md), [German](../game/text/de.md), [Brazilian Portuguese](../game/text/pt-BR.md). Read it before you change something there, and begin one for a new language.
+- Each language has a page about its tone, who says *tu* and who says *vous*, and its words: [French](../game/text/fr.md), [Spanish](../game/text/es.md), [German](../game/text/de.md), [Brazilian Portuguese](../game/text/pt-BR.md), [Japanese](../game/text/ja.md) (in progress). Read it before you change something there, and begin one for a new language.
 - The screens of the old machines, the names of the drinks and of people, and the logo stay as they are.
 
 The game has all letters of the Latin alphabet with their accents, from Portuguese to Polish and Turkish. Another alphabet needs letters first: open an issue, and we draw them.
@@ -62,6 +62,8 @@ The game has all letters of the Latin alphabet with their accents, from Portugue
 | `… text find dragon` | Every text with this word, in all languages |
 
 When an English sentence changes, its translations stay in the game and count as old until somebody has looked at them.
+
+The Japanese pack holds just the signs in its texts. When a new word needs a sign the pack lacks, [add its drawings](../engine/docs/TEXT.md#japanese-letters) and build again before trying the new file.
 
 ## The home page
 
