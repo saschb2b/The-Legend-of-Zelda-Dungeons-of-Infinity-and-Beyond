@@ -52,6 +52,8 @@ jobs:
           C:\msys64\usr\bin\bash.exe -lc 'pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,SDL2}'
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           'C:\msys64\ucrt64\bin' >> $env:GITHUB_PATH
+          # Let the display code see the Windows 10 headers. The tests have their own main.
+          'CXXFLAGS=-DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00 -DSDL_MAIN_HANDLED' >> $env:GITHUB_ENV
       - name: Check invitations, return visits and two copies of the game
         shell: bash
         run: |
