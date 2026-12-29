@@ -1,0 +1,41 @@
+{
+  "id": 28741,
+  "type": "House",
+  "x": 512,
+  "y": 1792,
+  "width": 256,
+  "height": 256,
+  "name": "Store",
+  "properties": {
+    "ForceWallTheme": 14,
+    "House_MapGridX": 2,
+    "House_MapGridY": 7
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Objs": [
+    {"id":28760, "gid":85, "type":"Weapons", "x":48, "y":96, "width":64, "height":32, "name":"Store"},
+    {"id":28786, "gid":85, "type":"Weapons", "x":48, "y":152, "width":64, "height":32, "name":"Store"},
+    {"id":28799, "gid":177, "x":160, "y":136, "width":16, "height":64},
+    {"id":28800, "gid":172, "x":160, "y":200, "width":16, "height":16},
+    {"id":28801, "gid":180, "x":160, "y":120, "width":16, "height":16},
+    {"id":28802, "gid":173, "x":176, "y":120, "width":32, "height":24},
+    {"id":28803, "gid":175, "x":208, "y":120, "width":8, "height":24},
+    {"id":28819, "gid":183, "x":152, "y":48, "width":32, "height":32},
+    {"id":28821, "gid":192, "type":"Flip", "x":160, "y":160, "width":16, "height":16},
+    {"id":28867, "gid":85, "type":"Weapons", "x":48, "y":40, "width":96, "height":32, "name":"Store"},
+    {"id":29490, "gid":209, "type":"Sitting", "x":184, "y":160, "width":16, "height":23, "name":"Villager_ShopKeeper_Weapons", "properties":{"Dialogue":"Welcome to Hank's Weapon Shop", "NoWall":""}},
+    {"id":40485, "gid":185, "x":152, "y":16, "width":48, "height":24},
+    {"id":40519, "gid":150, "x":184, "y":48, "width":24, "height":24},
+    {"id":40520, "gid":257, "x":176, "y":120, "width":32, "height":8}
+  ],
+  "WallsUpper": [
+    {"id":28743, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":28744, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":28745, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":28746, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":28747, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":28748, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":28749, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":28750, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ]
+}

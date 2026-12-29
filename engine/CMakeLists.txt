@@ -174,6 +174,11 @@ endif()
 folder(catalogue view world script draw system data core)  # no part of the game: a tool shows all bodies with it, and tests go through them
 folder(app library view world script sound draw system data language core)
 
+# The GLB conversion tool reads the catalogue without profiling a running game.
+add_executable(model_tool EXCLUDE_FROM_ALL catalogue/model/main.cpp)
+target_compile_options(model_tool PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
+target_link_libraries(model_tool PRIVATE catalogue ${test_needs})
+
 # What tools/bodies.py asks for its page. Of the functions that build bodies all are told but those which every one of them uses.
 if(BEYOND_TRACES)
   target_compile_options(view PRIVATE -O1 -g1 -Wno-error -finstrument-functions
@@ -217,7 +222,7 @@ if(BEYOND_VERSION)
 endif()
 
 # These read the figures in game/models from this checkout.
-foreach(test view_chest_motion view_chest_order view_closed view_shapes view_houses view_frame catalogue_meshes catalogue_bodies view_sculptures view_model_files)
+foreach(test view_chest_motion view_chest_order view_closed view_shapes view_houses view_frame view_hero catalogue_meshes catalogue_bodies view_sculptures view_model_files)
   if(TARGET test_${test})
     target_compile_definitions(test_${test} PRIVATE "BEYOND_CHECKOUT=\"${CMAKE_CURRENT_SOURCE_DIR}/..\"")
   endif()
@@ -226,7 +231,7 @@ endforeach()
 include(compiler/scripts.cmake)
 
 # These run the whole game, so they need everything above their folder, too.
-foreach(test world_stage view_breaking view_frame view_growth view_owners)
+foreach(test data_game world_stage view_breaking view_frame view_growth view_owners)
   if(TARGET test_${test})
     target_link_libraries(test_${test} PRIVATE library)
     if(TARGET scripts)

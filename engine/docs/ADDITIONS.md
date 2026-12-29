@@ -1,8 +1,8 @@
 # What our version adds
 
-The pictures, sounds, rooms and fonts come from the original game, which the player's device downloads from PortMaster: version 1.1.6. What our version adds or changes is small, 1.4 MB. It lies readable in `game/` and goes with the program as one file. The scripts are not part of it, see [COMPILER.md](COMPILER.md). Neither are the corrections of the room templates and dungeon plans, they are a script, `game/scripts/NovaData.gml`, and so is [the one room that is ours](#rooms-of-our-own).
+The pictures and sounds come from the original game, which the player's device downloads from PortMaster. The build reads the [room templates](../../game/base/rooms/README.md) and floor plans from `game/base/` and packs them with the additions. The scripts are not part of it, see [COMPILER.md](COMPILER.md). Neither are the corrections of the room templates and dungeon plans, they are a script, `game/scripts/NovaData.gml`, and so is [the one room that is ours](#rooms-of-our-own).
 
-`game/additions.txt` lists everything: what the author changed and added after 1.1.6, which he allowed us to use, then what is ours. `tools/additions.py` checks it, also against the original, and packs it with its files into a ZIP: `additions.txt` first, pictures and sounds stored as they are, shader texts and models deflated. Beside them lie the [languages](TEXT.md) of `game/text`, one file for each. The program reads this file after the original game file and changes the structs of `data/game.h`. From then on nobody has to know what came from where.
+`game/additions.txt` lists the additions, what the author changed and added after 1.1.6, which he allowed us to use, then what is ours. `tools/additions.py` checks it, also against the original, and packs it with its files into a ZIP: `additions.txt` first, pictures and sounds stored as they are, shader texts and models deflated. Beside them lie the [languages](TEXT.md) of `game/text`, one file for each. The program reads this file after the original game file and changes the structs of `data/game.h`. From then on nobody has to know what came from where.
 
 ## The format
 
@@ -42,9 +42,10 @@ room Room_Menu
 
 file touch/controls.png         comes along as it is. Scripts read it like a file of the game, for example with sprite_add,
                                 buffer_load and file_exists. The program reads this one itself: the buttons on touch screens
-file models/tortoise.model      and these, too: figures that are carved (VIEW.md, "Carved")
+file models/lanmola/tortoise.glb      and these, too: figures that are carved (VIEW.md, "Carved")
 ```
 
+- What comes piece by piece and is not whole yet stands in `game/later.txt`, in the same form. No release has it, only the copy that `tools/stage.py` makes for tests and pictures. Scripts ask with `file_exists` whether it is there, as `NovaOwn.gml` does. It is switched on by moving its lines into `additions.txt`.
 - An object's events are the scripts in `game/objects/NAME/`. They take the place of all events the object has in the original. An object without such a folder keeps the original's, that is how the Input library stays.
 - Everything not named stays as GameMaker's defaults: visible, depth 0, not persistent, not solid, collides with its sprite.
 - A picture with a size of its own has to come with all pictures of its sprite.

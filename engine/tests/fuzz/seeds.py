@@ -90,11 +90,10 @@ class Seeds:
             self.put('picture', f'type {kind}', bytes([1, 7, 9, kind, 30]) + bytes(range(30)) + bytes([6, 1, 2, 3, 4, 5, 6, 1]) + rows)
 
     def models(self):
-        """Half a figure in two grades and two orders, and the small ones that the program makes itself of what follows an odd number."""
-        for file in sorted((GAME / 'models').glob('*.model')):
+        """Both complete carvings and ordinary GLBs reach the shared reader."""
+        for file in sorted((GAME / 'models').glob('*/*.glb')):
             self.put('models', file.name, b'\0' + file.read_bytes())
-        for number in range(6):
-            self.put('models', f'small {number}', bytes([1, number, number // 2, number // 3]) + self.dice.randbytes(400))
+        self.put('models', 'repair', b'\1' + (GAME / 'models/everywhere/watcher.glb').read_bytes())
 
     def sounds(self):
         for file in sorted(GAME.rglob('*.ogg'), key=lambda file: file.stat().st_size)[:4]:

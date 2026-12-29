@@ -1,7 +1,7 @@
 """Finds the texts of the scripts in a folder and reads them.
 
 Two layouts are understood:
-  scripts/NAME.gml, objects/OBJECT/EVENT.gml              the game's source, see game/README.md
+  scripts/NAME.gml, objects/OBJECT/EVENT.gml, rooms/ROOM/Create.gml and libraries/*/{scripts,objects}/ (see game/README.md)
   gml_GlobalScript_NAME.gml, gml_Object_OBJECT_EVENT.gml  the names that GameMaker gives to the pieces of code of a game file
 """
 import bisect
@@ -16,12 +16,10 @@ OBJECT_CODE = re.compile(rf'gml_Object_(.+)_((?:{"|".join(EVENTS)})_\w+)$')
 
 
 class Text:
-    """One file. `what` is 'script', 'event' or 'room', `owner` the script, object or room, `event` a name like Step_0. `is_ours` if it comes
-    from a folder like game/, not from the texts of a whole game file."""
+    """One file. `what` is 'script', 'event' or 'room', `owner` the script, object or room, `event` a name like Step_0."""
 
     def __init__(self, path, shown, what, owner, event=''):
         self.shown, self.what, self.owner, self.event = shown, what, owner, event
-        self.is_ours = '/' in shown
         self.text = path.read_text(encoding='utf-8').lstrip('\ufeff')
         self.tree, self.lines = None, None
 
@@ -43,8 +41,10 @@ def find(folder):
     """Every text of a folder, always in the same order."""
     found = []
     if (folder / 'scripts').is_dir() or (folder / 'objects').is_dir():
-        found += [Text(p, p.relative_to(folder).as_posix(), 'script', p.stem) for p in sorted((folder / 'scripts').glob('*.gml'))]
-        found += [Text(p, p.relative_to(folder).as_posix(), 'event', p.parent.name, p.stem) for p in sorted((folder / 'objects').glob('*/*.gml'))]
+        for root in [folder, *sorted((folder / 'libraries').glob('*'))]:
+            found += [Text(p, p.relative_to(folder).as_posix(), 'script', p.stem) for p in sorted((root / 'scripts').glob('*.gml'))]
+            found += [Text(p, p.relative_to(folder).as_posix(), 'event', p.parent.name, p.stem) for p in sorted((root / 'objects').glob('*/*.gml'))]
+        found += [Text(p, p.relative_to(folder).as_posix(), 'room', p.parent.name, p.stem) for p in sorted((folder / 'rooms').glob('*/*.gml'))]
     else:
         for path in sorted(folder.glob('gml_*.gml')):
             event = OBJECT_CODE.match(path.stem)
@@ -70,7 +70,7 @@ def read(folder, names, trouble):
         trouble(folder, 'there are no scripts')
     for text in found:
         functions = FUNCTION.findall(text.text)
-        if names.is_left_out(text.owner, text.is_ours):
+        if names.is_left_out(text.owner):
             names.left_out.update(functions)
             names.used_outside.update(WORD.findall(text.text))
         else:

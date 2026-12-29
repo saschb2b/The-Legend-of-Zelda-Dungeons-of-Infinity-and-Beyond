@@ -13,6 +13,7 @@
 #include "library/library.h"
 #include "script/native_code.h"
 #include "tests/system_checks.h"
+#include "view/hero_body.h"
 #include "view/sculptures.h"
 
 namespace beyond {
@@ -46,6 +47,7 @@ public:
         begin(std::move(game), &scripts);
         if (!files.set_added({engine->game.pack.data(), engine->game.pack.size()}, engine->game.added_files, error)) return false;
         Sculpture::load([&](const std::string& path, std::vector<uint8_t>& to) { return files.read(path, to); });
+        HeroBody::set_files([this](const std::string& path, std::vector<uint8_t>& to) { return files.read(path, to); });
         return true;
     }
 

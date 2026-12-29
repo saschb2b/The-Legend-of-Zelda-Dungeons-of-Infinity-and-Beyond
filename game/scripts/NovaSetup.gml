@@ -140,7 +140,7 @@ function NovaSetup_HeroPlace(beside, part = 1) {
         mirror: (17 - y - distance * 1.5) * part, near: near, out: out, alpha: clamp((4.5 - distance) * 2, 0, 1)};
 }
 
-// The nine heroes on a round stage: the chosen one steps into the light and turns once, the others wait in an arc behind
+// The heroes on a round stage: the chosen one steps into the light and turns once, the others wait in an arc behind
 function NovaSetup_DrawHeroes() {
     var layout = NovaSetup_Layout();
     var menu = NovaMenu_Layout();
