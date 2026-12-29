@@ -88,6 +88,12 @@ In the arcade hall (6:7), face the table between the lamps and take a pole. Push
 - `NovaPlay` looks after joining, leaving and returning to the room. When one or three people play, the boy who usually walks behind the table takes the spare pole. Losing a controller or leaving mid-game changes the sides as little as possible and keeps both scores.
 - `tests/ice.py` plays through to five with one to four people, leaves from both ends, disconnects a controller and changes rooms and floors during play.
 
+### The case and the ice
+
+Two broad feet support a rectangular case of deep blue lacquer. Four brass shoes cap its corners. A cream rail runs round the opening, broken in the middle of either short side for a goal. There are five glass lights at each end of the far rail. The twelve bulbs on the front are warm, above a band of diagonal blue and white stripes.
+
+The orange carp lies below the bubbles. Scratches and the track of the disc pass over it. The white at the edge is frost. Only the eye moves, following the passers-by or the disc during a game.
+
 ## Pool in the pub
 
 The table in the back of the pub (6:19) is the author's furniture. Whoever stands before it can play, alone or with up to three friends, at any time and for nothing (`game/scripts/NovaPool.gml`):
