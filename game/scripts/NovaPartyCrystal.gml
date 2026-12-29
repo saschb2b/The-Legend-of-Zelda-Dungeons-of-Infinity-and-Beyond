@@ -43,11 +43,17 @@ function NovaPartyCrystal_DrawHere(layout) {
     }
 }
 
-// `place`: what NovaPartyCrystal_Point says. `there`: how much of the picture is there
-function NovaPartyCrystal_Draw(layout, who, place, there = 1) {
+// `place`: what NovaPartyCrystal_Point says. `there`: how much of the picture is there. `stays`: he shares this picture. Between two who stand far apart in it a light can float out of it, and
+// then the crystal waits at its edge
+function NovaPartyCrystal_Draw(layout, who, place, there = 1, stays = false) {
     if (global.NovaSight == undefined || !instance_exists(oLink)) return;
     var is_there = NovaPartyCrystal_IsThere(), part = NovaUI_Move(global.NovaSight.crystals[who], is_there, 9) * there, scale = NovaStatus_Scale(layout);
     var x = place[0] * layout.world_x / scale, y = (place[1] - NovaPartyCrystalOver) * layout.world_y / scale;
+    if (stays) {
+        var side = NovaPartyCrystalWide / 2 + 4, half = NovaPartyCrystalHigh / 2 + 4;
+        x = clamp(x, side, layout.world_width / scale - side);
+        y = clamp(y, half + 13, layout.world_height / scale - half); // up to two rows of stones stand over it
+    }
     if (!is_there) NovaPartyCrystal_DrawRings(layout, scale, who, x, y, there);
     if (part <= 0) return;
     var opens = !is_there && !NovaPartyLight_IsOne(oLink.id); // around him who stands there again

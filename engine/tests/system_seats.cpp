@@ -151,9 +151,14 @@ void check_further(Program& program, std::unique_ptr<Device>& first, Device& sec
     const auto steps = [&](int count) {
         for (int i = 0; i < count; i++) program.step();
     };
+    int knocks = 0;
     const auto press = [&](std::initializer_list<Device*> devices, int button) {
         for (Device* device : devices) device->button(button, true);
-        steps(8);
+        knocks = 0;
+        for (int i = 0; i < 8; i++) {
+            program.step();
+            knocks += seats.knocks();
+        }
         const bool felt = input.anything_pressed(0) || seats.feels(0, three) || seats.newcomer() != kNone;
         for (Device* device : devices) device->button(button, false);
         steps(3);
@@ -164,11 +169,13 @@ void check_further(Program& program, std::unique_ptr<Device>& first, Device& sec
     program.step();
     check(!seats.feels(0, three) && !seats.feels(1, three), "once somebody has come, nobody feels a third one");
     check(!press({&second, &third}, 0) && input.controller_in_hand() == one, "the same controller in another slot moves nobody");
+    check(knocks == 0, "and nobody has knocked");
     third.button(2, true);
     program.step();
     check(!input.anything_pressed(0) && !input.anything_pressed(1), "nor does anybody else's");
     third.button(2, false);
     check(!press({&third}, 2) && input.controller_in_hand() == one, "however long");
+    check(knocks == 1, "but it says once that somebody would like to play");
 
     // His own goes, and he takes up another one. The second one's does not count for that.
     first.reset();

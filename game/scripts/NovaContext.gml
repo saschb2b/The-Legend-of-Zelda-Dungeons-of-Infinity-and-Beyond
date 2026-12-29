@@ -29,7 +29,7 @@ function NovaContextHint(layout, status_left, label = undefined) {
 }
 
 function NovaContextMotion() {
-    return {visibility: 0, alpha: 0, label: "", shown_label: "", text_visibility: 1, text_alpha: 1, found: noone, sign: NovaThing_NewSign()};
+    return {visibility: 0, alpha: 0, label: "", shown_label: "", text_visibility: 1, text_alpha: 1, found: noone, there: false, sign: NovaThing_NewSign()};
 }
 
 function NovaContextAdvance(motion, label, seconds) {
@@ -88,6 +88,7 @@ function NovaContextUpdate(seconds) {
     if (label == "" && oLink.State == LinkState.PickUp && instance_exists(oLink.ItemHolding) && motion.label == "LIFT") label = "LIFT";
     NovaContextAdvance(motion, label, seconds);
     // In one shared picture there is no footer for each player. The word belongs to the crystal there, just as in HD.
+    motion.there = label == "RAISE" && motion.shown_label == label;
     if (motion.shown_label != "RAISE") motion.sign.stand = undefined;
     else if (label == "RAISE") {
         motion.sign.thing = motion.found;

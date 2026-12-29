@@ -102,6 +102,7 @@ bool Seats::is_back(int slot) const { return is_open_ && slot == former_ && sinc
 void Seats::come(int slot) {
     const bool is_his = is_open_ ? is_back(slot) : hand_ == kNone || hand_ == kKeys;
     if (is_open_) newcomer_ = is_his ? hand_ : slot;
+    else knocks_ = !is_his;
     if (newcomer_ >= 0 && newcomer_ < Controllers::kSlots) beside_keys_ |= 1u << newcomer_;  // the keys do not come of it
     if (is_his) take_up(slot);
 }
@@ -183,6 +184,7 @@ bool Seats::accept(const Controllers& controllers, const Keyboard& keyboard) {
 void Seats::begin_step(const Controllers& controllers, const Keyboard& keyboard, int hand) {
     follow(controllers, keyboard, hand);
     newcomer_ = taken_up_ = kNone;
+    knocks_ = false;
     const bool begins = any_of_theirs([&](int slot) { return slot == kKeys ? keyboard.pressed(Keyboard::kAnyKey) : controllers.begun(slot); });
     const bool moves = any_of_theirs([&](int slot) { return controllers.moves(slot); });
     quiet_ = begins ? 0 : quiet_ + 1;

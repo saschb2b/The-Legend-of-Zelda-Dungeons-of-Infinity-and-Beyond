@@ -33,11 +33,12 @@ def check(good, what):
 class Player:
     """Somebody with a folder of their own, who starts the game again and again."""
 
-    def __init__(self, place, name, options=''):
+    def __init__(self, place, name, options='', has_played=True):
         self.name, self.folder = name, Path(place) / name.replace(' ', '-')
         (self.folder / 'savedata').mkdir(parents=True)
         (self.folder / 'zeldadoi.port').symlink_to(GAME)
-        (self.folder / 'savedata/nova-menu.ini').write_text('[Menu]\nPlayer="0.000000"\n')  # the very first start has no menu (NovaFirst.gml)
+        if has_played:  # the very first start has no menu (NovaFirst.gml)
+            (self.folder / 'savedata/nova-menu.ini').write_text('[Menu]\nPlayer="0.000000"\n')
         if options:
             (self.folder / 'savedata/options.ini').write_text(options)
 
@@ -94,6 +95,16 @@ def sees_nothing(place):
     check('HDR is on trial' not in player.said, 'what somebody has kept is not on trial')
 
 
+def is_new(place):
+    """The Off that the net writes is nobody's choice, so the next start is still the very first one: a button leads into the forest"""
+    player, calm = Player(place, 'who is new', has_played=False), '[Accessibility]\nAtFirst="0.000000"\n'
+    player.play(300)
+    player.check(True, TRIAL, calm)
+    player.play(900, 1000, presses=taps(MENU, START))
+    player.check(False, '', calm + OFF)
+    check('Now at The forest' in player.said, f'{player.name}: that is not the forest:\n{player.said}')
+
+
 def finds_nothing(place):
     """The same in an adventure that began with any button. Whoever closes the window twice means it, and has not seen the question."""
     player = Player(place, 'who closes it twice')
@@ -126,8 +137,8 @@ def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__.strip())
     PROGRAM, GAME, PACK = (Path(word).resolve() for word in sys.argv[1:])
-    with tempfile.TemporaryDirectory() as place, ThreadPoolExecutor(4) as at_once:
-        for done in [at_once.submit(test, place) for test in (sees_nothing, finds_nothing, plays_on, leaves)]:
+    with tempfile.TemporaryDirectory() as place, ThreadPoolExecutor(5) as at_once:
+        for done in [at_once.submit(test, place) for test in (sees_nothing, is_new, finds_nothing, plays_on, leaves)]:
             done.result()
     print(f'{len(mistakes)} wrong')
     return bool(mistakes)

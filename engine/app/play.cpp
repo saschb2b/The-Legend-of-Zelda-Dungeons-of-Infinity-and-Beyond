@@ -134,17 +134,18 @@ struct Play::BackgroundPrograms {
 
 void Play::begin_programs(bool title) {
     ShaderSet& shaders = engine_->hd_view.shaders();
-    if (title) {
-        title_quality_ = static_cast<int>(shaders.requested());
-        if (environment("BEYOND_TITLE_SHADERS") == "0") return;
-    }
+    if (title) title_quality_ = static_cast<int>(shaders.requested());
     if (!begun_ || program_->options.crashed || keeping_ != Graphics::Keeping::kBySystem) return;
     const std::string& chip = engine_->about.chip;
 #if defined(_WIN64)
     if (chip.find("Radeon") == std::string::npos) return;
-    if (!title && environment("BEYOND_TITLE_SHADERS") == "0") return;
+    // A Radeon driver can offer parallel compilation on the desktop but block the window in ES.
+    // Ask the context we actually use, for the rooms as well as for the title.
+    const std::string trial = environment("BEYOND_TITLE_SHADERS");
+    if (trial == "0" || (trial != "1" && !drawing_.graphics.translates_on_the_side())) return;
 #else
     if (chip.find("Mesa") == std::string::npos) return;
+    if (title && environment("BEYOND_TITLE_SHADERS") == "0") return;
 #endif
     // Keep the extra context and compiler stack off small handhelds. Never retry a failed context every frame.
     if (memory_of_device() < 4096) return;
