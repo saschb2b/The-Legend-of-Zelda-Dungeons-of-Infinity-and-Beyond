@@ -1,4 +1,4 @@
-// The shader of the beams that turn over the arcade, and of the light where they end on its carpet (arcade_spots.h).
+// The shader of the beams that turn over the arcade, of the light where they end on its carpet, and of the ribbons in the air of its ducts (arcade_spots.h).
 #pragma once
 
 namespace beyond {
@@ -26,9 +26,25 @@ varying vec3 place;
 varying vec3 way;
 varying vec3 there;
 uniform vec3 Tint;
-uniform vec2 Drifts, Ends;      // how far the haze has drifted, and from where to where along it a beam goes out
-uniform float Lies;             // on the floor
+uniform vec2 Drifts, Ends;      // how far the haze has drifted, and from where to where along it a beam goes out. For ribbons: two waves that go along them, and how far they hang down
+uniform float Lies;             // 1: on the floor, 2: three ribbons, tied where it begins
+vec4 ribbons(float down, float far) {
+    vec4 seen = vec4(0.0);
+    for (int i = 0; i < 3; i++) {
+        float one = float(i), ends = 0.74 + 0.26 * fract(one * 0.62 + 0.3);
+        float at = (one - 1.0) * 3.0 + far * (far * Ends.x + 1.7 * sin(far * 6.5 - Drifts.x + one * 2.1) + 0.7 * sin(far * 11.0 - 2.0 * Drifts.y + one));
+        float turned = cos(far * 5.0 - Drifts.x + one * 1.3), there = (1.0 - smoothstep(0.35 + 0.35 * abs(turned), 0.80 + 0.35 * abs(turned), abs(down - at))) * step(far, ends);
+        vec3 dyed = i == 0 ? vec3(1.0, 0.47, 0.86) : i == 1 ? vec3(0.90, 0.90, 0.92) : vec3(0.44, 0.99, 0.94);
+        seen = mix(seen, vec4(dyed * (0.72 + 0.28 * turned), 1.0), there);
+    }
+    return seen;
+}
 void main() {
+    if (Lies > 1.5) {
+        vec4 seen = ribbons(place.x, place.z);
+        gl_FragColor = vec4(seen.rgb * Tint, seen.a);
+        return;
+    }
     float across = place.x / place.y, much;
     if (Lies > 0.5) {
         float down = place.z * 2.0 - 1.0;

@@ -19,6 +19,11 @@ double smooth(double from, double to, double at) {
     const double part = std::clamp((at - from) / (to - from), 0.0, 1.0);
     return part * part * (3 - 2 * part);
 }
+// Where something is while the walls around him lean back (leaning.h)
+Vector leant(const TiltedCamera& camera, const Vector& at) {
+    const Leaning::Point there = camera.leaning().at(at.x, at.y, at.z);
+    return {there.x, there.y, there.z};
+}
 void put_way(Graphics& graphics, const char* name, const Vector& way) { put(graphics, name, {static_cast<float>(way.x), static_cast<float>(way.y), static_cast<float>(way.z)}); }
 
 }  // namespace
@@ -46,7 +51,7 @@ Vector ArcadeSpots::lights_up(const Box& box, double time) {
 
 void ArcadeSpots::update(const UpperStorey* hall, double x, double y, double time, float open) {
     constexpr double kWide = 15, kLongest = 1.7;
-    all_.clear();
+    all_.clear(), mouths_.clear();
     x_ = x, y_ = y;
     if (!hall) return;
     const Vector corner{x, y, 0};
@@ -60,6 +65,11 @@ void ArcadeSpots::update(const UpperStorey* hall, double x, double y, double tim
         // It falls on the floor aslant, and so what it lights up there is longer than wide.
         const double high = from.z / std::max(length(way), 1.0);
         all_.push_back({from + corner, to + corner, box.colour * (1 - 0.6f * open), kWide, kWide * std::min(1 / std::max(high, 0.1), kLongest)});
+    }
+    for (const UpperStorey::Run& run : hall->runs) {
+        if (!is_around || run.is_across() || run.hangs_out <= 0) continue;
+        const Vector way{run.out() * ArcadeGallery::kBlows.y, 0, ArcadeGallery::kBlows.z};
+        for (const double along : ArcadeGallery::kMouths) mouths_.push_back({Vector{run.at + run.out() * ArcadeGallery::kDuctOut, y + along, hall->crown + ArcadeGallery::kDuct} + way * ArcadeGallery::kMouth, way});
     }
 }
 
@@ -113,18 +123,42 @@ void ArcadeSpots::draw_in_air(Graphics& graphics, const ShaderSet& shaders, cons
     const bool goes_down = camera.is_around();
     put(graphics, "Ends", {goes_down ? 0.30f : 0.04f, goes_down ? 1.0f : 0.36f});
     for (const Beam& beam : all_) {
-        const Vector way = beam.to - beam.from, half = beam.from + way * 0.5, to_eye = eye - half, aside = cross(unit(way), unit(to_eye));
+        const Vector from = leant(camera, beam.from), way = beam.to - from, half = from + way * 0.5, to_eye = eye - half, aside = cross(unit(way), unit(to_eye));
         // Haze throws most of a light on, and less of it back or aside: a beam that comes towards an eye is brighter. One that comes right into it has no side.
         const double turned = length(aside), towards = std::max(dot(unit(way), unit(to_eye)), 0.0), strong = smooth(0.10, 0.35, turned) * (0.62 + 0.55 * towards * towards);
         if (strong <= 0) continue;
-        put_way(graphics, "From", beam.from);
+        put_way(graphics, "From", from);
         put_way(graphics, "Along", way);
         put_way(graphics, "Aside", unit(aside));
         put(graphics, "Wide", {kMirror, static_cast<float>(beam.wide)});
         put(graphics, "Tint", beam.colour * static_cast<float>(0.66 * strong));
         put_picture(graphics, graphics.plain().texture, {-1, 0, 1, 1});
     }
+    if (camera.is_around()) draw_ribbons(graphics, camera, now);
     graphics.set_shader(-1);
+}
+
+// Three at each mouth, on one card that turns around the way of the air to the eye
+void ArcadeSpots::draw_ribbons(Graphics& graphics, const TiltedCamera& camera, double time) const {
+    constexpr double kLong = 16, kHalf = 9;
+    const TiltedCamera::Way at = camera.eye();
+    const Vector eye{static_cast<double>(at.x), static_cast<double>(at.y), static_cast<double>(at.z)};
+    graphics.set_blend_factors(2, 6, 1, 2);
+    put(graphics, "Lies", 2.0f);
+    put(graphics, "Wide", {static_cast<float>(kHalf), static_cast<float>(kHalf)});
+    put(graphics, "Tint", Colour{0.62f, 0.60f, 0.66f});
+    for (size_t i = 0; i < mouths_.size(); i++) {
+        const Vector from = leant(camera, mouths_[i].at), way = leant(camera, mouths_[i].at + mouths_[i].way * kLong) - from, aside = cross(unit(way), unit(eye - from));
+        if (length(aside) < 0.05) continue;
+        const Vector down = unit(aside) * (aside.z > 0 ? -1.0 : 1.0);
+        const double begins = 1.7 * static_cast<double>(i);  // No two of them flutter alike.
+        put_way(graphics, "From", from);
+        put_way(graphics, "Along", way);
+        put_way(graphics, "Aside", down);
+        put(graphics, "Drifts", {static_cast<float>(std::fmod(time * 0.19 + begins, kTurn)), static_cast<float>(std::fmod(time * 0.083 + 2 * begins, kTurn))});
+        put(graphics, "Ends", {static_cast<float>(-6 * down.z), 0.0f});
+        put_picture(graphics, graphics.plain().texture, {-1, 0, 1, 1});
+    }
 }
 
 }  // namespace beyond

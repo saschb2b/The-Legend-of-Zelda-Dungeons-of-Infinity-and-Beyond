@@ -28,7 +28,7 @@ constexpr double kPi = 3.14159265358979;
 constexpr StoreyMason::Dusk kDusk{0.0062, 0.002, 0.02};
 constexpr int kBays = 7, kSignBay = 5;  // from corner to corner. The tower with the bell hides those in the middle from whoever comes in
 // Over the crown of the wall below
-constexpr double kSill = 2.4, kDeckLow = 25.4, kDeck = ArcadeGallery::kFloor, kKerb = 31.6, kRail = ArcadeGallery::kRail, kPipe = 67, kRing = 90, kRoof = 98;
+constexpr double kSill = 2.4, kDeckLow = 25.4, kDeck = ArcadeGallery::kFloor, kKerb = 31.6, kRail = ArcadeGallery::kRail, kPipe = ArcadeGallery::kDuct, kRing = 90, kRoof = 98;
 constexpr double kPost = 3.5, kPostOut = 4.2;  // half as wide as a post of steel, and how far it stands out
 constexpr double kSignFoot = 54.5, kSignApart = 37;  // where the feet of the cucco run, and how far each of its pictures is from the next
 constexpr double kLampBack = 4.5;  // so far from the edge of the gallery its lamps stand
@@ -457,7 +457,7 @@ std::vector<Knot> ArcadeWall::bent(const std::vector<Vector>& corners, double th
 // A mouth in the side of the duct, with a grille, that blows down into the hall
 void ArcadeWall::outlet(double place, double out, double high) const {
     const double x = right_of(place);
-    const Vector way{0, 0.80, -0.60}, from{x, out, high}, mouth = from + way * 13.5, up = cross(way, {1, 0, 0});
+    const Vector way = ArcadeGallery::kBlows, from{x, out, high}, mouth = from + way * ArcadeGallery::kMouth, up = cross(way, {1, 0, 0});
     pipe({{from + way * 3, 4.4}, {from + way * 9, 4.4}, {from + way * 12.6, 6.2}, {mouth, 6.2}, {mouth + way * 0.01, 5.2}}, {1, 0, 0}, site_.fine ? 12 : 6, sheet(0.8));
     Modeller model = at(1);
     const Vector right{1, 0, 0};
@@ -467,7 +467,8 @@ void ArcadeWall::outlet(double place, double out, double high) const {
     lay(4.4, 4.4, 0, -0.5, painted(PaintBox::kBlack, Matter::kPlaster, 0.3, 1));
     if (!site_.fine) return;
     for (int i = -2; i <= 2; i++) lay(5.3 * std::sqrt(1 - i * i / 9.0), 0.45, i * 1.9, 0.1, sheet(0.7));
-    // Ribbons that somebody has tied to the grille. The air that comes out carries them, and further away they hang down.
+    if (around_) return;
+    // Ribbons that somebody has tied to the grille. The air that comes out carries them, and further away they hang down. Those that an eye in the hall sees flutter (ArcadeSpots::draw_ribbons).
     constexpr PaintBox::Colour kRibbons[] = {PaintBox::kNeonPink, PaintBox::kPaleSteel, PaintBox::kNeonTeal};
     for (int i = 0; i < 3; i++) {
         const double aside = (i - 1) * 3.2, long_way = 11 + 4 * dice(static_cast<int>(place), i, 5), turns = 2 * kPi * dice(static_cast<int>(place), i, 6);
@@ -482,7 +483,7 @@ void ArcadeWall::outlet(double place, double out, double high) const {
 // A duct brings the air: out of the wall in the south, along the west and around the corner into the north, and beside the sign up through the roof. Another one comes down in the east and goes on
 // along that wall. Pipes for water and wires go beside them.
 void ArcadeWall::air() const {
-    const double thick = around_ ? 7 : 5.4, out = around_ ? 13 : 9.2, round = thick * 1.9, above_beam = kRing + 0.5;
+    const double thick = around_ ? 7 : 5.4, out = around_ ? ArcadeGallery::kDuctOut : 9.2, round = thick * 1.9, above_beam = kRing + 0.5;
     const int sides = site_.fine ? 14 : 6;
     const Paint metal = sheet(0.9), wires = iron(PaintBox::kDarkIron, 0.8);
     const Vector to_room{0, 1, 0};
@@ -524,7 +525,7 @@ void ArcadeWall::air() const {
         pipe({{at - way * 0.6, thick}, {at - way * 0.59, thick + 0.8}, {at + way * 0.6, thick + 0.8}, {at + way * 0.8, thick * 0.5}, {at + way * 0.81, 0.05}}, {0, is_turned() ? -1.0 : 1.0, 0}, sides, metal);
     }
     hang(begins + (west ? 0 : round), ends);
-    for (const int bay : {1, 3}) outlet(middle(bay), out, kPipe);
+    for (const double along : ArcadeGallery::kMouths) outlet(first_ - ArcadeGallery::kEdge + along, out, kPipe);
     // Thin ones below it, and one that goes down at a post
     const double low = kPipe - thick - 5, down = west ? post(5) - 6 : post(2) + 6;
     const auto thin = [&](std::vector<Vector> corners, double wide_one) {

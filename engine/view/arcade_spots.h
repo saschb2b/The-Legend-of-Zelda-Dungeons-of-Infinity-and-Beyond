@@ -38,7 +38,7 @@ public:
     bool empty() const { return all_.empty(); }
     Colour on(double x, double y) const;  // what falls on somebody whose feet are there
     void draw_on_floor(Graphics& graphics, const ShaderSet& shaders, const TiltedCamera& camera) const;
-    void draw_in_air(Graphics& graphics, const ShaderSet& shaders, const TiltedCamera& camera, float time) const;  // only in the full qualities
+    void draw_in_air(Graphics& graphics, const ShaderSet& shaders, const TiltedCamera& camera, float time) const;  // only in the full qualities, and for an eye in the hall with the ribbons
 
 private:
     struct Beam {
@@ -46,7 +46,14 @@ private:
         Colour colour;
         double wide, deep;  // half of its light on the floor, across its way and along it
     };
+    // Where a duct blows into the hall, and which way. Somebody has tied ribbons to the grille there.
+    struct Mouth {
+        Vector at, way;
+    };
+    void draw_ribbons(Graphics& graphics, const TiltedCamera& camera, double time) const;
+
     std::vector<Beam> all_;
+    std::vector<Mouth> mouths_;
     double x_ = 0, y_ = 0;
 };
 
