@@ -1,6 +1,7 @@
 #include "view/shader_set.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <iterator>
 
 #include "core/stopwatch.h"
@@ -216,7 +217,7 @@ std::string complete(Quality quality, bool is_bright, const std::string& text) {
 }  // namespace
 
 bool ShaderSet::is_in_depth(Kind kind) {
-    constexpr Kind kSolid[] = {kRelief, kBody, kStorey, kPlant, kMeadow, kAroundPlant, kAroundMeadow, kCard, kFigure, kGameFigure, kPaintedThing, kWindow, kTallWindow, kSoot, kWay, kLava, kFall, kDrain, kRill, kFlame, kTorch, kEmber};
+    constexpr Kind kSolid[] = {kRelief, kReliefFloorDry, kReliefWallDry, kReliefWall, kBody, kStorey, kPlant, kMeadow, kAroundPlant, kAroundMeadow, kCard, kFigure, kGameFigure, kPaintedThing, kWindow, kTallWindow, kSoot, kWay, kLava, kFall, kDrain, kRill, kFlame, kTorch, kEmber};
     return std::find(std::begin(kSolid), std::end(kSolid), kind) != std::end(kSolid);
 }
 
@@ -289,7 +290,21 @@ void ShaderSet::add_all(Quality quality, bool around) {
         add(kMeadow, "meadow", {reads, kLight, kStill, kKeptThere, kKeptFromPlant, kPastWalls, kSunlightAtCorners, kGusts, kGrowing, kMeadowCorner, kMeadowVertex}, {reads, kToned, kNight, kShoulder, kLight, kStill, kMeadowShape, kMeadowFragment, kWays, kMeadowMain});
         add(kCard, "card", {kFigureVertex, kFigureVertexMain}, {"#define LIT\n", kSharp, kPatternReads, kNight, kWetness, kShoulder, kReturns, kLight, kStill, kShining, kKeptThere, kKeptFromFigure, kGate, kWading, kJewelLight, kCardReads, kIce, kCardFull});
     } else {
-        add(kRelief, "relief", {reads, kLight, kGameLight, kDull, kKeptThere, kKeptAtCorners, kNight, kBehindWindows, kReliefCorner, kFamily, kLedgeOnTop, kTop, kShadeOfCliffs, kReliefVertex}, {kToned, kSharp, kSkinPlain, kPatternReads, kClose, kGusts, kNight, kShoulder, "uniform sampler2D Shadow;\n", kOnBlueStone, kSunlightOnCanvas, kSunPast, kOnWarm, kDrawn, kWater, kBrighter, kNetBelow, kPour, kRings, kPuddles, kLedgeOnTop, kTop, kFromAbove, kOnStone, kStoneOfWallPlain, kPolished, kBladeInFloor, kMarkOnTop, kSkyInWater, kSkyOnWater, kPoolAt, kRainedPlain, kSmoothStone, kPolishedPlain, around ? kDarkOverWalls : "", kReliefPlain});
+        if (quality == Quality::kSmallest && !std::getenv("BEYOND_FULL_RELIEF")) {
+            const char* const dark_over = around ? kDarkOverWalls : "";
+            const char* const close_piece = around ? kClose : "";
+            add(kReliefFloorDry, "relief (floor, dry)", {"#define RELIEF_FLOOR\n#define RELIEF_DRY\n#define RELIEF_FLOOR_DRY\n", kReliefCorner, kFamily, kReliefVertex},
+                {"#define RELIEF_FLOOR\n#define RELIEF_DRY\n#define RELIEF_FLOOR_DRY\n", kToned, kSharp, kSkinPlain, kPatternReads, close_piece, "uniform vec4 Night;\n", kShoulder, "uniform sampler2D Shadow;\n", kOnBlueStone, kSunlightOnCanvas, kOnWarm, kDrawn, kMarkOnTop, kSmoothStone, kPolishedPlain, dark_over, kReliefPlain});
+            add(kRelief, "relief (floor)", {"#define RELIEF_FLOOR\n", reads, kLight, kGameLight, kDull, kKeptThere, kKeptAtCorners, kNight, kBehindWindows, kReliefCorner, kFamily, kLedgeOnTop, kTop, kShadeOfCliffs, kReliefVertex},
+                {"#define RELIEF_FLOOR\n#define RELIEF_WET_FLOOR\n", kToned, kSharp, kSkinPlain, kPatternReads, close_piece, "uniform vec4 Night;\nuniform vec4 Soaked;\nuniform vec4 Burst;\n", kShoulder, "uniform sampler2D Shadow;\n", kOnBlueStone, kSunlightOnCanvas, kOnWarm, kDrawn, kWater, kPour, kPuddles, kPolished, kBladeInFloor, kMarkOnTop, kSkyInWater, kSkyOnWater, kPoolAt, kRainedPlain, kSmoothStone, kPolishedPlain, dark_over, kReliefPlain});
+            add(kReliefWallDry, "relief (wall, dry)", {"#define RELIEF_WALL\n#define RELIEF_DRY\n", reads, kLight, kGameLight, kDull, kKeptThere, kKeptAtCorners, kNight, kBehindWindows, kReliefCorner, kFamily, kLedgeOnTop, kTop, kShadeOfCliffs, kReliefVertex},
+                {"#define RELIEF_WALL\n#define RELIEF_DRY\n", kToned, kSharp, kSkinPlain, around ? kPatternReads : "", close_piece, "uniform vec4 Night;\n", kShoulder, "uniform sampler2D Shadow;\n", kOnBlueStone, kSunlightOnCanvas, kSunPast, kOnWarm, kDrawn, kLedgeOnTop, kTop, kFromAbove, kOnStone, kStoneOfWallPlain, kMarkOnTop, dark_over, kReliefPlain});
+            add(kReliefWall, "relief (wall)", {"#define RELIEF_WALL\n", reads, kLight, kGameLight, kDull, kKeptThere, kKeptAtCorners, kNight, kBehindWindows, kReliefCorner, kFamily, kLedgeOnTop, kTop, kShadeOfCliffs, kReliefVertex},
+                {"#define RELIEF_WALL\n", kToned, kSharp, kSkinPlain, kPatternReads, close_piece, "uniform vec4 Night;\n", kShoulder, "uniform sampler2D Shadow;\n", kOnBlueStone, kSunlightOnCanvas, kSunPast, kOnWarm, kDrawn, kWater, kPour, kLedgeOnTop, kTop, kFromAbove, kOnStone, kStoneOfWallPlain, kMarkOnTop, kSkyInWater, kSkyOnWater, dark_over, kReliefPlain});
+        } else {
+            add(kRelief, "relief", {reads, kLight, kGameLight, kDull, kKeptThere, kKeptAtCorners, kNight, kBehindWindows, kReliefCorner, kFamily, kLedgeOnTop, kTop, kShadeOfCliffs, kReliefVertex}, {"#define RELIEF_BOTH\n#define RELIEF_WET_FLOOR\n", kToned, kSharp, kSkinPlain, kPatternReads, kClose, kGusts, kNight, kShoulder, "uniform sampler2D Shadow;\n", kOnBlueStone, kSunlightOnCanvas, kSunPast, kOnWarm, kDrawn, kWater, kBrighter, kNetBelow, kPour, kRings, kPuddles, kLedgeOnTop, kTop, kFromAbove, kOnStone, kStoneOfWallPlain, kPolished, kBladeInFloor, kMarkOnTop, kSkyInWater, kSkyOnWater, kPoolAt, kRainedPlain, kSmoothStone, kPolishedPlain, around ? kDarkOverWalls : "", kReliefPlain});
+            if (quality == Quality::kSmallest) numbers[kReliefFloorDry] = numbers[kReliefWallDry] = numbers[kReliefWall] = numbers[kRelief];
+        }
         add(kBody, "body", {quality == Quality::kSmallest ? "#define BODY_GLINT\n" : "", kLight, kGameLight, kDull, kNight, kLeastLight, kLitWindows, kGusts, kBodyCorner, kFamily, kBodyVertex}, {kToned, kSharp, kSkinPlain, kFromAbove, kShoulder, kOnBlueStone, kSunlightOnCanvas, kOnWarm, kSoftShade, kRows, kPolished, kSteelOfBody, kBrighter, kOnItsFloor, kSunPast, kFilm, kMarkAbove, kBodyPlain});
         add(kStorey, "storey", {kLight, kGameLight, kDull, kNight, kLeastLight, kFamily, kToned, kShoulder, kBeating, kStoreyVertex}, {"uniform float Time;\n", kFilm, kStoreyFragment});
         add(kSingleLeaves, "leaves", {kGrowing, kWoodCorner, kPlantPageVertex}, {"#undef smoothstep\n", kToned, kShoulder, kPlantPageLight, kPlantShape, kPlantPlain, kWood, kWoodPlain, kPlantPlainMain});
@@ -488,11 +503,16 @@ std::vector<int> ShaderSet::for_rooms() const {
     std::vector<int> missing;
     if (!is_asked()) return missing;
     const auto quality = static_cast<Quality>(asked_);
-    if (!is_full(quality) || !is_added(quality)) return missing;
-    for (const Kind kind : kInRooms) {
-        const int shader = numbers_[set_of(quality)][kind];
-        if (!graphics_.is_prepared(shader)) missing.push_back(shader);
-    }
+    if (!is_added(quality)) return missing;
+    const int set = set_of(quality);
+    const auto add_missing = [&](const auto& kinds) {
+        for (const Kind kind : kinds) {
+            const int shader = numbers_[set][kind];
+            if (shader >= 0 && !graphics_.is_prepared(shader) && std::find(missing.begin(), missing.end(), shader) == missing.end()) missing.push_back(shader);
+        }
+    };
+    if (is_full(quality)) add_missing(kInRooms);
+    else if (quality == Quality::kSmallest && numbers_[set][kReliefFloorDry] != numbers_[set][kRelief]) add_missing(kInSmallRooms);
     return missing;
 }
 
@@ -502,17 +522,21 @@ void ShaderSet::add(Quality quality) {
     added_[set] = true;
     if (sees_around_ && !goes_around_[set]) add_around(quality), goes_around_[set] = true;
     std::vector<int>& all = all_[set];
-    // Before the title can be seen it has no need of a pool in the dungeon or a window. HeadStart goes on with these
-    // when it has time. On Mesa the title goes on with these in a second context.
+    // Before the title can be seen it has no need of a pool in the dungeon or a window, nor in Low of the three room-only relief variants.
+    // HeadStart goes on with these when it has time. On Mesa the title goes on with these in a second context.
+    const bool split_small = quality == Quality::kSmallest && numbers_[set][kReliefFloorDry] != numbers_[set][kRelief];
     std::vector<int>& outside = outside_[set];
     outside.clear();
     for (int kind = 0; kind < kKinds; kind++) {
         if (is_full(quality) && std::find(std::begin(kInRooms), std::end(kInRooms), kind) != std::end(kInRooms)) continue;
+        if (split_small && std::find(std::begin(kInSmallRooms), std::end(kInSmallRooms), kind) != std::end(kInSmallRooms)) continue;
         outside.push_back(numbers_[set][kind]);
     }
     all = outside;
     if (is_full(quality)) {
         for (const Kind kind : kInRooms) all.push_back(numbers_[set][kind]);
+    } else if (split_small) {
+        for (const Kind kind : kInSmallRooms) all.push_back(numbers_[set][kind]);
     }
     auto& forest = forest_[set];
     forest = outside;
@@ -520,6 +544,7 @@ void ShaderSet::add(Quality quality) {
         if (around_[set][kind] == numbers_[set][kind]) continue;
         all.push_back(around_[set][kind]);
         if (is_full(quality) && std::find(std::begin(kInRooms), std::end(kInRooms), kind) != std::end(kInRooms)) continue;
+        if (split_small && std::find(std::begin(kInSmallRooms), std::end(kInSmallRooms), kind) != std::end(kInSmallRooms)) continue;
         forest.push_back(around_[set][kind]);
     }
 }

@@ -15,6 +15,7 @@ float on_steel(vec3 light, vec3 colour) {
     float grey = dot(light, vec3(0.30, 0.59, 0.11));
     return clamp(grey, 0.92, 1.15) + 0.28 * smoothstep(0.50, 0.85, colour.g) * (1.0 - smoothstep(0.35, 1.0, grey));
 }
+#ifndef RELIEF_FLOOR
 // Paint on something round: its own colour above and on its left, dark red on the other side, and one light line along it.
 vec3 on_paint(vec3 colour, vec3 normal, vec3 light, float open) {
     float turned = clamp(1.30 * dot(normal, vec3(-0.46, -0.40, 0.79)) - 0.08, 0.0, 1.0), grey = dot(light, vec3(0.30, 0.59, 0.11));
@@ -41,6 +42,7 @@ vec3 steel(vec3 colour, vec3 normal, vec3 light, float open) {
     colour *= vec3(0.97, 1.0, 1.04) * ((turns.x + turns.y * turned) * on_steel(light, colour) * (0.40 + 0.60 * open));
     return min(colour, 1.2) + (1.0 - 0.5 * min(colour, 1.0)) * (0.36 * flash * flash * bright * open);
 }
+#endif
 )";
 
 // An upright blade that turns its broad side to us, on a quad that is a little larger (ReliefBuilder::add_blades). `drawn` is the pixel that has the

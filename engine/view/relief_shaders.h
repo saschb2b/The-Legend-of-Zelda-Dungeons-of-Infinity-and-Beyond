@@ -76,10 +76,14 @@ varying vec4 matter;
 varying vec4 weave;         // how much there is of every fine structure
 uniform float Housed;       // 1 in a house of the village: only there a wall has courses of wood and of plaster. The castle's stones have that matter, too.
 #else
+#ifndef RELIEF_FLOOR_DRY
 varying vec4 light;         // on what is not level, and how much of that of windows gets there (behind_windows). In the rain a level floor has other numbers here:
                             // how much one looks along it, whether the eye is close to the ground, and in alpha how far the crowns let the sky through
+#ifndef RELIEF_WALL
 uniform float Level;        // whether this is, and has its light from a canvas. Above 1: Relief::goes_on
+#endif
 uniform float Floor;        // the height of the floor that it belongs to
+#endif
 #endif
 #ifdef AROUND
 uniform vec4 Viewer;        // where the eye is that goes around the player. The last is 0: there is none
@@ -112,7 +116,9 @@ void main() {
     // A course of a wall has none of the structures of a drawing. In a house it says here whether it is of wood or of plaster (WallCourse::matter).
     if (drawn.w > 1.5) weave = vec4(0.0, abs(number - TIMBER) < 0.5 ? Housed : 0.0, 0.0, abs(number - PLASTERED) < 0.5 ? Housed : 0.0);
 #else
+#ifndef RELIEF_FLOOR_DRY
     light = vec4(0.0);
+#ifndef RELIEF_WALL
     if (Level > 0.5 && family.x >= 0.0) {  // below 0 it is steel, which never asks the canvas
         // Where the ground goes on in large pieces nobody knows of the gaps between their corners. There the moon is the same everywhere.
         if (Night.z > 0.0) {
@@ -121,6 +127,7 @@ void main() {
         }
         return;
     }
+#endif
     // Tops of walls are lighter along their edges.
     vec3 tone = vec3(1.0);
     float upright = 1.0 - smoothstep(0.85, 0.97, face.z), open = shade.x, broad = moonlight(world.xy), key = mix(shade.x, 1.0, 0.5);
@@ -149,6 +156,7 @@ void main() {
     leveled = 1.0 - upright;
     find_whole(face);
     light = vec4(limited(with_returned(dull_light(world, face, open, key, 0.2), open)) * (tone * own_light(1.0)), behind_windows(world));
+#endif
 #endif
 }
 )";
@@ -199,6 +207,8 @@ float out_of_pit() { return mod(drawn.w + 0.5, 2.0) > 1.0 ? clamp(1.8 + world.z 
 // It ends in the same place as the others beside it on the canvas.
 vec2 flat_place(vec2 from) { return clamp(from, Flat.zw + 0.5, Flat.zw + FlatSize); }
 vec4 flat_at(vec2 from) { return texture2D(gm_BaseTexture, flat_place(from) * Canvas.xy); }
+vec2 its_pixel() { return floor(drawn.xy) + 0.5 + at.xy - drawn.xy; }
+#ifndef RELIEF_WALL
 // Nobody has laid the way through a forest, so it does not end where its tiles do (woodland.h). So many pixels it is from here to its edge, and on
 // the way below 0.
 uniform float HasTrodden;     // 1 if this piece carries Relief::kTrodden, 0 otherwise
@@ -231,6 +241,8 @@ float edge_shade(float off) {
     return 1.0 - 0.40 * exp(-off * off * (off > 0.0 ? 0.20 : 0.14));
 #endif
 }
+#endif
+#ifndef RELIEF_FLOOR
 // The five tones of the game's cliffs, from the dark of their joints to the light (wall_colour): the boulders on their tops have no picture that
 // is drawn that late. One lies there with the tone that it says (crests.h), or grows out of the wall.
 vec3 rock() {
@@ -246,13 +258,16 @@ bool is_afar(vec2 from) {
     return min(on.x, on.y) < 0.0 || any(greaterThan(on, FlatSize + 0.5));
 }
 #endif
+#endif
 // Indoors the second number of Roof is a place on the canvas.
 bool in_snow() { return Roof.x < 0.0 && Roof.y > 1.5 && Roof.y < 2.5; }
 vec4 picture(bool roof, vec2 from) {
+#ifndef RELIEF_FLOOR
 #ifdef AROUND
     if (!roof && drawn.w > 1.5 && is_afar(from)) return vec4(Afar * (0.70 + 0.65 * fract(dot(floor(drawn.xy), vec2(0.37, 0.61)))), 1.0);
 #endif
     if (is_rock(roof)) return vec4(rock(), 1.0);
+#endif
     // Cliffs are of earth, with grass on them. In snow they are as dark as the shade of it, so that one sees where the room ends.
     if (roof && Roof.x < 0.0) {
         vec3 turf = in_snow() ? vec3(0.49, 0.54, 0.64) : mix(vec3(0.29, 0.61, 0.28), vec3(0.15, 0.25, 0.16), min(Roof.y, 1.0));
@@ -261,12 +276,14 @@ vec4 picture(bool roof, vec2 from) {
     }
     return texture2D(gm_BaseTexture, (roof ? from : flat_place(from)) * Canvas.xy);
 }
+#ifndef RELIEF_FLOOR
 // How much of it lies on a stone: where that faces up, and on those of walls also where they lean back.
 float snow_on(bool roof, float uneven) {
     float level = roof ? 0.70 : 0.56;
     return in_snow() ? smoothstep(level, level + 0.06, face.z + uneven) : 0.0;
 }
 const vec3 kSnowOnStone = vec3(0.68, 0.72, 0.80);
+#endif
 )";
 
 // What rain does to the ground: puddles, and rings where drops fall on them. rings.h works out the same.
@@ -937,19 +954,32 @@ void main() {
 )";
 
 constexpr const char* kReliefPlain = R"(
+#ifndef RELIEF_WALL
 // Here only the drawing tells the red and ochre threads from the paler sand.
 vec3 on_dunes(vec3 colour, float tone) {
     return mix(vec3(smoothstep(0.98, 1.13, tone)), vec3(0.38, 0.26, 0.22), smoothstep(0.0, 0.04, colour.r - 1.20 * colour.g));
 }
+#endif
+#ifndef RELIEF_FLOOR_DRY
 varying vec4 light;
+#endif
 varying vec4 family;
+#ifndef RELIEF_WALL
 uniform sampler2D Light;      // that on what is level: half of it, and in alpha how much shines white
+#endif
+#ifdef RELIEF_BOTH
 uniform float Level;          // whether this is
+#endif
 uniform float Floor;          // the height of what is
 uniform vec3 SunWay;
+#ifdef RELIEF_WET_FLOOR
 uniform vec3 Ways;            // the last: whether it rains
+#endif
 #ifdef AROUND
 uniform vec3 KeyFrom;
+#ifdef RELIEF_DRY
+uniform vec3 EyeAt;
+#endif
 #ifdef SMALL
 uniform vec4 Screen;          // the last: the height of the floor that it belongs to (kPuddles has it, too)
 #endif
@@ -962,14 +992,27 @@ void main() {
 #ifdef AROUND
     find_shown();
 #endif
+#ifdef RELIEF_WET_FLOOR
     if (is_steel(family)) {
         gl_FragColor = blade(light.rgb);
         if (Pane.x == 14.0 && Pane.w > 0.0) gl_FragColor.rgb += sun_of(texture2D(Shadow, at.zw + SunFall.xy * (world.z - Floor) * OnFloor.zw)) * (0.12 * gl_FragColor.a * shade.y);
         return;
     }
+#endif
+#ifdef RELIEF_FLOOR
+    bool roof = drawn.z > 0.5;
+#else
     bool roof = drawn.z > 0.5, plain = drawn.w > 1.5;
+#endif
+#ifndef RELIEF_DRY
     // Whoever looks into water sees what lies below it, somewhere else than on a dry floor. The steps of a wall stand in it and are none.
+#ifdef RELIEF_FLOOR
+    vec4 shore = Wet.x > 0.0 && face.z > 0.93 ? texture2D(Water, OnWater.xy + world.xy * OnWater.zw) : vec4(0.0);
+#else
     vec4 shore = Wet.x > 0.0 && face.z > 0.93 && !plain ? texture2D(Water, OnWater.xy + world.xy * OnWater.zw) : vec4(0.0);
+#endif
+#endif
+#ifndef RELIEF_WALL
     float off = 99.0;
     // Only the ground of the forest says so (Relief::kTrodden), and nothing is read for it anywhere else. Its rooms have a `Roof` like those of a dungeon:
     // below 0 is the turf around the village.
@@ -978,6 +1021,10 @@ void main() {
 #ifdef SMALL
     from = at.xy;  // In its skin lies the shade of what stands still, too (structure.h), and that of another place is another one.
 #endif
+#else
+    vec2 from = at.xy;
+#endif
+#ifndef RELIEF_DRY
     float water = shore.r;
     if (water > 0.0 && shore.b < 0.03 && Ground.a <= 0.0) {
         lies = 1.0;
@@ -986,21 +1033,41 @@ void main() {
         water = smoothstep(0.0, 0.10 * thin, hollow);
     }
     if (water > 0.01) from += look_into(shore) * (lies > 0.5 ? 1.0 : water);
+#endif
 #ifdef AROUND
     float near = close_there(EyeAt, world);
     vec4 fine = near > 0.0 ? close_at(vec3(world.xy, world.z - Floor), face) : kNothingClose;
     from += fine.rg * (CloseHue.a * near * smoothstep(0.965, 0.995, shade.x));
 #endif
+#ifdef RELIEF_FLOOR
+    vec2 where = read_skin(from);
+    vec4 pixel = picture(roof, HasTrodden > 0.0 && off > 0.0 && off < 90.0 ? middle : where);
+    // There are no blades and no soil between them as in the full quality. One lies over the other a little, or that edge would have steps.
+    if (HasTrodden > 0.0 && abs(off) < kSoftEdge) pixel = mix(flat_at(off > 0.0 ? at.xy : middle), pixel, 0.5 + 0.5 / kSoftEdge * abs(off));
+#else
+#ifdef RELIEF_WALL
+    vec2 where = plain ? its_pixel() : read_skin(from);
+    vec4 pixel = picture(roof, where);
+#else
     vec2 where = plain ? its_pixel() : read_skin(from);
     vec4 pixel = picture(roof, HasTrodden > 0.0 && off > 0.0 && off < 90.0 ? middle : where);
     // There are no blades and no soil between them as in the full quality. One lies over the other a little, or that edge would have steps.
     if (HasTrodden > 0.0 && abs(off) < kSoftEdge) pixel = mix(flat_at(off > 0.0 ? at.xy : middle), pixel, 0.5 + 0.5 / kSoftEdge * abs(off));
+#endif
+#endif
     float there = smoothstep(0.0, 0.35, shade.y) * pixel.a * (1.0 - Gone);
     if (there < 0.004) {
         gl_FragColor = vec4(0.0);
         return;
     }
+#ifdef RELIEF_FLOOR
+    vec3 colour = pixel.rgb * vec3(roof && Roof.x < 0.0 ? 1.0 : skin_tone) * (HasTrodden > 0.0 && off < 90.0 ? edge_shade(off) : 1.0);
+#else
+#ifdef RELIEF_WALL
+    vec3 colour = pixel.rgb * (plain ? hue_of_stone() * worked_stone(roof && !is_ledge()) : vec3(roof && Roof.x < 0.0 ? 1.0 : skin_tone));
+#else
     vec3 colour = pixel.rgb * (plain ? hue_of_stone() * worked_stone(roof && !is_ledge()) : vec3(roof && Roof.x < 0.0 ? 1.0 : skin_tone)) * (HasTrodden > 0.0 && off < 90.0 ? edge_shade(off) : 1.0);
+#endif
     // The better qualities also find more of the sky over the uppermost ledge of a wall. Here that of smooth stone has all of the light from above instead, though something stands
     // behind it: by that line one sees where a wall goes on further up. The pale edge of a rough one shows them no lamps for it, and here it never does. With all of that light
     // it would be a line of chalk around the whole room.
@@ -1008,12 +1075,15 @@ void main() {
     float uncovered = !is_rough && world.z - Floor > 33.0 ? 1.0 : shade.x;
     if (plain && Roof.x >= 0.0 && !is_top()) colour = is_edge() ? from_above(colour, 1.0, is_pale() * (is_rough ? 0.3 : 1.0)) : from_above(colour, face.z, comes_there(world.z - Floor, uncovered) * (1.0 - Swept));
     if (plain) colour = mix(colour, kSnowOnStone, snow_on(roof, 0.0));
+#endif
     // A little darker than the blades that stand on it here and there (meadow_builder.h)
     bool is_level = face.z >= 0.93;
 #ifdef SMALL
+#ifndef RELIEF_FLOOR
     // Indoors a wall cap has neither the grass nor the dyes of a floor.
     // Keep the colour of the upright face of its stone.
     is_level = is_level && (!plain || Roof.x < 0.0);
+#endif
 #endif
 #ifdef AROUND
     is_level = is_level || CloseBy.w > 0.5;
@@ -1028,7 +1098,11 @@ void main() {
         colour *= close_on(fine, near) * CloseBy.w;
         float level_there = 0.75 * smoothstep(140.0, 380.0, distance(EyeAt, world));  // as in the full quality
         vec3 looks = normalize(vec3(face.xy * (1.0 - level_there) + fine.rg * (CloseBy.y * near), max(face.z, 0.2)));
+#ifdef RELIEF_FLOOR
+        falls = mix(shade.x, 1.0, 0.4) * mix(shade.y, 1.0, 0.25) * clamp(0.45 + 0.55 * dot(looks, KeyFrom) / max(KeyFrom.z, 0.25), 0.40, 1.3);
+#else
         falls = mix(shade.x, 1.0, 0.4) * own_light(1.0) * clamp(0.45 + 0.55 * dot(looks, KeyFrom) / max(KeyFrom.z, 0.25), 0.40, 1.3);
+#endif
     }
 #endif
     colour = mix(toned(colour * (1.0 - 0.12 * grass), family.xyz), colour, skin_own);
@@ -1041,6 +1115,54 @@ void main() {
         colour *= 1.0 + small * ((blade.b - 0.60) * 1.1 - dot(blade.rg - 0.5, vec2(0.35, 0.45)) + (blade.a - 0.5) * vec3(0.44, 0.22, -0.12));
     }
 #endif
+#ifdef RELIEF_FLOOR
+#ifdef RELIEF_DRY
+    vec4 much = texture2D(Light, at.zw) * vec4(2.0, 2.0, 2.0, polished(pixel.rgb));
+#else
+    vec4 much = texture2D(Light, at.zw + lean * (lies * 12.0) * OnFloor.zw) * vec4(2.0, 2.0, 2.0, mix(polished(pixel.rgb), 1.0, lies * smoothstep(0.0, 0.5, hollow)));
+#endif
+    vec3 glass_light = vec3(0.0);
+#ifdef AROUND
+    much.rgb *= falls;
+#endif
+    if (Pane.x == 14.0 && Pane.w > 0.0) much.rgb += 0.66 * sun_of(texture2D(Shadow, at.zw)) * on_dunes(pixel.rgb, skin_tone);
+    if (Polish.y > 0.0) much.rgb += light_in_floor(much);
+    much.rgb *= mix(ShadeHue, vec3(1.0), smoothstep(0.60, 0.90, skin_tone));
+#ifndef RELIEF_DRY
+    if (Ways.z > 0.0) much.rgb *= mix(vec3(0.74, 0.90, 1.02), vec3(1.9, 1.75, 1.45), light.a);
+#endif
+    much *= mix(vec4(0.50, 0.50, 0.50, 0.25 - 0.25 * grass), vec4(1.0, 1.0, 1.0, 1.0 - 0.75 * grass), shade.x) * vec4(1.0, 1.0, 1.0, smoothstep(0.02, 0.14, max(colour.g, other)));
+    {
+        bool top = roof && abs(world.z) > 2.0;
+        float storms = step(0.001, Night.z);  // storm_shade.h
+        vec4 dark = texture2D(Shadow, at.zw);
+        dark = top ? vec4(mark_on_top(dark.r) * (1.0 - storms) * smoothstep(0.3, 0.6, face.z), 0.0, 0.0, 0.0) : dark * smoothstep(0.0, 0.3, face.z);
+        much.rgb *= (1.0 - mix(0.80 - 0.28 * dark.a, 0.62, storms) * dark.r) * (1.0 - Darker * dark.a) * mix(vec3(1.0), ShadeHue, max(dark.a, dark.r));
+        if (Pane.w > 0.0 && !top) {
+            vec3 arrives = sun_of(dark);
+            if (below_lake(dark)) {
+                glass_light = arrives * max(dot(face, SunWay) / SunWay.z, 0.0) * vec3(0.125, 0.54, 0.58);
+            } else {
+                vec3 crest = Pane.x == 14.0 ? on_dunes(pixel.rgb, skin_tone) : vec3(1.0);
+                much.rgb += crest * 0.6 * on_warm(arrives, pixel.rgb) * max(dot(face, SunWay) / SunWay.z, 0.0);
+            }
+        }
+    }
+#else
+#ifdef RELIEF_WALL
+    vec4 much = vec4(light.rgb, 0.0);
+    {
+        bool top = roof && abs(world.z) > 2.0 && !is_row();
+        float storms = step(0.001, Night.z);  // storm_shade.h
+        vec4 dark = texture2D(Shadow, at.zw);
+        dark = top ? vec4(mark_on_top(dark.r) * (1.0 - storms) * smoothstep(0.3, 0.6, face.z), 0.0, 0.0, 0.0) : dark * smoothstep(0.0, 0.3, face.z);
+        much.rgb *= (1.0 - mix(0.80 - 0.28 * dark.a, 0.62, storms) * dark.r) * (1.0 - Darker * dark.a) * mix(vec3(1.0), ShadeHue, max(dark.a, dark.r));
+        if (Pane.w > 0.0 && !top) {
+            vec3 arrives = sun_past(at.zw + SunFall.xy * (world.z - Floor) * OnFloor.zw, world.z - Floor) * light.a;
+            much.rgb += 0.6 * on_warm(arrives, pixel.rgb) * max(dot(face, SunWay) / SunWay.z, 0.0);
+        }
+    }
+#else
     vec4 much = vec4(light.rgb, 0.0);
     vec3 glass_light = vec3(0.0);
     // What lies free breaks the light of a lamp a little. Below what stands on a floor its stones have no part in the shine, but for the shallows at the edge.
@@ -1083,11 +1205,18 @@ void main() {
             }
         }
     }
+#endif
+#endif
     if (Pane.x == 14.0 && Pane.w > 0.0) colour = in_wine(colour, 1.0 - smoothstep(0.34, 0.88, shade.x));
+#ifndef RELIEF_DRY
     if (lies > 0.5) much.a *= 1.0 + 0.2 * lay_damp(1.0, 0.0, colour);
+#endif
+#ifndef RELIEF_FLOOR
     // The edge of a rough stone shows what falls on it, as far as it has not chipped and looks up: the lower rim of one that hangs over does not. Where the game shows nothing of
     // a dark room it shines no more than the floor there.
     if (plain && Rough > 0.0) much.a += 0.30 * rubbed * smoothstep(0.35, 0.70, face.z) * clamp(max(much.r, max(much.g, much.b)) - 0.5, 0.0, 1.0) * smoothstep(0.02, 0.14, max(pixel.r, max(pixel.g, pixel.b)));
+#endif
+#ifndef RELIEF_DRY
     if (water > 0.01) {
         vec3 sea = pour(shore, colour);
         float seen = 1.0, covers = water, thick = step(Ground.a, -0.5);
@@ -1129,15 +1258,30 @@ void main() {
         float shaft = texture2D(Shadow, at.zw + lean * 8.0 * OnFloor.zw).g;
         shines += vec3(0.25, 0.32, 0.38) * (shaft * water * smoothstep(0.08, 0.55, lines + fold * 1.8));
     }
+#ifndef RELIEF_WALL
+#ifdef RELIEF_FLOOR
+    if (Ways.z > 0.0) {
+        float bare = (1.0 - water) * (1.0 - smoothstep(0.02, 0.07, colour.g - max(colour.r, colour.b)));
+        if (bare > 0.0) lay_puddles(bare * Ways.z, off, light, Wet.z, colour, much, shines);
+    }
+    if (Soaked.x > 0.0) rained((1.0 - water) * (1.0 - grass) * step(0.0, Roof.x + 2.0 * step(drawn.z, 0.5)), colour, much, shines);
+#else
     if (Ways.z > 0.0 && Level > 0.5) {
         float bare = (1.0 - water) * (1.0 - smoothstep(0.02, 0.07, colour.g - max(colour.r, colour.b)));
         if (bare > 0.0) lay_puddles(bare * Ways.z, off, light, Wet.z, colour, much, shines);
     }
     if (Soaked.x > 0.0 && Level > 0.5) rained((1.0 - water) * (1.0 - grass) * step(0.0, Roof.x + 2.0 * step(drawn.z, 0.5)), colour, much, shines);
+#endif
+#endif
     // Water stays blue beside a flame, and steel grey. Close to a lamp it does not get as pale as stone.
     float white = dot(much.rgb, vec3(0.30, 0.59, 0.11));
     much.rgb = mix(much.rgb, vec3(white), max((Roof.x < 0.0 ? 0.65 : 0.85) * water, 0.70 * skin_own));
     if (Roof.x >= 0.0) much.rgb /= 1.0 + 0.90 * max(white - 0.62, 0.0) * water;
+#ifdef RELIEF_FLOOR
+    vec3 glow_there = from_lava(world, 0.0);
+    much.rgb += glow_there * (0.26 + 0.49 * shade.x);
+    if (lies < 0.5) much.rgb *= burnt_rock(glow_there, world.z);
+#else
     float of_pit = plain ? rock_of_pit() : 0.0;
     vec3 glow_there = from_lava(world, of_pit);
     much.rgb += glow_there * mix(0.26 + 0.49 * shade.x, 0.16 + 0.83 * shade.x, of_pit);
@@ -1145,13 +1289,34 @@ void main() {
     float fallen = low_in_pit(world.z);
     if (lies < 0.5) much.rgb *= burnt_rock(glow_there, world.z) * mix(1.0, (0.90 + 0.86 * fallen) * (1.30 - 0.50 * smoothstep(0.55, 0.95, face.z)), of_pit);
     much.g += 0.62 * of_pit * fallen * fallen;
+#endif
+#else
+    float white = dot(much.rgb, vec3(0.30, 0.59, 0.11));
+    much.rgb = mix(much.rgb, vec3(white), 0.70 * skin_own);
+#endif
     vec4 theirs = family;
     if (is_level) theirs = underfoot(family, colour, much.rgb, 1.0);
+#ifndef RELIEF_FLOOR
     if (plain && (dusted > 0.0 || has_edge())) {
         float edge = has_edge() ? max(left_there(shade.x), 0.01) : 1.0;  // as the corners have it already
         colour *= beside_lamps(pixel.rgb * much.rgb / edge, (1.0 + dusted) * edge);
     }
+#endif
+#ifdef RELIEF_DRY
+#ifdef RELIEF_WALL
+    colour = shoulder(warmed(colour, theirs, much.rgb) * much.rgb);
+#else
+    colour = shoulder(warmed(colour, theirs, much.rgb) * much.rgb + glass_light * min(1.0, 3.0 * colour.b));
+#endif
+    // What shines has most of the colour of its light.
+    vec3 tint = 0.3 + 0.7 * much.rgb / max(max(much.r, much.g), max(much.b, 0.01));
+    gl_FragColor = shown((from_above_wall(colour) + (1.0 - colour * 0.5) * much.a * tint) * (out_of_pit() * shade.z), there);
+#else
+#ifdef RELIEF_WALL
+    colour = shoulder(warmed(colour, theirs * (1.0 - water), much.rgb) * much.rgb);
+#else
     colour = shoulder(warmed(colour, theirs * (1.0 - water), much.rgb) * much.rgb + glass_light * (1.0 - water) * min(1.0, 3.0 * colour.b));
+#endif
 #ifndef SMALL
     if (Roof.x < 0.0 && water > 0.0) colour += glints(much.rgb, Wet.z) * water;
 #endif
@@ -1160,6 +1325,7 @@ void main() {
     // On what lies free only lamps do (with_lamps_on_water), and these are of fire.
     if (lies > 0.5 && Ground.a >= 0.0) tint = mix(tint, vec3(1.0, 0.80, 0.52), water);
     gl_FragColor = shown((from_above_wall(colour) + (1.0 - colour * 0.5) * much.a * tint + shines * 2.0) * (out_of_pit() * shade.z), there);
+#endif
 #ifdef AROUND
     gl_FragColor.rgb = mix(gl_FragColor.rgb, Vault.rgb * there, lost_at(world));  // that dark has no light in it here
 #endif

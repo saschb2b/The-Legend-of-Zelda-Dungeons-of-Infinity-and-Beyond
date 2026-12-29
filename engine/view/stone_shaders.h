@@ -109,7 +109,6 @@ vec4 on_stone(bool crown) {
     float up = on.y * 2.0 - 1.0, ledge = crown ? 19.0 : 4.0, over = up < 0.0 ? up * 10.0 : up * ledge;
     return vec4(on.x, over, min(side, min((up + 1.0) * 10.0, (1.0 - up) * ledge)), abs(over));
 }
-vec2 its_pixel() { return floor(drawn.xy) + 0.5 + at.xy - drawn.xy; }
 )";
 
 // The game draws the cliffs of the village light on all sides. So those that turn their back to the late sun have what the warm ground throws back.
