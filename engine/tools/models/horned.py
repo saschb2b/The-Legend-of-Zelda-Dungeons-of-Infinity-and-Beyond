@@ -253,5 +253,5 @@ if __name__ == '__main__':
     mask, far = Figure('horned', on_wall=True), mask_cage().begin()
     mask.build([far.divided()], tone, lit={EYE: light_on_eye})
     mask.build([far], tone, lit={EYE: light_on_eye})
-    size = write(out / 'horned.model', mask.grades, mask.views, __file__)
+    size = write(out / 'fortress/horned.glb', mask.grades, mask.views, __file__)
     mask.say(f'{size} bytes')

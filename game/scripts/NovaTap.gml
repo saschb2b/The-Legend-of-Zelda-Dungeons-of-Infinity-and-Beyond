@@ -214,11 +214,21 @@ function NovaTap_AnswerOr(chosen) {
     return answer < 0 ? chosen : answer;
 }
 
+// These pages take a finger on this device. Only the choice goes to the game, on release.
+function NovaTap_Choose(place, choice) {
+    beyond_party_listen(true);
+    var press = NovaPress_On(place);
+    beyond_party_listen(false);
+    if (press == NovaPress.Up) NovaPartyWire_Tap(choice);
+    return press;
+}
+
 // ---- Messages, and what they ask
 
 // An answer, as soon as the game takes one (oDialogueBox/Step_2). `place` is what NovaTap_Place or NovaTap_RoomPlace says
 function NovaTap_Reply(answer, place) {
     if (!instance_exists(oDialogueBox) || oDialogueBox.Status != DialogueBoxStatus.Input || oDialogueBox.InputDelay > 0) return NovaPress.None;
+    if (beyond_party_apart()) return NovaTap_Choose(place, NovaWireTap.Reply + answer);
     var press = NovaPress_On(place);
     oDialogueBox.InputChoice = NovaPress_Chosen(answer, oDialogueBox.InputChoice, press);
     if (press == NovaPress.Up) NovaTap_Press(NovaVerb_Confirm);
@@ -324,8 +334,17 @@ function NovaTap_Binding(state, index, y, height) {
 }
 
 // A thing among the items, in both views. What it is can be read first, and a bag opens in the panel above it
-function NovaTap_Thing(page, index, at) {
-    if (at < 0) return;
+function NovaTap_Thing(page, index, place) {
+    var apart = beyond_party_apart();
+    if (apart) beyond_party_listen(true);
+    var hit = NovaTap_TakePlace(place) >= 0;
+    if (apart) beyond_party_listen(false);
+    if (!hit) return;
+    if (apart) return NovaPartyWire_Tap(NovaWireTap.Thing + page * 32 + index);
+    NovaTap_Select(page, index);
+}
+
+function NovaTap_Select(page, index) {
     if (page == Page && index == Cell && !MenuEnable) {
         NovaTap_Confirm();
         return;
@@ -340,7 +359,9 @@ function NovaTap_Thing(page, index, at) {
 // What can be done with it
 function NovaTap_Action(index, place) {
     if (!MenuEnable || !MenuItemGrid[# 1, index]) return NovaPress.None;
-    var press = NovaPress_On(instance_exists(oDialogueBox) ? undefined : place);
+    if (instance_exists(oDialogueBox)) return NovaPress.None;
+    if (beyond_party_apart()) return NovaTap_Choose(place, NovaWireTap.Action + index);
+    var press = NovaPress_On(place);
     MenuSelectionIndex = NovaPress_Chosen(index, MenuSelectionIndex, press);
     if (press == NovaPress.Up) NovaTap_Confirm();
     return press;
@@ -357,6 +378,7 @@ function NovaTap_Squares(row, at) {
 // What he does after "Game Over", once
 function NovaTap_Fate(index, place) {
     if (Quit || Rests > 0) return NovaPress.None;
+    if (beyond_party_apart()) return NovaTap_Choose(place, NovaWireTap.Fate + index);
     var press = NovaPress_On(place);
     Selector_Index = NovaPress_Chosen(index, Selector_Index, press);
     if (press == NovaPress.Up) NovaTap_Press("menu_input");

@@ -1,0 +1,1 @@
+- **A guest can read the full offer at the arcade.** In HD-2D the machines show the item and its price beside the rupee even when the guest comes later.

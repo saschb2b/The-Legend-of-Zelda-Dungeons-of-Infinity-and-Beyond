@@ -142,33 +142,42 @@ def knife(cut, at, way, back, drawn=True, wind=(0, 0, 0), size=1.0, stage=0):
         cut.plane([there(width(y)[1] + .02, y, s * .20) for y in far] + [there(width(y)[1] + max(width(y)[0] - width(y)[1], .02) * wave(y), y, s * .20) for y in far[::-1]], m['temper'])
 
 
-def saya(cut, mouth, way, back):
-    """Two halves of cedar, charred black outside so that it lasts, rubbed bare where she takes hold of it, held by a cord. `mouth`: where the knife goes in. The knife that is in it has the middle of its grip 2.9 before the mouth."""
-    there, at, ways = places(np.asarray(mouth, float) - unit(way) * 2.9, way, back)
+def body_of():
+    """The outline of the sheath: how the blade is, a little wider, from its mouth on."""
     line = [BACK[0]] + list(np.array(between([vec(x, y, 0) for x, y in BACK], 14))[1:, :2]) + [POINT] + list(np.array(between([vec(x, y, 0) for x, y in EDGE], 20))[::-1][1:, :2]) + HEEL[:1]
     body = [tuple(p) for p in inside(np.array(line), -.24) if p[1] > 3.3]
-    body = sorted([p for p in body if p[0] > -.5 and p[1] < 12.4], key=lambda p: p[1]) + [p for p in body if p[1] >= 12.4] + sorted([p for p in body if p[0] <= -.5 and p[1] < 12.4], key=lambda p: -p[1])
+    return sorted([p for p in body if p[0] > -.5 and p[1] < 12.4], key=lambda p: p[1]) + [p for p in body if p[1] >= 12.4] + sorted([p for p in body if p[0] <= -.5 and p[1] < 12.4], key=lambda p: -p[1])
+
+
+def sides(y):
+    """Where its two edges are so far from the middle of the grip."""
+    return tuple(np.interp(y, *np.array(sorted((q[1], q[0]) for q in body_of() if (q[0] > -.5) == right or q[1] >= 12.4)).T) for right in (False, True))
+
+
+def saya(cut, mouth, way, back, size=1.0):
+    """Two halves of cedar, charred black outside so that it lasts, rubbed bare where she takes hold of it, held by a cord. `mouth`: where the knife goes in. The knife that is in it has the middle of its grip 2.9 before the mouth."""
+    there_, at, ways = places(np.asarray(mouth, float) - unit(way) * 2.9 * size, way, back)
+    there, body = lambda x, y, d=0: there_(x * size, y * size, d * size), body_of()
     outline = [(body[0][0], 2.9)] + body + [(body[-1][0], 2.9)]
     cut.begin('saya')
-    cut.slab(outline, .92, ways, at, 'saya', 'saya2')
+    cut.slab([(x * size, y * size) for x, y in outline], .92 * size, ways, at, 'saya', 'saya2')
     for s in (1, -1):
         small = [p for p in inside(np.array(outline), .30)]
         cut.plane([there(x, y, s * .475) for x, y in small], 'saya3' if s > 0 else 'saya')
-    half = lambda y: tuple(np.interp(y, *np.array(sorted((q[1], q[0]) for q in body if (q[0] > -.5) == right or q[1] >= 12.4)).T) for right in (False, True))
     for s in (1, -1):
         cut.begin('saya marks')
         for x_, a, b, wide in ((.22, 5.9, 11.6, .07), (.40, 6.6, 13.2, .09), (.58, 5.8, 10.2, .08), (.76, 7.4, 12.0, .07), (.33, 12.3, 14.2, .06)):  # the grain that the fire brings out
             ys = np.linspace(a, b, 14)
-            mid = [l + (h - l) * (x_ + .02 * math.sin(y * 1.3 + 9 * x_)) for y in ys for l, h in [half(y)]]
+            mid = [l + (h - l) * (x_ + .02 * math.sin(y * 1.3 + 9 * x_)) for y in ys for l, h in [sides(y)]]
             thin = np.sin(np.linspace(0, math.pi, 14)) * wide
             cut.plane([there(x + d, y, s * .487) for x, y, d in zip(mid, ys, thin)] + [there(x - d, y, s * .487) for x, y, d in list(zip(mid, ys, thin))[::-1]], 'grain')
-        l, h = half(3.6)
+        l, h = sides(3.6)
         cut.plane([there(x, y, s * .485) for x, y in ((l + .25, 3.3), (h - .25, 3.3), (h - .3, 4.0), ((l + h) / 2 + .3, 4.25), ((l + h) / 2 - .4, 3.95), (l + .3, 4.2))], 'rubbed')
     cut.begin('mouth')
     low, high = body[-1][0], body[0][0]
-    cut.box(there((low + high) / 2, 3.12), ((high - low) / 2 + .07, .22, .54), ways, 'horn', cut=.2)
+    cut.box(there((low + high) / 2, 3.12), tuple(size * v for v in ((high - low) / 2 + .07, .22, .54)), ways, 'horn', cut=.2 * size)
     cut.begin('bound')  # the cord with which it is tied to her belt
-    for i, y in enumerate((4.5, 4.86, 5.22)):
+    for i, y in enumerate((5.0, 5.4, 5.8)):
         l, h = (np.interp(y, [p[1] for p in sorted(part, key=lambda p: p[1])], [p[0] for p in sorted(part, key=lambda p: p[1])]) for part in ([p for p in body if p[0] < -.5], [p for p in body if p[0] > -.5]))
         ring = [there((l + h) / 2 + math.copysign(abs(math.cos(a)) ** .35, math.cos(a)) * ((h - l) / 2 + .10), y + .05 * math.sin(a), math.copysign(abs(math.sin(a)) ** .35, math.sin(a)) * .56) for a in np.linspace(0, 2 * math.pi, 33)]
         cut.tube(ring, .17, 'cord' if i % 2 == 0 else 'cord2', 7, ends=False)

@@ -160,7 +160,7 @@ def write(file, path=None):
 
 # --- What a text may hold: {count} is a value, {@action} or {the @action} a button, *word* stands out, \* and \{ are only signs
 
-BUTTONS = ('@action', '@Action', '@sword', '@Sword')  # with a capital where a sentence begins with the name of the button
+BUTTONS = ('@action', '@Action', '@sword', '@Sword', '@join')  # with a capital where a sentence begins with the name of the button
 MARKS = re.compile(r'\\([-*{}\\])|\{([^{}]*)\}|([*{}])')
 
 

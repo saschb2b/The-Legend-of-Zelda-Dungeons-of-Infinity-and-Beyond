@@ -1,7 +1,10 @@
 // A small room without files or a display. The player can always take it back after a broken copy.
 #include "core/zip.h"
+#include "language/keys.h"
+#include "library/said.h"
 #include "library/whole_state.h"
 #include "script/packed.h"
+#include "script/text.h"
 #include "tests/net_room.h"
 
 using namespace beyond;
@@ -29,6 +32,42 @@ void back_home() {
     kept.clear();
     const auto& values = globals.get("Plans").array()->values;
     check(values.size() == 500 && values.back().real() == 499, "the menu still has its plans");
+}
+
+void words() {
+    TestEngine test;
+    Engine& engine = net_room(test);
+    const int key = text::play_shop_offer;
+    const auto item = say(engine, text::play_machine_pop);
+    const auto offer = say(engine, key, {{value::item, item}, {value::count, 15}});
+    auto& globals = engine.scripts.globals();
+    globals.set("Plain", Value(offer.text()->view()));
+    globals.set("Offer", offer);
+    std::string error;
+    const auto packed = WholeState::pack(engine, error);
+    globals.set("Offer", {});
+    if (!WholeState::unpack(engine, packed, error)) return check(false, "copy the price: " + error);
+    const auto& copy = globals.get("Offer");
+    const auto& plain = globals.get("Plain");
+    check(plain.text() && plain.text()->view() == offer.text()->view() && text_number(plain) == -1, "the same words without a price of their own");
+    check(text_number(copy) == key && copy.text()->view() == offer.text()->view() && copy.text()->origin() == offer.text()->origin(),
+          "what the machine sells and for how much");
+    const std::string from(offer.text()->origin());
+
+    const auto broken = [&](std::string_view bad) { check(say_from_copy(engine, bad).is_undefined(), "refuse a broken message"); };
+    broken(std::string(sizeof(int), '\xff'));
+    broken(std::string_view(from).substr(0, 3));
+    broken(std::string_view(from).substr(0, sizeof(int) + 1));
+    broken(std::string_view(from).substr(0, from.size() - 1));
+    std::string bad = from;
+    bad[sizeof(int) + 1] = '\xff';
+    broken(bad);
+    bad = from;
+    bad.replace(sizeof(int) + 2, sizeof(uint32_t), sizeof(uint32_t), '\xff');
+    broken(bad);
+    Value nested = item;
+    for (int n = 0; n < 8; n++) nested = say(engine, key, {{value::item, nested}});
+    broken(nested.text()->origin());
 }
 
 void try_game() {
@@ -71,6 +110,7 @@ void try_game() {
 
 int main() {
     back_home();
+    words();
     try_game();
     return result();
 }

@@ -291,6 +291,30 @@ void test_stakes() {
     }
 }
 
+// At eye level the snow has a shoulder and reaches down into each support. A stack of flat discs leaves air between them.
+void test_snow_caps() {
+    AllAround::set(true);
+    for (Tree tree : all_trees(6)) {
+        if (tree.kind != Tree::kClipped && tree.kind != Tree::kFlowers) continue;
+        tree.snows = true;
+        const Plant plant = grow_tree(tree, 0);
+        const auto curved = [](const std::vector<Corner>& corners) {
+            bool found = false;
+            for (size_t i = 0; i < corners.size(); i += 4) {
+                if (is_wood(corners[i]) || unpack(corners[i]).colours != kWhiteColours) continue;
+                found = true;
+                const auto height = [](const Corner& a, const Corner& b) { return a.z < b.z; };
+                const auto range = std::minmax_element(&corners[i], &corners[i] + 4, height);
+                if (range.second->z - range.first->z < 0.01) return false;
+            }
+            return found;
+        };
+        check(curved(plant.crown), "the snow curves down over the plant");
+        if (tree.tub > 0) check(curved(plant.foot), "the snow curves down over the ends of the stakes");
+    }
+    AllAround::set(false);
+}
+
 // --- Hedges ----------------------------------------------------------------------------------------------------------
 
 HedgeTile hedge_at(int column, int row, bool roof) {
@@ -447,6 +471,7 @@ int main() {
     test_tubs();
     test_roots();
     test_stakes();
+    test_snow_caps();
     test_hedges();
     test_nets();
     test_areas();

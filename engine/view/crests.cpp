@@ -7,7 +7,12 @@
 #include "view/cells.h"
 #include "view/chance.h"
 #include "view/matter.h"
+#include "view/models.h"
+#include "view/paint_box.h"
+#include "view/prop_builder.h"
+#include "view/solids.h"
 #include "view/wall_courses.h"
+#include "view/walls.h"
 
 namespace beyond {
 
@@ -168,6 +173,73 @@ void Crest::add_to(Relief& relief) const {
         const uint32_t count = static_cast<uint32_t>(relief.corners.size() / 4) - first;
         const float reach = static_cast<float>(kDeep);
         if (count) relief.parts.push_back({Relief::kRoof, Relief::kSteep, first, count, static_cast<float>(boulders_[start].y) - reach, static_cast<float>(boulders_[stop - 1].y) + reach});
+    }
+}
+
+// Where wind has left snow on the lip of the cliff and on the stones above it.
+void Crest::add_snow(PropBuilder& builder, bool fine, const Walls& walls) const {
+    const auto snow = painted(PaintBox::kSnow, Matter::kSand);
+    std::vector<Corner> corners;
+    Modeller to(space_on_floor(0, 0, 0, 0, 0), fine, corners);
+    const auto keep = [&](double x, double y) {
+        builder.add_body({Props::kOnWalls, builder.row_of(y), PropBuilder::kRoofTurn, y, x}, corners);
+        corners.clear();
+    };
+    const auto bank = [&](const Line& line) {
+        const double inset = walls.is_around() ? std::min(7.5, (line.to - line.from) * 0.30) : 1;
+        const double long_side = line.to - line.from - 2 * inset;
+        const int steps = std::max(3, static_cast<int>(std::ceil(long_side / (fine ? 2 : 3.5))));
+        to.surface(steps, 6, snow, [&](double along, double across) {
+            const double at = line.from + inset + long_side * (line.turned ? 1 - along : along);
+            const double in = (across - 0.5) * 2;
+            const double drift = 0.7 * std::sin(at * 0.39) + 0.3 * std::sin(at * 0.81 + line.at);
+            const double end = std::min({long_side * along / 5, long_side * (1 - along) / 5, 1.0});
+            const double side = line.at + line.behind * (1.7 + 0.85 * drift) + in * (3.3 + 0.6 * std::sin(at * 0.47)) * (0.25 + 0.75 * end);
+            // Turn the exposed rim back into the cliff. Its lower edge follows the same drift as the top.
+            const double rim = 1.05 - 0.65 * std::sin(at * 0.56 + line.at) - 0.35 * drift;
+            const double z = line.z - rim + end * (2.1 + 0.9 * drift + rim) * std::sqrt(1 - in * in);
+            const double tucked = side + line.behind * (line.behind * in < -0.99 ? 1.3 : 0);
+            return line.turned ? Vector{tucked, at, z} : Vector{at, tucked, z};
+        });
+        keep(line.turned ? line.at : line.from, line.turned ? line.to : line.at);
+    };
+    for (const Line& line : lines_) bank(line);
+    // Behind the player the low walls become tall. Their northern edges have no grass (ClosedWalls::find).
+    if (walls.is_around()) {
+        for (int row = 1; row < walls.height(); row++) {
+            const auto edge = [&](int x) { return walls.tile(x, row).firm && walls.tile(x, row).inner && !walls.tile(x, row - 1).firm; };
+            for (int x = 0; x < walls.width(); x++) {
+                if (!edge(x)) continue;
+                const int start = x;
+                while (x + 1 < walls.width() && edge(x + 1)) x++;
+                bank({false, walls.y() + row * kTile + Walls::kCut, walls.x() + start * kTile, walls.x() + (x + 1) * kTile, kWallHeight, 1, {}, {}});
+            }
+        }
+    }
+    for (const Boulder& boulder : boulders_) {
+        const Line& line = lines_[boulder.line];
+        const auto& points = boulder.lump.points;
+        if (points.empty()) continue;
+        const auto& peak = *std::max_element(points.begin(), points.end(), [](const Crag::Point& a, const Crag::Point& b) { return a.out < b.out; });
+        if (peak.out < 1) continue;
+        const Vector at = place(line, peak);
+        double left = at.x, right = at.x, back = at.y, front = at.y;
+        for (const Crag::Point& point : points) {
+            const Vector edge = place(line, point);
+            left = std::min(left, edge.x), right = std::max(right, edge.x);
+            back = std::min(back, edge.y), front = std::max(front, edge.y);
+        }
+        // Follow the summit to a little below the shoulders of this stone.
+        const int steps = fine ? 6 : 4;
+        to.surface(steps, steps, snow, [&](double across, double down) {
+            const double u = across * 2 - 1, v = down * 2 - 1;
+            const double x = u * std::sqrt(1 - 0.5 * v * v), y = v * std::sqrt(1 - 0.5 * u * u);
+            const double high = std::sqrt(std::max(0.0, 1 - x * x - y * y));
+            const double spread = 0.71 + 0.07 * std::sin(5 * x + 3 * y + at.x) + 0.06 * std::sin(3 * x - 5 * y + at.y);
+            return Vector{at.x + x * spread * (u < 0 ? at.x - left : right - at.x),
+                          at.y + y * spread * (v < 0 ? at.y - back : front - at.y), line.z + peak.out * 0.29 + (peak.out * 0.71 + 1.65) * high};
+        });
+        keep(at.x, at.y);
     }
 }
 
