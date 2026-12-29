@@ -4,6 +4,7 @@
 #include <string_view>
 #include <vector>
 
+#include "view/all_around.h"
 #include "view/arcade_joinery.h"
 #include "view/arcade_prizes.h"
 #include "view/arcade_scenes.h"
@@ -42,6 +43,15 @@ void add_horn(Modeller& to, double x, double y, double size, double column, doub
     Joinery::dome(to, x, y, 0.3, size * 0.42, 0.9, pixel(column, row, kGold));
 }
 
+// Behind it stands a small one that makes haze (Staging::let_haze_out), with a handle, a tap for its water and a mouth that looks out into the hall. Nobody sees it from above.
+void add_haze_box(Modeller& to, double x, double y) {
+    to.block({x - 6, y - 4, 0.7}, {x + 6, y + 4, 6.4}, 0.7, black());
+    for (const double side : {-4.6, 4.6}) to.block({x + side - 0.8, y - 3.4, 0}, {x + side + 0.8, y + 3.4, 0.8}, 0.2, black());
+    to.rod({{{x - 3.6, y, 6.2}, 0.45}, {{x - 3.2, y, 8.4}, 0.45}, {{x + 3.2, y, 8.4}, 0.45}, {{x + 3.6, y, 6.2}, 0.45}}, brass());
+    to.rod({{{x, y - 3.6, 4.4}, 1.3}, {{x, y - 5.2, 4.4}, 1.5}}, brass());
+    to.rod({{{x + 5, y + 3.6, 2}, 0.4}, {{x + 9, y + 5, 0.5}, 0.4}, {{x + 15, y + 5.2, 0.5}, 0.4}}, black());
+}
+
 void add_dance_stage(Joinery& make) {
     Modeller& room = make.room();
     const Paint wood = pixel(3, 24, kGlaze, 1, 0.6), neon = pixel(12, 30, kFire);
@@ -72,6 +82,7 @@ void add_dance_stage(Joinery& make) {
     make.foot(40, -13, 40.6, 13);
     make.back(0.4, 79.6, kBack, 46);
     make.vents(40, kBack, 30);
+    if (AllAround::is_on()) add_haze_box(room, 58, kBack - 5.6);
 
     // Between them the screen, and its front below it with one more tube
     constexpr double kLeft = 13.8, kRight = 66.2, kWide = kRight - kLeft;

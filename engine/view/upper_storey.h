@@ -110,7 +110,9 @@ struct UpperStorey {
     };
     std::vector<Seam> seams;  // where a beat reaches down onto the stone
     std::vector<Lamp> lights;     // that nothing but it takes (Hall::lights),
+    std::vector<size_t> of_light;  // the run that each of them is for. Empty: they are for all of it (Hall::lights_each),
     std::vector<Opening> openings;  // and where light falls through it (Hall::opens)
+    std::vector<Lamp> lights_of(size_t run) const;  // those that are for this one
     // Quads that belong to one run, in this order. What lies around the room belongs to none, but the foot of a wall at the side comes with it.
     struct Part {
         int first, last;

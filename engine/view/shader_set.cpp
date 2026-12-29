@@ -55,6 +55,7 @@
 #include "view/relief_shaders.h"
 #include "view/roaming_shade_shaders.h"
 #include "view/screen_shaders.h"
+#include "view/spot_shaders.h"
 #include "view/shade_shaders.h"
 #include "view/shaft_shaders.h"
 #include "view/shaders.h"
@@ -331,6 +332,7 @@ void ShaderSet::add_all(Quality quality, bool around) {
     add(kEmber, "ember", {kEmberVertex}, {kBrighter, kBurning, kRisingFlame, kCoals, kEmberFragment});
     add_flat(kGlow, "glow of a moment", {kBrighter, kGlowFragment});
     add_flat(kScreenLight, "light of a screen", {kScreenLightFragment});
+    add(kSpot, "light that turns", {kSpotVertex}, {kSpotFragment});
     add(kBodyOfLight, "body of light", {kGusts, kBodyCorner, kBodyOfLightVertex}, {kShoulder, kBrighter, kBodyOfLightFragment});
     if (is_lit) add_flat(kFringe, "mist at the edges", {kFringeMist, kFringeFragment});
     else add(kFringe, "mist at the edges", {kFringeMist, kFringeNetVertex}, {kFringeNetFragment});

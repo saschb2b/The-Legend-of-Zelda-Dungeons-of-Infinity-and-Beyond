@@ -330,16 +330,19 @@ void put_aside_seam(const Walls& walls, std::vector<Corner>& corners, size_t fro
 
 // To the nearest of all runs, as far as it matters: a face stands on the line of its own one, or a little before or behind that. Ledges go on around a corner that stands out,
 // but never further past the end of their own wall than they stand out before it. So the way past an end counts more.
-size_t run_of(const std::vector<Run>& runs, const Corner* around) {
+size_t run_near(const std::vector<Run>& runs, double x, double y) {
     constexpr double kPast = 2;
-    double x = 0, y = 0;
-    for (int i = 0; i < 4; i++) x += static_cast<double>(around[i].x) / 4, y += static_cast<double>(around[i].y) / 4;
     const auto way_to = [&](const Run& run) {
         const bool across = run.is_across();
         const double along = across ? x : y;
         return std::fabs((across ? y : x) - run.at) + kPast * std::max({run.from - along, along - run.to, 0.0});
     };
     return static_cast<size_t>(std::min_element(runs.begin(), runs.end(), [&](const Run& a, const Run& b) { return way_to(a) < way_to(b); }) - runs.begin());
+}
+size_t run_of(const std::vector<Run>& runs, const Corner* around) {
+    double x = 0, y = 0;
+    for (int i = 0; i < 4; i++) x += static_cast<double>(around[i].x) / 4, y += static_cast<double>(around[i].y) / 4;
+    return run_near(runs, x, y);
 }
 
 // Whether a face is nothing but soft light that lies on another one (Modeller::gleam)
@@ -513,6 +516,14 @@ void StoreyBuilder::plan() {
     if (hall_.opens) storey_.openings = hall_.opens(site_);
 }
 
+std::vector<Lamp> UpperStorey::lights_of(size_t run) const {
+    std::vector<Lamp> own;
+    for (size_t i = 0; i < of_light.size(); i++) {
+        if (of_light[i] == run) own.push_back(lights[i]);
+    }
+    return own;
+}
+
 bool StoreyBuilder::step() {
     std::vector<Corner>& corners = storey_.corners;
     const size_t from = corners.size();
@@ -572,6 +583,9 @@ bool StoreyBuilder::step() {
             if (hall_.stands_free && AllAround::is_on()) put_soft_last(storey_);
             storey_.pieces.measure(storey_.corners, static_cast<size_t>(storey_.quads));
             if (hall_.lights) storey_.lights = hall_.lights(site_);
+            for (size_t i = 0; i < storey_.lights.size() && hall_.lights_each; i++) {
+                storey_.of_light.push_back(run_near(storey_.runs, static_cast<double>(storey_.lights[i].x), static_cast<double>(storey_.lights[i].y)));
+            }
             stage_ = hall_.moment.body || hall_.bury ? kBody : kPours;
             break;
         case kBody:
