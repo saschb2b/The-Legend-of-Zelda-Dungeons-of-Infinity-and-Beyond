@@ -1,5 +1,7 @@
 """My own look at a figure without the game: python show.py OUT.png HERO POSE VIEW,VIEW… [clay|tones|colour|black] [FINE] [lines]
 VIEW: above, aboveN, aboveE, aboveW, front, behind, side, fore, face."""
+import copy
+import importlib
 import sys
 import time
 
@@ -9,9 +11,9 @@ import numpy as np
 import ears
 from cut import Openness, Seen
 from made import made
-from ways import unit
+from ways import smooth, unit
 
-VIEWS = {'above': (0, 56), 'game': (0, 37), 'gameE': (32, 37), 'aboveN': (180, 56), 'aboveE': (90, 56), 'aboveW': (-90, 56), 'front': (0, 12), 'behind': (180, 12), 'side': (90, 8), 'fore': (-32, 16), 'face': (-14, 8), 'left': (34, 10), 'back': (160, 24), 'below': (20, -45), 'profile': (90, 0)}
+VIEWS = {'above': (0, 56), 'game': (0, 37), 'gameE': (32, 37), 'aboveN': (180, 56), 'aboveE': (90, 56), 'aboveW': (-90, 56), 'front': (0, 12), 'behind': (180, 12), 'side': (90, 8), 'sideW': (-90, 8), 'fore': (-32, 16), 'face': (-14, 8), 'left': (34, 10), 'back': (160, 24), 'below': (20, -45), 'profile': (90, 0)}
 KEY = unit((-0.62, -0.50, 0.80))
 
 
@@ -151,8 +153,30 @@ def smaller(picture, over):
     return picture[:high * over, :wide * over].reshape(high, over, wide, over, -1).mean(axis=(1, 3))
 
 
+def from_here(cut, turned, down):
+    """The figure as the game shows it from this side: in a profile her eyes lie deeper, and nose, lips and chin come ahead (`bones.in_face`, `slid` in engine/view/hero_figure.cpp). The master
+    alone is made for the view from above, and a picture of its profile shows a face that nobody will see."""
+    from bones import aside, in_face, in_locks  # it needs a figure's movements, which need this one's sources
+    turned = abs((turned + 180) % 360 - 180)
+    much = float(smooth(28, 58, turned) * smooth(.5, .8, np.cos(np.radians(down)))) if getattr(cut, 'hero', None) and getattr(cut, 'face', None) else 0
+    if not much:
+        return cut
+    hero, (at, ways, size) = importlib.import_module(cut.hero), cut.face
+    corners, triangles, planes, matters, parts, normals = cut.arrays()
+    corners, (back, ahead, _) = corners.copy(), aside(hero)
+    of = lambda *names: np.unique(triangles[np.isin(parts, [cut.parts[n] for n in names if n in cut.parts])])
+    for who, in_hair in ((of('head', 'marks'), False), (of('hair'), True)):
+        q = (corners[who] - at) @ ways / size
+        eyes, nose = (in_locks(q), 0) if in_hair else in_face(hero, q)
+        corners[who] += (eyes * back - nose * ahead)[:, None] * ways[:, 1] * size * much
+    other = copy.copy(cut)
+    other.arrays = lambda: (corners, triangles, planes, matters, parts, normals)
+    return other
+
+
 def picture(cut, openness, view, how, fine, lines, over=2):
     turned, down = VIEWS[view]
+    cut = from_here(cut, turned, down)
     seen = Seen(cut, turned, down, fine, over, 1.206 if down in (37, 56) else 1.0)
     if how == 'black':
         shape = smaller(seen.there[..., None].astype(float), over)

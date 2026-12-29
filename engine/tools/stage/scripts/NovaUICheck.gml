@@ -101,18 +101,15 @@ function NovaUI_CheckLines() {
 // Where a text of the game goes on to its next page, which is after three lines
 function NovaUI_CheckPages() {
     var texts = [
-        ["Spare me your hearts?/I give you/my rupees/in exchange.", true, "Spare me your hearts?/I give you//my rupees/in exchange."],
-        ["Spare me your hearts?/I give you/my rupees/in exchange.", false, "Spare me your hearts?/I give you/my rupees/in exchange."],
-        ["A beam/that turns enemies/into bombs. Needs to be/charged.", false, "A beam/that turns enemies//into bombs. Needs to be/charged."],
-        ["one/two/three/four/five/six/seven", true, "one/two/three/four/five//six/seven"],
-        ["Farewell...///my...///friend...", false, "Farewell...///my...///friend..."],
-        ["one/two/three/four/five", true, "one/two/three/four/five"],
-        ["one/two/three", true, "one/two/three"],
+        ["Spare me your hearts?/I give you/my rupees/in exchange.", false, "Spare me your hearts?///I give you/my rupees/in exchange."],
+        ["A beam/that turns enemies/into bombs. Needs to be/charged.", false, "A beam/that turns enemies/into bombs./Needs to be/charged."],
+        ["Well./I have a question/for you.", true, "Well.///I have a question/for you."],
+        ["Well./I have a question/for you.", false, "Well./I have a question/for you."],
+        ["Farewell...//my...//friend...", false, "Farewell...///my...///friend..."],
         ["one", true, "one"],
     ];
     for (var i = 0; i < array_length(texts); i++) {
-        var lines = SplitStrToArray(texts[i][0], "/");
-        NovaMessage_KeepTogether(lines, texts[i][1]);
+        var lines = NovaWords_Lines(string_replace_all(texts[i][0], "/", "\n"), global.Font_Blue, 186, false, texts[i][1]);
         NovaUI_CheckThat("pages of \"" + texts[i][0] + "\"", string_join_ext("/", lines), texts[i][2]);
     }
 }
@@ -158,44 +155,55 @@ function NovaUI_CheckPassing(lines, text) {
     NovaUI_CheckThat("\"" + words + "\" is a whole thought", count == string_length(text) || string_pos(after, falters ? ".!?。！？" : ",、") > 0, true);
 }
 
-// A page ends with a sentence where one ends in its last line, and no word is lost
+// A page takes whole sentences, and no word is lost
 function NovaUI_CheckBreaks() {
     NovaUI_CheckThat("no space after a sentence", string_join_ext("/", beyond_line_words("行く。「キー」を")), "行/く。/「キー」/を");
     NovaUI_CheckThat("a mark and its particle", string_join_ext("/", beyond_line_words("この{石}を取る")), "こ/の/{石}を/取/る");
     NovaUI_CheckThat("no space lost or added", NovaPassing_Join(NovaPassing_Words("村の門"), 0, 3), "村の門");
-    NovaUI_CheckThat("a sentence that ends in a line", NovaMessage_SentenceEnd("is lost. We have"), 8);
-    NovaUI_CheckThat("the last of two", NovaMessage_SentenceEnd("No! Is it lost? We"), 15);
-    NovaUI_CheckThat("one that ends with the line", NovaMessage_SentenceEnd("Go. It is lost."), 15);
-    NovaUI_CheckThat("a line without an end", NovaMessage_SentenceEnd("we have 1.5 of"), 14);
+    NovaUI_CheckThat("a sentence in the middle of a line", string_join_ext("/", NovaWords_Thoughts("No! Is it lost? We")), "No!/ Is it lost?/ We");
+    NovaUI_CheckThat("a decimal", array_length(NovaWords_Thoughts("we have 1.5 of")), 1);
+    NovaUI_CheckThat("an abbreviation", array_length(NovaWords_Thoughts("B.O. and bad breath.")), 1);
     draw_set_font(global.Font_Blue);
     var mixed = "AA村AA村AA村AA村", wide = string_width("AA村");
-    NovaUI_CheckThat("the first sign after a page turn", string_join_ext("/", NovaMessage_BreakLines(mixed, global.Font_Blue, wide + 1)), "AA村/AA村/AA村/AA村");
+    NovaUI_CheckThat("the first sign after a page turn", string_join_ext("/", NovaWords_Lines(mixed, global.Font_Blue, wide + 1)), "AA村/AA村/AA村/AA村");
     NovaUI_CheckThat("a sign that fits exactly", string_join_ext("/", NovaUI_Lines(mixed, NovaUI_TextWidth("AA村"))), "AA村/AA村/AA村/AA村");
     if (beyond_language() == "ja") {
         var guard = "反乱軍の村へようこそ！　悪さをしたら、サルラックの穴行きだぞ！";
-        NovaUI_CheckThat("the gate", string_join_ext("/", NovaMessage_BreakLines(guard, global.Font_Blue, 186)),
+        NovaUI_CheckThat("the gate", string_join_ext("/", NovaWords_Lines(guard, global.Font_Blue, 186)),
             "反乱軍の村へようこそ！/悪さをしたら、サルラックの/穴行きだぞ！");
+        NovaUI_CheckThat("the gate with answers", string_join_ext("/", NovaWords_Lines(guard, global.Font_Blue, 186, false, true)),
+            "反乱軍の村へようこそ！///悪さをしたら、サルラックの/穴行きだぞ！");
         NovaUI_CheckThat("help on a phone", string_join_ext("/", NovaUI_Lines("道具を拾ったときにメッセージを表示します。", 127)),
             "道具を拾ったときに/メッセージを/表示します。");
         var bag = "敵の動きを止める。小さな敵なら倒せる。道具も引きよせる。";
         NovaUI_CheckThat("the bag", string_join_ext("/", NovaUI_Lines(bag, 322, 0.92)), bag);
     }
+    mixed = "AA村AA村AA村AA";
+    NovaUI_CheckThat("a short last line after a page turn", string_join_ext("/", NovaWords_Lines(mixed, global.Font_Blue, wide + 1)), "AA村/AA村/AA/村AA");
+    NovaUI_CheckThat("a short last line in a menu", string_join_ext("/", NovaUI_Lines(mixed, NovaUI_TextWidth("AA村"))), "AA村/AA村/AA/村AA");
     var texts = NovaUI_AllTexts();
     for (var i = 0; i < array_length(texts); i++) {
         if (string_count("\n", texts[i]) + string_count("^", texts[i]) > 0) continue;
-        var lines = NovaMessage_BreakLines(texts[i], global.Font_Blue, 186);
+        var lines = NovaWords_Lines(texts[i], global.Font_Blue, 186);
         if (beyond_line_words(texts[i]) != undefined) {
             // Only a space at an actual break may have disappeared.
             var joined = lines[0];
             for (var j = 1; j < array_length(lines); j++) {
+                if (lines[j] == "") continue;
                 var gap = string_char_at(texts[i], string_length(joined) + 1);
                 joined += (gap == " " || gap == "　" ? gap : "") + lines[j];
             }
             NovaUI_CheckThat("the signs of a message", joined, texts[i]);
             continue;
         }
-        NovaUI_CheckThat("the words of \"" + texts[i] + "\"", string_join_ext(" ", lines), texts[i]);
-        for (var j = 2; j < array_length(lines) - 1; j += 3) NovaUI_CheckThat("\"" + lines[j] + "\" ends its page", NovaMessage_SentenceEnd(lines[j]), string_length(lines[j]));
+        var words = [];
+        for (var j = 0; j < array_length(lines); j++) {
+            if (lines[j] != "") array_push(words, lines[j]);
+            if (j mod 3 == 2 && j + 1 < array_length(lines) && lines[j] != "") {
+                NovaUI_CheckThat("page in " + texts[i], NovaWords_EndsSentence(lines[j]), true);
+            }
+        }
+        NovaUI_CheckThat("the words of \"" + texts[i] + "\"", string_join_ext(" ", words), texts[i]);
     }
 }
 

@@ -292,6 +292,26 @@ void test_hut() {
     }
 }
 
+// Look at the cut end from the four sides. The small cap must rise above the wood all around its centre.
+void test_fence_posts() {
+    Room room;
+    constexpr int kColumn = 8, kRow = 6;
+    for (int i = 0; i < 8; i++) room.put_all(Props::kLower, kColumn + i * 2, kRow, 1, 2, i % 2 ? 26 : 29, 84);
+    AllAround::set(true);
+    for (const bool fine : {false, true}) {
+        const Corners winter = bodies(build_on(room, fine, {true}), Props::kOnLower);
+        bool covered = true;
+        for (int i = 0; i < 8; i++) {
+            const double x = kLeft + (kColumn + i * 2) * kTile + 4, y = kTop + kRow * kTile + 11;
+            for (const double dx : {-1.0, 1.0}) {
+                for (const double dy : {-1.0, 1.0}) covered = covered && top_at(winter, x + dx, y + dy).snow;
+            }
+        }
+        check(covered, "snow covers the middle of every cut end" + std::string(fine ? "" : ", also with fewer faces"));
+    }
+    AllAround::set(false);
+}
+
 // The end of a stake is hardly wider than coarse snow would be fine.
 void test_stakes() {
     constexpr int kColumn = 6, kRow = 5, kTiles = 12, kStakes = 2 * kTiles;
@@ -433,6 +453,7 @@ int main() {
     test_hedges();
     test_houses();
     test_hut();
+    test_fence_posts();
     test_stakes();
     test_ice();
     test_square();

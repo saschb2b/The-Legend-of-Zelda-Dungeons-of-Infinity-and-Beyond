@@ -9,7 +9,7 @@ The skeleton, the order of the joints and what happens between two movements hav
 3. Weight first: one hip up, the shoulders against it, the head over the standing foot (hips.md).
 4. Head, chest and hips look in three slightly different ways.
 5. Work it out in three quarters, not from the front ([Valve, Team Fortress 2](https://cdn.fastly.steamstatic.com/apps/valve/2008/GDC2008_StylizationWithAPurpose_TF2.pdf)), and then from the game's camera. A pose that only works from one side is a picture, not a figure.
-6. One must see at once where it looks (Dota 2 guide): face, weapon, feet and what trails say the same.
+6. One must see at once where it looks (Dota 2 guide): face, weapon, feet and what trails say the same. **Who runs looks where they run** ([Zirpolo](https://gamedeveloper.com/art/animating-the-run-cycle)), the head a little down ([Slynyrd](https://www.slynyrd.com/blog/2026/1/26/side-view-run-n-gun), excerpt). To show more of a face, turn it by a quarter of the way at most, in small pictures from above too.
 
 ## Motion
 

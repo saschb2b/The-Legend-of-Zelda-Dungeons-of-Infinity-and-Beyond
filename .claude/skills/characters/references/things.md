@@ -10,10 +10,29 @@
 
 ## Hats and what sits on a head
 
-- The skull is inside. Lay a plane through the head where the band sits (here .70 of its height, tilted back 17 degrees), cut the skull off above it, and make the crown high enough for what is left.
-- The band is a ring around the head **and** the hair.
+- **It goes round the skull, it does not lie on it.** Begin with the bald head and lay the rim round it: in front above the ridge of the brows, at the sides above where the ears begin ([Clip Studio](https://www.clipstudio.net/oekaki/archives/169959)), behind below the widest part of the head, so that it holds. Ours lay an eighth of a head too high, with a quarter of the skull's radius of air in front and at both sides: "one could still pat it down".
+- **Only a little larger than the head** ([ATAM Academy](https://atam-academy.com/blog/45366/)): 5 to 15 % of the skull's radius, which is the hair, pressed flat. `hat_fit.py` measures it.
+- The crown is as high as what is left of the skull above the rim. A hat that sinks in gets a taller crown, or the skull comes through.
+- Hair above the rim is cut away. Below it comes out *fuller* than without a hat: a fringe over the brow, a lock at each temple. That is what tells the eye that the hat presses.
+- **A large hat and a free face**, as witches in anime have it: worn on the back of the head, the rim at the hairline in front and low behind (ours leans back 25 degrees). The brim then stands behind the face like a plate and frames it, instead of being a roof over it. Turn it up behind, where it would knock at the back.
 - A crown needs planes: a top, an edge, a side. From above a dome looks like an egg, and a drum that is open inside like a pot (here, both). A flat top with one pressed crease around it, as real hats have, reads at once.
-- A brim is a roof: test both eyes from the game's camera in every pose.
+- **The outline has to say "hat" from every side**, above all from behind and above, where the player sees it most. If the brim is cut open for the face, cut it straight across, from temple to temple, and round the corners. Ours had a deep bite instead: from the front it was a frame, from behind its two points were the horns of a bull.
+- Test both eyes from the game's camera in every pose. If one of them is cut by band or brim, lean the hat further back before you lift it.
+
+**In this order**, each step with one quick picture of the head alone (`head_show.py`):
+
+1. The bald head and the rim as one line around it: at the hairline, above the ears, below the back of the head. Lean the line, 20 to 25 degrees back for a large hat.
+2. The crown over it: as wide as the skull and a finger of hair, as high as the skull that is left and a little more.
+3. Measure (`hat_fit.py`). Ours went from this to that, and only the second one sat:
+
+| | Rim, seen from the middle of the skull | Room around the skull |
+| --- | --- | --- |
+| Before | in front .83 of the skull's radius up | about .25 in front and at both sides |
+| After | in front .78, at the sides .5 to .6, behind .39 | .13 to .21 |
+
+4. The brim, first as a black shape from behind and above, then from the front.
+5. Hair: gone above the rim, fuller below it, one lock at each temple.
+6. What is stuck on it, last. Then both eyes and both ears in every pose, and in the smallest picture the game draws.
 
 ## Weapons and shields
 
@@ -24,6 +43,26 @@
 - A grip fills the hand; behind it a pommel, in front of it something that stops the hand.
 - A shield has a front, an edge, a back and a hold; nothing of the arm comes through it, in any pose.
 - **One hero per thing:** on her shield the flame is the brightest place, so there is a dark ring around it, and the plates are quiet.
+
+## Sheaths, and whatever hangs on a body
+
+"It looks like it's floating mid-air and really wobbly." It was 13 pixels long, stuck out 42 degrees below level, touched her with its first third and had up to 8 pixels of air under the rest. How people have really worn long blades:
+
+| Who | How it hangs | What we take |
+| --- | --- | --- |
+| Later Japanese swords ([Toyama Ryu](https://toyamaryu.org/WearingKatana.htm), [Koubo](https://koubo.jp/article/10056)) | Pushed between the layers of a sash that is wound three times, edge up; a knob above the sash and a cord hold it, the left hand lies at its mouth | Cloth on both sides holds it. Edge up. The other hand knows where its mouth is |
+| Older ones ([Clip Studio](https://www.clipstudio.net/oekaki/archives/151803)) | On two cords from a belt, edge down | Two points, never one |
+| Swords in Europe ([myArmoury](https://myarmoury.com/talk/viewtopic.1384.html)) | On one ring it swings with every step and trips its bearer; two straps of different length hold it at an angle | The straps make the angle, so one has to see them |
+| Games ([Blender Artists](https://blenderartists.org/t/have-you-seen-my-scabbard-the-missing-scabbard-in-video-games/1138295)) | Many leave it out. It has to turn where it is fastened | It is a bone at the upper strap |
+
+Tried side by side: through the sash at 45 degrees (sticks out behind), across the small of the back (sticks out on both sides), along hip and thigh. The last one is hers.
+
+1. **It lies along what carries it**: broad side to the body, its line the line of the thigh (here 63 degrees below level). `side_fit.py` says how much air there is: none for the first three quarters.
+2. **Two straps**, from the belt around it, a hand's breadth apart.
+3. **It presses the cloth.** The coat lies flat under it and stands off beside it. Without that it lies on a bell of cloth, and nothing holds it.
+4. Cloth and sheath hang on the same bone there, or one swings through the other.
+5. **A blade as long as she is may be shorter while it is put away** (here .8) and grows in the first moment of the draw, where nobody sees it.
+6. Look at it standing, running, in the blow and from behind: does the leg come through, does the tip go into the floor?
 
 ## Materials
 
@@ -36,5 +75,7 @@
 | --- | --- |
 | Black shape | Does it still say who this is without the things? With only one of them? |
 | The game's camera | Do things cover the face, the hands or the way they look? |
-| Side | What holds it? Point at it |
+| Front and side, `hat_fit.py` | Could one still pat the hat down? No side has more than about .2 of room |
+| Behind and above, in black | Is it a hat? Two points read as horns, two round lobes as the ears of a bear |
+| Side, `side_fit.py` | What holds it? Point at both straps. How much air is under it? |
 | In the swing | **Does the sharp edge lead?** Write down which way the blade moves at this moment, then look which side is ground. What swings, what stays, what gets in the way? |
