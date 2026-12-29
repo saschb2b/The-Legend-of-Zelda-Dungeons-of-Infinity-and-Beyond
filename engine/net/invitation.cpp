@@ -17,7 +17,7 @@ public:
         if (!internet_ || allowed_ == yes) return;
         allowed_ = yes;
         if (!yes) internet_->leave();
-        else if (host_) internet_->invite(name_, most_, &code_);
+        else if (host_) internet_->invite(name_, most_, at_home() ? &code_ : nullptr);
     }
 
     void invite(const std::string& name, int most, const Code* shared) override {
@@ -46,7 +46,7 @@ public:
             admit(*home_);
             if (allowed_) admit(*internet_);
         } else if (guest_ == home_.get() && allowed_) {
-            if (until_ < 0) until_ = now + 1;
+            if (until_ < 0) until_ = now + 2.5;
             const auto looking = home_->state();
             const auto reason = home_->why();
             if ((looking == State::kLooking && now >= until_) ||

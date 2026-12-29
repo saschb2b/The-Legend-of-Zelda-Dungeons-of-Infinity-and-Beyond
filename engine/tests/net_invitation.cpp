@@ -95,6 +95,22 @@ void open_later() {
     check(host->state(1) == State::kOff, "leave before the game starts");
 }
 
+void missed_knocks() {
+    auto guest = both();
+    guest->allow_internet(true);
+    Meeting::Code code{{1, 5, 2, 8}};
+    guest->join(code, "Robin");
+    guest->step(1);
+    guest->step(1.5);
+    // Nobody was listening for the first two knocks.
+    auto host = home_meeting(kHouse);
+    host->invite("Here", 2, &code);
+    guest->step(2.2);
+    host->step(2.3);
+    guest->step(2.4);
+    check(guest->state() == State::kJoining && guest->friend_name() == "Here", "a third knock can still find the host at home");
+}
+
 void first_at_home() {
     auto host = home_meeting(kOther), guest = both();
     host->invite("Away", 2);
@@ -106,16 +122,16 @@ void first_at_home() {
 
     guest->allow_internet(true);
     guest->join(host->code(), "Iris");
-    for (double t : {8., 8.5, 8.9}) guest->step(t);
-    host->step(9);
+    for (double t : {8., 9., 10.4}) guest->step(t);
+    host->step(10.4);
     check(host->state() == State::kOpen, "wait for an answer at home first");
-    guest->step(9);
-    guest->step(9.1);
-    host->step(9.1);
-    guest->step(9.1);
-    check(host->friend_name() == "Iris" && guest->friend_name() == "Away", "look on the internet after a second");
+    guest->step(10.5);
+    guest->step(10.6);
+    host->step(10.6);
+    guest->step(10.6);
+    check(host->friend_name() == "Iris" && guest->friend_name() == "Away", "look on the internet after two and a half seconds");
     host->answer(false);
-    guest->step(10);
+    guest->step(11);
     check(guest->why() == Why::kRefused, "no is final");
 }
 
@@ -125,6 +141,7 @@ int main() {
     if (!home_meeting(kHouse)) return 0;
     together();
     open_later();
+    missed_knocks();
     first_at_home();
     return result();
 }
