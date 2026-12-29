@@ -169,10 +169,15 @@ function NovaTogether_Local() {
     return beyond_net_home() && !beyond_net_allowed() && beyond_net_internet();
 }
 
+function NovaTogether_Retry() {
+    if (Together.page == "code") return (Together.places & 8) != 0;
+    return Together.page == "host" && beyond_net_home() && beyond_net_why() == "no_connection";
+}
+
 function NovaTogether_CanOffer() {
-    if (Together.page == "code") return (Together.places & 4) != 0;
+    if (Together.page == "code") return (Together.places & (4 | 8)) != 0;
     if (Together.page == "failed") return Together.parent == "wheels" && Together.why == "no_game" && NovaTogether_Local();
-    return Together.page == "host" && NovaTogether_Local();
+    return Together.page == "host" && (NovaTogether_Local() || NovaTogether_Retry());
 }
 
 function NovaTogether_Question(close) {
@@ -267,7 +272,9 @@ function NovaTogether_Step(close) {
         }
         return;
     } else if (NovaTogether_CanOffer() && NovaPage_Pressed("item")) {
-        NovaTogether_Offer();
+        if (NovaTogether_Retry()) {
+            if (beyond_net_host()) beyond_net_allow(true);
+        } else NovaTogether_Offer();
         return;
     }
     if (!NovaConfirmPressed()) return;
@@ -309,8 +316,9 @@ function NovaTogether_At(places, place) { return (places >> (8 * place)) & 3; }
 // Read at the host only, to publish the next word or check who would receive an answer. Never choose a row with it.
 function NovaTogether_Word() {
     var word = NovaTogetherPlace.Playing;
-    // The host has no visit number. His page tells everyone whether the extra button is there.
+    // The host has no visit number. His page tells everyone whether X offers the internet (4) or tries it again (8).
     if (NovaTogether_Local()) word |= 4;
+    if (beyond_net_home() && beyond_net_why() == "no_connection") word |= 8;
     for (var i = 1; i < 4; i++) {
         var state = beyond_net_state(i), value = NovaTogetherPlace.Free;
         if (state == "knocking") value = NovaTogetherPlace.Knocking;

@@ -145,6 +145,8 @@ WALKS = {
         +24 A =host_open @local A +12 =playing"""),
     'together-online': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +40 =host_open X =internet_open_answer_0
         +24 down A =host_open @allowed A +12 =playing"""),
+    'together-retry': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +40 =host_open X =internet_open_answer_0
+        +24 down A =host_open =service_offline @failed X +8 =host_open =service_online @again A +12 =playing"""),
     'together-away': (None, MENU, """down down A down A =wheels_off A +38 =internet_failed_answer_0 +24 down A =guest_looking +36 =failed_off B =wheels_off"""),
     # A friend over the internet. --together-test makes Robin knock and answers only the code 3-7-0-11.
     'together': (None, MENU, """
@@ -1064,6 +1066,8 @@ def walk(given, name, folder):
     if name in ('together-missing', 'together-denied'):
         test = 'denied' if name == 'together-denied' else 'local'
         call = ['env', f'BEYOND_TEST_HOME={test}', *call, '--together-test']
+    if name == 'together-retry':
+        call = ['env', 'BEYOND_TEST_HOME=retry', *call, '--together-test']
     if name == 'together-home':
         call += ['--through', 'home:43877']
     if name in ('together-near', 'together-online', 'together-away'):

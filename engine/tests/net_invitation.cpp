@@ -95,6 +95,27 @@ void open_later() {
     check(host->state(1) == State::kOff, "leave before the game starts");
 }
 
+void retry() {
+    auto other = home_meeting(kOther), host = both(), local = home_meeting(kHouse), visitor = home_meeting(kOther);
+    other->invite("Another", 2);
+    host->invite("Host", 4);
+    const auto code = host->code();
+    host->allow_internet(true);
+    check(host->state() == State::kOpen && host->why() == Why::kNoConnection, "only the second invitation failed");
+    local->join(code, "Robin");
+    local->step(1);
+    host->step(1);
+    host->answer(1, true);
+    local->step(1);
+    other->leave();
+    host->allow_internet(true);
+    check(host->online() && host->why() == Why::kNothing && host->code().things == code.things, "try the same code again");
+    visitor->join(code, "Iris");
+    visitor->step(2);
+    host->step(2);
+    check(host->state(1) == State::kTogether && host->friend_name(2) == "Iris", "retry leaves the first friend in place");
+}
+
 void missed_knocks() {
     auto guest = both();
     guest->allow_internet(true);
@@ -149,6 +170,7 @@ int main() {
     if (!home_meeting(kHouse)) return 0;
     together();
     open_later();
+    retry();
     missed_knocks();
     first_at_home();
     return result();

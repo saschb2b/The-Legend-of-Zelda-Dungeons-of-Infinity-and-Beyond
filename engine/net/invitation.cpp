@@ -17,7 +17,9 @@ public:
     }
     bool online() const override { return internet_ && internet_->state() != State::kFailed; }
     void allow_internet(bool yes) override {
-        if (!internet_ || allowed_ == yes) return;
+        if (!internet_) return;
+        const bool retry = yes && host_ && !online();
+        if (allowed_ == yes && !retry) return;
         allowed_ = yes;
         if (!yes) internet_->leave();
         else if (host_) internet_->invite(name_, most_, at_home() ? &code_ : nullptr);
@@ -83,7 +85,9 @@ public:
     Why why() const override {
         if (expired_) return Why::kNoGame;
         if (!host_) return guest_ ? guest_->why() : Why::kNothing;
-        return !at_home() && allowed_ ? internet_->why() : home_->why();
+        if (allowed_ && !at_home()) return internet_->why();
+        if (allowed_ && !online()) return Why::kNoConnection;
+        return home_->why();
     }
     Code code() const override {
         return host_ && !at_home() && allowed_ ? internet_->code() : code_;
