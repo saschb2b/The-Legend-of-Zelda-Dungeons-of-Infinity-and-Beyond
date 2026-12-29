@@ -35,15 +35,17 @@ public:
     uint32_t told() const;
     int place() const;
     bool host() const { return host_; }
+    bool played() const { return played_; }
 
 private:
+    bool active_lobby() const;
     std::unique_ptr<Meeting> meeting_;
     std::unique_ptr<Packets> packets_;
     Meeting::Why failed_ = Meeting::Why::kNothing;
     std::string name_;
     int most_ = 0;
     uint32_t word_ = 0;
-    bool host_ = false, reported_ = false, pretend_four_ = false;
+    bool host_ = false, played_ = false, reported_ = false, pretend_four_ = false;
 };
 
 }  // namespace beyond

@@ -99,7 +99,7 @@ bool Play::before_input(int64_t number) {
     if (!packets) {
         // --fast has no clock to give the other program time to start.
         const std::string_view state = session.state();
-        if (options.fast && !options.together_test && (wish != "invite" || number >= 360) &&
+        if (options.fast && !options.together_test && !session.played() && (wish != "invite" || number >= 360) &&
             (state == "asking" || state == "open" || state == "joining" || state == "looking" || (state == "knocking" && !session.host()))) return false;
         engine.shared_time = {};
         stands_ = false;

@@ -55,7 +55,7 @@ enemies and the people stay the pixel drawings of the game. One switch in the op
 </tr>
 <tr>
 <td colspan="2" valign="top"><img src="web/media/together.webp" alt="Two windows side by side: Link lifts a friend with a red cap and throws them over a pit in the castle" /><br>
-<b>Take a friend along.</b> Two heroes share one adventure, over the internet on Windows, macOS and Linux, or on one screen with a second controller. Each
+<b>Take your friends along.</b> Up to four heroes share one adventure, over the internet on Windows, macOS and Linux, or on one screen with extra controllers. Each
 of you sees your own hero, even when you are in different rooms. It is new, and still an experiment.</td>
 </tr>
 </table>
