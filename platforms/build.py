@@ -625,9 +625,10 @@ HOME = 'https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-
 
 def web(version, program=None, out=DIST):
     """The page with the game (platforms/browser). It needs nothing from outside its folder but the original game. `program` is beyond.js,
-    with beyond.wasm and beyond.pack beside it."""
+    with beyond.wasm, speaker.wasm and beyond.pack beside it."""
     program = program or compile('web', version, '-DCMAKE_TOOLCHAIN_FILE=/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake',
-                                 "-DCMAKE_EXE_LINKER_FLAGS='-sEXPORTED_RUNTIME_METHODS=FS,callMain'", result='beyond.js')
+                                 "-DCMAKE_EXE_LINKER_FLAGS='-sEXPORTED_RUNTIME_METHODS=FS,callMain'",
+                                 '-DBEYOND_SOUND_PROBE=' + ('ON' if os.environ.get('BEYOND_SOUND_PROBE') == '1' else 'OFF'), result='beyond.js')
     # The page asks for these ones with the hash of everything behind their name (offline.js). The names of the others stay as they are.
     ours = ['beyond.js', 'beyond.wasm', 'beyond.pack', 'speaker.wasm', 'speaker.js', 'sound.js', 'page.js', 'original.js', 'words.js', 'statistics.js', 'page.css', 'scene.png', 'title.png']
     others = ['app.webmanifest', 'icon-192.png', 'icon-512.png', 'licenses.txt']

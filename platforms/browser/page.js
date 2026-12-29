@@ -345,13 +345,28 @@ async function comeEarly() {
   callMain([...options, '--title-stood', '--saves', SAVES, '/game']);
 }
 
+// Read the device while it plays. By the time the program exits SDL has closed its context.
+let soundReport = '', measureSound;
+function noteSound() {
+  const worklet = window.Module.sound?.rate;
+  const context = worklet ? window.Module.sound.context : window.Module.SDL2?.audioContext;
+  if (!context) return;
+  const ms = seconds => Number.isFinite(seconds) ? (seconds * 1000).toFixed(2) + ' ms' : 'unknown';
+  soundReport = `Sound: ${worklet ? 'AudioWorklet' : 'SDL'}, ${context.sampleRate} Hz, baseLatency ${ms(context.baseLatency)}, outputLatency ${ms(context.outputLatency)}`;
+}
+
 /** The program calls this when the first pictures of the game are on the screen. */
 function opened() {
+  if (options.includes('--time')) {
+    noteSound();
+    measureSound = setInterval(noteSound, 5000);
+  }
   step('play-open');
   document.body.classList.remove('opening');
 }
 
 function finished(code) {
+  clearInterval(measureSound);
   window.Module.sound?.close();
   if (waits()) ended = true;
   if (!document.body.classList.contains('playing')) return;
@@ -362,7 +377,7 @@ function finished(code) {
   leaveGame();
   document.body.classList.remove('playing', 'opening', 'in-game');
   $('said').hidden = !options.length;
-  $('said').textContent = lines.join('\n');
+  $('said').textContent = (soundReport ? [...lines, soundReport] : lines).join('\n');
   $('said').scrollTop = $('said').scrollHeight;  // the last lines say how fast it was
   show(code ? say('browser.stopped') + ' ' + (lines.at(-1) || '') : say('browser.ended'));
 }
@@ -458,10 +473,10 @@ function offerAgain(text, action) {
 
 async function play(take = false) {
   $('start').hidden = true;
-  const sound = options.includes('--mute') ? null : openSound(ours);
+  const sound = options.includes('--mute') || typeof openSound !== 'function' ? null : openSound(ours);
   if (matchMedia('(pointer: coarse)').matches && !installed) fullScreen(true);
   if (!await haveGame(take)) {
-    (await sound)?.close();
+    sound?.close();
     fullScreen(false);
     show(say('browser.open_already'));
     return offerAgain('browser.play_here', () => play(true));
@@ -504,13 +519,13 @@ async function play(take = false) {
     stayAwake();
     // The message has to be on the screen before the program begins to read.
     await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
-    window.Module.sound = await sound;
+    window.Module.sound = sound ? await sound.start() : null;
     if (early) window.Module.isLoading = false;
     else callMain([...options, ...(first ? ['--title-stood'] : []), '--saves', SAVES, '/game']);
   } catch (error) {
     console.error(error);
     fullScreen(false);
-    (await sound)?.close();
+    sound?.close();
     const lost = error.name === 'NotReadableError' || error.name === 'NotFoundError';
     step('play-failed', {what: error.word || (lost ? 'storage' : 'other')});
     if (lost) {

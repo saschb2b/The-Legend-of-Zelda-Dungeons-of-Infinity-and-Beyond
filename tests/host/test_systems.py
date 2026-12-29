@@ -17,6 +17,7 @@ from platforms import build  # noqa: E402
 class SystemsTests(unittest.TestCase):
     def test_a_request_makes_what_it_changes_and_no_more(self):
         for files, found in ((['engine/view/room.cpp', 'game/scripts/NovaHUD.gml', 'README.md'], []), (['platforms/browser/page.js'], ['web']),
+                             (['engine/sound/browser/speaker.cpp'], ['web']), (['platforms/browser/sound.js', 'platforms/browser/speaker.js'], ['web']),
                              (['platforms/docker/windows.Dockerfile', 'platforms/apk/make.sh'], ['android', 'windows']), (['platforms/licenses/switch/zlib.txt'], ['switch']),
                              (['engine/system/screen_ios.mm'], ['apple']), (['tests/platforms/test_packages.py', 'platforms/site.py'], []), (['platforms/build.py'], ['linux']),
                              (['engine/view/driver_trial.h'], ['apple']), (['platforms/recomplauncher.json'], ['linux', 'windows', 'apple'])):
