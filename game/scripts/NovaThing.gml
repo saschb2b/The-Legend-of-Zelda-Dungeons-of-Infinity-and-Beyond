@@ -169,7 +169,7 @@ function NovaThing_Join(layout, scale, slot, x, y, side, alpha) {
     var place = places[0];
     if (NovaHD_On()) {
         var spot = global.NovaInvitation.spot;
-        alpha *= NovaThing_FollowSpot(spot, places, layout, scale, noone, PromptBox);
+        alpha *= NovaThing_FollowSpot(spot, places, layout, scale, noone, PromptBox == undefined ? [] : [PromptBox]);
         place = places[spot.place];
     }
     global.NovaUI.alpha = alpha;
