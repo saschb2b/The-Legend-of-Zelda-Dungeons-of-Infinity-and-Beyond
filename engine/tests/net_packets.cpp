@@ -180,7 +180,7 @@ void coming_back() {
     std::unique_ptr<Packets> side[4];
     side[0] = std::make_unique<Packets>(std::make_unique<End>(lines[1], 0), true, 0);
     int copies[4]{};
-    bool was_away = false, returned = false, caught = false;
+    bool was_away = false, returned = false, caught = false, waited[4]{};
     uint32_t first = 0;
     for (int tick = 0; tick < 2400; ++tick) {
         for (auto& line : lines) line.tick = tick;
@@ -194,8 +194,11 @@ void coming_back() {
         lines[2].quiet = (tick >= 900 && tick < 1100) || tick >= 1600;
         for (int i = 0; i < 4; ++i) {
             if (!side[i]) continue;
+            // While the third copy is on its way, the host stops for two seconds.
+            if (!i && tick >= 342 && tick < 462) continue;
             auto& game = *side[i];
             game.step(now);
+            if (tick >= 342 && tick < 462 && game.silent()) waited[i] = true;
             if (game.gone()) {
                 if (i == 2 && tick >= 2100) continue;
                 return check(false, "early departure at " + std::to_string(tick) + " place " + std::to_string(i));
@@ -214,6 +217,7 @@ void coming_back() {
             } while (game.catching_up());
         }
     }
+    check(waited[1] && waited[2] && waited[3], "every guest waited for the host during the copy");
     check(was_away && returned && caught, "away, caught up and back");
     check(copies[1] == 1 && copies[2] == 2 && copies[3] == 1, "only the guest who came back got a second copy");
     check(!side[0]->connected(2) && side[0]->connected(1) && side[0]->connected(3), "only the missing guest leaves after ten seconds");

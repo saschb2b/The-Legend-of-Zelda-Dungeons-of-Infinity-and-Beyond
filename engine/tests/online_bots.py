@@ -31,7 +31,7 @@ class Floors(Adventure):
         if i:
             return ['1 day 5 10', '2 menu']
         return ['1 day 5 10', '2 play 0', f'60 floor {self.args.floor}', '120 safe', f'121 dice {self.args.seed}', '200 set global NovaNetLets 1', '210 auto press up 40', '400 auto minds',
-                f'401 auto party {self.args.players}', *[f'402 auto play {self.args.steps}'] * self.args.floors]
+                f'401 auto party {self.args.players}', *[f'402 auto play {self.args.steps}'] * self.args.floors, *['3000 net direct'] * self.args.direct]
 
     def buttons(self, i):
         return '9:12:10'
@@ -85,6 +85,7 @@ if __name__ == '__main__':
     parser.add_argument('--build', type=Path, default=ROOT / 'build')
     parser.add_argument('--game', type=Path, default=os.environ.get('BEYOND_ORIGINAL', ROOT.parent / 'data'))
     parser.add_argument('--players', type=int, default=4, choices=[2, 3, 4])
+    parser.add_argument('--direct', action='store_true', help='after joining, let each program press the bots’ buttons itself from step 3000')
     parser.add_argument('--hd', action='store_true', help='play in HD-2D')
     parser.add_argument('--floor', type=int, default=1)
     parser.add_argument('--floors', type=int, default=3)
