@@ -57,8 +57,13 @@ void Roofs::lay(bool flat_kept) {
             has_rampart_ = true;
             if (flat_rampart_ != room.rampart) {
                 constexpr int kAcross = RampartStones::kWidth, kDown = RampartStones::kHeight;
-                graphics_.set_view(0, 0, kAcross, kDown, {Atlas::kRampart, Atlas::kRoofsTop, kAcross, kDown});
-                graphics_.clear(0);
+                const Area area{Atlas::kRampart, Atlas::kRoofsTop, kAcross, kDown};
+                graphics_.set_view(0, 0, kAcross, kDown, area);
+                if (flat_kept) {
+                    graphics_.set_clip(area);
+                    graphics_.clear(0);
+                    graphics_.set_clip({});
+                }
                 put_picture(graphics_, room.rampart, {0, 0, kAcross, kDown});
                 flat_rampart_ = room.rampart;
             }
@@ -72,7 +77,11 @@ void Roofs::lay(bool flat_kept) {
         if (flat_kept && flat_laid_[slot] == room.serial && flat_stones_[slot] == room.stones) return;
         const Area area{static_cast<int>(slot) * WallStones::kWidth, Atlas::kRoofsTop, WallStones::kWidth, WallStones::kHeight};
         graphics_.set_view(kFrom, kFrom, kWidth, kHeight, area);
-        if (flat_kept && flat_laid_[slot] != 0) graphics_.clear(0);
+        if (flat_kept) {
+            graphics_.set_clip(area);
+            graphics_.clear(0);
+            graphics_.set_clip({});
+        }
         flat_laid_[slot] = room.serial;
         flat_stones_[slot] = room.stones;
         if (room.stones) {
