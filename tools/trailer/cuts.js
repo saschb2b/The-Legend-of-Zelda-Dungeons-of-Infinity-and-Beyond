@@ -20,10 +20,13 @@ const {opening} = CUTS;
 CUTS['opening-glimpse'] = {...opening, shots: opening.shots.map((shot, i) => i ? shot : {...shot,
   glimpse: {film: 'glimpse', starts: 80, at: 1.5, holds: 0.28, fades: 0.4, light: 1.15, stands: [0.629, 0.49], was: [0.617, 0.549]}})};
 
-// ---- The whole trailer. Every part begins with a second that all sketches of the music share, and what is quick changes on their beats
+// ---- The whole trailer. Every cut is on a beat of 120 a minute
 const HALL = [[0.5, 0.4], [0.28, 0.25], [0.72, 0.25]], POOL = [[0.19, 0.34], [0.81, 0.35], [0.41, 0.15]];
-/** Recordings one after the other, each so many seconds long: [name, first picture, more] */
-const after = (from, long, ...films) => films.map(([film, starts, more], i) => ({from: from + i * long, to: from + (i + 1) * long, kind: 'film', film, starts, ...more}));
+/** Recordings one after the other, each so many seconds long, or as long as the list says: [name, first picture, more] */
+const after = (from, long, ...films) => films.map(([film, starts, more], i) => {
+  const each = [long].flat(), begins = from + films.slice(0, i).reduce((sum, _, k) => sum + each[k % each.length], 0);
+  return {from: begins, to: begins + each[i % each.length], kind: 'film', film, starts, ...more};
+});
 CUTS.trailer = {
   seconds: 85.5,
   shots: [
@@ -33,12 +36,12 @@ CUTS.trailer = {
     {from: 18, to: 21, kind: 'light', old: 'castle-hall-old', first: 0, ours: 'castle-hall', starts: 0, light: [0.75, 1.9], lamps: HALL},
     {from: 21, to: 24, kind: 'film', film: 'castle-windows', starts: 10, says: {text: 'An old world in a new light.', from: 0.3, to: 2.9}},
     {from: 24, to: 27, kind: 'light', old: 'castle-pool-old', first: 0, ours: 'castle-pool', starts: 0, light: [0.75, 1.7], lamps: POOL},
-    // Every run is another one
-    ...after(27, 0.75, ['run-door', 12], ['run-chest', 0], ['run-shop', 0], ['run-fight', 0], ['run-rupees', 0], ['run-square', 10], ['run-wheel', 5], ['run-mines', 0]),
-    {from: 33, to: 34.5, kind: 'film', film: 'mosaic-4', starts: 0},
-    {from: 34.5, to: 36, kind: 'film', film: 'mosaic-9', starts: 90},
-    {from: 36, to: 37.5, kind: 'turns', films: ['mosaic-16-old', 'mosaic-16'], at: [0.375], takes: 0.75, starts: 180, lamps: [[0.5, 0.5]]},
-    {from: 37.5, to: 39, kind: 'film', film: 'run-tent', starts: 0, part: [0.38, 0.06, 0.5], goes: 0.4},
+    // Every run is another one. One long, two short, as the drums do it
+    ...after(27, [1, 0.5, 0.5, 1, 0.5, 0.5, 1, 1], ['run-door', 0], ['run-chest', 20], ['run-rupees', 0], ['run-fight', 0], ['run-shop', 0], ['run-square', 10], ['run-wheel', 0], ['run-mines', 0]),
+    {from: 33, to: 34, kind: 'film', film: 'mosaic-4', starts: 0},
+    {from: 34, to: 35, kind: 'film', film: 'mosaic-9', starts: 60},
+    {from: 35, to: 37, kind: 'turns', films: ['mosaic-16-old', 'mosaic-16'], at: [0.5], takes: 0.9, starts: 120, lamps: [[0.5, 0.5]]},
+    {from: 37, to: 39, kind: 'film', film: 'run-tent', starts: 0, part: [0.38, 0.06, 0.5], goes: 0.4},
     // The village: he never stops walking
     {from: 39, to: 42, kind: 'film', film: 'village-morning', starts: 0, comes: 0.5},
     {from: 42, to: 48, kind: 'turns', films: ['village-spring', 'village-summer', 'village-autumn', 'village-winter'], at: [1.5, 3, 4.5], takes: 0.5, starts: 10, lamps: [[0.5, 0.6]],
@@ -46,10 +49,7 @@ CUTS.trailer = {
     {from: 48, to: 51, kind: 'film', film: 'village-night', starts: 0},
     ...after(51, 1.5, ['village-hearth', 20], ['village-feast', 10]),
     // The arcade
-    {from: 54, to: 56.25, kind: 'film', film: 'arcade-hall', starts: 0},
-    {from: 56.25, to: 58.5, kind: 'film', film: 'arcade-dance', starts: 0},
-    {from: 58.5, to: 60.75, kind: 'film', film: 'arcade-tower', starts: 20},
-    {from: 60.75, to: 63, kind: 'film', film: 'arcade-cucco', starts: 20},
+    ...after(54, [3, 2, 2, 2], ['arcade-hall', 0], ['arcade-dance', 0], ['arcade-tower', 25], ['arcade-cucco', 20]),
     // Further down
     ...after(63, 1.5, ['deep-sand', 0], ['deep-green', 0], ['deep-lake', 0], ['deep-torches', 0], ['deep-fountain', 0]),
     // The castle in the sky

@@ -65,7 +65,7 @@ def day(month, date, hour, minute=0):
 FLASH = '--do "240 set oIntro alarm.1 170" --do "416 set oIntro alarm.1 4000"'  # lightning at step 410
 HALL = '--at 1:4 --do "202 clear" --do "203 place 128 196" --do "204 face up" --input 290:12:352'
 POOL = '--at 5:11 --seed 12 --do "202 clear" --do "203 place 140 186" --do "204 face up" --input 290:12:350,350:14:372'
-STATUES = '--input 240:12:640,390:15:402'  # one walk between them and over the bridge, in four seasons
+STATUES = '--input 240:12:640'  # one walk between them and over the bridge, in four seasons
 # The arrival of the last floor. It comes by itself when he goes there from the one before
 SKY = '--at 12:54 --do "202 face up" --do "590 floor 13" --do "776 set global NovaThirdTurn 0" --do "776 face up"'
 
@@ -102,7 +102,6 @@ SHOTS = {
     'village-winter': ('260:640', 4, behind('6:3', 280, 340, f'{day(12, 20, 16, 30)} {STATUES}')),
     'village-night': ('250:450', 4, behind('6:0', 258, 268, f'{day(5, 10, 23)} --do "207 give Lamp" --do "208 equip Lamp" --do "210 use Lamp" --do "212 set global NovaThirdTurn 100" --input 245:12:450', turn=90)),
     'village-hearth': ('260:460', 4, behind('6:8', 128, 190, f'{day(5, 10, 22)} --input 280:12:330')),
-    'village-library': ('260:380', 4, behind('6:15', how=f'{day(5, 10, 22)} --input 270:12:330')),
     'village-feast': ('260:380', 4, behind('6:21', how=f'{day(5, 10, 19)} --input 270:12:330')),
 
     'arcade-hall': ('250:410', 4, behind('6:7', 256, 480, '--input 240:12:420')),
