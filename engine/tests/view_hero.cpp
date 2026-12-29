@@ -81,6 +81,11 @@ Place wrapped(const std::vector<float>& turns, const std::vector<std::pair<size_
     return {p.x + 2 * (two.x + q[3] * d[0] - d[3] * q[0]), p.y + 2 * (two.y + q[3] * d[1] - d[3] * q[1]), p.z + 2 * (two.z + q[3] * d[2] - d[3] * q[2])};
 }
 
+// Seen from the side he shows more of his face than there would be, but he does not look at us while he runs somewhere else (HeroFigure::face).
+void test_shares(const HeroBody& body) {
+    for (const HeroBody::Share& side : body.shares) check(side.goes < side.stands && side.stands <= 0.4f, "he looks where he goes, and standing he turns less than half the way to us");
+}
+
 // What slides in his face when one sees it from the side (HeroFigure::slid)
 void test_aside(const HeroBody& body) {
     const HeroBody::Movement* const aside = body.movement("aside");
@@ -495,6 +500,7 @@ int main() {
     test_movements(taper);
     test_aside(taper);
     test_sizes(taper);
+    test_shares(taper);
     test_skin(taper);
     test_face(taper);
     test_after(taper);

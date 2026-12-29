@@ -75,7 +75,7 @@ private:
     HeroFace feels_;
     double aside_ = 0;  // so far his face is turned from where he looks, in degrees
     HeroMoment shown_;
-    int head_ = -1, shield_ = -1, hand_ = -1;  // bones
+    int head_ = -1, shield_ = -1, hand_ = -1, eyes_ = -1;  // bones
     const HeroBody::Movement* sideways_ = nullptr;  // what slides in his face when one sees it from the side,
     HeroPose posed_;                                // and all of him with that
     int shaders_[kShaders] = {-1, -1, -1, -1, -1, -1};  // Nobody else has them, so they are only made for him.

@@ -67,6 +67,10 @@ ASIDE = .060, ((.02, 0, .11, 4), (.05, .020, .11, 4), (.07, .030, .11, 4), (.09,
                (.225, .032, .07, 3), (.245, .029, .062, 2.4), (.265, .028, .06, 2.4), (.285, .026, .056, 2.4), (.31, .023, .05, 2.3), (.34, .017, .046, 2.3), (.38, .012, .044, 2.2), (.42, .008, .042, 2.2),
                (.46, .004, .04, 2.1), (.50, .002, .04, 2), (.54, 0, .04, 2))
 
+# When one sees her from the side and from above, she turns her face so much of the way to who plays: (standing, going somewhere), from her right and from her left. Half the way was "too much into my camera":
+# who runs looks where they run. On her left the brim and the long lock hang lower, so there it is a little more.
+SHARES = (.30, .22), (.38, .32)
+
 
 def hat_at(w):
     """Where the rim of its crown goes round her bald skull: in front at the hairline, above the ears, and behind below the widest part of the head, so that it holds and her face stays free. It lay

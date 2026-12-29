@@ -144,6 +144,8 @@ def main(hero):
     doc['materials'] = [dict(name=hero, pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicFactor=0, roughnessFactor=1), doubleSided=True)]
     dyes, inks = getattr(importlib.import_module(f'{hero}_light'), 'DYES', []), skeleton.hero.MATTERS
     doc['extras'] = dict(dyes=[[list(inks[d['base']][:3]), *map(list, d['to'])] for d in dyes])
+    if hasattr(skeleton.hero, 'SHARES'):
+        doc['extras'].update(shares=skeleton.hero.SHARES)
     if hero in FACES:
         doc['extras'].update(eyes=[[round(float(v), 4) for v in (*(Y_UP @ at), *(Y_UP @ way))] for at, way in skeleton.eyes(FACES[hero])])
     doc['animations'] = []

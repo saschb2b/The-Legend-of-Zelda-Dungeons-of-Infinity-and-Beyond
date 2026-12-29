@@ -198,6 +198,11 @@ bool HeroBody::read(Bytes file, std::string& error) {
             eye.way[k] = static_cast<float>(read_number(read_item(read_item(marks, i), 3 + k), 0));
         }
     }
+    const Value* const sides = field(field(&doc, "extras"), "shares");
+    for (size_t i = 0; i < shares.size(); i++) {
+        const Value* const side = read_item(sides, static_cast<int>(i));
+        shares[i] = {static_cast<float>(read_number(read_item(side, 0), shares[i].stands)), static_cast<float>(read_number(read_item(side, 1), shares[i].goes))};
+    }
     const Value* const meshes = field(&doc, "meshes");
     const auto piece_of = [&](int mesh) { return read_item(field(read_item(meshes, mesh), "primitives"), 0); };
     const Value* const has = field(piece_of(0), "attributes");

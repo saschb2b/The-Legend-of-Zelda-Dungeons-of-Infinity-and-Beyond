@@ -50,7 +50,7 @@ Large flat eyes that are right from the front and from above lie so far ahead th
 
 What a drawn profile has ([Clip Studio](https://www.clipstudio.net/oekaki/archives/151365)): the eye a third of the head's radius behind the outline and as high as the ear; the outline deepest at the height of the eye, where the nose begins; the lips midway between nose and chin.
 
-**Here:** two bones, `eyes` and `nose`. Between 28 and 58 degrees the eyes slide back by .060 of the head's height, and the line from brow to chin comes forward, each height by its own amount (`ASIDE` in `taper.py`). The locks at the temples go with the eyes, or they hide them. A steep camera takes all of it away again, so from above nothing changes.
+**Here:** two bones, `eyes` and `nose`. Between 28 and 58 degrees the eyes slide back by .060 of the head's height, and the line from brow to chin comes forward, each height by its own amount (`ASIDE` in `taper.py`). The locks at the temples go with the eyes, or they hide them. A steep camera takes the eyes back again, or the brows hide them. Nose, lips and chin come forward from above, too, but only when one sees her from the side.
 
 ### A nose has a bone
 

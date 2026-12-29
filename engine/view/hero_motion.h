@@ -87,6 +87,7 @@ public:
     static const char* name_of(HeroMoment::Act act);  // of the movement that it needs in a hero's file
     double turned() const { return turned_; }  // where he looks, in degrees: 0 to the south and 90 to the east
     double looks() const { return looks_; }    // how far he may turn his face to who plays now
+    double going() const { return going_; }    // 1 while he goes somewhere, 0 when he stands
     double leads() const { return leads_; }    // So far his head is ahead of the rest of him when he turns, in degrees, above 0 to his left.
     const HeroBody::Movement* now() const { return now_; }
     const HeroBody::Movement::Shown* shows() const { return now_ ? now_->face(static_cast<float>(part_)) : nullptr; }  // on his face, if what he does says so
@@ -136,7 +137,7 @@ private:
     std::vector<Hangs> hangs_;
     Behind near_, light_;
     double free_ = 0;                    // his arm has nothing to do
-    double part_ = 0, turned_ = 0, looks_ = 0;
+    double part_ = 0, turned_ = 0, looks_ = 0, going_ = 0;
     // The arm that carries his shield, from its shoulder to the shield. While he has none it moves like the rest of him.
     static constexpr int kArm = 9;
     int arm_[kArm] = {-1, -1, -1, -1, -1, -1, -1, -1, -1}, knife_ = -1, flame_ = -1;

@@ -83,6 +83,7 @@ When the whole is right it gets better by many small things, not by one large on
 | "her front part looks like it got punched in", then "now she looks like Pinocchio" | one fault, twice: mouth and chin lay too far back, so a small nose looked flat and a larger one was a peg ([a nose has a bone](head.md#a-nose-has-a-bone)) |
 | "the neck goes further into the back" | its foot lay before its upper end, and a collar in a colour near the skin was taken for a part of it ([neck](neck-shoulders.md)) |
 | "the sheath looks like it's floating, really wobbly" | held at one point, 42 degrees off the body, with 8 pixels of air under it ([sheaths](things.md#sheaths-and-whatever-hangs-on-a-body)) |
+| "when she runs from left to right her face looks way too much into my camera" | her head was turned half the way to who plays, a crutch from the time when a hat hid her face. Nobody had looked at it again after the hat was mended ([who runs looks where they run](motion.md#pose)) |
 | "all of the heroes are sharing a cohesive cloth" | she had an open blue coat; the nine others all have a closed green tunic with a light collar and a gold belt |
 | "I want her to really feel alive" | four pictures of her standing loop were the same; nothing in it was only hers |
 | "her posture is always this lightly bent knees position" | the hips had been lowered to keep both feet on the floor, and nobody had asked who stands like that ([posture](posture.md)) |

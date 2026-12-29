@@ -79,6 +79,11 @@ public:
 
     const Movement* movement(std::string_view name) const;  // or nullptr
     std::vector<Eye> eyes;
+    // From above a hat hides the face below it, so he turns it a part of the way to who plays. Less when he goes somewhere, for then he looks there. Seen from his right, and from his left.
+    struct Share {
+        float stands = 0.3f, goes = 0.2f;
+    };
+    std::array<Share, 2> shares;
     // Cloth whose colour changes with what he has on: that of his picture first, then one for each level. Which cloth it is stands in the two lowest bits of the
     // picture's alpha, from 1 on.
     using Dye = std::array<float, 3>;

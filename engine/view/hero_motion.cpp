@@ -304,6 +304,8 @@ void HeroMotion::step(const HeroBody& body, const HeroMoment& moment, int passed
     else lean((moment.x - last_.x) / std::max(passed, 1), (moment.y - last_.y) / std::max(passed, 1), is_free, std::max(passed, 1));
     breathe(moment, has_begun_ && moment.act != last_.act, std::max(passed, 1));
     looks_ = is_new ? static_cast<double>(next->looks) : looks_ + std::clamp(static_cast<double>(next->looks) - looks_, -0.12 * passed, 0.12 * passed);
+    const double going = next->ahead > 0 ? 1 : 0;
+    going_ = is_new ? going : going_ + std::clamp(going - going_, -0.16 * passed, 0.16 * passed);
     wear(body, moment, is_new ? 100 : passed);
     last_ = moment;
     has_begun_ = true;
