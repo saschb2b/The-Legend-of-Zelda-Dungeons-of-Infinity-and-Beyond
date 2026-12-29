@@ -220,11 +220,11 @@ struct Reader {
     size_t left = kMostFaces;
     bool village = false;
     std::string& reason;
+    const std::vector<Paint>& paints;
 
     bool triangles(const Value& p, Part& part, const Basis& basis) {
         const Value material = entry(doc, "materials", whole(p, "material"));
         const auto name = word(field(material, "name"));
-        const auto& paints = files().paints;
         const auto match = std::find_if(paints.begin(), paints.end(), [&](const Paint& a) { return a.name == name; });
         if (match == paints.end() || village != (match->swatch >= 0))
             return reason = "Choose a palette material for " + part.name + ".", false;
@@ -331,7 +331,6 @@ struct Reader {
     bool primitive(const Value& p, Part& part) {
         const Value material = entry(doc, "materials", whole(p, "material"));
         const auto name = word(field(material, "name"));
-        const auto& paints = files().paints;
         const auto match = std::find_if(paints.begin(), paints.end(), [&](const Paint& a) { return a.name == name; });
         if (match == paints.end() || village != (match->swatch >= 0)) return reason = "Choose a paint for this model from the palette.", false;
         const Value attrs = field(p, "attributes");
@@ -499,6 +498,7 @@ void start(Read read) {
 void stop() { files() = {}; }
 
 const Paint& paint(int index) { return files().paints[static_cast<size_t>(index)]; }
+const std::vector<Paint>& palette_of_game() { return files().paints; }
 const Paint& patch(int number) {
     static const Paint empty;
     for (const Paint& p : files().paints) if (p.patch == number) return p;
@@ -510,11 +510,15 @@ uint32_t swatch(int number, uint32_t fallback) {
     return fallback;
 }
 
+bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Model& model, std::string& reason) {
+    Reader reader{{}, {}, {}, kMostFaces, village, reason, paints};
+    return reader.read(bytes, model);
+}
+
 bool replace(Name name, Bytes bytes, std::string& reason) {
     reason = "Please save this model again as a complete GLB.";
     Model next;
-    Reader reader{{}, {}, {}, kMostFaces, name >= kPegged, reason};
-    if (!reader.read(bytes, next)) return false;
+    if (!read_model(bytes, name >= kPegged, files().paints, next, reason)) return false;
     for (const bool fine : {true, false}) {
         const auto need = [&](const char* piece) {
             const Part* p = next.part(piece, fine);
