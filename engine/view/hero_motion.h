@@ -90,7 +90,7 @@ public:
     static const char* name_of(HeroMoment::Act act);  // of the movement that it needs in a hero's file
     double turned() const { return turned_; }  // where he looks, in degrees: 0 to the south and 90 to the east
     double looks() const { return looks_; }    // how far he may turn his face to who plays now
-    double holds() const { return holds_; }    // 1 while his hands are at his hat
+    double holds() const { return holds_; }    // 1 while his hat carries a load
     double going() const { return going_; }    // 1 while he goes somewhere, 0 when he stands
     double leads() const { return leads_; }    // So far his head is ahead of the rest of him when he turns, in degrees, above 0 to his left.
     const HeroBody::Movement* now() const { return now_; }

@@ -74,10 +74,18 @@ SHARES = (.30, .22), (.38, .32)
 BOWS = 26
 
 
-def hat_at(w):
+def hat_at(w, load=0):
     """Where the rim of its crown goes round her bald skull: in front at the hairline, above the ears, and behind below the widest part of the head, so that it holds and her face stays free. It lay
     an eighth of a head higher once, and looked as if one could still pat it down."""
-    return w.head_at + w.head_ways @ vec(0, .066, .580) * w.b['head'], w.head_ways @ angles(0, -25, -7)
+    at = w.head_at + w.head_ways @ vec(0, .066, .580) * w.b['head']
+    ways = w.head_ways @ angles(0, -25, -7)
+    if load:
+        # She bows a little. The hat turns the rest of the way on her head until its crown lies level.
+        at += load * (w.head_ways[:, 1] * .36 + vec(0, 0, .50))
+        up = unit((1 - load) * ways[:, 2] + load * vec(0, 0, 1))
+        beside = unit(np.cross(ways[:, 1], up))
+        ways = np.column_stack((beside, np.cross(up, beside), up))
+    return at, ways
 
 
 def drum(z):
@@ -86,6 +94,7 @@ def drum(z):
 
 
 OVAL, HIGH, CREASE = 1.05, 3.48, 2.16  # her hat: so much longer than wide, how high its crown is, and how far from the middle of its top the crease runs
+OPEN_CROWN = 1.90  # A load spreads the fold above the wick. The flat hollow then has room for a pot's foot.
 WICK_END = np.array((.365, 6.68, 11.86))  # as it hangs in the neutral pose, where a flame can burn
 BITE = 11.0  # where the lamp flared up, in degrees from the front to her left
 BURNT = 3.0, .08  # what is gone in front: from here on, and so much further ahead for each unit to the side. A bite with two points beside it looked like horns from behind, where the player sees her most
@@ -150,27 +159,25 @@ def hat(cut, w, wind=(0, 0, 0)):
     cut.begin('brim')
     cut.later.append((cut.part, made))
 
-    def pressed_in(q):
-        x, y, z = q.T
-        x = x - .07 * np.maximum(z - 1.5, 0)  # it leans a little
-        r, a = np.hypot(x, y / OVAL), np.arctan2(x, -y)
-        return x, y, z, r, a, np.exp(-((a + .62) / .40) ** 2) * smooth(.8, 2.0, r)
-
     def crown(q):
-        """Not a round one: a drum that narrows, higher behind than in front, its flat top set in with a crease all round, as hats for work are pressed. Where her hand takes it off, it is pressed in."""
-        x, y, z, r, a, dent = pressed_in(q)
-        edge = HIGH + .24 * y / 3 + .12 * x / 3 - .42 * dent
-        pressed = .13 * np.exp(-((z - 1.92) / .20) ** 2) - .14 * np.exp(-((z - 1.52) / .14) ** 2)
-        wall = (r - (drum(z) + pressed + .10 * np.exp(-((z - edge) / .22) ** 2)) + .50 * dent * smooth(2.0, 3.4, z)) * .90
-        top = (z - edge + .23 * np.exp(-((r + .4 * dent - CREASE) / .26) ** 2) + .12 * smooth(CREASE + .08, CREASE - .28, r) - .10 * np.maximum(1 - (r / (CREASE - .2)) ** 2, 0)) * .60
-        h = np.maximum(.17 - np.abs(wall - top), 0)
-        return np.maximum(np.maximum(wall, top) + h * h / .68, .2 - z)
+        """The crown opens out above the wick. The rolled edge cups the foot of what she carries."""
+        x, y, z = q.T
+        r = np.hypot(x, y)
+        flare = smooth(HIGH - .48, HIGH, z)
+        wide = drum(z) * (1 + (OVAL - 1) * y ** 2 / np.maximum(r ** 2, .001))
+        # Give the fold a turned-under edge of its own. Otherwise the light mesh stretches the whole wall up to the lip.
+        waist = wide - .30 * smooth(2.34, HIGH - .48, z)
+        wall = r - (waist + (3.31 - waist) * flare)
+        top = z - HIGH - .82 * smooth(CREASE, 3.15, r)
+        h = np.maximum(.25 - np.abs(wall - top), 0)
+        return np.maximum(np.maximum(wall, top) + h * h, .2 - z)
 
     def made_crown():
-        def colours(q, way):  # dust lies in the crease
-            x, y, z, r, a, dent = pressed_in(q)
+        def colours(q, way):
+            x, y, z = q.T
             name = np.full(len(q), 'hat', '<U10')
-            name[(np.abs(r + .4 * dent - CREASE) < .14) & (z > 2.5)] = 'pan'
+            name[(np.abs(np.hypot(x, y) - CREASE) < .17) & (z > 3.25)] = 'pan'
+            name[(z > 2.67) & (z < HIGH - .11)] = 'seam'
             return name
         places, triangles, normals = skin(crown, (-3.9, -4.0, .1), (3.9, 4.0, 4.9), .08)
         places, triangles, normals, names = painted(places, triangles, normals, colours, 2)
@@ -495,7 +502,7 @@ RIM = {-1: 96, 1: 101}  # Where her hands hold her hat when something stands on 
 def on_rim(p, turned):
     """Her hand at the rim of her hat, wherever her head is: from below as one holds a tray, the fingers round the edge, so that they are seen from above."""
     w = Person(dict(p, right=((-5, 0, 8), (0, -1, 0), (0, 0, -1), (-1, 1, 0)), left=((5, 0, 8), (0, -1, 0), (0, 0, -1), (1, 1, 0))), BUILD)
-    at, ways = hat_at(w)
+    at, ways = hat_at(w, p.get('load', 0))
     a = math.radians(RIM[turned])
     out, along = vec(turned * math.sin(a), -math.cos(a), 0), vec(turned * math.cos(a), math.sin(a), 0)
     x, y, _ = out * 8.05

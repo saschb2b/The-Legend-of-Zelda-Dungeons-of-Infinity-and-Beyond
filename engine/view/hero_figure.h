@@ -35,10 +35,12 @@ public:
         int left = 0, top = 0, right = 0, bottom = 0;
     };
     const Box& box() const { return box_; }
-    // So far, to the right and down, his hand is from where the game draws what its own hero has in his: a rod, a find
     struct Way {
         float across = 0, down = 0;
     };
+    // Where a load stands in the hollow of the hat, from the middle of the feet. Zero for a hero without one.
+    Way crown() const { return crown_; }
+    // So far, to the right and down, his hand is from where the game draws what its own hero has in his: a rod, a find
     const Way& off() const { return off_; }
     int fine() const { return fine_; }
     int shut_eyes() const { return feels_.is_shut(HeroFace::kHisRight) + 2 * feels_.is_shut(HeroFace::kHisLeft); }  // 0: none
@@ -75,7 +77,7 @@ private:
     HeroFace feels_;
     double aside_ = 0;  // so far his face is turned from where he looks, in degrees
     HeroMoment shown_;
-    int head_ = -1, shield_ = -1, hand_ = -1, eyes_ = -1;  // bones
+    int head_ = -1, hat_ = -1, shield_ = -1, hand_ = -1, eyes_ = -1;  // bones
     const HeroBody::Movement* sideways_ = nullptr;  // what slides in his face when one sees it from the side,
     HeroPose posed_;                                // and all of him with that
     int shaders_[kShaders] = {-1, -1, -1, -1, -1, -1};  // Nobody else has them, so they are only made for him.
@@ -89,7 +91,7 @@ private:
     HeroBody::Sizes sizes_;
     float right_[4] = {1, 0, 0, 0}, up_[4] = {0, 1, 0, 1}, eye_[4] = {0, 0, 1, 0};
     Box box_;
-    Way off_;
+    Way off_, crown_;
     int fine_ = 1;
 };
 

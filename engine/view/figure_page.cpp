@@ -165,6 +165,12 @@ HeroFigure* FigurePage::own_of(const Stand& stand) {
 // would hang over his shadow. What draws him in his place, like his death, has its foot elsewhere.
 constexpr float kFeet = 2, kElsewhere = -1;
 
+HeroFigure::Way FigurePage::crown(int hero) const {
+    HeroFigure::Way at = own_[static_cast<size_t>(hero)].crown();
+    if (at.down < 0) at.down -= kFeet * steep_;
+    return at;
+}
+
 float FigurePage::feet_of(const Stand& stand) const {
     return static_cast<float>(stand.spot.foot) - (stand.type->hero ? kFeet : kElsewhere) * steep_;
 }

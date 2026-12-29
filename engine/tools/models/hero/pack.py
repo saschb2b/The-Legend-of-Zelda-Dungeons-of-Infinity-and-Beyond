@@ -118,7 +118,7 @@ def main(hero):
     order = np.argsort(-much, axis=1)[:, :4]
     parts = np.take_along_axis(much, order, axis=1)
     parts[:, 3] = 0
-    parts /= parts.sum(axis=1, keepdims=True)
+    parts /= np.maximum(parts.sum(axis=1, keepdims=True), 1e-12)  # Blender can leave unused places outside every face.
     whole = np.floor(parts * 255 + .5).astype(int)
     whole[:, 0] += 255 - whole.sum(axis=1)
     shared = dict(POSITION=file.put(light.places[corner] @ Y_UP.T, 'VEC3', FLOAT, 34962, bounds=True), TEXCOORD_0=file.put(on, 'VEC2', FLOAT, 34962),
@@ -165,7 +165,7 @@ def main(hero):
                 track(i, 'rotation', q[:, i], 'VEC4')
             if np.abs(t[:, i] - still).max() > .01:
                 track(i, 'translation', t[:, i], 'VEC3')
-        for bone, sizes in (('knife', large[:, 0]), ('root', large[:, 1])):
+        for bone, sizes in (('knife', large[:, 0]), ('root', large[:, 1]), ('crown', large[:, 2])):
             if np.abs(sizes - 1).max() > 1e-3:
                 track(NAMES.index(bone), 'scale', np.repeat(sizes[:, None], 3, axis=1), 'VEC3')
         move = moves.all[name]

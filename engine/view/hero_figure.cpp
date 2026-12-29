@@ -111,6 +111,7 @@ bool HeroFigure::choose(const std::string& name, int rows) {
         body_.corners = {};
         motion_.begin(body_);
         feels_.begin();
+        hat_ = body_.bone("hat"), crown_ = {};
         head_ = body_.bone("head"), shield_ = body_.bone("shield"), hand_ = body_.bone("hand_l"), eyes_ = body_.bone("eyes"), sideways_ = body_.movement("aside");
         return true;
     }
@@ -194,18 +195,18 @@ void HeroFigure::step(const HeroMoment& moment, int passed) {
 // stick through his head. To the side he lifts it less and turns it a part of the way. The lower the eye is, the less of all that. From behind a hat that leaves the face free would stand before
 // his shoulders like a plate, so there he bows his head. `around`: where the eye is, from ahead of him. What he feels turns it, too.
 HeroBody::Turned HeroFigure::face(double around, const TiltedCamera& camera, const Vector& right) {
-    constexpr double kPi = 3.14159265358979, kLifts = 0.58, kAside = 0.2, kLoad = 0.25, kLow = 0.5, kHigh = 0.8, kLevel = 0.05;
+    constexpr double kPi = 3.14159265358979, kLifts = 0.58, kAside = 0.2, kLow = 0.5, kHigh = 0.8, kLevel = 0.05;
     const double steep = std::clamp((camera.cosine() - kLow) / (kHigh - kLow), 0.0, 1.0) * motion_.looks();
     around = std::remainder(around, 2 * kPi);
     const HeroBody::Share& side = body_.shares[around < 0 ? 0 : 1];
     const double share = side.stands + (side.goes - side.stands) * motion_.going();
     const double half = std::copysign(std::min(std::abs(around), kPi - std::abs(around)) * share * steep / 2, around);
     const double away = std::min(std::cos(around), 0.0), bows = static_cast<double>(body_.bows) * kPi / 180 * std::clamp((camera.cosine() - kLevel) / (kHigh - kLow), 0.0, 1.0) * motion_.looks();
-    const double beside = std::abs(std::sin(around)), lifts = kLifts * (1 - kAside * beside) * (1 - kLoad * motion_.holds());  // What stands on his hat must not slide off.
-    const double lift = (lifts * (away < 0 ? beside : 1) * steep + bows * away * away) / 2;
+    const double beside = std::abs(std::sin(around)), lifts = kLifts * (1 - kAside * beside);
+    const double lift = (lifts * (away < 0 ? beside : 1) * steep + bows * away * away) * (1 - motion_.holds()) / 2;  // A load needs the crown level from every side.
     const auto part = [](double number) { return static_cast<float>(number); };
     aside_ = -half * 360 / kPi;
-    const double after = half + (feels_.turned() + motion_.leads()) * kPi / 360, leans = feels_.tilted() * kPi / 360;
+    const double after = half + (feels_.turned() + motion_.leads()) * kPi / 360, leans = feels_.tilted() * (1 - motion_.holds()) * kPi / 360;
     const Quaternion turn{0, part(std::sin(after)), 0, part(std::cos(after))}, lean{0, 0, part(std::sin(leans)), part(std::cos(leans))}, back{part(-right.x * std::sin(lift)), part(-right.y * std::sin(lift)), part(-right.z * std::sin(lift)), part(std::cos(lift))};
     return {head_, back * turn * lean};
 }
@@ -258,14 +259,21 @@ void HeroFigure::look(const TiltedCamera& camera, const TiltedCamera::Point&, in
     const HeroBody::View view = body_.holding(motion_.pose(), face(turned, camera, right), motion_.holds());
     body_.bend(motion_.pose(), rows_, view);
     sizes_ = body_.turns(slid(camera, right, eye), view, turns_);
-    // A place in the box around what hangs on a bone, each of them from 0 to 1
-    const auto seen = [&](size_t which, float x, float y, float z) {
-        const HeroBody::Bone& bone = body_.bones[which];
-        const float at[3] = {bone.at[0] + part_of(bone.low[0], bone.high[0], x), bone.at[1] + part_of(bone.low[1], bone.high[1], y), bone.at[2] + part_of(bone.low[2], bone.high[2], z)};
+    const auto project = [&](size_t which, const float (&at)[3]) {
         const float* const row = &rows_[12 * which];
         const auto moved = [&](int k) { return static_cast<double>(row[4 * k] * at[0] + row[4 * k + 1] * at[1] + row[4 * k + 2] * at[2] + row[4 * k + 3]); };
         const Vector place{moved(0), moved(1), moved(2)};
         return Way{static_cast<float>(dot(place, right)), static_cast<float>(-dot(place, up) * rows)};
+    };
+    if (hat_ >= 0) {
+        const auto hat = static_cast<size_t>(hat_);
+        crown_ = project(hat, body_.bones[hat].at);
+    }
+    // A place in the box around what hangs on a bone, each of them from 0 to 1
+    const auto seen = [&](size_t which, float x, float y, float z) {
+        const HeroBody::Bone& bone = body_.bones[which];
+        const float at[3] = {bone.at[0] + part_of(bone.low[0], bone.high[0], x), bone.at[1] + part_of(bone.low[1], bone.high[1], y), bone.at[2] + part_of(bone.low[2], bone.high[2], z)};
+        return project(which, at);
     };
     double left = 0, top = 0, wide = 0, low = 0;
     for (size_t i = 0; i < body_.bones.size(); i++) {
@@ -303,8 +311,8 @@ void HeroFigure::draw_body(int surface, Shader shader, int texture, const Area& 
     as_large("Right", right_);
     as_large("Up", up_);
     as_large("Eye", eye_);
-    std::array<float, 8> grows{};
-    std::array<float, 2> grown{};
+    std::array<float, 12> grows{};
+    std::array<float, 3> grown{};
     for (size_t i = 0; i < grown.size(); i++) {
         const HeroBody::Sizes::Grown& one = sizes_.grown[i];
         const float(&joint)[3] = body_.bones[static_cast<size_t>(one.bone)].at;

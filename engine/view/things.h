@@ -101,6 +101,7 @@ struct Stand {
     Turn turn;               // a body that he carries or has thrown does not stand upright (tossing.h),
     bool rocks = false;      // nor does one that rocks on its foot (rocking.h), and that does not turn around its middle
     double in_hands = 0;     // How much of its place is one in his drawing: 1 as long as he has it, less on its way there and from there.
+    bool on_hat = false;     // Its foot lies inside the hollow of the crown.
     bool behind_him = false;  // And that drawing hides it.
     // What the player does with his hands right now: he lifts something or puts it down.
     struct Lifting {

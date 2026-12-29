@@ -19,8 +19,8 @@ BONES = [('root', None), ('hips', 'root'), ('waist', 'hips'), ('chest', 'waist')
                                                                                                     ('finger', 'hand'), ('tip', 'finger'), ('thumb', 'hand'))],
          ('leg_l', 'hips'), ('shin_l', 'leg_l'), ('foot_l', 'shin_l'), ('leg_r', 'hips'), ('shin_r', 'leg_r'), ('foot_r', 'shin_r'),
          *[(f'plait{i + 1}', f'plait{i}' if i else 'head') for i in range(PLAITS)],
-         ('coat_l', 'hips'), ('hem_l', 'coat_l'), ('coat_r', 'hips'), ('hem_r', 'coat_r'), ('wick', 'head'), ('sheath', 'hips'), ('knife', 'root'), ('shield', 'fore_r'),
-         ('string', 'root'), ('flame', 'wick'), ('eyes', 'head'), ('nose', 'head')]  # The shader has room for 44
+         ('coat_l', 'hips'), ('hem_l', 'coat_l'), ('coat_r', 'hips'), ('hem_r', 'coat_r'), ('hat', 'head'), ('crown', 'hat'), ('wick', 'hat'), ('sheath', 'hips'), ('knife', 'root'), ('shield', 'fore_r'),
+         ('string', 'root'), ('flame', 'wick'), ('eyes', 'head'), ('nose', 'head')]  # The shader has room for 46
 NAMES = [name for name, _ in BONES]
 PARENTS = [NAMES.index(p) if p else -1 for _, p in BONES]
 SIDE = {-1: '_l', 1: '_r'}  # of a pose, after it is turned over
@@ -150,12 +150,15 @@ class Skeleton:
                 middle = laid
             hung('coat' + e, 'hips', top, middle - top)
             hung('hem' + e, 'coat' + e, middle, end - middle)
-        at, ways = self.hero.hat_at(w)
+        at, ways = self.hero.hat_at(w, p.get('load', 0))
         k = w.b['head'] / 7.7
+        out['hat'] = at + ways[:, 2] * self.hero.HIGH * k, ways
+        out['crown'] = out['hat']
+        out['spread'] = 1 + (self.hero.OPEN_CROWN - 1) * p.get('load', 0)
         root = at + ways @ vec(0, 7.9 * 1.03, -.52) * k
         blow = np.asarray(p.get('wick', wind), float)
         way = ways @ vec(0, .15, -1) * 2.6 + blow * .32
-        turned = hung('wick', 'head', root, way)
+        turned = hung('wick', 'hat', root, way)
         end = root + turned @ (self.hero.WICK_END - (self.rest['wick'][0] if self.rest else root))
         lean = np.asarray(p['wind'], float) * (.10, .10, 0)
         out['flame'] = end, shortest(vec(0, 0, 1), vec(0, 0, 1) + lean) if self.rest else np.eye(3)
@@ -165,7 +168,7 @@ class Skeleton:
         now = self.joints(p)
         turns = np.array([now[n][1] @ self.rest[n][1].T for n in NAMES]) * np.outer(OVER, OVER)
         places = np.array([now[n][0] for n in NAMES]) * OVER
-        return turns, places, now['large'], now['small']
+        return turns, places, now['large'], now['small'], now['spread']
 
     def local(self, turns, places):
         """The same from each bone's parent on, as a file and the game have it."""
@@ -280,7 +283,12 @@ def weights(skeleton, light):
     on = smooth(chin - .95, chin - .05, q[who, 2])
     eyes, nose = in_face(skeleton.hero, in_head(who))
     give(who, 'head', on * (1 - eyes - nose)), give(who, 'eyes', on * eyes), give(who, 'nose', on * nose), give(who, 'chest', 1 - on)
-    give(group('hat', 'tapers', 'ear', 'ear drop'), 'head', 1.0)
+    give(group('ear', 'ear drop'), 'head', 1.0)
+    give(group('tapers'), 'hat', 1.0)
+    # Only the fold above the band opens. Its lower edge stays stitched to the wick.
+    who = group('hat')
+    top = (q[who] - joint('hat')) @ rest['hat'][1][:, 2] > -.14
+    give(who[top], 'crown', 1.0), give(who[~top], 'hat', 1.0)
     who = group('hair')
     line = np.array(skeleton.hero.POSES['neutral']['plait'], float)
     fine = np.concatenate([np.linspace(a, b, 24, endpoint=False) for a, b in zip(line[:-1], line[1:])])
@@ -300,7 +308,7 @@ def weights(skeleton, light):
         give(who, f'plait{i + 1}', much)
     who = group('wick end')
     on = smooth(-1.6, .3, (q[who] - joint('wick')) @ vec(0, .45, -.9))
-    give(who, 'wick', on), give(who, 'head', 1 - on)
+    give(who, 'wick', on), give(who, 'hat', 1 - on)
     who = group('body')
     left = np.ones(len(who))
     for side in (-1, 1):
@@ -421,14 +429,16 @@ def carried(much, turns, places, at_rest):
 
 
 def corners(light, much, skeleton, turns, places, sizes):
-    """The corners of the light model where its bones have them, and how each of them is turned. `sizes`: of the knife and of all of her."""
-    large, small = sizes
+    """The corners of the light model where its bones have them, and how each of them is turned. `sizes`: of the knife, all of her and the crown."""
+    large, small, spread = sizes
     turned, moved = carried(much, turns, places, skeleton.at_rest)
     at = np.einsum('nij,nj->ni', turned, light.places) + moved
-    if large != 1:
-        knife = NAMES.index('knife')
-        who = much[:, knife] > .5
-        at[who] = places[knife] + (at[who] - places[knife]) * large
+    for name, size in (('knife', large), ('crown', spread)):
+        if size == 1:
+            continue
+        bone = NAMES.index(name)
+        who = much[:, bone] > .5
+        at[who] = places[bone] + (at[who] - places[bone]) * size
     return at * small, turned
 
 

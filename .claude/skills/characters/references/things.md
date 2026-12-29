@@ -39,8 +39,9 @@
 
 1. **It stands on something made for it.** The porters of London's fish market wore hats with a hard, flat top for their boxes ([London Museum](https://www.londonmuseum.org.uk/collections/v/object-88471/hat-work-uniform-hat/)), and all over the world a ring of cloth or leaves lies between head and load ([Boston University](https://www.bu.edu/articles/2024/how-people-carry-heavy-loads-on-their-heads)). So who wears a flat hat carries on it, and short arms are long enough.
 2. **Level where it stands, upright below it**: back and neck straight, quick feet, hardly any bounce. On a bent back it looks as if it fell.
-3. **Both hands hold it at its sides and are seen.** Ours held the rim in front first. From the side her arms hid her face as if she boxed, from above they lay before her chest as if on a handlebar, and from behind she had no hands. Now they hold the rim from below, a little behind her ears.
-4. Look at it **in the game**, with the thing on it, from the front, both sides, behind and above. The figure alone shows none of this.
+3. **Set it down with both hands, then let go.** A hand at each side of the brim just behind the ears leaves the face free and the fingers visible from behind. Once the weight is on the crown the hips and the free arms answer each step. The hands come back for the throw.
+4. **Fit the hollow to the foot.** Watch the bottom edge of the load from the side. The fold must come up in front of it. Follow the centre of the hollow through a step and a turn, including when the camera turns. Leave the crown level even if the empty hat tips to show the face.
+5. Look at it **in the game**, with the thing on it, from the front, both sides, behind and above. The figure alone shows none of this.
 
 ## Weapons and shields
 

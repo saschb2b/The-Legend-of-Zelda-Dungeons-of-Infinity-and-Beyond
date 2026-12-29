@@ -1022,7 +1022,7 @@ void Standing::draw_broken(const Frame& frame, double until, bool only_glass) {
             put(graphics_, "Shaded", {room.rain ? frame.lighting.shade_at(run->x, run->y, run->is_low) : knows ? 0 : frame.shades.kept_from(run->x, run->y, run->is_low), 0});
         }
         if (is_painted) {
-            put(graphics_, "Phase", 0.0f);
+            put(graphics_, "Phase", {0, 0});
             put_kept_lamps(frame, {run->x, run->y, kLies}, run->is_low);
         }
         marks_.put_on_scenery(graphics_, run->y, run->y, run->is_low);

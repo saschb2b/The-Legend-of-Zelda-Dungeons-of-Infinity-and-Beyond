@@ -9,10 +9,12 @@
 // which the game does something. Where a thing flies, whom it hits and when it breaks is seen where the game has it.
 #pragma once
 
+#include <array>
 #include <functional>
 #include <vector>
 
 #include "view/camera.h"
+#include "view/heroes.h"
 #include "view/pot_form.h"
 #include "view/things.h"
 #include "view/turn.h"
@@ -23,8 +25,12 @@ namespace beyond {
 class Tossing {
 public:
     void clear() { bodies_.clear(), last_.clear(); }
+    struct Crown {
+        double across = 0, up = 0;  // from the foot of his drawing, in its pixels. No hat if up is zero.
+    };
+    using Crowns = std::array<Crown, Heroes::kMost>;
     // Puts all that he has in his hands or has thrown to where it is seen, so many steps after the last picture. 0: the game waits.
-    void move(std::vector<Stand>& stands, const TiltedCamera& camera, int passed);
+    void move(std::vector<Stand>& stands, const TiltedCamera& camera, int passed, const Crowns& crowns);
     // The place of its lowest row, as one sees it. What the game's picture shows above its place on the floor leans back as everything does that is drawn
     // (TiltedCamera::standing).
     static Vector seen_at(const Stand& stand, const TiltedCamera& camera);
