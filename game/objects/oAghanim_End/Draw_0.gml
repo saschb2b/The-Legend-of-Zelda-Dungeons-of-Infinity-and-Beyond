@@ -12,7 +12,8 @@ if(EndGraphics){
 	var _LinkX = oCamera.X + oCamera.W_2 - 1;
 	var _LinkY = oCamera.Y + oCamera.H_2 - 1;
 	var _Aside = NovaParty_IsOn() ? 9 : 0;
-	if(_Aside > 0) draw_sprite(NovaPartyLook_Winner(), 0, _LinkX + _Aside, _LinkY);
+	var _Beside = [-1, 1, -2.7, 2.7];
+	for(var i = NovaPartyMost - 1; i > 0; i--) if(NovaParty_Has(i)) draw_sprite(NovaPartyLook_Winner(i), 0, _LinkX + _Aside * _Beside[i], _LinkY);
 	draw_sprite(global.LinkSpr_HoldingItem2, 0, _LinkX - _Aside, _LinkY);
 	draw_sprite(sTriforce, 0, _LinkX, _LinkY - 19);
 

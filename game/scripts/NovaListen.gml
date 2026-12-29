@@ -12,11 +12,11 @@ enum NovaHears {
 // What somebody hears where he is: in which room and level that was, what lies around it, and how loud each of these sounds is
 function NovaListen_NewEar() { return {places: [], level: -1, room: -1, wait: 0, wanted: [0, 0, 0, 0]}; }
 
-// For the hero's End Step event. `stands`: for how many steps he has stood still. Two who play together sit before the same television: they hear what either of
+// For the hero's End Step event. `stands`: for how many steps he has stood still. Those who play together sit before the same television: they hear what any of
 // them stands beside
 function NovaListen_Step(stands) {
     static sounds = [Sound_NovaWater, Sound_NovaWater_Notes, Sound_NovaWater_Drops, Sound_NovaParty], voices = [-1, -1, -1, -1], loud = [0, 0, 0, 0], silent = [0, 0, 0, 0];
-    static ears = [NovaListen_NewEar(), NovaListen_NewEar()];
+    static ears = [NovaListen_NewEar(), NovaListen_NewEar(), NovaListen_NewEar(), NovaListen_NewEar()];
     var ear = ears[beyond_party_now()], places = ear.places;
     if (ear.room != global.CurrentRoomIndex || ear.level != global.Level) {
         ear.room = global.CurrentRoomIndex;
@@ -38,7 +38,7 @@ function NovaListen_Step(stands) {
         if (kind == NovaHears.Fountain) wanted[1] = max(wanted[1], much);
     }
     ear.wanted = wanted;
-    if (NovaParty_IsOn()) wanted = NovaListen_Both(ears);
+    if (NovaParty_IsOn()) wanted = NovaListen_Together(ears);
     for (var i = 0; i < array_length(sounds); i++) {
         silent[i] = wanted[i] > 0 || loud[i] > 0 ? 0 : silent[i] + 1;
         var is_on = voices[i] >= 0 && audio_is_playing(voices[i]);
@@ -58,10 +58,10 @@ function NovaListen_Step(stands) {
     }
 }
 
-function NovaListen_Both(ears) {
-    var both = [0, 0, 0, 0];
-    for (var i = 0; i < array_length(both); i++) both[i] = max(ears[0].wanted[i], ears[1].wanted[i]);
-    return both;
+function NovaListen_Together(ears) {
+    var most = [0, 0, 0, 0];
+    for (var who = 0; who >= 0; who = beyond_party_next(who)) for (var i = 0; i < array_length(most); i++) most[i] = max(most[i], ears[who].wanted[i]);
+    return most;
 }
 
 // Whether this room has the song of four of the floors, which leaves less room than all others for something else
