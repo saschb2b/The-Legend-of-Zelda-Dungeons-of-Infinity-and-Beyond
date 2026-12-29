@@ -160,6 +160,7 @@ void Session::invite(const std::string& name, int most) {
         host_ = true;
         name_ = name;
         meeting_->invite(name, most_);
+        first_visit_ = meeting_->visit(1);
     }
 }
 
@@ -209,11 +210,17 @@ void Session::leave() {
     if (meeting_) meeting_->leave();
 }
 
+// Even a knock that the host refused shows that the invitation got through.
+bool Session::waiting_for_knock(double now) const {
+    return host_ && reported_ && !played_ && at_home() && now - opened_ >= 10 && meeting_->visit(1) == first_visit_;
+}
+
 void Session::step(double now) {
     if (!meeting_) return;
     meeting_->step(now);
     if (host_ && !reported_ && code(0) >= 0) {
         log_line("Together: code %d-%d-%d-%d", code(0), code(1), code(2), code(3));
+        opened_ = now;
         reported_ = true;
     }
     if (host_) {

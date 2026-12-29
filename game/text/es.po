@@ -7232,6 +7232,11 @@ msgctxt "together.local"
 msgid "This code works on your home network."
 msgstr "Este código funciona en tu red local."
 
+#. Under an invitation on Windows after ten seconds without a knock, one line
+msgctxt "together.firewall"
+msgid "Windows may be asking if the game can use your network."
+msgstr "Puede que Windows te pregunte si el juego puede usar tu red."
+
 #. Button below the code, before Play and Back
 msgctxt "together.hint.online"
 msgid "Over the internet too"

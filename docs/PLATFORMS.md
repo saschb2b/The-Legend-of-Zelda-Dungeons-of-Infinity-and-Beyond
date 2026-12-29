@@ -76,6 +76,10 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 **On your home network**, up to four can play on separate devices with the same version of the game. This works in the installed game on every system. The browser only offers one screen. Choose **Together > Invite a friend** and tell your friends which four things appear. Each picks them under **Join a friend**. You decide who comes in, one at a time. If Windows asks, allow the game on your private network. On an iPhone or iPad, allow access to the local network.
 
+If the code finds no game, check the four pictures and choose **Try again**. Both devices need to be able to reach each other. Guest Wi-Fi often keeps devices apart, even when both show the same network name. Try the main home network. On an iPhone or iPad, **Settings** opens the game's page. Turn on **Local Network** and come back to search again.
+
+If the host has a firewall, the game listens on **UDP port 43877**. Check the game's permission on the private network, including on Linux. On Windows, look for a question from the firewall behind the game. Keep your firewall on. No port forwarding on the router is needed.
+
 **Over the internet**, friends on Windows, macOS and Linux can use those same four things. Choose **Over the internet too** on your invitation. Friends joining from outside your home network can agree to play online when the game asks. Nobody has to sign in. The game explains what Epic Online Services gets before you agree. On Windows this needs the *Microsoft Visual C++ Redistributable*, which most PCs have. The game says so if it is missing.
 
 If a friend loses the connection, the others play on. The same four things let that friend knock again.

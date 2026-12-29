@@ -11,6 +11,14 @@ Session& session(Call& call) { return call.engine().session; }
 
 Value can(Call& call) { return session(call).can() ? 1 : 0; }
 Value at_home(Call& call) { return session(call).at_home() ? 1 : 0; }
+Value firewall(Call& call) {
+#ifdef _WIN32
+    return session(call).waiting_for_knock(Clock::now());
+#else
+    (void)call;
+    return false;
+#endif
+}
 Value internet(Call& call) { return session(call).online() ? 1 : 0; }
 Value allowed(Call& call) { return session(call).allowed() ? 1 : 0; }
 Value returns(Call& call) { return static_cast<double>(call.engine().window.returns()); }
@@ -64,6 +72,7 @@ Value host(Call& call) { return session(call).host() ? 1 : 0; }
 const Function net_functions[] = {
     {"beyond_net_can", 0, 0, can},
     {"beyond_net_home", 0, 0, at_home},
+    {"beyond_net_firewall", 0, 0, firewall},
     {"beyond_net_internet", 0, 0, internet},
     {"beyond_net_allowed", 0, 0, allowed},
     {"beyond_net_allow", 1, 1, allow},

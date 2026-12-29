@@ -43,6 +43,7 @@ public:
     int place() const;
     bool host() const { return host_; }
     bool played() const { return played_; }
+    bool waiting_for_knock(double now) const;
 
 private:
     bool active_lobby() const;
@@ -51,6 +52,8 @@ private:
     Meeting::Why failed_ = Meeting::Why::kNothing;
     std::string name_;
     int most_ = 0;
+    double opened_ = 0;
+    unsigned first_visit_ = 0;
     uint32_t word_ = 0;
     bool allowed_ = false;
     bool host_ = false, played_ = false, reported_ = false, pretend_four_ = false;
