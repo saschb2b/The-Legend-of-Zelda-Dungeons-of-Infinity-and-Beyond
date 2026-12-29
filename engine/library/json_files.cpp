@@ -52,6 +52,15 @@ private:
     }
 
     Part find() {
+        // A build with its own levels never opens the original JSON or a previous version's cache.
+        std::vector<uint8_t> level;
+        std::string reason;
+        if (!files_.read_level(name_, level, reason)) return fail(reason);
+        if (!level.empty()) {
+            if (level.front() != kPackedForm) return fail("has an unknown format");
+            kept_reader_ = std::make_unique<PackedReader>(memory_, std::move(level), 1);
+            return Part::kTake;
+        }
         if (!files_.find_size(name_, size_)) return fail("is not there");
         knows_checksum_ = files_.find_checksum(name_, checksum_);
         if (knows_checksum_ && !options_.keep.empty()) {
@@ -73,7 +82,8 @@ private:
         if (kept_reader_->work()) return Part::kTake;
         const bool good = kept_reader_->finish(value_);
         kept_reader_.reset();
-        return good ? Part::kNone : Part::kRead;
+        if (good) return Part::kNone;
+        return kept_.empty() ? fail("is damaged") : Part::kRead;
     }
 
     Part read() {

@@ -1,0 +1,20 @@
+{
+  "Rooms": [
+    {
+      "GridX": 3,
+      "GridY": 4,
+      "GridH": 2,
+      "Doors": [
+        {"x":112, "Location":"Bottom", "Status":3, "y":472, "ConnectedRoomIndex":-1, "ConnectedDoorPos":12, "Position":6},
+        {"x":112, "Location":"Top", "y":16, "ConnectedRoomIndex":1, "ConnectedDoorPos":6, "Position":12}
+      ]
+    },
+    {
+      "GridX": 3,
+      "GridY": 3,
+      "Doors": [
+        {"x":112, "Location":"Bottom", "Status":1, "y":216, "ConnectedRoomIndex":0, "ConnectedDoorPos":12, "Position":6}
+      ]
+    }
+  ]
+}

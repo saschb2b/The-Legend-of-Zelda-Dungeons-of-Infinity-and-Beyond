@@ -308,7 +308,7 @@ class Statements(Expressions):
             return self.set_member(target, value)
         if kind == 'element':
             code = self.natural(value)
-            if touches(value) & WRITES_VARIABLES or parts[0].kind == 'element' and calls_something(value):
+            if touches(value) & WRITES_VARIABLES or parts[0].kind in ('element', 'library') and calls_something(value):
                 code = self.keep(value, code)  # before the array gets longer
             return f'set_element({self.variable(parts[0], True)}, {self.index(parts[1]).text}, {code.text})', True
         variable = self.unit.global_(parts[0].name) if kind == 'global' else parts[0].cname

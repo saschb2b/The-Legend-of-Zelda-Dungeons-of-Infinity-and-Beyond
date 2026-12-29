@@ -3714,6 +3714,11 @@ msgctxt "menus.setup.heroes.9"
 msgid "Mouse"
 msgstr "Ratón"
 
+#. A hero of our own: a wandering lamp lighter with a wide hat and a long knife. Taper is their name, after the thin candle that lights others, and after the way a blade runs to its point
+msgctxt "menus.setup.heroes.10"
+msgid "Taper"
+msgstr "Taper"
+
 #. Its rows.
 msgctxt "menus.pause.rows.1"
 msgid "Resume"
@@ -5171,6 +5176,41 @@ msgctxt "options.button_pictures.help"
 msgid "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."
 msgstr "De qué mando son los botones que muestra el juego. «Automático» reconoce la mayoría por sí solo. Elige uno si el tuyo tiene otras letras."
 
+#. Small heading above a group of options.
+msgctxt "options.motion"
+msgid "Motion"
+msgstr "Movimiento"
+
+#. Small heading above a group of options.
+msgctxt "options.light"
+msgid "Light"
+msgstr "Luz"
+
+#. Small heading above a group of options.
+msgctxt "options.play"
+msgid "Play"
+msgstr "Partida"
+
+#. A row in Accessibility, one line.
+msgctxt "options.shaking"
+msgid "Shaking"
+msgstr "Sacudidas"
+
+#. Help below the option, two lines.
+msgctxt "options.shaking.help"
+msgid "How much the camera shakes. At 0 it stays still."
+msgstr "Cuánto tiembla la cámara. Con 0, se queda quieta."
+
+#. A row in Accessibility, one line.
+msgctxt "options.flashes"
+msgid "Flashes"
+msgstr "Destellos"
+
+#. Help below the option, two lines.
+msgctxt "options.flashes.help"
+msgid "How bright lightning and explosions get. At 0 the storm leaves only a soft glow."
+msgstr "Brillo de rayos y explosiones. Con 0, la tormenta solo deja un suave resplandor."
+
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
 msgstr "Corazones infinitos"
@@ -5228,9 +5268,9 @@ msgid "Restore default audio settings?"
 msgstr "¿Restaurar los ajustes de sonido?"
 
 #. The question before the defaults come back, and below it what happens then.
-msgctxt "options.restore.assist"
-msgid "Restore default assist settings?"
-msgstr "¿Restaurar las ayudas?"
+msgctxt "options.restore.accessibility"
+msgid "Reset accessibility settings?"
+msgstr "¿Restablecer la accesibilidad?"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.others_stay"
@@ -5684,8 +5724,8 @@ msgstr "Controles"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.5"
-msgid "Assist"
-msgstr "Ayudas"
+msgid "Accessibility"
+msgstr "Accesibilidad"
 
 #. The names of the tabs, side by side at the top of the page. All of them together have the width of the page.
 msgctxt "options.tabs.6"
@@ -6460,6 +6500,11 @@ msgctxt "play.alert.waits"
 msgid "Waiting for your friend"
 msgstr "Aquí se sigue a dúo"
 
+#. The same when three or four play together. One line
+msgctxt "play.alert.waits_all"
+msgid "Waiting for your friends"
+msgstr "Aquí se sigue en grupo"
+
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
 msgid "A secret door is near!"
@@ -6501,6 +6546,15 @@ msgid ""
 "the heroes of Hyrule."
 msgstr ""
 "Gracias a los dos,\n"
+"héroes de Hyrule."
+
+#. After the last fight, when three or four have played together
+msgctxt "play.end.thanks_all"
+msgid ""
+"Thanks to all of you,\n"
+"the heroes of Hyrule."
+msgstr ""
+"Gracias a todos,\n"
 "héroes de Hyrule."
 
 #. After the last fight

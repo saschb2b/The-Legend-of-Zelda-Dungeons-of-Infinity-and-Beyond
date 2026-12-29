@@ -102,6 +102,7 @@ public:
     // --- Textures and surfaces ---------------------------------------------------------------------------------------
     int largest_texture() const { return largest_texture_; }  // side length in pixels
     size_t memory() const;  // bytes that all pictures have in the graphics chip, by their sizes
+    size_t corners_memory() const;  // and the corners of everything that is drawn
     bool corners_read() const { return corners_read_; }       // whether the first half of a shader can have textures, too
     int add_texture(const Pixels& picture);
     // One with half of the memory: 5 bits for red, the highest ones, 6 for green and 5 for blue. All of it is there.
@@ -163,6 +164,8 @@ public:
 
     // Draws only on this part of the target, until the view or the target changes. An empty one is all of it.
     void set_clip(const Area& part);
+    // Bound all views and clips on this target until an empty area releases it. For two cameras sharing a canvas.
+    void limit_view(const Area& part);
 
     const Area& port() const { return state_.port; }
     Rectangle visible() const;  // what the port shows of the coordinates. If the matrices turn them, a box around it
@@ -661,6 +664,8 @@ private:
 
     // What scripts and the drawing functions have set.
     State state_;
+    int limited_ = -1;
+    Area limit_;
     Matrix matrix_[3];
     bool filter_ = false;
     int stage_textures_[Shader::kStages] = {};

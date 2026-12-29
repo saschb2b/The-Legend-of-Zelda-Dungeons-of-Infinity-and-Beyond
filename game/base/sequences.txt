@@ -1,0 +1,604 @@
+sequence seqGameOver
+  playback 0 60 0 125
+  origin -128 -112
+  volume 1
+  track GMGraphicTrack sGameOver0 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 0 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 0 1 0 0 0 128 1 -24
+      key 15 1 0 0 0 -63 1 -24
+      key 98 1 0 0 0 -63 1 -24
+      key 99 1 0 0 0 -58 1 -24
+      key 100 1 0 0 0 -53 1 -24
+      key 101 1 0 0 0 -48 1 -24
+      key 102 1 0 0 0 -43 1 -24
+      key 103 1 0 0 0 -39 1 -24
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 0 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 0 1 0 0 0 1 1 1
+    end
+    key 0 125 0 0 0 332
+  end
+  track GMGraphicTrack sGameOver1 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 15 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 15 1 0 0 0 128 1 -24
+      key 29 1 0 0 0 -47 1 -24
+      key 96 1 0 0 0 -47 1 -24
+      key 97 1 0 0 0 -54 1 -24
+      key 98 1 0 0 0 -63 1 -24
+      key 99 1 0 0 0 -58 1 -24
+      key 100 1 0 0 0 -53 1 -24
+      key 101 1 0 0 0 -48 1 -24
+      key 102 1 0 0 0 -43 1 -24
+      key 103 1 0 0 0 -38 1 -24
+      key 104 1 0 0 0 -33 1 -24
+      key 105 1 0 0 0 -31 1 -24
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 15 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 15 1 0 0 0 1 1 1
+    end
+    key 15 110 0 0 0 333
+  end
+  track GMGraphicTrack sGameOver2 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 29 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 29 1 0 0 0 128 1 -24
+      key 42 1 0 0 0 -31 1 -24
+      key 94 1 0 0 0 -31 1 -24
+      key 95 1 0 0 0 -36 1 -24
+      key 96 1 0 0 0 -45 1 -24
+      key 97 1 0 0 0 -54 1 -24
+      key 98 1 0 0 0 -63 1 -24
+      key 99 1 0 0 0 -58 1 -24
+      key 100 1 0 0 0 -53 1 -24
+      key 101 1 0 0 0 -48 1 -24
+      key 102 1 0 0 0 -43 1 -24
+      key 103 1 0 0 0 -38 1 -24
+      key 104 1 0 0 0 -33 1 -24
+      key 105 1 0 0 0 -28 1 -24
+      key 106 1 0 0 0 -23 1 -24
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 29 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 29 1 0 0 0 1 1 1
+    end
+    key 29 96 0 0 0 334
+  end
+  track GMGraphicTrack sGameOver3 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 42 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 42 1 0 0 0 128 1 -24
+      key 53 1 0 0 0 -15 1 -24
+      key 92 1 0 0 0 -15 1 -24
+      key 93 1 0 0 0 -17 1 -24
+      key 94 1 0 0 0 -27 1 -24
+      key 95 1 0 0 0 -36 1 -24
+      key 96 1 0 0 0 -45 1 -24
+      key 97 1 0 0 0 -54 1 -24
+      key 98 1 0 0 0 -63 1 -24
+      key 99 1 0 0 0 -58 1 -24
+      key 100 1 0 0 0 -53 1 -24
+      key 101 1 0 0 0 -48 1 -24
+      key 102 1 0 0 0 -43 1 -24
+      key 103 1 0 0 0 -38 1 -24
+      key 104 1 0 0 0 -33 1 -24
+      key 105 1 0 0 0 -28 1 -24
+      key 106 1 0 0 0 -23 1 -24
+      key 107 1 0 0 0 -18 1 -24
+      key 108 1 0 0 0 -15 1 -24
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 42 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 42 1 0 0 0 1 1 1
+    end
+    key 42 83 0 0 0 335
+  end
+  track GMGraphicTrack sGameOver4 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 53 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 53 1 0 0 0 128 1 -24
+      key 62 1 0 0 0 9 1 -24
+      key 90 1 0 0 0 9 1 -24
+      key 91 1 0 0 0 1 1 -24
+      key 92 1 0 0 0 -9 1 -24
+      key 93 1 0 0 0 -17 1 -24
+      key 94 1 0 0 0 -27 1 -24
+      key 95 1 0 0 0 -36 1 -24
+      key 96 1 0 0 0 -45 1 -24
+      key 97 1 0 0 0 -54 1 -24
+      key 98 1 0 0 0 -63 1 -24
+      key 99 1 0 0 0 -58 1 -24
+      key 100 1 0 0 0 -53 1 -24
+      key 101 1 0 0 0 -48 1 -24
+      key 102 1 0 0 0 -43 1 -24
+      key 103 1 0 0 0 -38 1 -24
+      key 104 1 0 0 0 -33 1 -24
+      key 105 1 0 0 0 -28 1 -24
+      key 106 1 0 0 0 -23 1 -24
+      key 107 1 0 0 0 -18 1 -24
+      key 108 1 0 0 0 -13 1 -24
+      key 109 1 0 0 0 -8 1 -24
+      key 110 1 0 0 0 -3 1 -24
+      key 111 1 0 0 0 2 1 -24
+      key 112 1 0 0 0 7 1 -24
+      key 113 1 0 0 0 9 1 -24
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 53 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 53 1 0 0 0 1 1 1
+    end
+    key 53 72 0 0 0 336
+  end
+  track GMGraphicTrack sGameOver5 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 62 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 62 1 0 0 0 128 1 -24
+      key 70 1 0 0 0 25 1 -24
+      key 88 1 0 0 0 25 1 -24
+      key 89 1 0 0 0 19 1 -24
+      key 90 1 0 0 0 10 1 -24
+      key 91 1 0 0 0 1 1 -24
+      key 92 1 0 0 0 -8 1 -24
+      key 93 1 0 0 0 -17 1 -24
+      key 94 1 0 0 0 -27 1 -24
+      key 95 1 0 0 0 -36 1 -24
+      key 96 1 0 0 0 -45 1 -24
+      key 97 1 0 0 0 -54 1 -24
+      key 98 1 0 0 0 -63 1 -24
+      key 99 1 0 0 0 -58 1 -24
+      key 100 1 0 0 0 -53 1 -24
+      key 101 1 0 0 0 -48 1 -24
+      key 102 1 0 0 0 -43 1 -24
+      key 103 1 0 0 0 -38 1 -24
+      key 104 1 0 0 0 -33 1 -24
+      key 105 1 0 0 0 -28 1 -24
+      key 106 1 0 0 0 -23 1 -24
+      key 107 1 0 0 0 -18 1 -24
+      key 108 1 0 0 0 -13 1 -24
+      key 109 1 0 0 0 -8 1 -24
+      key 110 1 0 0 0 -3 1 -24
+      key 111 1 0 0 0 2 1 -24
+      key 112 1 0 0 0 7 1 -24
+      key 113 1 0 0 0 13 1 -24
+      key 114 1 0 0 0 17 1 -24
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 62 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 62 1 0 0 0 1 1 1
+    end
+    key 62 63 0 0 0 337
+  end
+  track GMGraphicTrack sGameOver3 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 70 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 70 1 0 0 0 128 1 -24
+      key 77 1 0 0 0 41 1 -24
+      key 86 1 0 0 0 41 1 -24
+      key 87 1 0 0 0 37 1 -24
+      key 88 1 0 0 0 28 1 -24
+      key 89 1 0 0 0 19 1 -24
+      key 90 1 0 0 0 10 1 -24
+      key 91 1 0 0 0 1 1 -24
+      key 92 1 0 0 0 -8 1 -24
+      key 93 1 0 0 0 -17 1 -24
+      key 94 1 0 0 0 -27 1 -24
+      key 95 1 0 0 0 -36 1 -24
+      key 96 1 0 0 0 -45 1 -24
+      key 97 1 0 0 0 -54 1 -24
+      key 98 1 0 0 0 -63 1 -24
+      key 99 1 0 0 0 -58 1 -24
+      key 100 1 0 0 0 -53 1 -24
+      key 101 1 0 0 0 -48 1 -24
+      key 102 1 0 0 0 -43 1 -24
+      key 103 1 0 0 0 -38 1 -24
+      key 104 1 0 0 0 -33 1 -24
+      key 105 1 0 0 0 -28 1 -24
+      key 106 1 0 0 0 -23 1 -24
+      key 107 1 0 0 0 -18 1 -24
+      key 108 1 0 0 0 -13 1 -24
+      key 109 1 0 0 0 -8 1 -24
+      key 110 1 0 0 0 -3 1 -24
+      key 111 1 0 0 0 3 1 -24
+      key 112 1 0 0 0 8 1 -24
+      key 113 1 0 0 0 13 1 -24
+      key 114 1 0 0 0 18 1 -24
+      key 115 1 0 0 0 23 1 -24
+      key 116 1 0 0 0 25 1 -24
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 70 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 70 1 0 0 0 1 1 1
+    end
+    key 70 55 0 0 0 335
+  end
+  track GMGraphicTrack sGameOver6 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 77 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 77 1 0 0 0 128 1 -24
+      key 98 1 0 0 0 -63 1 -24
+      key 117 1 0 0 0 33 1 -24
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 77 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 77 1 0 0 0 1 1 1
+    end
+    key 77 48 0 0 0 338
+  end
+sequence seqTitle
+  playback 0 25 0 400
+  origin -200 -120
+  volume 1
+  track GMGraphicTrack sTitle_Nintendo 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 0 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 0 1 0 0 0 -28 1 -16
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 0 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 0 1 0 0 0 1 1 1
+    end
+    key 0 37 0 0 0 723
+  end
+  track GMGraphicTrack sTitle_TextCover 0 0 0
+    track GMColourTrack blend_multiply 10 0 0
+      interpolation 1
+      key 235 1 0 0 0 4286545791
+      key 252 1 0 0 0 4294967295
+    end
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 235 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 235 1 0 0 0 -64 1 -52
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 235 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 235 1 0 0 0 1 1 1
+    end
+    key 235 248 0 0 0 731
+  end
+  track GMGraphicTrack sTitle_SwordShimmer_1 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 270 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 270 1 0 0 0 -62 1 -63
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 270 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 270 1 0 0 0 1 1 1
+    end
+    key 270 1 0 0 0 726
+  end
+  track GMGraphicTrack sTitle_SwordShimmer_2 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 271 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 271 1 0 0 0 -62 1 -59
+      key 279 1 0 0 0 -63 1 6
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 271 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 271 1 0 0 0 1 1 1
+    end
+    key 271 9 0 0 0 727
+  end
+  track GMGraphicTrack sTitle_SwordShimmer_3 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 280 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 280 1 0 0 0 -63 1 9
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 280 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 280 1 0 0 0 1 1 1
+    end
+    key 280 1 0 0 0 728
+  end
+  track GMGraphicTrack sTitle_SwordShimmer_4 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 281 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 281 1 0 0 0 -62 1 13
+      key 282 1 0 0 0 -62 1 15
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 281 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 281 1 0 0 0 1 1 1
+    end
+    key 281 2 0 0 0 729
+  end
+  track GMGraphicTrack sTitle_Sword 0 0 0
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 259 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 259 1 0 0 0 -75 1 -240
+      key 263 1 0 0 0 -75 1 -104
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 259 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 259 1 0 0 0 1 1 1
+    end
+    key 259 253 0 0 0 725
+  end
+  track GMGraphicTrack sTitle_Text 0 0 0
+    track GMColourTrack blend_multiply 10 0 0
+      interpolation 1
+      key 235 1 0 0 0 4286545791
+      key 252 1 0 0 0 4294967295
+    end
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 235 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 235 1 0 0 0 -81 1 -79
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 235 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 235 1 0 0 0 1 1 1
+    end
+    key 235 256 0 0 0 730
+  end
+  track GMGraphicTrack sTriforce 0 0 0
+    track GMRealTrack image_speed 17 0 0
+      interpolation 1
+      key 65 1 0 0 0 1
+      key 171 1 0 0 0 1
+      key 172 1 0 0 0 0
+    end
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 65 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 65 1 0 0 0 -11.996124 1 -147.85344
+      key 120 1 0 0 0 -14.900565 1 -127.07755
+      key 140 1 0 0 0 -24.136703 1 -115.488815
+      key 171 1 0 0 0 -25 1 -100
+      key 185 1 0 0 0 -25 1 -93
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 65 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 0
+      interpolation 1
+      key 65 1 0 0 0 0.25 1 0.25
+      key 85 1 0 0 0 0.5 1 0.5
+      key 105 1 0 0 0 0.5 1 0.5
+      key 145 1 0 0 0 1 1 1
+    end
+    key 65 485 0 0 0 751
+  end
+  track GMGraphicTrack sTriforce 0 0 0
+    track GMRealTrack image_speed 17 0 0
+      interpolation 1
+      key 65 1 0 0 0 1
+      key 171 1 0 0 0 1
+      key 172 1 0 0 0 0
+    end
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 65 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 65 1 0 0 0 -183.75 1 104.875
+      key 120 1 0 0 0 -116.28 1 29.97416
+      key 171 1 0 0 0 -54 1 -44
+      key 185 1 0 0 0 -45 1 -53
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 65 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 0
+      interpolation 1
+      key 65 1 0 0 0 0.25 1 0.25
+      key 85 1 0 0 0 0.5 1 0.5
+      key 105 1 0 0 0 0.5 1 0.5
+      key 145 1 0 0 0 1 1 1
+    end
+    key 65 485 0 0 0 751
+  end
+  track GMGraphicTrack sTriforce 0 0 0
+    track GMRealTrack image_speed 17 0 0
+      interpolation 1
+      key 65 1 0 0 0 1
+      key 171 1 0 0 0 1
+      key 172 1 0 0 0 0
+    end
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 65 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 65 1 0 0 0 182.58405 1 104.875
+      key 120 1 0 0 0 113.64034 1 29.97416
+      key 171 1 0 0 0 50 1 -44
+      key 185 1 0 0 0 41 1 -53
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 65 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 0
+      interpolation 1
+      key 65 1 0 0 0 -0.25 1 0.25
+      key 85 1 0 0 0 -0.5 1 0.5
+      key 105 1 0 0 0 -0.5 1 0.5
+      key 145 1 0 0 0 -1 1 1
+    end
+    key 65 485 0 0 0 751
+  end
+  track GMGraphicTrack sTitle_TextCover 0 0 0
+    track GMColourTrack blend_multiply 10 0 0
+      interpolation 1
+      key 220 1 0 0 0 4278190080
+      key 234 1 0 0 0 4286545791
+    end
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 220 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 220 1 0 0 0 -64 1 -52
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 220 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 220 1 0 0 0 1 1 1
+    end
+    key 220 15 0 0 0 731
+  end
+  track GMGraphicTrack sTitle_Text 0 0 0
+    track GMColourTrack blend_multiply 10 0 0
+      interpolation 1
+      key 220 1 0 0 0 4278190080
+      key 234 1 0 0 0 4286545791
+    end
+    track GMRealTrack origin 16 0 1
+      interpolation 1
+      key 220 1 0 0 0 0 1 0
+    end
+    track GMRealTrack position 14 0 0
+      interpolation 1
+      key 220 1 0 0 0 -81 1 -79
+    end
+    track GMRealTrack rotation 8 0 1
+      interpolation 1
+      key 220 1 0 0 0 0
+    end
+    track GMRealTrack scale 15 0 1
+      interpolation 1
+      key 220 1 0 0 0 1 1 1
+    end
+    key 220 15 0 0 0 730
+  end

@@ -1,0 +1,31 @@
+{
+  "id": 39301,
+  "type": "Rupee",
+  "x": 1536,
+  "y": 768,
+  "width": 256,
+  "height": 256,
+  "Objs": [
+    {"id":39310, "gid":60, "x":48, "y":32, "width":16, "height":32},
+    {"id":39311, "gid":60, "x":192, "y":32, "width":16, "height":32},
+    {"id":39312, "gid":60, "x":192, "y":176, "width":16, "height":32},
+    {"id":39313, "gid":60, "x":48, "y":176, "width":16, "height":32},
+    {"id":39315, "gid":86, "x":88, "y":88, "width":80, "height":80}
+  ],
+  "WallsUpper": [
+    {"id":39302, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":39303, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":39304, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":39305, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":39306, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":39307, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":39308, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":39309, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ],
+  "Doors": [
+    {"id":39316, "gid":1, "x":112, "y":216, "width":32, "height":24, "Position":6, "Location":"Bottom"},
+    {"id":39317, "gid":4, "x":112, "y":16, "width":32, "height":24, "Position":12, "Location":"Top"},
+    {"id":39318, "gid":3, "x":216, "y":112, "width":24, "height":32, "Position":3, "Location":"Right"},
+    {"id":39319, "gid":2, "x":16, "y":112, "width":24, "height":32, "Position":9, "Location":"Left"}
+  ]
+}

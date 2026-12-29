@@ -506,6 +506,7 @@ def together(lab):
     comes = {hearts: goes(60, '1 rules friend', '50 rules read friend:bag.HeartPiece friend:bag.Sword friend:bag.Shield friend:bag.Tunic friend:bag.Lamp', hearts=hearts) for hearts in (16, 5.5, 1)}
     pushed = goes(70, '0 rules friend 20 0 left', '1 rules hold right', '61 rules hold none')
     stopped = goes(70, '0 rules friend 20 0 left', '0 rules wall 0 -4 2 8', '1 rules hold right', '61 rules hold none')
+    crowd = lab.trial(80, '0 rules friend 14 0 up', '0 rules wall -8 -5 7 2', '0 rules wall 1 -5 7 2', '1 rules hold up', '1 as 1 rules hold up', way='up', at=(-7, 0), sees=see)  # an opening for one, right between them
     thrown = goes(130, beside, *lift, *throw)
     off = goes(100, beside, *lift, '60 as 1 rules hold A', '62 as 1 rules hold none')
     over = goes(130, beside, '0 rules ground hole -4 -3 5 6', *lift, *throw)
@@ -591,6 +592,7 @@ def together(lab):
     yield 'he brings a sword, a shield, clothes and no lamp', ' '.join(short(value) for value in first.told[50][1:])
     for name, it in (('', pushed), (' before a wall', stopped)):
         yield f'somebody walks 60 steps against his friend{name}: how far both go', f'{short(it.last("oLink.x") - it.of("oLink.x")[0])}, {short(it.last("friend:oLink.x") - it.of("friend:oLink.x")[0])}'
+    yield 'both walk side by side into an opening for one of them: how far each of them goes in 80 steps', ', '.join(short(crowd.of(name)[0] - crowd.last(name)) for name in ('oLink.y', 'friend:oLink.y'))
     lifted = thrown.first('friend:oLink.NovaDoes', lambda does: does == rides)
     yield 'he lifts his friend: steps until that one is on his hands', lifted - 1
     way = list(zip(thrown.of('friend:oLink.x'), thrown.of('friend:oLink.y')))[lifted - 1:lifted + 30]

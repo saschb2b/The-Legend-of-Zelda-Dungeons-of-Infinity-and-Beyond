@@ -1,0 +1,29 @@
+{
+  "id": 31778,
+  "type": "GemPond",
+  "x": 256,
+  "y": 256,
+  "width": 256,
+  "height": 256,
+  "FloorObjs": [
+    {"id":31800, "gid":239, "x":96, "y":144, "width":64, "height":64}
+  ],
+  "Objs": [
+    {"id":31788, "gid":262, "x":64, "y":48, "width":128, "height":96},
+    {"id":31798, "gid":41, "x":48, "y":176, "width":32, "height":32},
+    {"id":31799, "gid":41, "x":176, "y":176, "width":32, "height":32}
+  ],
+  "WallsUpper": [
+    {"id":31779, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":31780, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":31781, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":31782, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":31783, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":31784, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":31785, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":31786, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ],
+  "Doors": [
+    {"id":31787, "gid":1, "x":112, "y":216, "width":32, "height":24, "Position":6, "Location":"Bottom"}
+  ]
+}

@@ -1,0 +1,9 @@
+# What comes piece by piece and is not whole yet, in the form of additions.txt. Only the copy for tests and pictures has it (engine/tools/stage.py), so
+# it costs a player nothing. Whoever switches it on moves its lines into additions.txt.
+
+# Taper, a hero of our own. Where her body is, one can choose her (scripts/NovaOwn.gml)
+file models/heroes/taper.glb
+file models/heroes/taper-colour.png
+file models/heroes/taper-shape.png
+file models/heroes/taper-menu.png
+file models/heroes/taper-head.png

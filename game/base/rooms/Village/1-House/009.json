@@ -1,0 +1,54 @@
+{
+  "id": 29860,
+  "type": "House",
+  "x": 1536,
+  "y": 1792,
+  "width": 256,
+  "height": 256,
+  "name": "Elder",
+  "properties": {
+    "ForceWallTheme": 13,
+    "House_MapGridX": 6,
+    "House_MapGridY": 7
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "FloorObjs": [
+    {"id":30716, "gid":190, "x":48, "y":88, "width":64, "height":80},
+    {"id":30717, "gid":187, "type":"0", "x":72, "y":144, "width":16, "height":16},
+    {"id":30718, "gid":187, "type":"0", "x":48, "y":120, "width":16, "height":16}
+  ],
+  "Objs": [
+    {"id":29878, "gid":162, "x":176, "y":96, "width":32, "height":48},
+    {"id":29879, "gid":160, "type":"1", "x":48, "y":24, "width":32, "height":32},
+    {"id":29884, "gid":158, "type":"2", "x":64, "y":112, "width":32, "height":32},
+    {"id":29888, "gid":166, "type":"3", "x":80, "y":16, "width":24, "height":40},
+    {"id":29892, "gid":170, "x":136, "y":16, "width":48, "height":32},
+    {"id":29893, "gid":158, "type":"3", "x":184, "y":32, "width":32, "height":32},
+    {"id":29894, "gid":222, "x":193, "y":38, "width":14, "height":16},
+    {"id":30052, "gid":225, "x":216, "y":56, "width":24, "height":32},
+    {"id":30053, "gid":224, "x":16, "y":56, "width":24, "height":32},
+    {"id":30054, "gid":225, "x":216, "y":128, "width":24, "height":32},
+    {"id":30055, "gid":224, "x":16, "y":128, "width":24, "height":32},
+    {"id":31982, "gid":216, "x":192, "y":48, "width":16, "height":16, "properties":{"Hidden":"", "Text":"\\Codex Seraphinianus\\\\What a strange-looking book!"}},
+    {"id":39942, "gid":209, "type":"Sitting", "x":120, "y":104, "width":16, "height":24, "name":"Villager_Elder", "properties":{"Dialogue":"Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter, so make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare wishing stone.", "Response":"Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck to you Link.\nGood luck to you Link."}},
+    {"id":40467, "gid":189, "type":"2", "x":104, "y":16, "width":32, "height":16}
+  ],
+  "WallsUpper": [
+    {"id":29862, "gid":9, "x":48, "y":216, "width":24, "height":24},
+    {"id":29863, "gid":10, "x":184, "y":216, "width":24, "height":24},
+    {"id":29864, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":29865, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":29866, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":29867, "gid":31, "x":216, "y":40, "width":24, "height":136},
+    {"id":29868, "gid":30, "x":16, "y":40, "width":24, "height":136},
+    {"id":29869, "gid":29, "x":72, "y":216, "width":112, "height":24},
+    {"id":29870, "gid":9, "x":16, "y":176, "width":24, "height":24},
+    {"id":29871, "gid":10, "x":216, "y":176, "width":24, "height":24},
+    {"id":29872, "gid":13, "x":48, "y":176, "width":24, "height":24},
+    {"id":29873, "gid":14, "x":184, "y":176, "width":24, "height":24},
+    {"id":29874, "gid":30, "x":48, "y":200, "width":24, "height":16},
+    {"id":29875, "gid":31, "x":184, "y":200, "width":24, "height":16},
+    {"id":29876, "gid":29, "x":40, "y":176, "width":8, "height":24},
+    {"id":29877, "gid":29, "x":208, "y":176, "width":8, "height":24}
+  ]
+}

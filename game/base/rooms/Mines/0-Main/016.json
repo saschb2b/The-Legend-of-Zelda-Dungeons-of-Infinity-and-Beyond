@@ -1,0 +1,33 @@
+{
+  "id": 41423,
+  "type": "Main",
+  "x": 512,
+  "y": 1280,
+  "width": 256,
+  "height": 256,
+  "name": "15",
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "WallsUpper": [
+    {"id":41434, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":41435, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":41436, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":41437, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":41438, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":41439, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":41440, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":41441, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ],
+  "WallsLower": [
+    {"id":41474, "gid":27, "x":192, "y":64, "width":24, "height":128},
+    {"id":41475, "gid":20, "x":192, "y":40, "width":24, "height":24},
+    {"id":41476, "gid":28, "x":64, "y":40, "width":128, "height":24},
+    {"id":41477, "gid":18, "x":192, "y":192, "width":24, "height":24},
+    {"id":41478, "gid":17, "x":40, "y":192, "width":24, "height":24},
+    {"id":41479, "gid":25, "x":64, "y":192, "width":128, "height":24},
+    {"id":41480, "gid":26, "x":40, "y":64, "width":24, "height":128},
+    {"id":41481, "gid":19, "x":40, "y":40, "width":24, "height":24}
+  ],
+  "LowerFloor": [
+    {"id":41516, "x":40, "y":40, "width":176, "height":176}
+  ]
+}

@@ -234,9 +234,9 @@ function NovaTitle_Logo(time) {
         closer: NovaTitle_Closer(time), stones: clamp((time - 140) / 40, 0, 1), wall: clamp((time - 174) / 58, 0, 1), painted: NovaTitle_Smooth(196, 232, time),
         reach: 0.05 + 2.3 * NovaTitle_Smooth(46, 112, time) + 6 * NovaTitle_Smooth(150, 200, time), strength: NovaTitle_Smooth(48, 64, time),
         around: (0.5 * NovaTitle_Smooth(50, 80, time) + 0.5 * NovaTitle_Smooth(156, 166, time) * sqr(NovaTitle_Flash(160, 44, time))) * (1 - NovaTitle_Smooth(196, 232, time)),
-        light: NovaLogo_Life(time) * NovaTitle_Smooth(232, 330, time) + 0.8 * sqr(NovaTitle_Flash(course.bolt, 40, time)),
+        light: NovaLogo_Life(time) * NovaTitle_Smooth(232, 330, time) + 0.8 * sqr(NovaTitle_Flash(course.bolt, 40, time)) * (global.NovaFlashes / 10),
         letters: [(time - 330) / 34, (time - 425) / 44, (time - course.beyond) / 20], steps: [7.5 / 34, 13 / 44, 3.2 / 20],
-        shine: sqr(shine), gleam: NovaTitle_Gleam(time)};
+        shine: sqr(shine) * (global.NovaFlashes / 10), gleam: NovaTitle_Gleam(time)};
 }
 
 // How much closer to us the castle is than at the end. Every gate is 0.7 times as large as the one before it, and six of them go by
