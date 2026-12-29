@@ -1118,7 +1118,7 @@ void main() {
         colour = mix(colour, sea * mix(1.0, seen, surface), covers);
         much = mix(much, vec4(max(much.rgb, vec3(Deep.a * body * (1.7 + 2.0 * depth))), much.a * lies), water);
         water *= body;
-    } else if (FreeOnly <= 0.5 && lies < 0.5 && shore.g > 0.01) {
+    } else if (lies < 0.5 && shore.g > 0.01) {
         float gloss = 0.0;
         much.rgb += Shallow.rgb * lay_edge(shore, 1.0, colour, gloss);
         much.a *= 1.0 + 2.0 * gloss;
