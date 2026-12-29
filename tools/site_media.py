@@ -3,7 +3,7 @@
 
   tools/site_media.py play [NAME…]   plays the scenes below with the program of build/ and keeps them in build/site
   tools/site_media.py sheet          lays all of them on build/site/sheet.jpg, to look at before anything is cut
-  tools/site_media.py cut [PART…]    makes web/media out of them: header, tall, pairs, loops, together, close, year, maps, world, shots, title
+  tools/site_media.py cut [PART…]    makes web/media out of them: header, tall, pairs, loops, together, year, maps, world, shots, title
 
 Both know the pictures of the world one by one as well: play world-rain, cut world-rain. Without a name of one, world means all of them.
 
@@ -48,9 +48,6 @@ SCENES = {
     'lava': ('300:520', ROOM, '--at 10:1 --do "201 place 262 264 1" --do "202 face right"'),
     'fire': ('280:500', ROOM, '--at 1:7'),
     'leaves': ('340:560', ROOM, '--at 6:1 --do "201 place 398 262"'),
-    'metal': ('262', ROOM, '--at 9:6'),
-    'stone': ('262', ROOM, '--at 7:6 --do "201 clear"'),
-    'cloth': ('262', ROOM, '--at 1:3 --do "201 clear"'),
     # One place on three days, Link stands still. The fireworks of the last one begin at step 590
     'year-day': ('340:650', ROOM, SQUARE),
     'year-winter': ('440:740', ROOM, SQUARE + '--do "1 day 12 20"'),
@@ -139,7 +136,6 @@ YEAR = [('year-winter', 10, 230), ('year-evening', 0, 470), ('year-day', 0, 200)
 # Pieces of a scene: left, top, width and height in it, width on the page
 LOOPS = {'rain': (440, 400, 1180, 700, 1080), 'fall': (880, 130, 1050, 840, 900), 'lava': (660, 330, 1240, 736, 1080), 'fire': (590, 110, 870, 580, 720),
          'leaves': (560, 60, 800, 640, 900)}
-CLOSE = {'metal': (1130, 900, 870, 580), 'stone': (1250, 620, 780, 520), 'cloth': (960, 900, 900, 600)}
 PAPER = (205, 30, 990, 930)  # what of a map has rooms
 
 
@@ -357,11 +353,6 @@ def together():
     save(still(film, 110), 'together', quality=80)
 
 
-def close():
-    for name, place in CLOSE.items():
-        save(crop(frame(name), *place), name, (720, 480))
-
-
 def maps():
     for number in (1, 2, 3):
         left, top, right, bottom = PAPER
@@ -455,7 +446,7 @@ def title():
     logo.resize((1200, round(1200 * logo.height / logo.width)), Image.LANCZOS).save(OUT / 'logo.webp', quality=86, method=6)
 
 
-PARTS = {'header': lambda: header(False), 'tall': lambda: header(True), 'pairs': pairs, 'loops': loops, 'together': together, 'close': close, 'year': year, 'maps': maps, 'world': world,
+PARTS = {'header': lambda: header(False), 'tall': lambda: header(True), 'pairs': pairs, 'loops': loops, 'together': together, 'year': year, 'maps': maps, 'world': world,
          'shots': shots, 'title': title}
 
 if __name__ == '__main__':

@@ -37,7 +37,7 @@ void Room::create() {
     EOS_Lobby_CreateLobbyOptions options{};
     options.ApiVersion = EOS_LOBBY_CREATELOBBY_API_LATEST;
     options.LocalUserId = me;
-    options.MaxLobbyMembers = 2;
+    options.MaxLobbyMembers = static_cast<uint32_t>(most);
     options.PermissionLevel = EOS_ELobbyPermissionLevel::EOS_LPL_INVITEONLY;
     options.BucketId = version.c_str();
     options.LobbyId = id.c_str();
@@ -158,13 +158,14 @@ void Room::enter(EOS_HLobbyDetails details) {
     options.LobbyDetailsHandle = details;
     state = State::kJoining;
     busy = true;
-    peer = owner;
+    peers[0].id = owner;
+    peers[0].state = State::kJoining;
     sdk.Lobby_JoinLobby(lobbies, &options, this, [](const EOS_Lobby_JoinLobbyCallbackInfo* event) {
         Room& self = room(event->ClientData);
         if (event->ResultCode == Result::EOS_Success) self.lobby = event->LobbyId;
         if (self.finished(event->ResultCode)) {
             self.deadline = self.now + 60;
-            self.greet();
+            self.greet(self.peers[0]);
         }
     });
 }

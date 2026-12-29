@@ -2,6 +2,7 @@
 
 #ifdef BEYOND_EOS
 
+#include <algorithm>
 #include <cstring>
 
 #include "core/log.h"
@@ -53,9 +54,7 @@ void Room::watch() {
     request = sdk.P2P_AddNotifyPeerConnectionRequest(p2p, &incoming, this, [](const EOS_P2P_OnIncomingConnectionRequestInfo* event) {
         Room& self = room(event->ClientData);
         if (self.lobby.empty() || event->LocalUserId != self.me || !same_socket(event->SocketId)) return;
-        // The lobby and the socket may tell us in either order. Only accept the other member.
-        if (self.host && !self.peer && self.state == State::kOpen) self.early_request = event->RemoteUserId;
-        else if (self.peer && self.peer == event->RemoteUserId) self.accept_request();
+        self.requested(event->RemoteUserId);
     });
     EOS_P2P_AddNotifyPeerConnectionEstablishedOptions open{};
     open.ApiVersion = EOS_P2P_ADDNOTIFYPEERCONNECTIONESTABLISHED_API_LATEST;
@@ -63,9 +62,10 @@ void Room::watch() {
     open.SocketId = &socket;
     established = sdk.P2P_AddNotifyPeerConnectionEstablished(p2p, &open, this, [](const EOS_P2P_OnPeerConnectionEstablishedInfo* event) {
         Room& self = room(event->ClientData);
-        if (event->RemoteUserId == self.peer && event->LocalUserId == self.me && same_socket(event->SocketId)) {
-            self.relay = event->NetworkType == EOS_ENetworkConnectionType::EOS_NCT_RelayedConnection;
-            log_line("Internet connection %s", self.relay ? "relayed" : "direct");
+        if (event->LocalUserId != self.me || !same_socket(event->SocketId)) return;
+        if (auto* peer = self.find_peer(event->RemoteUserId)) {
+            peer->relay = event->NetworkType == EOS_ENetworkConnectionType::EOS_NCT_RelayedConnection;
+            log_line("Internet connection %s", peer->relay ? "relayed" : "direct");
         }
     });
     EOS_P2P_AddNotifyPeerConnectionClosedOptions close{};
@@ -74,18 +74,40 @@ void Room::watch() {
     close.SocketId = &socket;
     closed = sdk.P2P_AddNotifyPeerConnectionClosed(p2p, &close, this, [](const EOS_P2P_OnRemoteConnectionClosedInfo* event) {
         Room& self = room(event->ClientData);
-        if (event->RemoteUserId != self.peer || event->LocalUserId != self.me || !same_socket(event->SocketId)) return;
-        if (event->Reason != EOS_EConnectionClosedReason::EOS_CCR_ClosedByLocalUser && self.state == State::kTogether) self.stop(Why::kGone);
+        if (event->LocalUserId != self.me || !same_socket(event->SocketId)) return;
+        if (event->Reason == EOS_EConnectionClosedReason::EOS_CCR_ClosedByLocalUser) return;
+        auto* peer = self.find_peer(event->RemoteUserId);
+        if (peer && peer->state == State::kTogether) self.lost(*peer);
     });
 }
 
-void Room::accept_request() {
+Peer* Room::find_peer(EOS_ProductUserId id) {
+    if (!id) return nullptr;
+    for (auto& peer : peers) if (peer.id == id) return &peer;
+    return nullptr;
+}
+
+void Room::requested(EOS_ProductUserId id) {
+    if (!id || id == me) return;
+    auto* peer = find_peer(id);
+    if (!peer) {
+        // The socket may speak first. Wait for the lobby to confirm membership.
+        if (host && std::find(early.begin(), early.end(), id) == early.end()) {
+            auto free = std::find(early.begin(), early.end(), nullptr);
+            if (free != early.end()) *free = id;
+            else {
+                std::rotate(early.begin(), early.begin() + 1, early.end());
+                early.back() = id;
+            }
+        }
+        return;
+    }
     EOS_P2P_AcceptConnectionOptions accept{};
     accept.ApiVersion = EOS_P2P_ACCEPTCONNECTION_API_LATEST;
     accept.LocalUserId = me;
-    accept.RemoteUserId = peer;
+    accept.RemoteUserId = id;
     accept.SocketId = &socket;
-    if (sdk.P2P_AcceptConnection(p2p, &accept) != Result::EOS_Success) stop(Why::kGone);
+    if (sdk.P2P_AcceptConnection(p2p, &accept) != Result::EOS_Success) lost(*peer);
 }
 
 void Room::unwatch() {
@@ -101,45 +123,67 @@ void Room::unwatch() {
 void Room::changed(const EOS_Lobby_LobbyMemberStatusReceivedCallbackInfo& event) {
     using Change = EOS_ELobbyMemberStatus;
     if (retiring || lobby.empty() || !event.LobbyId || lobby != event.LobbyId) return;
+    const auto id = event.TargetUserId;
     if (event.CurrentStatus == Change::EOS_LMS_JOINED) {
-        if (host && !peer && event.TargetUserId != me && state == State::kOpen) {
-            peer = event.TargetUserId;
-            deadline = now + 15;
+        if (!host || !id || id == me || find_peer(id)) return;
+        for (size_t i = 1; i < static_cast<size_t>(most); ++i) {
+            auto& peer = peers[i];
+            if (peer.id || peer.state != State::kOff) continue;
+            peer.id = id;
+            peer.deadline = now + 15;
             // Only the guest opens the connection. Two simultaneous greetings can lose the relay.
-            if (early_request == peer) accept_request();
-            early_request = nullptr;
+            for (auto& request_id : early) {
+                if (request_id != id) continue;
+                request_id = nullptr;
+                requested(id);
+                break;
+            }
+            return;
         }
-        return;
+        return kick(id);
     }
-    if (event.TargetUserId == me && event.CurrentStatus == Change::EOS_LMS_KICKED) return stop(Why::kRefused);
-    if (event.CurrentStatus == Change::EOS_LMS_CLOSED || event.TargetUserId == me) return stop(Why::kGone);
-    if (event.TargetUserId != peer) return;
-    if (!host || state == State::kTogether) return stop(Why::kGone);
-    disconnect();
-    state = State::kOpen;
-    deadline = 0;
+    if (id == me && state != State::kTogether && event.CurrentStatus == Change::EOS_LMS_KICKED) return stop(Why::kRefused);
+    if (event.CurrentStatus == Change::EOS_LMS_CLOSED || id == me) return stop(Why::kGone);
+    for (auto& request_id : early) if (request_id == id) request_id = nullptr;
+    auto* peer = find_peer(id);
+    if (!peer) return;
+    if (!host) return stop(Why::kGone);
+    disconnect(*peer, true);
 }
 
-void Room::disconnect() {
-    early_request = nullptr;
-    if (peer) {
-        EOS_P2P_CloseConnectionOptions options{};
-        options.ApiVersion = EOS_P2P_CLOSECONNECTION_API_LATEST;
-        options.LocalUserId = me;
-        options.RemoteUserId = peer;
-        options.SocketId = &socket;
-        sdk.P2P_CloseConnection(p2p, &options);
-        peer = nullptr;
+void Room::disconnect(Peer& peer, bool gone) {
+    const auto id = peer.id;
+    peer.id = nullptr;
+    ++peer.generation;
+    peer.deadline = peer.heard = 0;
+    peer.relay = peer.taken = false;
+    peer.packets.clear();
+    // Keep an admitted guest's place until the session has taken him out of the game.
+    if (gone && peer.state == State::kTogether) peer.state = State::kFailed;
+    else {
+        peer.state = State::kOff;
+        peer.name.clear();
     }
-    packets.clear();
-    other.clear();
+    if (!id) return;
+    EOS_P2P_CloseConnectionOptions options{};
+    options.ApiVersion = EOS_P2P_CLOSECONNECTION_API_LATEST;
+    options.LocalUserId = me;
+    options.RemoteUserId = id;
+    options.SocketId = &socket;
+    sdk.P2P_CloseConnection(p2p, &options);
 }
 
-void Room::send(const uint8_t* bytes, size_t size, bool control) {
+void Room::lost(Peer& peer) {
+    if (!host) return stop(Why::kGone);
+    if (peer.id) kick(peer.id);
+    disconnect(peer, true);
+}
+
+void Room::send(Peer& peer, const uint8_t* bytes, size_t size, bool control) {
     EOS_P2P_SendPacketOptions options{};
     options.ApiVersion = EOS_P2P_SENDPACKET_API_LATEST;
     options.LocalUserId = me;
-    options.RemoteUserId = peer;
+    options.RemoteUserId = peer.id;
     options.SocketId = &socket;
     options.Channel = control ? 1 : 0;
     options.Data = bytes;
@@ -147,7 +191,7 @@ void Room::send(const uint8_t* bytes, size_t size, bool control) {
     options.bAllowDelayedDelivery = EOS_TRUE;
     const bool reliable = control || bytes[0] == kPackedState;
     options.Reliability = reliable ? EOS_EPacketReliability::EOS_PR_ReliableOrdered : EOS_EPacketReliability::EOS_PR_UnreliableUnordered;
-    if (sdk.P2P_SendPacket(p2p, &options) != Result::EOS_Success && reliable) stop(Why::kGone);
+    if (sdk.P2P_SendPacket(p2p, &options) != Result::EOS_Success && reliable) lost(peer);
 }
 
 void Room::receive() {
@@ -156,71 +200,74 @@ void Room::receive() {
     options.LocalUserId = me;
     options.MaxDataSizeBytes = EOS_P2P_MAX_PACKET_SIZE;
     uint8_t bytes[EOS_P2P_MAX_PACKET_SIZE];
-    for (int i = 0; peer && i < 256; ++i) {
+    for (int i = 0; !lobby.empty() && i < 256; ++i) {
         EOS_ProductUserId sender = nullptr;
         EOS_P2P_SocketId from{};
         uint8_t channel = 0;
         uint32_t size = 0;
         if (sdk.P2P_ReceivePacket(p2p, &options, &sender, &from, &channel, bytes, &size) != Result::EOS_Success) break;
-        if (sender != peer || !same_socket(&from) || lobby.empty()) continue;
-        if (!size || size > 1100 || channel > 1) return stop(Why::kGone);
-        if (channel == 1) handshake(bytes, size);
-        else if (state == State::kTogether || (host && state == State::kJoining)) {
+        auto* peer = find_peer(sender);
+        if (!peer || !same_socket(&from)) continue;
+        if (!size || size > 1100 || channel > 1) lost(*peer);
+        else if (channel == 1) handshake(*peer, bytes, size);
+        else if (peer->state == State::kTogether || (host && peer->state == State::kJoining)) {
             // After our yes the first buttons may overtake the receipt on the control channel.
-            if (packets.size() >= 2048) return stop(Why::kGone);
-            heard = now;
-            packets.emplace_back(bytes, bytes + size);
+            if (peer->packets.size() >= 2048) {
+                lost(*peer);
+                continue;
+            }
+            peer->heard = now;
+            peer->packets.emplace_back(bytes, bytes + size);
         }
     }
 }
 
-// Only the other member learns the name. The host waits for a receipt before sending the adventure.
-void Room::greet() {
+void Room::greet(Peer& peer) {
     const auto hello = "?" + checked_name(name);
-    send(reinterpret_cast<const uint8_t*>(hello.data()), hello.size(), true);
+    send(peer, reinterpret_cast<const uint8_t*>(hello.data()), hello.size(), true);
 }
 
-void Room::answer(bool yes) {
-    if (!host || state != State::kKnocking || !peer || busy) return;
-    if (yes) {
-        state = State::kJoining;
-        deadline = now + 10;
-        const uint8_t accept = '+';
-        return send(&accept, 1, true);
-    }
+void Room::answer(Peer& peer, bool yes) {
+    if (!host || peer.state != State::kKnocking) return;
+    if (!yes) return lost(peer);
+    peer.state = State::kJoining;
+    peer.deadline = now + 10;
+    const uint8_t accept = '+';
+    send(peer, &accept, 1, true);
+}
+
+void Room::kick(EOS_ProductUserId id) {
     EOS_Lobby_KickMemberOptions options{};
     options.ApiVersion = EOS_LOBBY_KICKMEMBER_API_LATEST;
     options.LobbyId = lobby.c_str();
     options.LocalUserId = me;
-    options.TargetUserId = peer;
-    busy = true;
-    sdk.Lobby_KickMember(lobbies, &options, this, [](const EOS_Lobby_KickMemberCallbackInfo* event) {
-        Room& self = room(event->ClientData);
-        if (self.finished(event->ResultCode)) {
-            self.disconnect();
-            self.deadline = 0;
-            self.state = State::kOpen;
-        }
+    options.TargetUserId = id;
+    // The place can belong to somebody else when the answer comes.
+    sdk.Lobby_KickMember(lobbies, &options, nullptr, [](const EOS_Lobby_KickMemberCallbackInfo* event) {
+        if (event->ResultCode != Result::EOS_Success) log_line("Could not remove a lobby member.");
     });
 }
 
-void Room::handshake(const uint8_t* bytes, size_t size) {
-    if (bytes[0] == '?' && size >= 2 && size <= 13 && other.empty()) {
-        other = checked_name(std::string(reinterpret_cast<const char*>(bytes + 1), size - 1));
-        if (host && state == State::kOpen) {
-            state = State::kKnocking;
-            deadline = 0;
-            greet();
+void Room::handshake(Peer& peer, const uint8_t* bytes, size_t size) {
+    if (bytes[0] == '?' && size >= 2 && size <= 13 && peer.name.empty()) {
+        peer.name = checked_name(std::string(reinterpret_cast<const char*>(bytes + 1), size - 1));
+        if (host) {
+            ++peer.visit;
+            peer.state = State::kKnocking;
+            peer.deadline = now + 60;
+            greet(peer);
         }
         return;
     }
-    if (state != State::kJoining || size != 1 || other.empty() || bytes[0] != (host ? '!' : '+')) return stop(Why::kGone);
-    state = State::kTogether;
-    deadline = 0;
-    heard = now;
+    if (peer.state != State::kJoining || size != 1 || peer.name.empty() || bytes[0] != (host ? '!' : '+')) return lost(peer);
+    peer.state = State::kTogether;
+    peer.deadline = 0;
+    peer.heard = now;
     if (!host) {
+        state = State::kTogether;
+        deadline = 0;
         const uint8_t received = '!';
-        send(&received, 1, true);
+        send(peer, &received, 1, true);
     }
 }
 
