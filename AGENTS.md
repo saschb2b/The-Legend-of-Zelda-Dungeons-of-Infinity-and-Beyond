@@ -30,7 +30,7 @@ A release follows [docs/TESTING.md](docs/TESTING.md#release-procedure), and the 
 
 ## Pull requests and merging
 
-This section is standing permission to commit, push, open a pull request and arm it. Do it unasked:
+Commit, push, open a pull request and enable auto-merge without asking. Use this command for the reviewed commit.
 
 ```sh
 gh pr merge NUMBER --auto --merge --match-head-commit SHA
@@ -41,7 +41,7 @@ GitHub then merges it as soon as `CI gate` passes, and deletes the branch. No co
 - Ask first only before a gameplay decision (rules, balance, controls), reversing one of the owner's decisions, a risky change, or a public action outside this workflow. A release is one: its tag waits for the owner's word.
 - **One topic, one branch, one pull request, from the first commit on.** Branch `AREA/topic` from `origin/main`, push, and open it as a draft at once. `python3 tools/beyond.py requests` says what waits and [what is stuck](docs/PULL-REQUESTS.md#from-the-first-commit-to-the-merge).
 - **Nothing lives only on a PC.** Push after every step. No common branch beside `main`, neither for several agents (skill `parts`) nor for a release. Close what nobody wants, with a reason.
-- **Whoever opens it brings it in.** A draft only while work remains, then ready and armed in the same step. A red check is yours until it has merged.
+- **Follow your pull request through merge.** When work is complete, mark it ready and enable auto-merge together. Fix any failed checks.
 - Commits name only their author, without `Co-Authored-By` lines.
 - Every description has the one shape of [docs/PULL-REQUESTS.md](docs/PULL-REQUESTS.md), with pictures from the branch `pr-media`. The skill `pr-description` writes and checks it.
 - What a player notices gets an entry of its own in [changelog.d/](changelog.d/README.md), never in `CHANGELOG.md`.
@@ -49,6 +49,6 @@ GitHub then merges it as soon as `CI gate` passes, and deletes the branch. No co
 - Only a release puts something on the website, by hand.
 - After the merge delete the local branch. If it breaks `main`, fix it forward at once.
 
-**In a fork** [CONTRIBUTING.md](CONTRIBUTING.md) comes first: it says what needs a word before. Open the pull request and stop there, only we arm it. Requests of others: skill `review-pr`.
+**In a fork** [CONTRIBUTING.md](CONTRIBUTING.md) comes first: it says what needs a word before. Open the pull request. Maintainers enable auto-merge. Requests of others: skill `review-pr`.
 
 Hand off with the link, what changed, what ran and what is unverified.
