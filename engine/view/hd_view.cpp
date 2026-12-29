@@ -1,6 +1,7 @@
 #include "view/hd_view.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -187,6 +188,7 @@ bool HdView::take_size(Size& scene) {
 
 // How large the game shows the room. It says so from its second picture on, and once more in the first one of a window that has another size.
 Size HdView::shown_size() const {
+    if (travel_) return travel_->kept;
     Instance* const renderer = world_.first(things_.renderer());
     const auto told = [&](Name name) { return read_whole(renderer ? renderer->find(name) : nullptr, 0); };
     if (is_told() && told(shown_width_) > 0 && told(shown_height_) > 0) return {told(shown_width_), told(shown_height_)};
@@ -274,6 +276,7 @@ void HdView::close() {
     staging_.clear();
     effects_.clear();
     tossing_.clear();
+    rocking_.clear();
     leaps_.clear();
     between_.clear();
     signs_.clear();
@@ -338,6 +341,7 @@ bool HdView::begin_view() {
         draughts_.clear();
         scene_.hung().clear();
         tossing_.clear();
+        rocking_.clear();
         leaps_.clear();
         between_.clear();
         signs_.clear();
@@ -450,14 +454,16 @@ void HdView::begin_picture() {
 }
 
 void HdView::choose_heroes() {
+    std::array<bool, Heroes::kMost> plays{};
     const auto choose = [&](int hero) {
-        if (hero >= 0 && hero < Heroes::kMost) has_own_[static_cast<size_t>(hero)] = scene_.choose_hero(hero, own_hero());
+        if (hero < 0 || hero >= Heroes::kMost) return;
+        plays[static_cast<size_t>(hero)] = true;
+        has_own_[static_cast<size_t>(hero)] = scene_.choose_hero(hero, own_hero());
     };
-    if (world_.party.on()) {
-        world_.party.each_hero(choose);
-    } else {
-        choose(0);
-        has_own_[1] = scene_.choose_hero(1, "");
+    if (world_.party.on()) world_.party.each_hero(choose);
+    else choose(0);
+    for (int hero = 0; hero < Heroes::kMost; hero++) {  // whoever has left
+        if (!plays[static_cast<size_t>(hero)]) has_own_[static_cast<size_t>(hero)] = scene_.choose_hero(hero, "");
     }
 }
 
@@ -884,6 +890,28 @@ void HdView::find_feet() {
     });
 }
 
+// The pieces of what has broken, and a pot that comes down on its foot
+bool HdView::hear(BrokenThings::Clink& clink) {
+    constexpr double kLoud = 0.5;  // softer than nearly all pieces
+    if (!on_) return false;
+    const Rocking::Knock knock = rocking_.heard();
+    if (broken_.hear(clink)) return true;
+    if (knock.hard <= 0) return false;
+    clink.which = BrokenThings::Clink::kWholePot;
+    clink.loud = static_cast<float>(kLoud * (0.35 + 0.65 * knock.hard));
+    clink.pitch = static_cast<float>(knock.rings);
+    return true;
+}
+
+// The pots that stand there answer to what touches and shakes them.
+void HdView::rock() {
+    constexpr double kOfPot = 40, kOfDoor = 56;  // pixels: so far around it one feels that something falls there
+    std::vector<Rocking::Fall> falls;
+    for (const BrokenPot& pot : effects_.broken()) falls.push_back({pot.foot.x, pot.foot.y, kOfPot, pot.is_low});
+    for (const Happening& one : staging_.slams()) falls.push_back({static_cast<double>(one.x), static_cast<double>(one.y), kOfDoor, one.low});
+    rocking_.step(stands_, feet_, effects_.happenings(), falls, effects_.passed());
+}
+
 // What the effects have seen goes on: on the floors, and through the air to what hangs there.
 void HdView::remember() {
     const bool is_alone = !world_.party.on();
@@ -892,6 +920,7 @@ void HdView::remember() {
     remembered_.step(effects_.happenings(), feet_, effects_.passed());
     broken_.step(effects_.broken(), effects_.happenings(), feet_, stands_, effects_.passed());
     effects_.sink(broken_.sunk());
+    rock();
     if (const RoomModel* const here = rooms_.current()) {
         const Rectangle room{static_cast<float>(here->left), static_cast<float>(here->top), static_cast<float>(here->right), static_cast<float>(here->bottom)};
         for (const Happening& one : effects_.happenings()) draughts_.add(one, room);

@@ -35,8 +35,9 @@ function NovaEnd_Draw(layout) {
     NovaEnd_DrawClouds(dawn);
     NovaEnd_DrawBirds(step);
     var colour = merge_color(#7078A8, c_white, clamp(strong, 0, 1));
-    var aside = NovaParty_IsOn() ? 17 : 0; // both of them hold it, one at each corner
-    if (aside > 0) NovaUI_Sprite(NovaPartyLook_Winner(), 0, aside, stands, 2, 1, colour, 0.3);
+    var aside = NovaParty_IsOn() ? 17 : 0; // two of them hold it, one at each corner, and the others stand beside these
+    var beside = [-1, 1, -2.7, 2.7];
+    for (var i = NovaPartyMost - 1; i > 0; i--) if (NovaParty_Has(i)) NovaUI_Sprite(NovaPartyLook_Winner(i), 0, aside * beside[i], stands, 2, 1, colour, 0.3);
     if (!NovaOwn_DrawWinner(-aside, stands, 2, colour, 0.3)) NovaUI_Sprite(global.LinkSpr_HoldingItem2, 0, -aside, stands, 2, 1, colour, 0.3);
     NovaEnd_DrawTriforce(0, stands - 38, 2);
     NovaEnd_DrawMotes(stands + 10, shines, strong);

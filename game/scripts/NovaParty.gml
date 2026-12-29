@@ -1,46 +1,101 @@
-// Two heroes in one adventure, on one couch. Whoever picks up a second controller, or takes the keys beside a controller, and presses something steps out of Link
-// beside him and plays along, without a page and without a question. The dungeon stays the one that it is.
+// Up to four heroes in one adventure, on one couch. Whoever picks up a further controller, or takes the keys beside a controller, and presses something steps out of
+// Link beside him and plays along, without a page and without a question. The dungeon stays the one that it is.
 //
 // The engine says whose moment it is (engine/world/party.h): in every event oLink, global.Inventory and the like mean one hero and what is his. Here is what
 // each of them has for himself, and what happens when somebody comes, goes, or takes a stair. The rest:
 //
 //   NovaPartyPads     who plays with which controller, or with the keys
 //   NovaPartyWire     or each of them on a device of his own
-//   NovaPartySight    one picture for both while they are together, half of the screen for each otherwise
-//   NovaPartyStatus   what one sees of both of them beside the common picture
-//   NovaPartyLook     what the second one wears
+//   NovaPartySight    one picture for all who are together, a part of the screen for each of these pictures otherwise
+//   NovaPartyStatus   what one sees of each of them beside a common picture
+//   NovaPartyLook     what each of them wears
 //   NovaPartyLight    who has fallen, or whose controller is off, is a small light
 //   NovaPartyCrystal  the sign in which one sees who has fallen
 //   NovaPartyFriends  they push, lift and throw each other
-//   NovaPartyBags     who has what, and how one gives the other something
-//   NovaPartyDoors    stairs, bosses and tents wait for both
-//   NovaPartyFoes     one or two enemies more where both are
+//   NovaPartyBags     who has what, and how one gives another one something
+//   NovaPartyDoors    stairs, bosses and tents wait for all of them
+//   NovaPartyFoes     some enemies more where several are
 //   NovaPartyScenes   whoever talks with one of them, holds him or gives him something goes on with him. And the music
 //
-// Alone nothing of this happens.
+// Each of them has a place, from 0 on. It stays his until he goes, whoever else comes and goes, and says everywhere who he is: his colour, his corner of the picture,
+// his controller. The first one is always there, for it is his adventure, and whoever comes takes the first place that is empty. So
+//
+//   for (var i = 0; i >= 0; i = beyond_party_next(i))
+//
+// goes through all who are there. Alone nothing of this happens.
 
-#macro NovaPartyMost 2
+#macro NovaPartyMost 4       // places. How many of them are open says beyond_party_most
 #macro NovaPartyPatience 240 // steps that somebody who has pressed a button waits for a moment in which he can come in
-#macro NovaPartySteps 20     // a third of a second: so long he steps out of his friend, and the picture opens and closes
+#macro NovaPartySteps 20     // a third of a second: so long he steps out of his friend, and the pictures open and close
 #macro NovaPartyBeside 18    // pixels to where he stands then
-#macro NovaPartyHome 24      // steps in which the light of whoever steps back flies into his friend, while their picture closes
+#macro NovaPartyHome 24      // steps in which the light of whoever steps back flies into the first one, while its picture closes
 #macro NovaPartyGlow 42      // and so long that flashes up
 #macro NovaPartyPocket 1200  // more places than this, eight by eight pixels each, are no pocket
 
-// `wish`: the slot of a controller or NovaPartyKeys, and `waits` how long it is still heard. `comes`: where somebody came in last, and when, as [x, y, time], or got up, with his colour. `heroes`: their oLink.
-// `goes`: both go through the same door now. `descends`: they are on their way to the next floor. `sleeps`: both are in the tent. `parts`: the second one steps back.
-// `home`: for so many steps his light has been on its way to his friend. `lonely`: he is gone, and his friend may stand where only he could get him out.
-// `saved`: what he had when the adventure was saved. `calm`: for so many steps both of them have been in one room. `loud`: how loud the music is, 1 alone.
-// `lit`: the slots of the controllers that shine in their colours. `song`: the fairies' one for whoever gets up, for `sings` more steps
-global.NovaParty = {wish: -1, waits: 0, comes: undefined, heroes: [noone, noone], goes: false, descends: false, sleeps: false, parts: false, home: 0, lonely: false, saved: undefined, calm: 0, loud: 1, lit: [-1, -1], song: noone, sings: 0};
+// `wish`: the slot of a controller or NovaPartyKeys, and `waits` how long it is still heard. `comes`: where each of them came in last, and when, as [x, y, time], or got up, with his colour.
+// `heroes`: their oLinks by their places, or noone. `goes`: all of them go through the same door now, and `row` in which order (NovaPartyDoors.gml), of which one hears `tickets`.
+// `descends`: they are on their way to the next floor. `sleeps`: all are in the tent. `lonely`: the last one has gone, and the first one may stand where only he could get him out.
+// `saved`: what those had who played along when the adventure was saved, until they are there again. `calm`: for so many steps all who are in the room of this one have been there.
+// `loud`: how loud the music is, 1 alone. `lit`: the slots of the controllers that shine in their colours. `song`: the fairies' one for whoever gets up, for `sings` more steps
+global.NovaParty = {wish: -1, waits: 0, comes: array_create(NovaPartyMost, undefined), heroes: array_create(NovaPartyMost, noone), goes: false, row: [], tickets: 0, descends: false, sleeps: false,
+    lonely: false, saved: [], calm: array_create(NovaPartyMost, 0), loud: 1, lit: array_create(NovaPartyMost, -1), song: noone, sings: 0};
 
 function NovaParty_IsOn() { return beyond_party_size() > 1; }
 
-// The oLink of the one whose moment it is not, or noone
-function NovaParty_Other() { return NovaParty_IsOn() ? global.NovaParty.heroes[1 - beyond_party_now()] : noone; }
+// The oLinks of all but the one whose moment it is, by their places
+function NovaParty_Others() {
+    var others = [];
+    if (!NovaParty_IsOn()) return others;
+    var me = beyond_party_now(), heroes = global.NovaParty.heroes;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != me && heroes[i] != noone) array_push(others, heroes[i]);
+    return others;
+}
 
-// Whether the other one plays on while the one whose moment it is has a page open
-function NovaParty_PlaysOn() { return NovaParty_IsOn() && !NovaPartyLight_IsOne(NovaParty_Other()); }
+// Whether somebody plays at this place, and at which one this oLink does, or -1
+function NovaParty_Has(who) { return who >= 0 && who < NovaPartyMost && global.NovaParty.heroes[who] != noone; }
+function NovaParty_PlaceOf(hero) {
+    var heroes = global.NovaParty.heroes;
+    for (var i = 0; i < NovaPartyMost; i++) if (heroes[i] != noone && heroes[i] == hero) return i;
+    return -1;
+}
+
+// The room in which this one is
+function NovaParty_RoomOf(who) {
+    var before = beyond_party_turn(who), index = global.CurrentRoomIndex;
+    beyond_party_turn(before);
+    return index;
+}
+
+// Whether another one plays on while the one whose moment it is has a page open
+function NovaParty_PlaysOn() {
+    var others = NovaParty_Others();
+    for (var i = 0; i < array_length(others); i++) if (!NovaPartyLight_IsOne(others[i])) return true;
+    return false;
+}
+
+// Whether somebody steps back right now
+function NovaParty_Parts() {
+    var heroes = global.NovaParty.heroes;
+    for (var i = 1; i < NovaPartyMost; i++) if (heroes[i] != noone && heroes[i].NovaParts) return true;
+    return false;
+}
+
+// The one of this place steps back. The first one sends home all whom nobody plays
+function NovaParty_Part(who) {
+    var parts = who == 0 ? NovaParty_WhoIsAway() : (NovaParty_Has(who) ? [who] : []);
+    for (var i = 0; i < array_length(parts); i++) global.NovaParty.heroes[parts[i]].NovaParts = true;
+}
+
+// The places of those whom nobody plays, unless they are on their way home already
+function NovaParty_WhoIsAway() {
+    var before = beyond_party_now(), away = [];
+    for (var i = beyond_party_next(0); i >= 0; i = beyond_party_next(i)) {
+        beyond_party_turn(i);
+        with (oLink) if (!NovaParts && NovaPartyLight_IsAway()) array_push(away, i);
+    }
+    beyond_party_turn(before);
+    return away;
+}
 
 // In each step, in the moment of each hero, before anything else of his
 function NovaParty_Step() {
@@ -54,14 +109,14 @@ function NovaParty_Step() {
     if (beyond_party_now() > 0) return;
     if (!instance_exists(oLink) || !is_struct(global.Level) || NovaBench_Runs()) return;
     var party = global.NovaParty;
-    if (party.parts) NovaParty_GoHome();
+    for (var i = beyond_party_next(0); i >= 0; i = beyond_party_next(i)) if (party.heroes[i].NovaParts) NovaParty_GoHome(i);
     if (party.lonely && !NovaParty_IsOn() && NovaParty_IsCalm()) NovaParty_LetOut();
     NovaPartyFoes_Step();
-    if (party.saved != undefined && !NovaParty_IsOn()) {
+    if (array_length(party.saved) > 0) {
         NovaParty_Come(-1);
         return;
     }
-    if (!party.parts && (beyond_party_size() < NovaPartyMost || NovaPartyPads_FindEmpty() >= 0)) NovaParty_Listen(!NovaParty_IsOn() && instance_exists(oMenu_Game));
+    if (beyond_party_size() < beyond_party_most() || NovaPartyPads_FindEmpty() >= 0) NovaParty_Listen(!NovaParty_IsOn() && instance_exists(oMenu_Game));
     else party.wish = -1;
     if (party.wish < 0) return;
     var empty = NovaPartyPads_FindEmpty();
@@ -72,7 +127,11 @@ function NovaParty_Step() {
         with (oLink) NovaAway = false;
         beyond_party_turn(before);
         party.wish = -1;
-    } else if (NovaParty_Come(party.wish) >= 0) party.wish = -1;
+    } else for (var i = 0; i >= 0 && party.wish >= 0; i = beyond_party_next(i)) { // out of the first one, or of another one as long as something holds him
+        beyond_party_turn(i);
+        if (NovaParty_Come(party.wish) >= 0) party.wish = -1;
+        beyond_party_turn(0);
+    }
 }
 
 // In each step in which somebody may press something on a further controller, or on the keys, to come in. That begins on the way into an adventure (NovaFirst, NovaFlight, NovaReturn): there he
@@ -92,14 +151,14 @@ function NovaParty_Listen(in_page = false) {
 // Whatever runs around on the screen of a machine that he plays
 #macro NovaPartyPlays [oPitfall_Harry, oPitfall_Bat, oPitfall_Eagle, oPitfall_Frog, oPitfall_Scorpion, oPitfall_Gold, oPitfall_Ring, oZerberk_Hero, oZerberk_Laser, oZerberk_Robot, oZerberk_Robot_Destroyed, oZerberk_MiniArcade, oZerberk_MiniArcade_Game, oZerberk_MiniArcade_Ship, oZerberk_MiniArcade_Laser, oZerberk_MiniArcade_Explosion, oZerberk_MiniArcade_Alien1, oZerberk_MiniArcade_Alien2, oZerberk_MiniArcade_Alien3, oZerberk_MiniArcade_Alien4]
 
-// Before the second one comes. Everything begins for him as it is for the first one
+// Before the second one comes. Everything begins for whoever comes as it is for the one out of whom he steps
 function NovaParty_Begin() {
     beyond_party_own("Inventory", "CurrentRoom", "CurrentRoomIndex", "CurrentRoomX", "CurrentRoomY", "CurrentRoomW", "CurrentRoomH", "TransitionRoom", "TransitionRoomIndex",
         "Paused", "InventoryInst", "MapInst", "MenuInst", "DB_Inst", "DB_ExitCode", "DB_MsgBoxQueue", "LinkDead", "InWaterSprite", "MapHidden",
         "Cursed", "CurseTask", "CurseTaskCount", "CurseTaskItem", "CurseTaskStr", "CurseEffect", "CurseEffectStr", "CurseLastEffect", "CurseLastTask", "CurseLastTaskItem",
         "Arcade_ActiveInst", "ArcadeVP_Show", "ArcadeVP_Surface", "ArcadeVP_Sizes", "ArcadeCam_W", "ArcadeCam_H", "ArcadeVP_RenderX", "ArcadeVP_RenderY", "ArcadeVP_RenderW", "ArcadeVP_RenderH", "FadeIn", "FadeOut", "FadeRadius", "FadeRadiusV", "RoomFadeBlackOut", "MosaicDo", "LinkLight_Pos", "LinkLight_RGB",
         "LinkCharacterPal", "NovaKnown", "NovaPulsePad", "NovaPulseEnd");
-    beyond_party_own("NovaMenuPage", "NovaMenuMotion", "NovaMenuLight", "NovaMenuDialog", "NovaMenuLast"); // both may have a page open,
+    beyond_party_own("NovaMenuPage", "NovaMenuMotion", "NovaMenuLight", "NovaMenuDialog", "NovaMenuLast"); // all of them may have a page open,
     NovaUI_Init();
     beyond_party_own_in(global.NovaUI, "backdrop", "backdrop_ends"); // each before his own room
     beyond_party_own_in(global.ItemData[ItemClass.Arrows], "Type"); // they lie in the bag until somebody has a quiver
@@ -193,43 +252,59 @@ function NovaParty_IsFree(px, py, level = FloorLevel) {
     return free;
 }
 
-// A free place beside a hero, as the way to it: [across, down]
-function NovaParty_WayOut(hero) {
-    var ways = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    with (hero) for (var i = 0; i < 4; i++) {
-        var px = x + ways[i][0] * NovaPartyBeside, py = y + ways[i][1] * NovaPartyBeside;
-        if (NovaParty_CanStand(px, py, FloorLevel, true) && !NovaPartyFriends_IsWall(px, py)) return ways[i];
-    }
-    return undefined;
+// Where he stands, or will when he has stepped out of another one: [x, y]
+function NovaParty_GoalOf(hero) {
+    var left = hero.State == LinkState.AutoMove ? max(hero.AutoMoveFrames, 0) * hero.AutoMoveSpeed : 0;
+    return [hero.x + hero.AutoMoveDirX * left, hero.y + hero.AutoMoveDirY * left];
 }
 
-// Somebody steps out of the hero of this moment and plays with the controller in this slot. -1: nobody plays him yet, or the computer does. Gives his number, or -1
-// if it can't be now
+// A free place beside a hero, as the way to it: [across, down]. Where somebody else stands only if there is no other one
+function NovaParty_WayOut(hero) {
+    var ways = [[1, 0], [-1, 0], [0, 1], [0, -1]], others = NovaParty_Others(), taken = undefined;
+    with (hero) for (var i = 0; i < 4; i++) {
+        var px = x + ways[i][0] * NovaPartyBeside, py = y + ways[i][1] * NovaPartyBeside;
+        if (!NovaParty_CanStand(px, py, FloorLevel, true) || NovaPartyFriends_IsWall(px, py)) continue;
+        var is_free = true;
+        for (var n = 0; n < array_length(others); n++) {
+            var goal = NovaParty_GoalOf(others[n]);
+            if (others[n] != id && point_distance(px, py, goal[0], goal[1]) < 12) is_free = false;
+        }
+        if (is_free) return ways[i];
+        taken ??= ways[i];
+    }
+    return taken;
+}
+
+// Somebody steps out of the hero of this moment and plays with the controller in this slot. -1: nobody plays him yet, or the computer does. Whoever was there when the
+// adventure was saved comes first, to his old place. Gives his place, or -1 if it can't be now
 function NovaParty_Come(slot) {
-    if (beyond_party_size() >= NovaPartyMost || !NovaParty_IsCalm()) return -1;
-    var from = oLink.id, way = NovaParty_WayOut(from);
+    if (beyond_party_size() >= beyond_party_most() || !NovaParty_IsCalm()) return -1;
+    var party = global.NovaParty, from = oLink.id, way = NovaParty_WayOut(from), saved = array_length(party.saved) > 0 ? party.saved[0] : undefined;
     if (way == undefined) return -1;
-    if (!NovaParty_IsOn()) NovaParty_Begin();
+    if (!NovaParty_IsOn()) {
+        NovaParty_Begin();
+        party.heroes[0] = from;
+        NovaPartyFriends_Begin(from);
+    }
     NovaPartyBags_Pile();
     var index = global.CurrentRoomIndex, bag = global.Inventory, hearts = max(ChallengeMax_StartingHearts, floor(LinkHealth));
-    var who = beyond_party_join(), before = beyond_party_turn(who);
+    var who = saved == undefined ? beyond_party_join() : beyond_party_join(saved.Place), before = beyond_party_turn(who);
     NovaParty_Clear();
     NovaPartyLook_Dress();
     var camera = instance_create_layer(0, 0, "System", oCamera);
     beyond_party_give(camera, who);
     camera.SetCurrentRoom(index);
-    var hero = NovaParty_MakeHero(who, from), saved = global.NovaParty.saved;
+    var hero = NovaParty_MakeHero(who, from);
     if (saved == undefined) NovaPartyBags_Fill(hearts);
     else NovaPartyBags_Unpack(saved);
     NovaPartyBags_Pile();
     NovaPartyBags_Share(bag);
     NovaPartyPads_Take(slot);
-    global.NovaParty.heroes = [from, hero];
-    NovaPartyFriends_Begin(from);
+    party.heroes[who] = hero;
     NovaPartyFriends_Begin(hero);
     hero.NovaCame = saved == undefined ? {hearts: hearts, slots: NovaPartyBags_OpenSlots()} : saved.Came;
     hero.NovaAway = saved != undefined; // until somebody takes him
-    global.NovaParty.saved = undefined;
+    if (saved != undefined) array_delete(party.saved, 0, 1);
     with (oRender) {
         NovaPicture_InitEach();
         Status = NovaStatus_New(0); // whoever goes on with a saved adventure doesn't have everything
@@ -240,7 +315,7 @@ function NovaParty_Come(slot) {
         alarm[4] = 60;
     }
     camera.Cam_UpdatePos();
-    global.NovaParty.comes = [from.x, from.y, current_time];
+    party.comes[who] = [from.x, from.y, current_time];
     audio_play_sound(Sound_FairyGet, 1, false);
     beyond_party_turn(before);
     return who;
@@ -268,34 +343,43 @@ function NovaParty_MakeHero(who, from) {
 // In the room of this one, if there is more than one of us
 function NovaParty_IsHere(thing) { return !NovaParty_IsOn() || Dungeon_GetRoomIndex(thing.x, thing.y) == global.CurrentRoomIndex; }
 
-// A crystal moves the blocks of the whole floor, also those beside his friend in another room, which are not there for him
+// A crystal moves the blocks of the whole floor, also those beside his friends in other rooms, which are not there for him
 function NovaParty_MoveBlocks() {
-    var before = beyond_party_turn(1 - beyond_party_now());
-    with (oSwitchBlock) Toggle = true;
+    var before = beyond_party_now();
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != before) {
+        beyond_party_turn(i);
+        with (oSwitchBlock) Toggle = true;
+    }
     beyond_party_turn(before);
 }
 
-// The rooms in which his friend is or will be in a moment, and whether this lies there. Whoever leaves a room clears up behind himself and passes over everything there:
+// The rooms in which his friends are or will be in a moment, and whether this lies there. Whoever leaves a room clears up behind himself and passes over everything there:
 // an arrow in the air, and the little cloud of a beaten enemy, in which the key still is that it has held
 function NovaParty_FriendsRooms() {
-    if (!NovaParty_IsOn()) return [];
-    var before = beyond_party_turn(1 - beyond_party_now()), rooms = [global.CurrentRoomIndex];
-    if (global.TransitionRoomIndex >= 0) array_push(rooms, global.TransitionRoomIndex);
+    var before = beyond_party_now(), rooms = [];
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != before) {
+        beyond_party_turn(i);
+        array_push(rooms, global.CurrentRoomIndex);
+        if (global.TransitionRoomIndex >= 0) array_push(rooms, global.TransitionRoomIndex);
+    }
     beyond_party_turn(before);
     return rooms;
 }
 function NovaParty_IsFriends(thing, rooms) { return array_length(rooms) > 0 && array_contains(rooms, Dungeon_GetRoomIndex(thing.x, thing.y)); }
 
-// A room goes to sleep behind the last one of us, and he may be in its door still. Whoever fights with his friend next door may reach over here just now: the ball of a
+// A room goes to sleep behind the last one of us, and he may be in its door still. Whoever fights with a friend next door may reach over here just now: the ball of a
 // soldier does. Asleep it would outlive him
 function NovaParty_KeepAwake() {
     instance_activate_object(oLink);
     instance_activate_object(oLink_HitBox);
     instance_activate_object(oCape);
-    var before = beyond_party_turn(1 - beyond_party_now());
-    if (global.CurrentRoomIndex >= 0) Dungeon_RoomActivate(global.CurrentRoomIndex);
-    if (oCamera.RoomTransition != NONE && global.TransitionRoomIndex >= 0) Dungeon_RoomActivate(global.TransitionRoomIndex);
-    with (oEnemy) if (variable_instance_exists(id, "WeaponInst")) instance_activate_object(WeaponInst);
+    var before = beyond_party_now();
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != before) {
+        beyond_party_turn(i);
+        if (global.CurrentRoomIndex >= 0) Dungeon_RoomActivate(global.CurrentRoomIndex);
+        if (oCamera.RoomTransition != NONE && global.TransitionRoomIndex >= 0) Dungeon_RoomActivate(global.TransitionRoomIndex);
+        with (oEnemy) if (variable_instance_exists(id, "WeaponInst")) instance_activate_object(WeaponInst);
+    }
     beyond_party_turn(before);
 }
 
@@ -315,50 +399,45 @@ function NovaParty_ClosePages() {
     global.MenuInst = noone;
 }
 
-// The second one steps back into his friend, the way he came: a light, and a flash. He is a small light first, as if his controller were off, and that one flies home
-// while the picture of both closes. If his friend has a page open, which lies in half of it, it waits for him, and whoever wants to walk on meanwhile stays. Of two who
-// have a device each he goes at once, for nobody moves him any more, and there is no half. In the
-// flash he is gone, and what one sees from then on is what somebody sees who plays alone
-function NovaParty_GoHome() {
-    var party = global.NovaParty;
-    if (!NovaParty_IsOn()) party.parts = false;
-    if (!party.parts) return;
-    var friend = party.heroes[1];
-    if (NovaParty_CanPart()) friend.NovaAway = true;
-    if (!friend.NovaAway || !NovaPartyLight_IsOne(friend) || friend.NovaLeaves > 0) return;
-    if (party.home == NovaPartyHome - 1 && global.NovaPartyWire.gone < 0 && NovaPartySight_Reads()) {
-        beyond_party_turn(1);
+// This one steps back into the first one, the way he came: a light, and a flash. He is a small light first, as if his controller were off, and that one flies home
+// while his picture closes. If the first one has a page open, which lies in his own part of the screen, it waits for him, and whoever wants to walk on meanwhile stays. If each
+// of them has a device he goes at once, for nobody moves him any more, and there are no parts. In the
+// flash he is gone. If he was the last one, what one sees from then on is what somebody sees who plays alone
+function NovaParty_GoHome(who) {
+    var party = global.NovaParty, friend = party.heroes[who];
+    if (NovaParty_CanPart(who)) friend.NovaAway = true;
+    if (!friend.NovaAway || !NovaPartyLight_IsOne(friend) || friend.NovaLeaves > 0 || friend.NovaLed != 0) return;
+    if (friend.NovaHome == NovaPartyHome - 1 && global.NovaPartyWire.gone[who] < 0 && NovaPartySight_Reads()) {
+        beyond_party_turn(who);
         var stays = NovaPartyPads_WalksOn();
         beyond_party_turn(0);
         if (!stays) return;
         friend.NovaAway = false;
-        party.parts = false;
-        party.home = 0;
+        friend.NovaParts = false;
+        friend.NovaHome = 0;
         return;
     }
-    if (++party.home == NovaPartyHome) {
-        party.comes = [oLink.x, oLink.y, current_time];
+    if (++friend.NovaHome == NovaPartyHome) {
+        party.comes[0] = [oLink.x, oLink.y, current_time];
         audio_play_sound(Sound_FairyGet, 1, false);
     }
     var rests = false;
     with (oLink) rests = NovaPartyLight_CanBecome();
-    if (party.home >= NovaPartyHome + NovaPartyGlow && rests && NovaParty_CanPart()) NovaParty_Part();
+    if (friend.NovaHome >= NovaPartyHome + NovaPartyGlow && rests && NovaParty_CanPart(who)) NovaParty_TakeBack(who);
 }
 
 // As soon as he has no page open and nothing carries him
-function NovaParty_CanPart() {
-    if (!NovaParty_IsOn()) return false;
-    var before = beyond_party_turn(1), can = !global.Paused && oCamera.RoomTransition == NONE && oLink.State != LinkState.AutoMove && oLink.State != LinkState.Descending
+function NovaParty_CanPart(who) {
+    if (!NovaParty_Has(who)) return false;
+    var before = beyond_party_turn(who), can = !global.Paused && oCamera.RoomTransition == NONE && oLink.State != LinkState.AutoMove && oLink.State != LinkState.Descending
         && oLink.State != LinkState.Warping && !global.FadeIn && !global.FadeOut && !global.MosaicDo;
     beyond_party_turn(before);
     return can;
 }
 
-// What he had is his friend's. In the moment of that one
-function NovaParty_Part() {
-    global.NovaParty.parts = false;
-    global.NovaParty.home = 0;
-    beyond_party_turn(1);
+// What he had is the first one's. In the moment of that one
+function NovaParty_TakeBack(who) {
+    beyond_party_turn(who);
     var friend = oLink.id, bag = global.Inventory, hearts = bag.ItemData[ItemClass.HeartPiece].Amount - friend.NovaCame.hearts, slots = NovaPartyBags_OpenSlots() - friend.NovaCame.slots;
     var gift = NovaPartyLight_Gift();
     bag.ItemData[ItemClass.Rupee].Amount += oHUD.AddRupees;
@@ -367,11 +446,14 @@ function NovaParty_Part() {
     with (oHookshot) instance_destroy();
     with (oRod_Cane) instance_destroy();
     with (oCape) instance_destroy();
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != who) {
+        beyond_party_turn(i);
+        with (oLink) NovaPartyFriends_End(friend, gift);
+    }
     beyond_party_turn(0);
-    with (oLink) NovaPartyFriends_End(friend, gift);
-    NovaParty_Leave(1, true);
+    NovaParty_Leave(who, true);
     NovaPartyBags_TakeOver(bag, hearts, slots);
-    global.NovaParty.lonely = true;
+    global.NovaParty.lonely = !NovaParty_IsOn();
 }
 
 // He and everything that only he sees are gone. `goes_on`: the room is still there
@@ -383,7 +465,7 @@ function NovaParty_Leave(who, goes_on) {
     if (surface_exists(global.ArcadeVP_Surface)) surface_free(global.ArcadeVP_Surface);
     if (goes_on) {
         NovaParty_ClosePages();
-        if (global.Level.Index != DungeonLevel.Start) Dungeon_RoomDeActivate(global.CurrentRoomIndex); // unless his friend is in it
+        if (global.Level.Index != DungeonLevel.Start) Dungeon_RoomDeActivate(global.CurrentRoomIndex); // unless one of his friends is in it
         with (oCamera) instance_destroy();
         with (oLink) instance_destroy();
     }
@@ -391,19 +473,27 @@ function NovaParty_Leave(who, goes_on) {
     NovaUI_FreeBackdrop();
     NovaMenu_FreeLast();
     beyond_party_turn(0);
-    if (global.NovaSight != undefined) NovaPartySight_Tell(global.NovaSight, 0, display_get_gui_width(), display_get_gui_height());
+    var party = global.NovaParty, is_last = beyond_party_size() == 2;
+    if (global.NovaSight != undefined) {
+        if (is_last) NovaPartySight_Tell(global.NovaSight, 0, display_get_gui_width(), display_get_gui_height());
+        else NovaPartySight_Forget(global.NovaSight, who);
+    }
     beyond_party_leave(who);
+    party.heroes[who] = noone;
+    party.lit[who] = -1;
+    NovaPartyLook_Free(who);
+    if (!is_last) return;
     global.LinkLight_Pos[3] = false; // his lamp is his own again
     NovaPartyLight_EndSong();
-    global.NovaParty.loud = 1;
-    global.NovaParty.sleeps = false; // he may have gone while both lay in the tent
+    party.loud = 1;
+    party.sleeps = false; // he may have gone while both lay in the tent
+    party.row = [];
     if (oMusic.State == MusicState.Playing) _Music_SetGain(oMusic.SongPlaying_Gain);
-    NovaPartyLook_Free();
     global.NovaSight = undefined;
-    global.NovaParty.heroes = [noone, noone];
+    party.heroes[0] = noone;
 }
 
-// Friends throw each other over low walls, and one of them goes home. If the other one finds no way on foot from there to the place where he came into this room, he
+// Friends throw each other over low walls, and the last one goes home. If the first one finds no way on foot from there to the place where he came into this room, he
 // stands there again, as after a fall
 function NovaParty_LetOut() {
     global.NovaParty.lonely = false;
@@ -442,12 +532,10 @@ function NovaParty_IsLockedIn() {
 function NovaParty_End() {
     var party = global.NovaParty;
     party.wish = -1;
-    party.saved = undefined;
+    party.saved = [];
     party.descends = false;
-    party.parts = false;
-    party.home = 0;
     party.lonely = false;
-    if (NovaParty_IsOn()) NovaParty_Leave(1, false);
+    for (var i = NovaPartyMost - 1; i > 0; i--) if (NovaParty_Has(i)) NovaParty_Leave(i, false);
 }
 
 // ---- From floor to floor
@@ -458,7 +546,7 @@ function NovaParty_Leaves() {
     global.NovaParty.descends = true;
     beyond_party_all(true);
     var who = beyond_party_now();
-    for (var i = 0; i < beyond_party_size(); i++) if (i != who) {
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != who) {
         beyond_party_turn(i);
         NovaPartyBags_LeaveFloor();
         global.CurrentRoomIndex = -1;
@@ -466,14 +554,15 @@ function NovaParty_Leaves() {
     beyond_party_turn(who);
 }
 
-// After the next one is made they come out of its door in the order in which they went in (NovaPartyDoors.gml). In the moment of whoever makes it: on the stairs
+// After the next one is made they come out of its door in the order in which they went in (NovaPartyDoors_Row). In the moment of whoever makes it: on the stairs
 // he was the first one, and in the castle's wall the last one
 function NovaParty_Arrives() {
     if (!NovaParty_IsOn()) return;
     global.NovaParty.descends = false;
     beyond_party_all(false);
     var who = beyond_party_now(), first = oLink.id, by_wall = first.NovaBreach != noone, circle = [global.FadeIn, global.FadeOut, global.FadeRadius, global.FadeRadiusV, global.RoomFadeBlackOut];
-    for (var i = 0; i < beyond_party_size(); i++) if (i != who) {
+    var row = NovaPartyDoors_Row(first, by_wall);
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != who) {
         beyond_party_turn(i);
         NovaParty_ClosePages();
         with (oSword) instance_destroy();
@@ -501,7 +590,7 @@ function NovaParty_Arrives() {
             FallSpawnFacing = global.Level.StartDir;
             FallSpawnFloorLevel = FloorLevel;
             if (NovaDoes == NovaPartyDoes.Floats) y += 28 * ahead;
-            else NovaPartyDoors_ComeOut(first, by_wall ? 0 : NovaPartyBehind);
+            else NovaPartyDoors_ComeOut(first, NovaPartyDoors_Late(row, id));
             HitBox.x = x;
             HitBox.y = y;
         }
@@ -509,14 +598,15 @@ function NovaParty_Arrives() {
     beyond_party_turn(who);
     if (by_wall) with (first) {
         NovaBreach = noone;
-        NovaLate = NovaPartyBehind;
+        NovaLate = NovaPartyDoors_Late(row, id);
     }
+    global.NovaParty.row = [];
 }
 
 // A door that shuts behind whoever comes in shuts behind the last one. Whether another one of us is still on his way through this one
 function NovaParty_OnTheWay(door) {
     var before = beyond_party_now(), found = false;
-    for (var i = 0; i < beyond_party_size(); i++) if (i != before) {
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) if (i != before) {
         beyond_party_turn(i);
         if ((door.Entrance && NovaPartyDoors_IsComing(oLink)) || (oLink.GoingThruClosedDoor && oLink.GoingThruClosedDoorID == door)) found = true;
     }

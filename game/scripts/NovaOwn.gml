@@ -68,9 +68,10 @@ function NovaOwn_IsFlat() { return NovaOwn_Is(global.LinkCharacterIndex) && !Nov
 
 // Now, for the hero himself. `goes`: he moves. Of his picture only so many rows are drawn, from the top
 function NovaOwn_DrawFlat(px, py, goes = !global.Paused, sprite = sprite_index, picture = image_index, rows = NovaOwnPage) {
-    static pages = [-1, -1];
+    static pages = [];  // one for each player
     if (!NovaOwn_IsFlat()) return false;
     var who = max(beyond_party_now(), 0);
+    while (array_length(pages) <= who) array_push(pages, -1);
     if (!surface_exists(pages[who])) pages[who] = surface_create(NovaOwnPage, NovaOwnPage);
     if (!NovaOwn_Paint(pages[who], sprite, picture, px, py, global.Inventory.ItemData[ItemClass.Lamp].Index >= 0, goes)) return false;
     draw_surface_part(pages[who], 0, 0, NovaOwnPage, rows, px - NovaOwnPage / 2, py - NovaOwnFeet);

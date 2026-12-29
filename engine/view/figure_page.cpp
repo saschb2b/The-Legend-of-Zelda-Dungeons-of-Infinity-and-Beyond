@@ -12,6 +12,7 @@ constexpr int kGap = 1;       // pixels of the page between two cells
 constexpr int kMargin = 3;    // empty pixels of the game around each picture, for its side and for smooth edges
 constexpr int kRipples = 4;   // and more beside who wades
 constexpr int kLargest = 120;  // with those. What is larger covers the picture rather than stands in it
+constexpr int kAbreast = 2;    // of our own heroes. Four in one row would be wider than some graphics chips can take.
 
 // Whether something of it can be in the picture, or its shadow.
 bool is_seen(const Graphics::Extent& extent, const TiltedCamera& camera) {
@@ -78,7 +79,7 @@ Rectangle FigurePage::place_of(const Stand& stand) {
 }
 
 void FigurePage::draw(std::vector<Stand>& stands, const TiltedCamera& camera, const Colour& light, int passed, float dense) {
-    const int count = own_[1].is_there() ? 2 : own_[0].is_there() ? 1 : 0;
+    const int count = count_own();
     fit(fine_for(stands, camera, dense), count);
     constexpr double kAlong = 0.28;  // An eye as low as this looks along the floor.
     steep_ = camera.is_around() ? static_cast<float>(std::clamp((camera.cosine() - kAlong) / (TiltedCamera::kCosine - kAlong), 0.0, 1.0)) : 1;
@@ -141,13 +142,17 @@ int FigurePage::fine_for(const std::vector<Stand>& stands, const TiltedCamera& c
 
 // The page grows for them, and shrinks again when they are gone.
 void FigurePage::fit(int fine, int count) {
-    const int wide = std::max(kWidth, (HeroFigure::kWidest * fine + kGap) * count), tall = kHeight + (count ? HeroFigure::kTallest * fine + kGap : 0);
+    const int wide = std::max(kWidth, (HeroFigure::kWidest * fine + kGap) * std::min(count, kAbreast)), tall = kHeight + (HeroFigure::kTallest * fine + kGap) * ((count + kAbreast - 1) / kAbreast);
     fine_ = fine;
     if (wide == wide_ && tall == tall_) return;
     wide_ = wide, tall_ = tall;
     for (const Canvas canvas : {kColours, kShapes}) {
         if (canvases_[canvas]) graphics_.resize_surface(canvases_[canvas], wide_, tall_);
     }
+}
+
+int FigurePage::count_own(size_t before) const {
+    return static_cast<int>(std::count_if(own_.begin(), own_.begin() + static_cast<std::ptrdiff_t>(before), [](const HeroFigure& figure) { return figure.is_there(); }));
 }
 
 HeroFigure* FigurePage::own_of(const Stand& stand) {
@@ -166,8 +171,9 @@ float FigurePage::feet_of(const Stand& stand) const {
 
 void FigurePage::find_cell_of_own(Stand& stand, const HeroFigure& figure, bool from_behind) const {
     const HeroFigure::Box& box = figure.box();
-    const int fine = figure.fine(), column = static_cast<int>(&figure - own_.data()) * (HeroFigure::kWidest * fine + kGap);
-    stand.figure = {{column, kHeight + kGap, (box.right - box.left) * fine, (box.bottom - box.top) * fine}, static_cast<float>(stand.middle) + static_cast<float>(box.left),
+    const int fine = figure.fine(), number = count_own(static_cast<size_t>(&figure - own_.data()));
+    const int left = number % kAbreast * (HeroFigure::kWidest * fine + kGap), top = kHeight + kGap + number / kAbreast * (HeroFigure::kTallest * fine + kGap);
+    stand.figure = {{left, top, (box.right - box.left) * fine, (box.bottom - box.top) * fine}, static_cast<float>(stand.middle) + static_cast<float>(box.left),
                     feet_of(stand) + static_cast<float>(box.top), fine, 1, true};
     if (!InDoorway::is_one(stand.shown.act)) return;
     const InDoorway stair = InDoorway::of(stand.shown, from_behind);

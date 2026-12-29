@@ -28,7 +28,35 @@ function NovaWords_Button(mark) {
     return string_copy(mark, 1, at - 1) + (verb == small ? name : beyond_capitals(string_char_at(name, 1)) + string_delete(name, 1, 1));
 }
 
-// The lines of a plain text as the box of the game has them, three on a page. On a sign the first page is `centred` if it is a single line
+// Only a real space disappears at the start of a line. Keep marks until the box has measured their whole words.
+function NovaWords_Wrap(words, width, size, room) {
+    var lines = [], message = room > 0;
+    for (var first = 0; first < array_length(words);) {
+        var line = "", past = first, sentence = first, thought = "";
+        while (past < array_length(words)) {
+            var word = words[past];
+            if (past == first && first > 0 && string_char_at(word, 1) == " ") word = string_delete(word, 1, 1);
+            var longer = line + (message ? NovaWords_Plain(word) : word);
+            if (past > first && (message ? string_width(longer) >= width : NovaUI_RunsWidth(NovaUI_SplitRuns(longer), size) > width)) break;
+            line = longer;
+            past++;
+            if (room == 1 && NovaWords_EndsSentence(line)) {
+                sentence = past;
+                thought = line;
+            }
+        }
+        if (room == 1 && sentence > first && past < array_length(words)) {
+            past = sentence;
+            line = thought;
+        }
+        array_push(lines, line);
+        first = past;
+        if (message) room = room == 1 ? 3 : room - 1;
+    }
+    return lines;
+}
+
+// The lines of a text as the box of the game has them, three on a page. On a sign the first page is `centred` if it is a single line
 function NovaWords_Lines(text, font, width, centred = false) {
     var lines = [], pages = string_split(text, "\n\n");
     draw_set_font(font);
@@ -38,7 +66,8 @@ function NovaWords_Lines(text, font, width, centred = false) {
         // A line that the text ends itself has two pixels more: one in Pezo's letter needs them
         var most = array_length(parts) > 1 ? width + 2 : width;
         for (var j = 0; j < array_length(parts); j++) {
-            if (string_width(parts[j]) <= most) array_push(lines, parts[j]);
+            var plain = NovaWords_Plain(parts[j]);
+            if (string_width(plain) <= most) array_push(lines, plain);
             else lines = array_concat(lines, NovaMessage_BreakLines(parts[j], font, width, 3 - array_length(lines) mod 3));
         }
         if (centred && array_length(lines) == 1) array_insert(lines, 0, "");
@@ -49,8 +78,8 @@ function NovaWords_Lines(text, font, width, centred = false) {
 // Whether a sentence is over with the last sign. « Vraiment ? » and „Wirklich?“ end with their quotes
 function NovaWords_EndsSentence(text) {
     var last = string_length(text);
-    while (last > 1 && string_pos(string_char_at(text, last), "»“”" + chr($A0) + chr($202F)) > 0) last--;
-    return string_pos(string_char_at(text, last), ".!?…") > 0;
+    while (last > 1 && string_pos(string_char_at(text, last), "»“”」』）】〉》" + chr($A0) + chr($202F)) > 0) last--;
+    return string_pos(string_char_at(text, last), ".!?…。！？") > 0;
 }
 
 function NovaWords_Letters(text) { return string_length(string_replace_all(text, " ", "")); }

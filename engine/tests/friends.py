@@ -532,8 +532,8 @@ SCENES = {
     'the host goes': (['60 floor 3', '121 dice 5', '500 net invite', '1500 net leave 0', '1700 net tell'], '', {'home': True}),
     "the guest's program is killed": (['60 floor 3', '121 dice 5', '500 net invite', '100000 net tell'], '', {'kill': 'guest'}),
     "the host's program is killed": (['60 floor 3', '121 dice 5', '500 net invite'], '', {'kill': 'host'}),
-    'the second one falls and is raised': (['60 floor 3', '121 dice 5', '500 net invite', '800 as 1 call HealthAdd -99', '900 state', '1000 auto raise', '1500 state', '1510 as 1 state'], '', {'still': True}),
-    'the first one falls and is raised': (['60 floor 3', '121 dice 5', '500 net invite', '800 call HealthAdd -99', '900 state', '1000 as 1 auto raise', '1500 state', '1510 as 1 state'], '', {'still': True}),
+    'the second one falls and is raised': (['60 floor 3', '121 dice 5', '500 net invite', '800 as 1 call HealthAdd -99', '900 as 1 state', '1500 state', '1510 as 1 state'], f'1000:{A}:1006', {'still': True, 'raised': 1}),
+    'the first one falls and is raised': (['60 floor 3', '121 dice 5', '500 net invite', '800 call HealthAdd -99', '900 state', '1500 state', '1510 as 1 state'], '', {'still': True, 'raised': 0, 'guest': f'1000:{A}:1006'}),
     'both fall': (['60 floor 3', '121 dice 5', '500 net invite', '800 as 1 call HealthAdd -99', '900 call HealthAdd -99', '1500 state', '2400 state', '2410 net tell'], f'1600:{A}:1604', {'still': True}),
     'the host saves in the tent and goes on alone tomorrow': (['60 floor 5', '121 dice 5', '300 net invite', '700 save 6', '1000 spawn oSave', '1150 state', '1200 floor 7', '1700 state', '1710 net tell'],
                                                                f'1050:{A}:1054', {'still': True, 'alone': 'floor 7'}),
@@ -569,7 +569,7 @@ def one_scene(given, port, name):
     anything = '' if how.get('still') else presses(len(name), begin + 60, 6000)
 
     def play(pair):
-        guest = pair.guest('' if how.get('still') else presses(len(name) + 1, 300, 6000), steps=100000 if how.get('kill') == 'guest' else 8000)
+        guest = pair.guest(how.get('guest', '') if how.get('still') else presses(len(name) + 1, 300, 6000), steps=100000 if how.get('kill') == 'guest' else 8000)
         killed = []
         if how.get('kill'):
             killed = [pair.host if how['kill'] == 'host' else guest]
@@ -591,8 +591,13 @@ def one_scene(given, port, name):
         if how.get('again'):
             pair.needs(pair.host, ALONE, 'the host plays on')
             pair.needs(pair.host, 'Together: heroes 1', 'he steps back into the host')
-        if 'raised' in name:
-            pair.needs(guest if name.startswith('the first') else pair.host, re.compile('has got his friend up'), 'his friend raises him')
+        if 'raised' in how:
+            # When the wrong hero pressed, the bot could say he had got his friend up while the friend still had no hearts.
+            host_hearts, guest_hearts = (1, 3) if how['raised'] == 0 else (3, 1)
+            for game in (pair.host, guest):
+                pair.needs(game, re.compile(r'^\[(?:state|stage)\] 900 .*hearts 0/4 '), 'one has fallen')
+                pair.needs(game, re.compile(rf'^\[state\] 1500 .*hearts {host_hearts}/4 '), 'the hearts of the host')
+                pair.needs(game, re.compile(rf'^\[stage\] 1510 hero 1: .*hearts {guest_hearts}/4 '), 'the hearts of the guest')
         if how.get('alone'):
             states = '\n'.join(f'{step} state' for step in range(300, 901, 100))
             alone = Game(given, 'alone', pair.folder / 'host', ['--steps', 1000, '--input', f'60:{A}:64,500:{UP}:560'], f'1 day 5 11\n2 menu\n50 state\n{states}\n', True, 77)

@@ -44,10 +44,10 @@ public:
         uint32_t first = 0, count = 0;   // quads
     };
     const Run* take(double until);       // The next one whose row is not further south. nullptr: there is none
-    // With the picture that its pieces show. Then the present shader has to be told of the game's pictures again (PotPictures::put).
-    // `paints` is the picture of all things that are painted, and the shader knows that one already.
-    void draw(const Run& run, const PotPictures& pots, int paints, bool full, const Density& density) {
-        const int picture = run.shows == FlyingShard::kPaints ? paints : run.shows == FlyingShard::kBone ? bone_.put(full, density) : pots.put(density);
+    // With the picture that its pieces show. After those of a skull the present shader has to be told of the game's pictures again (BonePicture::put).
+    // `paints` is the picture of all things in one colour, and the shader knows that one already. The pieces of a pot show none.
+    void draw(const Run& run, int paints, bool full, const Density& density) {
+        const int picture = run.shows == FlyingShard::kBone ? bone_.put(full, density) : paints;
         graphics_.draw_mesh(run.mesh, run.first, run.count, picture);
     }
 

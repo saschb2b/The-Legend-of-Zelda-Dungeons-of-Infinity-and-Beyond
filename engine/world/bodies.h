@@ -4,12 +4,15 @@
 // also decides which of several hits comes first. So it matters when and in which order instances go into it: who has moved waits
 // until somebody asks about its object (docs/WORLD.md, "Which one is hit first").
 // Which questions there are and how exactly things touch is in world/shapes.h.
+// Two who play on a device each: a picture is drawn on one device only, and asks about what lies there. Between look(true) and look(false) no question leaves a
+// trace, or one day the two would hit different things first.
 //
 //     bodies.settle(object);                                before every question
 //     Instance* wall = bodies.first(area, object, &asker, [&](const Body& body) { return meet(body, own); });
 #pragma once
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "script/instance.h"
@@ -38,12 +41,20 @@ public:
     void take_out(Instance& instance);
     // After an instance has become one of another object.
     void change_object(Instance& instance);
+    // True: from now on everything stays as it is, whatever is asked. False: the picture is ready.
+    void look(bool only) {
+        put_back_kept();
+        only_looks_ = only;
+    }
 
     // --- Single bodies -----------------------------------------------------------------------------------------------
     // Its box as it is now, also that of a sleeping instance.
     const Box& box(Instance& instance) {
         note_sprites();
-        if (instance.changed & (kMoved | kReshaped)) look_at(instance);
+        if (instance.changed & (kMoved | kReshaped)) {
+            if (only_looks_) return shown_ = box_now(instance, shape_of(instance));
+            look_at(instance);
+        }
         return known(instance).box;
     }
     // The body that an instance would have at another place.
@@ -52,6 +63,7 @@ public:
     // --- Before a question -------------------------------------------------------------------------------------------
     // It is about an object, an instance or kAll. Those of the object who wait go into the tree, and the `with` as well.
     void settle(int target, const Instance* with = nullptr) {
+        if (only_looks_) keep();
         note_sprites();
         if (!instances_.changed.empty()) look_at_all();
         const bool any = target == kAll ? !waiting_.empty() : lists_.is_object(target) && waiting_of_[static_cast<size_t>(target)] > 0;
@@ -59,7 +71,9 @@ public:
     }
     // The region functions do this for everybody whom they look at.
     void settle(Instance& instance) {
-        box(instance);
+        if (only_looks_) keep();
+        note_sprites();
+        if (instance.changed & (kMoved | kReshaped)) look_at(instance);
         if (known(instance).waits >= 0) put_in(instance);
     }
     // It goes into the tree anew before the next question about its object, although its box is the same as before.
@@ -116,11 +130,14 @@ private:
     Known& known(const Instance& instance) { return known_[static_cast<size_t>(instance.body)]; }
     const Known& known(const Instance& instance) const { return known_[static_cast<size_t>(instance.body)]; }
     Body body(const Instance& instance) const;
+    const CollisionShape* shape_of(Instance& instance);
     void look_at(Instance& instance);
     void look_at_all();
     Box box_now(const Instance& instance, const CollisionShape* shape) const;
     bool will_wait(const Instance& instance) const;
+    void begin_waiting(Instance& instance);
     void end_waiting(Instance& instance);
+    void leave(Instance& instance);
     void put_in(int target, const Instance* with);
     void put_in(Instance& instance);
     // Everybody may have another box who has a sprite that has changed.
@@ -128,6 +145,8 @@ private:
         if (!sprites_.changed.empty()) note_all_with_sprites();
     }
     void note_all_with_sprites();
+    void keep();
+    void put_back_kept();
 
     // Calls `take` with every instance that the question is about, until it says true.
     template <typename Take>
@@ -158,6 +177,18 @@ private:
     std::vector<Instance*> waiting_;  // those who are not in the tree with their present box, in any order
     std::vector<int> waiting_of_;     // by object: how many of these are of this object or its children
     std::vector<Instance*> next_;     // only inside of `put_in`
+
+    // While a picture is drawn: how all of this was before the first question. Its memory stays for the next one.
+    struct Kept {
+        std::vector<Known> known;
+        SearchTree tree;
+        std::vector<Instance*> waiting;
+        std::vector<int> waiting_of;
+        std::vector<std::pair<Instance*, uint8_t>> changed;  // whom look_at() has looked at since then, and why
+    };
+    Kept kept_;
+    bool only_looks_ = false, is_kept_ = false;
+    Box shown_;                       // for the answer of box()
 };
 
 }  // namespace beyond

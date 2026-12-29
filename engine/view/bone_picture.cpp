@@ -26,7 +26,7 @@ int BonePicture::put(bool full, const Density& density) {
             bool is_smooth;
         };
         constexpr Bone kBones[kFields] = {{208, 168, 48, true}, {48, 48, 48, false}, {78, 58, 36, false}, {128, 102, 62, false}};
-        constexpr double kSmooth = 0.5, kDull = 0.1, kDeep = 0.47, kDarker = 0.22 * 2.2;  // Something deep has less light there (pot_paint.cpp).
+        constexpr double kSmooth = 0.5, kDull = 0.1, kDeep = 0.47, kDarker = 0.22 * 2.2;  // Something deep has less light there.
         Pixels colours{kWide, kTall, {}};
         std::vector<uint32_t> skin;
         for (int i = 0; i < kWide * kTall; i++) {
