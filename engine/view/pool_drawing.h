@@ -32,6 +32,11 @@ public:
     void draw_at(const Frame& frame, const Stand& stand, Side side, float mark);
 
 private:
+    struct Rack {
+        Vector middle;
+        double wide = 0, there = 0;  // from its middle to its sides
+        double turn = 0;             // 0: one of its corners is to the south
+    };
     struct Part {
         int thing;               // the game's number
         Side side;
@@ -40,6 +45,7 @@ private:
     };
     void end_part(int thing, Side side, bool is_round);
     void lay(int what, const Vector& middle, double half_x, double half_y, const Colour& colour, float there, float own = 0);
+    void lay_rack(int what, const Vector& middle, const Rack& rack, const Colour& colour);
     void lay_along(int what, const Vector& from, const Vector& to, double half_from, double half_to, const Colour& colour, float there, float own_from, float own_to);
     void lay_cloth(const PoolGame& pool);
     void lay_wood(const PoolGame& pool);
@@ -47,11 +53,8 @@ private:
     void add_balls(const PoolGame& pool);
     void add_ball(const PoolGame::Ball& ball, const Vector& at);
     void add_stick(int what, const Vector& from, const Vector& to, double half_from, double half_to, float own_from, float own_to, float there);
-    void add_cue(const PoolGame::Player& player, const PoolGame::Line& line, double first, double last);
-    struct Rack {
-        Vector middle;
-        double wide = 0, there = 0;  // from its middle to its sides
-    };
+    void add_cue(int looks, const PoolGame::Line& line, double first, double last, float there = 1);
+    void add_star(const Vector& at, double size, double much);
     static Rack rack_of(const PoolGame& pool);
     void use(const Frame& frame, bool is_round);
 
@@ -61,6 +64,8 @@ private:
     std::vector<Corner> corners_;
     std::vector<Part> parts_;
     int mesh_ = 0;
+    PoolGame::Line last_cue_;    // where the one of whoever has played last was
+    int last_looks_ = 2;
     float seen_ = 0.1f;          // as wide as a pixel of the scene is on the cloth
 };
 

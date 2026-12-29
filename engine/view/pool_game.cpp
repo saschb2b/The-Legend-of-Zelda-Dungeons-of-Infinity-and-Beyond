@@ -15,7 +15,8 @@ namespace beyond {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-enum State : int { kRacks, kPlaces, kAims };  // the first of those in NovaPool.gml
+enum State : int { kRacks, kPlaces, kAims, kStrikes, kRolls, kWon, kEnds };  // the first of those in NovaPool.gml
+constexpr double kTaken = 1.0 / 24, kPutBack = 1.0 / 30;  // in a step: so fast what lies on the table goes into play, and back
 constexpr int kNobody = -1, kGold = 1;        // NovaPoolGold
 
 double mix(double a, double b, double part) { return a + (b - a) * part; }
@@ -35,7 +36,7 @@ Turn PoolGame::first_turn(int ball) {
 }
 
 PoolGame::Moment PoolGame::read(Instance& pool, double xmas) const {
-    constexpr double kOverWood = 0.72, kRises = 10, kKnock = 18, kMeets = 8;  // NovaPoolRises, NovaPoolKnock, and when a cue meets the floor again
+    constexpr double kOverWood = 0.72, kRises = 10, kKnock = 18, kMeets = 8, kTakes = 10;  // NovaPoolRises, NovaPoolKnock, and when a cue meets the floor again
     Moment moment;
     const bool is_xmas = xmas > 0.5;
     const int state = static_cast<int>(number_of(pool, "State")), turn = static_cast<int>(number_of(pool, "Turn")), winner = static_cast<int>(number_of(pool, "Winner", kNobody));
@@ -50,10 +51,24 @@ PoolGame::Moment PoolGame::read(Instance& pool, double xmas) const {
         player.place = static_cast<int>(of_player(one, "Place"));
         player.looks = looks_of(player.place, is_xmas);
         player.aims = of_player(one, "Cue");
+        player.there = std::clamp(of_player(one, "Since") / kTakes, 0.0, 1.0);
         const double knock = of_player(one, "Knock");
         if (knock > kMeets) player.lifts = std::sin(kPi * (kKnock - knock) / (kKnock - kMeets));
         if (i == turn) whose = player.place, moment.looks = player.looks;
         if (player.place == winner) moment.winner = player.hero;
+    }
+    moment.is_over = state == kEnds;
+    moment.cheers = number_of(pool, "Cheers");
+    // Whoever goes while others play on puts his away.
+    const Value* const leaving = pool.find("Leaving");
+    for (int i = 0; !moment.is_over && i < read_length(leaving); i++) {
+        const Value* const one = read_item(leaving, i);
+        Player player;
+        player.hero = static_cast<int>(of_player(one, "Hero"));
+        player.place = static_cast<int>(of_player(one, "Place"));
+        player.looks = looks_of(player.place, is_xmas);
+        player.there = std::clamp(1 - of_player(one, "Leaves") / kTakes, 0.0, 1.0);
+        if (player.there > 0) moment.players.push_back(player);
     }
     const Value *const xs = pool.find("BallX"), *const ys = pool.find("BallY"), *const ups = pool.find("BallUp"), *const owners = pool.find("BallOf"), *const are = pool.find("BallIs"),
                 *const times = pool.find("BallTime");
@@ -63,7 +78,7 @@ PoolGame::Moment PoolGame::read(Instance& pool, double xmas) const {
     for (int i = 0; i < count; i++) {
         Ball& ball = moment.balls.emplace_back();
         const double up = read_number(read_item(ups, i), 0);
-        const int owner = static_cast<int>(read_number(read_item(owners, i), kNobody));
+        const int owns = static_cast<int>(read_number(read_item(owners, i), kNobody)), owner = owns < kNobody ? -2 - owns : owns;  // NovaPool_Sweep
         ball.is = up > 100 ? kGone : static_cast<Is>(static_cast<int>(read_number(read_item(are, i), kGone)));
         ball.looks = i <= kGold ? i : looks_of(std::max(owner, 0), is_xmas);
         ball.at = {read_number(read_item(xs, i), 0), read_number(read_item(ys, i), 0), kHalf + up};
@@ -75,9 +90,13 @@ PoolGame::Moment PoolGame::read(Instance& pool, double xmas) const {
     moment.way_x = number_of(pool, "AimX"), moment.way_y = number_of(pool, "AimY", -1);
     moment.tip = number_of(pool, "Tip", 2);
     moment.line_x = number_of(pool, "LineX"), moment.line_y = number_of(pool, "LineY");
-    if (state == kRacks) moment.rack = std::clamp(number_of(pool, "Time") / std::max(6.0 + 4 * count + 34, 1.0), 0.0, 1.0);  // NovaPool_RackTime
+    const bool is_first = static_cast<int>(number_of(pool, "Rounds")) == 1;
+    const double time = number_of(pool, "Time");
+    moment.lies = moment.is_over ? std::clamp(time * kPutBack, 0.0, 1.0) : state == kRacks && is_first ? std::clamp(1 - time * kTaken, 0.0, 1.0) : 0;
+    const double comes = is_first ? 14 : 0;                                                  // NovaPool_RackComes
+    if (state == kRacks) moment.rack = std::clamp(time / std::max(6.0 + 4 * count + 34 + comes, 1.0), 0.0, 1.0);  // NovaPool_RackTime
     moment.marks = state == kAims ? 1 : 0;
-    if (moment.players.size() == 1) moment.strokes = number_of(pool, "Struck"), moment.best = number_of(pool, "Best");
+    if (read_length(players) == 1) moment.strokes = number_of(pool, "Struck"), moment.best = number_of(pool, "Best");
     return moment;
 }
 
@@ -113,6 +132,8 @@ void PoolGame::follow(World& world, int steps, std::vector<Stand>& stands) {
     Moment next = read(*pool, read_number(world.scripts.globals().find("Xmas"), 0));
     marks_ = std::clamp(marks_ + steps * (next.marks > 0 ? kComes : -kGoes), 0.0, 1.0);
     next.marks = marks_;
+    lies_ = is_there_ ? std::clamp(lies_ + steps * (next.is_over ? kPutBack : -kTaken), 0.0, 1.0) : next.lies;
+    next.lies = lies_;
     if (!is_there_) best_ = next.best;  // It has been there since then.
     next.strokes = strokes_ = written(strokes_, next.strokes, steps);
     next.best = best_ = written(best_, next.best, steps);
@@ -149,6 +170,7 @@ void PoolGame::look_back(float early) {
         shown_.players[i].aims = mix(shown_.players[i].aims, before_.players[i].aims, part);
         shown_.players[i].lifts = mix(shown_.players[i].lifts, before_.players[i].lifts, part);
     }
+    shown_.lies = mix(shown_.lies, before_.lies, part);
     if (std::hypot(before_.ball_x - now_.ball_x, before_.ball_y - now_.ball_y) > kFar) return;
     shown_.ball_x = mix(now_.ball_x, before_.ball_x, part), shown_.ball_y = mix(now_.ball_y, before_.ball_y, part);
     shown_.tip = mix(now_.tip, before_.tip, part);

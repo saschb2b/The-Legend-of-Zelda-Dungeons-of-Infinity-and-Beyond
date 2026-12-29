@@ -76,7 +76,7 @@ function NovaPool_Draw() {
 
 // 0 white, 1 golden, and from 2 on those of the four places
 function NovaPool_BallLook(ball) {
-    var who = BallOf[ball];
+    var who = BallOf[ball] < NovaPoolNobodys ? -2 - BallOf[ball] : BallOf[ball]; // see NovaPool_Sweep
     return ball <= NovaPoolGold ? ball : 2 + (global.Xmas && who < 2 ? 1 - who : who); // as NovaPartyLook_Colour
 }
 

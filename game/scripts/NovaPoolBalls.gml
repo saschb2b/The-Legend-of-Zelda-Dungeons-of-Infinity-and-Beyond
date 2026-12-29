@@ -17,6 +17,9 @@
 #macro NovaPoolReturns 34    // until it comes out at the rail,
 #macro NovaPoolRises 10      // and in which it does
 
+#macro NovaPoolHomeX 5.5     // where the author has put the white one
+#macro NovaPoolHomeY 20.5
+
 enum NovaPoolBall { Lies, Drops, Falls, Down, Carried, Held, Gone }
 
 // The white one, the golden one, and those of all who play, one after the other
@@ -32,16 +35,19 @@ function NovaPool_LayRack() {
     var count = array_length(Players), rack = racks[count - 1];
     NovaPool_ClearBalls();
     // The author has put the white one there. From the second round on it takes turns with the other side
-    NovaPool_AddBall(NovaPoolNobodys, Rounds mod 2 == 1 ? 5.5 : NovaPoolWide - 5.5, 20.5);
+    NovaPool_AddBall(NovaPoolNobodys, Rounds mod 2 == 1 ? NovaPoolHomeX : NovaPoolWide - NovaPoolHomeX, NovaPoolHomeY);
     for (var i = 0; i < array_length(rack); i++) {
         // A rack is never quite even, and never twice the same
         var slack = 0.004 * ((i * 7 + Rounds * 5) mod 11 - 5);
         var ball = NovaPool_AddBall(i == 0 ? NovaPoolNobodys : Players[(i - 1 + Rounds) mod count].Place, NovaPoolWide / 2 + rack[i][1] * wide + slack, front - rack[i][0] * deep);
-        NovaPool_Drop(ball, 6 + 4 * i);
+        NovaPool_Drop(ball, 6 + 4 * i + NovaPool_RackComes());
     }
 }
 
-function NovaPool_RackTime() { return 6 + 4 * array_length(BallX) + 34; }
+function NovaPool_RackTime() { return 6 + 4 * array_length(BallX) + 34 + NovaPool_RackComes(); }
+
+// The first time it has to come from where the author has put it
+function NovaPool_RackComes() { return Rounds == 1 ? 14 : 0; }
 
 function NovaPool_ClearBalls() {
     BallX = [];
@@ -181,11 +187,23 @@ function NovaPool_Falls() {
     return false;
 }
 
+// Somebody puts it away with his hand, into the nearest hole. It is nobody's any more, but one still sees whose it was
+function NovaPool_Sweep(ball) {
+    var is = BallIs[ball], is_middle = abs(BallY[ball] - NovaPoolLong / 2) < NovaPoolLong / 4, out = is_middle ? 0.9 : 0.4;
+    BallAcross[@ ball] = 0;
+    BallDown[@ ball] = 0;
+    BallRollX[@ ball] = BallX[ball] < NovaPoolWide / 2 ? -out : NovaPoolWide + out;
+    BallRollY[@ ball] = is_middle ? NovaPoolLong / 2 : BallY[ball] < NovaPoolLong / 2 ? -out : NovaPoolLong + out;
+    BallIs[@ ball] = is == NovaPoolBall.Lies || is == NovaPoolBall.Falls ? NovaPoolBall.Falls : NovaPoolBall.Gone;
+    BallTime[@ ball] = is == NovaPoolBall.Falls ? BallTime[ball] : 0;
+    if (BallOf[ball] >= 0) BallOf[@ ball] = -2 - BallOf[ball];
+}
+
 // What somebody has sunk lies on the wood before him, so everybody sees how far he is
 function NovaPool_ComeOut(ball) {
     BallRollX[@ ball] = 0;
     BallRollY[@ ball] = 0;
-    if (ball <= NovaPoolGold || BallOf[ball] == NovaPoolNobodys) {
+    if (ball <= NovaPoolGold || BallOf[ball] < 0) {
         BallIs[@ ball] = NovaPoolBall.Gone;
         return;
     }

@@ -38,6 +38,7 @@ public:
         int place = 0, looks = 0;    // which one he is, and the colours of his balls
         double aims = 0;             // 0: he holds his cue upright beside him, 1: it lies at the ball
         double lifts = 0;            // so high over the floor, when he knocks with it
+        double there = 1;            // how much one sees of it, when he comes and when he goes
     };
     // All that changes from step to step, on the cloth as well
     struct Moment {
@@ -51,6 +52,9 @@ public:
         double rack = -1;               // how far the balls are in their rack, from 0 to 1. Below 0: it is gone
         int looks = 2;                  // the colours of whoever has the cue
         int winner = 0;                 // the game's number of him, who holds the golden one up
+        double cheers = 0;              // steps since he has won
+        double lies = 0;                // 1: the rack, the white ball and a cue lie as the author has put them there, 0: they are in use
+        bool is_over = false;           // the last one goes
         double strokes = 0, best = 0;   // of whoever plays alone, and those of the best round. The last one of them is being written
     };
 
@@ -79,7 +83,7 @@ private:
     bool is_there_ = false;
     int table_ = 0;
     Vector corner_;
-    double marks_ = 0, strokes_ = 0, best_ = 0;
+    double marks_ = 0, strokes_ = 0, best_ = 0, lies_ = 0;
     Moment now_, before_, shown_;
 };
 

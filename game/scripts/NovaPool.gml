@@ -81,19 +81,26 @@ function NovaPool_In(player, run) {
 function NovaPool_Leave(player, at_once = false) {
     var index = NovaPool_Find(player.Place), had_it = index == Turn;
     array_delete(Players, index, 1);
-    for (var i = 0; i < array_length(BallOf); i++) if (BallOf[i] == player.Place) {
-        BallOf[@ i] = NovaPoolNobodys;
-        BallIs[@ i] = NovaPoolBall.Gone;
-    }
+    for (var i = 0; i < array_length(BallOf); i++) if (BallOf[i] == player.Place) NovaPool_Sweep(i);
     player.Leaves = at_once ? 1000 : 1;
     array_push(Leaving, player);
     if (index < Turn) Turn--;
-    if (array_length(Players) == 0) return NovaPool_SetState(NovaPoolState.Ends);
+    if (array_length(Players) == 0) return NovaPool_End();
     if (Turn >= array_length(Players)) Turn = 0;
     if (Struck == 0) NovaPool_Rack();
     else if (!had_it || State == NovaPoolState.Won) return;
     else if (State == NovaPoolState.Rolls) Passed = true; // or whoever comes after him would lose his turn when the balls rest
     else NovaPool_BeginTurn();
+}
+
+// The last one has gone. What the author has put on his table comes back to where it was
+function NovaPool_End() {
+    NovaPool_SetState(NovaPoolState.Ends);
+    if (BallIs[NovaPoolGold] != NovaPoolBall.Gone) NovaPool_Sweep(NovaPoolGold);
+    if (BallIs[NovaPoolWhite] == NovaPoolBall.Lies) return;
+    BallX[@ NovaPoolWhite] = NovaPoolHomeX;
+    BallY[@ NovaPoolWhite] = NovaPoolHomeY;
+    NovaPool_Drop(NovaPoolWhite, 8);
 }
 
 // ---- Each step, a function of oNovaPool
@@ -115,7 +122,11 @@ function NovaPool_Step() {
         case NovaPoolState.Rolls: if (!NovaPool_Roll() && Time > 24 && !NovaPool_Falls()) NovaPool_Rest(); break;
         case NovaPoolState.Won: Cheers++; break;
         case NovaPoolState.Dodges: NovaPool_StepDodge(); break;
-        case NovaPoolState.Ends: if (Time >= NovaPoolAway && array_length(Leaving) == 0) instance_destroy(); break;
+        case NovaPoolState.Ends:
+            BallX[@ NovaPoolWhite] += (NovaPoolHomeX - BallX[NovaPoolWhite]) * 0.13;
+            BallY[@ NovaPoolWhite] += (NovaPoolHomeY - BallY[NovaPoolWhite]) * 0.13;
+            if (Time >= NovaPoolAway && array_length(Leaving) == 0) instance_destroy();
+            break;
     }
     NovaPool_StepBalls();
     if (State == NovaPoolState.Aims) NovaPool_FindLine();

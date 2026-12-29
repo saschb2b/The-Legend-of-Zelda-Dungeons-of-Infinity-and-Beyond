@@ -269,7 +269,7 @@ function NovaPool_ShowPlayer(player) {
     if (wins) {
         BallX[@ NovaPoolGold] = new_x + 6 - x - NovaPoolClothX; // in the hand that he raises
         BallY[@ NovaPoolGold] = new_y - y - NovaPoolClothY;
-        BallUp[@ NovaPoolGold] = 16;
+        BallUp[@ NovaPoolGold] = 22;
     }
 }
 

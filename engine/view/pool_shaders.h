@@ -9,7 +9,7 @@ namespace beyond {
 // What a corner is of: four times this number, and which corner. The first ones lie flat.
 struct PoolPart {
     enum Flat : int { kCloth, kShade, kLongShade, kGlowBelow, kAim, kAimRing, kHole, kHollow, kInlay, kChalk, kRack, kRackShade, kBoard, kPlate };
-    enum Round : int { kBall, kCueStick = 6 };  // six kinds of balls (PoolGame::Ball::looks), and four of cues
+    enum Round : int { kBall, kCueStick = 6, kStar = 10 };  // six kinds of balls (PoolGame::Ball::looks), and four of cues
 };
 
 constexpr const char* kPoolLight = R"(
@@ -147,8 +147,8 @@ void main() {
         vec2 off = (at - (is_middle ? vec2(-2.52, 2.68) : at.x + at.y < -2.2 ? vec2(-2.98) : at.x > at.y ? vec2(1.74, -2.98) : vec2(-2.98, 1.74))) / kRivet;
         float rivet = length(off), is_rivet = edge((1.0 - rivet) * kRivet, Seen);
         vec3 normal = normalize(vec3(mix(lean, off * 1.1, is_rivet) * way, 1.0)), light = Lamp * falls;
-        colour = vec3(0.50, 0.50, 0.53) * (1.0 + 0.42 * streaks * (1.0 - is_rivet)) * (1.0 - 0.5 * (1.0 - is_rivet) * (1.0 - smoothstep(1.0, 1.6, rivet)));
-        colour = colour * (room * (0.40 + 0.35 * normal.z) + light * (0.22 + 0.66 * max(dot(normal, to_lamp), 0.0))) + light * (0.20 * smoothstep(0.45, 1.0, lamp_in(normal, to_lamp) + 0.35 * streaks));
+        colour = vec3(0.50, 0.545, 0.64) * (1.0 + 0.26 * streaks * (1.0 - is_rivet)) * (1.0 - 0.5 * (1.0 - is_rivet) * (1.0 - smoothstep(1.0, 1.6, rivet)));
+        colour = colour * (room * (0.40 + 0.35 * normal.z) + light * (0.22 + 0.66 * max(dot(normal, to_lamp), 0.0))) + light * (0.26 * smoothstep(0.40, 1.0, lamp_in(normal, to_lamp) + 0.25 * streaks));
         lit = vec3(1.0);
         there *= edge(inside, Seen);
     } else if (kind > 11.5) {
@@ -246,6 +246,13 @@ float in_star(vec2 at, float wide) {
 }
 void main() {
     float kind = on.w, there, polish = 1.0;
+    if (kind > 9.5) {
+        // The golden one gleams: a star of light with four points, which only adds to what is there
+        vec2 at = abs(on.xy);
+        float far = max(1.0 - length(on.xy), 0.0), rays = max(1.0 - at.x, 0.0) * exp(at.y * -26.0) + max(1.0 - at.y, 0.0) * exp(at.x * -26.0);
+        gl_FragColor = vec4(vec3(1.0, 0.86, 0.52) * (on.z * far * (0.85 * rays + 0.35 * far * far * far)), 0.0);
+        return;
+    }
     vec3 colour, normal, light = Lamp * gives, way = normalize(to_lamp), lit, shines;
     if (kind < 5.5) {
         float half_wide = Round.x * (1.0 + min(on.z, 0.0)), far = length(on.xy), pixel = Seen / half_wide, fallen = max(on.z, 0.0);
