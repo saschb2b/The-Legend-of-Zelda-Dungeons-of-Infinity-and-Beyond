@@ -727,7 +727,7 @@ function NovaOptions_Group(row) {
 function NovaOptions_DrawRows(state, layout) {
     var ui = global.NovaUI, before = ui.alpha, list = state.list;
     var rows = NovaOptions_Rows(state), count = array_length(rows), room = layout.list_h - 8;
-    var heading = 14, groups = 0, above = 0;
+    var heading = 18, groups = 0, above = 0;
     for (var i = 0; i < count; i++) {
         if (NovaOptions_Group(rows[i]) != "") groups++;
         if (i == state.focus) above = groups * heading;
@@ -740,7 +740,7 @@ function NovaOptions_DrawRows(state, layout) {
         if (group != "") {
             ui.alpha = before * NovaList_Seen(list, py, heading);
             if (ui.alpha > 0) {
-                var after = NovaUI_Text(layout.row_x + 2, py + 1, group, 0.82, NovaGold);
+                var after = NovaUI_Text(layout.row_x + 2, py + 2, group, 0.82, NovaGold);
                 NovaUI_Line(after + 6, py + heading / 2, layout.value_right - after - 6, 0.38, NovaGold);
             }
             ui.alpha = before;

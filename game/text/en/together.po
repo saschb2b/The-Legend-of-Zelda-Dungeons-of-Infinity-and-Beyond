@@ -14,6 +14,14 @@ msgid "Together"
 msgctxt "together.invite"
 msgid "Invite a friend"
 
+#. Pause, below the run, up to three short lines
+msgctxt "together.invite_detail"
+msgid "Play together on this screen or online."
+
+#. Pause, below the run, up to three short lines
+msgctxt "together.code_detail"
+msgid "Share your code to play together online."
+
 #. Together, one row
 msgctxt "together.join"
 msgid "Join a friend"

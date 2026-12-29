@@ -327,8 +327,8 @@ WALKS = {
         262,149 =setup_row_2_with_2-1-0000 @challenges 262,149 =setup_row_2_with_2-1-110100111000 150,149 =setup_row_2_with_2-1-0000 60,149 =menu_challenges_row_0 195,13 @dungeon
         217,70 =challenges_row_1_with_2-1-000000000000 217,70>217,140~20 =challenges_row_1_with_2-1-000000000000 217,70 =challenges_row_1_with_2-1-000000100000 @value 365,241 =menu_setup_row_2 200,190 =menu_replace_row_0 @replace 200,158 =menu_setup 365,241 =menu_home'''),
     'taps-display': ('book', MENU, '''
-        110,197 =menu_options_Game_row_0 117,13 =options_Display_row_0_at_1 216,54 =Display_row_1_at_0 216,54 =Display_row_1_at_1 @camera 216,54 =Display_row_1_at_0
-        216,68 =Display_row_2_at_3 @quality 216,68 =Display_row_2_at_4 184,68 =Display_row_2_at_0 152,68 =Display_row_2_at_4 60,68 =Display_row_2_at_4 @quality-best 210,87 =Display_row_4_at_0'''),
+        110,197 =menu_options_Game_row_0 117,13 =options_Display_row_0_at_1 216,59 =Display_row_1_at_0 216,59 =Display_row_1_at_1 @camera 216,59 =Display_row_1_at_0
+        216,77 =Display_row_2_at_3 @quality 216,77 =Display_row_2_at_4 184,77 =Display_row_2_at_0 152,77 =Display_row_2_at_4 60,77 =Display_row_2_at_4 @quality-best 210,113 =Display_row_4_at_0 60,149 =Display_row_6 60,149>60,65~20 +40 60,149 =Display_row_10'''),
     # The same over a game
     'taps-game': (None, play(0, 6), MANY_THINGS + '''
         START +8 =inventory_page_1_cell_0 220,38 =cell_1 @second 220,38 =cell_1_action_0 @actions 276,172>276,100~20 =cell_1_action_0 276,172 =cell_1_in_hand_6 220,38 =cell_1_action_0 276,172 =cell_1_in_hand_6 306,127 =page_2_cell_3 306,127 =page_5_cell_0 @bag 47,35 =page_0_cell_0
