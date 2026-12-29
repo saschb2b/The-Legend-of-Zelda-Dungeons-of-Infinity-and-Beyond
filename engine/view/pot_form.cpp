@@ -13,22 +13,18 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 
 double mix(double from, double to, double part) { return from + (to - from) * part; }
-double softly(double part) {
-    part = std::clamp(part, 0.0, 1.0);
-    return part * part * (3 - 2 * part);
-}
 
 // The way to a knot, its distance from the axis, its height, and how much light from above gets there. The first ones are its foot and its ball, then come its neck,
-// the bead of its lip and its inner side.
+// the ring of its lip and its inner side.
 struct Knot {
     double way, wide, high, light;
 };
 constexpr Knot kKnots[] = {
-    {0, 3.40, 0, 0.56},        {0.39, 3.62, 0.28, 0.60},  {0.76, 3.58, 0.65, 0.63},   {1.96, 4.30, 1.55, 0.71},  {3.84, 5.35, 3.10, 0.82},  {5.63, 5.92, 4.80, 0.92},
-    {6.83, 5.98, 6.00, 0.97},  {8.08, 5.62, 7.20, 1},     {9.41, 4.80, 8.25, 0.97},   {10.54, 3.85, 8.85, 0.80}, {11.15, 3.35, 9.20, 0.56}, {11.55, 3.50, 9.55, 0.58},
-    {12.23, 3.95, 9.95, 0.76}, {12.92, 4.10, 10.60, 0.96}, {13.62, 3.85, 11.25, 1},   {14.36, 3.25, 11.60, 1},   {15.06, 2.65, 11.35, 0.97}, {15.74, 2.35, 10.75, 0.72},
-    {16.39, 2.40, 10.10, 0.52}, {17.31, 2.58, 9.20, 0.42}, {19.06, 3.90, 8.00, 0.32}, {21.11, 5.05, 6.30, 0.26}, {22.41, 5.12, 5.00, 0.22}, {24.31, 4.52, 3.20, 0.18},
-    {26.86, 2.80, 1.30, 0.14}, {29.70, 0, 0.90, 0.12},
+    {0.00, 3.60, 0, 0.5}, {1.22, 4.64, 0.63, 0.62}, {2.47, 5.52, 1.52, 0.74}, {3.71, 6.09, 2.6, 0.86}, {4.72, 6.25, 3.6, 0.94}, {5.73, 6.11, 4.6, 0.98},
+    {6.86, 5.66, 5.63, 1}, {7.96, 4.99, 6.49, 1}, {8.92, 4.26, 7.11, 0.93}, {9.82, 3.56, 7.67, 0.66}, {10.38, 3.28, 8.15, 0.5}, {11.16, 3.99, 8.46, 0.58},
+    {11.82, 4.55, 8.82, 0.8}, {12.46, 4.77, 9.42, 0.96}, {13.10, 4.55, 10.02, 1}, {13.77, 3.99, 10.38, 1}, {14.46, 3.31, 10.44, 1}, {15.18, 2.65, 10.16, 0.97},
+    {15.84, 2.31, 9.6, 0.8}, {16.69, 2.36, 8.75, 0.55}, {17.46, 2.52, 8, 0.44}, {18.42, 3.17, 7.3, 0.34}, {19.86, 4.32, 6.45, 0.28}, {21.42, 5.18, 5.15, 0.24},
+    {22.95, 5.41, 3.64, 0.21}, {24.37, 4.99, 2.29, 0.18}, {25.92, 3.85, 1.25, 0.15}, {27.33, 2.50, 0.86, 0.13}, {29.85, 0.00, 0.75, 0.12},
 };
 
 // Through all knots, without a corner: what it is there, and how much more it gets with each pixel
@@ -63,20 +59,6 @@ Place place_on(double way) {
     return {curve(around, &Knot::wide, part), curve(around, &Knot::high, part), mix(around[1].light, around[2].light, part)};
 }
 
-// Whether this one is among the first `count` of its floor's kinds, when they stand in an order of their own for each question.
-bool is_among(int floor, int kind, int which, int count) {
-    int before = 0;
-    const double own = chance(floor, kind, which);
-    for (int other = 0; other < PotKind::kKinds; other++) before += other != kind && chance(floor, other, which) < own;
-    return before < count;
-}
-
-// How far it is from one angle to another around the pot, from -0.5 to 0.5
-double apart(double angle, double from) {
-    const double way = angle - from;
-    return way - std::floor(way + 0.5);
-}
-
 }  // namespace
 
 PotLine::Spot PotLine::at(double way) {
@@ -87,30 +69,11 @@ PotLine::Spot PotLine::at(double way) {
 
 double PotLine::inside_of(double way) {
     // Foot, widest place and neck lie right behind each other, and so does everything between them.
-    constexpr double kPairs[][2] = {{0, kAll}, {0.76, 27.4}, {1.96, 26.1}, {3.84, 24.2}, {5.63, 22.4}, {6.83, 21.5}, {8.08, 20.4}, {9.41, 19.1}, {10.54, 18.1}, {11.15, 17.2}, {12.23, 16.6}, {12.92, 15.9}, {kTop, kTop}};
+    constexpr double kPairs[][2] = {{0, kAll}, {1.22, 26.7}, {2.47, 25.4}, {3.71, 24.0}, {4.72, 23.0}, {5.73, 21.9}, {6.86, 20.7}, {7.96, 19.5}, {8.92, 18.6}, {9.82, 17.8}, {10.38, 17.3}, {11.82, 16.7}, {12.46, 16.0}, {13.10, 15.6}, {kTop, kTop}};
     size_t next = 1;
     while (next + 1 < std::size(kPairs) && kPairs[next][0] < way) next++;
     const double part = std::clamp((way - kPairs[next - 1][0]) / (kPairs[next][0] - kPairs[next - 1][0]), 0.0, 1.0);
     return mix(kPairs[next - 1][1], kPairs[next][1], part);
-}
-
-PotKind PotKind::of(int floor, int kind) {
-    enum { kCarving = 700, kChip, kChipDeep, kCrack, kCrackAt, kBald, kBaldAt, kCloud, kCloudAt, kEdge, kTongues, kChipAt };
-    constexpr int kPrison = 3, kChips = 2, kChipsThere = 4, kCracks = 2, kBalds = 3, kClouds = 1, kWaves = 4, kWithRings = 6;
-    const auto own = [&](int which) { return chance(floor, kind, which); };
-    PotKind made;
-    made.carving = is_among(floor, kind, kCarving, kWithRings) ? PotKind::kRings : is_among(floor, kind, kCarving, kWithRings + kWaves) ? kWave : kTwoLines;
-    if (is_among(floor, kind, kChip, floor == kPrison ? kChipsThere : kChips)) {
-        // Where two sides meet, and the coarse shape has a corner there as well
-        made.chip = std::floor(own(kChipAt) * PotForm::kSides / 2) * 2 / PotForm::kSides;
-        made.chip_deep = mix(0.40, 0.65, own(kChipDeep));
-    }
-    if (is_among(floor, kind, kCrack, kCracks)) made.crack = own(kCrackAt);
-    if (is_among(floor, kind, kBald, kBalds)) made.bald = own(kBaldAt);
-    if (is_among(floor, kind, kCloud, kClouds)) made.cloud = own(kCloudAt);
-    made.edge = mix(-0.35, 0.30, own(kEdge));
-    made.tongues = 7 + std::min(static_cast<int>(own(kTongues) * 4), 3);
-    return made;
 }
 
 namespace {
@@ -124,48 +87,18 @@ int tile_of(double place) { return static_cast<int>(std::floor(place / kTile)); 
 int PotForm::name_of(double x, double y) { return 1 + (tile_of(x) & (kMostRows - 1)) * kMostRows + (tile_of(y) & (kMostRows - 1)); }
 
 PotForm PotForm::of(int floor, double x, double y) {
-    enum { kFirst = 720, kTurned, kWide, kHigh, kBelly, kRises, kRisesTo, kOval, kOvalAt };
-    constexpr double kMostWider = 0.04, kMostHigher = 0.05, kMostRise = 0.035, kMostBelly = 0.30, kMostOval = 0.012;
-    const auto own = [&](int which) { return chance(tile_of(x) * 256 + tile_of(y), floor, which); };
+    constexpr int kTurned = 721;
     PotForm form;
     form.floor = floor;
     form.name = name_of(x, y);
-    // Two that stand near each other never show the same picture.
-    const int first = static_cast<int>(chance(floor, 0, kFirst) * PotKind::kKinds);
-    form.number = ((first + tile_of(x) * 5 + tile_of(y) * 3) % PotKind::kKinds + PotKind::kKinds) % PotKind::kKinds;
-    form.kind = PotKind::of(floor, form.number);
-    form.turned = std::min(static_cast<int>(own(kTurned) * kSides), kSides - 1);
-    form.wide = 1 + kMostWider * (2 * own(kWide) - 1);
-    form.high = 1 + kMostHigher * (2 * own(kHigh) - 1);
-    form.belly = kMostBelly * (2 * own(kBelly) - 1);
-    const double rises = kMostRise * own(kRises), to = 2 * kPi * own(kRisesTo);
-    form.rises_x = rises * std::sin(to);
-    form.rises_y = rises * std::cos(to);
-    form.oval = kMostOval * own(kOval);
-    form.oval_at = own(kOvalAt);
+    form.turned = std::min(static_cast<int>(chance(tile_of(x) * 256 + tile_of(y), floor, kTurned) * kSides), kSides - 1);
     return form;
 }
 
 PotForm::Spot PotForm::at(double angle, double way) const {
     const PotLine::Spot spot = PotLine::at(way);
-    double wide_ = spot.wide * wide * (1 + oval * std::cos(4 * kPi * (angle - oval_at))), high_ = spot.high;
-    if (high_ < 9.2) high_ += belly * std::sin(kPi * std::clamp(high_ / 9.2, 0.0, 1.0));
-    double light = spot.light;
-    // Where something has broken out of the edge of its lip, that goes down and in.
-    if (kind.chip >= 0 && way > PotLine::kNeck && way < PotLine::kTop) {
-        const double gone = (1 - softly(std::fabs(apart(angle, kind.chip)) / PotKind::kChipHalf)) * softly((spot.high - 10.1) / 0.6);
-        high_ -= kind.chip_deep * gone;
-        wide_ -= 0.35 * gone;
-        light = mix(light, std::min(light, 0.88), gone);
-    }
     const double to = 2 * kPi * (angle + static_cast<double>(turned) / kSides), across = std::sin(to), down = std::cos(to);
-    Spot made;
-    made.at = {across * wide_, down * wide_, high_ * high};
-    // Its lip leans, and the more of that something has the higher it lies.
-    made.at.z += (rises_x * made.at.x + rises_y * made.at.y) * softly((spot.high - 6.5) / 3.5);
-    made.faces = unit({across * spot.out, down * spot.out, spot.up});
-    made.light = light;
-    return made;
+    return {{across * spot.wide, down * spot.wide, spot.high}, unit({across * spot.out, down * spot.out, spot.up}), spot.light};
 }
 
 }  // namespace beyond

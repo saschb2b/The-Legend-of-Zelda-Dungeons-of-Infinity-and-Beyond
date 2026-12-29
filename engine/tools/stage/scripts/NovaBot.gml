@@ -42,7 +42,7 @@ function NovaBot_New() { return {queue: [], tries_room: 0, task: undefined, fram
     spots_list: undefined, steers: true, vain: [], vainway: 0, vainenergy: 0, vaintimes: 0, eaten: 0, warps: 0, timed: undefined,
     timedagain: 0, meal: -1, tellsfrom: 0, stopsat: 0, one_side: false, lost_side: false, revived: -10000, steersuntil: 0, steersto: [0, 0], notes: [], strikesat: 0,
     heldup: 0, aligns: [0, 0], brave: 0, over_spikes: 0, off: undefined, offs: 0, energies: 0, better: 0, wasstate: 0, edges: {}, edgesroom: "", centre: undefined, centreroom: "",
-    lazy: 0, least: 0, why: "", anyfoe: noone, anyuntil: 0, anyplace: undefined, legwas: -1, region: undefined, regionat: -1000, regionroom: -1, heart: [], helped: -1000, lure: undefined}; }
+    lazy: 0, least: 0, why: "", anyfoe: noone, anyuntil: 0, anyplace: undefined, legwas: -1, region: undefined, regionat: -1000, regionroom: -1, heart: [], helped: -1000, raises: noone, lure: undefined}; }
 global.NovaBot = NovaBot_New();
 
 function NovaBot_Add(words) {
@@ -247,7 +247,7 @@ function NovaBot_Do(bot, task) {
         case "say": return true;
         case "answers": bot.answers = task[1]; return true;
         case "end": game_end(); return true;
-        case "party": return NovaBot_Party(bot);
+        case "party": return NovaBot_Party(bot, NovaBot_Number(task, 1, 2));
         case "plan":  // of the kind to which this floor belongs
             var user = global.Users[global.UserIndex], kind = global.Level.Class;
             if (user.DungeonSeqIndex[kind] >= array_length(user.DungeonSeq[kind])) user.DungeonSeqIndex[kind] = 0;
@@ -755,15 +755,15 @@ function NovaBot_Door(bot, where) {
     return bot.waits > 4;
 }
 
-// The nearest of those whom the sword can hurt. Two friends rather take one each
+// The nearest of those whom the sword can hurt. Friends rather take one each
 function NovaBot_Foe() {
-    var found = noone, least = 1000000, taken = NovaBot_FriendsFoe();
+    var found = noone, least = 1000000, taken = NovaBot_FriendsFoes();
     with (oEnemy) {
         if (!NovaBot_IsFoe(id) || Dungeon_GetRoomIndex(x, y) != global.CurrentRoomIndex) continue;
         if (FloorLevel != oLink.FloorLevel && FloorLevel != UPPERLOWER) continue;
         if (variable_struct_exists(global.NovaBot.bad, string(real(id)))) continue;
         // He stays with the one whom he has begun with, unless another one is much nearer. Between two frozen ones he once went to and fro for ever
-        var away = point_distance(x, y, oLink.x, oLink.y) + (id == taken ? 80 : 0) - (id == global.NovaBot.target ? 24 : 0);
+        var away = point_distance(x, y, oLink.x, oLink.y) + (array_contains(taken, id) ? 80 : 0) - (id == global.NovaBot.target ? 24 : 0);
         if (away < least) {
             least = away;
             found = id;

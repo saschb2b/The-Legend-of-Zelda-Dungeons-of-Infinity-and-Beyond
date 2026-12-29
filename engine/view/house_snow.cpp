@@ -51,14 +51,9 @@ void add_icicles(const House& house, const Props::Roof& roof, std::vector<Corner
 
 }  // namespace
 
-void lay_snow_on(const House& house, bool fine, std::vector<Corner>& corners) {
-    const Props::Roof roof = roofs_of(house).front();
-    const NoiseField broad(16, 16, 700 + house.seed % 97), narrow(16, 16, 701 + house.seed % 97);
-    // Of the jeweller's one has to see the chequered strip and the stars, so there it only lies along the beam in the back.
-    const bool golden = house.cover == House::Cover::kGolden;
-    const double back = roof.corner(false, false, 1).y, front = roof.corner(false, true, 1).y;
+SnowCap snow_on_roof(bool fine) {
     SnowCap cap;
-    cap.thick = golden ? 3.2 : 4.4;
+    cap.thick = 4.4;
     cap.round = 4.6;
     cap.cell = fine ? 2 : 4;
     cap.joins = fine ? 1 : 1.5;
@@ -68,6 +63,17 @@ void lay_snow_on(const House& house, bool fine, std::vector<Corner>& corners) {
     cap.hides = 1.5;
     cap.waves = 0.45;
     cap.wide = 12;
+    return cap;
+}
+
+void lay_snow_on(const House& house, bool fine, std::vector<Corner>& corners) {
+    const Props::Roof roof = roofs_of(house).front();
+    const NoiseField broad(16, 16, 700 + house.seed % 97), narrow(16, 16, 701 + house.seed % 97);
+    // Of the jeweller's one has to see the chequered strip and the stars, so there it only lies along the beam in the back.
+    const bool golden = house.cover == House::Cover::kGolden;
+    const double back = roof.corner(false, false, 1).y, front = roof.corner(false, true, 1).y;
+    SnowCap cap = snow_on_roof(fine);
+    if (golden) cap.thick = 3.2;
     cap.much = [&](const Vector& at) {
         const double x = at.x - house.x, y = at.y - house.y, up = up_at(roof, x, y);
         const double uneven = 0.65 * broad.at((x + 64) / 13, (y + 64) / 11) + 0.35 * narrow.at((x + 64) / 5.5, (y + 64) / 5);

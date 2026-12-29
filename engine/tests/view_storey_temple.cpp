@@ -27,7 +27,7 @@ void check_the_floors() {
     // A picture on the last upper map must stay even above a hole.
     room.at(Map::kHighest, 12, 12) = sheet_tile(6, 52);
     Rectangle light[2];
-    trim_temple(hall.relief, room.tiles(), light);
+    trim_floors(hall.relief, room.tiles(), light);
     const auto covers = [&](float x, float y) {
         for (const Relief::Part& part : hall.relief.parts) {
             if (part.pass != Relief::kUpper || part.layer != Relief::kLevel) continue;
@@ -42,10 +42,17 @@ void check_the_floors() {
     check(light[0].left == light[0].right && light[1].left < 5 * kTile && light[1].right > 27 * kTile, "light beyond the floor, none at the bottom of the shaft");
     check(covers(100, 100) && !covers(124, 124) && covers(68, 68), "the picture over the hole and the floor beside it stay");
 
+    // The village has cliffs instead of walls around its lower roads. When the last picture goes, so does its face.
+    hall.relief.meadow = true;
+    hall.relief.below.reset();
+    room.at(Map::kHighest, 12, 12) = 0;
+    trim_floors(hall.relief, room.tiles(), light);
+    check(!covers(100, 100) && covers(68, 68), "only the blank upper floor disappears over a road");
+
     const Room tall = make_hall(8, true);
     BuiltHall high(tall);
     Rectangle other[2];
-    trim_temple(high.relief, tall.tiles(), other);
+    trim_floors(high.relief, tall.tiles(), other);
     check(high.relief.tall && other[0].bottom > other[0].top && other[1].bottom == other[1].top, "a tall hall lights only its lower floor");
 }
 

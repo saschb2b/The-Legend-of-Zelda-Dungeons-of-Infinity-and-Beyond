@@ -7,6 +7,8 @@ function NovaCatacombs_Step() {
     static is_told = false;
     if (!is_told) NovaCatacombs_Tell();
     is_told = true;
+    // Of two only one can say what comes back: whose device this is. On the couch both can, but a page takes the echo from nobody else
+    if (beyond_party_only() < 0 ? beyond_party_now() > 0 && global.Paused : !NovaPartyWire_IsHere()) return;
     NovaSound_Echo(NovaCatacombs_Far(), 0.5);
 }
 
