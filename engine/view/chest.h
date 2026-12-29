@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "core/png.h"
+#include "view/model_files.h"
 #include "view/shape_maker.h"
 #include "view/vector.h"
 
@@ -15,6 +16,7 @@ namespace beyond {
 struct ChestKind {
     // All colours of chests, each from light to dark. The gleam runs from white to gold.
     enum Paint : uint8_t { kRed, kGold, kGleam, kSilver, kIron, kVelvet, kBoard, kGreen, kScarlet, kPaints };
+    ModelFiles::Name model;
     const char* sprite;             // the game's
     uint8_t wide, deep, high;       // pixels. With the lid shut it is so high
     Paint panel, band, rim;         // what its bands hold together, they themselves, and the edge that is seen when it is open
@@ -23,6 +25,7 @@ struct ChestKind {
 };
 constexpr int kChestKinds = 6;
 extern const ChestKind kChestTable[kChestKinds];
+const ChestKind* chest_for(ModelFiles::Name model);
 
 // The pieces of a chest: what moves by itself (chest_motion.h), and what is drawn at another time than the rest. Each is one block of faces in every list of its shape, and
 // built as it hangs when all is calm.
