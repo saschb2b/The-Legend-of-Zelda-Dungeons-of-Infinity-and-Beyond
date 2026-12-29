@@ -350,6 +350,22 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
         case "keyboard": NovaPad_DrawKeyboard(px, py - 24, 0.62); break;
         case "button_layout": NovaOptions_DrawLetters(px, y + height / 2); break;
         case "button_pictures": NovaPad_DrawGamepad(px, py - 35, 0.62); break;
+        case "between":
+            for (var side = -1; side <= 1; side += 2) {
+                NovaStage_Shade(px + side * 31, py, 32, 0.7);
+                NovaOptions_DrawGate(px + side * 31 - 14, py - 30, 28);
+            }
+            if (value == 2) {
+                static arch = NovaPen_Round([-30, -36, 0, -65, 30, -36], false);
+                NovaPen_Stroke(arch, px, py, 1, 1, 1.6, NovaGold, 1);
+                NovaUI_Arrow(px + 30, py - 37, 7);
+            } else if (value == 1) {
+                for (var i = -2; i <= 2; i++) NovaUI_Fill(px + 5 * i - 2, py - 25, 4, 19, c_black, 1 - abs(i) * 0.35);
+            } else {
+                NovaUI_Fill(px - 10, py - 17, 18, 2, NovaGold);
+                NovaUI_Arrow(px + 9, py - 16, 9, 3);
+            }
+            break;
         case "shaking":
             // Show the travel beside a still pot. Choosing a calmer picture should never shake the page.
             NovaOptions_DrawThing(sPot, 0, px, py, 2.4, c_white, false);

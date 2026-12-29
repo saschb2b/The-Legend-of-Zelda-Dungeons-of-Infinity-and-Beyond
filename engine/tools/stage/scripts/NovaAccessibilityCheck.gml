@@ -2,11 +2,14 @@
 function NovaAccessibilityCheck() {
     var camera = view_camera[1], dx, dy, next;
     for (var level = 10; level >= 0; level -= 5) {
+        NovaOption_Set("between", level / 5);
         NovaOption_Set("shaking", level);
         NovaOption_Set("flashes", 10 - level);
         NovaOption_Set("fire", level == 0 ? 1 : 0);
         NovaOption_Set("dark", level);
         // Read the file again, as on another start or after a friend's adventure arrives.
+        global.NovaBetweenRooms = -1;
+        global.NovaRoomMotion = -1;
         global.NovaFlickeringFire = level != 0;
         global.NovaDarkRooms = -1;
         global.NovaShaking = -1;
@@ -14,7 +17,7 @@ function NovaAccessibilityCheck() {
         ini_open("options.ini");
         NovaOptions_ReadDevice();
         ini_close();
-        if (global.NovaShaking != level || global.NovaFlashes != 10 - level) throw "the device forgot the picture";
+        if (global.NovaRoomMotion != level / 5 || global.NovaBetweenRooms != level / 5 || global.NovaShaking != level || global.NovaFlashes != 10 - level) throw "the device forgot the picture";
         if (global.NovaFlickeringFire != (level == 0) || global.NovaDarkRooms != level) throw "the device forgot the light";
         random_set_seed(123);
         with (oCamera) {

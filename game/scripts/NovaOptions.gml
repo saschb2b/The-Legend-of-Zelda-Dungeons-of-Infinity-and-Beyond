@@ -1,5 +1,6 @@
 // The options, the same pages in the main menu and in the pause menu.
 
+global.NovaBetweenRooms = 0;
 global.NovaShaking = 10;
 global.NovaFlashes = 10;
 global.NovaFlickeringFire = true;
@@ -24,6 +25,8 @@ function NovaOptions_Load() {
 
 // Those of them that no adventure ever notices: how it looks, and what one holds in one's hands. Out of the open file
 function NovaOptions_ReadDevice() {
+    global.NovaBetweenRooms = clamp(round(ini_read_real("Accessibility", "BetweenRooms", 0)), 0, 2);
+    NovaHD_Between(global.NovaBetweenRooms);
     global.NovaShaking = clamp(round(ini_read_real("Accessibility", "Shaking", 10)), 0, 10);
     global.NovaFlashes = clamp(round(ini_read_real("Accessibility", "Flashes", 10)), 0, 10);
     global.NovaFlickeringFire = ini_read_real("Accessibility", "FlickeringFire", 1) == 1;
@@ -158,7 +161,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             var rows = ["gamepad", "keyboard", "button_layout", "button_pictures"];
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "look_speed", "look_invert");
             return NovaTouch_There() || complete ? array_concat(["touch_way", "touch_size", "touch_clear", "touch_layout"], rows) : rows;
-        case "accessibility": return ["shaking", "flashes", "fire", "dark", "assist_hearts", "assist_rupees"];
+        case "accessibility": return ["between", "shaking", "flashes", "fire", "dark", "assist_hearts", "assist_rupees"];
         case "about": return ["updates", "credits"];
     }
     return [];
@@ -214,6 +217,7 @@ function NovaOption_Info(row) {
         case "button_pictures": return {label: Say("options.button_pictures"), kind: "choice", names: SayAll("options.button_pictures"), fallback: 0, help: Say("options.button_pictures.help")};
         case "look_speed": return {label: Say("options.look_speed"), kind: "volume", fallback: 5, help: Say("options.look_speed.help")};
         case "look_invert": return {label: Say("options.look_invert"), kind: "toggle", fallback: 0, help: Say("options.look_invert.help")};
+        case "between": return {label: Say("options.between"), kind: "choice", names: SayAll("options.between"), fallback: 0, help: Say("options.between.help")};
         case "shaking": return {label: Say("options.shaking"), kind: "volume", fallback: 10, help: Say("options.shaking.help")};
         case "flashes": return {label: Say("options.flashes"), kind: "volume", fallback: 10, help: Say("options.flashes.help")};
         case "fire": return {label: Say("options.fire"), kind: "toggle", fallback: 1, help: Say("options.fire.help")};
@@ -259,6 +263,7 @@ function NovaOption_Get(row) {
         case "button_pictures": return global.NovaButtonPictures;
         case "look_speed": return global.NovaLookSpeed;
         case "look_invert": return global.NovaLookInvert ? 1 : 0;
+        case "between": return global.NovaBetweenRooms;
         case "shaking": return global.NovaShaking;
         case "flashes": return global.NovaFlashes;
         case "fire": return global.NovaFlickeringFire ? 1 : 0;
@@ -366,6 +371,11 @@ function NovaOption_Set(row, value) {
         case "look_invert":
             global.NovaLookInvert = value == 1;
             NovaOption_Write("Controls", "LookInvert", value);
+            break;
+        case "between":
+            global.NovaBetweenRooms = value;
+            NovaHD_Between(value);
+            NovaOption_Write("Accessibility", "BetweenRooms", value);
             break;
         case "shaking":
             global.NovaShaking = value;
@@ -679,7 +689,7 @@ function NovaOptions_DrawList(state) {
 // Group headings take space in the list, but never a tap or a turn of the cursor.
 function NovaOptions_Group(row) {
     switch (row) {
-        case "shaking": return Say("options.motion");
+        case "between": return Say("options.motion");
         case "flashes": return Say("options.light");
         case "assist_hearts": return Say("options.play");
     }

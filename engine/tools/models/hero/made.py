@@ -15,8 +15,10 @@ def made(hero, pose):
     if path.exists():
         mark, cut = pickle.loads(path.read_bytes())
         if mark == own:
+            cut.hero = hero
             return cut
     cut = importlib.import_module(hero).build(pose)
     KEPT.mkdir(parents=True, exist_ok=True)
     path.write_bytes(pickle.dumps((own, cut)))
+    cut.hero = hero
     return cut

@@ -67,6 +67,7 @@ Both views show the same pages, except three that keep their classic drawing in 
 
 On the title and in pause, *Accessibility* takes the place of *Assist*. The headings in the list take space but never focus. *Play* still belongs to each player in `nova-menu.ini` under `[Assist]`. The picture belongs to the device in `options.ini` under `[Accessibility]`. Both views use it, including both halves of a shared screen. A friend joining over the wire reads it again on their device in `NovaOptions_ReadDevice`.
 
+- *Between rooms* calls `NovaHD_Between` on load and on change. Slide (0) is the default, Fade (1) goes through dark and Fly (2) follows the camera over the doorway.
 - *Flickering fire* keeps the lights of flames steady when off. The fire still burns and leans in a draught. The game still rolls each change of radius.
 - *Light in dark rooms* goes from 0 to 10. It lifts the visible shadows of a dark room after lighting, leaving black unchanged. It never opens a room, creates a light or changes what is drawn.
 - *Shaking* and *Flashes* go from 10 (the usual picture) down to 0. The previews never shake or flash.
@@ -103,6 +104,8 @@ NovaUI_End();
 - `NovaMenu_Fit` needs the parts of the page that no touch button may lie on, unless these are the usual ones (`NovaMenuBoxes`). The page then becomes up to a sixth smaller and moves aside. A part with a fifth value, `true`, keeps its upper edge where it is. STATUS goes away, because no page reads it. Where PAUSE or BAG would lie on what a page shows, it says before `NovaMenu_Fit` which actions it reads (`NovaTouch_Need`, as the map and chess do). On long phones the hints stand at the upper right: `crowded` in `NovaMenu_Layout` says so, and `centred` whether there is room for something in the middle of the upper edge.
 - The way out of the main menu ends in `NovaMenu_Leave(go)` for "Begin adventure" and "Continue". `NovaMenu_Dissolve(steps)` lets glass, letters and blur go away while the place goes on, `NovaMenu_Hero()` says who has been chosen.
 - The notes of a new version come from the program as text with a few signs (see `NovaUpdate_ReadNotes`). A part of them has a fine line behind its heading, a thing in it has none. No page begins with an empty line or ends with a heading, and a point or a paragraph that has room on one page stays on one.
+
+Leaving an adventure with Quit or pressing Back on the home page returns to the complete title. If the menu has its picture already, the camera and logo move back from there. Otherwise the title starts with the prompt, rain and main theme. The opening still plays on launch.
 
 ## The very first start
 

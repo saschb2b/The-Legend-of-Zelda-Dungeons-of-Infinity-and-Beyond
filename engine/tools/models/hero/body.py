@@ -168,14 +168,14 @@ class Person(Body):
         sh, two = b['shoulder'], (1, -1)
         low = both(0.7, self.lump((0, .12, 14.45), b['pelvis']), *self.pairs((b['joint'], .16, 13.3), b['hip']), *self.pairs((.86, .86, 13.7), (b['seat'],) * 3))
         r = vec(*b['ribs'])
-        high = both(0.9, self.lump((0, .02, 16.2), b['waist']), both(0.7, self.lump((0, .10, 18.5), r), self.lump((0, .02, 17.25), r * (.84, .86, .62)), self.lump((0, .04, 19.55), r * (.95, .78, .50))))
+        high = both(0.9, self.lump((0, .02, 16.2), b['waist']), both(0.7, self.lump((0, .20, 18.5), r), self.lump((0, .06, 17.25), r * (.84, .88, .62)), self.lump((0, .30, 19.55), r * (.95, .98, .54))))
         girdle = [limb(t(0, .20, 20.10), t(s * sh * .84, .14, 20.02), *b['girdle']) for s in two]
         out = both(0.8, low, high, *girdle)
         # From the side of the neck down to the end of the shoulder, hollow in the middle
-        slope = [chain(between([self.on_head(s * .055, .215, .20), t(s * .52, .34, 21.35), t(s * sh * .56, .28, 20.70), t(s * sh * .90, .14, 20.36)], 7), np.interp(np.linspace(0, 1, 7), (0, .35, .7, 1), b['slope']), .02) for s in two]
+        slope = [chain(between([self.on_head(s * .055, .150, .20), t(s * .50, .66, 21.25), t(s * sh * .56, .28, 20.70), t(s * sh * .90, .14, 20.36)], 7), np.interp(np.linspace(0, 1, 7), (0, .35, .7, 1), b['slope']), .02) for s in two]
         out = both(0.55, out, *slope)
-        out = both(0.6, out, *[limb(t(s * .95, 1.02, 18.6), t(s * 1.0, .92, 19.7), .42, .36) for s in two])  # shoulder blades
-        out = without(0.45, out, limb(t(0, 1.52, 20.2), t(0, 1.22, 15.6), .16, .20))  # the furrow of the spine
+        out = both(0.6, out, *[limb(t(s * .95, 1.16, 18.6), t(s * 1.0, 1.12, 19.7), .42, .36) for s in two])  # shoulder blades
+        out = without(0.45, out, limb(t(0, 1.86, 19.6), t(0, 1.28, 15.6), .14, .20))  # the furrow of the spine
         if b['bust']:
             c = b['bust']
             for s in two:  # full below, and running out to the shoulder above
@@ -197,10 +197,10 @@ class Person(Body):
         return chain(line, np.interp(np.linspace(0, 1, 9), (0, .2, .6, 1), np.array((.20, .15, .13, .19)) * self.b['bones']), .02)
 
     def neck_shape(self):
-        """Slim, leaning forward; two muscles run from behind the ears to the pit of the throat."""
+        """Slim. It starts far back, between the shoulder blades, and leans forward to the skull: low in front, high behind. Two muscles run from behind the ears to the pit of the throat."""
         thick, t, h = self.b['neck_thick'] * self.b['head'], (lambda x, y, z: self.wear(vec(x, y, z))), self.on_head
         two = (1, -1)
-        pillar = both(0.40, limb(h(0, .020, .20), t(0, -.20, 20.75), thick * .90, thick * .96), limb(h(0, .200, .34), t(0, .40, 20.6), thick * 1.02, thick * 1.12), *[limb(h(s * .108, .125, .28), t(s * .16, .14, 20.8), thick * .60, thick * .62) for s in two])
+        pillar = both(0.40, limb(h(0, .020, .20), t(0, -.20, 20.75), thick * .90, thick * .96), limb(h(0, .118, .34), t(0, .84, 20.45), thick * .96, thick * 1.06), *[limb(h(s * .108, .090, .28), t(s * .16, .46, 20.8), thick * .60, thick * .62) for s in two])
         throat = limb(h(0, -.055, .120), t(0, -.50, 20.80), thick * .42, thick * .34)
         cords = [both(0.16, chain(between([h(s * .190, .125, .30), h(s * .114, .052, .08), t(s * .30, -.36, 21.1), t(s * .15, -.68, 20.66)], 11), np.interp(np.linspace(0, 1, 11), (0, .5, 1), (.36, .27, .17)) * thick, .02),
                       limb(h(s * .118, .078, .07), t(s * self.b['shoulder'] * .27, -.58, 20.70), thick * .21, thick * .12)) for s in two]
