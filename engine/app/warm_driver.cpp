@@ -53,7 +53,9 @@ double WarmDriver::share() const {
 }
 
 bool WarmDriver::matches(const ShaderSet& shaders) const {
-    return shaders.is_asked() && quality_ == shaders.requested() && bright_ == shaders.wants_bright();
+    // Vista can put off a better quality before the old helper has left. The old one was already told to stop.
+    // A failed context, though, leaves this quality with the window for good.
+    return (!stops_ || failed_) && shaders.is_asked() && quality_ == shaders.requested() && bright_ == shaders.wants_bright();
 }
 
 // No waiting here. The window has all the texts and does the missing work itself.

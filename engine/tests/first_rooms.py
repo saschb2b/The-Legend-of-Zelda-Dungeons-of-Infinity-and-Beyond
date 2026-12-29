@@ -86,6 +86,19 @@ def save(command, env, saves, source):
     return 3
 
 
+def after_loading(route, buttons, delay):
+    # A busy driver can give the opening light hundreds of short steps. Keep the date and safety on step one.
+    def later(line):
+        step, words = line.split(' ', 1)
+        return line if step == '1' else f'{int(step) + delay} {words}'
+
+    def press(record):
+        start, key, end = record.split(':')
+        return f'{int(start) + delay}:{key}:{int(end) + delay}'
+
+    return ''.join(later(line) + '\n' for line in route.splitlines()), ','.join(press(record) for record in buttons.split(',') if record)
+
+
 def check_choice(log, saves):
     for line in (saves / 'options.ini').read_text(errors='replace').splitlines():
         if line.startswith(('HD2DQuality=', 'HD2DMeasured=')):
@@ -95,6 +108,8 @@ def check_choice(log, saves):
         if os.environ.get('BEYOND_TITLE_SHADERS') == 'independent':
             raise SystemExit('The independent shader helper did not start.')
         return
+    if not title:
+        raise SystemExit('The walk started before the title was ready.')
     before, drawing, after = loading.partition('Shader helper: drawing in quality ')
     if not drawing or ', measured ' not in before or ', measured ' in after or drawing in after:
         raise SystemExit('The helper must draw only once, after the last title measurement.')
@@ -114,17 +129,22 @@ def walk(args, folder):
     command = [args.program, '--data', str(folder), '--saves', str(saves), '--additions', args.pack, '--hidden', '--mute',
                '--every-picture', '--screen', '960x540', '--seed', '6', '--time']
     route = flight() if args.flight else WALK
+    buttons = whole_game.BUTTONS if args.flight else ''
+    trial = os.environ.get('BEYOND_TITLE_SHADERS')
+    delay = 1200 if args.automatic or trial == 'independent' or (sys.platform == 'win32' and trial != '0') else 0
     if args.resume:
         setup = folder / 'setup'
         setup.mkdir()
         floor = save(command, dict(env, MESA_SHADER_CACHE_DIR=str(setup), __GL_SHADER_DISK_CACHE_PATH=str(setup)), saves, args.resume)
         route = '1 day 5 10\n1 safe\n520 state\n1490 state\n1500 auto end\n'
-        command += ['--input', '430:1:434,640:1:644']
+        buttons = '430:1:434,640:1:644'
+    if delay:
+        route, buttons = after_loading(route, buttons, delay)
     (saves / 'nova-stage.txt').write_text(route)
     settings = SETTINGS.replace('HD2DQuality="4"\n', '') if args.automatic else SETTINGS
     (saves / 'options.ini').write_text(settings)
-    if args.flight:
-        command += ['--input', whole_game.BUTTONS]
+    if buttons:
+        command += ['--input', buttons]
     run = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=300)
     log = (folder / 'log.txt').read_text(errors='replace')
     for line in log.splitlines():
@@ -134,13 +154,13 @@ def walk(args, folder):
     if args.automatic and not args.before:
         check_choice(log, saves)
     if args.resume:
-        if run.returncode or '520 menu home row 0 Continue' not in run.stdout or f'1490 playing; floor {floor} room 0 ' not in run.stdout:
+        if run.returncode or f'{520 + delay} menu home row 0 Continue' not in run.stdout or f'{1490 + delay} playing; floor {floor} room 0 ' not in run.stdout:
             raise SystemExit('Did not continue the saved adventure.\n' + run.stdout[-1200:])
         before, seen, after = log.partition(f'Now at Floor {floor},')
         if not args.before and (not seen or 'First drawings on the stairs:' not in before or 'Shaders:' in after or 'Of those in the first room:' not in after):
             raise SystemExit('The first room was not prepared in the dark.')
         return
-    last = 4790 if args.flight else 3059
+    last = delay + (4790 if args.flight else 3059)
     if run.returncode or 'Now at Floor 1,' not in log or f'[state] {last} playing; floor 1 room 2 ' not in run.stdout:
         raise SystemExit('The walk did not finish in the second room.\n' + run.stdout[-2400:])
     if args.before:
