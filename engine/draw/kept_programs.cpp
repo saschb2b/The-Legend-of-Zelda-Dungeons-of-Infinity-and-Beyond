@@ -55,6 +55,11 @@ void KeptPrograms::open(std::vector<uint8_t> file, std::string_view maker) {
 
 void KeptPrograms::close() { *this = {}; }
 
+bool KeptPrograms::is_of(std::string_view maker) const {
+    const std::string_view head(reinterpret_cast<const char*>(file_.data()), head_);
+    return head.size() == kBegin.size() + maker.size() + 2 && head.substr(kBegin.size(), maker.size()) == maker;  // and a new line and the answer behind it
+}
+
 KeptPrograms::Program KeptPrograms::find(uint64_t key) const {
     const auto found = std::find_if(entries_.begin(), entries_.end(), [&](const Entry& entry) { return entry.key == key; });
     if (found == entries_.end()) return {};
