@@ -14,7 +14,7 @@ namespace beyond {
 
 namespace {
 
-constexpr double kPi = 3.14159265358979323846, kWide = PoolGame::kWide, kLong = PoolGame::kLong, kHalf = PoolGame::kHalf, kWood = PoolGame::kRail - PoolGame::kCloth;
+constexpr double kWide = PoolGame::kWide, kLong = PoolGame::kLong, kHalf = PoolGame::kHalf, kWood = PoolGame::kRail - PoolGame::kCloth;
 constexpr Vector kEye{0, 0.559, 0.829};  // the way to it (TiltedCamera)
 constexpr double kHeldAt = 25.5;         // So high somebody holds the golden ball.
 // The light of whose turn it is, brighter than his balls
