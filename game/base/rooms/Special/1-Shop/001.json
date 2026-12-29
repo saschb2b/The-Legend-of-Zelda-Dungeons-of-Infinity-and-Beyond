@@ -1,0 +1,26 @@
+{
+  "id": 25681,
+  "type": "Shop",
+  "x": 512,
+  "y": 256,
+  "width": 256,
+  "height": 256,
+  "Objs": [
+    {"id":25690, "gid":85, "x":48, "y":48, "width":160, "height":64},
+    {"id":25692, "gid":85, "x":48, "y":128, "width":64, "height":64},
+    {"id":25693, "gid":85, "x":144, "y":128, "width":64, "height":64}
+  ],
+  "WallsUpper": [
+    {"id":25682, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":25683, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":25684, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":25685, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":25686, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":25687, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":25688, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":25689, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ],
+  "Doors": [
+    {"id":25695, "gid":1, "x":112, "y":216, "width":32, "height":24, "Position":6, "Location":"Bottom"}
+  ]
+}
