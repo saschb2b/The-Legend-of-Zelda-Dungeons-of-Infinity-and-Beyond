@@ -64,7 +64,7 @@ public:
     static std::string painting(std::string_view fragments, const char* what = nullptr);
 
 private:
-    static constexpr int kScene = 36;  // so many shaders draw it
+    static constexpr int kScene = 37;  // so many shaders draw it
     static constexpr uint8_t kUnknown = 255;
     void exchange(bool begins);
     int make(ShaderSet::Kind kind, const char* what);

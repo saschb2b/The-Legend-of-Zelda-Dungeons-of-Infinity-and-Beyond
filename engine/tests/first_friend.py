@@ -8,6 +8,8 @@ PAD = "--input 40:1:46"
 KEYS = "--keys 40:13:46"
 CASES = [
     ("two controllers", PAD + " --second 300:0:306", 360, "0 1"),
+    ("two places", PAD + " --second 300:0:306 --third 385:1:391", 460, "0 1"),
+    ("third", PAD + " --second 300:0:306 --third 385:1:391", 460, "0 1 2"),
     ("early", PAD + " --second 90:1:96", 360, "0 1"),
     ("together", PAD + ",260:15:266,300:15:312 --second 300:0:306", 360, "0 1"),
     ("mirror", PAD + ",300:15:312 --second 40:1:46,300:15:312", 360, "1"),
@@ -35,7 +37,8 @@ def check(program, pack, data, *names):
             continue
         with tempfile.TemporaryDirectory() as folder:
             message = "270 call MsgBox Hello\n360 seats\n" if name == "message" else ""
-            Path(folder, "nova-stage.txt").write_text(f"{message}{step} seats\n")
+            places = "2 most 4\n" if name == "third" else ""
+            Path(folder, "nova-stage.txt").write_text(f"{places}{message}{step} seats\n")
             run = subprocess.run([program, "--additions", pack, "--saves", folder, "--hidden", "--mute", "--fast", "--strict",
                                   "--seed", "6", "--screen", "640x480", "--steps", str(step + 2), *buttons.split(), data],
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

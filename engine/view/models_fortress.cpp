@@ -175,8 +175,8 @@ void add_orb(Modeller& to) {
     // The slab is wider at its foot, and dark inside of its rim.
     constexpr double kSlab = 4.4;
     to.tapered({0.4, 14.8, 31.6, 31.8, 0}, {2.6, 16.6, 29.4, 29.8, kSlab}, 0.7, dark);
-    to.plate(rounded(4.6, 18.4, 27.4, 27.6, 0.8), {16, 23}, kSlab - 0.4, kSlab + 0.1, 0.1, floor);
-    to.cord(rounded(3.8, 17.6, 28.2, 28.4, 0.8), kSlab, 0.9, grey);
+    to.inlaid().plate(rounded(4.6, 18.4, 27.4, 27.6, 0.8), {16, 23}, kSlab - 0.4, kSlab + 0.1, 0.1, floor);
+    to.inlaid().cord(rounded(3.8, 17.6, 28.2, 28.4, 0.8), kSlab, 0.9, grey);
     to.cord(rounded(3.3, 17.1, 28.7, 29, 0.8), kSlab + 0.7, 0.42, white);
     for (const double side : {-1.0, 1.0}) to.rod({{{16 + side * 12.8, 29.3, kSlab + 0.2}, 0.4}, {{16 + side * 15.2, 31.5, 0.6}, 0.3}}, white);
     // Forearms

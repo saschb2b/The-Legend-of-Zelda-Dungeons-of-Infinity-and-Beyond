@@ -56,6 +56,7 @@ function NovaHint_Width(hint, label = undefined) {
     label = label ?? hint.label;
     var width = NovaUI_GlyphWidth(hint.binding, NovaHint_Size(global.NovaUI.pixels)), price = hint[$ "price"];
     if (label != "") width += NovaHintBeside + NovaUI_TextWidth(label);
+    if ((hint[$ "heart"] ?? 0) > 0) width += 17;
     return price == undefined ? width : width + 5 + NovaPrices_Width(price, 1);
 }
 
@@ -65,6 +66,7 @@ function NovaHint_Draw(x, y, hint, colour = NovaCream, alpha = 1, words = 1) {
     if (global.NovaUI.ink == undefined) NovaHint_ShadeButton(x, y, size, NovaUI_GlyphWidth(hint.binding, size), alpha);
     x += NovaUI_Glyph(hint.binding, x, y, size, alpha, hint[$ "pressed"]) + NovaHintBeside;
     if (hint.label != "") x = NovaUI_Text(x, y - 7.5, hint.label, 1, price == undefined ? colour : NovaGold, 0, alpha * words);
+    if ((hint[$ "heart"] ?? 0) > 0) NovaUI_Heart(x + 4, y - 6.5, 13, hint.heart, alpha * words);
     if (price != undefined) NovaPrices_DrawPrice(x + 5, y, price, 1, alpha * words);
 }
 

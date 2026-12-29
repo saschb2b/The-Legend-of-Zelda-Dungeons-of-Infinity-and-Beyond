@@ -1,4 +1,5 @@
 """The rules, the guide, the direction and the skills name files, commands, keys and tools. Here all of them have to be there."""
+import argparse
 import cmath
 import contextlib
 import hashlib
@@ -515,6 +516,56 @@ class CheckTests(unittest.TestCase):
         self.assertLessEqual({'view_wind', 'core_zip'}, {*found})
         self.assertLessEqual({*found}, {path.stem for path in (ROOT / 'engine/tests').glob('*.cpp')})
         self.assertNotIn('view_frame', found)
+
+    def small(self, *words):
+        """What small_tests.py starts for these words, as (name, what stands behind the program), and what it says."""
+        with patch.object(small_tests, 'run', return_value=None) as run, patch.object(small_tests, 'fill_memory'), \
+                patch.object(sys, 'argv', ['small_tests.py', 'build', *words]), contextlib.redirect_stdout(io.StringIO()) as said:
+            try:
+                small_tests.main()
+            except SystemExit as end:
+                run.assert_not_called()
+                return [], str(end)
+        return [(call.args[0], call.args[1][1:]) for call in run.call_args_list], said.getvalue().strip()
+
+    def test_nothing_that_ran_is_not_right(self):
+        with tempfile.TemporaryDirectory() as reference:
+            game = ('--game', reference)
+            for words, said in (((*game, 'veiw_owners'), 'No small test begins with "veiw_owners". Near it: view_owners'), ((*game, 'owners'), 'Near it: view_owners'),
+                                (('core_zip', 'nothing_like_it'), 'No small test begins with "nothing_like_it"'), ((*game, 'view_own 1 12'), 'No small test is called "view_own"'),
+                                ((*game, 'view_owners', '1', '12'), "stand with its name in quotes, like 'view_owners 1 12'"), (('view_owners 1 12',), 'cannot run here without the original'),
+                                ((*game, 'core_numbers'), 'cannot run here without the recordings')):
+                with self.subTest(words=words):
+                    ran, told = self.small(*words)
+                    self.assertEqual(ran, [])
+                    self.assertIn(said, told)
+        ran, told = self.small()
+        self.assertLessEqual({*small_tests.programs()}, {name for name, _ in ran})
+        self.assertEqual(told, f'All small tests are right, {len(ran)} ran.')
+
+    def test_several_small_tests_at_a_time(self):
+        alone, beside = self.small()[0], self.small('--jobs', '3')[0]
+        self.assertEqual(sorted(alone), sorted(beside))
+        names = [name for name, _ in beside]
+        self.assertLess(names.index('view_shaders'), names.index('view_shaders old'))  # one program after itself: it needs most of the memory
+        self.assertLess(max(names.index(name) for name in names if name.partition(' ')[0] not in small_tests.WAITS), min(map(names.index, small_tests.WAITS)))
+        self.assertLessEqual({*small_tests.LONG, *small_tests.WAITS}, {name.partition(' ')[0] for name in names})
+
+    def test_a_small_test_gets_words_of_its_own(self):
+        with tempfile.TemporaryDirectory() as reference:
+            game, folder = ('--game', reference), [str(Path(reference).resolve()), '{}']
+            self.assertEqual(self.small(*game, 'view_owners 1 12'), ([('view_owners 1 12', [*folder, '1', '12'])], 'All small tests are right, 1 ran.'))
+            floors = [name for name, _ in self.small(*game, 'view_owner')[0]]
+            self.assertEqual(floors, ['view_owners 6', 'view_owners 1 12', 'view_owners 10 13'])  # the whole game only for whoever gives the full name
+            self.assertIn('view_owners fights', [name for name, _ in self.small(*game, 'view_owners')[0]])
+        self.assertEqual(self.small('view_shaders old')[0], [('view_shaders old', ['old'])])
+        self.assertEqual([name for name, _ in self.small('view_shaders', 'view_shaders')[0]], ['view_shaders', 'view_shaders old'])
+        self.assertEqual(changes.small_ones(['beyond', 'test_view_frame', 'test_core_zip']), ['core_zip'])  # `strict` with only these targets
+
+    def test_a_wrong_name_beside_a_right_one_is_told(self):
+        with patch.object(shared, 'build') as build, self.assertRaisesRegex(shared.Problem, '^No test begins with nothing_like_it.$'):
+            beyond.tests(argparse.Namespace(names=['core_zip', 'nothing_like_it']))
+        build.assert_not_called()
 
 
 class ToolTests(unittest.TestCase):

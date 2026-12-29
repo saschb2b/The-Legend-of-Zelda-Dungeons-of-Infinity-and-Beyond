@@ -43,7 +43,7 @@ function NovaThing_Follow(motion, word, steps) {
 // How it stands in the room: the middle and the foot of its picture, how wide and high that is, and from where he looks at it. What he carries, or what lies under his feet,
 // has him as its lower part
 function NovaThing_Stand(thing) {
-    if (NovaParty_IsOn() && thing == NovaParty_Other()) return NovaPartyFriends_BelowWord(thing);
+    if (NovaParty_IsOn() && NovaParty_PlaceOf(thing) >= 0) return NovaPartyFriends_BelowWord(thing);
     var picture = thing.sprite_index, part = sprite_get_uvs(picture, 0), wide = sprite_get_width(picture) * part[6], high = sprite_get_height(picture) * part[7];
     var left = part[4] - sprite_get_xoffset(picture), x = thing.x + (thing.image_xscale < 0 ? -left - wide : left) + wide / 2, top = part[5] - sprite_get_yoffset(picture);
     var carried = thing == oLink.ItemHolding, at_feet = instance_exists(oInventoryFull) && oInventoryFull.ItemInst == thing, foot = thing.y + top + high;
