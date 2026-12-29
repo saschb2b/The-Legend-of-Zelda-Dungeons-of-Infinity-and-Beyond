@@ -132,8 +132,11 @@ double ChipTest::takes(double each, Quality quality, double pixels) {
 
 Quality ChipTest::best_for(double each, const Size& window) {
     const Size turned{window.height, window.width};
-    for (const Quality quality : {Quality::kFull, Quality::kLight}) {
-        if (QualityChoice::has_time(takes(each, quality, std::max(TitleTime::count(window, quality), TitleTime::count(turned, quality))), true)) return quality;
+    // With four fifths of the time to spare even an underestimate can afford the finer title. Otherwise try High first.
+    constexpr double kForBest = QualityChoice::kMost / 5;
+    for (const Quality quality : {Quality::kBest, Quality::kFull, Quality::kLight}) {
+        const double seconds = takes(each, quality, std::max(TitleTime::count(window, quality), TitleTime::count(turned, quality)));
+        if (quality == Quality::kBest ? seconds <= kForBest : QualityChoice::has_time(seconds, true)) return quality;
     }
     return Quality::kSmallest;
 }

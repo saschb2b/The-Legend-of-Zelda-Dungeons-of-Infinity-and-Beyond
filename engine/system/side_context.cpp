@@ -2,6 +2,9 @@
 
 #include <SDL.h>
 #include <type_traits>
+#if defined(_WIN64)
+#include <windows.h>
+#endif
 
 #include "system/window.h"
 
@@ -14,6 +17,19 @@ constexpr int32_t kSurfaceType = 0x3033, kPbuffer = 1, kRenderable = 0x3040, kVe
 constexpr int32_t kWidth = 0x3057, kHeight = 0x3056, kVersion = 0x3098, kEnd = 0x3038;
 
 }  // namespace
+
+SideContext::~SideContext() {
+#if defined(_WIN64)
+    if (thread_) CloseHandle(thread_);
+#endif
+}
+
+bool SideContext::ended() const {
+#if defined(_WIN64)
+    if (thread_) return WaitForSingleObject(thread_, 0) == WAIT_OBJECT_0;
+#endif
+    return true;
+}
 
 bool SideContext::Egl::load() {
     bool complete = true;
@@ -48,33 +64,65 @@ bool SideContext::open_for_programs() {
     const auto current = reinterpret_cast<void* (*)()>(Window::find_function("eglGetCurrentContext"));
     shared_ = current ? current() : nullptr;
     return shared_ != nullptr;
-#elif defined(_WIN64)
-    int profile = 0;
-    if (SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile) != 0 || profile != SDL_GL_CONTEXT_PROFILE_ES) return false;
-    // Read the handles on the window thread. Never release its context, even for an instant.
-    const auto dc = reinterpret_cast<void* (*)()>(Window::find_function("wglGetCurrentDC"));
-    const auto current = reinterpret_cast<void* (*)()>(Window::find_function("wglGetCurrentContext"));
-    create_ = reinterpret_cast<decltype(create_)>(Window::find_function("wglCreateContextAttribsARB"));
-    make_current_ = reinterpret_cast<decltype(make_current_)>(Window::find_function("wglMakeCurrent"));
-    destroy_ = reinterpret_cast<decltype(destroy_)>(Window::find_function("wglDeleteContext"));
-    display_ = dc ? dc() : nullptr;
-    shared_ = current ? current() : nullptr;
-    return display_ && shared_ && create_ && make_current_ && destroy_;
 #else
     return false;
 #endif
 }
 
+bool SideContext::open_for_driver() {
+#if defined(_WIN64)
+    // Keep only the format and the API. Neither the window nor its context goes to the thread.
+    int profile = 0;
+    if (SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile) != 0) return false;
+    embedded_ = profile == SDL_GL_CONTEXT_PROFILE_ES;
+    const auto dc = reinterpret_cast<HDC (*)()>(Window::find_function("wglGetCurrentDC"));
+    format_ = dc ? GetPixelFormat(dc()) : 0;
+    first_ = reinterpret_cast<decltype(first_)>(Window::find_function("wglCreateContext"));
+    create_ = reinterpret_cast<decltype(create_)>(Window::find_function("wglCreateContextAttribsARB"));
+    make_current_ = reinterpret_cast<decltype(make_current_)>(Window::find_function("wglMakeCurrent"));
+    destroy_ = reinterpret_cast<decltype(destroy_)>(Window::find_function("wglDeleteContext"));
+    return format_ && first_ && (!embedded_ || create_) && make_current_ && destroy_;
+#else
+    return open();
+#endif
+}
+
+#if defined(_WIN64)
+// A hidden window of our own. On Radeon sharing even one program with the visible window stops it during a link or the first draw.
+// The driver recognises our ES shaders later only if an ordinary context was current here first, as in SDL's window.
+bool SideContext::enter_window() {
+    // Keep a handle while the thread still owns its ID. A driver DLL can also hang when Windows detaches it at thread exit.
+    thread_ = OpenThread(SYNCHRONIZE, FALSE, GetCurrentThreadId());
+    if (!thread_) return false;
+    WNDCLASSW type{};
+    type.style = CS_OWNDC;
+    type.lpfnWndProc = DefWindowProcW;
+    type.hInstance = GetModuleHandleW(nullptr);
+    type.lpszClassName = L"BeyondShaderWindow";
+    if (!RegisterClassW(&type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
+    const HWND window = CreateWindowExW(0, type.lpszClassName, L"", WS_POPUP, 0, 0, 16, 16, nullptr, nullptr, type.hInstance, nullptr);
+    if (!window) return false;
+    surface_ = window;
+    const HDC dc = GetDC(window);
+    display_ = dc;
+    PIXELFORMATDESCRIPTOR descriptor{};
+    if (!dc || !DescribePixelFormat(dc, format_, sizeof descriptor, &descriptor) || !SetPixelFormat(dc, format_, &descriptor)) return false;
+    context_ = first_(dc);
+    if (!context_ || !make_current_(dc, context_)) return false;
+    if (!embedded_) return true;
+    constexpr int kEs2[] = {0x2091, 2, 0x2092, 0, 0x9126, 4, 0};  // WGL_EXT_create_context_es2_profile
+    ordinary_ = context_;
+    context_ = create_(dc, nullptr, kEs2);
+    return context_ && make_current_(dc, context_);
+}
+#endif
+
 // The same version as the window asks for: a driver gives the newest one that goes with it, so both get the same.
 bool SideContext::enter() {
 #if defined(_WIN64)
-    if (shared_) {
-        // WGL_ARB_create_context and WGL_EXT_create_context_es2_profile. Only offscreen targets are drawn here.
-        constexpr int kEs2[] = {0x2091, 2, 0x2092, 0, 0x9126, 4, 0};
-        context_ = create_(display_, shared_, kEs2);
-        if (context_ && make_current_(display_, context_)) return true;
-        if (context_) destroy_(context_);
-        context_ = nullptr;
+    if (format_) {
+        if (enter_window()) return true;
+        leave();
         return false;
     }
 #endif
@@ -90,16 +138,28 @@ bool SideContext::enter() {
     return false;
 }
 
-void SideContext::leave() {
-    if (!display_) return;
+// Even a window that nobody sees receives changes to the display and controllers. The sender can be waiting for our answer.
+void SideContext::answer() const {
 #if defined(_WIN64)
-    if (shared_) {
+    MSG message;
+    while (PeekMessageW(&message, static_cast<HWND>(surface_), 0, 0, PM_REMOVE)) DispatchMessageW(&message);
+#endif
+}
+
+void SideContext::leave() {
+#if defined(_WIN64)
+    if (format_) {
         make_current_(nullptr, nullptr);
-        destroy_(context_);
-        shared_ = display_ = context_ = nullptr;
+        if (context_) destroy_(context_);
+        if (ordinary_) destroy_(ordinary_);
+        const HWND window = static_cast<HWND>(surface_);
+        if (display_) ReleaseDC(window, static_cast<HDC>(display_));
+        if (window) DestroyWindow(window);
+        ordinary_ = display_ = surface_ = context_ = nullptr;
         return;
     }
 #endif
+    if (!display_) return;
     egl_.MakeCurrent(display_, nullptr, nullptr, nullptr);
     if (context_) egl_.DestroyContext(display_, context_);
     if (surface_) egl_.DestroySurface(display_, surface_);

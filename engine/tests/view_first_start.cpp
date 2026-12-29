@@ -176,12 +176,28 @@ void test_driver() {
 }
 
 void test_promise() {
+    const Size desktop{2560, 1440};
+    check(ChipTest::best_for(0.000030, desktop) == kBest, "a fast Radeon begins with Best");
+    check(ChipTest::best_for(0.000120, desktop) == kHigh, "the laptop still measures High first in this window");
+    const double limit = 0.002 / ChipTest::takes(1, kBest, std::max(TitleTime::count(desktop, kBest), TitleTime::count({1440, 2560}, kBest)));
+    check(ChipTest::best_for(limit * 0.999, desktop) == kBest && ChipTest::best_for(limit * 1.001, desktop) == kHigh,
+          "only two milliseconds of the ten are promised to Best");
+    const Phone radeon{"a fast chip after an update", 0.000030 * ChipTest::takes(1, kMedium, 16 * kUnit), 0.1, 0.0004, desktop};
+    const Start first = start(radeon, Known::kChip, desktop);
+    check(first.first == kBest && first.last == kBest && first.next == kBest, "the next start does not make another set of shaders");
+    QualityChoice choice;
+    choice.switch_on({});
+    choice.expect(kBest);
+    choice.begin(7);
+    choice.judge(kBest, choice.scale(), 0.0611);
+    check(choice.best() < kBest && choice.wants_time(), "the title can still correct an optimistic chip test");
+
     for (const Size& screen : kScreens) {
         const Size turned{screen.height, screen.width};
-        Quality before = kHigh;
+        Quality before = kBest;
         for (double each = 0.00001; each < 0.1; each *= 1.3) {
             const Quality promised = ChipTest::best_for(each, screen);
-            check(promised <= before && promised <= kHigh, text_of(screen) + ": a slower chip is promised more");
+            check(promised <= before, text_of(screen) + ": a slower chip is promised more");
             check(promised == ChipTest::best_for(each, turned), text_of(screen) + ": it matters how the phone lies");
             before = promised;
         }

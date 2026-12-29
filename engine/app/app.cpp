@@ -460,7 +460,7 @@ void App::interrupt() {
     if (begun_) play_.about().pace.interrupt(), play_.about().frame_rate.interrupt(), play_.about().journey.benchmark.interrupt();
     timings_.interrupt();
     standstill_.interrupt();
-    if (!window_.visible()) passage_.interrupt(), castle_.interrupt();  // count driver stalls even while the game waits on the stairs
+    if (!window_.visible()) passage_.interrupt(), inside_.interrupt();  // count driver stalls even while the game waits on the stairs
 }
 
 // A picture of the first page. It goes by the clock, so that its light is no slower on a slow device. False if the program has to end.
@@ -637,10 +637,10 @@ void App::note_picture(double ahead) {
     own_work_.add(steps_, spent_.work() - ahead, spent_.on("rooms"));
     const double now = Clock::now();
     standstill_.shown(now, spent_);
-    if (begun_ && !told_passage_ && options_.reports() && play_.about().pace.latest()) {
+    if (begun_ && !told_passage_ && options_.reports() && (play_.about().pace.latest() || play_.has_rooms())) {
         passage_.shown(now, spent_, play_.graphics().first_drawings());
-        const int room = play_.castle_room();
-        castle_.shown(now, spent_, play_.graphics().first_drawings(), room >= 0);
+        const int room = play_.visible_room();
+        inside_.shown(now, spent_, play_.graphics().first_drawings(), room >= 0);
         if (entrance_ < 0) entrance_ = room;
         else if (room >= 0 && room != entrance_) tell_passage();
     }
@@ -717,7 +717,7 @@ int App::stop() {
     if (begun_ && play_.ended() && !was_asked_) hdr_trial_.leave();
     if (updates_.restarts()) updates_.take_place();  // here already, or a player whose device hangs at the end would have to load it again
     if (begun_) tell_standstill();
-    if (begun_ && play_.about().pace.latest()) tell_passage();
+    if (begun_ && (play_.about().pace.latest() || entrance_ >= 0)) tell_passage();
     if (begun_ && !options_.log.empty()) play_.log_report("At the end");
     timings_.print(clock_.late_after());
     tell_between();
@@ -727,6 +727,11 @@ int App::stop() {
     files_.try_again();
     settle();
     home_.leave_saves();  // the last of them are on the disk, and some devices hang in the rest
+    if (!play_.finish_helper()) {
+        log_line("The shader helper has not left the driver in ten seconds. The saves are on disk. Ending the program now.");
+        home_.close();
+        end_without_driver();
+    }
     if (exit_code_ == kDone) exit_code_ = play_.exit_code();
     head_start_.stop();
     if (!begun_) opening_.stop();

@@ -104,6 +104,8 @@ function NovaTitle_Init() {
     instance_create_layer(0, 0, "System", oNovaScreen);
 }
 
+function NovaTitle_Waiting(time) { return time == global.NovaTitle_Course.opens - 1 && !PlaceIsThere; }
+
 function NovaTitle_Step() {
     if (global.NovaFirst) NovaParty_Listen();
     AltTabCheck();
@@ -114,7 +116,7 @@ function NovaTitle_Step() {
     }
     var course = global.NovaTitle_Course;
     if (Time < course.opens) Waits++;
-    if (Time == course.opens - 1 && !PlaceIsThere) return;
+    if (NovaTitle_Waiting(Time)) return;
     Time++;
     if (Time == NovaTitle_Spark) audio_play_sound(Sound_RupeeGet, 1, false);
     if (Time == NovaTitle_Intro) Music = audio_play_sound(Music_Title_Intro, 1, false);

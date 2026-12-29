@@ -22,6 +22,8 @@ void find_console();
 // to be asked for that.
 void begin_program();
 void end_program();
+// Last resort on Windows when the graphics driver has not returned. Only after saving and closing the log.
+[[noreturn]] void end_without_driver();
 
 // Whether there is much to do now and little to draw, as while the game is opened. The Switch then makes its processor faster and its graphics
 // chip slower.

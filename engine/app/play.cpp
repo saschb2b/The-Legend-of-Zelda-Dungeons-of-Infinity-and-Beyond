@@ -9,6 +9,7 @@
 #include "app/head_start.h"
 #include "app/split.h"
 #include "app/version.h"
+#include "app/warm_driver.h"
 #include "core/log.h"
 #include "data/additions.h"
 #include "data/media.h"
@@ -138,18 +139,20 @@ void Play::begin_programs(bool title) {
     if (title) title_quality_ = static_cast<int>(shaders.requested());
     if (!begun_ || program_->options.crashed || keeping_ != Graphics::Keeping::kBySystem) return;
     const std::string& chip = engine_->about.chip;
-#if defined(_WIN64)
-    if (chip.find("Radeon") == std::string::npos) return;
-    // A Radeon driver can offer parallel compilation on the desktop but block the window in ES.
-    // Ask the context we actually use, for the rooms as well as for the title.
-    const std::string trial = environment("BEYOND_TITLE_SHADERS");
-    if (trial == "0" || (trial != "1" && !drawing_.graphics.translates_on_the_side())) return;
-#else
-    if (chip.find("Mesa") == std::string::npos) return;
-    if (title && environment("BEYOND_TITLE_SHADERS") == "0") return;
-#endif
-    // Keep the extra context and compiler stack off small handhelds. Never retry a failed context every frame.
     if (memory_of_device() < 4096) return;
+    const std::string trial = environment("BEYOND_TITLE_SHADERS");
+#if defined(_WIN64)
+    const bool independent = chip.find("Radeon") != std::string::npos && trial != "0";
+#else
+    const bool independent = trial == "independent";
+#endif
+    if (independent) {
+        if (!title || warm_ || SDL_GetCPUCount() < 2) return;
+        warm_ = std::make_unique<WarmDriver>();
+        warm_->start(drawing_.graphics, shaders, program_->window.hdr.may_come);
+        return;
+    }
+    if (chip.find("Mesa") == std::string::npos || (title && trial == "0")) return;
     const std::vector<int> missing = title ? shaders.for_first_picture() : shaders.for_rooms();
     if (missing.empty()) return;
     BackgroundPrograms& work = *(programs_ = std::make_unique<BackgroundPrograms>());
@@ -280,8 +283,9 @@ bool Play::add_pack(const Program& program, Game& game, std::string& error) {
 void Play::stop() {
     if (!engine_) return;
     // The window can go away at once. Its context must stay until Mesa has returned from the current link.
-    if (programs_ && programs_->thread && program_->window.handle()) SDL_HideWindow(program_->window.handle());
+    if ((warm_ || (programs_ && programs_->thread)) && program_->window.handle()) SDL_HideWindow(program_->window.handle());
     programs_.reset();
+    if (warm_) warm_->stop();  // no shared resources: let the last saves reach the disk before waiting for this driver
     drawing_.graphics.resume();
     room_drawings_.stop();
     engine_->session.leave();
@@ -307,6 +311,20 @@ void Play::stop() {
     drawing_.stop();
 }
 
+// Nothing else in the helper can touch a program in the window. Wait for the driver to release its own context before SDL closes.
+bool Play::finish_helper() {
+#if defined(_WIN64)
+    constexpr double kLimit = 10;
+    const double begun = Clock::now();
+    while (warm_ && !warm_->has_left()) {
+        if (Clock::now() - begun >= kLimit) return false;
+        SDL_Delay(10);
+    }
+#endif
+    warm_.reset();
+    return true;
+}
+
 // There may be nothing to suspend yet.
 void Play::suspend() {
     if (drawing_.graphics.largest_texture() > 0) drawing_.graphics.suspend();
@@ -317,8 +335,16 @@ void Play::resume() {
 
 // It may come at any time while start() runs, so afterwards everybody can go on.
 bool Play::renew(std::string& error) {
-    drawn_rooms_ = -1;
+    drawn_rooms_ = title_quality_ = -1;
+    shared_title_ = false;
+    rooms_since_ = -1;
+    if (engine_) {
+        engine_->hd_view.shaders().leave_forest(false);
+        engine_->vista.helper(1);
+        engine_->hd_view.driver_busy(false);
+    }
     programs_.reset();
+    warm_.reset();
     changes_light_ = false;
     aside_ = 0;
     if (drawing_.graphics.largest_texture() == 0) return true;
@@ -345,9 +371,9 @@ void Play::leave() {
 
 AboutProgram& Play::about() { return engine_->about; }
 
-int Play::castle_room() const {
+int Play::visible_room() const {
     const Level& level = engine_->hd_view.rooms().level();
-    return level.floor() == 1 && level.next() < 0 && !engine_->hd_view.is_black() ? level.here() : -1;
+    return level.floor() > 0 && level.next() < 0 && engine_->hd_view.shows_rooms() ? level.here() : -1;
 }
 
 std::string Play::looks() const { return engine_->hd_view.looks(); }
@@ -389,21 +415,57 @@ bool Play::prepare() {
 bool Play::at_stairs() const {
     const HdView& view = engine_->hd_view;
     const ShaderSet& shaders = engine_->hd_view.shaders();
-    return view.is_black() && shaders.is_asked() && !shaders.for_title() && view.rooms().level().floor() > 0 &&
-           drawn_rooms_ != static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright();
+    if (!whole_ || !shaders.is_asked() || drawn_rooms_ == static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright()) return false;
+    // After taking a friend's game, exchange the first buttons before a long shader link can keep us from answering.
+    if (!online_ && !own_game_.empty()) return false;
+    if (view.rooms().level().floor() <= 0) return false;
+    // A saved adventure and a guest can begin on a floor without passing through the forest or taking a stair.
+    // Let the flight finish. Then hold the dark before the very first picture, while the view is still off.
+    return view.on() ? view.is_black() && !shaders.for_title() : engine_->passage.is_drawn() && view.wants_rooms();
 }
 
-void Play::draw_for_rooms() {
+// Without another context, let the opening light cover the five indoor programs too. Wait until the window knows which
+// quality it will keep. Even sending a single link, without asking for the result, can take five seconds on NVIDIA.
+void Play::rooms_before_title() {
+    Vista& vista = engine_->vista;
+    const ShaderSet& shaders = engine_->hd_view.shaders();
+    if (!vista.waits() || !shaders.for_title() || !shaders.is_asked() || program_->options.counted()) return;
+    if (shared_title_ || !is_full(shaders.requested()) || drawn_rooms_ == static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright()) {
+        vista.helper(1);
+        return;
+    }
+    vista.helper(WarmDriver::drawing_share(rooms_since_));  // the title may measure now
+    if (!vista.measured() || vista.expired()) return;
+    constexpr double kPortion = 0.025;
+    const double begun = Clock::now();
+    if (rooms_since_ < 0) rooms_since_ = begun;
+    for (const int shader : shaders.for_rooms()) {
+        while (!drawing_.graphics.is_prepared(shader)) {
+            if (!drawing_.graphics.prepare_shader(shader) || Clock::now() - begun >= kPortion) return;
+        }
+    }
+    draw_for_rooms(true);
+}
+
+void Play::draw_for_rooms(bool before_title) {
     const ShaderSet& shaders = engine_->hd_view.shaders();
     constexpr double kPortion = 0.025;
     const double began = Clock::now();
-    const bool more = room_drawings_.work(shaders.requested(), FirstUses::kRooms, shaders.all_asked_for(), kPortion, shaders.wants_bright());
+    const bool more = room_drawings_.work(shaders.requested(), FirstUses::kRooms, shaders.all_asked_for(before_title), kPortion, shaders.wants_bright());
     program_->spent.add(TimeSpent::kDrawing, "first drawings", Clock::now() - began);
     if (more) return;
     drawn_rooms_ = static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright();
     const FirstUses::Done& done = room_drawings_.done();
-    log_line("First drawings on the stairs: %d in %.3f seconds, the longest %.3f. On the stairs altogether %.3f seconds",
-             done.count, done.seconds, done.longest, Clock::now() - stairs_since_);
+    if (before_title) {
+        log_line("First drawings before the title: %d in %.3f seconds, the longest %.3f. With links %.3f seconds",
+                 done.count, done.seconds, done.longest, Clock::now() - rooms_since_);
+        if (keeping_ == Graphics::Keeping::kHere) keep_shaders();
+        engine_->vista.helper(1);
+        rooms_since_ = -1;
+    } else {
+        log_line("First drawings on the stairs: %d in %.3f seconds, the longest %.3f. On the stairs altogether %.3f seconds",
+                 done.count, done.seconds, done.longest, Clock::now() - stairs_since_);
+    }
     room_drawings_.stop();
 }
 
@@ -527,10 +589,16 @@ bool Play::draw(const ShownPart& part) {
     engine_->hd_view.keep_still(is_still);
     engine_->vista.keep_still(is_still);
     workshop.start(busy_);
-    engine_->passage.before();
-    if (engine_->passage.is_drawn()) draw_rooms();
-    engine_->passage.over(window.width(), window.height());
-    const bool stairs = holds && at_stairs();
+    const bool entering = holds && !view.on() && at_stairs();
+    if (entering) {
+        view.shaders().ask_for(view.shaders().requested());
+        drawing_.graphics.clear(0xff000000);
+    } else {
+        engine_->passage.before();
+        if (engine_->passage.is_drawn()) draw_rooms();
+        engine_->passage.over(window.width(), window.height());
+    }
+    const bool stairs = entering || (holds && at_stairs());
     if (stairs) {
         if (stairs_since_ < 0) stairs_since_ = begin;
         draw_sign(begin - stairs_since_ > 1 ? "NovaLoading_LongStairs" : "NovaLoading_Stairs");
@@ -553,15 +621,31 @@ bool Play::draw(const ShownPart& part) {
     if (programs_ && programs_->thread && programs_->state != BackgroundPrograms::kWorking) {
         programs_->take(drawing_.graphics);
         if (programs_->title) {
+            shared_title_ = programs_->state == BackgroundPrograms::kReady;
             if (programs_->translated.count > 0) view.shaders().know(programs_->translated);
             if (programs_->state == BackgroundPrograms::kFailed) log_line("Title shaders: the second context failed, the window prepares them");
             programs_.reset();
         }
     }
+    if (warm_) {
+        Vista& vista = engine_->vista;
+        ShaderSet& shaders = view.shaders();
+        const bool another = vista.waits() && !vista.expired() && shaders.for_title() && shaders.is_asked() && !warm_->matches(shaders);
+        warm_->follow(drawing_.graphics, shaders, vista.measured(), vista.expired());
+        if (another && warm_->has_left()) {
+            // Automatic may try more than one quality. Only the last set should be drawn.
+            warm_.reset();
+            begin_programs(true);
+        }
+        vista.helper(!warm_ ? 1 : another ? 0 : warm_->share());
+        view.driver_busy(warm_ && !warm_->has_left());
+        if (warm_ && warm_->failed() && warm_->has_left()) warm_.reset();
+    }
+    if (!warm_) rooms_before_title();
     if (stairs) {
         if (!work_on_shaders()) draw_for_rooms();
     } else if (holds || engine_->vista.waits()) work_on_shaders();
-    else if (!programs_ && !waits && view.shaders().for_title() && !view.shaders().are_missing()) begin_programs(false);
+    else if (!warm_ && !programs_ && !waits && view.shaders().for_title() && !view.shaders().are_missing()) begin_programs(false);
     else if (waits && keeping_ != Graphics::Keeping::kHere) drawing_.graphics.forget_programs();  // The quality is found, and nobody wants another one now.
     // One of them from time to time, if there is a new one: a context can also be lost in front of the player.
     constexpr int kEvery = 30;

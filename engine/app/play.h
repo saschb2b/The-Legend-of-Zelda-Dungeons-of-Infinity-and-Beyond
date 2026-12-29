@@ -30,6 +30,8 @@
 
 namespace beyond {
 
+class WarmDriver;
+
 class Split;
 struct Engine;
 struct NativeCode;
@@ -61,6 +63,7 @@ public:
     bool start(const Program& program, const std::string& chip, std::string& error);
     // The end of the game, also when it could not begin.
     void stop();
+    bool finish_helper();  // at shutdown, after the last saves
     // For Program::meanwhile, which may use OpenGL only between these two.
     void suspend();
     void resume();
@@ -136,7 +139,7 @@ public:
     std::string looks() const;  // the quality of the view, in the words of the options
     Graphics& graphics() { return drawing_.graphics; }
     const Graphics& graphics() const { return drawing_.graphics; }  // for what they have painted
-    int castle_room() const;  // -1 outside floor one or between rooms
+    int visible_room() const;  // -1 outside the dungeon or between rooms
     // The names of the shaders that a picture had to wait for (Graphics::late_shaders).
     const std::vector<std::string_view>& late_shaders() const { return drawing_.graphics.late_shaders(); }
     // Writes into the log what library/device_report.h knows, under a line that says when.
@@ -158,7 +161,8 @@ private:
     void begin_programs(bool title);
     bool work_on_shaders();
     bool at_stairs() const;
-    void draw_for_rooms();
+    void draw_for_rooms(bool before_title = false);
+    void rooms_before_title();
     void keep_shaders();
     void draw_rooms();
     void draw_sign(const char* name);  // The game stands still, and this script says over its picture why.
@@ -200,7 +204,10 @@ private:
     Graphics::Keeping keeping_ = Graphics::Keeping::kNowhere;  // who keeps translated shaders for the next start,
     double waited_ = 0;                                        // and how long somebody had waited for them when all were there
     std::unique_ptr<BackgroundPrograms> programs_;
+    std::unique_ptr<WarmDriver> warm_;
     int title_quality_ = -1;
+    bool shared_title_ = false;
+    double rooms_since_ = -1;
     FirstUses room_drawings_{drawing_.graphics};
     double stairs_since_ = -1;  // when the second black picture began
     int drawn_rooms_ = -1;  // quality and light of the last complete set

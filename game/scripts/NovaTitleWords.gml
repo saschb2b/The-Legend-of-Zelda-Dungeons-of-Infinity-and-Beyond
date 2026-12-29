@@ -59,6 +59,8 @@ function NovaTitleWords_Draw(time, waits) {
         NovaTitleWords_DrawLine(NovaTitleWords_Strength(time), 0);
         return;
     }
+    // While the place is coming the light in the middle already speaks for it. The words can still be fading when it is there.
+    if (time < NovaTitle_Spark + 11 || !NovaTitle_Waiting(time)) return;
     var says = NovaTitle_Smooth(60, 120, waits) * words.part;
     NovaTitleWords_DrawLine(0.5 * says, 0);
     if (says <= 0) return;

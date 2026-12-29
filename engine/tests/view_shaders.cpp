@@ -202,12 +202,26 @@ void test_waiting(Graphics& graphics, Quality quality) {
     int pictures = 1;
     shaders.ask_for(quality, {}, true);
     check(shaders.are_missing(), name + ": then something is missing");
+    const auto outside = shaders.for_first_picture();
+    shaders.leave_forest(true);
+    check(shaders.leaves_forest() && shaders.for_first_picture().size() < outside.size(), name + ": the window can begin with just the title");
+    while (shaders.work()) pictures++;
+    check(shaders.ready(quality) && shaders.share() == 1, name + ": the title can open while another context still prepares the forest");
+    shaders.ask_for_forest(quality, false);
+    check(!shaders.leaves_forest() && shaders.are_missing(), name + ": when the flight ends the window takes over any missing outdoor work");
+    shaders.ask_for(quality, {}, true);
+    shaders.leave_forest(false);
+    check(shaders.are_missing(), name + ": without a helper the title prepares the rest too");
     while (shaders.work()) pictures++;
     check(shaders.ready(quality) && shaders.share() == 1, name + ": the title can begin");
     shaders.choose(quality);
     const std::vector<int> rooms = shaders.for_rooms();
     const size_t deferred = is_full(quality) ? 5u : quality == Quality::kSmallest ? 3u : 0u;
     check(rooms.size() == deferred, name + ": only the programs for rooms are left to prepare");
+    const auto inside = shaders.all_asked_for(true);
+    for (const int shader : rooms) {
+        check(std::find(inside.begin(), inside.end(), shader) != inside.end(), name + ": the room drawings before the title include every deferred shader");
+    }
     if (is_full(quality)) {
         for (const auto kind : {ShaderSet::kOpenRelief, ShaderSet::kOpenBody}) check(graphics.is_prepared(shaders[kind]), name + ": the grove has its shaders");
         for (const auto kind : {ShaderSet::kRelief, ShaderSet::kBody, ShaderSet::kFairyPool, ShaderSet::kWindow, ShaderSet::kTallWindow}) {

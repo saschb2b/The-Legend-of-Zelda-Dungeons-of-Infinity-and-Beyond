@@ -6,6 +6,10 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#. One line under the opening light if the game needs more than ten seconds to prepare its pictures
+msgctxt "start.preparing"
+msgid "Getting ready. The first start takes longest."
+
 #. One word in small letters under a little light, while the game opens or a floor is made
 msgctxt "start.wait"
 msgid "Loading"
