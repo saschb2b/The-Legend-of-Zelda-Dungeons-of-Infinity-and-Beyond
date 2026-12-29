@@ -1,0 +1,40 @@
+{
+  "id": 42154,
+  "type": "House",
+  "x": 512,
+  "y": 0,
+  "width": 256,
+  "height": 256,
+  "name": "Store",
+  "properties": {
+    "ForceWallTheme": 12,
+    "House_MapGridX": 2,
+    "House_MapGridY": 0
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Objs": [
+    {"id":42163, "gid":85, "type":"Foods", "x":48, "y":40, "width":64, "height":32, "name":"Store"},
+    {"id":42164, "gid":85, "type":"Foods", "x":144, "y":160, "width":64, "height":32, "name":"Store"},
+    {"id":42165, "gid":85, "type":"Foods", "x":48, "y":160, "width":64, "height":32, "name":"Store"},
+    {"id":42166, "gid":85, "type":"Foods", "x":48, "y":104, "width":64, "height":32, "name":"Store"},
+    {"id":42172, "gid":209, "type":"Sitting", "x":184, "y":64, "width":16, "height":23, "name":"Miner_ShopKeeper", "properties":{"Dialogue":"Minga minga mac oh ho!", "NoWall":""}},
+    {"id":42174, "gid":177, "x":160, "y":48, "width":16, "height":48},
+    {"id":42175, "gid":173, "x":176, "y":96, "width":32, "height":24},
+    {"id":42176, "gid":175, "x":208, "y":96, "width":8, "height":24},
+    {"id":42177, "gid":178, "x":160, "y":96, "width":16, "height":24},
+    {"id":42178, "gid":176, "x":160, "y":40, "width":16, "height":8},
+    {"id":42182, "gid":161, "x":112, "y":40, "width":48, "height":24},
+    {"id":42183, "gid":160, "type":"1", "x":176, "y":32, "width":32, "height":32},
+    {"id":42186, "gid":192, "type":"Flip", "x":160, "y":72, "width":16, "height":16}
+  ],
+  "WallsUpper": [
+    {"id":42155, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":42156, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":42157, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":42158, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":42159, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":42160, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":42161, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":42162, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ]
+}
