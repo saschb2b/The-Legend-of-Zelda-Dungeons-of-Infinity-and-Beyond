@@ -169,6 +169,13 @@ function NovaPicture_Draw() {
         surface_reset_target();
         NovaStatus_LookForNew(Status);
         draw_surface_ext(NovaHUD, layout.x, layout.y, layout.scale, layout.scale, 0, c_white, own);
+        if (NovaTimer_Here() && !menu && !modal && !travel && !common) {
+            var capacity = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
+            NovaUI_Begin(layout.x, layout.y, layout.scale);
+            global.NovaUI.alpha = own * oHUD.MainAlpha;
+            NovaTimer_Draw(layout.width - 95 + clamp(capacity, 5, 10) * 8, 26 + ceil(capacity / 10) * 8, NovaTimer_Elapsed(), layout);
+            NovaUI_End();
+        }
     }
 
     gpu_set_texfilter(filter);
@@ -180,7 +187,7 @@ function NovaPicture_Draw() {
         NovaPrices_Draw(layout, !global.ArcadeVP_Show && things);
         NovaPassing_Draw(layout, strip && !ends && !travel && !modal && !NovaStatusCovers());
         NovaSides_Draw(layout, status && !ends, is_told && !modal && !global.ArcadeVP_Show && own > 0);
-        if (!common) NovaStatus_Draw(layout, strip && !ends && own > 0);
+        if (!common) NovaStatus_Draw(layout, strip && !ends && own > 0, !menu && !modal && !travel);
         if (is_told) NovaPlace_Draw(layout, menu);
         NovaAlert_Draw(layout, !menu && !global.ArcadeVP_Show && is_told);
         NovaOver_Draw(layout);

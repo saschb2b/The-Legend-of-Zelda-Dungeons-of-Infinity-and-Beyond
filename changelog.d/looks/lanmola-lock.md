@@ -1,0 +1,1 @@
+- **The view behind Link stays steadier when you target a sandworm.** The gold arrow sits closer to its head. Link can turn to strike as it passes without swinging the whole room around him.

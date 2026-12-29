@@ -482,6 +482,16 @@ double RoomModels::ground_at(double x, double y, bool lower) const {
     return room ? room->relief.ground_at(x, y, lower) : 0;
 }
 
+bool RoomModels::has_liquid(const Rectangle& part, bool lower) const {
+    bool found = false;
+    each_liquid(part, [&](int map, const Rectangle& tile) {
+        if (found) return;
+        const bool same_floor = lower ? map == RoomTiles::kWaterLower : (map == RoomTiles::kWater || map == RoomTiles::kWalls);
+        if (same_floor && tile.left < part.right && tile.right > part.left && tile.top < part.bottom && tile.bottom > part.top) found = true;
+    });
+    return found;
+}
+
 bool RoomModels::is_ground(const Rectangle& part, bool lower) const {
     const RoomModel* const room = room_at((part.left + part.right) / 2, (part.top + part.bottom) / 2);
     const std::vector<uint8_t>* const mostly = room ? &room->ground[!lower].is_mostly : nullptr;

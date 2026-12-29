@@ -21,7 +21,7 @@ options.between, options.language, options.hd2d_quality, options.smooth_motion, 
 options.hd2d_blur, options.music, options.sfx, options.vibration, options.touch_size, options.touch_clear, options.look_speed, options.shaking, options.flashes, options.dark = 95
 options.fire = 117
 options.motion, options.light, options.play = 180
-options.item_messages, options.skip_title, options.seasons, options.lantern, options.app_list, options.hd2d, options.crt, options.square_pixels, options.integer_scale, options.gore, options.full_screen, options.assist_hearts, options.assist_rupees, options.look_invert = 140
+options.item_messages, options.skip_title, options.seasons, options.lantern, options.app_list, options.hd2d, options.crt, options.square_pixels, options.integer_scale, options.gore, options.run_timer, options.full_screen, options.assist_hearts, options.assist_rupees, options.look_invert = 140
 options.touch_layout, options.gamepad, options.keyboard, options.updates, options.statistics, options.credits, options.benchmark = 113
 options.device.default, options.device.custom, options.hdr_white.custom, options.hdr_white.automatic = 60
 options.hdr_page.automatic, options.hdr_white.nits = 148

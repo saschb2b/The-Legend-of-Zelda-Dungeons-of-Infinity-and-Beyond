@@ -54,7 +54,7 @@ function NovaStatus_Scale(layout) {
     return max(min(fit, 2), fit * 0.75);
 }
 
-function NovaStatus_Draw(layout, there) {
+function NovaStatus_Draw(layout, there, playing) {
     var status = Status;
     var part = NovaUI_Move(status.motion, there, 6);
     status.passed = clamp((current_time - status.time) * 0.06, 0, 6);
@@ -81,6 +81,15 @@ function NovaStatus_Draw(layout, there) {
     NovaStatus_DrawHalf(status.halves[1], layout, [hearts_x, share.step, share.columns, share.shade[0], share.shade[1], capacity, NovaStatus_Health(capacity), oHUD.HealthLowPulse > 0, raised, NovaPartyStatus_Whose()],
         raised ? [hearts_x - 10, -NovaStatusAbove - 3, width + 20 - hearts_x, NovaStatusAbove + 3]
         : [hearts_x - 34 - share.shade[0] - soft, -64 - soft, width + 98 + share.shade[0] - hearts_x + 2 * soft, 108 + 9 * tall + 2 * soft], alpha, NovaStatus_PaintHearts, [hearts_x, capacity, share]);
+    if (playing && NovaTimer_Here()) {
+        var right = hearts_x + min(capacity, share.columns) * share.step - 1;
+        var high = ceil(capacity / share.columns) * share.step;
+        var top = raised ? NovaStatusMiddle + high / 2 + 2 : 14 + high;
+        if (raised && global.NovaFrameRate > 0 && top > -13) top = 12;
+        if (!raised && share.folded && top < 42 && right - share.counters - share.wide < 66) top = 42;
+        global.NovaUI.alpha = alpha * NovaStatus_Shown(status.halves[1]);
+        status.places[4] = NovaTimer_Draw(right, top, NovaTimer_Elapsed(), layout);
+    } else if (array_length(status.places) > 4) array_pop(status.places);
     NovaUI_End();
     status.seen = true;
 }
@@ -265,7 +274,10 @@ function NovaStatus_InRoom(boxes, layout, scale) {
 // Whether one half hides something of a body: the first has two places. A corner that touches the other doesn't count, and in the first
 // units of the picture there is nothing to see
 function NovaStatus_Hides(places, half, body) {
-    for (var i = half == 0 ? 0 : half + 1; i <= half + 1; i++) {
+    // The timer, if present, fades with the hearts.
+    var last = half == 1 && array_length(places) > 4 ? 4 : half + 1;
+    for (var i = half == 0 ? 0 : half + 1; i <= last; i++) {
+        if (half == 1 && i == 3) continue;
         var place = places[i];
         var across = min(body[0] + body[2], place[0] + place[2]) - max(body[0], place[0]);
         var down = min(body[1] + body[3], place[1] + place[3]) - max(body[1], place[1] == 0 ? 10 : place[1]);

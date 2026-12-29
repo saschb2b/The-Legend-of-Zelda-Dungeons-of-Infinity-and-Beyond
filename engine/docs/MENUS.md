@@ -25,6 +25,7 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | `NovaLost` | Opens the pause menu when the controller in the player's hands [goes](SYSTEM.md#controllers) |
 | `NovaDevice` | The quiet lines at the foot of `Options > About`: [what this runs on and how fast](PLATFORMS.md#what-a-device-says) |
 | `NovaStatistics` | The question before the main menu is seen for the first time whether the game may send anonymous statistics, the same page behind `Options > Game > Statistics`, and the list of all that is sent. [What they say](../../docs/STATISTICS.md) |
+| `NovaTimer` | [The run timer](INTERFACE.md#run-timer) under the hearts and its preview in `Options > Display` |
 | `NovaPace` | [The frame rate](PLATFORMS.md#the-frame-rate) in the corner of every picture, for who has switched it on in `Options > Display` |
 | `NovaSmooth` | The row *Smooth motion* of `Options > Display`: more pictures [between two steps](SYSTEM.md#pictures-between-two-steps), which only shows where the display is faster than the game |
 | `NovaLimit` | The row *Frame limit* beside it: [no more pictures a second than that](SYSTEM.md#no-more-pictures-than-wanted) |

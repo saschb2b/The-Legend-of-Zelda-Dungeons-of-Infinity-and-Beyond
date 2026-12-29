@@ -330,6 +330,12 @@ msgid "Integer scaling"
 msgctxt "options.integer_scale.help"
 msgid "Enlarges the picture by whole numbers only, so that all pixels have the same size. Leaves wider borders."
 
+msgctxt "options.run_timer"
+msgid "Run timer"
+
+msgctxt "options.run_timer.help"
+msgid "Show the time that counts towards your best time."
+
 msgctxt "options.gore"
 msgid "Blood and remains"
 

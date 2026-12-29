@@ -25,6 +25,12 @@ function NovaThird_Usual(_eye) {
     if (NovaThird_Speaker() != noone) return {down: 9, away: 62};
     if (oLink.State == LinkState.HoldingItem) return {down: 6, away: 66};
     NovaThird_CountFoes(_eye);
+    if (_eye.lanmola) {
+        // Leave room for a high arc across the sand. Widen with his distance from the middle, independent of which way he turns.
+        var radius = point_distance(oLink.x, oLink.y, global.CurrentRoomX + global.CurrentRoomW / 2, global.CurrentRoomY + global.CurrentRoomH / 2);
+        var across = clamp((radius - 32) / 55, 0, 1);
+        return {down: lerp(35, over, across), away: lerp(126, 166, across)};
+    }
     if (_eye.foes > 0) {
         var boss = global.CurrentRoomIndex == global.Level.RoomIndex_Boss, much = min(_eye.foes, 4) / 4;
         down = boss ? 22 : down + lerp(3, 13, much);

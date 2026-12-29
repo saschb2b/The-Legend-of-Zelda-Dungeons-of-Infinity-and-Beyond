@@ -78,7 +78,7 @@ def play(character, floor):
 
 # Walks that are another one in the flat view, or none. Chance builds other floors there
 FLAT = {'items': 'items-flat', 'hurry': 'hurry-flat', 'taps-game': 'taps-items-flat', 'taps-answers': 'taps-answers-flat', 'first-press': 'first-press-flat',
-        'keys': 'keys-flat', 'ways': 'ways-flat', 'taps-display': None, 'look': None,
+        'keys': 'keys-flat', 'ways': 'ways-flat', 'taps-display': None, 'look': None, 'run-timer': None, 'run-timer-again': None,
         'evening': None, 'hints': None, 'taps-phone-answers': 'taps-phone-answers-flat', 'taps-phone-sign': 'taps-phone-sign-flat', 'taps-phone': None,
         'taps-phone-layout-title': None, 'taps-phone-layout-upright': 'taps-phone-layout-upright-flat'}
 # And from 10:11 on, where the bag has its parts one below the other, so there is something above its first row
@@ -245,6 +245,14 @@ WALKS = {
         down =at_1 @fire A =at_0 @steady down =at_0 @dark right*10 =at_10 @lighter
         down =at_0 @hearts A =at_1 @hearts-on A down =at_0 @rupees A =at_1
         X =asks_row_0 @restore down A =at_0 up*2 =at_0 up =at_1 up =at_10 up =at_10 up =at_0 B =menu_home"""),
+    # Set it with a controller, close the game and come back. The pause menu reads the same option and can restore its default.
+    'run-timer': ('new', play(0, 1), '''
+        [clear] SELECT +12 down A R down*7 =Display_row_7_at_0 @off A =Display_row_7_at_1 @on B B +20 =playing'''),
+    'run-timer-again': ('run-timer', play(0, 1), '''
+        [clear] [set global Time_PlayingTotalSaved 3745000000] +30 =playing @hour
+        [call NovaTimerCheck 0] +30 @paused [call NovaTimerCheck 1] +30 [call NovaTimerCheck 2] +30 @finished [call NovaTimerCheck 3]
+        SELECT +12 down A R down*7 =Display_row_7_at_1 @kept
+        X =asks_row_0 down A =Display_row_7_at_0 @reset B B +20 =playing @without'''),
     'options': ('book', MENU, '''
         up up A =options_Game_row_0 @game down @game-messages down @game-title down @game-seasons A @game-seasons-on A
         down =Game_row_4_at_1 @game-lantern A =Game_row_4_at_0 @game-lantern-off X down A =Game_row_4_at_1 R =options_Display @display-view up @display-benchmark up @display-rate A @display-rate-on A @display-rate-details A
@@ -345,7 +353,8 @@ WALKS = {
         217,70 =challenges_row_1_with_2-1-000000000000 217,70>217,140~20 =challenges_row_1_with_2-1-000000000000 217,70 =challenges_row_1_with_2-1-000000100000 @value 365,241 =menu_setup_row_2 200,190 =menu_replace_row_0 @replace 200,158 =menu_setup 365,241 =menu_home'''),
     'taps-display': ('book', MENU, '''
         110,197 =menu_options_Game_row_0 117,13 =options_Display_row_0_at_1 216,59 =Display_row_1_at_0 216,59 =Display_row_1_at_1 @camera 216,59 =Display_row_1_at_0
-        216,77 =Display_row_2_at_3 @quality 216,77 =Display_row_2_at_4 184,77 =Display_row_2_at_0 152,77 =Display_row_2_at_4 60,77 =Display_row_2_at_4 @quality-best 210,113 =Display_row_4_at_0 60,149 =Display_row_6 60,149>60,65~20 +40 60,149 =Display_row_10'''),
+        216,77 =Display_row_2_at_3 @quality 216,77 =Display_row_2_at_4 184,77 =Display_row_2_at_0 152,77 =Display_row_2_at_4 60,77 =Display_row_2_at_4 @quality-best 210,113 =Display_row_4_at_0 60,149 =Display_row_6 60,149>60,65~20 +40 60,149 =Display_row_11
+        60,77 =Display_row_7_at_0 216,77 =Display_row_7_at_1 @timer 216,77 =Display_row_7_at_0'''),
     # The same over a game
     'taps-game': (None, play(0, 6), MANY_THINGS + '''
         START +8 =inventory_page_1_cell_0 220,38 =cell_1 @second 220,38 =cell_1_action_0 @actions 276,172>276,100~20 =cell_1_action_0 276,172 =cell_1_in_hand_6 220,38 =cell_1_action_0 276,172 =cell_1_in_hand_6 306,127 =page_2_cell_3 306,127 =page_5_cell_0 @bag 47,35 =page_0_cell_0
@@ -354,7 +363,7 @@ WALKS = {
     # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. A complete tour has these on the phone that they are written for
     'taps-phone': ('book', MENU, '''
         +20 @home 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 @display 60,167 =Display_row_3_at_5 @marked 60,167>60,89~24 +20 =Display_row_3_at_5 @pulled 60,187 =Display_row_6_at_1 @below
-        60,190>60,60~8 +40 =Display_row_6_at_1 @thrown 60,196 =Display_row_10_at_0 @last 218,60>218,205~8 +40 218,60>218,205~8 +40 =Display_row_10_at_0 @first 60,89 =Display_row_1_at_0 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4
+        60,190>60,60~8 +40 =Display_row_6_at_1 @thrown 60,196 =Display_row_11_at_0 @last 218,60>218,205~8 +40 218,60>218,205~8 +40 =Display_row_11_at_0 @first 60,89 =Display_row_1_at_0 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4
         218,167>218,120~20 +20 =Display_row_2_at_4 down =Display_row_3_at_5
         169,13 =options_Audio_row_0_at_0 180,48>184,130~20 =Audio_row_0_at_0 137,48>202,52~30 =Audio_row_0_at_10 @dragged 202,48>130,48~30 =Audio_row_0_at_0 180,85>208,85~20 =Audio_row_1_at_0 222,13 =options_Controls_row_0_at_1 @controls
         151,48 =Controls_row_0_at_0 @pad 218,48 =Controls_row_0_at_1 60,89 =Controls_row_1_at_4 @size 148,89>196,89~50@size-dragged=Controls_row_1_at_14_over_the_title =Controls_row_1_at_14 @large 191,89>148,89~50 =Controls_row_1_at_4
