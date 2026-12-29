@@ -1,1 +1,1 @@
-draw_self();
+NovaFlash_DrawExplosion();

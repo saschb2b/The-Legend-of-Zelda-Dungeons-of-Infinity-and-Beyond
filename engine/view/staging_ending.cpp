@@ -38,7 +38,8 @@ void Staging::open_gate() {
         return;
     }
     const float there = gate_.soft(), time = static_cast<float>(time_ % 100000);
-    const float flash = crystals ? std::clamp(static_cast<float>(read(crystals, "AttackScreenFade")), 0.0f, 1.0f) : 0;
+    const float strength = static_cast<float>(global("NovaFlashes", 10) / 10);
+    const float flash = crystals ? strength * std::clamp(static_cast<float>(read(crystals, "AttackScreenFade")), 0.0f, 1.0f) : 0;
     stage_.light = both(stage_.light, mix(kWhite, {0.90f, 0.90f, 0.93f}, there));
     stage_.lamps *= 1 - 0.25f * there;
     stage_.near = std::max(stage_.near, 1 + 0.12f * there);
@@ -51,7 +52,7 @@ void Staging::open_gate() {
     stage_.show(spot);
     dissolve(0.8f * there, kOfCrystals * 0.8f);
     if (flash > 0) stage_.veil = {{0.88f, 0.94f, 1.0f}, flash, mix(0, 420, flash * flash), mix(150, 900, flash)};
-    const float struck = 1 - part_of(static_cast<float>(struck_), 4, 46);
+    const float struck = strength * (1 - part_of(static_cast<float>(struck_), 4, 46));
     stage_.add(kGateLight, gate_at_, 12, 118 + 40 * struck, mix(kOfGate, kWhite, struck) * ((0.7f + 0.25f * static_cast<float>(gate_hits_) + 2.4f * struck) * there), 0.06f,
                Stage::kShadesOfThings);
     if (!crystals || read(crystals, "Start") < 0.5) return;
