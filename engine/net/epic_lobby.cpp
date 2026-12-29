@@ -30,8 +30,10 @@ EOS_Lobby_AttributeData attribute(const char* key, const char* value) {
 
 void Room::create() {
     // The service reserves the code in one operation, even if two hosts pick it at the same instant.
-    std::random_device draw;
-    for (auto& thing : code.things) thing = static_cast<uint8_t>(draw() % 12);
+    if (!shared) {
+        std::random_device draw;
+        for (auto& thing : code.things) thing = static_cast<uint8_t>(draw() % 12);
+    }
     const auto id = "Beyond" + letters(code);
     const auto version = bucket();
     EOS_Lobby_CreateLobbyOptions options{};
@@ -47,7 +49,7 @@ void Room::create() {
     sdk.Lobby_CreateLobby(lobbies, &options, this, [](const EOS_Lobby_CreateLobbyCallbackInfo* event) {
         Room& self = room(event->ClientData);
         if (event->ResultCode == Result::EOS_Success) self.lobby = event->LobbyId;
-        if (event->ResultCode == Result::EOS_Lobby_LobbyAlreadyExists && !self.retiring && self.attempts < 6) self.create();
+        if (event->ResultCode == Result::EOS_Lobby_LobbyAlreadyExists && !self.shared && !self.retiring && self.attempts < 6) self.create();
         else if (self.finished(event->ResultCode)) self.publish();
     });
 }

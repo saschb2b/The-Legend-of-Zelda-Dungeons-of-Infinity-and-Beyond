@@ -51,7 +51,7 @@ struct Room {
     std::string name, lobby;
     bool host = false;
     bool starting = false, busy = false, retiring = false, renewing = false;
-    bool any_version = false;
+    bool any_version = false, shared = false;
     int attempts = 0;
     double now = -1, began = 0, deadline = 0, again = 0;
 

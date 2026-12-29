@@ -15,7 +15,10 @@ struct Meeting {
     struct Code { std::array<std::uint8_t, 4> things; };  // each 0 to 11
     virtual ~Meeting() = default;
     virtual void step(double now) = 0;  // seconds
-    virtual void invite(const std::string& name, int most) = 0;  // including the host
+    virtual bool at_home() const { return false; }
+    virtual bool online() const { return true; }
+    virtual void allow_internet(bool) {}
+    virtual void invite(const std::string& name, int most, const Code* shared = nullptr) = 0;  // including the host
     virtual void join(const Code& code, const std::string& name) = 0;
     virtual void answer(bool yes) = 0;
     virtual void leave() = 0;
@@ -37,6 +40,7 @@ struct Meeting {
     virtual std::string friend_name(int guest) const { return guest == 1 ? friend_name() : ""; }
     virtual void answer(int guest, bool yes) { if (guest == 1) answer(yes); }
     virtual std::unique_ptr<Wire> take_wire(int guest) { return guest == 1 ? take_wire() : nullptr; }
+    virtual void full(int guest) { answer(guest, false); }
     virtual void part(int guest) { if (guest == 1) leave(); }
 };
 

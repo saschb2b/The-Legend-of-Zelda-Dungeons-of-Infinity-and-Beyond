@@ -16,6 +16,9 @@ public:
     Packets* packets() { return packets_.get(); }
     void lost(Meeting::Why why = Meeting::Why::kGone);
     bool active() const;
+    bool at_home() const { return meeting_ && meeting_->at_home(); }
+    bool online() const { return meeting_ && meeting_->online(); }
+    void allow_internet(bool yes) { if (meeting_) meeting_->allow_internet(yes); }
     bool can() const { return meeting_ != nullptr; }
     void invite(const std::string& name, int most);
     void join(Meeting::Code code, const std::string& name, int most);

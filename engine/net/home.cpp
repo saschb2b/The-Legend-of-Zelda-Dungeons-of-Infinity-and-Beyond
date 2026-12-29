@@ -13,11 +13,12 @@
 #include <algorithm>
 #include <cstring>
 #include <deque>
+#include <random>
 #include <utility>
 
 #include <SDL_timer.h>
 
-#include "core/bytes.h"
+#include "net/home_packet.h"
 
 namespace beyond {
 
@@ -47,10 +48,7 @@ bool same(const sockaddr_in& a, const sockaddr_in& b) {
     return a.sin_addr.s_addr == b.sin_addr.s_addr && a.sin_port == b.sin_port;
 }
 
-// Every datagram names the invitation and this particular knock. A late answer from last time does not count.
-enum Kind : uint8_t { kKnock, kWait, kYes, kNo, kWrong, kBusy, kGame, kLeft };
-constexpr size_t kHeader = 18, kName = 12, kMost = 1100;
-constexpr uint32_t kMagic = 0x59444e42;
+using namespace home;
 
 struct Visitor {
     sockaddr_in address{};
@@ -66,12 +64,7 @@ struct Peer : Visitor {
 };
 
 std::string read_name(Bytes message) {
-    std::string name;
-    for (size_t i = kHeader; i < message.size; i++) {
-        const auto c = message.u8(i);
-        if (c >= ' ' && c <= '~') name.push_back(static_cast<char>(c));
-    }
-    return name.empty() ? "Friend" : name;
+    return {reinterpret_cast<const char*>(message.data + kHeader), message.size - kHeader};
 }
 
 struct HomePort {
@@ -84,7 +77,8 @@ struct HomePort {
     double now = 0;
     std::shared_ptr<Peer> peers[4];
     unsigned visits[4]{};
-    std::deque<Visitor> refused;
+    struct Past { Visitor who; Kind reply; };
+    std::deque<Past> refused;
     Why why = Why::kNothing;
     std::array<uint8_t, kHeader> header{};
     std::string name;
@@ -163,9 +157,8 @@ struct HomePort {
         sockaddr_in from{};
         Bytes message;
         for (int n = 0; n < 128 && take(from, message); n++) {
-            if (message.size < kHeader || message.u32(0) != kMagic || std::memcmp(message.data + 6, header.data() + 6, 4)) continue;
+            if (!valid(message, header.data() + 6)) continue;
             const auto kind = message.u8(5);
-            if (kind != kGame && message.size > kHeader + kName) continue;
             const auto number = message.i64(10);
             if (host && kind == kKnock) {
                 knock(from, number, message);
@@ -178,7 +171,9 @@ struct HomePort {
             if (!host && peers[0] && peers[0]->state != State::kTogether && peers[0]->state != State::kFailed) {
                 auto& one = *peers[0];
                 if (from.sin_port != htons(port) || one.number != number || (one.state == State::kJoining && !peer)) continue;
+                if (kind == kGame || kind == kKnock || (kind == kLeft && one.state != State::kJoining)) continue;
                 if (kind == kWrong || message.u8(4) != kWireVersion) why = Why::kOtherVersion;
+                else if (kind == kLeft) why = Why::kGone;
                 else if (kind == kNo) why = Why::kRefused;
                 else if (kind == kBusy) why = Why::kFull;
                 else if (kind == kYes || kind == kWait) {
@@ -190,7 +185,12 @@ struct HomePort {
                 continue;
             }
             if (!peer || message.u8(4) != kWireVersion) continue;
-            if (kind == kLeft || message.size > kHeader + kMost) peer->state = State::kFailed;
+            if (kind == kLeft) {
+                if (host && !peer->taken) {
+                    for (int i = 1; i < most; ++i) if (peers[i].get() == peer) part(i);
+                } else peer->state = State::kFailed;
+                continue;
+            }
             if (peer->state == State::kTogether && kind == kGame && peer->waiting.size() < 128)
                 peer->waiting.emplace_back(message.data + kHeader, message.data + message.size);
         }
@@ -199,7 +199,7 @@ struct HomePort {
     void knock(const sockaddr_in& from, int64_t number, Bytes message) {
         if (message.u8(4) != kWireVersion) return send(from, number, kWrong);
         for (const auto& past : refused) {
-            if (past.number == number && past.address.sin_port == from.sin_port) return send(from, number, kNo);
+            if (past.who.number == number && past.who.address.sin_port == from.sin_port) return send(from, number, past.reply);
         }
         int free = 0;
         for (int place = 1; place < most; place++) {
@@ -227,15 +227,15 @@ struct HomePort {
         send(from, number, kWait);
     }
 
-    void part(int place) {
+    void part(int place, Kind reply = kNo) {
         auto peer = std::move(peers[place]);
         if (!peer) return;
         if (host) {
             if (refused.size() == 8) refused.pop_front();
-            refused.push_back({peer->address, peer->number});
+            refused.push_back({{peer->address, peer->number}, reply});
         }
-        if (peer->state == State::kKnocking) send(*peer, kNo);
-        if (peer->state == State::kTogether) send(*peer, kLeft);
+        if (peer->state == State::kKnocking) send(*peer, reply);
+        if (peer->state == State::kTogether || peer->state == State::kJoining) send(*peer, kLeft);
         peer->state = State::kFailed;
         peer->waiting.clear();
     }
@@ -246,7 +246,7 @@ public:
     HomeWire(const std::shared_ptr<HomePort>& port, std::shared_ptr<Peer> peer) : port_(port), peer_(std::move(peer)) {}
     void step(double) override {}
     void send(const uint8_t* bytes, size_t size) override {
-        if (auto port = port_.lock(); port && peer_->state == Meeting::State::kTogether) port->send(*peer_, kGame, bytes, size);
+        if (auto port = port_.lock(); port && bytes && size && peer_->state == Meeting::State::kTogether) port->send(*peer_, kGame, bytes, size);
     }
     State state() const override {
         return !port_.expired() && peer_->state == Meeting::State::kTogether ? State::kOpen : State::kClosed;
@@ -269,13 +269,15 @@ private:
 class HomeMeeting : public Meeting {
 public:
     HomeMeeting(uint16_t port, bool loop) : port_(port), loop_(loop) {}
-    void invite(const std::string& name, int most) override {
+    bool at_home() const override { return true; }
+    bool online() const override { return false; }
+    void invite(const std::string& name, int most, const Code* shared) override {
         if (!begin(true, name)) return;
-        line_->most = most;
-        auto number = SDL_GetPerformanceCounter();
-        for (auto& thing : code_.things) {
-            thing = static_cast<uint8_t>(number % 12);
-            number /= 12;
+        line_->most = std::clamp(most, 2, 4);
+        if (shared) code_ = *shared;
+        else {
+            std::random_device draw;
+            for (auto& thing : code_.things) thing = static_cast<uint8_t>(draw() % 12);
         }
         tell_code();
     }
@@ -309,6 +311,7 @@ public:
             }
         }
         line_->receive();
+        if (!line_->host && line_->peers[0]->state == State::kFailed) return fail(line_->why == Why::kNothing ? Why::kGone : line_->why);
         for (int i = 1; i <= 3; i++)
             if (state(i) == State::kKnocking && now - line_->peers[i]->since > 10) answer(i, false);
     }
@@ -325,6 +328,7 @@ public:
         line_.reset();
         why_ = Why::kNothing;
     }
+    void full(int guest) override { if (state(guest) == State::kKnocking) line_->part(guest, kBusy); }
     void part(int guest) override { if (is_guest(guest)) line_->part(guest); }
     State state() const override {
         if (!line_) return why_ == Why::kNothing ? State::kOff : State::kFailed;

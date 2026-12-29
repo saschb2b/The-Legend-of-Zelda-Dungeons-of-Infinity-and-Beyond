@@ -46,7 +46,7 @@ public:
         default: break;
         }
     }
-    void invite(const std::string&, int) override {
+    void invite(const std::string&, int, const Code*) override {
         leave();
         code_ = kCode;
         begin(State::kAsking, 30);
