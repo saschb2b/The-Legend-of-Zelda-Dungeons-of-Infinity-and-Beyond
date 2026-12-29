@@ -1,4 +1,5 @@
 #include "net/home.h"
+#include "net/nearby.h"
 #include "tests/system_checks.h"
 
 using namespace beyond;
@@ -6,6 +7,30 @@ using namespace beyond;
 namespace {
 
 using State = Meeting::State;
+
+void service() {
+    using namespace home;
+    std::vector<uint8_t> reply(std::begin(kQuestion), std::end(kQuestion));
+    reply[2] = 0x84;
+    reply[7] = 1;
+    reply.insert(reply.end(), {0xc0, 12, 0, 12, 0, 1, 0, 0, 0, 10, 0, 37, 34, 'H', '-'});
+    reply.insert(reply.end(), 32, 'E');
+    reply.insert(reply.end(), {0xc0, 12});
+    for (size_t i = 0; i < reply.size(); ++i) check(!nearby({reply.data(), i}, false), "unfinished service");
+    const Bytes message{reply.data(), reply.size()};
+    check(nearby(message, false) && !nearby(message, true), "a phone invites");
+    reply[sizeof kQuestion + 13] = 'G';
+    check(nearby(message, true) && !nearby(message, false), "a phone wants to join");
+    reply.back() = static_cast<uint8_t>(reply.size() - 2);
+    check(!nearby(message, true), "a pointer to itself");
+    reply.pop_back();
+    reply.pop_back();
+    reply.insert(reply.end(), kQuestion + 12, std::end(kQuestion) - 4);
+    reply[sizeof kQuestion + 11] = static_cast<uint8_t>(35 + sizeof kQuestion - 16);
+    check(nearby({reply.data(), reply.size()}, true), "whole name");
+    reply.back() = 1;
+    check(!nearby({reply.data(), reply.size()}, true), "another service");
+}
 
 void several(bool loop) {
     auto meeting = [loop] { return loop ? loop_meeting() : home_meeting(43879); };
@@ -69,6 +94,7 @@ void several(bool loop) {
 }  // namespace
 
 int main() {
+    service();
     auto host = loop_meeting(), guest = loop_meeting();
     if (!host || !guest) return 0;
     host->invite("A friend with a long name", 2);

@@ -5,6 +5,7 @@ import android.app.ApplicationExitInfo;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Rect;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -172,6 +173,22 @@ public final class GameActivity extends SDLActivity {
      *  there: JSON, who sends it, and one more line for the request or "". */
     public Download load(String address, long from, boolean checked, String[] sent) { return new Download(address, from, checked, sent); }
 
+    private WifiManager.MulticastLock listening;
+
+    /** Only while a friend can still knock, or while looking for an invitation. */
+    public synchronized void listenForFriends(boolean on) {
+        try {
+            if (on && listening == null) {
+                WifiManager wifi = getApplicationContext().getSystemService(WifiManager.class);
+                if (wifi == null) return;
+                listening = wifi.createMulticastLock("Beyond");
+                listening.setReferenceCounted(false);
+            }
+            if (on && !listening.isHeld()) listening.acquire();
+            if (!on && listening != null && listening.isHeld()) listening.release();
+        } catch (SecurityException refused) { } // Unicast can still work.
+    }
+
     @Override protected void onPause() {
         pulse(0);
         super.onPause();
@@ -180,6 +197,7 @@ public final class GameActivity extends SDLActivity {
     /** Whatever takes the activity away takes the program along, also when Android only wants its memory back: the program cannot begin twice, so the next
      *  start needs a fresh one. */
     @Override protected void onDestroy() {
+        listenForFriends(false);
         super.onDestroy();
         if (light != null) light.close();
         android.os.Process.killProcess(android.os.Process.myPid());

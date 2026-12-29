@@ -1,6 +1,6 @@
 #include "net/home.h"
 
-#if !defined(__EMSCRIPTEN__) && !defined(__SWITCH__)
+#if !defined(__EMSCRIPTEN__)
 #ifdef _WIN32
 #include <winsock2.h>
 #else
@@ -16,9 +16,16 @@
 #include <random>
 #include <utility>
 
+#include <SDL_platform.h>
 #include <SDL_timer.h>
 
 #include "net/home_packet.h"
+#include "net/nearby.h"
+#ifdef __ANDROID__
+#include "system/activity.h"
+#elif defined(__SWITCH__)
+#include "system/switch.h"
+#endif
 
 namespace beyond {
 
@@ -83,11 +90,32 @@ struct HomePort {
     std::array<uint8_t, kHeader> header{};
     std::string name;
 #ifdef _WIN32
+    mutable bool blocked = false;
     WSADATA data{};
     bool started = WSAStartup(MAKEWORD(2, 2), &data) == 0;
 #endif
 
+#ifdef __IPHONEOS__
+    std::unique_ptr<Bonjour> service;
+#else
+    double question = 0;
+#endif
+    bool listening = false;
+    void listen(bool on) {
+        if (listening == on) return;
+        listening = on;
+#ifdef __IPHONEOS__
+        if (!on) service.reset();
+        else if (port == kPort) service = publish(host);
+#elif defined(__ANDROID__)
+        Activity activity;
+        if (const auto method = activity.find("listenForFriends", "(Z)V"))
+            activity.java->CallVoidMethod(activity.self, method, on ? JNI_TRUE : JNI_FALSE);
+#endif
+    }
+
     ~HomePort() {
+        listen(false);
 #ifdef _WIN32
         if (socket != kNone) closesocket(socket);
         if (started) WSACleanup();
@@ -101,6 +129,8 @@ struct HomePort {
         port = where;
 #ifdef _WIN32
         if (!started) return false;
+#elif defined(__SWITCH__)
+        if (!switch_network()) return false;
 #endif
         socket = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
         if (socket == kNone) return false;
@@ -110,12 +140,18 @@ struct HomePort {
 #else
         if (fcntl(socket, F_SETFL, O_NONBLOCK) < 0) return false;
 #endif
+        uint16_t local_port = host ? port : 0;
+#ifdef __IPHONEOS__
+        if (!host && !loop && port == kPort) local_port = kVisitor;
+#else
         if (!host && !loop) {
             const int yes = 1;
             if (setsockopt(socket, SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char*>(&yes), sizeof yes) != 0) return false;
         }
-        const auto local = address(loop ? INADDR_LOOPBACK : INADDR_ANY, host ? port : 0);
+#endif
+        const auto local = address(loop ? INADDR_LOOPBACK : INADDR_ANY, local_port);
         if (bind(socket, reinterpret_cast<const sockaddr*>(&local), sizeof local) != 0) return false;
+        if (!loop) listen(true);
         for (const char c : who) {
             if (name.size() == kName) break;
             if (c >= ' ' && c <= '~') name.push_back(c);
@@ -140,10 +176,40 @@ struct HomePort {
             bytes = reinterpret_cast<const uint8_t*>(name.data());
         }
         if (size) std::memcpy(packet + kHeader, bytes, size);
-        sendto(socket, reinterpret_cast<const char*>(packet), static_cast<Count>(kHeader + size), 0, reinterpret_cast<const sockaddr*>(&peer), sizeof peer);
+        write(peer, packet, kHeader + size);
     }
 
-    uint8_t received[kHeader + kMost + 1]{};
+    void write(const sockaddr_in& peer, const void* bytes, size_t size) const {
+        const auto sent = sendto(socket, static_cast<const char*>(bytes), static_cast<Count>(size), 0, reinterpret_cast<const sockaddr*>(&peer), sizeof peer);
+#ifdef _WIN32
+        if (sent == SOCKET_ERROR && WSAGetLastError() == WSAEACCES) blocked = true;
+#else
+        (void)sent;
+#endif
+    }
+
+    // A reply only tells us where to knock. The code, name and host's answer are still needed.
+    void discover() {
+#ifndef __IPHONEOS__
+        if (!listening || port != kPort || now < question) return;
+        question = now + (host ? 1 : 0.4);
+        write(address(0xe00000fb, 5353), kQuestion, sizeof kQuestion);
+#endif
+    }
+
+    void found(const sockaddr_in& from, Bytes message) const {
+        if (!listening || port != kPort) return;
+#ifdef __IPHONEOS__
+        if (host || from.sin_port != htons(port) || message.size != sizeof kHere ||
+            std::memcmp(message.data, kHere, sizeof kHere)) return;
+#else
+        if (from.sin_port != htons(5353) || !nearby(message, host)) return;
+        if (host) return write(address(ntohl(from.sin_addr.s_addr), kVisitor), kHere, sizeof kHere);
+#endif
+        send(address(ntohl(from.sin_addr.s_addr), port), peers[0]->number, kKnock);
+    }
+
+    uint8_t received[1500]{};
     bool take(sockaddr_in& from, Bytes& message) {
         Length length = sizeof from;
         const auto size = recvfrom(socket, reinterpret_cast<char*>(received), sizeof received, 0, reinterpret_cast<sockaddr*>(&from), &length);
@@ -157,7 +223,10 @@ struct HomePort {
         sockaddr_in from{};
         Bytes message;
         for (int n = 0; n < 128 && take(from, message); n++) {
-            if (!valid(message, header.data() + 6)) continue;
+            if (!valid(message, header.data() + 6)) {
+                found(from, message);
+                continue;
+            }
             const auto kind = message.u8(5);
             const auto number = message.i64(10);
             if (host && kind == kKnock) {
@@ -177,6 +246,7 @@ struct HomePort {
                 else if (kind == kNo) why = Why::kRefused;
                 else if (kind == kBusy) why = Why::kFull;
                 else if (kind == kYes || kind == kWait) {
+                    listen(false);
                     one.address = from;
                     one.state = kind == kYes ? State::kTogether : State::kJoining;
                     one.name = read_name(message);
@@ -293,6 +363,7 @@ public:
     void step(double now) override {
         if (!line_) return;
         line_->now = now;
+        line_->discover();
         if (!line_->host) {
             auto& host = *line_->peers[0];
             if (host.since < 0) host.since = now;
@@ -301,16 +372,26 @@ public:
                 if (now - host.since >= (looks ? 5 : 60)) return fail(looks ? Why::kNoGame : Why::kNoAnswer);
                 if (looks) {
                     host.address = address(INADDR_LOOPBACK, port_);
+#ifdef __IPHONEOS__
+                    if (line_->service) {
+                        const auto ip = line_->service->next();
+                        if (ip) host.address = address(ip, port_);
+                    }
+#else
                     if (!loop_) {
                         line_->send(host, kKnock);
                         host.address = address(INADDR_BROADCAST, port_);
                     }
+#endif
                 }
                 line_->send(host, kKnock);
                 next_ = now + 0.25;
             }
         }
         line_->receive();
+#ifdef _WIN32
+        if (line_->blocked && state() == State::kLooking) return fail(Why::kNoConnection);
+#endif
         if (!line_->host && line_->peers[0]->state == State::kFailed) return fail(line_->why == Why::kNothing ? Why::kGone : line_->why);
         for (int i = 1; i <= 3; i++)
             if (state(i) == State::kKnocking && now - line_->peers[i]->since > 10) answer(i, false);
