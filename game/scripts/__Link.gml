@@ -506,7 +506,7 @@ function Link_SetStartingPos(){
 
 function UpdateState(NewState, var1 = undefined){
 
-	if(StarActive) exit;
+	if(StarActive || NovaPartyLight_Stays(NewState)) exit;
 
 	NovaPartyScene_Holds(NewState, other);
 

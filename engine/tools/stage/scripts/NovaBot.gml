@@ -29,6 +29,7 @@
 //   shows FROM TO         tells between these steps what he sees and what he thinks of the places around him
 //   tells [STEP]          from this step on tells what was there whenever something hurts him
 //   minds                 from now on tells whenever one of two heroes is not as he should be (NovaMinds.gml)
+//   visits [STEPS]        from now on one of the others goes home each time after so many steps, and comes in again after half as many (NovaBotParty.gml)
 //   hand                  tells what lies on X
 //   places                tells every door and thing of the room, and whether he gets there
 //   inside                goes through all rooms of the floor with the stage and tells which doors and things belong together
@@ -53,6 +54,7 @@ function NovaBot_Add(words) {
     if (task[0] == "stops") global.NovaBot.stopsat = NovaBot_Number(task, 1, 0);
     else if (task[0] == "tells") global.NovaBot.tellsfrom = NovaBot_Number(task, 1, 1);
     else if (task[0] == "minds") NovaMinds_Begin();
+    else if (task[0] == "visits") global.NovaBotVisits.every = NovaBot_Number(task, 1, 6000);
     else if (task[0] == "shows") global.NovaBot.showsat = [NovaBot_Number(task, 1, 0), NovaBot_Number(task, 2, 0)];
     else if (task[0] == "watch") {
         global.NovaBot.watch = asset_get_index(task[1]);
@@ -442,7 +444,8 @@ function NovaBot_Plan(bot, tx, ty, begins = undefined) {
         while (head < array_length(order)) {
             var at = order[head++], floor_of = at >= one, cell = at mod one, i = cell mod wide, j = cell div wide;
             var away = abs(i - gi) + abs(j - gj);
-            if (away < least) {
+            // Stairs carry him on. Whoever only comes near a place on them would go up and down for ever
+            if (away < least && (away == 0 || OnStairs(left + i * NovaBot_Cell, top + j * NovaBot_Cell) == NONE)) {
                 least = away;
                 best = at;
                 if (away == 0) break;

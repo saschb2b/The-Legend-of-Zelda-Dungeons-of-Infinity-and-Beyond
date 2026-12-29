@@ -24,7 +24,8 @@ function NovaThing_Follow(motion, word, steps) {
         sign.thing = motion.found;
         sign.spot = NovaThing_NewSpot();
     }
-    if (word != "" && word == motion.shown_label && motion.found == sign.thing) {
+    motion.there = word != "" && word == motion.shown_label && motion.found == sign.thing;
+    if (motion.there) {
         sign.stand = NovaThing_Stand(sign.thing);
         motion.visibility = min(1, motion.visibility + steps / (sign.hops ? NovaThingArrives : NovaThingComes));
         if (motion.visibility >= 1) sign.hops = false;
@@ -98,12 +99,11 @@ function NovaThing_Places(stand, size, layout, scale) {
 function NovaThing_NewSpot() { return {place: -1, next: -1, look: 0, waits: 0, motion: NovaUI_NewMotion()}; }
 
 // Which of its places a word has, in `spot.place`. What only goes by behind it moves nothing. Answers how much of it is there now.
-// If none is free it has the first. `box` is one more that it keeps away from, or undefined
-function NovaThing_FollowSpot(spot, places, layout, scale, thing = noone, box = undefined) {
+// If none is free it has the first. `boxes` are more that it keeps away from
+function NovaThing_FollowSpot(spot, places, layout, scale, thing = noone, boxes = []) {
     if (spot.place < 0 || --spot.look <= 0) {
         spot.look = 6;
-        var taken = NovaThing_Taken(layout, scale, thing), wide = layout.world_width / scale, high = layout.world_height / scale, best = 0;
-        if (box != undefined) array_push(taken, box);
+        var taken = array_concat(NovaThing_Taken(layout, scale, thing), boxes), wide = layout.world_width / scale, high = layout.world_height / scale, best = 0;
         while (best < array_length(places) && !NovaThing_IsFree(places[best], taken, wide, high)) best++;
         if (best == array_length(places)) best = 0;
         if (spot.place < 0) {

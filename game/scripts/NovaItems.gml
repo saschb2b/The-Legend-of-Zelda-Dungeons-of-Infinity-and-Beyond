@@ -334,7 +334,8 @@ function NovaItems_DrawHints() {
         if (NovaInventory_CanEquip()) array_push(prompts, NovaHint_Item(Say("play.bag.equip")));
         if (NovaInventory_PageOf(item_class) != -1) array_push(prompts, NovaHint_Select(Say("menus.hint.open"), Say("play.bag.actions")));
         else if (NovaInventory_CanAct()) array_push(prompts, NovaHint_Select(Say("play.bag.actions")));
-        if (NovaPartyBags_Gift(Cells[Cell]) != undefined) array_push(prompts, {binding: NovaBinding("map"), label: Say("play.bag.give")});
+        var gift = NovaPartyBags_Gift(Cells[Cell]);
+        if (gift != undefined) array_push(prompts, {binding: NovaBinding("map"), label: Say("play.bag.give"), who: NovaPartyBags_Whom(gift)});
     }
     NovaMenu_Hints(prompts, MenuEnable ? Say("menus.hint.back") : Say("menus.hint.close"));
 }
