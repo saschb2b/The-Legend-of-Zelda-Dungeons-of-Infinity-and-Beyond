@@ -137,7 +137,7 @@ def pixel_texts(name, text):
         return {'usual': usual, 'leaves': replaced(moss(soft(text)), r'if \(leaves \|\| tiled\)', 'leaves = true; if (true)'), 'tiled': replaced(moss(soft(text)), r'if \(leaves \|\| tiled\)', 'leaves = false; if (true)'),
                 'moss': replaced(leaves(soft(text)), r'if \(special > 1\.5 && special < 2\.5\)', 'if (true)'), 'dim': replaced(text, r'if \(form\.z > 5\.5\) \{(.*?)return;\n    \}.*?\n\}', r'\1\n}')}
     def one(plain, level):
-        t = replaced(text, r'plain = drawn\.w > 1\.5;', f'plain = {plain};')
+        t = re.sub(r'plain = drawn\.w > 1\.5;', f'plain = {plain};', text) if 'plain = drawn.w > 1.5;' in text else text
         t = t.replace('bool lies = face.z >= 0.93;', f'bool lies = {level};')
         return t if level == 'true' else t.replace('face.z > 0.93', 'false')
     # What is level says in the red of `light` whether it is of earth.
@@ -188,7 +188,7 @@ def pictures(path):
             pairs[key] = (corner, pixel)
             return key
         try:
-            if p['name'] in ('body', 'relief', 'storey') and d.get('shares'):
+            if (p['name'] in ('body', 'relief', 'storey') or p['name'].startswith('relief (')) and d.get('shares'):
                 corners, lit = corner_texts(p['name'], both[0], d['uniforms'])
                 parts = pixel_texts(p['name'], both[1])
                 draws.append((d, p['name'], ({k: note(t, both[1]) for k, t in corners.items()}, lit, {k: note(both[0], t) for k, t in parts.items()})))

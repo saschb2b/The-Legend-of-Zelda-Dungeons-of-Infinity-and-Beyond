@@ -687,8 +687,9 @@ void Scene::put_cut(const Contents* contents) {
             put(graphics_, "FaintAt", places);
             put(graphics_, "Faint", faint);
         }
-        if (kind == ShaderSet::kRelief) put(graphics_, "Viewer", {static_cast<float>(camera.eye().x), static_cast<float>(camera.eye().y), static_cast<float>(camera.eye().z), contents ? 1.0f : 0.0f});
-        put(graphics_, "Opens", {is_meadow ? 0 : kind == ShaderSet::kRelief || kind == ShaderSet::kSoot ? of_wall : kind == ShaderSet::kWay ? before_way : is_figure ? before_heads : before_bodies, floor_at});
+        const bool is_relief = kind == ShaderSet::kRelief || kind == ShaderSet::kReliefFloorDry || kind == ShaderSet::kReliefWallDry || kind == ShaderSet::kReliefWall;
+        if (is_relief) put(graphics_, "Viewer", {static_cast<float>(camera.eye().x), static_cast<float>(camera.eye().y), static_cast<float>(camera.eye().z), contents ? 1.0f : 0.0f});
+        put(graphics_, "Opens", {is_meadow ? 0 : is_relief || kind == ShaderSet::kSoot ? of_wall : kind == ShaderSet::kWay ? before_way : is_figure ? before_heads : before_bodies, floor_at});
         put(graphics_, "Beyond", beyond);
         put(graphics_, "Within", between);
         put(graphics_, "FarAt", far_at);
@@ -856,79 +857,123 @@ bool Scene::is_before(const Relief::Part& part) const {
 void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
     const double top = camera.north() - kAbove, bottom = camera.south() + kBelow;
     const Look look(graphics_, shaders_, frame);
+    constexpr ShaderSet::Kind kVariants[] = {ShaderSet::kRelief, ShaderSet::kReliefFloorDry, ShaderSet::kReliefWallDry, ShaderSet::kReliefWall};
+    struct Bound {
+        bool drape = false;
+        int pass = -1;
+        const RoomModel* room = nullptr;
+        bool is_foot = false, was_near = false;
+        float lit = 1, gone = 0;
+    } states[std::size(kVariants)];
     bool begun = false;
-    // The rims of all rooms come first: during a room change each lies under the other room.
-    for (int number = first; number <= last; number++) {
-        const Relief::Pass pass = static_cast<Relief::Pass>(number);
-        if (!rooms_.has_part(pass, top, bottom)) continue;
-        if (!begun) {
-            look_at_room();
-            graphics_.set_shader(shaders_[ShaderSet::kRelief]);
-            look.put_matter();
-            look.put_wind();
+    int active = -1;
+    // Where all light and shade of a floor is, and how high it lies
+    const auto put_floor = [&](bool is_upper) {
+        look.put_lamps(is_upper ? Lamps::kUpper : Lamps::kLower);
+        put(graphics_, "OnFloor", shadows_.mapping(atlas, is_upper).numbers);
+        put(graphics_, "Screen", {1 / static_cast<float>(size_.width), 1 / static_cast<float>(size_.height), is_upper ? 1.0f : 0.0f, is_upper ? 0 : kLowerFloor});
+        put(graphics_, "Floor", is_upper ? 0 : kLowerFloor);
+        if (!is_full(quality_)) light_map_.put_walls(shadows_, is_upper);
+    };
+    const auto bind_variant = [&](int slot, int number, Atlas::Place place, bool upper) {
+        if (!begun) look_at_room(), begun = true;
+        Bound& b = states[slot];
+        const bool switched = active != slot;
+        if (switched) {
+            graphics_.set_shader(shaders_[kVariants[slot]]);
+            active = slot;
+            // Texture stages are shared across shaders while each shader assigns its own stage numbers.
             look.put_patterns();
             put_texture(graphics_, "Shadow", shadows_.canvas(), Graphics::kFiltered);
             shadows_.put_prints(frame);
             put_texture(graphics_, "Light", light_map_.canvas(), Graphics::kFiltered);
             put_texture(graphics_, "Mirror", mirror_.canvas(), Graphics::kFiltered);
             put_texture(graphics_, "Water", water.canvas(), Graphics::kFiltered);
+            structure_.put(atlas, place);
         }
-        begun = true;
+        if (!b.drape) {
+            look.put_matter();
+            look.put_wind();
+            b.drape = true;
+        }
+        if (b.pass != number) {
+            look.put_flat(place, frame.density);
+            if (!switched) structure_.put(atlas, place);
+            put(graphics_, "OnWater", water.mapping(upper ? Water::kOnUpper : Water::kOnLower).numbers);
+            water.put_waves(upper);
+            put(graphics_, "Castle", frame.stage.castle > 0 ? static_cast<float>(std::max(1 - 2 * camera.low(), 0.0)) : 0.0f);
+            put_floor(upper);
+            b.pass = number;
+            b.room = nullptr;
+            b.is_foot = b.was_near = false;
+            b.lit = 1;
+            b.gone = 0;
+        }
+        return switched;
+    };
+    // The rims of all rooms come first: during a room change each lies under the other room.
+    for (int number = first; number <= last; number++) {
+        const Relief::Pass pass = static_cast<Relief::Pass>(number);
+        if (!rooms_.has_part(pass, top, bottom)) continue;
         const Atlas::Place place = place_of(pass);
         const bool upper = place != Atlas::kLower;
-        look.put_flat(place, frame.density);
-        structure_.put(atlas, place);
-        put(graphics_, "OnWater", water.mapping(upper ? Water::kOnUpper : Water::kOnLower).numbers);
-        water.put_waves(upper);
-        put(graphics_, "Castle", frame.stage.castle > 0 ? static_cast<float>(std::max(1 - 2 * camera.low(), 0.0)) : 0.0f);
-        // Where all light and shade of a floor is, and how high it lies
-        const auto put_floor = [&](bool is_upper) {
-            look.put_lamps(is_upper ? Lamps::kUpper : Lamps::kLower);
-            put(graphics_, "OnFloor", shadows_.mapping(atlas, is_upper).numbers);
-            put(graphics_, "Screen", {1 / static_cast<float>(size_.width), 1 / static_cast<float>(size_.height), is_upper ? 1.0f : 0.0f, is_upper ? 0 : kLowerFloor});
-            put(graphics_, "Floor", is_upper ? 0 : kLowerFloor);
-            if (!is_full(quality_)) light_map_.put_walls(shadows_, is_upper);
-        };
-        put_floor(upper);
-        bool is_foot = false, was_near = false;
-        const RoomModel *before = nullptr, *raised = nullptr;
-        float lit = 1, gone = 0;
+        const RoomModel *raised = nullptr, *faces_room = nullptr;
+        int faces_slot = -1;
         Relief::Part faces{};  // of closed walls, as many as lie beside each other. They are drawn at once.
         const auto draw_faces = [&] {
-            if (faces.count > 0) graphics_.draw_mesh(before->relief_mesh, faces.first, faces.count, flat_);
+            if (faces.count > 0) graphics_.draw_mesh(faces_room->relief_mesh, faces.first, faces.count, flat_);
             faces.count = 0;
+            faces_room = nullptr;
+            faces_slot = -1;
+        };
+        const auto slot_of = [&](const RoomModel& room, const Relief::Part& part, bool is_near) -> int {
+            if (quality_ != Quality::kSmallest) return 0;
+            const Lighting::Room& light = frame.lighting.room(room.index);
+            const bool is_level = part.layer == Relief::kLevel;
+            const bool has_water = is_near && liquid_on(room, pass).on > 0.0f && part.has_water_face;
+            const bool has_lava = room.lava.right > room.lava.left;
+            const bool has_rain = is_level && (light.rain || light.soaked > 0.0f);
+            if (is_level && !part.has_plain) return has_water || has_lava || has_rain || part.has_blades || shaders_.for_title() ? 0 : 1;
+            return has_water || has_lava || part.has_blades ? 3 : 2;
         };
         rooms_.each_part(pass, top, bottom, [&](const RoomModel& room, const Relief::Part& part) {
             const float way = pass == Relief::kWays ? room.ways[part.side] : 1;
             const bool is_face = part.across || part.down;
             if (way <= 0 || (pass == Relief::kWays && room.is_buried(part.side)) || (is_face && camera.is_around() && !is_before(part))) return;
-            if (is_face && &room == before && faces.count > 0 && part.first == faces.first + faces.count &&
+            // Walls lean a little beyond their rows.
+            constexpr float kLeans = 2 * kTile;
+            const bool is_near = water.reaches(upper, part.top - kLeans, part.bottom + kLeans);
+            const int slot = slot_of(room, part, is_near);
+            if (is_face && &room == faces_room && slot == faces_slot && faces.count > 0 && part.first == faces.first + faces.count &&
                 part.has_trodden == faces.has_trodden && part.has_bricks == faces.has_bricks && part.has_hewn == faces.has_hewn) {
                 faces.count += part.count;
                 return;
             }
             draw_faces();
             if (camera.is_around() && pass != Relief::kWays && !thinning_.shows(room, static_cast<double>(part.top), static_cast<double>(part.bottom))) return;
+            const bool switched = bind_variant(slot, number, place, upper);
+            Bound& b = states[slot];
             // Ways lie in the dark before they are gone. What lies over the edge of a room lets that be seen.
             const bool is_over = pass == Relief::kWays && part.side == Relief::kOverEdge;
             const float light = is_over ? 1 : way;
-            const bool is_other = &room != before, turns = is_foot != (part.layer == Relief::kFoot);
-            if (is_other) drape_room(frame, room, pass), lit = 1;
-            // Walls lean a little beyond their rows.
-            constexpr float kLeans = 2 * kTile;
-            const bool is_near = water.reaches(upper, part.top - kLeans, part.bottom + kLeans);
-            if (is_other || is_near != was_near) put_wet(frame, room, pass, was_near = is_near);
-            if (light != lit) look.put_room(frame.lighting.room(room.index), room.present * light);
-            if (const float goes = is_over ? 1 - way : 0; goes != gone) put(graphics_, "Gone", gone = goes);
-            if (turns) is_foot = !is_foot, put_floor(upper && !is_foot);
-            if (is_other || turns) shades_.put(room, upper && !is_foot);
-            before = &room;
-            lit = light;
+            const bool is_other = &room != b.room, turns = b.is_foot != (part.layer == Relief::kFoot);
+            if (is_other) drape_room(frame, room, pass), b.lit = 1;
+            else if (graphics_.depth()) graphics_.set_depth(room.relief.closed ? graphics_.depth() | Graphics::kOneSided : graphics_.depth() & ~Graphics::kOneSided);
+            if (is_other || is_near != b.was_near) put_wet(frame, room, pass, b.was_near = is_near);
+            if (light != b.lit) look.put_room(frame.lighting.room(room.index), room.present * light);
+            if (const float goes = is_over ? 1 - way : 0; goes != b.gone) put(graphics_, "Gone", b.gone = goes);
+            if (turns) b.is_foot = !b.is_foot, put_floor(upper && !b.is_foot);
+            else if (switched && !is_full(quality_)) light_map_.put_walls(shadows_, upper && !b.is_foot);
+            if (switched || is_other || turns) shades_.put(room, upper && !b.is_foot);
+            b.room = &room;
+            b.lit = light;
             put(graphics_, "Level", part.layer == Relief::kLevel ? std::max(room.relief.goes_on, 1.0f) : 0.0f);
             put(graphics_, "HasTrodden", part.has_trodden ? 1.0f : 0.0f);
             put(graphics_, "StoneKind", {part.has_bricks ? 1.0f : 0.0f, part.has_hewn ? 1.0f : 0.0f});
             if (is_face) {
                 faces = part;
+                faces_room = &room;
+                faces_slot = slot;
                 return;
             }
             // The walls around that eye lean, and Thinning has left out what it does not see.
@@ -954,7 +999,12 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             });
         });
         draw_faces();
-        if (gone > 0) put(graphics_, "Gone", 0);
+        for (size_t i = 0; i < std::size(kVariants); i++) {
+            if (states[i].gone > 0) {
+                if (active != static_cast<int>(i)) graphics_.set_shader(shaders_[kVariants[i]]), active = static_cast<int>(i);
+                put(graphics_, "Gone", states[i].gone = 0);
+            }
+        }
     }
     if (!begun) return;
     graphics_.set_depth(graphics_.depth() & ~Graphics::kOneSided);

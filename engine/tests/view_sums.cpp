@@ -292,7 +292,7 @@ std::vector<Scene> scenes_of_bodies() {
 }
 
 // The ground and every kind of stone of a wall: its sides, its top, the pale edge of that and the ledges, indoors, under the sky and in the snow.
-std::vector<Scene> scenes_of_walls() {
+std::vector<Scene> scenes_of_walls(ShaderSet::Kind floor_kind, ShaderSet::Kind wall_kind) {
     std::vector<Scene> scenes;
     const auto of_matter = [](bool top) {
         return [top](int column) { return Face{1.5f + (top ? WallCourses::kRoof : 0), 1.5f + 8192 * static_cast<float>(column), 0, 255}; };
@@ -308,13 +308,14 @@ std::vector<Scene> scenes_of_walls() {
     for (const auto& [name, x, y] : {std::tuple{"", inside, inside}, {" under the sky", static_cast<float>(Roofs::kUnderTheSky), 0.0f}, {" in the snow", static_cast<float>(Roofs::kUnderTheSky), 2.0f}}) {
         const std::array<float, 4> roof = {x, y, 0, 0};
         const size_t rooms = x < 0 ? kOutside : std::size(kRooms);
-        scenes.push_back({std::string("the ground") + name, ShaderSet::kRelief, {{"Roof", roof}, {"Level", {1, 0, 0, 0}}}, of_matter(false), rooms});
-        scenes.push_back({std::string("what stands") + name, ShaderSet::kRelief, {{"Roof", roof}}, of_matter(false), rooms});
-        scenes.push_back({std::string("tops with a picture") + name, ShaderSet::kRelief, {{"Roof", roof}}, of_matter(true), rooms});
+        if (floor_kind != ShaderSet::kKinds) scenes.push_back({std::string("the ground") + name, floor_kind, {{"Roof", roof}, {"Level", {1, 0, 0, 0}}}, of_matter(false), rooms});
+        if (wall_kind == ShaderSet::kKinds) continue;
+        scenes.push_back({std::string("what stands") + name, wall_kind, {{"Roof", roof}}, of_matter(false), rooms});
+        scenes.push_back({std::string("tops with a picture") + name, wall_kind, {{"Roof", roof}}, of_matter(true), rooms});
         for (const auto& [stone, rough, crag] : {std::tuple{"cut", 0.0f, 0.0f}, {"rough", 1.0f, 0.0f}, {"grown", 0.6f, 1.5f}}) {
             const Values values = {{"Roof", roof}, {"Rough", {rough, 0, 0, 0}}, {"Crag", {crag, 0, 0, 0}}};
-            scenes.push_back({std::string(stone) + " stones" + name, ShaderSet::kRelief, values, of_stone(0, 12), rooms});
-            scenes.push_back({std::string("tops of ") + stone + " walls" + name, ShaderSet::kRelief, values, of_stone(WallCourses::kRoof, 34), rooms});
+            scenes.push_back({std::string(stone) + " stones" + name, wall_kind, values, of_stone(0, 12), rooms});
+            scenes.push_back({std::string("tops of ") + stone + " walls" + name, wall_kind, values, of_stone(WallCourses::kRoof, 34), rooms});
         }
     }
     return scenes;
@@ -325,8 +326,17 @@ void test_quality(Graphics& graphics, Quality quality, bool around, const Textur
     shaders.go_around(around);
     shaders.choose(quality);
     std::vector<std::string> texts;
-    texts.reserve(16);
-    for (const auto& [kind, scenes] : {std::pair{ShaderSet::kBody, scenes_of_bodies()}, {ShaderSet::kRelief, scenes_of_walls()}}) {
+    texts.reserve(24);
+    std::vector<std::pair<ShaderSet::Kind, std::vector<Scene>>> groups = {{ShaderSet::kBody, scenes_of_bodies()}};
+    if (quality == Quality::kSmallest) {
+        groups.push_back({ShaderSet::kRelief, scenes_of_walls(ShaderSet::kRelief, ShaderSet::kKinds)});
+        groups.push_back({ShaderSet::kReliefFloorDry, scenes_of_walls(ShaderSet::kReliefFloorDry, ShaderSet::kKinds)});
+        groups.push_back({ShaderSet::kReliefWall, scenes_of_walls(ShaderSet::kKinds, ShaderSet::kReliefWall)});
+        groups.push_back({ShaderSet::kReliefWallDry, scenes_of_walls(ShaderSet::kKinds, ShaderSet::kReliefWallDry)});
+    } else {
+        groups.push_back({ShaderSet::kRelief, scenes_of_walls(ShaderSet::kRelief, ShaderSet::kRelief)});
+    }
+    for (const auto& [kind, scenes] : groups) {
         const Copies copies = copies_of(graphics, shaders[kind], texts);
         for (const int shader : {copies.less, copies.more, copies.marked}) check(graphics.shader_works(shader), "the changed copies are good shaders");
         for (const Scene& scene : scenes) {

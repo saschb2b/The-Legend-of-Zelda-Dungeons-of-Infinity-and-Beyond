@@ -58,6 +58,12 @@ vec4 what_is_it() {
     return vec4(drawn.z > 0.5 ? PIXEL_TOP : PIXEL_GROUND, 1.0);
 }
 )";
+constexpr const char* kIsDryRelief = R"(
+vec4 what_is_it() {
+    if (normalize(face).z < 0.6) return vec4(PIXEL_WALL, 1.0);
+    return vec4(drawn.z > 0.5 ? PIXEL_TOP : PIXEL_GROUND, 1.0);
+}
+)";
 // Of scenery its matter says what it is, or where it stands.
 constexpr const char* kIsBody = R"(
 varying float made;     // of which matter, and 32 more if its colours are of this view, as those of houses and of the castle's outer wall
@@ -95,7 +101,7 @@ constexpr struct {
     ShaderSet::Kind shader;
     const char* what;
 } kSceneShaders[] = {
-    {ShaderSet::kRelief, kIsRelief}, {ShaderSet::kBody, kIsBody}, {ShaderSet::kPlant, kIsPlant}, {ShaderSet::kMeadow, kIsPlant}, {ShaderSet::kAroundPlant, kIsPlant}, {ShaderSet::kAroundMeadow, kIsPlant},
+    {ShaderSet::kRelief, kIsRelief}, {ShaderSet::kReliefFloorDry, kIsDryRelief}, {ShaderSet::kReliefWallDry, kIsDryRelief}, {ShaderSet::kReliefWall, kIsRelief}, {ShaderSet::kBody, kIsBody}, {ShaderSet::kPlant, kIsPlant}, {ShaderSet::kMeadow, kIsPlant}, {ShaderSet::kAroundPlant, kIsPlant}, {ShaderSet::kAroundMeadow, kIsPlant},
     {ShaderSet::kCard, kIsAsTold}, {ShaderSet::kFigure, kIsAsTold}, {ShaderSet::kGameFigure, kIsAsTold}, {ShaderSet::kPaintedThing, kIsAsTold}, {ShaderSet::kFall, kIsLiquid}, {ShaderSet::kDrain, kIsLiquid}, {ShaderSet::kLake, kIsLiquid}, {ShaderSet::kSilt, kIsLiquid},
     {ShaderSet::kLava, kIsLiquid}, {ShaderSet::kFlame, kIsFlame}, {ShaderSet::kTorch, kIsFlame}, {ShaderSet::kEmber, kIsFlame}, {ShaderSet::kWay, kIsDoor},
     {ShaderSet::kBack, kIsAround}, {ShaderSet::kDistant, kIsAround}, {ShaderSet::kParticle, kNothing}, {ShaderSet::kSign, kNothing}, {ShaderSet::kRain, kNothing}, {ShaderSet::kThread, kNothing},

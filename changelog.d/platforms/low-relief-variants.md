@@ -1,0 +1,1 @@
+- **Dungeons and open areas run more smoothly on weak devices in Low quality.** Everything looks exactly as before.

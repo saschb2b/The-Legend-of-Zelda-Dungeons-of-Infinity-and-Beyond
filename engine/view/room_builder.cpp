@@ -1,6 +1,7 @@
 #include "view/room_builder.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <utility>
 
@@ -60,18 +61,30 @@ GroundTrace chips_of(const WallCrack& crack) {
 void RoomModel::finish_relief() {
     if (AllAround::is_on()) join_ground(relief);
     for (Relief::Part& part : relief.parts) {
-        part.has_trodden = part.has_bricks = part.has_hewn = false;
+        part.has_trodden = part.has_bricks = part.has_hewn = part.has_plain = part.has_water_face = part.has_blades = false;
         const size_t begin = size_t{part.first} * 4, end = std::min(begin + size_t{part.count} * 4, relief.corners.size());
         for (size_t i = begin; i + 3 < end; i += 4) {
-            float min_a = 1.0f, max_a = 0.0f;
+            float min_a = 1.0f, max_a = 0.0f, max_face_z = 0.0f;
+            bool all_plain = true;
             for (size_t j = 0; j < 4; j++) {
                 const Corner& corner = relief.corners[i + j];
-                const bool trodden = corner.u > Relief::kTrodden - Relief::kMatter;
+                const float kind = std::floor((corner.u + 16384.0f) / 32768.0f);
+                const bool trodden = kind > 7.5f;
                 if (trodden) part.has_trodden = true;
+                const bool plain = !trodden && std::floor(kind * 0.5f) > 1.5f;
+                if (plain) part.has_plain = true;
+                else all_plain = false;
+                const float number = std::floor((corner.v + 1024.0f) / 8192.0f);
+                if (std::fabs(number - static_cast<float>(Matter::kBlade)) < 0.5f) part.has_blades = true;
+                const float ax = (static_cast<float>(corner.colour & 255u) - 128.0f) / 127.0f;
+                const float ay = (static_cast<float>((corner.colour >> 8) & 255u) - 128.0f) / 127.0f;
+                const float fz = std::sqrt(std::max(1.0f - ax * ax - ay * ay, 0.0f));
+                max_face_z = std::max(max_face_z, fz);
                 const float a = trodden ? 1.0f : static_cast<float>((corner.colour >> 24) & 255u) / 255.0f;
                 min_a = std::min(min_a, a);
                 max_a = std::max(max_a, a);
             }
+            if (max_face_z > 0.92f && !all_plain) part.has_water_face = true;
             if (min_a < 0.71f && max_a > 0.53f) part.has_bricks = true;
             if (min_a < 0.994f && max_a > 0.986f) part.has_hewn = true;
         }

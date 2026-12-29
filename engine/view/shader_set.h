@@ -21,7 +21,8 @@ class ShaderSet {
 public:
     enum Kind {
         kOpenRelief, kOpenBody,                 // the title comes first: no window light, in either storey
-        kRelief, kBody, kPlant, kMeadow, kCard,  // the scene: floors and walls, scenery, figures,
+        kRelief, kReliefFloorDry, kReliefWallDry, kReliefWall,  // floors and walls (in Low split by floor/wall and dry/wet+lava, four programs total)
+        kBody, kPlant, kMeadow, kCard,          // the scene: scenery, figures,
         kStorey,                               // what rises over the walls, only in the lighter qualities: elsewhere it is scenery,
         kFigure, kGameFigure,                  // and those that are drawn normally or with the game's own shader,
         kPagedFigure,                          // which some take to the page of figures as well,
@@ -166,6 +167,7 @@ public:
 
 private:
     static constexpr Kind kInRooms[] = {kRelief, kBody, kFairyPool, kWindow, kTallWindow};
+    static constexpr Kind kInSmallRooms[] = {kReliefFloorDry, kReliefWallDry, kReliefWall};
     using Pieces = std::initializer_list<const char*>;
     static constexpr double kSlow = 0.030;  // seconds for one of them, while somebody waits
     static constexpr int kSets = 2 * kQualities;  // Those for HDR come after the others.

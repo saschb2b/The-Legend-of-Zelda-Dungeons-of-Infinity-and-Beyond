@@ -192,7 +192,7 @@ std::vector<Kind> corners_of_quads(intptr_t first, uint64_t corners) {
 }
 
 std::string shares_of(uint32_t program, uint64_t corners) {
-    const bool body = programs[program] == "body" || programs[program] == "storey", relief = programs[program] == "relief";
+    const bool body = programs[program] == "body" || programs[program] == "storey", relief = programs[program] == "relief" || programs[program].rfind("relief (", 0) == 0;
     const bool pieces = programs[program] == "particles", plants = programs[program] == "plant";
     if (!body && !relief && !pieces && !plants) return "{}";
     static const auto get_attribute = reinterpret_cast<void (*)(uint32_t, uint32_t, int*)>(test::find_function("glGetVertexAttribiv"));
