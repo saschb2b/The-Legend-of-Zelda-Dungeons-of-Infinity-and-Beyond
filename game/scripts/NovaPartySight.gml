@@ -157,12 +157,14 @@ function NovaPartySight_LookAlone(sight, only, passed) {
 
 // What each of them does, by his place
 function NovaPartySight_Ask() {
+    static sees = [0, 0, 0, 0];
     var heroes = array_create(NovaPartyMost, undefined), before = beyond_party_now();
     for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         heroes[i] = {room: global.CurrentRoomIndex, place: global.CurrentRoom, x: oLink.x, y: oLink.y, camera: [oCamera.X, oCamera.Y], speed: oCamera.MoveSpeed, way: NovaPartySight_Way(),
-            told: NovaPartyScene_IsTold(), floats: oLink.NovaDoes == NovaPartyDoes.Floats && oLink.NovaLeaves != 1, friend: oLink.NovaDoes == NovaPartyDoes.Floats ? oLink.NovaLed : -1, parts: oLink.NovaParts, reads: NovaPartySight_Reads(),
+            told: NovaPartyScene_IsTold(), floats: oLink.NovaDoes == NovaPartyDoes.Floats && oLink.NovaLeaves != 1, friend: oLink.NovaDoes == NovaPartyDoes.Floats ? oLink.NovaLed : -1, parts: oLink.NovaParts, reads: NovaPartySight_Reads(), pools: NovaPool_Sees(sees[i]),
             dark: global.FadeIn || global.FadeOut || global.RoomFadeBlackOut || global.MosaicDo, under: NovaPartySight_IsUnderDoor()};
+        sees[@ i] = heroes[i].pools;
     }
     beyond_party_turn(before);
     return heroes;
@@ -321,6 +323,7 @@ function NovaPartySight_RestApart(sight, heroes, one, other_one, passed, is_apar
 function NovaPartySight_AreApart(one, other_one, were_apart) {
     if (one.reads || other_one.reads) return true;
     if (one.told || other_one.told) return one.room != other_one.room;
+    if (max(one.pools, other_one.pools) == 2 && min(one.pools, other_one.pools) == 0) return true; // whoever plays pool sees the table from near
     if (one.dark != other_one.dark) return true;
     if (one.way != undefined || other_one.way != undefined) return were_apart || NovaPartySight_DoorParts(one, other_one);
     return one.room != other_one.room || NovaPartySight_AreFar(one, other_one, were_apart ? NovaPartyNear : 1);
@@ -838,7 +841,7 @@ function NovaPartySight_DrawSign(layout, sight, who, feet = undefined) {
     if (age >= 1 || !instance_exists(oLink) || NovaPartyCrystal_IsThere()) return;
     feet ??= NovaHD_Point(oLink.x, oLink.y);
     var scale = NovaStatus_Scale(layout), shown = NovaUI_Ease(age * 8) * NovaUI_Ease((1 - age) * 4) * (1 - NovaUI_Move(sight.heroes[who].under, NovaPartySight_IsUnderDoor(), 6));
-    var x = feet[0] * layout.world_x / scale, y = (feet[1] - 27) * layout.world_y / scale - 3 * NovaUI_EaseOut(age * 5);
+    var x = feet[0] * layout.world_x / scale, y = (feet[1] - 27 * max(feet[2], 1)) * layout.world_y / scale - 3 * NovaUI_EaseOut(age * 5);
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
     NovaUI_BeginSign(oLink.id, 2 + who, x - 8, y - 4, 16, 8);
     NovaPartyStatus_Stones(x, y, who, shown);

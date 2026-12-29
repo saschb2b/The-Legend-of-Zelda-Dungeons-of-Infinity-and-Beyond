@@ -102,7 +102,8 @@ function NovaPartyWire_Step() {
         down |= wire.tap << 23;
         wire.repeats--;
     }
-    beyond_party_hold(down, pushes[3] - pushes[2], pushes[1] - pushes[0], 0, 0);
+    var pull = NovaPool_Finger();
+    beyond_party_hold(down, pushes[3] - pushes[2], pushes[1] - pushes[0], pull[0], pull[1]);
     beyond_party_listen(false);
     NovaPartyWire_Hears();
     wire.device = [variable_struct_get(player, "__profile_name"), variable_struct_get(player, "__source_array")];
