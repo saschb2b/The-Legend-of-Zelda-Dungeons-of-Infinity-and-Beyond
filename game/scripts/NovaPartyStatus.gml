@@ -16,6 +16,7 @@ function NovaPartyStatus_Draw(layout, who, there, corner) {
     var status = Status, half = status.halves[0], side = corner.side, row = corner.row, rows = corner.rows;
     status.passed = clamp((current_time - status.time) * 0.06, 0, 6);
     status.time = current_time;
+    there *= NovaPartyStatus_AtTable(status, who);
     if (there <= 0 || !instance_exists(oHUD)) {
         status.seen = false;
         return;
@@ -42,6 +43,14 @@ function NovaPartyStatus_Draw(layout, who, there, corner) {
     NovaStatus_DrawHalf(half, layout, NovaPartyStatus_Shown(status, card), box, there * oHUD.MainAlpha, beside ? NovaPartyStatus_PaintCard : NovaPartyStatus_PaintCorner, card);
     NovaUI_End();
     status.seen = true;
+}
+
+// At the pool table nobody asks for hearts, and the picture is the table's alone
+function NovaPartyStatus_AtTable(status, who) {
+    static away = [0, 0, 0, 0], goes = 18; // steps
+    var plays = NovaPool_PlaysFor();
+    away[@ who] = plays >= 0 ? clamp(plays / goes, away[who], 1) : max(away[who] - status.passed / goes, 0); // before that he may have had a picture of his own
+    return 1 - away[who];
 }
 
 // Everything that it depends on

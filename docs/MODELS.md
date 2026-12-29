@@ -4,6 +4,7 @@ For a quick look, open **Blender 4.2 or newer**, choose **File → Import → gl
 
 | Folder | What you can edit |
 | --- | --- |
+| [catacombs/](../game/models/catacombs/) | The gravestone with separate pillars, a lintel and a seal |
 | [everywhere/](../game/models/everywhere/) | Chests, presents, torches, pots, blocks and carved figures |
 | [fortress/](../game/models/fortress/) | Carved figures and faces |
 | [lanmola/](../game/models/lanmola/) | The tortoise, including the other shell finishes |

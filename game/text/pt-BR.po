@@ -79,6 +79,11 @@ msgctxt "arcade.do.strike"
 msgid "Strike"
 msgstr "Bater"
 
+#. At the pool table: the hero has the white ball in his hand, and lays it down where he likes
+msgctxt "arcade.do.put_down"
+msgid "Place"
+msgstr "Colocar"
+
 #. On the cucco: it calls
 msgctxt "arcade.do.cluck"
 msgid "Cluck"

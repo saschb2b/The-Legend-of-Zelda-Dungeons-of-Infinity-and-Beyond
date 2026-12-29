@@ -92,6 +92,7 @@ function NovaPicture_Draw() {
         NovaFrame = surface_create(1024, 896);
         NovaHD_Fit(NovaFrame);
     }
+    var pool = NovaPool_Paint();
     surface_set_target(NovaFrame);
     draw_clear_alpha(c_black, 1);
     draw_set_alpha(1);
@@ -113,6 +114,7 @@ function NovaPicture_Draw() {
     gpu_set_blendenable(true);
     if (status && !modal && !layout.docked && !NovaHD_On() && own > 0) NovaPicture_DrawPanels(layout);
     NovaArcade_DrawScreen();
+    NovaPool_DrawPicture(pool);
     surface_reset_target();
 
     var left = layout.world_left;

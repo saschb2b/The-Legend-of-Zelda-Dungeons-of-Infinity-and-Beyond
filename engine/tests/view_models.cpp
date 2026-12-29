@@ -5,6 +5,7 @@
 #include <cmath>
 #include <string>
 
+#include "tests/model_pack.h"
 #include "view/all_around.h"
 #include "view/carvings.h"
 #include "view/door_carvings.h"
@@ -253,6 +254,7 @@ void test_tops() {
 }  // namespace
 
 int main() {
+    open_models();
     test_light_of_relief();
     test_furniture();
     test_pillars();

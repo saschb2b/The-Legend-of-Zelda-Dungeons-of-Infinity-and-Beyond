@@ -512,6 +512,7 @@ void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces
     if (shape == ThingShape::kArcadePorch) return add_arcade_porch(place, is_fine, to);
     if (shape == ThingShape::kBook) return add_library_book(place, is_fine, to);
     if (shape == ThingShape::kPoolTable) return add_pool_table(place, is_fine, to);
+    if (shape == ThingShape::kPoolTablePlayed) return add_played_table(place, to);
     if (is_snow_globe(shape)) return add_snow_globe(shape, place, is_fine, to);
     if (is_still_thing(shape)) return add_still_thing(shape, place, frame, is_fine, to);
     if (is_mine_cart(shape)) return add_mine_cart(shape, place, MineCart::of(frame), is_fine, to);
