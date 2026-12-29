@@ -18,8 +18,9 @@
 
 #include "core/png.h"
 #include "data/additions.h"
+#include "data/base_tables.h"
 #include "data/game.h"
-#include "tests/base_tables.h"
+#include "data/media.h"
 #include "tests/files.h"
 #ifdef BEYOND_SCRIPTS
 #include "script/native_code.h"
@@ -389,6 +390,31 @@ bool same_game(const char* stage, const Game& original, const Game& tables) {
     return same;
 }
 
+// Exercise the actual startup reader without giving it any code, rooms or other tables from the game file.
+bool media_only(Bytes original, Bytes pack) {
+    size_t count = 0, total = 0;
+    bool damage = false;
+    const auto read = [&](uint64_t at, uint8_t* to, size_t size) {
+        if (at > original.size || !original.has(static_cast<size_t>(at), size)) return false;
+        ++count;
+        total += size;
+        std::copy_n(original.data + at, size, to);
+        if (damage && size) to[size - 1] ^= 1;
+        return true;
+    };
+    Game game;
+    std::string error;
+    if (!load_tables(pack, read, original.size, game, error)) {
+        puts(error.c_str());
+        return false;
+    }
+    printf("Read %zu parts of game.droid, %zu bytes\n", count, total);
+    if (count != 49 || total != 1409796 || !game.from_tables || !game.file.empty()) return false;
+    damage = true;
+    Game damaged;
+    return !load_tables(pack, read, original.size, damaged, error) && error.find("different file or mask") != error.npos;
+}
+
 bool compare_base(const char* file, const char* folder, const char* pack) {
     Game original, tables;
     std::string error;
@@ -396,8 +422,17 @@ bool compare_base(const char* file, const char* folder, const char* pack) {
         puts(error.c_str());
         return false;
     }
-    BaseTables(tables, folder).read();
+    const auto read = [&](const std::string& path, std::vector<uint8_t>& data) {
+        data = read_file(std::string(folder) + "/" + path);
+        return !data.empty();
+    };
+    if (!BaseTables(tables, read).read(error)) {
+        puts(error.c_str());
+        return false;
+    }
     if (!same_game("Original tables", original, tables)) return false;
+    const auto packed = read_file(pack);
+    if (!media_only(original.bytes(), {packed.data(), packed.size()})) return false;
     for (Game* game : {&original, &tables}) {
         if (!add_additions(read_file(pack), *game, error)) {
             puts(error.c_str());
