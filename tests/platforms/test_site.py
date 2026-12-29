@@ -109,7 +109,9 @@ class SiteTest(unittest.TestCase):
                 self.assertIn(words[code]['version'].replace('@@VERSION@@', '3.0.0'), page)
                 trailer = re.findall(r'<a class="trailer" href="(https://(?:www\.youtube\.com/watch\?v=|youtu\.be/)[\w-]+)" rel="noreferrer">([^<]+)</a>', page)
                 self.assertEqual([label for _, label in trailer], [words[code]['trailer']])
-                self.assertEqual(page.count(trailer[0][0]), 1)
+                self.assertIn(f'<a class="poster" href="{trailer[0][0]}" rel="noreferrer" aria-label="{words[code]["trailer"]}">', page)
+                self.assertEqual(page.count(trailer[0][0]), 2)
+                self.assertNotRegex(page, r'<iframe|\b(?:src|srcset|data-src)="(?:https?:)?//', 'nobody else is asked before the trailer is wanted')
                 self.assertIn('/releases/download/v3.0.0/', page)
                 for key, text in words[code].items():
                     self.assertTrue(text.strip(), key)

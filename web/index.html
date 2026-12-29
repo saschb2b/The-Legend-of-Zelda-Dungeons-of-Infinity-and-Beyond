@@ -96,6 +96,13 @@
     </div>
   </section>
 
+  <section class="wrap" id="trailer" aria-label="@@trailer@@">
+    <div class="screen">
+      <a class="poster" href="https://youtu.be/a_jgM2LNEBA" rel="noreferrer" aria-label="@@trailer@@"><img src="@@ROOT@@media/trailer-small.webp" srcset="@@ROOT@@media/trailer-small.webp 960w, @@ROOT@@media/trailer.webp 1920w" sizes="min(100vw, 1720px)" alt="" width="1920" height="1080" loading="lazy"></a>
+    </div>
+    <p class="note">@@trailer.youtube@@</p>
+  </section>
+
   <section class="view wrap" id="view">
     <div class="text">
       <h2>@@view@@</h2>
@@ -205,6 +212,10 @@
   <button type="button" class="prev" aria-label="@@previous@@">‹</button>
   <button type="button" class="next" aria-label="@@next@@">›</button>
   <button type="button" class="close" aria-label="@@close@@">×</button>
+</dialog>
+<dialog class="cinema" aria-label="@@trailer@@">
+  <div class="screen"></div>
+  <button type="button" class="close" aria-label="@@close@@" autofocus>×</button>
 </dialog>
   <script type="application/json" id="words">@@CONTROLS@@</script>
 </body>

@@ -16,6 +16,7 @@
   "intro": "Un roguelike de Zelda hecho por fans, con una mazmorra nueva en cada partida, dibujado en HD-2D.",
   "download": "Descargar",
   "trailer": "Ver el tráiler",
+  "trailer.youtube": "Se reproduce desde YouTube",
   "version": "Versión @@VERSION@@",
   "forest": "El bosque",
   "sewers": "Alcantarillas",

@@ -16,6 +16,7 @@
   "intro": "Un roguelike di Zelda creato dai fan con un dungeon nuovo a ogni partita, in HD-2D.",
   "download": "Scarica",
   "trailer": "Guarda il trailer",
+  "trailer.youtube": "Riproduzione da YouTube",
   "version": "Versione @@VERSION@@",
   "forest": "La foresta",
   "sewers": "Fogne",

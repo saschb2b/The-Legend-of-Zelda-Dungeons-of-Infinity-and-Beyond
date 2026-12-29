@@ -16,6 +16,7 @@
   "intro": "玩家自製的HD-2D薩爾達風格Roguelike遊戲，每趟冒險都是全新的迷宮。",
   "download": "下載",
   "trailer": "觀看預告片",
+  "trailer.youtube": "透過 YouTube 播放",
   "version": "版本 @@VERSION@@",
   "forest": "森林",
   "sewers": "下水道",

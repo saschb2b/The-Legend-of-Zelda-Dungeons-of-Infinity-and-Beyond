@@ -16,6 +16,7 @@
   "intro": "A fan-made Zelda roguelike with a new dungeon every run, drawn in HD-2D.",
   "download": "Download",
   "trailer": "Watch the trailer",
+  "trailer.youtube": "Plays from YouTube",
   "version": "Version @@VERSION@@",
   "forest": "The forest",
   "sewers": "Sewers",

@@ -16,6 +16,7 @@
   "intro": "Um roguelike de Zelda feito por fãs, com uma nova masmorra a cada partida, em HD-2D.",
   "download": "Baixar",
   "trailer": "Assistir ao trailer",
+  "trailer.youtube": "Reproduzido pelo YouTube",
   "version": "Versão @@VERSION@@",
   "forest": "A floresta",
   "sewers": "Esgotos",

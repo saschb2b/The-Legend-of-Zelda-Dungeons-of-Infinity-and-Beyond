@@ -29,7 +29,7 @@ The Website workflow puts the site together ([platforms/site.py](../platforms/si
 
 Before anything is published, Chrome starts the game in `play/`. `python3 -m unittest tests.host.test_website tests.platforms.test_site` looks whether everything is there that the pages name, and clicks through the home page.
 
-**The films and pictures in `web/media`** are the running game, never painted or generated. [tools/site_media.py](../tools/site_media.py) plays every scene and cuts it for the page, so all of them can be taken again when the looks of the game have changed. Look at them in full size before they go in.
+**The films and pictures in `web/media`** are the running game, never painted or generated. [tools/site_media.py](../tools/site_media.py) plays every scene and cuts it for the page, so all of them can be taken again when the looks of the game have changed. Look at them in full size before they go in. Only the trailer's picture is put together elsewhere: one moment in the old view and in the new one, and the logo over it.
 
 ## Android signing in GitHub Actions
 
