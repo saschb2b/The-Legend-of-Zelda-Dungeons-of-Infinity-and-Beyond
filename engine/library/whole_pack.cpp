@@ -533,16 +533,18 @@ void WholeState::Packing::films() {
 // Several heroes: who they are, and what those of them have for themselves whose moment it is not.
 void WholeState::Packing::party() {
     Party& party = engine.world.party;
-    const size_t heroes = count(party.heroes_, 2);
+    const size_t heroes = count(party.heroes_, Party::kMost);
     if (!heroes) return fail("no hero");
     if (reads) party.heroes_.assign(heroes, {});
     for (Party::Hero& hero : party.heroes_) {
+        plain(hero.is_there);
         instance(hero.instance);
         plain(hero.left, hero.top, hero.right, hero.bottom, hero.camera_x, hero.camera_y);
         plain(hero.stands_still, hero.is_light);
         row(hero.engaged);
         whole(hero.room, hero.next_room, hero.holding);
     }
+    if (!party.heroes_.front().is_there || !party.heroes_.back().is_there) return fail("nobody at the first place");
     const size_t owns = count(party.owns_);
     if (reads) party.owns_.assign(owns, {});
     for (Party::Own& own : party.owns_) {
@@ -556,7 +558,7 @@ void WholeState::Packing::party() {
     }
     row(party.own_objects_), row(party.turns_), row(party.tools_), row(party.grudges_);
     whole(party.now_);
-    if (party.now_ < 0 || party.now_ >= party.size()) return fail("bad hero");
+    if (!party.has(party.now_)) return fail("bad hero");
     plain(party.sees_all);
     if (!reads) return;
     party.know_names();

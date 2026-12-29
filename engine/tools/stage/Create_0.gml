@@ -47,7 +47,7 @@ function RunDue() {
     if (instance_exists(oIntro) && instance_exists(oLink) && global.Level.Index > 0) instance_destroy(oIntro);
     if (Safe && instance_exists(oLink)) {
         var before = beyond_party_now();
-        for (var who = 0; who < beyond_party_size(); who++) {
+        for (var who = 0; who >= 0; who = beyond_party_next(who)) {
             beyond_party_turn(who);
             global.Inventory.ItemData[ItemClass.Heart].Amount = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
         }
@@ -71,6 +71,7 @@ function Run(words) {
         case "call": return Call(words);
         case "let": return Let(words);
         case "as": return NovaBot_As(real(words[2]), words, method(self, Run));
+        case "most": return "so many can play: " + string(beyond_party_most(real(words[2])));
         case "set": return Set(words[2], words[3], words[4]);
         case "get": return Get(words[2], words[3]);
         case "chance": return "chance " + string(irandom(999999));
@@ -339,11 +340,12 @@ function GoThrough() {
     var door = Through;
     Through = noone;
     WalkThrough(door);
-    if (ThroughTogether && beyond_party_size() == 2) {
-        var before = beyond_party_turn(1);
+    var before = beyond_party_now();
+    for (var who = beyond_party_next(0); ThroughTogether && who >= 0; who = beyond_party_next(who)) {
+        beyond_party_turn(who);
         WalkThrough(door);
-        beyond_party_turn(before);
     }
+    beyond_party_turn(before);
 }
 function WalkThrough(door) {
     var ways = ["Top", "Bottom", "Left", "Right"], directions = [UP, DOWN, LEFT, RIGHT];

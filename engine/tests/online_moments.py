@@ -28,6 +28,8 @@ MOMENTS = {
     'fall': Moment('floor 1', '221 clear;260 let oLink UpdateState 22', (), 268, 'state 22;'),
     'fairy': Moment('floor 1', '218 clear;220 spawn oFairy_Health 0 -12;221 set oFairy_Health DB_Started 1;'
                     '315 get oFairy_Health WaitForSoundEnd;350 get oFairy_Health WaitForSoundEnd', (), 318, 'playing;'),
+    'help': Moment('floor 1', '220 clear;410 place 128 140;411 as 1 place 106 140;470 safe 0;480 call HealthAdd -30;510 state;865 state;866 as 1 state',
+                   ((214, 12, 220),), 300, 'floor 1 room 0 '),
     'heart': Moment('floor 1', '221 clear;259 safe 0;260 call HealthAdd -30', ((1, 0), (824, 12)), 263, 'hearts 0/'),
     'boss': Moment('floor 13', '262 room 1', TALK, 1050, 'floor 13 room 1 '),
     'victory': Moment('floor 13', '262 room 1;1051 set oBoss_Aghanim Energy 0;2700 get global GameBeaten;2700 get oAghanim_End EndGraphics',
@@ -53,7 +55,7 @@ def buttons(moment):
         close.insert(3, (at + 135, 13, at + 165))  # walk out of the doorway
     if moment in (MOMENTS['bag'], MOMENTS['map'], MOMENTS['pause'], MOMENTS['fall'], MOMENTS['fairy']):
         close.insert(3, (at + 155, 12, at + 185))  # walk away from the stairs
-    if moment in (MOMENTS['heart'], MOMENTS['victory']):
+    if moment in (MOMENTS['heart'], MOMENTS['victory'], MOMENTS['help']):
         close = []
     return ','.join(f'{step}:{key}:{end[0] if end else step+3}' for step, key, *end in (*moment.presses, *close))
 
@@ -79,3 +81,9 @@ def check_bag(host, guest, hd):
     if not hd and ' info' not in held[0]:
         raise RuntimeError('No Info on the flat page: ' + held[0])
     print('Both see', held[0])
+
+
+def check_help(out):
+    for step, hearts in [(510, 0), (865, 1), (866, 3)]:
+        if not re.search(rf'^\[(?:state|stage)\] {step} .*hearts {hearts}/4 ', out, re.M):
+            raise RuntimeError(f'One guest press should get the host up: expected {hearts} hearts at step {step}')

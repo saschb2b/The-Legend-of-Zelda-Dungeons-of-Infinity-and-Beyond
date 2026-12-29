@@ -437,7 +437,7 @@ void WallFaces::add_side(int column, int row, Side way, double rise) {
     const WallStones::Spot stones = WallStones::side(2 + (south ? column : row) % 4);
     const double start = south ? room_x(column) : room_y(row);
     // Keep the cuts where the wall meets solid stone. They also affect the light through the windows.
-    const bool straight = !in_stone_ && !low && !both[0].leans && !both[1].leans && is_masonry(courses_, kind_);
+    const bool straight = !in_stone_ && !low && !both[0].leans && !both[1].leans && courses_ && kind_ < kLastWalls;
     const auto light_at = [&](double z) {
         const double down = (top - z) / full;
         return on_stone ? kInStone * (1 - kLostThere * down) : 0.85 * (1 - down);

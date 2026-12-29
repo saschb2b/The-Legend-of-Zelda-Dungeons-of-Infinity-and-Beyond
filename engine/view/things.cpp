@@ -9,6 +9,7 @@
 #include "view/arcade_fair.h"
 #include "view/arcade_machines.h"
 #include "view/chest_motion.h"
+#include "view/pots.h"
 #include "view/pumpkin_form.h"
 #include "view/read.h"
 #include "view/screen_light.h"
@@ -619,6 +620,9 @@ void Things::add(Instance& instance, Stand stand, std::vector<Stand>& to) {
     if (stand.form && (stand.form->shape == ThingShape::kPot || stand.form->shape == ThingShape::kSkull)) {
         if (rooms_.level().has_pumpkins()) stand.pumpkin = stand.instance % PumpkinForm::kKinds;
         else if (stand.form->shape == ThingShape::kPot) stand.pot = &pot_from(stand.start.x, stand.start.y);
+        // It stands in the middle of its plate. In his hands it is where the game draws it.
+        const double foot = stand.top + stand.form->height;
+        if (stand.pot && rooms_.has_shape(ThingShape::kPlate, stand.left, foot, stand.low)) stand.spot.y = foot + kPlateY - kPotY;
     }
     // The game's Draw event gives stopping time, stone and a blow precedence over the warning.
     if (stand.form && stand.form->shape == ThingShape::kBeamos && read(instance, known_.flashes) > 0.5 && read(instance, known_.stopped) < 0.5 &&

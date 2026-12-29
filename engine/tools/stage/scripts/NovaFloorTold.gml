@@ -31,9 +31,13 @@ function NovaFloorTold_Made() {
 
 function NovaFloorTold_Friend() {
     if (!NovaParty_IsOn()) return show_debug_message("[friend] nobody");
-    var before = beyond_party_turn(1), items = global.Inventory.ItemData;
-    show_debug_message("[friend] hearts " + string(items[ItemClass.Heart].Amount) + " of " + string(items[ItemClass.HeartPiece].Amount) + " rupees " + string(items[ItemClass.Rupee].Amount)
-        + " bombs " + string(items[ItemClass.Bombs].Amount[0]) + " carries " + md5_string_utf8(string(global.Inventory)));
+    var before = beyond_party_now();
+    for (var i = beyond_party_next(0); i >= 0; i = beyond_party_next(i)) {
+        beyond_party_turn(i);
+        var items = global.Inventory.ItemData;
+        show_debug_message("[friend] " + (i > 1 ? string(i) + " " : "") + "hearts " + string(items[ItemClass.Heart].Amount) + " of " + string(items[ItemClass.HeartPiece].Amount) + " rupees " + string(items[ItemClass.Rupee].Amount)
+            + " bombs " + string(items[ItemClass.Bombs].Amount[0]) + " carries " + md5_string_utf8(string(global.Inventory)));
+    }
     beyond_party_turn(before);
 }
 
