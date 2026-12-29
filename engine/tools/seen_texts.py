@@ -75,7 +75,7 @@ def pairs_over(seen, box):
     return [(seen[i], seen[j]) for i, j in found if i >= begins]
 
 
-def judge(told, pictures, size, made_up=True, known=(), states=None):
+def judge(told, pictures, size, made_up=True, known=(), states=None, presses=()):
     """`pictures` are the names of the steps, `size` that of the window, `made_up` whether this is the made-up language, `known` words that may stay as they are,
     and `states` what the stage said at a step."""
     mistakes, by_step = [], {}
@@ -93,6 +93,10 @@ def judge(told, pictures, size, made_up=True, known=(), states=None):
             top, bottom = letters_of(line)
             if line.left < -1 or top < -1 or line.right > line.width + 1 or bottom > line.height + 1:
                 mistakes.append(f'{name}: cut off: "{line.text}" {line.left:.0f},{line.top:.0f} to {line.right:.0f},{line.bottom:.0f} of {line.width}x{line.height}')
-        for a, b in pairs_over(seen, BOX.search((states or {}).get(step, ''))):
+        # Closing the window stops the stage while the question is open. It cannot say
+        # "asks" then, but the walk knows which button brought up this picture.
+        state = (states or {}).get(step, '')
+        closing = not state and next((key for down, key, _ in reversed(presses) if down <= step), '') == 'CLOSE'
+        for a, b in pairs_over(seen, closing or BOX.search(state)):
             mistakes.append(f'{name}: over one another: "{a.text}" and "{b.text}"')
     return list(dict.fromkeys(mistakes))

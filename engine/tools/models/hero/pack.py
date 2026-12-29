@@ -73,28 +73,44 @@ def joints_of(q, t):
     return places
 
 
-def fewer(q, t, sizes):
-    """A slow movement needs few moments, the game goes from one to the next in a straight line: as few as keep every joint where it was, to a twentieth of a pixel."""
+def fewer(q, t, sizes, close=.05):
+    """Only the moments that the game needs to go from one to the next in a straight line with every joint less than `close` pixels from where it was: many where she is quick, few where she is slow."""
     count, there = len(q), joints_of(q, t)
-    for every in (8, 6, 4, 3, 2):
-        few = int(round((count - 1) / every)) + 1
-        if few < 3:
-            continue
-        less = [mixed(v, np.linspace(0, count - 1, few)) for v in (q, t, sizes)]
-        again = [mixed(v, np.arange(count) * (few - 1) / (count - 1)) for v in less]
-        if np.linalg.norm(joints_of(*again[:2]) - there, axis=-1).max() < .05 and np.abs(again[2] - sizes).max() < .01:
-            return less
-    return q, t, sizes
+    kept = np.zeros(count, bool)
+    kept[[0, -1]] = True
+    while True:
+        at = np.flatnonzero(kept)
+        parts = np.interp(np.arange(count), at, np.arange(len(at)))
+        q_, t_, sizes_ = (mixed(v[at], parts) for v in (q, t, sizes))
+        far = np.maximum(np.linalg.norm(joints_of(q_, t_) - there, axis=-1).max(axis=1) / close, np.abs(sizes_ - sizes).max(axis=1) / .01)
+        far[at], far[np.isnan(far)] = 0, 99  # halfway round there is no way from one to the other
+        if far.max() <= 1:
+            return q[at], t[at], sizes[at], at / (count - 1)
+        for first, last in zip(at[:-1], at[1:]):  # the worst one between each two of them
+            worst = first + far[first:last].argmax()
+            kept[worst] |= far[worst] > 1
 
 
 def numbers_of(name):
-    return MOVING[0].of(name)[:3]
+    moves = MOVING[0]
+    turns, places, large = moves.of(name)[:3]
+    if moves.all[name].get('loop'):  # its first moment once more at the end
+        turns, places, large = (np.concatenate([q, q[:1]]) for q in (turns, places, large))
+    local = [moves.skeleton.local(r, t) for r, t in zip(turns, places)]
+    r, t = np.array([q[0] for q in local]), np.array([q[1] for q in local])
+    q = quaternion(Y_UP @ r @ Y_UP.T)
+    for i in range(1, len(q)):
+        q[i] *= np.where((q[i] * q[i - 1]).sum(axis=1) < 0, -1, 1)[:, None]
+    return len(turns), *fewer(q, t @ Y_UP.T, np.asarray(large, float))
 
 
 def main(hero):
-    light, moves = Light(hero), Moves(hero)
+    light, small, moves = Light(hero), Light(hero, True), Moves(hero)
     skeleton = moves.skeleton
-    much = weights(skeleton, light)
+    much = np.vstack([weights(skeleton, one) for one in (light, small)])
+    # Small pictures take the parts whose names begin so.
+    light.triangles, light.group = np.vstack([light.triangles, small.triangles + len(light.places)]), np.concatenate([light.group, small.group + len(light.names)])
+    light.places, light.on, light.names = np.vstack([light.places, small.places]), np.vstack([light.on, small.on]), light.names + ['small ' + n for n in light.names]
     corner, on, triangles = split(light)
     file = File()
     doc = file.doc
@@ -105,12 +121,7 @@ def main(hero):
     parts /= parts.sum(axis=1, keepdims=True)
     whole = np.floor(parts * 255 + .5).astype(int)
     whole[:, 0] += 255 - whole.sum(axis=1)
-    a, b, c = (light.places[light.triangles[:, k]] for k in range(3))
-    normals = np.zeros_like(light.places)
-    for k in range(3):
-        np.add.at(normals, light.triangles[:, k], np.cross(b - a, c - a))
-    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
-    shared = dict(POSITION=file.put(light.places[corner] @ Y_UP.T, 'VEC3', FLOAT, 34962, bounds=True), NORMAL=file.put(normals[corner] @ Y_UP.T, 'VEC3', FLOAT, 34962), TEXCOORD_0=file.put(on, 'VEC2', FLOAT, 34962),
+    shared = dict(POSITION=file.put(light.places[corner] @ Y_UP.T, 'VEC3', FLOAT, 34962, bounds=True), TEXCOORD_0=file.put(on, 'VEC2', FLOAT, 34962),
                   JOINTS_0=file.put(np.where(whole > 0, order, 0)[corner], 'VEC4', BYTE, 34962), WEIGHTS_0=file.put(whole[corner], 'VEC4', BYTE, 34962, normalized=True))
     # Each group a mesh of its own, so that one can take it off
     doc['meshes'], doc['nodes'], bones = [], [], len(NAMES)
@@ -125,29 +136,22 @@ def main(hero):
     back = np.tile(np.eye(4), (bones, 1, 1))
     back[:, :3, 3] = -rest @ Y_UP.T
     doc['skins'] = [dict(joints=list(range(bones)), skeleton=0, inverseBindMatrices=file.put(back.transpose(0, 2, 1).reshape(bones, 16), 'MAT4', FLOAT))]
-    doc['scenes'], doc['scene'] = [dict(name=hero, nodes=[0, *range(bones, bones + len(light.names))])], 0
+    doc['scenes'], doc['scene'] = [dict(name=hero, nodes=[0, *range(bones, bones + len(small.names))])], 0
     doc['images'] = [dict(uri=f'{hero}-colour.png'), dict(uri=f'{hero}-shape.png')]
     doc['textures'], doc['samplers'] = [dict(source=0, sampler=0)], [dict(magFilter=9729, minFilter=9987)]
     doc['materials'] = [dict(name=hero, pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicFactor=0, roughnessFactor=1), doubleSided=True)]
     dyes, inks = getattr(importlib.import_module(f'{hero}_light'), 'DYES', []), skeleton.hero.MATTERS
     doc['extras'] = dict(dyes=[[list(inks[d['base']][:3]), *map(list, d['to'])] for d in dyes])
+    if hasattr(skeleton.hero, 'SHARES'):
+        doc['extras'].update(shares=skeleton.hero.SHARES)
     if hero in FACES:
         doc['extras'].update(eyes=[[round(float(v), 4) for v in (*(Y_UP @ at), *(Y_UP @ way))] for at, way in skeleton.eyes(FACES[hero])])
     doc['animations'] = []
     MOVING.append(moves)
     with multiprocessing.get_context('fork').Pool(4) as pool:
         sampled = pool.map(numbers_of, moves.all, chunksize=1)
-    for name, (turns, places, large) in zip(moves.all, sampled):
-        count = len(turns)
-        if moves.all[name].get('loop'):  # its first moment once more at the end
-            turns, places, large = (np.concatenate([q, q[:1]]) for q in (turns, places, large))
-        local = [skeleton.local(r, t) for r, t in zip(turns, places)]
-        r, t = np.array([q[0] for q in local]), np.array([q[1] for q in local])
-        q = quaternion(Y_UP @ r @ Y_UP.T)
-        for i in range(1, len(q)):
-            q[i] *= np.where((q[i] * q[i - 1]).sum(axis=1) < 0, -1, 1)[:, None]
-        q, t, large = fewer(q, t @ Y_UP.T, np.asarray(large, float))
-        times = file.put(np.arange(len(q)) * moves.all[name]['seconds'] / (len(q) - 1), 'SCALAR', FLOAT, bounds=True)
+    for name, (count, q, t, large, moments) in zip(moves.all, sampled):
+        times = file.put(moments * moves.all[name]['seconds'], 'SCALAR', FLOAT, bounds=True)
         channels, samplers = [], []
 
         def track(bone, path, numbers, kind):
@@ -163,7 +167,7 @@ def main(hero):
             if np.abs(sizes - 1).max() > 1e-3:
                 track(NAMES.index(bone), 'scale', np.repeat(sizes[:, None], 3, axis=1), 'VEC3')
         move = moves.all[name]
-        doc['animations'].append(dict(name=name, channels=channels, samplers=samplers, extras=dict(loop=bool(move.get('loop')), ahead=round(move.get('ahead', 0) * move['seconds'], 3), look=move.get('look', 1))))
+        doc['animations'].append(dict(name=name, channels=channels, samplers=samplers, extras=dict(loop=bool(move.get('loop')), ahead=round(move.get('ahead', 0) * move['seconds'], 3), look=move.get('look', 1), **({'faces': move['faces']} if 'faces' in move else {}))))
         print(f'{name}: {count} moments, {len(q)} kept, {len(channels)} tracks')
     TO.mkdir(parents=True, exist_ok=True)
     file.write(TO / f'{hero}.glb')

@@ -11,8 +11,8 @@ attribute vec2 in_TextureCoord;
 uniform mat4 gm_Matrices[5];
 uniform vec4 Bones[88];
 uniform vec4 Right, Up, Eye;  // Of the picture. Up in w: how much taller it is than he. Eye in w: 1 / how far something may be from his middle
-uniform vec4 Grows;           // What hangs on one bone may be larger: around this place, and by so much.
-uniform float Grown;          // That bone
+uniform vec4 Grows[2];        // What hangs on one of two bones may be larger: around this place, and by so much.
+uniform vec2 Grown;           // Those bones
 varying vec2 on;
 #ifdef SLOPES
 varying vec3 across, above, towards;
@@ -28,7 +28,8 @@ void main() {
     float size = inversesqrt(dot(turn, turn));
     turn *= size;
     way *= size;
-    vec3 at = in_Position + (in_Position - Grows.xyz) * (abs(hung.x - Grown) < 0.5 ? Grows.w : 0.0);
+    vec2 larger = vec2(lessThan(abs(hung.xx - Grown), vec2(0.5))) * vec2(Grows[0].w, Grows[1].w);
+    vec3 at = in_Position + (in_Position - Grows[0].xyz) * larger.x + (in_Position - Grows[1].xyz) * larger.y;
     vec3 there = at + 2.0 * (cross(turn.xyz, cross(turn.xyz, at) + turn.w * at + way.xyz) + turn.w * way.xyz - way.w * turn.xyz);
     gl_Position = gm_Matrices[4] * vec4(dot(there, Right.xyz), -dot(there, Up.xyz) * Up.w, 0.0, 1.0);
     gl_Position.z = -dot(there, Eye.xyz) * Eye.w * gl_Position.w;

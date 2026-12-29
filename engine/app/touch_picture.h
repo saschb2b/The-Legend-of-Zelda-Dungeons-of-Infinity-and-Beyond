@@ -22,7 +22,7 @@ class TouchPicture {
 public:
     // Needs the window's OpenGL context, like all others, and the file touch/controls.png. It is kept until stop(). False with a
     // reason if something is wrong with them, then only the buttons are missing.
-    bool start(Bytes picture, std::string& error);
+    bool start(Bytes picture, std::string& error, const std::vector<uint8_t>& labels);
     bool started() const { return started_; }
     void stop();
     void forget() { *this = {}; }  // its context is gone with all that is in it. It can be started again
@@ -76,7 +76,7 @@ private:
     float width_ = 1, height_ = 1;       // of the window
     float unit_ = 1;                     // pixels
     double filled_ = -1000;              // when the game's picture filled it for the last time
-    std::string language_;
+    std::string language_, extra_;
     double drawn_ = -1000;               // when this was drawn for the last time
     float edits_ = 0;                    // how much there is of the editor, 0 to 1
     std::vector<Corner> corners_;

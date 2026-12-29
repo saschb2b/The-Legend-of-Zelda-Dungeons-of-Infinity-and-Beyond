@@ -1,6 +1,7 @@
 #include "library/said.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <functional>
 #include <string>
@@ -60,15 +61,21 @@ struct Origin {
 // `nested` makes a value of the origin of another text that is one of the values.
 Origin read_origin(std::string_view from, const std::function<Value(std::string_view)>& nested) {
     Origin origin;
-    if (from.empty()) return origin;
+    if (from.size() < sizeof(int)) return origin;
     origin.number = take<int>(from);
+    if (origin.number < 0 || origin.number >= Texts::count()) return {};
     while (!from.empty()) {
+        if (from.size() < 2) return {};
         SaidValue one{static_cast<uint8_t>(take<char>(from)), {}};
+        if (one.name >= kEnglish.value_count) return {};
         const Held held = static_cast<Held>(take<char>(from));
         if (held == Held::kNumber) {
+            if (from.size() < sizeof(double)) return {};
             one.value = take<double>(from);
         } else {
+            if ((held != Held::kSaid && held != Held::kText) || from.size() < sizeof(uint32_t)) return {};
             const size_t size = take<uint32_t>(from);
+            if (size > from.size()) return {};
             const std::string_view text = from.substr(0, size);
             one.value = held == Held::kSaid ? nested(text) : Value(text);
             from.remove_prefix(size);
@@ -106,6 +113,26 @@ std::string fill(const Texts::Phrase& phrase, const std::vector<SaidValue>& give
         }
     }
     return text.append(phrase.text, at, std::string::npos);
+}
+
+// A copy from another program can nest texts, and one gap can appear several times.
+Value read_copy(Engine& engine, std::string_view from, int depth) {
+    constexpr size_t kMost = 65536;
+    if (depth >= 8 || from.size() > kMost) return {};
+    const Origin origin = read_origin(from, [&](std::string_view nested) { return read_copy(engine, nested, depth + 1); });
+    if (origin.number < 0) return {};
+    for (const auto& one : origin.given) {
+        if (one.value.is_undefined() || (one.value.is_number() && !std::isfinite(one.value.real()))) return {};
+    }
+    const auto& phrase = engine.texts.find(origin.number, count_of(origin.given));
+    size_t size = phrase.text.size();
+    for (const auto& gap : phrase.gaps) {
+        for (const auto& one : origin.given) {
+            if (gap.value == one.name) size += one.value.text() ? one.value.text()->size : 32;
+        }
+        if (size > kMost) return {};
+    }
+    return say(engine, origin.number, origin.given);
 }
 
 Value said_anew(Engine& engine, std::string_view from) {
@@ -207,6 +234,7 @@ Value beyond_languages(Call& call) {
 Value beyond_speak(Call& call) {
     Engine& engine = call.engine();
     if (!engine.languages.speak(std::string(call.text(0)))) return false;
+    engine.drawing.use_letters(engine.files.pack(), engine.texts.language());
     say_again(engine);
     return true;
 }
@@ -234,7 +262,24 @@ Value beyond_line_words(Call& call) {
     return parts;
 }
 
+// The scripts have measured a line with their own buttons and emphasis. All screens use the same choice of break.
+Value beyond_line_end(Call& call) {
+    const auto* parts = call.array(0);
+    if (!parts) return {};
+    std::vector<std::string_view> words;
+    words.reserve(parts->values.size());
+    for (const auto& value : parts->values) {
+        const auto* word = value.text();
+        if (!word || word->view().empty()) return call.fail("a line needs whole words");
+        words.push_back(*word);
+    }
+    const int first = call.whole(1), half = call.whole(2), past = call.whole(3);
+    if (first < 0 || half <= first || past <= first || static_cast<size_t>(past) > words.size()) return call.fail("the line is outside the words");
+    return static_cast<int>(line_end(words, static_cast<size_t>(first), static_cast<size_t>(half), static_cast<size_t>(past)));
+}
+
 const Function said_functions[] = {
+    {"beyond_line_end", 4, 4, beyond_line_end},
     {"beyond_line_words", 1, 1, beyond_line_words},
     {"Say", 1, kAnyNumber, say_one},
     {"SayAll", 1, kAnyNumber, say_all},
@@ -251,6 +296,8 @@ const Function said_functions[] = {
 };
 
 }  // namespace
+
+Value say_from_copy(Engine& engine, std::string_view from) { return read_copy(engine, from, 0); }
 
 Value say(Engine& engine, int number, const std::vector<SaidValue>& given) {
     const Texts::Phrase& phrase = engine.texts.find(number, count_of(given));

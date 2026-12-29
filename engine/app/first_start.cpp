@@ -44,6 +44,11 @@ FirstStart::Page FirstStart::page() const {
     return page;
 }
 
+void FirstStart::show_folder() {
+    if (source_ == kNetwork) problem_ = {text::start_missing_media};
+    help_ = {text::start_no_way_help, {{value::folder, words_.folder}}};
+}
+
 void FirstStart::arrived(uint64_t count, uint64_t of) {
     all_ = of;
     if (count <= count_) return;

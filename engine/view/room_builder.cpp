@@ -197,11 +197,13 @@ bool RoomBuilder::step(const RoomModel* old) {
             model.hall = model.relief.walls ? find_hall() : nullptr;
             find_door();
             if (model.relief.meadow && model.relief.walls) grass_ = find_grass(*model.relief.walls, level_.falls());
+            props_ = std::make_unique<PropBuilder>(model.props, fine_, sight_);
             if (!grass_.empty() && is_crag(model.relief.wall_kind)) {
                 const Level::Room& place = model.place;
-                Crest(grass_, {static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.right()), static_cast<float>(place.bottom())}).add_to(model.relief);
+                const Crest crest(grass_, {static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.right()), static_cast<float>(place.bottom())});
+                crest.add_to(model.relief);
+                if (model.snows) crest.add_snow(*props_, fine_.shapes, *model.relief.walls);
             }
-            props_ = std::make_unique<PropBuilder>(model.props, fine_, sight_);
             props_->stand_among(model.relief.wall_kind);
             if (around_ && around_->is_south()) props_->show_feet();
             if (model.is_house) props_->look_from((model.place.x + model.place.right()) / 2);
@@ -508,6 +510,7 @@ void RoomBuilder::read_tiles() {
     model_->floors = mark_of_ground(tiles);
     model_->grid = cells_.grid;
     model_->grid.is_seen_beside = is_seen_beside_;
+    model_->grid.snows = model_->snows;
     const Hall* const around = Hall::of(model_->floor, model_->place.is_outdoors, model_->place.is_house);
     if (model_->grid.wall_kind == kLastWalls) model_->grid.over = CellGrid::kSky;  // The last floor hangs among the stars.
     else if (around && around->raise) model_->grid.over = around->closes ? CellGrid::kRoof : CellGrid::kStorey;

@@ -50,6 +50,7 @@ public:
     static constexpr int kMissing = -2;
 
     bool connected(int slot) const { return get(slot) != nullptr; }
+    bool is_touch(int slot) const { return connected(slot) && slots_[slot].touched; }
     // Texts for a slot without a controller are those that GameMaker gives.
     std::string name(int slot) const;
     std::string mapping(int slot) const;
@@ -120,7 +121,7 @@ public:
     bool any() const;
     // Whether the device has buttons of its own, so that there is no keyboard: a handheld or a phone.
     bool are_built_in() const { return has_own_; }
-    // Before each step: those buttons, a controller called "Touch" in the first slot as long as they are `there`.
+    // Before each step: those buttons, a controller called "Touch" in a free slot as long as they are `there`.
     void set_touch(bool there, const TouchControls::Held& held);
     // A key of a gamepad that Android knows no device of, as it numbers them, or below 0 when it is let go (take_pad_keys). They make a controller of their own, until
     // somebody touches the glass: nothing says when it has gone.

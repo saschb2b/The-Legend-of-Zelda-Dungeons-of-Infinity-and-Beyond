@@ -26,8 +26,8 @@ def looked_up(picture, u, v):
 
 
 class Light:
-    def __init__(self, hero):
-        data = np.load(OUT / f'{hero}.npz')
+    def __init__(self, hero, small=False):
+        data = np.load(OUT / f"{hero}{'-small' * small}.npz")
         self.places, self.triangles, self.on, self.group = data['places'].astype(float), data['triangles'], data['on'], data['group']
         self.names = [str(n) for n in data['names']]
         read = lambda name: cv2.imread(str(OUT / name), cv2.IMREAD_UNCHANGED)[..., [2, 1, 0, 3]].astype(np.float32) / 255
@@ -43,7 +43,7 @@ class Light:
         return self
 
     def dye(self, hero, *levels):
-        """The colours of what he has got, as the engine makes them (HeroFigure::dye): first his coat, then his glove."""
+        """The colours of what he has got, as the engine makes them (HeroFigure::dye): first his coat, then his glove, then the colour of his place."""
         settings, inks = importlib.import_module(f'{hero}_light').DYES, importlib.import_module(hero).MATTERS
         picture = cv2.imread(str(OUT / f'{hero}-colour.png'), cv2.IMREAD_UNCHANGED)[..., [2, 1, 0, 3]].astype(np.float32)
         kind = picture[..., 3].astype(int) & 3

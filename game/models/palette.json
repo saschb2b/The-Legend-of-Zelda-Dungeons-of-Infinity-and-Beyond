@@ -2,6 +2,10 @@
   "lacquer": {"matter": "lacquer", "gloss": 1, "colours": ["d8847c", "ae5450", "7c3a3a", "3c1a1c"], "patch": 0, "grain": 0.1, "streaks": 6},
   "gold": {"matter": "gold", "gloss": 1.1, "colours": ["fff2a8", "e4b434", "a87a1a", "4c340a"], "patch": 1, "grain": 0.05, "streaks": 3},
   "glint": {"matter": "gold", "gloss": 1.1, "colours": ["ffffff", "fbf3dc", "f0d378", "e4b434"], "patch": 2, "grain": 0.02, "streaks": 3},
+  "brushed edge": {"matter": "blade", "gloss": 1, "colours": ["aeacb5"], "drawing": "sSpikeBlock"},
+  "dark steel": {"matter": "blade", "gloss": 1, "colours": ["393644"], "drawing": "sSpikeBlock"},
+  "blade": {"matter": "blade", "gloss": 1, "colours": ["e6e9f4"], "drawing": "sSpikeBlock"},
+  "steel plate": {"matter": "blade", "gloss": 1, "colours": ["706d79"], "drawing": "sSpikeBlock"},
   "silver": {"matter": "steel", "gloss": 1, "colours": ["d8d8e4", "b5b5c5", "878799", "444456"], "patch": 3, "grain": 0.05, "streaks": 3},
   "iron": {"matter": "iron", "gloss": 0.62, "colours": ["746a68", "464040", "2e2a2a", "121010"], "patch": 4, "grain": 0.1, "streaks": 6},
   "velvet": {"matter": "cloth", "gloss": 0.03, "colours": ["7272cc", "4848a0", "303068", "121228"], "patch": 5, "grain": 0.08, "streaks": 1},
@@ -21,5 +25,7 @@
   "umber": {"matter": "wood", "gloss": 0.14, "colours": ["51402F"], "swatch": 34},
   "ochre": {"matter": "wood", "gloss": 0.14, "colours": ["996633"], "swatch": 35},
   "spice": {"matter": "wood", "gloss": 0.14, "colours": ["986840"], "swatch": 49},
-  "cream": {"matter": "sand", "gloss": 0.14, "colours": ["D0C8A0"], "swatch": 90}
+  "cream": {"matter": "sand", "gloss": 0.14, "colours": ["D0C8A0"], "swatch": 90},
+  "olive": {"matter": "wood", "gloss": 0.14, "colours": ["887040"], "swatch": 11},
+  "pine-cloth": {"matter": "cloth", "gloss": 0.12, "colours": ["F0D0AE"], "swatch": 32}
 }

@@ -1,7 +1,7 @@
 // Looks at the first page.
 //
 //   test_app_first_page                                     where everything lies in windows of all sizes, without a window
-//   test_app_first_page PACK OUT.png WxH LEFT:TOP:RIGHT:BOTTOM PROGRESS SECONDS LINE DETAIL [HOW]
+//   test_app_first_page PACK OUT.png WxH LEFT:TOP:RIGHT:BOTTOM PROGRESS SECONDS LINE DETAIL [HOW [LANGUAGE]]
 //
 // The second draws it into a picture as it looks after some seconds. LEFT to BOTTOM are pixels that a notch covers. HOW is `stands`
 // when nothing goes on without the player, `done` when the game is there, or a number for how dark it is behind the name already.
@@ -90,7 +90,7 @@ int draw(char** arguments, int count) {
                       sscanf(arguments[3], "%d:%d:%d:%d", &left, &top, &right, &bottom) == 4 && read_file(arguments[0], pack) &&
                       window.open(settings, error) && screen.start(window, error);
     const double begin = now();
-    if (!good || !page.start({pack.data(), pack.size()}, error)) return printf("it cannot be drawn: %s\n", error.c_str()), 1;
+    if (!good || !page.start({pack.data(), pack.size()}, error, false, count > 9 ? arguments[9] : "")) return printf("it cannot be drawn: %s\n", error.c_str()), 1;
     const double started = now();
     const std::string how = count > 8 ? arguments[8] : "";
     const FirstStart::Page text = {arguments[6], arguments[7], atof(arguments[4]), how == "stands"};

@@ -12,6 +12,7 @@ For whoever has a figure that people like and now wants it to be played. Each st
 | 2 Groups | a list: which parts become one closed skin, which stay plain, how many triangles each gets | none, but every part of the master is in exactly one group |
 | 3 Light model | few triangles in one closed skin for each group, unwrapped | light model and master side by side, true size and three times as large |
 | 4 Its picture | colour, shade of its own forms, direction of the surface, metal, baked from the master | the same pair again; it must be hard to say which is which |
+| 4b Small skin | the light model once more with a quarter of its triangles, on the same pictures, for small screens | both side by side in the size of the small screen, and large: what breaks first there? |
 | 5 Bones | joints at the places where the master bends; at rest no bone is turned | the light model bent into the master's poses, beside the master |
 | 6 Weights | at most three bones for a corner | the deepest bend: knee, elbow, raised arm, the strike |
 | 7 Movements | poses at moments, everything between them worked out | rows of pictures, from the game's camera, towards and away |
@@ -49,6 +50,10 @@ For whoever has a figure that people like and now wants it to be played. Each st
 | 7 | A blade built where it is held did not fit its sheath | light model, rest pose | Things that change their place are built where they are at rest, then the bones carry them |
 | 7 | In one direction the game shows its hero mirrored, so its blow goes the other way round | the game's own drawings, all four directions | Look at each direction by itself. A mirrored picture needs a movement of its own, or a left-handed figure changes hands |
 | 8 | Her movements took two megabytes | the size of the file | A slow movement needs few moments. Leave out as many as keep every joint within a twentieth of a pixel: 2,123 became 1,444 |
+| 8 | A loop of ten seconds with one quick step in it kept all of its 577 moments, because they had to be evenly apart | the size of the file | Moments at any distance: add one where the straight line is furthest off, until nothing is off any more. 577 became 81 |
+| 11 | Each new habit would have needed new lines in the engine | counting what a habit touches | The engine takes every movement whose name begins with `habit_`, and the face for it stands in the file beside it (`faces`: from which moment on, right eye, left eye, mouth). A new one is a function and a line in the list of movements |
+| 11 | A simpler shader was planned to make her cheaper. Her pixels cost next to nothing, her corners nearly everything | the measure, once with fewer corners and once with fewer pixels | Ask the measure what costs before you make anything simpler |
+| 11 | A check compared her standing with her standing 200 steps later and failed when the loop got longer | the checks | Compare two figures at the same moment of the loop, one that did it and one that did not |
 | 8 | The build stopped: files of the game have to be on its list of additions | the build | Note where the project lists its files before the first export |
 | 9 | "Facing right" and "turned to the right" had different signs | first picture in the game | Test with one picture for each direction before anything else |
 | 9 | Page, cells and shaders had fixed sizes in eight files | compiler | Look first who reads the picture of a figure, then change the size in one place |
@@ -58,7 +63,7 @@ For whoever has a figure that people like and now wants it to be played. Each st
 | 7 | A shield held upright is a thin line from the game's camera | guard, from above, all four directions | What is to be seen from above leans back halfway to the camera |
 | 7 | Her fist came through the leaning shield | the same, close up | Lean the forearm, not the shield on it: the back of the hand looks where the shield looks |
 | 8 | A thing made of open parts (hoops, boards) came out with no triangles at all | the count for each group | Closed parts can stay as they are, open ones get a skin around them. Read the counts before looking at pictures |
-| 9 | From the side the hat hid the whole face, in every step of the walk | the real run, all four directions in one sheet | Comic artists turn a face half to the viewer, and so does the game: seen from above, the head turns up to 45° to who plays and the brim lifts 18° there. Each movement says how much of that it allows (none in a spin, a fall or death) |
+| 9 | From the side the hat hid the whole face, in every step of the walk | the real run, all four directions in one sheet | Seen from above, the head turns a part of the way to who plays and the brim lifts 18° there. Each movement says how much of that it allows (none in a spin, a fall or death). It was half the way, and she ran to the right with her eyes on the player. Now a hero's file says it for each side: about 20° in a run, 30° when she stands, a little more where brim and hair hang lower (`SHARES`). First mend the hat, then see how little is left to do |
 | 9 | Thin black lines stood beside her while she struck | the real blow, picture by picture | What is drawn in a part of a surface is cleared as a whole first: lines are found by looking at the neighbours, and old depths lay there |
 | 9 | The picture showed the old hero, because the choice was not handed on to the program | the first look at each scene | Make sure who is on the picture before judging it |
 | 10 | Lists with one entry for each hero would have ended the game with a new one | reading, before the first start | Look for every list by hero first: names, pictures, menus, title, saves, drinks |
@@ -89,6 +94,8 @@ For whoever has a figure that people like and now wants it to be played. Each st
 | 10 | She had been chosen, and on the title's road the old hero still walked into the forest | the whole way from the menu into the first room, as a player goes it | The title draws the hero with a view of its own. Begin the last check in the menu, never in a room |
 | 10 | Four coats and three gloves would have been twelve skins | the list of gear | Mark in the picture which cloth a dot belongs to (two bits are enough) and let the program dye it. Folds and shade stay the same |
 | 10 | A find stayed beside her fist when the eye went around her | holding up, seen from the south | What is laid on a hand is laid along the eye's way, not along the picture's |
+| 9 | In the game her blade came out below its sheath, in our own pictures it fitted | the first picture from the game after the change | The shader had room for the size of one bone, and the flickering flame always took it. So her blade had never grown in a blow either. What the tools draw is no proof of what the engine does: a check of the engine for each thing it is told |
+| 10 | "It seems she's floating a little bit": a drawn hero stands on the lowest row of his picture, a body on the middle between its feet, two rows further up. From above these rows are floor, for an eye behind her they became height | a polished floor, from the near camera, beside the old hero: **the reflection begins at the soles** | Take that distance back as the eye gets lower. At the lowest eye the middle between the feet is the line on which the picture stands |
 
 ## How a movement is chosen
 

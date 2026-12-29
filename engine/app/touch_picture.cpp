@@ -106,7 +106,7 @@ float clearer(float opacity) { return 1 - (1 - opacity) * (1 - opacity); }
 
 }  // namespace
 
-bool TouchPicture::start(Bytes picture, std::string& error) {
+bool TouchPicture::start(Bytes picture, std::string& error, const std::vector<uint8_t>& labels) {
     started_ = true;
     void(BEYOND_GL_CALL * make_smaller)(uint32_t target) = nullptr;
     make_smaller = reinterpret_cast<decltype(make_smaller)>(Window::find_function("glGenerateMipmap"));
@@ -134,6 +134,24 @@ bool TouchPicture::start(Bytes picture, std::string& error) {
     if (!read_png(picture, pixels)) {
         error = "touch/controls.png is missing or cannot be read";
         return false;
+    }
+    // The last row has 44 empty cells. Only the current language's labels are unpacked.
+    size_t at = 0;
+    for (int column = 20; at < labels.size() && column < TouchLetters::kInRow; column++) {
+        const size_t start = at;
+        while (at < labels.size() && labels[at] != '\n') at++;
+        if (at == labels.size() || labels.size() - ++at < TouchLetters::kWidth * TouchLetters::kHeight ||
+            pixels.width < TouchLetters::kInRow * TouchLetters::kWidth || pixels.height < TouchLetters::kRows[2] + TouchLetters::kHeight) break;
+        extra_.append(reinterpret_cast<const char*>(labels.data() + start), at - start);
+        for (int y = 0; y < TouchLetters::kHeight; y++) {
+            auto* p = pixels.rgba.data() + 4 * ((TouchLetters::kRows[2] + y) * pixels.width + column * TouchLetters::kWidth);
+            for (int x = 0; x < TouchLetters::kWidth; x++, p += 4) {
+                p[0] = 240;
+                p[1] = 211;
+                p[2] = 171;
+                p[3] = labels[at++];
+            }
+        }
     }
     for (size_t i = 0; i < pixels.rgba.size(); i += 4) {
         const int alpha = pixels.rgba[i + 3];
@@ -170,7 +188,7 @@ void TouchPicture::stop() {
 void TouchPicture::name(TouchControls& touch, const Texts& texts, std::string_view letters) {
     language_ = texts.language();
     TouchLetters glass;
-    glass.read(letters);
+    glass.read(std::string(letters) + extra_);
     TouchControls::Words words;
     const int said[] = {text::play_glass_pause, text::play_glass_bag, text::play_glass_status};
     for (size_t i = 0; i < words.size(); i++) {

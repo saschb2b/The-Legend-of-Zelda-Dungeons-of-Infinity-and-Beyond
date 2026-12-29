@@ -1,24 +1,26 @@
-// Only for test_data_game. Read the tables of game/base in place of the corresponding fields of 1.1.6.
-// Keep the script tables, picture and sound bytes and shader bodies of the supplied game.
+// Read the packed tables of game/base. Texts point into the lines kept by the Game.
 #pragma once
 
 #include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
+#include <functional>
 #include <string_view>
 
 #include "core/sha256.h"
 #include "data/game.h"
-#include "tests/files.h"
+#include "data/loader.h"
 
 namespace beyond {
 
 class BaseTables {
 public:
-    BaseTables(Game& game, const std::string& folder) : game_(game), folder_(folder) {}
+    using Read = std::function<bool(const std::string&, std::vector<uint8_t>&)>;
+    BaseTables(Game& game, Read read) : game_(game), read_(std::move(read)) {}
 
-    void read() {
+    bool read(std::string& error) {
         settings();
         rectangles();
         sprites();
@@ -30,13 +32,14 @@ public:
         paths();
         sequences();
         end_table();
+        if (problem_.empty()) return Loader(game_).validate(error);
+        error = problem_;
+        return false;
     }
 
 private:
-    // The test stops on the first invalid line. The words are zero-terminated and live with the Game.
-    [[noreturn]] void fail(const std::string& reason) const {
-        fprintf(stderr, "%s:%d: %s\n", path_.c_str(), line_, reason.c_str());
-        std::exit(1);
+    void fail(const std::string& reason) const {
+        if (problem_.empty()) problem_ = path_ + ":" + std::to_string(line_) + ": " + reason;
     }
     void finish() const {
         if (at_ != words_.size()) fail("unexpected " + std::string(words_[at_]));
@@ -48,10 +51,11 @@ private:
     }
     void open(const char* table) {
         end_table();
-        path_ = folder_ + "/" + table + ".txt";
+        if (!problem_.empty()) return;
+        path_ = std::string(table) + ".txt";
         line_ = 0;
-        auto& data = game_.made.emplace_back(read_file(path_));
-        if (data.empty()) fail("missing or empty table");
+        auto& data = game_.made.emplace_back();
+        if (!read_(path_, data) || data.empty()) return fail("missing or empty table");
         data.push_back(0);
         source_ = reinterpret_cast<char*>(data.data());
         next();
@@ -59,7 +63,7 @@ private:
     void next() {
         words_.clear();
         at_ = 0;
-        while (words_.empty() && *source_) {
+        while (words_.empty() && source_ && *source_) {
             ++line_;
             char* text = source_;
             source_ += std::strcspn(source_, "\n");
@@ -75,8 +79,9 @@ private:
             }
         }
     }
-    bool more() const { return at_ < words_.size(); }
+    bool more() const { return problem_.empty() && at_ < words_.size(); }
     bool take(std::string_view label) {
+        if (!problem_.empty()) return false;
         if (more() && at_ != 0) finish();
         if (!more()) next();
         if (!more() || words_[at_] != label) return false;
@@ -87,7 +92,10 @@ private:
         if (!take(label)) fail("expected " + std::string(label));
     }
     std::string_view word() {
-        if (!more()) fail("missing value");
+        if (!more()) {
+            fail("missing value");
+            return "0";
+        }
         return words_[at_++];
     }
     std::string_view text() {
@@ -98,6 +106,7 @@ private:
     void get(T& value) {
         const auto s = word();
         const auto end = s.data() + s.size();
+        value = {};
         const auto read = std::from_chars(s.data(), end, value);
         if (read.ec != std::errc() || read.ptr != end) fail("expected a whole number");
     }
@@ -134,6 +143,15 @@ private:
         const auto name = word();
         for (size_t i = 0; i < entries.size(); ++i) if (entries[i].name == name) return static_cast<int>(i);
         fail("unknown name " + std::string(name));
+        return -1;
+    }
+    int code() {
+        const auto name = word();
+        for (size_t i = 0; i < game_.codes.size(); ++i) {
+            if (game_.codes[i].name == name) return static_cast<int>(i);
+        }
+        game_.codes.emplace_back().name = name;
+        return static_cast<int>(game_.codes.size() - 1);
     }
     void check_sum(Bytes data) {
         Sha256 sum;
@@ -176,7 +194,7 @@ private:
             expect("sheet");
             index(i++);
             const size_t length = static_cast<size_t>(number());
-            if (length > page.file.size) fail("short sheet");
+            if (length > page.file.size) return fail("short sheet");
             check_sum(page.file.part(0, length));
         }
         game_.texture_items.clear();
@@ -211,6 +229,8 @@ private:
             while (take("frames")) while (more()) s.pictures.push_back(number());
             if (take("masks")) {
                 get(s.mask_count);
+                if (s.mask_count <= 0 || s.mask_size() == 0 || masks.size / s.mask_size() != static_cast<size_t>(s.mask_count) ||
+                    masks.size % s.mask_size() != 0) return fail("wrong mask size");
                 s.masks = masks;
                 check_sum(masks);
             }
@@ -226,12 +246,12 @@ private:
             row("picture", t.picture, t.sprite);
             row("size", t.tile_width, t.tile_height, t.border_x, t.border_y, t.columns, t.tiles);
             row("timing", t.frames, t.frame_length_us);
-            if (t.frames <= 0 || t.tiles <= 0 || t.tiles > (1 << 20) / t.frames) fail("invalid tile count");
+            if (t.frames <= 0 || t.tiles <= 0 || t.tiles > (1 << 20) / t.frames) return fail("invalid tile count");
             const auto frames = static_cast<size_t>(t.frames);
             for (int i = 0; i < t.tiles; ++i) t.tile_ids.insert(t.tile_ids.end(), frames, static_cast<uint32_t>(i));
             while (take("animate")) {
                 const int tile = number();
-                if (tile < 0 || tile >= t.tiles) fail("unknown tile");
+                if (tile < 0 || tile >= t.tiles) return fail("unknown tile");
                 for (size_t n = 0; n < frames; ++n) get(t.tile_ids[static_cast<size_t>(tile) * frames + n]);
                 finish();
             }
@@ -302,9 +322,9 @@ private:
             while (take("event")) {
                 auto& event = o.events.emplace_back();
                 values(event.kind, event.number);
-                if (!more()) fail("missing event code");
+                if (!more()) return fail("missing event code");
                 if (words_[at_] == "-") ++at_;
-                else event.code = named(game_.codes);
+                else event.code = code();
             }
         }
         for (size_t i = 0; i < parents.size(); ++i) {
@@ -319,7 +339,7 @@ private:
     void layer(Game::Layer& l) {
         int kind;
         values(l.name, l.id, kind, l.depth, l.x, l.y, l.speed_x, l.speed_y, l.visible, l.effect_enabled, l.effect);
-        if (kind < 1 || kind > 6 || kind == 5) fail("unknown layer kind");
+        if (kind < 1 || kind > 6 || kind == 5) return fail("unknown layer kind");
         l.kind = static_cast<Game::Layer::Kind>(kind);
         while (take("property")) {
             auto& property = l.properties.emplace_back();
@@ -338,7 +358,7 @@ private:
         } else if (l.kind == Game::Layer::kTiles) {
             uint32_t fill;
             row("grid", l.tileset, l.columns, l.rows, fill);
-            if (l.columns <= 0 || l.rows <= 0 || l.rows > (1 << 20) / l.columns) fail("invalid grid");
+            if (l.columns <= 0 || l.rows <= 0 || l.rows > (1 << 20) / l.columns) return fail("invalid grid");
             l.tiles.assign(static_cast<size_t>(l.rows * l.columns), fill);
         }
     }
@@ -352,7 +372,7 @@ private:
             row("width", r.width);
             row("height", r.height);
             row("flags", r.flags, r.persistent, r.background, r.draw_background);
-            if (take("create")) r.code = named(game_.codes);
+            if (take("create")) r.code = code();
             while (take("view")) {
                 index(r.views.size());
                 auto& v = r.views.emplace_back();
@@ -384,12 +404,12 @@ private:
     }
 
     void track(Game::Track& t, int depth) {
-        if (depth > 8) fail("too many tracks inside one another");
+        if (depth > 8) return fail("too many tracks inside one another");
         const auto kind = word();
         if (kind == "GMGraphicTrack") t.kind = Game::Track::kGraphic;
         else if (kind == "GMColourTrack") t.kind = Game::Track::kColour;
         else if (kind == "GMRealTrack") t.kind = Game::Track::kReal;
-        else fail("unknown track");
+        else return fail("unknown track");
         values(t.name, t.own_name, t.traits, t.creation);
         if (t.kind != Game::Track::kGraphic) row("interpolation", t.interpolation);
         while (take("track")) track(t.tracks.emplace_back(), depth + 1);
@@ -421,7 +441,9 @@ private:
     }
 
     Game& game_;
-    std::string folder_, path_;
+    Read read_;
+    std::string path_;
+    mutable std::string problem_;
     char* source_ = nullptr;
     std::vector<std::string_view> words_;
     size_t at_ = 0;

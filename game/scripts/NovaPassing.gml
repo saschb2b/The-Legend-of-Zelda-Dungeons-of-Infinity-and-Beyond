@@ -233,13 +233,14 @@ function NovaPassing_Words(text) {
 
 function NovaPassing_Join(words, from, to) {
     var text = string_trim(words[from]);
+    if (string_char_at(text, 1) == "　") text = string_delete(text, 1, 1);
     for (var i = from + 1; i < to; i++) text += words[i];
     return text;
 }
 
 // Whether a sentence ends after so many words: not in the middle of "B.O. and"
 function NovaPassing_Ends(words, count) {
-    var next = string_char_at(string_trim(words[count]), 1);
+    var next = string_char_at(NovaPassing_Join(words, count, count + 1), 1);
     return NovaWords_EndsSentence(words[count - 1]) && beyond_capitals(next) == next;
 }
 
