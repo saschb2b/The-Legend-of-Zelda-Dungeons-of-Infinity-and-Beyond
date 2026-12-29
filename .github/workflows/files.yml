@@ -48,6 +48,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ inputs.run }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: sources
+        continue-on-error: true
+        timeout-minutes: 2 # one in fifty stands still
+        with:
+          ref: ${{ steps.tag.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.sources.outcome != 'success'
+        timeout-minutes: 5
         with:
           ref: ${{ steps.tag.outputs.commit }}
           persist-credentials: false
