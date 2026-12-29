@@ -68,6 +68,7 @@ and stays out of the GLB.
 - Each bed has three sets of bedding. Keep `quilt 1` with `pillow 1`, and the same for 2 and 3. The low bed has one bolster. The workshop shows the first set. In Blender, hide the first quilt and pillow to try the other sets.
 - The wardrobe and cabinet doors turn at their hinge pins. Keep the four fronts of the tall chest named `drawer 1` through `drawer 4`, from the top down. Include the pull with each front. The room can leave one of them open by one pixel. The `cornice` also carries the two front posts.
 - The bookcase, glass case and two shelves of pottery each have three arrangements. Edit one numbered set at a time. On the bookcase the three parts ending in the same number go together, from `bottom books 1` to `top books 1`. The unnumbered boards stay in place.
+- The barrels and the three pieces cut from a trunk have three shapes apiece. Keep the parts with the same number together. The first uses `body`, the others use `body 2` and `body 3`. The candle stays on the table and the game adds the meal.
 - On the round stool, keep the `split` pivot at the centre of the seat. The game turns that mark for each stool. On the crate, `body` goes behind the contents and the six boards named `slat 1` through `slat 6` vary in colour. The kitchen supplies the meal on the dark table. The workshop previews the empty furniture.
 - For shape changes and modifiers, edit the hidden `.light` parts too for Low and Medium detail. Choose materials by name from [game/models/palette.json](../game/models/palette.json).
 - Save one GLB without pictures, up to **4 MiB** and **24,000 triangles** including variants and modifiers. Above that count Blender warns “Reduce the number of triangles before saving.” The game explains rejected files and keeps the last good model.
@@ -114,3 +115,7 @@ The GLB holds the two views and their lighter meshes. No drawing travels with it
 An ordinary Blender export drops the comparison data. Keep the original capture.
 Check placement, shadows, animation and lighting in a room when connecting the model
 to the game. Growing plants and bodies over 24,000 face pairs need smaller pieces first.
+
+## Check a replacement in its room
+
+When a model changes format and should look identical, run `python3 tools/beyond.py model proof village/cabinet --base origin/main`. It compares the ordered faces and their paints in every state, finds the cabinet in the game and compares whole pictures from above and behind in all four qualities. Inspect any differences in `build/model-proof/`. The first run builds both versions and the catalogue.

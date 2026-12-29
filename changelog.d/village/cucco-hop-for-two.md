@@ -1,0 +1,1 @@
+- **Cucco Hop for two.** Follow the arrows in the arcade hall and hop onto the plate that lights up. Dance with the girl or with a friend. With three or four, take turns every round.

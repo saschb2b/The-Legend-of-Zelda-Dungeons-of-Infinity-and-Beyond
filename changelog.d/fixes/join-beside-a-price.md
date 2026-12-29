@@ -1,1 +1,0 @@
-- **The invitation to join no longer covers prices in the shop.** The light and the word move together to a free spot beside you.

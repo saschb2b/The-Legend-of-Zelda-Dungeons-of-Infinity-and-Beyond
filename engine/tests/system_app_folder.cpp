@@ -5,6 +5,7 @@
 
 #include <filesystem>
 
+#include "system/platform.h"
 #include "tests/archives.h"
 #include "tests/system_checks.h"
 
@@ -37,6 +38,11 @@ void check_choice(const fs::path& root) {
     check_same(choose("", with_saves), with_saves.u8string(), "saves beside it");
     check_same(choose("", with_game), with_game.u8string(), "the game beside it");
     check_same(choose((root / "mine/").u8string(), with_game), (root / "mine").u8string(), "the player's own folder comes first");
+    set_environment("RECOMPLAUNCHER_DATA", (root / "launcher data").u8string());
+    check_same(choose("", with_game), (root / "launcher data").u8string(), "the launcher owns the data even beside a portable game");
+    check_same(choose("", {}), (root / "launcher data").u8string(), "the launcher without --data");
+    check_same(choose("explicit", {}), "explicit", "an explicit --data comes first");
+    set_environment("RECOMPLAUNCHER_DATA", "");
     check(!fs::exists(root / "mine"), "nothing is made by looking");
     check_same(choose("/", with_game), "/", "the top of all");
     const AppFolder folder = find_app_folder((root / "mine").u8string());
@@ -58,6 +64,9 @@ void check_pc(const fs::path& root) {
     write(before / "zeldadoi.port", "the game");
     fs::create_directories(now);  // the system makes it when it is asked for the place
     check_renamed(folder_at(now, false), false, now / "savedata", "a folder that the player has chosen");
+    set_environment("RECOMPLAUNCHER", "1");
+    check_renamed(folder_at(now, true), false, now / "savedata", "a launcher leaves other games alone");
+    set_environment("RECOMPLAUNCHER", "");
     check_renamed(folder_at(now, true), true, now / "savedata", "a PC");
     check(read(now / "savedata/run/deep") == "deep" && read(now / "zeldadoi.port") == "the game" && !fs::exists(before), "a PC: all of it is there");
     check_renamed(folder_at(now, true), false, now / "savedata", "a PC, the next time");

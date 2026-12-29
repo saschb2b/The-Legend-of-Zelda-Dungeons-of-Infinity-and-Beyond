@@ -1,6 +1,7 @@
 #include "app/hdr_trial.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cstdint>
 #include <string_view>
 #include <utility>
@@ -12,7 +13,7 @@ namespace beyond {
 
 namespace {
 
-constexpr std::string_view kOnTrial = "on trial", kGood = "good on ";
+constexpr std::string_view kOnTrial = "on trial", kMoved = "on trial, moved ", kGood = "good on ";
 
 std::string path_in(const std::string& folder) { return folder + "/hdr.txt"; }
 
@@ -26,14 +27,19 @@ HdrTrial::Notes HdrTrial::read(const std::string& path) {
     while (!rest.empty()) {
         const std::string_view line = rest.substr(0, rest.find('\n'));
         rest.remove_prefix(std::min(line.size() + 1, rest.size()));
-        if (line == kOnTrial) notes.is_on_trial = true;
-        else if (line.substr(0, kGood.size()) == kGood) notes.good.emplace_back(line.substr(kGood.size()));
+        if (line == kOnTrial) {
+            notes.is_on_trial = true;
+            notes.moved = kUnknown;
+        } else if (line.substr(0, kMoved.size()) == kMoved) {
+            notes.is_on_trial = true;
+            std::from_chars(line.data() + kMoved.size(), line.data() + line.size(), notes.moved);
+        } else if (line.substr(0, kGood.size()) == kGood) notes.good.emplace_back(line.substr(kGood.size()));
     }
     return notes;
 }
 
 bool HdrTrial::write(const std::string& path, const Notes& notes) {
-    std::string text = notes.is_on_trial ? std::string(kOnTrial) + "\n" : "", error;
+    std::string text = notes.is_on_trial ? std::string(kMoved) + std::to_string(notes.moved) + "\n" : "", error;
     for (const std::string& chip : notes.good) text += std::string(kGood) + chip + "\n";
     if (text.empty()) return remove_file(path), true;
     // On the disk before anything else happens: a driver may take all of the PC with it.
@@ -42,7 +48,11 @@ bool HdrTrial::write(const std::string& path, const Notes& notes) {
     return false;
 }
 
-bool HdrTrial::was_left(const std::string& folder) { return read(path_in(folder)).is_on_trial; }
+std::string HdrTrial::refuses(const std::string& folder) {
+    const Notes notes = read(path_in(folder));
+    if (!notes.is_on_trial || notes.moved == kUnknown || (notes.moved > 0 && notes.moved < kTries)) return "";
+    return (notes.moved == 0 ? "The start before" : "The last " + std::to_string(kTries) + " starts") + " had HDR, and nobody played on with it";
+}
 
 void HdrTrial::forget(const std::string& folder) {
     Notes notes = read(path_in(folder));
@@ -53,6 +63,8 @@ void HdrTrial::forget(const std::string& folder) {
 void HdrTrial::start(const std::string& folder) {
     path_ = path_in(folder);
     notes_ = read(path_);
+    // Its own trial begins with HDR. If that never comes, the file stays as it is.
+    if (std::exchange(notes_.is_on_trial, false)) moved_before_ = std::max(0, notes_.moved);
 }
 
 bool HdrTrial::is_good() const { return std::find(notes_.good.begin(), notes_.good.end(), chip_) != notes_.good.end(); }
@@ -70,9 +82,17 @@ void HdrTrial::begin() {
         return;
     }
     notes_.is_on_trial = true;
+    notes_.moved = 0;
     walked_ = 0;
     write(path_, notes_);
-    log_line("HDR is on trial here. If nobody plays on with it, the next start goes without");
+    log_line("HDR is on trial here until somebody plays on with it");
+}
+
+void HdrTrial::see() {
+    if (!looks()) return;
+    notes_.moved = moved_before_ + 1;
+    write(path_, notes_);
+    log_line("The pictures with HDR get to Windows and move, start %d of %d in which nobody has played on yet", notes_.moved, kTries);
 }
 
 void HdrTrial::walk(int steps, bool is_shown) {
@@ -89,10 +109,11 @@ void HdrTrial::trust() {
     notes_.is_on_trial = false;
     notes_.good.push_back(chip_);
     write(path_, notes_);
-    log_line("HDR is good on %s. Whoever plays has seen it", chip_.c_str());
+    log_line("HDR is good on %s", chip_.c_str());
 }
 
 void HdrTrial::leave() {
+    moved_before_ = 0;
     if (std::exchange(notes_.is_on_trial, false)) write(path_, notes_);
 }
 

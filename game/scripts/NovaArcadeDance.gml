@@ -1,7 +1,7 @@
 // The stage "CUCCO HOP", its floor of glass plates, and who dances there. The screen, the plates, her steps and the tune (NovaArcadeSound.gml)
 // follow one clock: the Timer of the hall's floor.
 //
-// The other half of the plates is free. They light up under whoever steps on them, and show him her steps. It is no game: nothing is counted.
+// The other half of the plates is free. They light up under whoever steps on them, and show him her steps. When somebody plays, NovaDance takes over.
 //
 // The HD-2D view plays the same steps on the screen in a finer picture: kSteps and kBeat in engine/view/arcade_plays.cpp are those below.
 
@@ -31,7 +31,28 @@ function NovaArcade_PlateUnder(across, down) {
 // One step of who dances. If the hero comes onto her plates she waits in the middle and looks at him
 function NovaArcade_Dance() {
     var middle_x = Left + NovaArcadeHerPad, middle_y = Top + NovaArcadePadsFoot;
-    if (instance_exists(oLink) && abs(oLink.x - middle_x) < 26 && abs(oLink.y - middle_y) < 26) {
+    if (instance_exists(oNovaDance) && array_length(oNovaDance.Players)) {
+        var pad = oNovaDance.Partner;
+        if (pad < 0) {
+            x += clamp(Left + 211 - x, -3, 3);
+            y += clamp(Top + 397 - y, -2, 2);
+            Body.x = x - 7;
+            Body.y = y - 9;
+            Hop = 0;
+            sprite_index = Poses[3];
+            Claps = (Floor.Timer div 6) mod 2;
+            return;
+        }
+        Claps = -1;
+        middle_x = Left + NovaDance_X(pad);
+        Body.x = middle_x - 7;
+        Body.y = middle_y - 9;
+    } else {
+        Claps = -1;
+        Body.x = middle_x - 7;
+        Body.y = middle_y - 9;
+    }
+    if (!instance_exists(oNovaDance) && instance_exists(oLink) && abs(oLink.x - middle_x) < 26 && abs(oLink.y - middle_y) < 26) {
         x += clamp(middle_x - x, -2, 2);
         y += clamp(middle_y - y, -2, 2);
         Hop = 0;
@@ -42,6 +63,10 @@ function NovaArcade_Dance() {
     var beat = Floor.Timer div long;
     var part = min((Floor.Timer mod long) / 8, 1);
     var from = NovaArcade_PlateOfBeat(beat + 31), to = NovaArcade_PlateOfBeat(beat);
+    if (instance_exists(oNovaDance) && array_length(oNovaDance.Players)) with (oNovaDance) {
+        from = NovaDance_Plate(max(0, beat - 1), Partner);
+        to = NovaDance_Plate(beat, Partner);
+    }
     x = middle_x + NovaArcadePlate * (lerp(from mod 3, to mod 3, part) - 1);
     y = middle_y + NovaArcadePlate * (lerp(from div 3, to div 3, part) - 1);
     Hop = 4 * sin(part * pi);
@@ -50,19 +75,26 @@ function NovaArcade_Dance() {
     image_index = (Floor.Timer div NovaArcadeEighth) mod max(1, image_number);
 }
 
+function NovaArcade_PlateNote(plate, above) {
+    static notes = [0, 2, 4, 7, 9, 12, 14, 16, 19];
+    NovaArcade_Hear(Sound_Poker_Blip, 0.30, power(2, (notes[plate] + above - 5) / 12));
+}
+
 // Called every step: which of the free plates the hero stands on, and the note that a new one plays
 function NovaArcade_FeelPlates() {
+    if (instance_exists(oNovaDance)) return;
     var under = -1;
     if (instance_exists(oLink)) under = NovaArcade_PlateUnder(oLink.x - x - NovaArcadeHisPad, oLink.y - y - NovaArcadePadsFoot);
-    if (under != Under && under != -1) {
-        static notes = [0, 2, 4, 7, 9, 12, 14, 16, 19];
-        NovaArcade_Hear(Sound_Poker_Blip, 0.30, power(2, (notes[under] - 5) / 12));
-    }
+    if (under != Under && under != -1) NovaArcade_PlateNote(under, 0);
     Under = under;
 }
 
 // Hers is bright on the beat and pales until the next one, the same one waits for him, and his own is lit as long as he stands there
 function NovaArcade_DrawPlates() {
+    if (instance_exists(oNovaDance) && array_length(oNovaDance.Players)) {
+        with (oNovaDance) NovaDance_DrawPlates();
+        return;
+    }
     static looks = [0, 1, 0, 1, 2, 1, 0, 1, 0];
     var long = 2 * NovaArcadeEighth;
     var plate = NovaArcade_PlateOfBeat(Timer div long);
@@ -80,5 +112,16 @@ function NovaArcade_DrawDancer() {
     var beat = Timer div long;
     var part = min((Timer mod long) / 16, 1);
     var from = NovaArcade_PlateOfBeat(beat + 31) mod 3, to = NovaArcade_PlateOfBeat(beat) mod 3;
+    if (instance_exists(oNovaDance) && array_length(oNovaDance.Players)) {
+        NovaDance_FlatChart(oNovaDance, Timer mod long);
+        if (beat div 32 - oNovaDance.First == 2) {
+            if (beat mod 32 == 18) to = 0;
+            if (beat mod 32 == 19) {
+                from = 0;
+                to = 0;
+                part = 1;
+            }
+        }
+    }
     draw_sprite_ext(sEnemy_Chicken, part < 1, x + 4 * (lerp(from, to, part) - 1), y - 19 - 5 * sin(part * pi), to == 0 ? -1 : 1, 1, 0, c_white, 1);
 }

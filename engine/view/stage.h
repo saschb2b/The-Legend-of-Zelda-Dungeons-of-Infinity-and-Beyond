@@ -197,6 +197,7 @@ struct Stage {
         Place at;
         float times = 1;         // so much larger is everything there,
         float part = 0;          // and how far the picture is on its way
+        double south = 0;        // when set, keep this much ground south of the centre in the picture
     } close;
 
     void clear();

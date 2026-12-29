@@ -241,9 +241,17 @@ const tests = {
     for (const fault of ['fallback-404', 'fallback-wrong']) {
       await database(games => games.clear());
       const visit = await Visit.open(fault, '?fallback');
+      // The halves start together. The server may log an aborted half after the fallback has already arrived.
+      const asked = [], send = visit.window.fetch.bind(visit.window);
+      visit.window.fetch = (url, options) => {
+        const path = new URL(url, visit.window.location).pathname;
+        if (path.startsWith('/original/')) asked.push(path);
+        return send(url, options);
+      };
       await visit.start();
       await sameGame(visit);
-      equal((await server('requests')).at(-1), 'GET new all', 'the second address');
+      equal(asked.at(-1), '/original/new', 'the last package the page asked for');
+      equal((await server('requests')).filter(line => line === 'GET new all').length, 1, 'one complete fallback download');
       await isKept();
       visit.close();
     }

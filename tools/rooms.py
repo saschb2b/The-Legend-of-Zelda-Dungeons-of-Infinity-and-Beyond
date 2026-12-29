@@ -108,8 +108,8 @@ def kinds_of(told):
     return re.findall(r', (\d+)((?: [^\s,]+)+)', told)
 
 
-def random_buttons(floor, steps):
-    dice, found, at = random.Random(floor), [], 230
+def random_buttons(floor, steps, delay=0):
+    dice, found, at = random.Random(floor), [], 230 + delay
     while at < steps:
         button, longest = dice.choice([(12, 40), (13, 40), (14, 40), (15, 40), (0, 6), (0, 6), (1, 6), (2, 6)])
         end = at + dice.randint(4, longest)
@@ -136,7 +136,16 @@ def random_fingers(floor, steps):
 PHONE, EVENING = ' on a phone', ' on the last evening of the year'
 
 
-def same(floors, steps=1200, qualities=(1, 2, 3)):
+def crossings(floor, doors):
+    if not floor or not doors:
+        return [], 0
+    commands = ['220 safe', f'220 room {floor % 13}']
+    for at in range(220, 220 + doors * 110, 110):
+        commands += [f'{at + 1} clear', f'{at + 2} doors 0', f'{at + 3} leave 12']
+    return [*commands, f'{220 + doors * 110} safe 0'], doors * 110
+
+
+def same(floors, steps=1200, qualities=(1, 2, 3), doors=4, day=None):
     """Plays the floors with random buttons, in the flat view and in each quality of the other one, and compares what the game says about
     itself every 20 steps. On the first floor and in the village random fingers play on a phone as well, and the forest and the village are
     also played on the last evening of the year. Gives back the number of games, and what is wrong."""
@@ -144,14 +153,22 @@ def same(floors, steps=1200, qualities=(1, 2, 3)):
         floor, how, quality = job
         phone = how == PHONE
         gifts = [f'205 give {gift}' for gift in ('oItem_Bombs 0 10', 'oItem_Bow 0', 'oItem_Arrows 0 20')]
-        commands = [FESTIVE if how == EVENING else ORDINARY, *start_of(floor), *gifts, *(f'{step} state' for step in range(220, steps, 20))]
-        hands = ['--touch', '3', '--fingers', random_fingers(floor, steps)] if phone else ['--input', random_buttons(floor, steps)]
-        done = played(BUILD / f'same/{floor}_{quality}{how.replace(" ", "_")}', commands, steps, quality, floor + 1, '2400x1080' if phone else '640x480', more=['--strict', *hands])
+        route, delay = crossings(floor, 0 if phone else doors)
+        date = f'1 day {day}' if day else FESTIVE if how == EVENING else ORDINARY
+        commands = [date, *start_of(floor), *gifts, *route, *(f'{step} state' for step in range(220, steps + delay, 20))]
+        hands = ['--touch', '3', '--fingers', random_fingers(floor, steps)] if phone else ['--input', random_buttons(floor, steps + delay, delay)]
+        if quality in (1, 2):
+            hands += ['--every', '3']
+        done = played(BUILD / f'same/{floor}_{quality}{how.replace(" ", "_")}', commands, steps + delay, quality, floor + 1, '2400x1080' if phone else '640x480', more=['--strict', *hands])
         return job, done.returncode, [line for line in done.stdout.splitlines() if not line.startswith('Input:')]
 
-    floors, wrong = list(floors or FLOORS), []
+    if doors < 0 or steps <= 230:
+        raise Problem('Use at least 231 steps and a non-negative number of doors.')
+    if day and not re.fullmatch(r'\d+ \d+( \d+)?', day):
+        raise Problem('Use a month, day and optional hour, like "12 31 20".')
+    floors, wrong = list(dict.fromkeys(floors or FLOORS)), []
     jobs = [(floor, '', quality) for floor in floors for quality in dict.fromkeys((0, *qualities))]  # each in a folder of its own
-    jobs += [(floor, how, quality) for how, some in ((PHONE, (1, 6)), (EVENING, (0, 6))) for floor in floors if floor in some for quality in (0, max(qualities))]
+    jobs += [(floor, how, quality) for how, some in ((PHONE, (1, 6)), (EVENING, (0, 6))) for floor in floors if floor in some and not (day and how == EVENING) for quality in (0, max(qualities))]
     got = {job: (code, told) for job, code, told in everywhere(play, jobs)}
     for (floor, how, quality), (code, told) in got.items():
         name, flat = f'floor {floor}{how}', got[floor, how, 0][1]

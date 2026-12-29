@@ -18,10 +18,6 @@ using Paint = Modeller::Paint;
 using Box = PaintBox;
 constexpr double kPi = 3.14159265358979323846;
 
-Paint wood(PaintBox::Colour colour, double light = 1, double foot = 0.75) { return painted(colour, Matter::kWood, light, foot); }
-// Its grain runs from below to above.
-Paint upright(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kWood, light, 0.7, kGrownUp); }
-
 // The rings of a tree, as wide on every side as the tree has grown there. `around(part)` gives the outline of so much of it.
 template <typename Around>
 void add_rings(Modeller& to, double z, const Paint& paint, double wide, std::initializer_list<double> parts, Around&& around) {
@@ -109,49 +105,11 @@ void bind_volume(Joinery make) {
     });
 }
 
-// A slice of a round trunk that still stands on its roots
-void add_trunk_table(Modeller& to, int seed) {
-    constexpr double kHigh = 13.2, kX = 11.6;
-    const double line = drawn_line(12.7, kHigh);
-    const Paint bark = upright(Box::kDark, 0.9), root = upright(Box::kDark, 0.62), top = wood(Box::kHoney, 0.92), ring = wood(Box::kBrown, 0.95), dark = wood(Box::kUmber, 0.8), hollow = painted(Box::kBlack, Matter::kRough, 0.5, 1);
-    // No tree is quite round.
-    const auto around = [&](double part, int dots) {
-        Outline outline;
-        for (int i = 0; i < dots; i++) {
-            const double angle = 2 * kPi * i / dots, own = 0.3 * std::sin(angle * 3 + seed) + 0.2 * std::sin(angle * 5 + 2.0 * seed);
-            outline.push_back({kX + std::cos(angle) * (10.8 + own) * part, line + std::sin(angle) * (10.4 + own) * part});
-        }
-        return outline;
-    };
-    const int dots = to.is_fine() ? 28 : 12;
-    to.plate(around(0.8, dots), {kX, line}, 0, 6, 0.1, hollow);
-    for (const double side : {-1.0, 1.0}) to.rod({{{kX + side * 7, line + 4.6, 7}, 3.2}, {{kX + side * 8.2, line + 5.8, 3.4}, 2.4}, {{kX + side * 9.2, line + 6.8, 0.9}, 1.7}}, root);
-    to.rod({{{kX, line + 7, 7}, 3.8}, {{kX + 0.2, line + 8.8, 3.4}, 2.6}, {{kX + 0.6, line + 10, 0.9}, 1.8}}, root);
-    // Follow the same edge all the way round the cut. In the aisle behind the table
-    // the bark has to meet the roots just as it does at the front.
-    const Outline edge = around(1, dots);
-    to.shell(dots, to.is_fine() ? 3 : 1, bark, [&](double across, double below) {
-        const size_t i = static_cast<size_t>(std::lround((1 - across) * dots)) % edge.size();
-        const double ridge = chance(seed, static_cast<int>(i), 229) - 0.5;
-        const double part = 0.98 - 0.09 * below * below + ridge * 0.14 * below;
-        return Vector{kX + (edge[i].x - kX) * part, line + (edge[i].y - line) * part, 11.4 - 7.4 * below};
-    });
-    to.plate(edge, {kX, line}, 10, kHigh, 1.2, top);
-    add_rings(to, kHigh + 0.04, ring, 0.07, {0.84, 0.58, 0.33}, [&](double part) { return around(part, to.is_fine() ? 24 : 12); });
-    if (!to.is_fine()) return;
-    add_rings(to, kHigh + 0.04, ring, 0.025, {0.94, 0.70, 0.46, 0.17}, [&](double part) { return around(part, 24); });
-    add_groove(to, {{kX + 3, line + 2.4}, {kX + 5.4, line + 5.2}, {kX + 8.4, line + 6.4}}, kHigh + 0.06, 0.8, dark, top);
-    add_groove(to, {{kX - 4, line - 1.4}, {kX - 7, line - 2.2}}, kHigh + 0.06, 0.5, dark, top);
-}
-// A ham on its board, a knife, and a candle in a blue cup
+void add_trunk_table(Modeller& to, int seed) { ModelFiles::put_wood(to, ModelFiles::kTrunkTable, seed); }
+
 void add_laid_trunk(Modeller& to, int seed) {
-    add_trunk_table(to, seed);
+    ModelFiles::put_wood(to, ModelFiles::kLaidTrunkTable, seed);
     constexpr double kHigh = 13.2;
-    const Paint blue = painted(Box::kPaleGlass, Matter::kGlaze, 1.05);
-    // Its flame moves (fires.h).
-    to.turned(17.2, 19, {{2.45, kHigh}, {2.6, kHigh + 0.6}, {2.8, kHigh + 2.6}, {2.5, kHigh + 2.8}, {2.2, kHigh + 2.2}, {0.01, kHigh + 2.1}}, blue, 0.88);
-    to.turned(17.2, 19, {{1.4, kHigh + 1.6}, {1.3, 18.2}, {1, 18.7}, {0.01, 18.6}}, painted(Box::kLinen, Matter::kClay, 0.95), 0.88);
-    to.rod({{{17.2, 19, 18.4}, 0.16}, {{17.3, 19, 19.6}, 0.12}}, painted(Box::kBlack, Matter::kRough));
     add_cowboys_ham(to, {8.4, drawn_line(16, kHigh) - 4.2, kHigh});
 }
 

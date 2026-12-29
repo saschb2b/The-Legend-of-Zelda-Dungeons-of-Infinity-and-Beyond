@@ -86,12 +86,22 @@ What was measured on a Radeon RX 7900 XTX (driver 26.11.2, Windows 11) decides t
 
 **It comes by itself, and there is a net below it.** Nobody can try every graphics chip and every driver, and on a picture that stays black nobody finds the way to the option. So the game takes nothing for granted there (`app/hdr_trial`):
 
-1. Before it makes anything for HDR, a file `hdr.txt` beside `log.txt` says `on trial`.
-2. When Link has walked for half a minute with HDR on, the file says `good on` and the name of the chip. Nobody makes him do that without seeing anything. The answer "Keep it" says the same. From then on this chip is never on trial again, another one is.
+1. Before it makes anything for HDR, a file `hdr.txt` beside `log.txt` says `on trial, moved 0`.
+2. **Only the player can say that HDR is good here.** When Link has walked for half a minute with HDR on, which nobody makes him do without seeing anything, or with the answer "Keep it", the file says `good on` and the name of the chip. From then on this chip is never on trial again, another one is. A key or a click says nothing: on a black picture one presses something as well.
 3. Whoever leaves by the menu or switches HDR off has seen something as well. That ends the trial, and the next start has another one.
-4. **A start that still finds `on trial` goes without HDR.** It writes `HDR=0` into `options.ini` and says so in `log.txt`, and the row in the options says *Off*. It is no matter how the start before ended: whoever sees nothing closes the window, too.
+4. **Whoever only looks at the title has two more starts.** The program looks for itself whether its pictures get to Windows: every 30 pictures it reads a strip across the middle back from Direct3D (`HdrWay::look_back`). If there is light in it, and another light half a second later, the number behind `moved` says in how many starts in a row that has been so. It is no proof that somebody sees them, so it is worth no more than that.
+5. A start looks what the one before has left. It is no matter how that one ended: whoever sees nothing closes the window, too.
 
-The price: who closes the window on the title the very first time has HDR off after that, on a good display, too, and switches it on by hand once.
+| `hdr.txt` still says | This start |
+| --- | --- |
+| `moved 0`: its pictures were never seen to move | goes without HDR |
+| `moved 1` or `moved 2` | has HDR, on trial again |
+| `moved 3` | goes without HDR |
+| `on trial` alone, as 3.0.0 wrote it | has HDR, on trial again, and the count begins |
+
+"Without HDR" means that it writes `HDR=0` into `options.ini` and says in `log.txt` why. The row in the options says *Off*, and whoever chooses it again is asked.
+
+The price: whoever looks at the title three times in a row and never plays has no HDR after that, on a good display, too. That is one row in the options. And on a chip that hands the pictures to Windows rightly and still shows none of them, three starts are black before the fourth is right.
 
 What else can happen:
 
@@ -239,9 +249,9 @@ For a new light look at a room without any other, at `--quality 1` to `4`, and a
 - `test_system_hdr_windows`: [Windows](#windows), on a PC with a real driver.
 - `test_library_system`, `test_app_home`: the functions, and what `options.ini` and `hdr.txt` say before the window opens.
 - `test_app_hdr_trial`: when a trial begins and what ends it.
-- `tests/hdr_by_itself.py DIR/beyond zeldadoi.port PACK`: the [net](#windows) in the whole game, the way of Windows on Linux. Somebody sees nothing, plays on, leaves by the menu, switches it on and keeps it. A minute.
+- `tests/hdr_by_itself.py DIR/beyond zeldadoi.port PACK`: the [net](#windows) in the whole game, the way of Windows on Linux. Somebody sees nothing, looks at the title three times, or twice and then plays, comes from 3.0.0, plays on, leaves by the menu, switches it on and keeps it. A minute.
 
-Two variables are for hidden runs. `BEYOND_TEST_HDR_TRIAL=1` has a trial like a start by a player, which a test leaves alone otherwise. With `BEYOND_TEST_HDR_AWAY=FIRST:LAST` the display has no HDR between these steps, as if the window stood on another one or HDR was switched off in Windows. From `0` on the game starts without it. A hidden run on a PC with Windows whose display has HDR switched on has it, too. For pictures without it write `HDR="0"` into its `options.ini`.
+Three variables are for hidden runs. `BEYOND_TEST_HDR_TRIAL=1` has a trial like a start by a player, which a test leaves alone otherwise. With `BEYOND_TEST_HDR_AWAY=FIRST:LAST` the display has no HDR between these steps, as if the window stood on another one or HDR was switched off in Windows. From `0` on the game starts without it. With `BEYOND_TEST_HDR_BLACK=1` nothing of the pictures gets to the display. A hidden run on a PC with Windows whose display has HDR switched on has it, too. For pictures without it write `HDR="0"` into its `options.ini`.
 
 The way to the display needs one. Without one a gamescope that has no window tries it (`--backend headless --hdr-enabled --hdr-debug-force-support --hdr-debug-force-output`), with the validation of Vulkan on: what that says is about the layer of gamescope, not about us.
 

@@ -63,6 +63,11 @@ def unpack(package, folder):
     if package.suffix == '.exe':
         subprocess.run([package.resolve(), '/S'], check=True, timeout=300)
         return Path(os.environ['LOCALAPPDATA'], 'Programs', NAME, NAME + '.exe')
+    if MAC and package.name.endswith('-macOS.zip'):
+        subprocess.run(['ditto', '-x', '-k', package, folder], check=True)
+        if (folder / 'recomplauncher.json').read_bytes() != (HERE.parents[1] / 'platforms/recomplauncher.json').read_bytes():
+            raise SystemExit('The ZIP has a different launcher manifest.')
+        return folder / f'{NAME}.app/Contents/MacOS' / NAME
     if package.suffix == '.dmg':
         image, app = folder / 'image', folder / f'{NAME}.app'
         image.mkdir()
@@ -220,6 +225,8 @@ def run(start, options, limit, out, retry=True):
 
 def data_of(program, home):
     """Where the game keeps its files. Up to 3.0.0-beta.1 the folder on a PC had a shorter name."""
+    if MAC and os.environ.get('RECOMPLAUNCHER_DATA'):
+        return Path(os.environ['RECOMPLAUNCHER_DATA'])
     if program.name == 'beyond.aarch64':
         return program.parent
     name = 'beyond' if version_of(program) == '3.0.0-beta.1' else NAME if MAC or os.name == 'nt' else NAME.lower().replace(' ', '-')
@@ -273,6 +280,9 @@ def play(program, out, original, saves, old, epic=False, force_hd=False):
     code = run(start, ['--hidden', *(SHORT_WALK + SHORT_SHOTS if MAC else WALK + SHOTS)], 2700 if force_hd else 600, out)
     if code != 0:
         raise SystemExit('The game did not end.' if code is None else f'The game ended with {code}.')
+    if MAC and os.environ.get('RECOMPLAUNCHER_DATA'):
+        if not (data / 'cache').is_dir() or (data / 'savedata/shaders.bin').exists():
+            raise SystemExit('The app did not keep its caches in the launcher cache folder.')
     if MAC and not saves and not force_hd and 'CI' in os.environ:
         log = (data / 'log.txt').read_text(errors='replace')
         first = re.search(r'its first picture after ([0-9.]+) s', log)

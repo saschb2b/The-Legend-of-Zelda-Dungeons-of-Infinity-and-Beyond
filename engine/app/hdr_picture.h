@@ -73,6 +73,7 @@ private:
     float white() const { return is_phone() ? 1 : display_.white; }
     float brightest(bool whole = false) const;  // `whole`: whatever the display says it can do
     void announce();
+    void look_back();
     void tell_headroom(double now);
     void draw_light(int width, int height, int turn, bool upside_down);
 
@@ -95,6 +96,7 @@ private:
     double tries_again_ = 0;    // until this moment, in seconds, if it is not 0
     int failures_ = 0;
     int taken_ = 0;             // so many pictures by the display, up to the number at which the log says that it holds
+    uint32_t tried_ = 0, last_seen_ = 0;  // the pictures while HDR is on trial, and what the display had when the program looked last
     double next_look_ = 0;      // at the display
     uint32_t texture_ = 0, framebuffer_ = 0, target_ = 0;
     int width_ = 0, height_ = 0;  // of the canvas

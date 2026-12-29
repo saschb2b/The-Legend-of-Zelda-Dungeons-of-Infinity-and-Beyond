@@ -41,7 +41,7 @@ const char* name_of(ThingShape shape) {
         "a race", "its seat", "a stage", "a rain of balls", "a round table", "a small table", "a stool", "prizes", "a post with a fairy", "the tubes of a porch",
         "a television", "a ring for rods", "a globe with a snowman", "a globe with a tree", "the stand of a globe", "the face of Medusa", "a cannon", "a statue that watches",
         "its eye", "a post of the last gate", "a rod in its ring", "the knob of a switch", "a wall that sinks", "a tower with a bell", "its bell", "its puck",
-        "a cucco to ride", "its wing", "a bound book", "a pool table with a game on it",
+        "a cucco to ride", "its wing", "a bound book", "a pool table with a game on it", "a table of ice",
     };
     return kNames[static_cast<int>(shape)];
 }

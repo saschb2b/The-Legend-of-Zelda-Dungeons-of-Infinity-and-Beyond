@@ -34,6 +34,8 @@ static void put(wchar_t* path, const void* bytes, DWORD size) {
 }
 
 __attribute__((constructor)) static void put_beside(void) {
+    // The launcher owns the whole installation, including the library and its terms.
+    if (GetEnvironmentVariableW(L"RECOMPLAUNCHER", NULL, 0) || GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", NULL, 0)) return;
     static wchar_t path[kPath];
     DWORD length = GetModuleFileNameW(NULL, path, kPath);
     while (length && path[length - 1] != L'\\') length--;
