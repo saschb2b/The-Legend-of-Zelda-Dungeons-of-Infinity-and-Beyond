@@ -673,8 +673,11 @@ void FrontMaker::add_awning(double x) {
             const double at = x + side * (kWide - 0.42);
             to_.grounded().mounted().rod({{{at, line_, kAbove - 0.18}, 0.45}, {{at, line_ + out, kBelow}, 0.48}}, wood(Box::kDark));
         }
-        if (house_.snows) to_.surface(6, 2, painted(Box::kSnow, Matter::kRough), [&](double across, double below) {
-            return on(across, below, 0.35 + std::sin(across * 11) * 0.18 + 0.41 * (1 - below));
+        // Snow gathers against the wall, then thins to the wooden frame and the cord along the foot.
+        if (house_.snows) to_.surface(columns, 4, painted(Box::kSnow, Matter::kSand), [&](double across, double below) {
+            const double crown = std::sqrt(std::sin(kPi * across) * std::sin(kPi * below));
+            const double drift = 1.65 + 0.19 * std::sin(across * 11 + x) + 0.6 * (1 - below);
+            return on(across, below, -0.31 + crown * drift);
         });
     }
     to_.surface(1, 1, wood(Box::kDark, 0.7), [&](double across, double below) { return on(across, below, -0.5); });
