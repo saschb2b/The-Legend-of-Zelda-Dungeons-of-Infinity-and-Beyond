@@ -16,7 +16,7 @@ constexpr double kOneDrawing = 0;  // seconds. A portion is never less than that
 
 // Some things that stay, as a view has them
 struct Place {
-    int kept[2] = {}, bright = 0, canvas = 0;
+    int kept[2] = {}, bright = 0, canvas = 0, fresh = 0;  // the last one is made for this picture only
 
     void make(Graphics& graphics) {
         for (int& surface : kept) surface = graphics.add_surface(kSide, kSide);
@@ -48,7 +48,8 @@ void draw_picture(Painter& painter, const Place& place, Chance& chance) {
     draw();
     const Graphics::Recording recording = graphics.end_recording();
     for (int i = 0; i < 12; i++) {
-        const int passing = graphics.add_surface(kSide, kSide);
+        const int is_bright = chance.below(3) == 0, passing = graphics.add_surface(kSide + is_bright, kSide);  // No other is as wide, so it is a new one
+        if (is_bright) graphics.set_bright(passing, true);
         draw_on(passing);
         sources.push_back(passing);
         draw_on(place.all()[static_cast<size_t>(chance.below(3))]);
@@ -146,6 +147,8 @@ void test_hurry(Failures& failures) {
         {"a texture gets other pixels", [&](Painter& painter, const Place&) { painter.graphics.fill_texture(painter.texture, {0, 0, 1, 1}, grey); }, false},
         {"a surface gets another size", [](Painter& painter, const Place& place) { painter.graphics.resize_surface(place.bright, 5, 5); }, false},
         {"a surface gets finer pixels", [](Painter& painter, const Place& place) { painter.graphics.set_detail(place.bright, {2, 2}); }, false},
+        {"a new surface gets brighter colours", [](Painter& painter, const Place& place) { painter.graphics.set_bright(place.fresh, true); }, true},
+        {"a new surface gets another size", [](Painter& painter, const Place& place) { painter.graphics.resize_surface(place.fresh, 5, 5); }, true},
         {"a surface gets smaller copies", [](Painter& painter, const Place& place) { painter.graphics.add_smaller(place.kept[0]); }, false},
         {"a block gets other corners", [](Painter& painter, const Place&) { painter.fill(kRed); }, true},
         {"a block goes", [](Painter& painter, const Place&) { painter.graphics.remove_block(painter.block); }, true},
@@ -163,6 +166,7 @@ void test_hurry(Failures& failures) {
             place.make(graphics);
             if (in_portions) graphics.hold_back();
             for (const int surface : {place.kept[0], place.bright}) painter.cover(surface, kGreen);
+            place.fresh = graphics.add_surface(kSide, kSide);
             graphics.set_target(place.canvas);
             painter.put(place.bright, 3, 3, 20, 20);
             painter.put(place.kept[0], 9, 2, 30, 12, kBlue);

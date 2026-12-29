@@ -21,7 +21,7 @@ The browser calls a function for each frame and must never be blocked. So the pr
 
 **A window may have every size and shape**, for a moment also a single pixel. On a PC nobody can pull it smaller than 320 x 240 (`Window::open`), but a window manager that lays windows side by side does not ask for that, and neither do a split screen and the browser. So nothing may divide by a side of the picture that could be 0, and nothing may be laid out for every pixel or cell of the window without a limit: in one of 1600 x 1 that has once filled the memory of a whole PC. `tests/smallest_windows.py` tries it ([TESTS.md](TESTS.md)).
 
-A handheld without a window system (SDL's driver `KMSDRM`) may have its display built in on its side. The program then draws into a texture and turns that. It takes the angle from Linux's text console, which has to be turned too. `BEYOND_TURN=90`, `180` or `270` (degrees clockwise) in the environment overrides that. `BEYOND_OPENGL=normal` skips OpenGL ES, to look for errors in drivers, and `BEYOND_OPENGL=old` also gives it the shaders of macOS. `BEYOND_OPENGL=srgb` asks for a window that bends what is drawn. With `BEYOND_OPENGL=changes` each context that `--lose` brings is of the other kind, as on Windows [when HDR is switched on](HDR.md#windows).
+A handheld without a window system (SDL's driver `KMSDRM`) may have its display built in on its side. The program then draws into a texture and turns that. It takes the angle from Linux's text console, which has to be turned too. `BEYOND_TURN=90`, `180` or `270` (degrees clockwise) in the environment overrides that. `BEYOND_OPENGL=normal` skips OpenGL ES, to look for errors in drivers, and `BEYOND_OPENGL=old` also gives it the shaders of macOS. `BEYOND_OPENGL=srgb` asks for a window that bends what is drawn. With `BEYOND_OPENGL=changes` each context that `--lose` brings is of the other kind, as on Windows [when HDR is switched on](HDR.md#windows), and with `BEYOND_OPENGL=hdr` that is what brings it.
 
 ## Time
 
@@ -173,7 +173,7 @@ So that picture goes out in portions while the light in the dark goes on breathi
 
 It has to be the real picture, with its canvases and its blending: a drawing of another kind would have the driver do some of the work twice. Nothing of it is lost either, because the measuring needs a first picture anyway that does not count.
 
-In between others draw what they like on other surfaces and in the window. What they remove stays until the queue is empty, and no new surface gets the place of one that may still be needed. Whoever reads a surface that waits, or changes what it is drawn with, sends the whole queue by that, so it is never wrong, only not in portions.
+In between others draw what they like on other surfaces and in the window. What they remove stays until the queue is empty, and no new surface gets the place of one that may still be needed. Whoever reads a surface that waits, or changes what it is drawn with, sends the whole queue by that, so it is never wrong, only not in portions. A surface that was made for this very picture has nothing on it yet and can still get another size or colours brighter than white. In a new OpenGL context every kind of drawing is one that the chip has not seen.
 
 ## The app
 

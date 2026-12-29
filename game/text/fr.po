@@ -268,6 +268,11 @@ msgctxt "browser.broke_off"
 msgid "The connection broke off. Check your network and try again."
 msgstr "La connexion a été coupée. Vérifiez votre réseau et réessayez."
 
+#. Above the retry button when neither download works. PortMaster supplies both packages
+msgctxt "browser.missing_game"
+msgid "Neither PortMaster package supplied the pictures and sounds the game needs."
+msgstr "Aucun des deux paquets de PortMaster ne contenait les images et les sons nécessaires au jeu."
+
 #. Something went wrong
 msgctxt "browser.wrong_file"
 msgid "What arrived is not the game we know. Please try again."
@@ -6570,12 +6575,7 @@ msgctxt "play.alert.waits_all"
 msgid "Waiting for your friends"
 msgstr "En attente de vos partenaires"
 
-#. Two play at this screen, and somebody presses a button on a third controller. There is no place for him. One line
-msgctxt "play.alert.places_both"
-msgid "Both places are taken"
-msgstr "Les deux places sont prises"
-
-#. The same with three or four. {number} is 3 or 4
+#. Four play at this screen, and somebody presses a button on a fifth controller. There is no place for him. {number} is 4. One line
 msgctxt "play.alert.places"
 msgid "All {number} places are taken"
 msgstr "Les {number} places sont prises"
@@ -6911,6 +6911,11 @@ msgctxt "start.wait"
 msgid "Loading"
 msgstr "Chargement"
 
+#. The player has just switched HDR on in the options, and the game gets its pictures ready for it. The title of a small window, and after a moment the small line under the light. "HDR" is a name and stays
+msgctxt "start.hdr"
+msgid "Preparing HDR"
+msgstr "Préparation du HDR"
+
 #. The large line, over a bar that grows. The original game is the one that ours stands on. It comes from its own place at the very first start
 msgctxt "start.loading"
 msgid "Loading the original game"
@@ -7015,6 +7020,11 @@ msgstr "Une autre fenêtre télécharge le jeu."
 msgctxt "start.busy.help"
 msgid "This one goes on when it is there."
 msgstr "Celle-ci prendra la suite."
+
+#. On the first page when neither download works. One large line above the name of the folder for a manual installation
+msgctxt "start.missing_media"
+msgid "The pictures and sounds are missing."
+msgstr "Il manque les images et les sons."
 
 #. The large line
 msgctxt "start.wrong_file"
@@ -7166,6 +7176,16 @@ msgstr "Sur le même écran"
 msgctxt "together.couch_detail"
 msgid "While you play, press {@join} on another controller."
 msgstr "Pendant la partie, appuyez sur {@join} sur une autre manette."
+
+#. After that on the same page. {number} is 3 or 4
+msgctxt "together.couch_places"
+msgid "Up to {number} of you can play."
+msgstr "Vous pouvez jouer jusqu’à {number}."
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. {all} is 4
+msgctxt "together.couch_flat"
+msgid "Up to {number} of you can play, and {all} in the flat view."
+msgstr "Vous pouvez jouer jusqu’à {number}, et jusqu’à {all} dans la vue classique."
 
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"
