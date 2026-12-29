@@ -54,7 +54,7 @@ function NovaKeyLabel(binding) {
         }
     }
     if (NovaPad_Is(binding, gp_stickr) && NovaTouch_There()) return Say("options.keys.status");
-    return string_upper(input_binding_get_name(binding));
+    return beyond_capitals(input_binding_get_name(binding));
 }
 
 function NovaKeyWidth(binding) {
