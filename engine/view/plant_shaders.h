@@ -419,6 +419,72 @@ void main() {
 )";
 
 // For their pictures (plant_page.h). They have the colours of their area already, so that the scene need not find them for every pixel.
+// The page has no wind, rain, lamps or shadows of its own, so its corners and pixels leave all of those out.
+constexpr const char* kPlantPageVertex = R"(
+uniform vec3 Ambient;
+uniform vec4 Strength;
+uniform vec4 Colours[60]; // and in the first of a plant half the width of a leaf
+varying vec4 on;         // across and along a shape, which one it is, and its own number
+varying vec4 tint;       // its colour, and half its width in pixels of the game
+varying vec3 heart;      // the colour of the middle of a blossom, or of spines
+varying vec4 facing;     // its normal, and light from above
+varying vec3 shed;       // the light on it
+void main() {
+    vec3 normal;
+    normal.xy = (in_Colour.rg * 255.0 - 128.0) / 127.0;
+    normal.z = sqrt(max(1.0 - dot(normal.xy, normal.xy), 0.0));
+    float open = in_Colour.b;
+    float numbers = floor(in_Colour.a * 255.0 + 0.5);
+    float shape = take(numbers, 8.0), colours = numbers;
+    float across = 0.0, along = 0.0, own = 0.0, form = 0.0;
+    if (shape > 0.5 && shape < 1.5) {
+        take_wood(normal);
+    } else {
+        numbers = in_TextureCoord.x;
+        across = take(numbers, 8.0) / 3.0 - 1.0;
+        along = take(numbers, 16.0) / 15.0;
+        own = take(numbers, 64.0) / 64.0;
+        numbers = in_TextureCoord.y;
+        take(numbers, 32.0);
+        take(numbers, 64.0);
+        take(numbers, 8.0);
+        take(numbers, 16.0);
+        form = numbers;
+    }
+    vec3 at = wooden.x > 5.5 ? vec3(0.0) : in_Position;
+    gl_Position = gm_Matrices[4] * vec4(at, 1.0);
+    on = vec4(across, along, shape + form * 0.09, own);
+    int first = int(colours + 0.5) * 4;
+    float bright = clamp(own * 0.92 + 0.20 * open, 0.0, 1.0);
+    tint = Colours[first];
+    heart = Colours[first + 3].rgb;
+    if (shape < 0.5) {
+        on.xy *= vec2(1.25, 1.06);
+        tint.rgb = mix(mix(tint.rgb, Colours[first + 1].rgb, bright), Colours[first + 2].rgb, along * (0.16 + 0.36 * own));
+    } else if (shape < 1.5) {
+        float sort = colours - (colours > 6.5 ? 7.0 : 1.0);
+        on = vec4(bark.xy, shape + wooden.x * 0.1 + sort * 0.01, wooden.w);
+        tint = vec4(bark.zw, wooden.yz);
+        heart = grows;
+        if (wooden.x > 4.5) heart = mix(vec3(0.24, 0.63, 0.36), vec3(0.67, 0.90, 0.36), bark.w * 0.7);
+    } else {
+        on.y = along * 2.0 - 1.0;
+        if (shape < 2.5) tint = vec4(tint.rgb * 0.45, tint.a * 8.0);
+        else if (shape < 6.5) tint.rgb = mix(mix(tint.rgb, Colours[first + 1].rgb, min(bright * 2.0, 1.0)), Colours[first + 2].rgb, max(bright * 2.0 - 1.0, 0.0));
+        else tint.rgb = mix(tint.rgb, Colours[first + 1].rgb, own);
+        if (shape == 6.0 && colours == 14.0) tint.rgb = Colours[31].rgb * (0.24 + own * 0.66);
+    }
+    facing = vec4(normalize(normal), open);
+    vec3 comes = Ambient * open;
+    float most = max(comes.r, max(comes.g, comes.b));
+    shed = comes * (Strength.x / (1.0 + 0.72 * max(most - 1.0, 0.0)));
+}
+)";
+constexpr const char* kPlantPageLight = R"(
+uniform vec3 Ambient, Key, KeyFrom, KeyShine;
+uniform vec4 Strength;
+float narrow(float turned, float power) { turned = clamp(turned, 0.0, 1.0); return turned / (power - power * turned + turned); }
+)";
 constexpr const char* kPlantPlain = R"(
 varying vec3 heart;
 varying vec3 shed;

@@ -233,7 +233,7 @@ float allowed(float times) {
 constexpr const char* kDull = R"(
 vec4 kept_first = vec4(0.0), kept_second = vec4(0.0);  // how much walls keep of each lamp's light, for who has asked (kKeptAtCorners)
 vec3 by_lamps = vec3(0.0), all_lamps = vec3(0.0);      // as below
-#ifdef SMALL
+#ifdef BODY_GLINT
 // For the one glint on a curved body. Keep the direction as we go, so the
 // cheapest quality need not look up all eight lamps a second time.
 vec3 toward_lamps = vec3(0.0);
@@ -246,7 +246,7 @@ void add_dull(vec4 lamp, vec4 colour, float arrives, vec3 at, vec3 normal, float
     if (part <= 0.0) return;
     vec3 light = colour.rgb * (part * part);
     all_lamps += light;
-#ifdef SMALL
+#ifdef BODY_GLINT
     float strength = brightest(light);
     strongest_lamp = max(strongest_lamp, strength);
     toward_lamps += (way + vec3(0.0, 0.0, 40.0)) * (strength * strength);
@@ -255,7 +255,7 @@ void add_dull(vec4 lamp, vec4 colour, float arrives, vec3 at, vec3 normal, float
 }
 vec3 dull_light(vec3 at, vec3 normal, float open, float key, float wrap) {
     by_lamps = all_lamps = vec3(0.0);
-#ifdef SMALL
+#ifdef BODY_GLINT
     strongest_lamp = 0.0;
     toward_lamps = vec3(0.0);
 #endif
