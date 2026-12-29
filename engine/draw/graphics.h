@@ -163,6 +163,8 @@ public:
 
     // Draws only on this part of the target, until the view or the target changes. An empty one is all of it.
     void set_clip(const Area& part);
+    // Bound all views and clips on this target until an empty area releases it. For two cameras sharing a canvas.
+    void limit_view(const Area& part);
 
     const Area& port() const { return state_.port; }
     Rectangle visible() const;  // what the port shows of the coordinates. If the matrices turn them, a box around it
@@ -661,6 +663,8 @@ private:
 
     // What scripts and the drawing functions have set.
     State state_;
+    int limited_ = -1;
+    Area limit_;
     Matrix matrix_[3];
     bool filter_ = false;
     int stage_textures_[Shader::kStages] = {};

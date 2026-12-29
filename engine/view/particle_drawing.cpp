@@ -8,6 +8,7 @@
 #include "view/afloat.h"
 #include "view/gleam.h"
 #include "view/in_depth.h"
+#include "view/room_slide.h"
 #include "view/shader_tools.h"
 #include "view/stage.h"
 #include "view/water.h"
@@ -75,7 +76,7 @@ uint32_t ParticleDrawing::colour_of(const Particle& particle, float part) const 
 }
 
 void ParticleDrawing::begin(const Frame& frame, const std::vector<Particle>& particles, const std::vector<Particle>& shown,
-                            const std::vector<Piece>& pieces, const Water* water) {
+                            const std::vector<Piece>& pieces, const Water* water, const RoomSlide* slide, bool arriving) {
     frame_ = &frame;
     const Graphics::Plain plain = graphics_.plain();
     plain_ = plain.texture;
@@ -84,12 +85,13 @@ void ParticleDrawing::begin(const Frame& frame, const std::vector<Particle>& par
     quads_.clear();
     floor_.clear();
     find_players();
+    const auto here = [&](const auto& at) { return !slide || slide->enters(at.x, at.y) == arriving; };
     for (const Particle& particle : particles) {
-        if (particle.age > 0 && !(water && water->carries(particle))) add(particle);
+        if (particle.age > 0 && here(particle) && !(water && water->carries(particle))) add(particle);
     }
-    for (const Particle& particle : shown) add(particle);
-    for (const Particle& particle : frame.stage.sparks) add(particle);
-    for (const Piece& piece : pieces) add_piece(piece);
+    for (const Particle& particle : shown) if (here(particle)) add(particle);
+    for (const Particle& particle : frame.stage.sparks) if (here(particle)) add(particle);
+    for (const Piece& piece : pieces) if (here(piece.points[0])) add_piece(piece);
     order_.resize(quads_.size());
     for (size_t i = 0; i < order_.size(); i++) order_[i] = static_cast<int>(i);
     std::stable_sort(order_.begin(), order_.end(), [&](int a, int b) {
