@@ -1,0 +1,1 @@
+- **The game leaves room for other programs on a Radeon PC.** It starts fewer copies when memory is short and shares the remaining work as each copy finishes a shader.

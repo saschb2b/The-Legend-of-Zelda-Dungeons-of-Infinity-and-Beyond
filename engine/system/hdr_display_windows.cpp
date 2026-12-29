@@ -107,6 +107,9 @@ void look_anew(HMONITOR place, Look& look) {
 #if defined(_WIN64)
 FirstDisplay first_display() {
     FirstDisplay display;
+    MEMORYSTATUSEX memory = {};
+    memory.dwLength = sizeof memory;
+    if (GlobalMemoryStatusEx(&memory)) display.available_mb = static_cast<int>(memory.ullAvailPhys >> 20);
     const HMONITOR primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     Com<IDXGIFactory1> factory;
     find_display(factory, [&](const DXGI_OUTPUT_DESC1& says, IDXGIAdapter1& adapter) {
