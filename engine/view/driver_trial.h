@@ -12,10 +12,11 @@ public:
     static constexpr double kLimit = 2.5;
     static constexpr int kCount = 4;
 
-    void read(const std::string* view, const std::string* measured, const std::string* slow) {
+    // HD2DMeasured is a test of the chip. Only HD2DSlow records these drawings, including a zero for a quick driver.
+    void read(const std::string* view, const std::string* slow) {
         flat_ = view && std::atof(view->c_str()) != 1;
         slow_ = slow && std::atoi(slow->c_str()) > 0;
-        known_ = slow_ || measured;
+        known_ = slow_ || (slow && (*slow == "0" || *slow == "0.000000"));
     }
 
     bool needs_picture() const { return !known_ && !slow_ && count_ < kCount; }

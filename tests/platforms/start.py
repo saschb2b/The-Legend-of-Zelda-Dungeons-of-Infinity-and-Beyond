@@ -276,22 +276,28 @@ def play(program, out, original, saves, old, epic=False, force_hd=False):
         time.sleep(0.1)
     if before.items() - hashes(data / 'savedata').items():
         raise SystemExit('The first start has changed the saves.')
-    # Only the optional walk through raised rooms can still need that long.
-    code = run(start, ['--hidden', *(SHORT_WALK + SHORT_SHOTS if MAC else WALK + SHOTS)], 2700 if force_hd else 600, out)
+    # The original is in place. Give the usual Mac walk the settings of 3.0.0, which measured the chip but never tried the driver.
+    upgrade = MAC and not saves and not old and not force_hd and 'CI' in os.environ
+    if upgrade:
+        settings.write_text('[Display]\r\nHD2D="1"\r\nHD2DMeasured="1 2 1 0 0 2"\r\n')
+    limit = 2700 if force_hd else 120 if upgrade else 600
+    code = run(start, ['--hidden', *(SHORT_WALK + SHORT_SHOTS if MAC else WALK + SHOTS)], limit, out)
     if code != 0:
         raise SystemExit('The game did not end.' if code is None else f'The game ended with {code}.')
     if MAC and os.environ.get('RECOMPLAUNCHER_DATA'):
         if not (data / 'cache').is_dir() or (data / 'savedata/shaders.bin').exists():
             raise SystemExit('The app did not keep its caches in the launcher cache folder.')
-    if MAC and not saves and not force_hd and 'CI' in os.environ:
+    if upgrade:
         log = (data / 'log.txt').read_text(errors='replace')
         first = re.search(r'its first picture after ([0-9.]+) s', log)
         print(*(line for line in log.splitlines() if 'First drawings:' in line or 'The start:' in line), sep='\n')
         choices = settings.read_text()
-        if 'HD2D="0"' not in choices or 'HD2DSlow=' not in choices or not first or float(first[1]) >= 60:
+        if 'First drawings:' not in log or 'HD2D="0"' not in choices or 'HD2DSlow="2.000000"' not in choices:
+            raise SystemExit('Expected the driver test to switch the earlier choice to flat.\n' + log)
+        if not first or float(first[1]) >= 60:
             raise SystemExit('Expected the first flat picture in under a minute.\n' + log)
     places = [line.split(':')[0].strip() for line in (out / 'log.txt').read_text(errors='replace').splitlines() if 'pictures a second' in line]
-    if len(set(places)) < 2:
+    if len(set(places)) < 2 or (upgrade and 'The forest' not in places):
         raise SystemExit(f'The game did not get beyond {places}.')
     if program.suffix == '.AppImage' and not old:
         lose_folder(program, data, start, out, epic)
