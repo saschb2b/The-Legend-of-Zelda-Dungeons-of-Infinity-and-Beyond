@@ -134,6 +134,13 @@ bool Home::open(Options& options, bool anyway) {
     if (!renamed.empty()) log_line("%s", renamed.c_str());
     if (anyway) log_line("Another program has these saves open. Nobody could be told, so this one goes on");
     options.folder = options.keep = folder.path;
+    if (by_launcher()) {
+        options.keep += "/cache";
+        if (!make_folder(options.keep, error)) log_line("The cache folder cannot be made: %s", error.c_str());
+        // Before the window creates a context. Driver caches also stay out of the player's backups.
+        set_environment("MESA_SHADER_CACHE_DIR", options.keep);
+        set_environment("__GL_SHADER_DISK_CACHE_PATH", options.keep);
+    }
     options.at_home = folder.given_by_system;
     options.tries_hdr = Window::has_new_hdr() && (plays || environment("BEYOND_TEST_HDR_TRIAL") == "1");
     std::string no_hdr = options.tries_hdr ? HdrTrial::refuses(folder.path) : "";

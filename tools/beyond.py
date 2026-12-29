@@ -21,6 +21,7 @@ Check a change
   same                                 does the view leave the game alone?
   twice                                is a picture the same when it is taken again?
   cost 1 6                             what a picture asks of a weak graphics chip, beside the limits
+  mali 6:2                             estimate shader steps on a Mali-G31, optional Mesa build
   strict                               the compilers of GitHub, Clang 18 and GCC 13 in Docker
 
 The words of the game
@@ -335,6 +336,11 @@ def cost(given):
     return bool(above)
 
 
+def mali(given):
+    import mali as counter
+    return counter.main(given)
+
+
 def strict(given):
     import changes
     try:
@@ -459,6 +465,12 @@ def parser():
         quality={'type': int, 'default': 3})
     add('cost', cost, 'What a picture asks of a graphics chip at 640x480, on the mean of every room of a floor, and whether that is below the limits.', ('floors', {'nargs': '*', 'help': 'title, 0, 1, 6 and 10 if left out'}),
         shaders={**yes, 'help': 'a line for every canvas and shader'}, before={**yes, 'help': 'and how much of it the changes of this checkout have added'}, base=since)
+    add('mali', mali, 'Estimate the work of a two-core Mali-G31 at 640x480. With no Mesa build this prints the setup command and stops.',
+        ('places', {'nargs': '*', 'help': 'floor, floor:room, title or flight. Defaults to 1, 6 and 10'}),
+        setup={**yes, 'help': 'build the optional Mesa driver in Docker on Linux, once'},
+        quality={'type': int, 'default': 1, 'choices': range(5)}, two={**yes, 'help': 'two pixels across in the smallest quality'},
+        shaders={**yes, 'help': 'one line per shader'}, keep={'metavar': 'NAME', 'help': 'save these numbers'},
+        against={'metavar': 'NAME', 'help': 'include the earlier numbers'})
     add('strict', strict, 'Builds everything with Clang 18 and with GCC 13 in Docker and runs the small tests there, as GitHub does it. The first time takes some twenty minutes.', ('targets', {'nargs': '*', 'help': 'only these, like test_core. Those that are small tests run, too'}))
     add('build', build, 'Builds build/beyond, with the staging object in the game.', ('targets', {'nargs': '*', 'help': 'or these, like test_view_wind'}), jobs={'type': int, 'default': 3})
     add('fresh', fresh, 'What the newest main on GitHub has that is missing here. `merge` brings it in, `stamp` is one line for below a picture.',

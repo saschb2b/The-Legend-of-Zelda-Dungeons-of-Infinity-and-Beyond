@@ -3,12 +3,15 @@ import contextlib
 import hashlib
 import io
 import json
+import plistlib
 import re
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
+from zipfile import ZipFile, ZipInfo
 
 import before
 import beyond
@@ -90,6 +93,27 @@ It is.
 
 There.
 '''
+
+
+def mac_zip(mode=0o755, info=None):
+    """The same bytes on every download, even after an interrupted upload."""
+    data = io.BytesIO()
+    app = 'Dungeons of Infinity and Beyond.app'
+    with ZipFile(data, 'w') as archive:
+        archive.writestr(ZipInfo('recomplauncher.json'), json.dumps({'start': {'program': [app]}}))
+        archive.writestr(ZipInfo(app + '/Contents/Info.plist'), info or plistlib.dumps({'CFBundleShortVersionString': VERSION, 'CFBundleExecutable': 'beyond'}))
+        archive.writestr(ZipInfo(app + '/Contents/_CodeSignature/CodeResources'), b'signed')
+        program = ZipInfo(app + '/Contents/MacOS/beyond')
+        program.external_attr = mode << 16
+        archive.writestr(program, b'program')
+    return data.getvalue()
+
+
+def write_packages(folder, names):
+    folder.mkdir()
+    for name in sorted(names):
+        (folder / name).write_bytes(mac_zip() if name == trials.MAC_ZIP else b'the game')
+    (folder / release.SUMS).write_text(''.join(f'{shared.digest(folder / name)}  {name}\n' for name in sorted(names, key=str.casefold)))
 
 
 class ReleaseTests(unittest.TestCase):
@@ -312,14 +336,16 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(self.git('tag', '-l', '--format=%(contents:subject)', f'v{VERSION}'), f'v{VERSION}: Bark')
         self.assertIn('is on GitHub already', self.step('tag', VERSION, '--publish'))
 
+        late = {trials.MAC_DMG: b'the game', trials.MAC_ZIP: mac_zip()}
+
         def download(words):
             folder = Path(words[-1])
-            folder.mkdir()
-            names = [release.MAC] if 'macos' in words else sorted(release.REQUIRED)
-            for name in names:
-                (folder / name).write_bytes(b'the game')
-            if release.MAC not in names:
-                (folder / release.SUMS).write_text(''.join(f'{hashlib.sha256(b"the game").hexdigest()}  {name}\n' for name in names))
+            if 'macos' in words:
+                folder.mkdir()
+                for name, data in late.items():
+                    (folder / name).write_bytes(data)
+            else:
+                write_packages(folder, release.REQUIRED - release.MAC)
             return ''
 
         self.answers |= {f'run list --workflow ci.yml --branch v{VERSION}': json.dumps([run]), 'api': json.dumps({'artifacts': [{'expired': False}]}),
@@ -345,9 +371,18 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('simulator (iPad): failure', self.step('files', VERSION))
         self.answers['run view'] = json.dumps(right)
         self.asked.clear()
-        with patch.object(trials.Trials, 'one', lambda _, name: 'left out, nobody is here' if name == 'switch' else 'right, after 3 s'), patch.object(shared, 'download'):
+
+        def try_here(trial, name):
+            if name == 'mac-zip':
+                return original(trial, name)
+            return 'left out, nobody is here' if name == 'switch' else 'right, after 3 s'
+
+        original = trials.Trials.one
+        with patch.object(trials.Trials, 'one', try_here), patch.object(shared, 'download'):
             self.assertIn('missing or failed', self.step('publish', VERSION, '--publish'))
-            self.assertIn('switch: left out, nobody is here', self.step('try', VERSION))
+            results = self.step('try', VERSION)
+            self.assertIn('switch: left out, nobody is here', results)
+            self.assertIn('mac-zip: left out, GitHub has no Mac files yet', results)
             self.assertIn('There is no toaster to try', self.step('try', VERSION, 'toaster'))
             with patch.object(trials.Trials, 'one', lambda *_: 'WRONG, it does not start'):
                 self.step('try', VERSION, 'linux')
@@ -364,7 +399,7 @@ class ReleaseTests(unittest.TestCase):
         done = [line for line in self.asked if re.match('workflow|release create|run view 8', line)]
         self.assertRegex(done[0], rf'^release create v{re.escape(VERSION)} .* --verify-tag --title v\S+: Bark --notes-file \S+ --prerelease --latest=false$')
         self.assertEqual([line.split(' --')[0] for line in done][1:], ['workflow run pages.yml', 'run view 8'])
-        self.assertIn('macOS will follow', (self.place / 'words.md').read_text())
+        self.assertIn('The disk image and ZIP for macOS will follow.', (self.place / 'words.md').read_text())
 
         self.git('switch', '-q', '--detach', 'origin/main')
         self.commit({f'docs/releases/v{VERSION}.md': PAGE.replace('There.', 'There it is.')}, 'Better words')
@@ -374,22 +409,37 @@ class ReleaseTests(unittest.TestCase):
         self.answers['release view'] = json.dumps({'assets': assets, 'isDraft': False})
         self.asked.clear()
         with patch.object(trials.Trials, 'one', return_value='right'), patch.object(shared, 'download'), patch.object(release, 'website') as website:
+            for missing in release.MAC:
+                data = late.pop(missing)
+                self.assertIn('incomplete', self.step('mac', VERSION, '--publish'))
+                late[missing] = data
+            late[trials.MAC_ZIP] = mac_zip(0o644)
+            self.assertIn('cannot be started', self.step('mac', VERSION, '--publish'))
+            late[trials.MAC_ZIP] = mac_zip()
             self.assertIn('would complete', self.step('mac', VERSION))
             self.assertFalse([line for line in self.asked if line.startswith(('release upload', 'release edit'))])
             self.assertIn('now includes', self.step('mac', VERSION, '--publish'))
             website.assert_called_once()
-            self.assertEqual(len([s for s in self.asked if s.startswith('release upload')]), 2)
+            uploads = [s for s in self.asked if s.startswith('release upload')]
+            self.assertEqual(len(uploads), 2)
+            self.assertEqual({Path(name).name for name in uploads[0].split()[3:]}, release.MAC)
             self.assertRegex(self.asked[-2], r'^release upload v\S+ \S+/SHA256SUMS\.txt --clobber$')
             self.assertIn('There it is.', (self.place / 'mac-words.md').read_text())
             self.assertNotIn('macOS will follow', (self.place / 'mac-words.md').read_text())
-            names = [line[66:] for line in (self.place / 'mac' / release.SUMS).read_text().splitlines()]
-            self.assertEqual(names, sorted(release.REQUIRED | {release.MAC}, key=str.casefold))
-            assets.append({'name': release.MAC, 'state': 'uploaded', 'digest': 'sha256:' + shared.digest(self.place / 'mac' / release.MAC)})
-            self.answers['release view'] = json.dumps({'assets': assets, 'isDraft': False})
-            self.asked.clear()
-            self.assertIn('now includes', self.step('mac', VERSION, '--publish'))
-            self.assertEqual(len([s for s in self.asked if s.startswith('release upload')]), 1)
-            self.assertIn('SHA256SUMS.txt --clobber', self.asked[-2])
+            sums = (self.place / 'mac' / release.SUMS).read_text().splitlines()
+            self.assertEqual([line[66:] for line in sums], sorted(release.REQUIRED, key=str.casefold))
+            for name in sorted(release.MAC):
+                digest = shared.digest(self.place / 'mac' / name)
+                self.assertIn(f'{digest}  {name}', sums)
+                assets.append({'name': name, 'state': 'uploaded', 'digest': 'sha256:' + digest})
+                self.answers['release view'] = json.dumps({'assets': assets, 'isDraft': False})
+                self.asked.clear()
+                self.assertIn('now includes', self.step('mac', VERSION, '--publish'))
+                uploads = [s for s in self.asked if s.startswith('release upload')]
+                self.assertEqual(len(uploads), 2 if name == trials.MAC_DMG else 1)
+                if name == trials.MAC_DMG:
+                    self.assertTrue(uploads[0].endswith('/' + trials.MAC_ZIP))
+                self.assertIn('SHA256SUMS.txt --clobber', uploads[-1])
             assets[0]['digest'] = 'wrong'
             self.answers['release view'] = json.dumps({'assets': assets, 'isDraft': False})
             self.assertIn('differs from the public release', self.step('mac', VERSION, '--publish'))
@@ -433,6 +483,23 @@ class ReleaseTests(unittest.TestCase):
             check.return_value = subprocess.CompletedProcess([], 1, 'Signer #1 certificate SHA-256 digest: ' + 'a' * 64, 'broken')
             with self.assertRaisesRegex(shared.Problem, 'Cannot verify'):
                 trials.signer(self.place / 'game.apk')
+
+    def test_a_mac_zip_failure_blocks_publication_until_the_trial_passes(self):
+        self.write()
+        files = self.place / 'files'
+        write_packages(files, release.REQUIRED)
+        self.assertIn('already included', self.step('mac', VERSION))
+        with patch.object(trials, 'check_mac_zip', side_effect=shared.Problem('unreadable')):
+            self.assertIn('mac-zip: WRONG', self.step('try', VERSION, 'mac-zip'))
+        with patch.object(release, 'as_published', return_value=('Game', PAGE)):
+            self.assertIn('mac-zip: WRONG', self.step('publish', VERSION))
+        self.assertNotIn('macOS will follow', (self.place / 'words.md').read_text())
+        self.assertIn('mac-zip: WRONG', self.step('publish', VERSION, '--publish'))
+        self.assertIn('mac-zip: right', self.step('try', VERSION, 'mac-zip'))
+        waiting = self.step('publish', VERSION, '--publish')
+        self.assertIn('linux: nobody has tried it', waiting)
+        self.assertNotIn('mac-zip:', waiting)
+        self.assertFalse(any(line.startswith('release upload') for line in self.asked))
 
     def test_changed_checksums_invalidate_earlier_trials(self):
         self.write()
@@ -485,6 +552,35 @@ class ReleaseTests(unittest.TestCase):
 
 
 class TrialTests(unittest.TestCase):
+    def test_the_mac_files_arrive_together_and_the_zip_has_the_signed_app(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            trial = trials.Trials(SimpleNamespace(files=folder, version=VERSION), folder / 'results')
+            self.assertIn('left out, GitHub has no Mac files yet', trial.one('mac-zip'))
+            (folder / trials.MAC_DMG).write_bytes(b'image')
+            self.assertTrue(trial.one('mac-zip').startswith('WRONG'))
+            (folder / trials.MAC_ZIP).write_bytes(mac_zip(info=b'<?xml version="1.0"?><plist><dict>'))
+            self.assertIn('WRONG, Cannot read the Mac ZIP', trial.one('mac-zip'))
+            for mode in (0o644, 0o755):
+                (folder / trials.MAC_ZIP).write_bytes(mac_zip(mode))
+                self.assertTrue(trial.one('mac-zip').startswith('right' if mode == 0o755 else 'WRONG'))
+
+    def test_a_release_may_lack_both_mac_files_but_never_only_one(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            for missing in release.MAC:
+                folder = root / missing
+                write_packages(folder, release.REQUIRED - {missing})
+                with self.assertRaisesRegex(shared.Problem, missing):
+                    release.check_packages(folder)
+            write_packages(root / 'late', release.REQUIRED - release.MAC)
+            self.assertFalse(release.check_packages(root / 'late'))
+            write_packages(root / 'ready', release.REQUIRED)
+            self.assertTrue(release.check_packages(root / 'ready'))
+            (root / 'ready' / trials.MAC_ZIP).write_bytes(b'changed')
+            with self.assertRaisesRegex(shared.Problem, trials.MAC_ZIP):
+                release.check_packages(root / 'ready')
+
     def test_the_sums_of_the_files(self):
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)

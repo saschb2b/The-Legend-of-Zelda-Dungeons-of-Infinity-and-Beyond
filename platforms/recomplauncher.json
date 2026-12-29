@@ -6,7 +6,7 @@
   "start": {
     "program": [
       "Dungeons of Infinity and Beyond.exe",
-      "Dungeons of Infinity and Beyond",
+      "Dungeons-of-Infinity-and-Beyond-Linux.AppImage",
       "Dungeons of Infinity and Beyond.app"
     ],
     "args": [
