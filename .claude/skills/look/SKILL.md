@@ -1,6 +1,6 @@
 ---
 name: look
-description: Change how this game looks, moves or reads, from rooms, light, water, plants and figures to hearts, messages, menus and the title. Use it for every wish like "X should be more beautiful", "X is too small" or "floor 7 needs something of its own", for going on with the look in general, and before judging pictures of the game.
+description: Use it before changing or judging the look and movement of the game, from rooms and light to figures, menus and the title.
 ---
 
 # Work on the look
@@ -17,6 +17,7 @@ A first version that works is where the work begins. Keep notes in `build/notes.
 ## 2. Take stock
 
 - List what disturbs, the worst first, in the words of a player. The wish is one line of it, and often not the worst. The weakest thing in a picture comes before the best one.
+- Check earlier decisions. Keep familiar colours, materials, outlines and ornaments. Show any redesign separately alongside the repair.
 - Choose three or four scenes that show it best and keep their commands. They are the *before*, and the pictures of the pull request.
 - No thing was named, only "go on"? Film the way of a player at 640x480: title, menu, the storm, the wall, the first rooms, a fight, a shop, a death. The first thing that disturbs is the work, then what `world` says sticks out.
 
@@ -38,4 +39,5 @@ If you can start an agent, give a fresh one the pictures at full size, a strip a
 - `cost` where it is most expensive, then `check` in the background.
 - A rule that a program can test gets a small test (`tests`). How it works and how one adds to it goes into the document of the engine.
 - `docs/DIRECTION.md` changes only when a floor has got something of its own, or when the owner has decided something.
+- Report what disappeared. Restore anything lost by accident.
 - The pull request (skill `pr-description`) shows before and after, with the sheet of `world --before` for what more than one area has, and names under **Open** where the work is weakest.
