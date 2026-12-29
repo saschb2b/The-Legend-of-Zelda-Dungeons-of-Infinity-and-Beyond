@@ -147,6 +147,25 @@ void test_sizes() {
     check(most > least * 1.4, "and no two of a row are the same: " + std::to_string(least) + " to " + std::to_string(most));
 }
 
+// An eye below the edge must see the same outline filled from the other side.
+void test_undersides() {
+    Wall wall = examples().front().wall;
+    wall.lies = wall.closed = true;
+    wall.sideways = 0;
+    const auto stones = Crag::build(wall, 0, 400);
+    bool solid = !stones.empty();
+    for (const Lump& lump : stones) {
+        double above = 0, below = 0;
+        for (const Crag::Face& face : lump.faces) {
+            const double area = area_of(lump, face);
+            if (lump.points[static_cast<size_t>(face.first)].raised < 0) below -= area;
+            else above += area;
+        }
+        solid = solid && above > 0 && std::fabs(above - below) < 1e-5;
+    }
+    check(solid, "each boulder has an underside as broad as its top");
+}
+
 // A hill in a room, seen as growth.h does: its upper edges, and the middle of every tile between them
 constexpr double kHigh = 34, kSteep = 0.674;  // how far something moves up in the picture for every pixel of its height
 constexpr int kLeft = 14, kTop = 12, kRight = 44, kBottom = 34;
@@ -247,5 +266,6 @@ int main() {
     test_parts();
     test_halves();
     test_sizes();
+    test_undersides();
     return result();
 }
