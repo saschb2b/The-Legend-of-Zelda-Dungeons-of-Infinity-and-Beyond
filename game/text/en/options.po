@@ -256,7 +256,7 @@ msgid "Nothing"
 
 #. Below the rows
 msgctxt "options.right_stick.help"
-msgid "Push it to strike that way."
+msgid "Push it to strike that way. Hold it to keep striking."
 
 #. What stands beside a switch.
 msgctxt "options.toggle.1"

@@ -6,17 +6,21 @@
 //   - A cross and keys keep the original SNES rules.
 //
 // Right stick (from above, Options > Controls > Right stick):
-//   - Past 0.7: turns to the nearest of four sides and strikes in the same step. In the first three steps of that
-//     stroke the side still follows the stick if a flick settles on another side, updating sword and beam cleanly.
-//   - Kept at or past 0.5 it charges as with the button held; let go when charged for the spin. Once charged the
-//     side no longer matters. Re-arms below 0.5, or when rolled to another side before the stroke is charged.
-//   - Click on that stick opens Status and mutes right-stick strikes for that step and the ten after it.
+//   - Must rest below 0.5 once before it can strike (guards against mis-mapped axes stuck at -1/-1).
+//   - Past 0.7: turns to the nearest of four sides and strikes while walking on at CarryingSpeed (13/20 on a
+//     diagonal), ignoring Run. In the first three steps a flick past 55 degrees redirects sword and beam cleanly.
+//   - Held at or past 0.5: keeps that side and pace (also between strokes). Held past 0.7: strikes again after
+//     a 3-step pause, or at once when rolled past 55 degrees to another side.
+//   - Never charges: charge, poke and spin stay on B; touching the stick never interrupts a B charge.
+//   - Stands still for the stroke in doors, passages, stairs, room edges and BounceBack.
+//   - Click on that stick opens Status, mutes strikes for that step and the ten after it, and uses up the push.
 //
 // Over the wire: the sending device zeroes right_x/right_y when the option is off or muted by a click, so both
 // devices simulate every hero identically without asking local options.
 
 global.NovaRightStick = 0; // 0: Sword (first choice), 1: Nothing
 global.NovaHandsWireClick = 0; // click-mute countdown on this device when sending over the wire
+global.NovaHandsWireWaitRest = false; // a click or small game uses up the push until rested below 0.5
 
 // Where a stick of the controller is, without the dead zone of the input library.
 function NovaHands_Axes(_device, _across, _down) {
@@ -55,12 +59,13 @@ function NovaHands_Side(_across, _down) {
 }
 
 // Per-hero state, stored on each oLink instance so couch and wire heroes stay independent.
+// `armed` starts false so a controller whose right stick reads stuck at -1/-1 at rest never strikes until it rests below 0.5 once.
 function NovaHands_State() {
     if (!variable_instance_exists(id, "NovaHands")) {
         NovaHands = {
             left_active: false, left_x: 0, left_y: 0, left_way: 0,
-            armed: true, held: false, side: NONE,
-            from_stick: false, stroke_step: 0, had_beam: false,
+            armed: false, held: false, side: NONE,
+            from_stick: false, stroke_step: 0, had_beam: false, rest: 0,
             click_wait: 0, muted: false
         };
     }
@@ -73,6 +78,7 @@ function NovaHands_Device() {
     if (slot >= 0) return slot;
     var seat = beyond_party_slot();
     if (seat >= 0 && seat < gamepad_get_device_count() && gamepad_is_connected(seat)) return seat;
+    if (!NovaParty_IsOn()) return NovaHands_LocalDevice();
     return -1;
 }
 
@@ -86,8 +92,9 @@ function NovaHands_LocalDevice() {
     return -1;
 }
 
-// Left stick to send over the wire: raw stick past 0.3, otherwise D-pad/keys.
+// Left stick to send over the wire: raw stick past 0.3 in dungeon play, unchanged library values in mini-games.
 function NovaHands_WireLeft(_pushes) {
+    if (instance_exists(oNovaPlay)) return [_pushes[3] - _pushes[2], _pushes[1] - _pushes[0]];
     var device = NovaHands_LocalDevice();
     if (device >= 0) {
         var stick = NovaHands_Axes(device, gp_axislh, gp_axislv);
@@ -96,18 +103,26 @@ function NovaHands_WireLeft(_pushes) {
     return [_pushes[3] - _pushes[2], _pushes[1] - _pushes[0]];
 }
 
-// Right stick to send over the wire: mini-game finger pull in oNovaPlay, otherwise right stick (zeroed if off or muted).
+// Right stick to send over the wire: mini-game finger pull in oNovaPlay (muting after it closes), otherwise right stick (zeroed if off or muted).
 function NovaHands_WireRight(_pull) {
     if (instance_exists(oNovaPlay)) {
-        global.NovaHandsWireClick = 0;
+        global.NovaHandsWireClick = 11;
+        global.NovaHandsWireWaitRest = true;
         return _pull;
     }
     var device = NovaHands_LocalDevice();
     if (device >= 0 && gamepad_button_check_pressed(device, gp_stickr)) global.NovaHandsWireClick = 11;
     var muted = global.NovaHandsWireClick > 0;
     if (global.NovaHandsWireClick > 0) global.NovaHandsWireClick--;
-    if (device < 0 || global.NovaRightStick != 0 || muted) return [0, 0];
+    if (device < 0) {
+        global.NovaHandsWireWaitRest = false;
+        return [0, 0];
+    }
     var stick = NovaHands_Axes(device, gp_axisrh, gp_axisrv);
+    var len = point_distance(0, 0, stick.x, stick.y);
+    if (len < 0.5) global.NovaHandsWireWaitRest = false;
+    else if (muted) global.NovaHandsWireWaitRest = true;
+    if (global.NovaRightStick != 0 || muted || global.NovaHandsWireWaitRest) return [0, 0];
     return [stick.x, stick.y];
 }
 
@@ -125,11 +140,21 @@ function NovaHands_RightStick() {
 
 // Once per step of oLink, before any early exit, so click cooldown, re-arm and flick redirection stay accurate.
 function NovaHands_Step() {
-    static release = 0.5, strike = 0.7, window = 3;
+    static release = 0.5, strike = 0.7, window = 3, roll_keep = 55;
     var hands = NovaHands_State();
     if (!beyond_party_apart()) {
         var device = NovaHands_Device();
         if (device >= 0 && gamepad_button_check_pressed(device, gp_stickr)) hands.click_wait = 11;
+    }
+    if (instance_exists(oNovaPlay)) {
+        hands.click_wait = max(hands.click_wait, 11);
+        hands.muted = true;
+        hands.armed = false;
+        hands.held = false;
+        hands.side = NONE;
+        hands.from_stick = false;
+        hands.had_beam = false;
+        return;
     }
     hands.muted = hands.click_wait > 0;
     if (hands.click_wait > 0) hands.click_wait--;
@@ -140,17 +165,24 @@ function NovaHands_Step() {
         hands.armed = true;
         hands.held = false;
         hands.side = NONE;
+    } else if (hands.muted) {
+        hands.armed = false;
     }
 
     if (State == LinkState.Sword && hands.from_stick) {
         hands.stroke_step++;
         if (hands.stroke_step < window && !hands.muted && len > strike && SwordChargeAllowed) {
-            var side = NovaHands_Side(right.x, right.y);
-            if (side != Facing) NovaHands_Redirect(hands, side);
+            var way = NovaThird_WayTo(right.x, right.y);
+            if (abs(angle_difference(way, NovaThird_WayOf(Facing))) > roll_keep) {
+                var side = NovaHands_Side(right.x, right.y);
+                if (side != Facing) NovaHands_Redirect(hands, side);
+            }
         }
+        hands.rest = 0;
     } else {
         hands.from_stick = false;
         hands.had_beam = false;
+        hands.rest++;
     }
 }
 
@@ -228,6 +260,7 @@ function NovaHands_Steer() {
 function NovaHands_Faces() {
     static keeps = 51;
     if (NovaThird_On()) return false;
+    if (NovaHands_Leads()) return true;
     var hands = NovaHands_State();
     if (!hands.left_active) return false;
     if (abs(angle_difference(hands.left_way, NovaThird_WayOf(Facing))) > keeps) {
@@ -236,38 +269,61 @@ function NovaHands_Faces() {
     return true;
 }
 
-// Whether Link may start a sword stroke right now (only where the sword button would strike).
+// Whether Link may start a sword stroke right now (only where the sword button would strike, never interrupting a B charge).
 function NovaHands_CanStrike() {
     return !NovaThird_On() && !global.Paused && !global.ArcadeVP_Show && !instance_exists(oNovaPlay)
         && !instance_exists(oDialogueBox) && !instance_exists(oInventory) && !instance_exists(oMap) && !instance_exists(oMenu_Game)
-        && oCamera.RoomTransition == NONE && !StairsAutoMove && !BounceBack
+        && oCamera.RoomTransition == NONE && !StairsAutoMove && !BounceBack && SwordCharge == 0
         && ItemHolding == noone && global.Inventory.ItemData[ItemClass.Sword].Index != -1
         && (State == LinkState.Standing || State == LinkState.Walking || State == LinkState.Pushing);
 }
 
 // Right stick strike initiation. Sets Facing and returns true when a new stroke begins in this step.
 function NovaHands_Strikes() {
-    static strike = 0.7;
+    static strike = 0.7, roll_keep = 55;
     var hands = NovaHands_State();
     if (hands.muted || !NovaHands_CanStrike()) return false;
     var right = NovaHands_RightStick();
     var len = point_distance(0, 0, right.x, right.y);
     if (len <= strike) return false;
+    var way = NovaThird_WayTo(right.x, right.y);
     var side = NovaHands_Side(right.x, right.y);
-    var rolled = !hands.armed && side != hands.side && SwordCharge < SwordChargeReady;
-    if (!hands.armed && !rolled) return false;
-    if (SwordCharge >= SwordChargeReady) return false;
+    var rolled = hands.held && hands.side != NONE && abs(angle_difference(way, NovaThird_WayOf(hands.side))) > roll_keep;
+    var again = hands.held && hands.rest > 3;
+    if (!hands.armed && !rolled && !again) return false;
+    if (again && !rolled && hands.side != NONE) side = hands.side;
     hands.armed = false;
     hands.held = true;
     hands.side = side;
     hands.from_stick = true;
     hands.stroke_step = 0;
+    hands.rest = 0;
     hands.had_beam = SwordLevel(Swords.Master) && LinkHealth == global.Inventory.ItemData[ItemClass.HeartPiece].Amount && !instance_exists(oSwordBeam);
     Facing = side;
     return true;
 }
 
-// Whether the right stick is still held to sustain sword charging.
-function NovaHands_Holds() {
-    return !NovaThird_On() && NovaHands_State().held;
+// Whether walking during a right-stick stroke must stop here so doors, passages, stairs and room edges are never bypassed.
+function NovaHands_StopsAt(_x, _y) {
+    if (InDoor || InDoor_House || InDoorPassage != 0 || StairsAutoMove || oCamera.RoomTransition != NONE) return true;
+    if (NovaDoorway_Here() != noone) return true;
+    if (instance_place(_x, _y, oDoor) != noone) return true;
+    if (instance_place(_x, _y + 6, oHouseDoor) != noone) return true;
+    if (instance_place(_x, _y + 6 - NovaPartyDoors_BeforeWall(), oCastleWallDoor) != noone) return true;
+    if (OnStairs(_x, _y) != NONE) return true;
+    if (is_struct(global.CurrentRoom)) {
+        var r = global.CurrentRoom;
+        if (_x <= r.x + 16 || _x >= r.x + r.width - 16 || _y <= r.y + 28 || _y >= r.y + r.height - 28) return true;
+    }
+    return false;
+}
+
+// Whether Link keeps walking during a stroke begun with the right stick.
+function NovaHands_WalksOn() {
+    return State == LinkState.Sword && NovaHands_State().from_stick && !BounceBack && !NovaHands_StopsAt(x, y);
+}
+
+// While the right stick is held he keeps its side and pace, also between strokes.
+function NovaHands_Leads() {
+    return !NovaThird_On() && SwordCharge == 0 && NovaHands_State().held;
 }

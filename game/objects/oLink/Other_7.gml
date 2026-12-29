@@ -4,7 +4,7 @@ switch(State){
 
 		UpdateState(LinkState.Standing);
 
-		if((input_check("sword") || NovaThird_Strikes() || NovaHands_Holds()) && SwordChargeAllowed){ //still pressing button, engage spin charge
+		if((input_check("sword") || NovaThird_Strikes()) && SwordChargeAllowed){ //still pressing button, engage spin charge
 			SwordCharge += SwordChargeSpeed;
 			var _FloorLevelStr = GetFloorLevelString(FloorLevel);
 			var SwordInst = instance_create_layer(x, y, "Objs_" + _FloorLevelStr, oSword);

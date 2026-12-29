@@ -4874,8 +4874,8 @@ msgstr "Nada"
 
 #. Below the rows
 msgctxt "options.right_stick.help"
-msgid "Push it to strike that way."
-msgstr "Empurre para golpear nessa direção."
+msgid "Push it to strike that way. Hold it to keep striking."
+msgstr "Empurre para golpear assim. Segure para continuar golpeando."
 
 #. What stands beside a switch.
 msgctxt "options.toggle.1"

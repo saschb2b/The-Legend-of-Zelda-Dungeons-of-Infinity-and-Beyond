@@ -1437,6 +1437,7 @@ function CheckStairs(){
 			if(FloorLevel == 0)	FloorLevel = 1;
 
 
+			if(NovaHands_Leads()){ Facing = (vy < 0 ? UP : DOWN); UpdateSprites(); }
 			if( (_OnStairs == TOP && Facing == UP) || (_OnStairs == BOTTOM && Facing == DOWN)){
 				//Going Up
 				StairsFloorLevelDir = UPPER;

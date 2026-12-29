@@ -12,7 +12,7 @@ namespace {
 
 constexpr float kRound = 6.2832f, kUpright = static_cast<float>(kSolidRise);
 
-enum Doing { kWalks = 2, kIsHurt = 3, kIsShocked = 20, kFalls = 22, kJumpsDown = 23 };  // of the player, as the game counts it
+enum Doing { kWalks = 2, kIsHurt = 3, kSwings = 12, kIsShocked = 20, kFalls = 22, kJumpsDown = 23 };  // of the player, as the game counts it
 
 bool is_soft(Matter::Kind matter) { return matter == Matter::kSand || matter == Matter::kEarth; }
 
@@ -31,7 +31,7 @@ bool Effects::watch_player(Sight& sight) {
         passing.across = across / static_cast<float>(passed_);
         passing.down = down / static_cast<float>(passed_);
     }
-    if (doing == kWalks && fast > 0.5f) {
+    if ((doing == kWalks || doing == kSwings) && fast > 0.5f) {
         Particle heel = foot_of(sight);
         heel.x -= across * 2 + around(0, 2);
         heel.y -= down * 2;

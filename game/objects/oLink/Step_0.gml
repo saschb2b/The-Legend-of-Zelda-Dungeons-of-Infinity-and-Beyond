@@ -196,10 +196,11 @@ if( (State == LinkState.Standing || State == LinkState.Walking || State == LinkS
 		var S = MoveAssistSpeed;
 	}else{
 		var S = ( (ItemHolding == noone && SwordCharge == 0) ? (Action[ActionKey.Run] && !InDoorPassage ? RunSpeed : WalkSpeed) : CarryingSpeed);
+		if(NovaHands_Leads()) S = CarryingSpeed;
 
 		//A Link to the Past (NTSC) moves 24 units straight and 16 on each axis of a diagonal, and 20 and 13 while Link carries something or holds out the sword
 		if((Action[ActionKey.Up] || Action[ActionKey.Down]) && (Action[ActionKey.Left] || Action[ActionKey.Right])){
-			S = (ItemHolding == noone && SwordCharge == 0 ? S * 2 / 3 : S * 13 / 20);
+			S = (ItemHolding == noone && SwordCharge == 0 && !NovaHands_Leads() ? S * 2 / 3 : S * 13 / 20);
 		}
 	}
 
@@ -214,7 +215,10 @@ if( (State == LinkState.Standing || State == LinkState.Walking || State == LinkS
 
 
 	if(ItemHolding == noone){
-		if(Action[ActionKey.Sword] && global.Inventory.ItemData[ItemClass.Sword].Index != -1) UpdateState(LinkState.Sword);
+		if(Action[ActionKey.Sword] && global.Inventory.ItemData[ItemClass.Sword].Index != -1){
+			UpdateState(LinkState.Sword);
+			if(NovaHands_State().from_stick && (NovaHands_StopsAt(x, y) || NovaHands_StopsAt(x + vx, y + vy))){ vx = 0; vy = 0; }
+		}
 
 		else if(Action[ActionKey.Item] && !InDoor_Full){
 			if(Inventory_ItemIsEquiped) NovaKnown_Count("ITEM", "item");
@@ -246,6 +250,41 @@ if( (State == LinkState.Standing || State == LinkState.Walking || State == LinkS
 		Interact();
 	}
 
+}else if(NovaHands_WalksOn()){
+
+	keyUp =  input_check("up");
+	keyDown = input_check("down");
+	keyLeft = input_check("left");
+	keyRight = input_check("right");
+	NovaHands_Steer();
+
+	Action[ActionKey.Up] = keyUp || MoveAssistDir == UP;
+	Action[ActionKey.Down] = keyDown || MoveAssistDir == DOWN;
+	Action[ActionKey.Left] = keyLeft || MoveAssistDir == LEFT;
+	Action[ActionKey.Right] = keyRight || MoveAssistDir == RIGHT;
+
+	if(Action[ActionKey.Up] && Action[ActionKey.Down]){
+		Action[ActionKey.Up] = false;
+		Action[ActionKey.Down] = false;
+	}
+	if(Action[ActionKey.Left] && Action[ActionKey.Right]){
+		Action[ActionKey.Left] = false;
+		Action[ActionKey.Right] = false;
+	}
+
+	if(MoveAssistDir != NONE){
+		if(frac(x) != 0) x = round(x / 2) * 2;
+		if(frac(y) != 0) y = round(y / 2) * 2;
+		var S = MoveAssistSpeed;
+	}else{
+		var S = CarryingSpeed;
+		if((Action[ActionKey.Up] || Action[ActionKey.Down]) && (Action[ActionKey.Left] || Action[ActionKey.Right])) S = S * 13 / 20;
+	}
+
+	vx = ( (Action[ActionKey.Left] ? -1 : 0) + (Action[ActionKey.Right] ? 1 : 0) ) * S;
+	vy = ( (Action[ActionKey.Up] ? -1 : 0) + (Action[ActionKey.Down] ? 1 : 0) ) * S;
+	if(NovaHands_StopsAt(x + vx, y + vy)){ vx = 0; vy = 0; }
+
 }
 
 
@@ -270,7 +309,7 @@ if(Castle_Entering && oLink.State != LinkState.AutoMove && global.DB_Inst == noo
 
 if(SwordCharge > 0){
 
-	if(input_check("sword") || NovaThird_Strikes() || NovaHands_Holds()){
+	if(input_check("sword") || NovaThird_Strikes()){
 
 		SwordCharge += SwordChargeSpeed;
 
@@ -317,6 +356,10 @@ switch(State){
 		if(CheckDoors() == 1) exit; //Descending if returns 1, so exit;
 		CheckRoomTransition();
 		if( InWater && !audio_is_playing(Sound_Water_Walk)) audio_play_sound(Sound_Water_Walk, 1, false);
+		break;
+
+	case LinkState.Sword:
+		if(InWater && (vx != 0 || vy != 0) && !audio_is_playing(Sound_Water_Walk)) audio_play_sound(Sound_Water_Walk, 1, false);
 		break;
 
 	case LinkState.AutoMove:
@@ -686,7 +729,7 @@ if(global.Inventory.ItemData[ItemClass.MoonPearl].Owns[0]){
 if(State == LinkState.Hit || BounceBack) exit;
 
 
-if(PushingWall){
+if(PushingWall && State != LinkState.Sword){
 	if(State != LinkState.Pushing && alarm[1] == -1 && MoveAssistDir == NONE && !_GravityBall) alarm[1] = 24;
 }else{
 	alarm[1] = -1;
