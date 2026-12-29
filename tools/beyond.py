@@ -27,7 +27,8 @@ The words of the game
   text                                 its languages: what is missing, old or wrong. `text new it` begins one, `text find bombs` finds a text
 
 Other work
-  model out|check AREA/NAME            export a catalogue model for Blender or compare it to its builder
+  model out THING                      export a catalogue model such as village/cabinet for Blender
+  model check THING                    compare the file with its builder
   build                                build/beyond, or the targets that are named
   run COMMAND …                        something else that is heavy, in its turn
   release plan 3.0.0                   the steps from a state of the game to a version that its players find, --help names them
