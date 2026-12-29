@@ -41,6 +41,11 @@ constexpr Line kOfTeeth[] = {
     {-0.16, 0.05, -0.16, -0.20, 1.00, 0.22, 0.04, 0.00}, {0.26, 0.34, 0.50, -0.15, 1.00, 0.38, 0.05, 0.30}, {0.37, 1.00, 0.62, 0.34, 1.00, 0.86, 0.38, 0.50},
     {0.78, 0.90, 0.80, 0.26, 1.00, 1.00, 0.46, 0.64},    {1.04, 0.05, 0.96, -0.05, 1.00, 0.60, 0.34, 1.00},
 };
+// The blunt rocks under the peaks slope straight from foot to shoulder. A narrow shank between the two
+// would leave a row of black slots visible from the floor. The crown stays as on the other round heads.
+constexpr Line kOfBasalt[] = {
+    {-0.16, 0.22, -0.16, -0.06, 1.12, 0.34, 0.10, 0.00}, kOfHeads[1], {0.60, 1.00, 0.72, 0.32, 0.32, 0.86, 0.30, 0.50}, kOfHeads[3], kOfHeads[4],
+};
 // And of one that stands on its end: its foot, both edges of a ledge that the light lies on, what is behind that, and its top, which lies in the shade of what hangs over it
 constexpr Line kOfLoaves[] = {
     {-0.05, 0.10, -0.05, -0.20, 0.50, 0.30, 0.05, 0.00}, {0.58, 1.00, 0.54, 0.00, 0.40, 0.62, 0.10, 0.42}, {0.66, 0.92, 0.61, -0.05, 0.40, 1.00, 0.18, 0.56},
@@ -49,7 +54,7 @@ constexpr Line kOfLoaves[] = {
 
 }  // namespace
 
-WallCourses::Stone WallCourses::grow(const Run& run, const WallCourse& course, const Place& place) {
+WallCourses::Stone WallCourses::grow(const Run& run, const WallCourse& course, const Place& place) const {
     constexpr double kAcross[kColumns] = {-1, -0.66, 0, 0.66, 1}, kHalf[kColumns] = {0, 0.40, 0.68, 0.88, 1};
     constexpr double kLopsided = 0.4, kDeeper = 0.80, kOnLow = 0.6, kJoined = 0.3;  // the last but one: a row at the foot of the wall has so much less light than the highest one
     const StoneCut& cut = course.cut;
@@ -69,7 +74,9 @@ WallCourses::Stone WallCourses::grow(const Run& run, const WallCourse& course, c
     const double slope = std::hypot(run.lean, run.high), ahead = low ? run.high / slope : 1, over = low ? run.lean / slope : 0, bulge = cut.bulge * (is_bank ? 1 : low ? kOnLow : 1);
     // Of broken rock only some have a point, the others a blunt head. Where long and short ones follow each other the long ones do.
     const bool tooth = cut.shape == StoneCut::kTooth && (course.rises > 0 ? place.number % 2 == 0 : chance(place.number, place.seed, 72) < cut.broken);
-    const Line (&lines)[5] = is_bank ? course.high >= 1 ? kOfShelf : kOfCobbles : loaf ? kOfLoaves : tooth ? kOfTeeth : kOfHeads;
+    constexpr int kMoldorm = 10;
+    const bool basalt = grid_.wall_kind == kMoldorm && !tooth && !is_bank;
+    const Line (&lines)[5] = is_bank ? course.high >= 1 ? kOfShelf : kOfCobbles : loaf ? kOfLoaves : tooth ? kOfTeeth : basalt ? kOfBasalt : kOfHeads;
     // Behind the uppermost row nothing closes the notches between its heads, and what stands on it keeps the light from its top. Lumps that hang over it keep it from all of it.
     constexpr double kUnderWall[] = {1, 1, 1, 1, 0.43}, kUnderLumps[] = {1, 0.80, 0.30, 0.20, 0.20}, kAll[] = {1, 1, 1, 1, 1};
     const bool is_last = course.high >= 1, is_storey = run.high <= -static_cast<double>(kLowerFloor) && !is_bank;
@@ -82,9 +89,9 @@ WallCourses::Stone WallCourses::grow(const Run& run, const WallCourse& course, c
     constexpr double kRound = 2, kWithShank = 8;
     const double rounder = !loaf && cut.bulge < 3 ? 1.7 : 1;
     Stone stone;
-    for (int i = 0; i < 5; i++) stone.rows[kFoot + i] = i != 1 || is_bank || (!run.is_unseen() && run.high * (run.risen(course.high) - run.risen(course.low)) > kWithShank);
+    for (int i = 0; i < 5; i++) stone.rows[kFoot + i] = i != 1 || is_bank || (!basalt && !run.is_unseen() && run.high * (run.risen(course.high) - run.risen(course.low)) > kWithShank);
     for (int column = 0; column < kColumns; column++) {
-        stone.columns[column] = tooth ? column % 2 == 0 : column != kColumns / 2 || bulge > kRound;
+        stone.columns[column] = tooth ? column % 2 == 0 : column != kColumns / 2 || (!basalt && bulge > kRound);
         const double across = halved ? kHalf[place.first ? column : kColumns - 1 - column] * (place.first ? 1 : -1) : kAcross[column];
         // In a corner of the room two rows of a slope are one, or a long hollow would lie there. So both have the same outline where they meet.
         const bool is_joined = is_bank && ((column == 0 && place.first && run.first.kind == End::kInner) || (column == kColumns - 1 && place.last && run.last.kind == End::kInner));
