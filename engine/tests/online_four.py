@@ -223,7 +223,7 @@ class Adventure:
             if extra != returns:
                 raise RuntimeError(f'Place {place} came back {returns} times and got {extra} fresh copies')
             if extra:
-                print(f'Place {place} received {extra} fresh copies after silence.')
+                print(f'Fresh copies for place {place} after silence: {extra}')
 
     def play(self):
         self.start(0)

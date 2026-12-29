@@ -50,6 +50,8 @@ class Floors(Adventure):
             for line in text[:end].decode(errors='replace').splitlines():
                 if (match := PLAYED.search(line)) and int(match[1]) == i:
                     self.ways.setdefault(i, []).append(f'floor {match[2]} {match[4]} after {match[5]} steps, {match[6]} of {match[7]} rooms')
+                    if match[4] not in ('leaves', 'WINS'):
+                        self.wrong.append(f'{i}: {line[:300]}')
                 if line.startswith('[wrong]') or 'script error' in line or line.startswith('error'):
                     self.wrong.append(f'{i}: {line[:300]}')
 
@@ -75,8 +77,7 @@ class Floors(Adventure):
             print(*(f'  {line}' for line in self.wrong[:12]), sep='\n', end='\n' if self.wrong else '')
             print(f'{len(self.players)} programs, {self.args.delay} ms, {self.args.loss}% loss, floors from {self.args.floor}: {len(alike)} matching sums, {steps} steps, {steps / max(seconds, 1):.0f} in a second, '
                   f'{len(self.wrong)} wrong', flush=True)
-        lost = [way for ways in self.ways.values() for way in ways if 'stairs' not in way and 'WINS' not in way]
-        return not self.wrong and not lost
+        return not self.wrong
 
 
 if __name__ == '__main__':
