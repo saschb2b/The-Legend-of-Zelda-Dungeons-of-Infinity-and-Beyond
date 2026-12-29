@@ -481,5 +481,5 @@ if __name__ == '__main__':
     fairy.build(far, tone, soft=('face', 'skirt'), lit={SKIN: far_shade_on_skin, STONE: far_shade, **{paint: far_shade_on(paint) for paint in FAR_LOBES}})
     for grade in fairy.grades:  # all her stone is one paint in the file
         grade['paints'] = np.array([0, 0, 0, 0, 1, 2, 3, 0, 0, 0, 0, 0, 0])[grade['paints']]
-    size = write(out / 'fairy.model', fairy.grades, fairy.views, __file__)
+    size = write(out / 'everywhere/fairy.glb', fairy.grades, fairy.views, __file__)
     fairy.say(f'{size} bytes')

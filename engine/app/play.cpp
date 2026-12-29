@@ -17,6 +17,7 @@
 #include "library/view.h"
 #include "script/native_code.h"
 #include "system/platform.h"
+#include "view/hero_body.h"
 #include "system/side_context.h"
 #include "view/sculptures.h"
 #include "view/model_files.h"
@@ -196,6 +197,7 @@ bool Play::add_pack(const Program& program, Game& game, std::string& error) {
     }
     if (add_additions(program.pack.bytes(), game, error, program.meanwhile)) {
         if (!program.files.set_added(program.pack.bytes(), game.added_files, error)) return false;
+        HeroBody::set_files([&program](const std::string& path, std::vector<uint8_t>& to) { return program.files.read(path, to); });
         ModelFiles::start([&program](const std::string& path, std::vector<uint8_t>& to) { return program.files.read(path, to); });
         Sculpture::load([&](const std::string& path, std::vector<uint8_t>& to) { return program.files.read(path, to); });
         return true;

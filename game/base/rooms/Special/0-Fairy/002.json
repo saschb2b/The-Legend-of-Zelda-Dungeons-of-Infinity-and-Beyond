@@ -1,0 +1,42 @@
+{
+  "id": 26970,
+  "type": "Fairy",
+  "x": 0,
+  "y": 512,
+  "width": 256,
+  "height": 256,
+  "Objs": [
+    {"id":26990, "gid":92, "x":112, "y":64, "width":32, "height":32}
+  ],
+  "Water": [
+    {"id":26987, "gid":93, "x":64, "y":88, "width":128, "height":32},
+    {"id":26988, "gid":93, "x":96, "y":120, "width":64, "height":16},
+    {"id":26989, "gid":93, "x":80, "y":72, "width":96, "height":16}
+  ],
+  "WallsUpper": [
+    {"id":26971, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":26972, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":26973, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":26974, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":26975, "gid":29, "x":40, "y":216, "width":176, "height":24},
+    {"id":26976, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":26977, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":26978, "gid":32, "x":40, "y":16, "width":176, "height":24}
+  ],
+  "Doors": [
+    {"id":26991, "gid":1, "x":112, "y":192, "width":32, "height":24, "Position":18, "Location":"Bottom"}
+  ],
+  "WallsLower": [
+    {"id":26979, "gid":17, "x":40, "y":192, "width":24, "height":24},
+    {"id":26980, "gid":18, "x":192, "y":192, "width":24, "height":24},
+    {"id":26981, "gid":19, "x":40, "y":40, "width":24, "height":24},
+    {"id":26982, "gid":20, "x":192, "y":40, "width":24, "height":24},
+    {"id":26983, "gid":25, "x":64, "y":192, "width":128, "height":24},
+    {"id":26984, "gid":26, "x":40, "y":64, "width":24, "height":128},
+    {"id":26985, "gid":27, "x":192, "y":64, "width":24, "height":128},
+    {"id":26986, "gid":28, "x":64, "y":40, "width":128, "height":24}
+  ],
+  "LowerFloor": [
+    {"id":27139, "x":40, "y":40, "width":176, "height":176}
+  ]
+}
