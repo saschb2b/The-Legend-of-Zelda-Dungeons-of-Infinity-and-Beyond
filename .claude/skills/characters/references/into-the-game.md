@@ -12,6 +12,7 @@ For whoever has a figure that people like and now wants it to be played. Each st
 | 2 Groups | a list: which parts become one closed skin, which stay plain, how many triangles each gets | none, but every part of the master is in exactly one group |
 | 3 Light model | few triangles in one closed skin for each group, unwrapped | light model and master side by side, true size and three times as large |
 | 4 Its picture | colour, shade of its own forms, direction of the surface, metal, baked from the master | the same pair again; it must be hard to say which is which |
+| 4b Small skin | the light model once more with a quarter of its triangles, on the same pictures, for small screens | both side by side in the size of the small screen, and large: what breaks first there? |
 | 5 Bones | joints at the places where the master bends; at rest no bone is turned | the light model bent into the master's poses, beside the master |
 | 6 Weights | at most three bones for a corner | the deepest bend: knee, elbow, raised arm, the strike |
 | 7 Movements | poses at moments, everything between them worked out | rows of pictures, from the game's camera, towards and away |
@@ -51,6 +52,7 @@ For whoever has a figure that people like and now wants it to be played. Each st
 | 8 | Her movements took two megabytes | the size of the file | A slow movement needs few moments. Leave out as many as keep every joint within a twentieth of a pixel: 2,123 became 1,444 |
 | 8 | A loop of ten seconds with one quick step in it kept all of its 577 moments, because they had to be evenly apart | the size of the file | Moments at any distance: add one where the straight line is furthest off, until nothing is off any more. 577 became 81 |
 | 11 | Each new habit would have needed new lines in the engine | counting what a habit touches | The engine takes every movement whose name begins with `habit_`, and the face for it stands in the file beside it (`faces`: from which moment on, right eye, left eye, mouth). A new one is a function and a line in the list of movements |
+| 11 | A simpler shader was planned to make her cheaper. Her pixels cost next to nothing, her corners nearly everything | the measure, once with fewer corners and once with fewer pixels | Ask the measure what costs before you make anything simpler |
 | 11 | A check compared her standing with her standing 200 steps later and failed when the loop got longer | the checks | Compare two figures at the same moment of the loop, one that did it and one that did not |
 | 8 | The build stopped: files of the game have to be on its list of additions | the build | Note where the project lists its files before the first export |
 | 9 | "Facing right" and "turned to the right" had different signs | first picture in the game | Test with one picture for each direction before anything else |
