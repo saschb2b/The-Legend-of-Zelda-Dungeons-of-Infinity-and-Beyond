@@ -60,11 +60,10 @@ void ThingSkins::remove_looks() {
     looks_.clear();
     worn_.clear();
     shown_.clear();
-    flat_places_.clear();
     is_new_ = true;
 }
 
-void ThingSkins::lay(std::vector<Stand>& stands, SolidThings& bodies, const TiltedCamera& camera, bool flat_kept) {
+void ThingSkins::lay(std::vector<Stand>& stands, SolidThings& bodies, const TiltedCamera& camera) {
     picture_++;
     std::swap(new_, last_);
     new_.clear();
@@ -91,38 +90,13 @@ void ThingSkins::lay(std::vector<Stand>& stands, SolidThings& bodies, const Tilt
     }
     if (!new_.empty()) draw_new(stands, bodies);
 
-    std::vector<FlatPlace> next;
-    next.reserve(places_.size());
+    graphics_.set_view(0, 0, kWidth, Atlas::kCanvasHeight, {0, 0, kWidth, Atlas::kCanvasHeight});
+    graphics_.set_blending(false);
     for (const Place& place : places_) {
-        const int ways = place.look >= 0 ? looks_[static_cast<size_t>(place.look)].ways : 0;
-        next.push_back({place.cell, kept_.picture_at(place.cell), ways});
-    }
-    const auto same_cell = [](const Area& a, const Area& b) { return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height; };
-    bool full = !flat_kept || is_blank || flat_places_.empty();
-    if (!full) {
-        for (const FlatPlace& old : flat_places_) {
-            if (std::none_of(next.begin(), next.end(), [&](const FlatPlace& cur) { return same_cell(old.cell, cur.cell); })) {
-                full = true;
-                break;
-            }
-        }
-    }
-    if (full && flat_kept && !flat_places_.empty()) {
-        graphics_.set_clip({0, Atlas::kCells, kWidth, Atlas::kCellsHeight});
-        graphics_.clear(0);
-        graphics_.set_clip({});
-    }
-    bool began = false;
-    for (const FlatPlace& cur : next) {
-        if (!full && cur.picture != 0 && std::find(flat_places_.begin(), flat_places_.end(), cur) != flat_places_.end()) continue;
-        if (!began) {
-            graphics_.set_view(0, 0, kWidth, Atlas::kCanvasHeight, {0, 0, kWidth, Atlas::kCanvasHeight});
-            graphics_.set_blending(false);
-            began = true;
-        }
-        const Rectangle on = place_on(cur.cell), to{on.left, on.top + Atlas::kCells, on.right, on.bottom + Atlas::kCells};
+        const Rectangle on = place_on(place.cell), to{on.left, on.top + Atlas::kCells, on.right, on.bottom + Atlas::kCells};
         const Rectangle from{on.left / kWidth, on.top / kHeight, on.right / kWidth, on.bottom / kHeight};
-        if (!cur.ways) {
+        const int ways = place.look >= 0 ? looks_[static_cast<size_t>(place.look)].ways : 0;
+        if (!ways) {
             put_part(graphics_, drawn_, to, from);
             continue;
         }
@@ -130,11 +104,10 @@ void ThingSkins::lay(std::vector<Stand>& stands, SolidThings& bodies, const Tilt
         put_texture(graphics_, "Drawn", drawn_, 0);
         put(graphics_, "Part", {from.left, from.top, from.right - from.left, from.bottom - from.top});
         put(graphics_, "Pixel", {1.0f / kWidth, 1.0f / kHeight});
-        put_part(graphics_, cur.ways, to, {0, 0, 1, 1});
+        put_part(graphics_, ways, to, {0, 0, 1, 1});
         graphics_.set_shader(-1);
     }
-    if (began) graphics_.set_blending(true);
-    flat_places_ = std::move(next);
+    graphics_.set_blending(true);
 }
 
 // In other colours it still has the same skin. When it shows another picture, like a machine whose screen runs, it keeps the last one until that has
@@ -260,35 +233,16 @@ void ThingSkins::keep(const Look& look) {
     graphics_.remove_texture(oldest->skin);
     if (oldest->ways) graphics_.remove_texture(oldest->ways);
     *oldest = look;
-    flat_places_.clear();
     is_new_ = true;
 }
 
 void ThingSkins::draw(int canvas) {
     if (!is_new_ && places_ == shown_ && !graphics_.is_blank(canvas)) return;
-    const auto same_cell = [](const Area& a, const Area& b) { return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height; };
-    bool full = is_new_ || graphics_.is_blank(canvas);
-    if (!full) {
-        // Every cell that was drawn before must still be covered by a place at the exact same rectangle, and no newly smooth cell may need clearing.
-        for (const Place& old : shown_) {
-            if (std::none_of(places_.begin(), places_.end(), [&](const Place& now) { return same_cell(old.cell, now.cell); })) {
-                full = true;
-                break;
-            }
-        }
-        for (const Place& now : places_) {
-            if (now.look == kSmooth && std::find(shown_.begin(), shown_.end(), now) == shown_.end()) {
-                full = true;
-                break;
-            }
-        }
-    }
     graphics_.set_target(canvas);
-    if (full) graphics_.clear(is_small_ ? kSmallLevel : SkinPainter::kLevel);
+    graphics_.clear(is_small_ ? kSmallLevel : SkinPainter::kLevel);
     graphics_.set_blending(false);
     graphics_.set_view(0, 0, kWidth, kHeight, {0, 0, kWidth * painter_->fine(), kHeight * painter_->fine()});
     for (const Place& place : places_) {
-        if (!full && std::find(shown_.begin(), shown_.end(), place) != shown_.end()) continue;
         const Rectangle on = place_on(place.cell);
         if (place.look == kSquares) {
             // A tile again and again

@@ -108,7 +108,6 @@ public:
     const ShadeMaps& shades() const { return shades_; }
     const Shadows& shadows() const { return shadows_; }  // of what moves,
     const SolidThings& bodies() const { return bodies_; }  // and the solid ones among that
-    bool flat_kept() const { return flat_kept_; }  // whether roofs, thing skins, paints and screens on the flat canvas were kept from the last picture
     std::vector<Vector> flames_on_walls() const { return hung_.flames(); }  // in the last picture
     // Gives the flat pictures more pixels, for drawings that have as many (Atlas::fine). That empties them.
     void refine(float fine);
@@ -268,7 +267,6 @@ private:
     int flat_ = 0, canvas_ = 0, depths_ = 0;
     Size laid_;               // The flat pictures are for so much of the room
     bool lays_anew_ = false;
-    bool flat_kept_ = false;
     bool is_cut_ = false;  // the shaders know put_cut()
     bool has_cut_ = false;  // and have done so in the picture before
     std::unique_ptr<LastRoof> last_roof_, crown_;

@@ -83,11 +83,6 @@ Modeller::Picture ArcadeScenes::picture(Scene scene) { return inside(place(scene
 Modeller::Picture ArcadeScenes::sign(int look) { return inside(glass(look, false)); }
 Modeller::Picture ArcadeScenes::strip(int look) { return inside(glass(look, true)); }
 
-void ArcadeScenes::forget() {
-    drawn_scenes_ = drawn_looks_ = drawn_fronts_ = 0;
-    front_marks_.fill(0);
-}
-
 void ArcadeScenes::lay(Drawing& drawing, uint32_t scenes, double time, double beats, Instance* game) {
     const int colour = drawing.colour();
     const double alpha = drawing.alpha();
@@ -108,18 +103,13 @@ void ArcadeScenes::lay(Drawing& drawing, uint32_t scenes, double time, double be
             }
         }
         play(scene, scene == kDance ? beats : time, pieces_, active ? &dance : nullptr);
-        if ((drawn_scenes_ >> number & 1) && pieces_ == shown_[static_cast<size_t>(number)]) continue;
         draw(drawing, scene);
-        shown_[static_cast<size_t>(number)] = pieces_;
-        drawn_scenes_ |= 1u << number;
     }
     drawing.set_colour(colour);
     drawing.set_alpha(alpha);
 }
 
 void ArcadeScenes::lay_glass(Drawing& drawing, uint32_t looks) {
-    looks &= ~drawn_looks_;
-    if (!looks) return;
     for (int look = 0; look < kLooks; look++) {
         if (!(looks >> look & 1)) continue;
         for (const bool is_strip : {false, true}) {
@@ -128,7 +118,6 @@ void ArcadeScenes::lay_glass(Drawing& drawing, uint32_t looks) {
             drawing.sprite_ext(is_strip ? strips_ : signs_, look, 0, 0, 1, 1, 0, 0xFFFFFF, 1);
         }
     }
-    drawn_looks_ |= looks;
 }
 
 const Area& ArcadeScenes::all_of(Front front) { return kParts[front]; }
@@ -144,20 +133,9 @@ void ArcadeScenes::lay_front(Graphics& graphics, const Graphics::Recording& draw
         }
     }();
     if (front == kFronts) return;
-    const uint64_t mark = graphics.picture_of(drawing, left, top);
-    const size_t slot = static_cast<size_t>(front);
-    if (mark != 0 && (drawn_fronts_ >> front & 1) && front_marks_[slot] == mark) return;
     const Area& part = all_of(front);
-    const Area on = place_of(front);
-    graphics.set_view(static_cast<float>(left + part.x), static_cast<float>(top + part.y), static_cast<float>(part.width), static_cast<float>(part.height), on);
-    if (drawn_fronts_ >> front & 1) {
-        graphics.set_clip(on);
-        graphics.clear(0);
-        graphics.set_clip({});
-    }
+    graphics.set_view(static_cast<float>(left + part.x), static_cast<float>(top + part.y), static_cast<float>(part.width), static_cast<float>(part.height), place_of(front));
     graphics.draw_recording(drawing, {});
-    drawn_fronts_ |= 1u << front;
-    front_marks_[slot] = mark;
 }
 
 Modeller::Picture ArcadeScenes::front(Front front, const Modeller::Picture& part) {
@@ -170,11 +148,6 @@ Modeller::Picture ArcadeScenes::front(Front front, const Modeller::Picture& part
 void ArcadeScenes::draw(Drawing& drawing, Scene scene) {
     const Area on = place(scene);
     drawing.graphics.set_view(0, 0, static_cast<float>(on.width), static_cast<float>(on.height), on);
-    if (drawn_scenes_ >> scene & 1) {
-        drawing.graphics.set_clip(on);
-        drawing.graphics.clear(0);
-        drawing.graphics.set_clip({});
-    }
     for (const Piece& piece : pieces_) draw(drawing, piece, shade_of(scene, piece.who));
 }
 

@@ -65,7 +65,7 @@ public:
     explicit PaintBox(Graphics& graphics) : graphics_(graphics) {}
     void open();
     void close();
-    void lay(bool flat_kept = false) const;  // on the present target, which is that canvas
+    void lay() const;  // on the present target, which is that canvas
     static Pixels picture();
 
 private:

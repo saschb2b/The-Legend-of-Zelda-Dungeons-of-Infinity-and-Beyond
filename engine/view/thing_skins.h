@@ -27,7 +27,7 @@ public:
     void close();
 
     // Gives all of them a place on the canvas with the flat pictures, which is the target, and draws them there without their lines.
-    void lay(std::vector<Stand>& stands, SolidThings& bodies, const TiltedCamera& camera, bool flat_kept = false);
+    void lay(std::vector<Stand>& stands, SolidThings& bodies, const TiltedCamera& camera);
     // Their skins on a canvas that is laid out like that part of the other one, if anything has changed there.
     void draw(int canvas);
 
@@ -77,16 +77,7 @@ private:
     std::vector<Look> looks_;
     std::vector<Worn> worn_, before_;    // in this picture, and in the one before
     int64_t picture_ = 0;
-    struct FlatPlace {
-        Area cell;
-        uint64_t picture = 0;
-        int ways = 0;
-        bool operator==(const FlatPlace& other) const {
-            return cell.x == other.cell.x && cell.y == other.cell.y && cell.width == other.cell.width && cell.height == other.cell.height && picture == other.picture && ways == other.ways;
-        }
-    };
     std::vector<Place> places_, shown_;  // in this picture, and on the canvas of skins
-    std::vector<FlatPlace> flat_places_; // what is currently laid on the canvas of flat pictures
     std::vector<Unknown> new_, last_;    // in this picture, and in the one before,
     std::vector<Unknown> read_;          // and those that only wait for their skin
     KeptCells kept_;                     // what lies on the first canvas

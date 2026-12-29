@@ -73,7 +73,6 @@ void Scene::open(Quality quality) {
     quality_ = quality;
     stars_ = 0;
     flat_ = graphics_.add_surface(atlas.canvas_width(), atlas.canvas_height());
-    flat_kept_ = false;
     laid_ = atlas.part;
     roofs.open();
     water.open(atlas.part);
@@ -115,7 +114,6 @@ PlantSet Scene::plants_in(const Contents& contents) const {
 void Scene::refine(float fine) {
     atlas.fine = fine;
     graphics_.set_detail(flat_, {fine, fine});
-    flat_kept_ = false;
 }
 
 void Scene::set_size(const Size& size, bool around) {
@@ -139,7 +137,6 @@ void Scene::close() {
     if (canvas_) graphics_.remove_texture(canvas_);
     flat_ = canvas_ = depths_ = 0;
     lays_anew_ = false;
-    flat_kept_ = false;
     roofs.close();
     paints_.close();
     water.close();
@@ -186,7 +183,6 @@ void Scene::fit_flat() {
     laid_ = atlas.part;
     graphics_.remove_texture(flat_);
     flat_ = graphics_.add_surface(atlas.canvas_width(), atlas.canvas_height());
-    flat_kept_ = false;
     if (lays_anew_) graphics_.set_fleeting(flat_);
     water.close();
     water.open(atlas.part);
@@ -221,22 +217,9 @@ void Scene::begin_all(int passed) {
     plants_.begin();
     doors_.update(passed);
     hung_.begin(passed);
-    const bool full = !flat_kept_ || graphics_.is_blank(flat_) || graphics_.is_stale(flat_);
     graphics_.set_target(flat_);
-    if (full) {
-        graphics_.clear(0);
-    } else {
-        const int width = atlas.canvas_width(), height = atlas.canvas_height();
-        graphics_.set_clip({0, 0, width, Atlas::kRoofsTop});
-        graphics_.clear(0);
-        if (height > Atlas::kCanvasHeight) {
-            graphics_.set_clip({0, Atlas::kCanvasHeight, width, height - Atlas::kCanvasHeight});
-            graphics_.clear(0);
-        }
-        graphics_.set_clip({});
-    }
+    graphics_.clear(0);
     graphics_.reset_target();
-    flat_kept_ = !full;
 }
 
 void Scene::begin_flat(Atlas::Place place) {
@@ -451,12 +434,11 @@ void Scene::finish_flat(const Contents& contents) {
         }
         if (upper) {
             bodies_.enter(rooms_.floor(), contents.lighting.snows(), contents.lighting.needs_lamps(), contents.time, contents.lighting.season(), rooms_.level().has_pumpkins());
-            structure_.lay(contents.stands, bodies_, camera, flat_kept_);
+            structure_.lay(contents.stands, bodies_, camera);
             hung_.lay(contents.stands, atlas, structure_);
-            roofs.lay(flat_kept_);
-            paints_.lay(flat_kept_);
+            roofs.lay();
+            paints_.lay();
             if (contents.screens.draw) contents.screens.draw(contents.screens.self);
-            flat_kept_ = true;
         }
         end_flat();
     }

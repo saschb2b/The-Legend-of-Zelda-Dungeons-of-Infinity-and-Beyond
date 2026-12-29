@@ -117,8 +117,7 @@ void PaintBox::close() {
     texture_ = 0;
 }
 
-void PaintBox::lay(bool flat_kept) const {
-    if (flat_kept) return;
+void PaintBox::lay() const {
     graphics_.set_view(0, 0, kWidth, kHeight, {0, Atlas::kPaints, kWidth, kHeight});
     put_picture(graphics_, texture_, {0, 0, kWidth, kHeight});
 }

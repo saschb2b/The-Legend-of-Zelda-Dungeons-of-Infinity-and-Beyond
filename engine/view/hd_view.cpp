@@ -1017,8 +1017,6 @@ bool is_screen_seen(const Stand& stand, const SolidThings& bodies, const TiltedC
 
 // What runs on the machines that are in the picture, and their painted glass. On another floor that is the place of whoever walks by over the walls.
 void HdView::play_games() {
-    const bool kept = scene_.flat_kept();
-    if (!kept) games_.forget();
     uint32_t scenes = 0, looks = 0, fronts = 0;
     const bool slides = rooms_.slides(), mirrored = is_full(quality_);
     for (const Stand& stand : stands_) {
@@ -1030,7 +1028,7 @@ void HdView::play_games() {
         if (!is_screen_seen(stand, scene_.bodies(), scene_.camera, slides, mirrored)) continue;
         if (front >= 0 && !(fronts >> front & 1)) {
             fronts |= 1u << front;
-            games_.lay_front(graphics_, stand.drawing, stand.left, stand.top, shape, is_full(quality_));
+            ArcadeScenes::lay_front(graphics_, stand.drawing, stand.left, stand.top, shape, is_full(quality_));
         }
         if (!has_screen) continue;
         scenes |= 1u << (stand.form->frame & 15);
@@ -1038,7 +1036,7 @@ void HdView::play_games() {
     }
     if (looks) games_.lay_glass(drawing_, looks);
     if (scenes) games_.lay(drawing_, scenes, static_cast<double>(time_), things_.beats(), staging_.dance());
-    walker_.lay(drawing_, lighting_.moment(), kept);
+    walker_.lay(drawing_, lighting_.moment());
 }
 
 // Near the top of the flight the two eyes almost coincide, but the lens, reflections and even

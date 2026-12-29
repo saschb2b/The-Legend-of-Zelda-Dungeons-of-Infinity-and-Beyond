@@ -22,30 +22,15 @@ Modeller::Picture StoreyWalker::picture(bool to_west) {
     return {left + kInside, at.y + kInside, left + at.width - kInside, at.y + at.height - kInside};
 }
 
-void StoreyWalker::lay(Drawing& drawing, const StoreyMoment& moment, bool flat_kept) {
-    if (!flat_kept) {
-        laid_name_ = nullptr;
-        laid_frame_ = -1;
-    }
+void StoreyWalker::lay(Drawing& drawing, const StoreyMoment& moment) {
     const char* const name = moment.walker();
     if (!name) return;
     if (name != name_) name_ = name, sprite_ = find_sprite(game_, name);
     const Drawing::Sprite* const sprite = drawing.find_sprite(sprite_);
     if (!sprite) return;
-    const bool west = moment.goes_west();
-    const int frame = moment.age() / kSteps;
-    if (flat_kept && name == laid_name_ && west == laid_west_ && frame == laid_frame_) return;
-    const Area at = place(west);
+    const Area at = place(moment.goes_west());
     drawing.graphics.set_view(0, 0, kWide, kTall, at);
-    if (flat_kept) {
-        drawing.graphics.set_clip(at);
-        drawing.graphics.clear(0);
-        drawing.graphics.set_clip({});
-    }
-    drawing.sprite_part_ext(sprite_, frame, 0, 0, kWide, kTall, 0, 0, 1, 1, 0xFFFFFF, 1);
-    laid_name_ = name;
-    laid_west_ = west;
-    laid_frame_ = frame;
+    drawing.sprite_part_ext(sprite_, moment.age() / kSteps, 0, 0, kWide, kTall, 0, 0, 1, 1, 0xFFFFFF, 1);
 }
 
 }  // namespace beyond
