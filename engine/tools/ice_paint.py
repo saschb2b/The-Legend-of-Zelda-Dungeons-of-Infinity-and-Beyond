@@ -39,6 +39,9 @@ def carp(deep):
     def times(rgb, scale):
         return tuple(c * scale for c in rgb)
 
+    shadow = Image.new('L', SIZE)
+    ImageDraw.Draw(shadow).ellipse([at(-14, 7.5), at(4, 14.5)], 108)
+    deep.paste('#0a365f', (0, 0, *SIZE), shadow.filter(ImageFilter.GaussianBlur(2.2 * S)))
     for y in range(at(0, -1)[1], SIZE[1]):
         for x in range(at(-19, 0)[0], at(6, 0)[0]):
             dx, dy = x / S - 26, y / S - 22.4
@@ -47,9 +50,8 @@ def carp(deep):
             along = (u + 8.6) / 17
             inside = 0 < along < 1
             belly = 4.5 * along ** 0.72 * math.sqrt(1 - along ** 3.6) + 0.55 * (1 - along) if inside else 0
-            colour = deep.getpixel((x, y))
-            if inside:
-                colour = times(colour, 1 - 0.50 * smooth(-2, 1.4, belly - abs(v - 2.4)))
+            water = deep.getpixel((x, y))
+            colour = water
             tail = -7.2 - u
             fork = 6 - 2.7 * math.exp(-(v / 1.5) ** 2) - 0.09 * v * v
             if -1.2 < tail < fork and abs(v) < 0.75 + 0.92 * max(tail, 0):
@@ -76,19 +78,25 @@ def carp(deep):
             pu, pv = (u - 1.6) * 0.92 + (v - 1.5) * 0.39, -(u - 1.6) * 0.39 + (v - 1.5) * 0.92
             if math.hypot(pu / 2.3, pv / 1.05) < 1:
                 colour = times(fin, 1.1)
-            deep.putpixel((x, y), tuple(round(c) for c in colour))
+            if colour != water:
+                deep.putpixel((x, y), tuple(round(c) for c in tint(colour, water, 0.26)))
     spot(ImageDraw.Draw(deep), 0.7, 4.7, 1.74, '#371D1C')
     spot(ImageDraw.Draw(deep), 0.7, 4.7, 1.42, '#fff5e3')
 
 
 def slab():
-    deep = Image.composite(Image.new('RGB', SIZE, '#297fba'), Image.new('RGB', SIZE, '#072c69'), cloud(7, 5))
+    deep = Image.composite(Image.new('RGB', SIZE, '#2b94bf'), Image.new('RGB', SIZE, '#0d3a73'), cloud(7, 5))
     light = Image.new('L', SIZE)
     ImageDraw.Draw(light).ellipse((at(-18, -12), at(18, 12)), 155)
-    deep.paste('#0e8ed6', (0, 0, *SIZE), light.filter(ImageFilter.GaussianBlur(7 * S)))
+    deep.paste('#10b4d7', (0, 0, *SIZE), light.filter(ImageFilter.GaussianBlur(7 * S)))
     carp(deep)
     top = Image.new('RGBA', SIZE)
     pen = ImageDraw.Draw(top)
+    for x, y, r in [(-8.1, 6.7, 0.37), (-7.9, 7.4, 0.24), (-4.2, 5.2, 0.26), (-1, 8.2, 0.38), (1.2, 7.2, 0.19)]:
+        spot(pen, x, y, r, (212, 244, 255, 25), outline=(222, 251, 255, 155), width=2)
+        spot(pen, x - r * 0.36, y - r * 0.36, r * 0.25, (255, 255, 255, 205))
+    pen.arc([at(-25, -12), at(7, 8)], 24, 127, (205, 244, 255, 98), width=2)
+    pen.arc([at(-23, 3), at(14, 36)], 205, 263, (205, 244, 255, 93), width=2)
     for _ in range(53):
         x, y = R.uniform(-28, 28), R.uniform(-14, 14)
         for j in range(R.randint(1, 3)):

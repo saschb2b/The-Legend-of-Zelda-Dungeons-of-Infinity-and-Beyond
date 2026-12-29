@@ -290,6 +290,8 @@ function NovaIce_Step() {
             DiscX = Winner * 47;
             for (var i = 0; i < array_length(Blocks); i++) if (Blocks[i].Side == Winner) {
                 DiscY = Blocks[i].Hand - 3;
+                // The raised hand is six pixels to the right in the front pose.
+                if (i < array_length(Players)) DiscX += Players[i].Hero.image_xscale < 0 ? -6 : 6;
                 break;
             }
             Lift = 23;
