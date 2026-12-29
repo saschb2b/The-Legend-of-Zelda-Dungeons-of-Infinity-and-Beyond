@@ -47,8 +47,8 @@ void Staging::play_pool() {
     const float there = goes_down_.soft(), cheers = 0.42f * cheers_.soft();
     const Place at{mix(table_.x, winner_.x, cheers), mix(table_.y, winner_.y - 8, cheers), table_.z};
     stage_.close = {at, mix(kTimes, kLess, cheers_.soft()), there};
-    stage_.light = both(stage_.light, mix(kWhite, {0.52f, 0.47f, 0.46f}, there));
-    stage_.lamps *= 1 - 0.55f * there;
+    stage_.light = both(stage_.light, mix(kWhite, {0.46f, 0.42f, 0.43f}, there));
+    stage_.lamps *= 1 - 0.62f * there;
     Spotlight spot;
     spot.at = at;
     spot.reach = mix(430, mix(72, 92, cheers_.soft()), there);

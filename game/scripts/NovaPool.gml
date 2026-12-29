@@ -1,7 +1,8 @@
 // Pool in the pub (6:19), for one to four. The table is the author's, and so are the rack, the ball and the cue on it: they lie there as long as nobody plays.
 //
 // Everybody has three balls of his own colour. Whoever has sunk those and then the golden one has won. Whoever sinks one of his own goes on, whoever does not hands the table over, and
-// when the white one falls the next one puts it back where he likes. That is all of it: nobody pays and nobody wins anything. Alone one counts the strokes, and the best round is kept.
+// when the white one falls the next one puts it back where he likes. That is all of it: nobody pays and nobody wins anything. Whoever plays alone finds his strokes in chalk on the wood, and
+// those of the best round in gold.
 //
 // The stick turns the cue, holding the button draws it back, and letting it go strikes. A finger does all of that in one go: it draws back from the ball. How hard a stroke is lies in the
 // hand. Nothing here throws the dice, and everything counts with plain numbers, so the balls go the same way on two devices (docs/ONLINE.md).
@@ -161,6 +162,7 @@ function NovaPool_Rack() {
     Rounds++;
     if (Turn >= array_length(Players)) Turn = 0;
     for (var i = 0; i < array_length(Players); i++) Players[i].Waits = false;
+    Best = beyond_party_apart() ? 0 : NovaScores_Read()[NovaPoolScore];
     NovaPool_LayRack();
 }
 
@@ -369,6 +371,7 @@ function NovaPool_Keep(strokes) {
     var scores = NovaScores_Read();
     if (scores[NovaPoolScore] > 0 && scores[NovaPoolScore] <= strokes) return;
     scores[NovaPoolScore] = strokes;
+    if (!beyond_party_apart()) Best = strokes;
     var packed = EncodeDataToBuffer(scores);
     NovaArchive_Write(USERSFILE, packed, XZIPFILE_ARCADES);
     buffer_delete(packed);

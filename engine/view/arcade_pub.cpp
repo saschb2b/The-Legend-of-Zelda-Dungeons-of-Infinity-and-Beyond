@@ -440,10 +440,11 @@ void add_cushions(Modeller& to, const Paint& paint) {
             const Dot place = on_line(below);
             return at(place, across > 0.5, place.y);
         });
+        // Their ends go from its nose to its back. What is below the nose nobody sees.
         for (const bool is_end : {false, true}) {
-            to.surface(last, 1, paint, [&](double across, double below) {
-                const Dot place = on_line(is_end ? 1 - across : across);
-                return at(place, is_end, below < 0.5 ? place.y : Pool::kCloth - 0.4);
+            to.surface(last - 1, 1, paint, [&](double across, double below) {
+                const Dot place = line[static_cast<size_t>(1 + std::lround((is_end ? 1 - across : across) * (last - 1)))];
+                return at(place, is_end, below < 0.5 ? place.y : Pool::kCloth);
             });
         }
     }

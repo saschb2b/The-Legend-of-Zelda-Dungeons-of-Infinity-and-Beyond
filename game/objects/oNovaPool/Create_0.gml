@@ -7,6 +7,7 @@ Time = 0;     // steps since that began
 Idle = 0;     // since somebody has touched his cue
 Rounds = 0;
 Struck = 0;   // strokes of this round
+Best = 0;     // and of the best one that somebody has played alone. 0: there is none, or friends play over the wire, where each device has its own
 Winner = -1;  // his place
 Cheers = 0;   // steps since then
 Passed = false; // whoever had the table has gone, and the next one is there already

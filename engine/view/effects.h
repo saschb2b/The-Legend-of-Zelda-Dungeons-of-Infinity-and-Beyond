@@ -523,7 +523,7 @@ private:
     int flowers_sprite_ = -1, ray_sprite_ = -1, no_sprite_ = -1, shock_sprite_ = -1, splash_sprite_ = -1, campfire_sprite_ = -1;
     int wakings_[2] = {};         // of the water before Zora comes
     std::vector<Polished> polished_, was_polished_;  // in this picture so far, and in the one before
-    static constexpr int kShows = 4;
+    static constexpr int kShows = 5;
     int shows_[kShows] = {};      // while one of these is there, the game stops to show something
     static constexpr int kSwords = 6;
     int swords_[kSwords] = {};    // sprites

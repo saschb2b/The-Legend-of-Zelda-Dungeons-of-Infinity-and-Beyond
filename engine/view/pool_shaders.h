@@ -8,8 +8,8 @@ namespace beyond {
 
 // What a corner is of: four times this number, and which corner. The first ones lie flat.
 struct PoolPart {
-    enum Flat : int { kCloth, kShade, kLongShade, kGlowBelow, kAim, kAimRing, kHole, kHollow, kInlay, kChalk };
-    enum Round : int { kBall, kCueStick = 6, kRackStick = 10 };  // six kinds of balls (PoolGame::Ball::looks), and four of cues
+    enum Flat : int { kCloth, kShade, kLongShade, kGlowBelow, kAim, kAimRing, kHole, kHollow, kInlay, kChalk, kRack, kRackShade };
+    enum Round : int { kBall, kCueStick = 6 };  // six kinds of balls (PoolGame::Ball::looks), and four of cues
 };
 
 constexpr const char* kPoolLight = R"(
@@ -72,13 +72,13 @@ varying vec3 room;
 void main() {
     float kind = on.w, far = length(on.xy), there = paint.a;
     float beside = dot(place, place) / (Cloth.w * Cloth.w), falls = 1.0 / (1.0 + beside);
-    vec3 to_lamp = normalize(vec3(-place, Cloth.w)), lit = room + Lamp * (falls * sqrt(falls)), colour = paint.rgb;
+    vec3 to_lamp = normalize(vec3(-place, Cloth.w)), lit = room + Lamp * (1.12 * falls * falls * falls), colour = paint.rgb;
     if (kind < 0.5) {
         // Its nap lies in one direction, and where hands have gone over it a little is brushed the other way.
         vec2 off = vec2(9.5, 14.5) - abs(place);
 #ifndef SMALL
-        vec2 fine = noise(place * vec2(0.31, 0.115)).rg, broad = noise(place * 0.021 + 0.37).rg;
-        colour *= 0.93 + 0.22 * (fine.r - 0.5) + 0.10 * (fine.g - 0.5) + 0.20 * (broad.g - 0.5);
+        vec2 fine = noise(place * vec2(0.62, 0.21)).rg, broad = noise(place * 0.021 + 0.37).rg;
+        colour *= 0.95 + 0.15 * (fine.r - 0.5) + 0.07 * (fine.g - 0.5) + 0.20 * (broad.g - 0.5);
 #endif
         // Below the cushions there is a line of shade, and in their corners a little more of it.
         vec2 shade = exp(-max(off, 0.0) * 1.35);
@@ -132,10 +132,27 @@ void main() {
         float far_off = abs(on.x) * 1.5 + abs(on.y);
         colour = mix(colour, vec3(0.62, 0.86, 0.80), 0.35 * smoothstep(-0.8, 0.9, on.x + on.y));
         there *= edge((0.95 - far_off) * 0.55, Seen);
+    } else if (kind > 9.5) {
+        // The rack: three sides with their corners cut round, half as thick as `kThick` (PoolDrawing::add_rack). `on.z` is how far its sides are from its middle.
+        const float kThick = 0.40;
+        vec2 at = on.xy * (1.62 * on.z + 1.6);
+        float away = length(at), back = -at.y, side = abs(at.x) * 0.8660 + at.y * 0.5, straight = max(back, side) - on.z, bow = away - 1.62 * on.z, out_there = max(straight, bow);
+        float across = (out_there + kThick) / kThick;
+        if (kind > 10.5) {
+            // Its shade, the softer the higher it is over the cloth
+            float soft = 0.25 + (1.0 - there) * 1.6;
+            gl_FragColor = vec4(0.0, 0.0, 0.0, (0.25 + 0.45 * there) * (1.0 - smoothstep(-soft, soft, abs(out_there + kThick) - kThick)));
+            return;
+        }
+        vec2 way = bow > straight ? at / max(away, 0.01) : back > side ? vec2(0.0, -1.0) : vec2(at.x < 0.0 ? -0.8660 : 0.8660, 0.5);
+        vec3 normal = normalize(vec3(way * across, sqrt(max(1.0 - across * across, 0.0)) + 0.05));
+        colour = colour * (room * (0.55 + 0.35 * normal.z) + Lamp * falls * (0.14 + 0.86 * max(dot(normal, to_lamp), 0.0))) + Lamp * falls * (0.30 * smoothstep(0.80, 0.97, lamp_in(normal, to_lamp)));
+        lit = vec3(1.0);
+        there *= edge((1.0 - abs(across)) * kThick, Seen);
     } else {
         // Chalk is rough, and has the grain of the wood in it.
         float rough = noise(place * 0.61).r;
-        there *= (1.0 - smoothstep(0.55, 1.0, abs(on.x) + 0.35 * (rough - 0.5))) * (1.0 - smoothstep(0.86, 1.0, abs(on.y))) * smoothstep(0.15, 0.55, rough + 0.25);
+        there *= (1.0 - smoothstep(0.55, 1.0, abs(on.y) + 0.5 * (rough - 0.5))) * (1.0 - smoothstep(0.90, 1.0, abs(on.x))) * smoothstep(0.10, 0.50, rough + 0.2);
     }
     gl_FragColor = shown(shoulder(colour * lit), there);
 }
@@ -178,7 +195,7 @@ varying vec3 to_lamp;
 varying vec3 room;
 varying float gives;
 uniform vec2 Round;
-const vec3 kIvory = vec3(0.93, 0.87, 0.74), kFelt = vec3(0.052, 0.21, 0.145), kGold = vec3(0.98, 0.68, 0.20), kBrass = vec3(0.86, 0.60, 0.24);
+const vec3 kIvory = vec3(0.84, 0.77, 0.63), kFelt = vec3(0.052, 0.21, 0.145), kGold = vec3(0.98, 0.68, 0.20), kBrass = vec3(0.86, 0.60, 0.24);
 // The stone of each place, as NovaPartyLook_Colour has it
 vec3 stone_of(float place) { return place < 0.5 ? vec3(0.055, 0.40, 0.14) : place < 1.5 ? vec3(0.66, 0.060, 0.055) : place < 2.5 ? vec3(0.075, 0.19, 0.68) : vec3(0.42, 0.11, 0.58); }
 // How far it is to the middle of the nearest of so many small stones
@@ -209,7 +226,7 @@ void main() {
         vec2 side = size.z >= max(size.x, size.y) ? own.xy : size.x >= size.y ? own.yz : own.zx;
         float from = length(side);
         if (kind < 0.5) {
-            colour = mix(vec3(0.95, 0.92, 0.84), vec3(0.70, 0.09, 0.07), edge(0.19 - from, fine));
+            colour = mix(vec3(0.84, 0.81, 0.73), vec3(0.66, 0.07, 0.055), edge(0.20 - from, fine));
         } else if (kind < 1.5) {
             colour = mix(kGold, kGold * vec3(0.42, 0.32, 0.22), edge(in_star(side, 0.56), fine));
         } else {
@@ -229,7 +246,7 @@ void main() {
         lit *= 1.0 - 0.55 * smoothstep(0.05, -0.75, normal.z);
         // It shows the lamp, and at its rim what is around the table.
         float shows = lamp_in(normal, way), grazes = 1.0 - max(dot(normal, kEye), 0.0);
-        shines = light * (0.85 * smoothstep(0.885, 0.925, shows) + 0.10 * smoothstep(0.45, 0.9, shows)) + (room * vec3(0.55, 0.45, 0.36) + kFelt * light) * (0.55 * grazes * grazes * grazes * grazes);
+        shines = light * (1.15 * smoothstep(0.905, 0.935, shows) + 0.08 * smoothstep(0.45, 0.9, shows)) + (room * vec3(0.55, 0.45, 0.36) + kFelt * light) * (0.55 * grazes * grazes * grazes * grazes);
         if (kind > 0.5 && kind < 1.5) {
             colour = as_metal(colour, normal, way, light, room);
             lit = vec3(1.0);
@@ -243,24 +260,20 @@ void main() {
         shines *= dark;
         if (kind > 0.5 && kind < 1.5) colour *= dark;
     } else {
-        float along = on.z, rack = step(9.5, kind), half_wide = mix(mix(0.33, 0.66, along / 30.0), 0.62, rack), across = on.y * (half_wide + Round.y) / half_wide;
+        float along = on.z, half_wide = mix(0.33, 0.66, along / 30.0), across = on.y * (half_wide + Round.y) / half_wide;
         there = edge((1.0 - abs(across)) * half_wide, Seen) * (turn.w * 0.5 + 0.5);
         across = clamp(across, -1.0, 1.0);
         normal = normalize(turn.xyz * across + kEye * sqrt(1.0 - across * across));
-        if (rack > 0.5) {
-            colour = vec3(0.115, 0.055, 0.035);
-        } else {
-            there *= edge(along, Seen) * edge(30.0 - along, Seen);
-            // The points of dark wood that are let into the light one
-            float points = edge(along - 18.6 - 3.4 * abs(fract(across * 1.5 + 0.25) - 0.5) * 2.0, 0.25);
-            colour = mix(vec3(0.78, 0.55, 0.29), vec3(0.20, 0.062, 0.042), points);
-            colour = mix(vec3(0.13, 0.33, 0.62), mix(kIvory, colour, edge(along - 1.7, Seen)), edge(along - 0.55, Seen));
-            colour = mix(colour, stone_of(kind - 6.0), edge(0.85 - abs(along - 24.4), Seen));
-            colour = mix(colour, vec3(0.03), edge(along - 29.2, Seen));
-            polish = edge(along - 0.55, Seen) * edge(29.2 - along, Seen);
-            float rings = max(edge(0.32 - abs(along - 17.2), Seen), max(edge(0.22 - abs(along - 23.3), Seen), edge(0.22 - abs(along - 25.5), Seen)));
-            colour = mix(colour, kBrass, rings);
-        }
+        there *= edge(along, Seen) * edge(30.0 - along, Seen);
+        // The points of dark wood that are let into the light one
+        float points = edge(along - 18.6 - 3.4 * abs(fract(across * 1.5 + 0.25) - 0.5) * 2.0, 0.25);
+        colour = mix(vec3(0.78, 0.55, 0.29), vec3(0.20, 0.062, 0.042), points);
+        colour = mix(vec3(0.13, 0.33, 0.62), mix(kIvory, colour, edge(along - 1.7, Seen)), edge(along - 0.55, Seen));
+        colour = mix(colour, stone_of(kind - 6.0), edge(0.85 - abs(along - 24.4), Seen));
+        colour = mix(colour, vec3(0.03), edge(along - 29.2, Seen));
+        polish = edge(along - 0.55, Seen) * edge(29.2 - along, Seen);
+        float rings = max(edge(0.32 - abs(along - 17.2), Seen), max(edge(0.22 - abs(along - 23.3), Seen), edge(0.22 - abs(along - 25.5), Seen)));
+        colour = mix(colour, kBrass, rings);
         lit = room * (0.55 + 0.35 * normal.z) + light * (0.14 + 0.86 * max(dot(normal, way), 0.0));
         shines = light * (0.55 * polish * smoothstep(0.80, 0.96, lamp_in(normal, way)));
     }

@@ -51,6 +51,7 @@ public:
         double rack = -1;               // how far the balls are in their rack, from 0 to 1. Below 0: it is gone
         int looks = 2;                  // the colours of whoever has the cue
         int winner = 0;                 // the game's number of him, who holds the golden one up
+        double strokes = 0, best = 0;   // of whoever plays alone, and those of the best round. The last one of them is being written
     };
 
     explicit PoolGame(const Game& game);
@@ -78,7 +79,7 @@ private:
     bool is_there_ = false;
     int table_ = 0;
     Vector corner_;
-    double marks_ = 0;
+    double marks_ = 0, strokes_ = 0, best_ = 0;
     Moment now_, before_, shown_;
 };
 

@@ -111,7 +111,7 @@ function NovaPool_DrawPicture(sheet) {
 
 // A function of oNovaPool
 function NovaPool_DrawLarge() {
-    var left = NovaPoolSheetX + NovaPoolRimX, top = NovaPoolSheetY + NovaPoolRimY, large = NovaPoolLarge, count = array_length(BallX), turn = Players[Turn], place = turn.Place;
+    var left = NovaPoolSheetX + NovaPoolRimX, top = NovaPoolSheetY + NovaPoolRimY, large = NovaPoolLarge, count = array_length(BallX), turn = Players[Turn], place = turn.Place, count_of_players = array_length(Players);
     draw_sprite(sNovaPool_Table, 0, NovaPoolSheetX, NovaPoolSheetY);
     // Whose part of the rail is whose, and how he looks. Whoever plays hops a little
     for (var i = 0; i < array_length(Players); i++) {
@@ -120,6 +120,7 @@ function NovaPool_DrawLarge() {
         for (var k = -1; k <= 1; k++) draw_sprite_ext(sNovaPool_Hollow, 0, round(left + NovaPool_TrayX(who) * large), round(middle + k * 2.5 * large), 1, 1, 0, NovaPartyLook_Colour(who), 1);
         draw_sprite_ext(head, 0, west ? NovaPoolSheetX - 14 : NovaPoolSheetX + 148, middle - hops, 1, 1, 0, i == Turn ? c_white : #9A93A8, 1);
     }
+    if (count_of_players == 1) NovaPool_DrawTally(place, left, top);
     // What he should hit has a light below it
     if (State == NovaPoolState.Aims) {
         var last = NovaPool_LeftOf(place) == 0, glows = 0.45 + 0.25 * sin(NovaPool_Clock() * 0.07);
@@ -138,6 +139,30 @@ function NovaPool_DrawLarge() {
         var up = 12 * (1 - turn.Cue);
         draw_sprite_ext(sNovaPool_Cue, 0, left + (CueX - AimX * (Tip + up)) * large, top + (CueY - AimY * (Tip + up)) * large, 1, 1, point_direction(0, 0, -AimX, -AimY), c_white, min(turn.Cue * 2, 1));
     }
+}
+
+// His strokes in chalk, on the side where nothing of his is, and those of the best round in gold below his balls or above them
+function NovaPool_DrawTally(place, left, top) {
+    for (var gold = 0; gold < 2; gold++) {
+        var count = min(gold ? Best : Struck, NovaPool_TallyMost(gold));
+        draw_set_color(gold ? #F2C04A : #E4E0EC);
+        for (var i = 0; i < count; i++) {
+            var at = NovaPool_TallyAt(place, gold, i), across = round(left + at[0] * NovaPoolLarge), down = round(top + at[1] * NovaPoolLarge);
+            if (i mod 5 < 4) draw_line(across, down - 4, across + (i * 7 mod 3 == 1), down + 4);
+            else draw_line(across - 7, down + 2, across + 6, down - 2); // the fifth one goes through the four before it
+        }
+    }
+    draw_set_color(c_white);
+}
+
+function NovaPool_TallyMost(gold) { return gold ? 20 : 40; }
+
+// The middle of such a stroke on the cloth's plate, four beside each other in every row. The other view does the same (PoolDrawing::lay_tally)
+function NovaPool_TallyAt(place, gold, i) {
+    static rows = [2.9, 5.4, 7.9, 10.4, 18.6, 21.1, 23.6, 26.1];
+    var row = i div 5, column = i mod 5, middle = NovaPool_TrayX(gold ? place : 1 - place mod 2);
+    if (gold && place < 2) row += 4;
+    return [middle + (column < 4 ? (column - 1.5) * 0.62 : 0), rows[row]];
 }
 
 // With its stones, which go around with it: so many as the place of whoever it belongs to

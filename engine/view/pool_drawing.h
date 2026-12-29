@@ -43,11 +43,16 @@ private:
     void lay_along(int what, const Vector& from, const Vector& to, double half_from, double half_to, const Colour& colour, float there, float own_from, float own_to);
     void lay_cloth(const PoolGame& pool);
     void lay_wood(const PoolGame& pool);
+    void lay_tally(const PoolGame& pool);
     void add_balls(const PoolGame& pool);
     void add_ball(const PoolGame::Ball& ball, const Vector& at);
     void add_stick(int what, const Vector& from, const Vector& to, double half_from, double half_to, float own_from, float own_to, float there);
     void add_cue(const PoolGame::Player& player, const PoolGame::Line& line);
-    void add_rack(const PoolGame& pool);
+    struct Rack {
+        Vector middle;
+        double wide = 0, there = 0;  // from its middle to its sides
+    };
+    static Rack rack_of(const PoolGame& pool);
     void use(const Frame& frame, bool is_round);
 
     Graphics& graphics_;

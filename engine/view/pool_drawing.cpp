@@ -46,6 +46,7 @@ void PoolDrawing::begin(const Frame& frame) {
         lay_cloth(*pool);
         end_part(table, kBefore, false);
         lay_wood(*pool);
+        lay_tally(*pool);
         end_part(table, kAfter, false);
         add_balls(*pool);
     }
@@ -71,8 +72,12 @@ void PoolDrawing::begin(const Frame& frame) {
     for (size_t i = 0; i < now.players.size(); i++) {
         if (now.players[i].aims > 0.5) add_cue(now.players[i], lines[i]);
     }
-    if (now.rack >= 0) add_rack(*pool);
-    if (const int table = pool->table()) end_part(table, kAfter, true);
+    if (const int table = pool->table()) {
+        end_part(table, kAfter, true);
+        const Rack rack = rack_of(*pool);
+        if (rack.there > 0) lay(PoolPart::kRack, corner + rack.middle, rack.wide * 1.62 + 1.6, rack.wide * 1.62 + 1.6, {0.135f, 0.062f, 0.040f}, static_cast<float>(rack.there), static_cast<float>(rack.wide));
+        end_part(table, kAfter, false);
+    }
     for (size_t i = 0; i < now.players.size(); i++) {
         if (now.players[i].aims <= 0.5) add_cue(now.players[i], lines[i]);
         // Whoever has won holds the golden one up.
@@ -148,6 +153,11 @@ void PoolDrawing::lay_cloth(const PoolGame& pool) {
         };
         lay_along(PoolPart::kLongShade, below(0), below(part), 0.75, 0.75 + 0.9 * part, {}, static_cast<float>(1.1 * (player.aims - 0.5)), 0, static_cast<float>(part));
     }
+    const Rack rack = rack_of(pool);
+    if (rack.there > 0) {
+        const double wide = rack.wide * 1.62 + 1.6;
+        lay(PoolPart::kRackShade, corner + Vector{rack.middle.x, rack.middle.y, 0} + Vector{0, 0.1 * (rack.middle.y - kLong / 2), 0} * (rack.middle.z / kLamp), wide, wide, {}, static_cast<float>(rack.there), static_cast<float>(rack.wide));
+    }
     if (marks <= 0) return;
     const double dx = now.line_x - now.ball_x, dy = now.line_y - now.ball_y, far = std::hypot(dx, dy);
     constexpr Colour kLine{0.80f, 0.92f, 0.84f};
@@ -162,7 +172,7 @@ void PoolDrawing::lay_cloth(const PoolGame& pool) {
 // What is let into the wood: the holes, what shows the middle of its short sides, and a hollow for each ball that somebody can sink
 void PoolDrawing::lay_wood(const PoolGame& pool) {
     constexpr double kOver = 0.36, kHole = 3.0;       // over the plates of steel, and as large as its part of the picture is
-    constexpr float kCorner = 0.60f, kMiddle = 0.44f;  // how far its ring is open
+    constexpr float kCorner = 0.72f, kMiddle = 0.50f;  // how far its ring is open
     constexpr double kTray = 2.55, kFirst = 7.5, kNext = 2.5;  // NovaPool_TrayX and NovaPool_TrayY
     const Vector corner = pool.corner();
     const auto on_wood = [&](double x, double y, double over) { return corner + Vector{x, y, kWood + over}; };
@@ -180,6 +190,26 @@ void PoolDrawing::lay_wood(const PoolGame& pool) {
             const float aside = south == 0 ? 1 : 0.7071f, along = south == 0 ? 0 : 0.7071f;
             const Colour opens{0.5f - 0.5f * aside * static_cast<float>(east), 0.5f - 0.5f * along * static_cast<float>(south), 0};
             lay(PoolPart::kHole, on_wood(x, y, kOver), kHole, kHole, opens, 1, south == 0 ? kMiddle : kCorner);
+        }
+    }
+}
+
+// The strokes of whoever plays alone in chalk, on the side where nothing of his is, and those of his best round in gold: four beside each other, and the fifth one through them, as in the flat
+// view (NovaPool_TallyAt)
+void PoolDrawing::lay_tally(const PoolGame& pool) {
+    constexpr double kRows[] = {2.9, 5.4, 7.9, 10.4, 18.6, 21.1, 23.6, 26.1}, kTray = 2.55, kNext = 0.62, kLong = 0.85, kWide = 0.15, kOver = 0.03;
+    constexpr Colour kWhite{0.82f, 0.82f, 0.86f}, kGold{1.0f, 0.62f, 0.14f};
+    const PoolGame::Moment& now = pool.moment();
+    if (now.players.size() != 1) return;
+    const int place = now.players.front().place;
+    for (const bool is_gold : {false, true}) {
+        const double all = std::min(is_gold ? now.best : now.strokes, is_gold ? 20.0 : 40.0), middle = (place % 2 == 0) == is_gold ? -kTray : PoolGame::kWide + kTray;
+        for (int i = 0; i < all; i++) {
+            const int row = i / 5 + (is_gold && place < 2 ? 4 : 0), column = i % 5;
+            const double x = middle + (column - 1.5) * kNext, y = kRows[row], leans = 0.06 * (i * 7 % 3 - 1);
+            const Vector from = column < 4 ? Vector{x - leans, y - kLong, kWood + kOver} : Vector{middle - 1.2, y + 0.4, kWood + kOver};
+            const Vector to = column < 4 ? Vector{x + leans, y + kLong, kWood + kOver} : Vector{middle + 1.15, y - 0.35, kWood + kOver};
+            lay_along(PoolPart::kChalk, pool.corner() + from, pool.corner() + from + (to - from) * std::min(all - i, 1.0), kWide, kWide, is_gold ? kGold : kWhite, 0.9f, 0, 0);
         }
     }
 }
@@ -220,24 +250,18 @@ void PoolDrawing::add_cue(const PoolGame::Player& player, const PoolGame::Line& 
     add_stick(PoolPart::kCueStick + player.looks - 2, line.from - way * kMore, line.to + way * kMore, kThin, kThick, static_cast<float>(-kMore), static_cast<float>(PoolGame::kCue + kMore), 1);
 }
 
-// Three pieces of dark wood around the balls. It comes down over them, and goes up again when all are there.
-void PoolDrawing::add_rack(const PoolGame& pool) {
+// Of dark wood, around the balls. It comes down over them, and goes up again when all are there.
+PoolDrawing::Rack PoolDrawing::rack_of(const PoolGame& pool) {
     const PoolGame::Moment& now = pool.moment();
-    constexpr double kComes = 0.12, kGoes = 0.80, kAbove = 9, kThick = 0.62, kAround = 1.75;
-    const double part = now.rack < kComes ? softly(now.rack / kComes) : now.rack > kGoes ? 1 - softly((now.rack - kGoes) / (1 - kGoes)) : 1;
+    constexpr double kComes = 0.12, kGoes = 0.80, kAbove = 9, kRow = 1.853, kNext = 0.618, kRoom = 1.95;  // from row to row (NovaPool_LayRack), what each adds to its half, and the balls and the wood
+    if (now.rack < 0) return {};
     double north = 1000, south = -1000;
     for (const PoolGame::Ball& ball : now.balls) {
         if (ball.looks == 0) continue;
         north = std::min(north, ball.at.y), south = std::max(south, ball.at.y);
     }
-    if (north > south || part <= 0) return;
-    // As if there were as many rows as in the largest one, with the point to whoever begins
-    const double up = kAbove * (1 - part) + 0.7, back = north - kAround, front = south + 2 * kAround, half = (front - back) * 0.577, middle = kWide / 2;
-    const Vector corners[3] = {{middle, front, up}, {middle - half, back, up}, {middle + half, back, up}};
-    for (int i = 0; i < 3; i++) {
-        const Vector a = pool.corner() + corners[(i + 1) % 3], b = pool.corner() + corners[(i + 2) % 3];
-        add_stick(PoolPart::kRackStick, a, b, kThick, kThick, 0, 20, static_cast<float>(part));
-    }
+    const double part = now.rack < kComes ? softly(now.rack / kComes) : now.rack > kGoes ? 1 - softly((now.rack - kGoes) / (1 - kGoes)) : 1, half = std::round((south - north) / kRow) * kNext;
+    return {{kWide / 2, south - 2 * half, kAbove * (1 - part) + 0.7}, half + kRoom, part};
 }
 
 // --- The pictures ----------------------------------------------------------------------------------------------------

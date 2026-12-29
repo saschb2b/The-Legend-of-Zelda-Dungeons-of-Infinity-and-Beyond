@@ -776,7 +776,7 @@ void HdView::end() {
     }
     raise_finds(stands_, scene_.camera);
     hen_.sit(drawing_, rooms_, things_, world_.first(things_.link()), effects_.passed(), stands_);
-    pool_.follow(world_, effects_.passed(), stands_);
+    pool_.follow(world_, passed_, stands_);
     if (part_.glides || from_behind_) Between::number(stands_);  // Thinning, too, tells them apart by that
     if (from_behind_) show_side();
     tossing_.move(stands_, scene_.camera, effects_.passed());
@@ -954,10 +954,12 @@ void HdView::focus() {
     lens_.focus(first, last, boss, lighting_.between_walls(), jumped_ ? 1 : eased(0.2, passed_));
 }
 
-// All of the picture gets larger around the one place that brings what it goes to into the middle. Where a pixel of a figure is one of the scene each of them becomes some whole ones.
+// The eye goes to right before that place, and all of the picture gets larger around the one that brings it into the middle. Where a pixel of a figure is one of the scene each of them becomes
+// some whole ones.
 void HdView::go_close(const Stage::Close& close) {
     TiltedCamera& camera = scene_.camera;
     camera.come_near({}, 1);
+    camera.go_before(close.at.x, close.at.y, static_cast<double>(close.part));
     const TiltedCamera::Point at = camera.project(close.at.x, close.at.y, close.at.z);
     const double times = is_coarse() ? std::floor(close.times) : close.times;
     if (times <= 1) return;

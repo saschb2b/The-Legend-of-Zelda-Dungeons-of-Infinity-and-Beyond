@@ -77,7 +77,14 @@ PoolGame::Moment PoolGame::read(Instance& pool, double xmas) const {
     moment.line_x = number_of(pool, "LineX"), moment.line_y = number_of(pool, "LineY");
     if (state == kRacks) moment.rack = std::clamp(number_of(pool, "Time") / std::max(6.0 + 4 * count + 34, 1.0), 0.0, 1.0);  // NovaPool_RackTime
     moment.marks = state == kAims ? 1 : 0;
+    if (moment.players.size() == 1) moment.strokes = number_of(pool, "Struck"), moment.best = number_of(pool, "Best");
     return moment;
+}
+
+// One stroke of chalk after the other. What is wiped away goes faster.
+double written(double now, double all, int steps) {
+    constexpr double kWrites = 1.0 / 9, kWipes = 1.0 / 3;
+    return all > now ? std::min(now + steps * kWrites, all) : std::max(now - steps * kWipes, all);
 }
 
 // A ball that has gone further than any stroke drives it has been put there.
@@ -100,12 +107,15 @@ void PoolGame::follow(World& world, int steps, std::vector<Stand>& stands) {
     if (!pool) {
         is_there_ = false;
         now_ = before_ = shown_ = {};
-        marks_ = 0;
+        marks_ = strokes_ = best_ = 0;
         return;
     }
     Moment next = read(*pool, read_number(world.scripts.globals().find("Xmas"), 0));
     marks_ = std::clamp(marks_ + steps * (next.marks > 0 ? kComes : -kGoes), 0.0, 1.0);
     next.marks = marks_;
+    if (!is_there_) best_ = next.best;  // It has been there since then.
+    next.strokes = strokes_ = written(strokes_, next.strokes, steps);
+    next.best = best_ = written(best_, next.best, steps);
     if (is_there_) roll(now_, next);
     if (!is_there_) before_ = next;
     else if (steps > 0) before_ = now_;

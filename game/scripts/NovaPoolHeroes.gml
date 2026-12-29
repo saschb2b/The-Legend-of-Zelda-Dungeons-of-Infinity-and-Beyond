@@ -10,6 +10,7 @@
 #macro NovaPoolPace 2.4     // pixels in a step: he does not let them wait
 #macro NovaPoolHands 4.5
 #macro NovaPoolHides 25     // so far behind the white ball his head does not hide it
+#macro NovaPoolBeside 6     // his right hand is so far from his middle
 #macro NovaPoolKnock 18     // steps of a cue that somebody knocks on the floor
 #macro NovaPoolRoom 30      // that whoever waits leaves to whoever plays
 
@@ -146,7 +147,8 @@ function NovaPool_StandBehind(player) {
         if (beside < 10 && far < least) more = min(least, abs(way_x) < 0.05 ? least : 10 / abs(way_x)) - far;
     }
     player.GoalAt = stands[0];
-    player.GoalX = way_x * more;
+    // From the south and from the north one would see the end of it before his face or not at all, so he stands a step to its left there: it lies in his right hand
+    player.GoalX = way_x * more - NovaPoolBeside * way_y;
     player.GoalY = way_y * more;
 }
 
