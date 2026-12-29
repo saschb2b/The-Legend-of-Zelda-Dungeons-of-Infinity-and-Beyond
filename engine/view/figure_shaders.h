@@ -214,24 +214,22 @@ constexpr const char* kIce = R"(
 uniform vec4 Ice;       // its middle and half its size, from the middle of the feet. 0: none
 uniform float Shown;    // how light the game draws this place. Its pictures know that already, but not what is painted around them
 uniform vec2 Facing;    // the cosine and the sine of how far a card leans back to face the eye
-vec4 in_ice(vec4 inside, vec2 on, vec3 at, float key) {
+bool ice_shape(vec2 on, out vec3 ice_normal, out vec3 ice_colour, out float ice_much) {
     const float kRound = 1.8, kTop = 4.0;
     on -= Ice.xy;
     // No edge of ice is quite straight, and frost grows from there.
     vec4 rough = noise(on / 46.0);
     vec2 over = abs(on) - Ice.zw + kRound + (rough.rg - 0.5) * 1.6;
     float far = length(max(over, 0.0)) + min(max(over.x, over.y), 0.0) - kRound, there = clamp(0.5 - far * 4.0, 0.0, 1.0);
-    if (there <= 0.0) return inside;
+    if (there <= 0.0) { ice_normal = vec3(0.0, 0.0, 1.0); ice_colour = vec3(0.0); ice_much = 0.0; return false; }
     float down = on.y + Ice.w + (rough.g - 0.5) * 1.2 + on.x * 0.03, top = smoothstep(kTop + 0.2, kTop - 0.2, down), ridge = smoothstep(0.7, 0.1, abs(down - kTop));
     float frost = smoothstep(-3.0 - 5.0 * rough.r, 0.0, far), vein = smoothstep(0.030, 0.0, abs(noise(on.yx / 74.0 + 0.3).r - 0.5));
     float glint = smoothstep(0.90, 0.97, sin((on.x + on.y * 0.7) * 0.42 + 0.8)) * (1.0 - top);
     vec2 corner = clamp(over / kRound, 0.0, 1.0) * sign(on);
-    vec3 normal = normalize(mix(vec3(corner.x, 1.0 - 0.5 * abs(corner.x), 0.25), vec3(corner.x * 0.5, 0.25, 1.0), top) + vec3(vein * 0.3 + (rough.g - 0.5) * 0.4));
-    light_up(at, normal, 1.0, key, vec2(0.0), 0.86, 0.6);
-    vec3 colour = mix(vec3(0.22, 0.56, 0.88), vec3(0.84, 0.95, 1.0), clamp(frost * 0.75 + top * 0.40 + ridge * 0.7 + vein * 0.5 + glint * 0.5, 0.0, 1.0));
-    vec3 lit = (shoulder(colour * limited(dull)) + (1.0 - exp(-shine * Strength.y))) * Shown;
-    float much = there * clamp(0.13 + 0.55 * frost + 0.26 * top + 0.40 * ridge + 0.25 * vein + 0.22 * glint, 0.0, 0.94);
-    return vec4(mix(inside.rgb, lit * 0.8, much), 1.0 - (1.0 - inside.a) * (1.0 - much));
+    ice_normal = normalize(mix(vec3(corner.x, 1.0 - 0.5 * abs(corner.x), 0.25), vec3(corner.x * 0.5, 0.25, 1.0), top) + vec3(vein * 0.3 + (rough.g - 0.5) * 0.4));
+    ice_colour = mix(vec3(0.22, 0.56, 0.88), vec3(0.84, 0.95, 1.0), clamp(frost * 0.75 + top * 0.40 + ridge * 0.7 + vein * 0.5 + glint * 0.5, 0.0, 1.0));
+    ice_much = there * clamp(0.13 + 0.55 * frost + 0.26 * top + 0.40 * ridge + 0.25 * vein + 0.22 * glint, 0.0, 0.94);
+    return true;
 }
 )";
 
@@ -320,19 +318,44 @@ void main() {
 #endif
     float usually = 1.0, glows = 0.0;
     if (Own > 0.0) {
-        // What a plane has that looks up to the eye. The others have as much, or a step more or less.
-        vec3 there = vec3(sunned, skyed, remains);
-        light_up(at, normalize(vec3(0.0, Facing.y, Facing.x)), open * (1.0 - 0.25 * Shaded.x), key, vec2(0.0), sharpness, Clear);
-        usually = max(most(dull), 0.01);
-        sunned = there.x;
-        skyed = there.y;
-        remains = there.z;
         glows = smoothstep(0.86, 0.96, shape.a);
         made = mix(Matter.xyz, vec3(1.0, 0.72, 0.80), min(shape.a, 0.8) * (1.0 - glows));
         gloss = made.x * shape.b;
         edge = 0.0;
     }
-    light_up(at, normal, open * (1.0 - 0.25 * Shaded.x), key, vec2(0.0), sharpness, Clear);
+    vec3 ice_normal = vec3(0.0, 0.0, 1.0), ice_colour = vec3(0.0);
+    float ice_much = 0.0;
+    bool has_ice = Ice.z > 0.0 && ice_shape(on, ice_normal, ice_colour, ice_much);
+    vec3 saved_state = vec3(sunned, skyed, remains);
+    vec3 main_dull = vec3(0.0), main_shine = vec3(0.0), main_by_lamps = vec3(0.0);
+    vec3 wade_dull = vec3(0.0), ice_dull = vec3(0.0), ice_shine = vec3(0.0);
+    float base_open = open * (1.0 - 0.25 * Shaded.x);
+    for (int pass = 0; pass < 4; pass++) {
+        if (pass == 0 && Own <= 0.0) continue;
+        if (pass == 2 && Wading.y <= 0.0) continue;
+        if (pass == 3 && !has_ice) break;
+        vec3 p_at = pass == 2 ? vec3(where, stands.z) : at;
+        vec3 p_normal = pass == 0 ? normalize(vec3(0.0, Facing.y, Facing.x)) : pass == 1 ? normal : pass == 2 ? vec3(0.0, 0.0, 1.0) : ice_normal;
+        float p_open = pass < 2 ? base_open : 1.0;
+        float p_sharp = pass == 3 ? 0.86 : sharpness;
+        float p_wrap = pass < 2 ? Clear : pass == 2 ? 0.35 : 0.6;
+        light_up(p_at, p_normal, p_open, key, vec2(0.0), p_sharp, p_wrap);
+        if (pass == 0) {
+            usually = max(most(dull), 0.01);
+            sunned = saved_state.x;
+            skyed = saved_state.y;
+            remains = saved_state.z;
+        } else if (pass == 1) {
+            main_dull = dull; main_shine = shine; main_by_lamps = by_lamps;
+            if (Wading.y <= 0.0 && !has_ice) break;
+        } else if (pass == 2) {
+            wade_dull = dull;
+            if (!has_ice) break;
+        } else {
+            ice_dull = dull; ice_shine = shine;
+        }
+    }
+    dull = main_dull; shine = main_shine; by_lamps = main_by_lamps;
     if (Own > 0.0) {
         float now = max(most(dull), 0.01) / usually;
         dull *= mix(mix(0.66, 1.0, smoothstep(0.80, 0.83, now)), 1.22, smoothstep(1.07, 1.10, now)) / now;
@@ -379,10 +402,15 @@ void main() {
     vec3 lit = (body + (1.0 - body * 0.5) * (1.0 - exp(-bright))) * front.a + kept(side.rgb * light) * side.a;
     gl_FragColor = vec4(edged(lit * left) * 0.8, front.a + side.a);
     if (Wading.y > 0.0) {
-        light_up(vec3(where, stands.z), vec3(0.0, 0.0, 1.0), 1.0, key, vec2(0.0), sharpness, 0.35);
-        gl_FragColor = wade(gl_FragColor, below, limited(dull) * left) * through();
+        gl_FragColor = wade(gl_FragColor, below, limited(wade_dull) * left) * through();
     }
-    if (Ice.z > 0.0) gl_FragColor = in_ice(gl_FragColor, on, at, key) * through();
+    if (Ice.z > 0.0) {
+        if (has_ice) {
+            vec3 ice_lit = (shoulder(ice_colour * limited(ice_dull)) + (1.0 - exp(-ice_shine * Strength.y))) * Shown;
+            gl_FragColor = vec4(mix(gl_FragColor.rgb, ice_lit * 0.8, ice_much), 1.0 - (1.0 - gl_FragColor.a) * (1.0 - ice_much));
+        }
+        gl_FragColor *= through();
+    }
     gl_FragColor.rgb *= 1.0 - Shaded.y;
 }
 )";
