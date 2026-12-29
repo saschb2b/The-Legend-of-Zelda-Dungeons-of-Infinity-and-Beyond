@@ -352,7 +352,7 @@ void ArcadeWall::flood(int bay) const {
 }
 
 void ArcadeWall::add_lights(std::vector<Lamp>& to) const {
-    const ModelSpace& space = at(1).space();
+    const ModelSpace space = at(1).space();
     const auto add = [&](double place, double out, double high, const Colour& colour, double reach) {
         const Vector there = space.place({right_of(place), out, high});
         Lamp lamp;
