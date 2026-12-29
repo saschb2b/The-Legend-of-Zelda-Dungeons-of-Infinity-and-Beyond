@@ -65,8 +65,9 @@ bool Inside(vec4 Boundary)
 vec4 LiftShadows(vec4 pixel)
 {
     if (Lighting_Lift > 0.0) {
-        float shade = 1.0 + 8.0 * max(pixel.r, max(pixel.g, pixel.b));
-        pixel.rgb *= 1.0 + 3.0 * Lighting_Lift / (shade * shade);
+        float visible = max(pixel.r, max(pixel.g, pixel.b));
+        float shade = 1.0 + 8.0 * visible;
+        pixel.rgb *= 1.0 + 3.0 * Lighting_Lift * smoothstep(0.008, 0.030, visible) / (shade * shade);
     }
     return pixel;
 }

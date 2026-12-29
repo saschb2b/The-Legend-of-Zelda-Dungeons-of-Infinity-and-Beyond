@@ -330,8 +330,9 @@ void main() {
     colour = graded(colour, 0.05, 0.6);
     // Only what the game already shows. No light reaches a pixel that was black, and a lamp keeps its highlights.
     if (Lift > 0.0) {
-        float shade = 1.0 + 8.0 * max(colour.r, max(colour.g, colour.b));
-        colour *= 1.0 + 3.0 * Lift / (shade * shade);
+        float visible = max(colour.r, max(colour.g, colour.b));
+        float shade = 1.0 + 8.0 * visible;
+        colour *= 1.0 + 3.0 * Lift * smoothstep(0.008, 0.030, visible) / (shade * shade);
     }
 #ifdef FAR
     // Most of this picture is a forest at night, so its darkest places get a little lighter still.
