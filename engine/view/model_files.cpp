@@ -710,9 +710,9 @@ void put(const Modeller& maker, Name name, int frame, const Selection& select) {
                 light *= 1 + 0.55 * normal.z;
                 if (!space.relit) normal = unit({normal.x, normal.y, 0});
             }
-            light *= 1 - space.aside * (0.5 - 0.5 * normal.z);
+            if (tile) light *= 1 - space.aside * (0.5 - 0.5 * normal.z);
             if (relit) normal = lit[i];
-            const uint32_t colour = body_colour(normal.x * slope, normal.y * slope, 255 * light, ink.matter | (flags & (kLies | kGrownUp)));
+            const uint32_t colour = body_colour(normal.x * slope, normal.y * slope, 255 * light, ink.matter | (flags & (tile ? (kLies | kGrownUp) : kGrownUp)));
             const double column = tile ? v.u * 32.0 : tint.column, row = tile ? v.v * 32.0 : tint.row;
             const double u = tile ? space.u + space.right_u * column + space.down_u * row : column;
             const double view_v = tile ? space.v + space.right_v * column + space.down_v * row : row;
