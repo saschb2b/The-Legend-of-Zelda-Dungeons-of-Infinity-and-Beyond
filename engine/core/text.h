@@ -32,6 +32,8 @@ constexpr uint32_t kSoftHyphen = 0xAD;
 uint32_t plain_letter(uint32_t character);
 
 // The same in capitals, for all letters that our fonts have.
-std::string to_capitals(std::string_view text);
+std::string to_capitals(std::string_view text, bool turkish = false);
+// The letter printed on a key, typed without Shift.
+std::string unshifted(std::string_view text, bool turkish);
 
 }  // namespace beyond

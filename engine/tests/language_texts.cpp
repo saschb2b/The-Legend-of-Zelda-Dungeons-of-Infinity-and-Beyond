@@ -116,6 +116,11 @@ void check_choice() {
     const std::vector<std::string> there = {"de", "en", "es", "fr", "pt-BR"};
     const auto choose = [&there](std::vector<std::string> wanted) { return choose_language(wanted, there); };
     for (const char* locale : {"ja", "ja-JP", "ja_JP.UTF-8"}) check_same(choose_language({locale}, {"en", "ja"}), "ja", locale);
+    const std::vector<std::string> more = {"en", "zh-Hant", "zh-Hans", "ko", "ru", "it", "nl", "pl", "tr", "ja"};
+    for (const char* locale : {"zh_CN", "zh_SG", "zh-Hans", "zh-Hans-HK", "zh"}) check_same(choose_language({locale}, more), "zh-Hans", locale);
+    for (const char* locale : {"zh_TW", "zh_HK", "zh_MO", "zh-Hant", "zh-Hant-CN", "zh_TW.UTF-8"}) check_same(choose_language({locale}, more), "zh-Hant", locale);
+    for (const char* code : {"ko", "ru", "it", "nl", "pl", "tr", "ja"}) check_same(choose_language({code}, more), code, code);
+    check_same(choose_language({"nl_BE"}, more), "nl", "Dutch in Belgium");
     check_same(choose({"es-MX"}), "es", "Mexico");
     check_same(choose({"pt-PT"}), "pt-BR", "Portugal has nothing closer");
     check_same(choose({"pt_BR.UTF-8"}), "pt-BR", "a name of Linux");
