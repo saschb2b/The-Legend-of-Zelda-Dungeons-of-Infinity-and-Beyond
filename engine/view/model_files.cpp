@@ -22,7 +22,8 @@ constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest",
                                   "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/torch", "everywhere/spiked-block",
                                   "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
                                   "village/slab-table", "village/dark-table", "village/round-stool", "village/crate",
-                                  "village/blue-bed", "village/open-bed", "village/low-bed"};
+                                  "village/blue-bed", "village/open-bed", "village/low-bed",
+                                  "village/wardrobe", "village/cabinet", "village/drawers", "village/long-drawers", "village/short-drawers", "village/till"};
 static_assert(std::size(kFiles) == kNames);
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
@@ -469,7 +470,15 @@ bool lay_wood(const ModelSpace& space, const Face& face, int flags, WoodPlace (&
     const Vector origin{a[0], a[1], a[2]}, extent{a[3], a[4], face.points[0].along};
     WoodPlace old, here;
     if (flags & 16) {
-        const ModelSpace axes = (flags & 32) ? space.upright({}) : space;
+        // A side panel runs from the front to the back of the case.
+        // Match the board's own axes when placing its grain in the room.
+        ModelSpace axes = (flags & 32) ? space.upright({}) : space;
+        switch ((flags >> 14) & 3) {
+            case 1: axes = space.set({}, {0, -1, 0}, {0, 0, -1}, {1, 0, 0}); break;
+            case 2: axes = space.set({}, {0, 1, 0}, {0, 0, -1}, {-1, 0, 0}); break;
+            case 3: axes = space.set({}, {-1, 0, 0}, {0, 0, -1}, {0, -1, 0}); break;
+            default: break;
+        }
         // A bevel at exactly 45 degrees could be either a side or an
         // end after float rounding. Keep the cut made by the artist and
         // take only the change in grain origin from the timber.

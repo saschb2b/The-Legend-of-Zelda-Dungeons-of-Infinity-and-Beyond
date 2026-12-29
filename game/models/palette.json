@@ -34,5 +34,11 @@
   "sea": {"matter": "cloth", "gloss": 0.12, "colours": ["31739C"], "swatch": 39},
   "dark-rosy": {"matter": "cloth", "gloss": 0.12, "colours": ["BD9C94"], "swatch": 41},
   "rosy": {"matter": "cloth", "gloss": 0.12, "colours": ["CEB5AD"], "swatch": 40},
-  "sheepskin": {"matter": "cloth", "gloss": 0.12, "colours": ["F1F1F1"], "swatch": 36}
+  "sheepskin": {"matter": "cloth", "gloss": 0.12, "colours": ["F1F1F1"], "swatch": 36},
+  "coal": {"matter": "wood", "gloss": 0.14, "colours": ["161110"], "swatch": 85},
+  "dull-gold": {"matter": "steel", "gloss": 1, "colours": ["B89060"], "swatch": 19},
+  "mauve": {"matter": "steel", "gloss": 1, "colours": ["807880"], "swatch": 42},
+  "pale-mauve": {"matter": "steel", "gloss": 1, "colours": ["C0B0B0"], "swatch": 43},
+  "linen-glaze": {"matter": "glaze", "gloss": 0.8, "colours": ["F1F1F1"], "swatch": 36},
+  "leaf-glaze": {"matter": "glaze", "gloss": 0.8, "colours": ["58B000"], "swatch": 52}
 }
