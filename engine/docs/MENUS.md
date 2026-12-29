@@ -87,6 +87,14 @@ On every floor that begins, and in the room of a tent, the game writes down what
 
 `tests/stairs.py` kills the program in any moment on every floor and compares the floor of the next start with that of the first one.
 
+## Invitations during play
+
+With two places open, the host still sees the friend's name above Resume and Say goodbye. Only the two walks for four raise the shared limit with `2 most 4`.
+
+With four places open and nobody else playing yet, the host gets a question with No first. With friends, a knock puts one line on the host's picture and a row above Resume on the host's pause page. Code shows the same invitation again. Back returns to Pause without closing it. The guest can only leave their own place.
+
+Every device computes each player's page. Only the host supplies the word with `beyond_net_tell`. All pages use `beyond_net_told` for their choices. Each place has a byte starting with place zero in the low byte. The low two bits mean free, knocking, joining or playing in that order. The upper six count visits to this place. Changing the word cancels an open question. The host checks it again before sending an answer so that a new visitor cannot receive an old answer. The pictures alone read names.
+
 ## A new page
 
 ```gml
@@ -119,6 +127,7 @@ Whoever has never played here is asked nothing: **the first touch on the title l
 
 ```
 engine/tools/tour.py                      every walk with a gamepad through the pages. It ends with "0 mistakes"
+engine/tools/tour.py together-four together-four-guest   three visitors, a place left empty, one goodbye and all of them
 engine/tools/tour.py together together-host together-keys taps-together   meeting a test friend without a network, with the controller, keys and a finger
 engine/tools/tour.py players --pictures   one of them, with pictures and a sheet in BUILD/tour/players
 engine/tools/tour.py evening --film       a film of it: from the items to a full bag, the map and the tent

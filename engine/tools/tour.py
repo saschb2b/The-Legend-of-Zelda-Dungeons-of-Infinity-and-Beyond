@@ -148,6 +148,15 @@ WALKS = {
     'together-host': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 =pause_row_7 @invite A +24 down A =host_asking +30 =host_open @waiting
         A +12 =playing SELECT +12 =pause_row_0 @small B +12 =playing +100 =knock_knocking_answer_0 @knock A =pause_row_0 B +190 =knock_knocking_answer_0
         +24 down A +48 =playing SELECT +12 down =pause_row_8 @friends A =asks_row_0 @goodbye down A +14 =playing SELECT +12 down*3 =pause_row_7"""),
+    # Robin knocks while the host is alone. Iris and Finn knock during play. The middle place is empty after Iris goes.
+    'together-four': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +24 down A +34 =host_open A +209 =knock_knocking_answer_0 @alone
+        down A +48 =playing SELECT +12 down A =pause_together_code_together @one A +210 =playing @visitor
+        SELECT +12 up =pause_row_12 @admit A =asks_row_0 @question B =pause_row_12 A down A +48 =playing
+        SELECT +12 down A =pause_together_code_together @two A +210 =playing SELECT +12 up =pause_row_13 A down A +48 =playing
+        SELECT +12 =pause_row_0 @host down A =pause_together_code_together @three B =pause_row_10 down*2 =pause_row_15 A =asks_row_0 @one-leaves down A +18 =playing
+        SELECT +12 down*3 =pause_row_16 @gap down =pause_row_8 A =asks_row_0 @all-leave down A +18 =playing SELECT +12 down*3 =pause_row_7"""),
+    'together-four-guest': (None, MENU, """down down A down A +24 down A down*3 right down*6 right up*2 right up*4 =wheel_3_code_3-7-0-11 A +100 =guest_together
+        [play 0] +300 SELECT +12 down =pause_row_9 @guest A =asks_row_0 @leave B =pause_row_9 A down A +16 =playing"""),
     'taps-together': (None, MENU, """
         110,146 =together_choose 200,146 =together_couch 365,241 =together_choose 200,112 +12 =internet_off 200,197 =wheels_off
         74,150 74,150 74,150 158,150 158,150 158,150 158,150 158,150 158,150 242,70 242,70 326,70 326,70 326,70 326,70 =wheel_3_code_3-7-0-11
@@ -978,6 +987,8 @@ def with_all(given):
 def walk(given, name, folder):
     saves_of, (begin, at), text = WALKS[name]
     presses, commands, pictures, answers, seen, steps = read(ON_GLASS(text) if given.touch and not name.startswith('taps') else text, at, rest_of(given.more))
+    if name in ('together-four', 'together-four-guest'):
+        commands.insert(0, '2 most 4')
     if given.change:
         code = Path(given.language).stem
         commands += [f'{step + after} call NovaLanguage_Speak {spoken}' for step in pictures.values() for after, spoken in ((-12, code), (1, 'en'))]
@@ -1024,6 +1035,8 @@ def walk(given, name, folder):
     # Pause has the Invite row on these walks even in builds without internet play.
     if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game', 'taps-phone-upright'):
         call += ['--together-test']
+    if name in ('together-four', 'together-four-guest'):
+        call = ['env', 'BEYOND_TEST_FOUR=1', *call, '--together-test']
     if name == 'taps-phone-late':
         call += ['--every', '40']
     if name == 'updates':
