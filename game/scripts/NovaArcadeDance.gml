@@ -112,5 +112,16 @@ function NovaArcade_DrawDancer() {
     var beat = Timer div long;
     var part = min((Timer mod long) / 16, 1);
     var from = NovaArcade_PlateOfBeat(beat + 31) mod 3, to = NovaArcade_PlateOfBeat(beat) mod 3;
+    if (instance_exists(oNovaDance) && array_length(oNovaDance.Players)) {
+        NovaDance_FlatChart(oNovaDance, Timer mod long);
+        if (beat div 32 - oNovaDance.First == 2) {
+            if (beat mod 32 == 18) to = 0;
+            if (beat mod 32 == 19) {
+                from = 0;
+                to = 0;
+                part = 1;
+            }
+        }
+    }
     draw_sprite_ext(sEnemy_Chicken, part < 1, x + 4 * (lerp(from, to, part) - 1), y - 19 - 5 * sin(part * pi), to == 0 ? -1 : 1, 1, 0, c_white, 1);
 }

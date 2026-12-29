@@ -174,7 +174,10 @@ function NovaArcade_DrawFloor() {
         draw_sprite(sNovaArcade_Line_End, 0, x + 40, y + 28 + long);
     }
     for (var i = 0; i < array_length(Pieces); i++) {
-        if (Pieces[i][2] != -1) draw_sprite(Pieces[i][2], (Timer div Pieces[i][4]) mod Pieces[i][3], x + Pieces[i][5], y + Pieces[i][6]);
+        if (Pieces[i][2] == -1) continue;
+        var step = (Timer div Pieces[i][4]) mod Pieces[i][3];
+        if (Pieces[i][2] == sNovaArcade_Plates_Light && instance_exists(oNovaDance) && global.NovaFlashes < 5) step = 0;
+        draw_sprite(Pieces[i][2], step, x + Pieces[i][5], y + Pieces[i][6]);
     }
     NovaArcade_DrawPlates();
 }

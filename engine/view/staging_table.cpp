@@ -99,7 +99,7 @@ void Staging::play_dance() {
     if (dancing_.part <= 0) return;
     const float there = dancing_.soft();
     // Between the plates and the top of the sign. Low rounds down to the nearest whole scale.
-    stage_.close = {{pads_.x, pads_.y - 20, 0}, lets_haze ? 1.8f : 2.0f, there};
+    stage_.close = {{pads_.x, pads_.y - (lets_haze ? 20 : 24), 0}, lets_haze ? 1.8f : 2.0f, there};
     if (!lets_haze || !game) return;
     const Value* const players = game->find("Players");
     for (int i = 0; i < read_length(players); i++) {

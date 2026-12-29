@@ -396,10 +396,10 @@ def glass(folder):
             # At the back its light is behind the dancer's boots.
             alpha = min(1, y / 30)
             picture.frame = 0
-            picture.dot(x, y, 'ffffff' if bright or edge > 5 else '706580', round(255 * alpha))
+            picture.dot(x, y, 'ffffff' if bright or edge > 5 else 'b8b2c0', round(255 * alpha))
             picture.frame = 1
             if edge < 6:
-                picture.dot(x, y, 'fff7ff' if bright else '503354', round(240 * alpha * (1 - abs(edge - 3) / 4)))
+                picture.dot(x, y, 'fff7ff' if bright else 'a899aa', round(240 * alpha * (1 - abs(edge - 3) / 4)))
     picture.save(folder, 'sNovaDance_Glass')
 
 

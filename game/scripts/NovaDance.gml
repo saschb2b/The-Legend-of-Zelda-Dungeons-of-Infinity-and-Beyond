@@ -4,9 +4,9 @@
 #macro NovaDanceHop 8
 
 function NovaDance_Before() {
-    if (!instance_exists(oNovaArcadeFloor)) return noone;
+    if (!instance_exists(oNovaArcadeFloor) || abs(y - global.CurrentRoomY - NovaArcadePadsFoot) > 23) return noone;
     with (oNovaArcade) if (object_index == oNovaArcade && Kind.body == sNovaArcade_Stage) {
-        if (abs(other.x - Floor.x - 255.5) <= 42 && abs(other.y - Floor.y - NovaArcadePadsFoot) <= 23) return id;
+        if (RoomIndex == global.CurrentRoomIndex && abs(other.x - Floor.x - 255.5) <= 42) return id;
     }
     return noone;
 }
@@ -77,7 +77,14 @@ function NovaDance_Left(player, index) {
 // With three the one who has waited dances with the one who came last. With four they change in pairs.
 function NovaDance_Change() {
     var count = array_length(Players);
-    if (count < 3) return;
+    // If a dancer left, the girl took over for the rest of the tune. Whoever waited still gets a turn.
+    if (count < 3) {
+        for (var i = 0; i < count; i++) if (Players[i].Pad >= 2) {
+            Players[i].Pad = count == 2 && Players[1 - i].Pad == 0 ? 1 : 0;
+            NovaDance_Land(Players[i], 4);
+        }
+        return;
+    }
     repeat (count - 2) array_push(Players, array_shift(Players));
     for (var i = 0; i < count; i++) {
         var player = Players[i];
@@ -90,8 +97,8 @@ function NovaDance_Change() {
 function NovaDance_Show(player, index, part) {
     var hero = player.Hero;
     if (player.Pad >= 2) {
-        player.GoalX = Floor.x + (index mod 2 == 0 ? 300 : 218);
-        player.GoalY = Floor.y + 407;
+        player.GoalX = Floor.x + (index mod 2 == 0 ? 286 : 226);
+        player.GoalY = Floor.y + 412;
         NovaPlay_Walk(player, 2);
         NovaPlay_ShowPlayer(player, player.AsideX, player.AsideY, UP, false, 0, player.Claps > 0);
         hero.NovaUp = 0;
@@ -299,4 +306,21 @@ function NovaDance_Over(layout) {
     }
     if (age < 118) for (var i = 0; i < (fine ? 28 : 8); i++) NovaDance_Feather(layout, age, i, 1 - 2 * (i mod 2), true);
     NovaUI_End();
+}
+
+// On the flat screen each side has twelve pixels. The two outside lanes show left and right, the inside ones up and down.
+function NovaDance_FlatChart(game, part) {
+    draw_set_color(#401860);
+    for (var pad = 0; pad < 2; pad++) {
+        var side = pad == 0 ? 1 : -1;
+        draw_rectangle(x + side * 10, y - 41, x + side * 21, y - 15, false);
+        for (var i = 0; i < 6; i++) {
+            var plate = game.Charts[pad * 6 + i], down = i == 0 ? 0 : (i - part / NovaDanceBeat) * 5;
+            if (down > 21) continue;
+            var at = y - 38 + round(down);
+            if (plate mod 3 != 1) draw_sprite_ext(sNovaArcade_Print, plate mod 3 == 0 ? 0 : 3, x + side * 19, at, 0.5, 0.5, 0, game.Colours[pad], 1);
+            if (plate div 3 != 1) draw_sprite_ext(sNovaArcade_Print, plate div 3 == 0 ? 1 : 2, x + side * 13, at, 0.5, 0.5, 0, game.Colours[pad], 1);
+        }
+    }
+    draw_set_color(c_white);
 }
