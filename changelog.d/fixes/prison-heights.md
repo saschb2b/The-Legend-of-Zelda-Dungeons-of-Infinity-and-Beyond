@@ -1,0 +1,1 @@
+- **The stonework above the prison cells goes on into the dark.** In a tall window a black patch used to cut it short between two alcoves.
