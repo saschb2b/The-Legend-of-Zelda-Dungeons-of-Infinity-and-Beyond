@@ -4,6 +4,7 @@ What makes the game apart from its engine: the author's scripts, our changes to 
 
 | Path | What it is |
 | --- | --- |
+| [base/](base/README.md) | The original rooms, objects and measurements in order. Only the comparison test uses these tables so far |
 | `scripts/NAME.gml` | Functions, enums and macros |
 | `objects/OBJECT/EVENT.gml` | What an object does in an event. The names of events are GameMaker's: `Create_0`, `Step_0` (step), `Step_1` (begin step), `Step_2` (end step), `Alarm_N`, `Draw_0`, `Draw_64` (GUI), `Other_N`, `Collision_OBJECT`, `Destroy_0`, `CleanUp_0` |
 | `rooms/ROOM/Create.gml` | What happens when the room opens |

@@ -55,6 +55,7 @@ In `tour12/13` and `walk/1` the game itself has a mistake and GameMaker's player
 
 The original and our additions need `original/game.droid`, `original/zeldadoi.zip` and `additions/` in the reference folder. The last has the additions as they were for the recorded game, in the present format.
 
+- `DIR/test_data_game base GAME_FILE game/base PACK` compares the [readable tables](../../game/base/README.md) with 1.1.6, again after additions, and after binding the compiled scripts if present. The pack must match the build.
 - `tests/data_compare.py DIR .build/reference additions` packs these and `game/`, and calls `test_data_additions`. The original with the old pack has to be the recorded game: every number, every pixel, the length of every sound. Every word of the list is broken once, then the whole pack at random. Python then compares every value of the original with the pack of today, done a second time from the text and the pictures. `DIR/test_data_additions damage .build/reference PACK 4000` with `-DBEYOND_CHECKS=ON` looks for wrong memory.
 - `DIR/test_draw_additions .build/reference DIR/compare/additions/old.pack DIR/compare/additions/new.pack` draws the new sprites, fonts and tiles with Mesa's software renderer.
 - `DIR/test_core_archive` makes ZIP files, whole and in pieces, hostile and damaged. `tests/data_compare.py DIR .build/reference archive` compares with Python's `zipfile`.

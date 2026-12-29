@@ -226,7 +226,7 @@ endforeach()
 include(compiler/scripts.cmake)
 
 # These run the whole game, so they need everything above their folder, too.
-foreach(test world_stage view_breaking view_frame view_growth view_owners)
+foreach(test data_game world_stage view_breaking view_frame view_growth view_owners)
   if(TARGET test_${test})
     target_link_libraries(test_${test} PRIVATE library)
     if(TARGET scripts)
