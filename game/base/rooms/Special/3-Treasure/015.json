@@ -1,0 +1,34 @@
+{
+  "id": 39732,
+  "type": "Treasure",
+  "x": 1024,
+  "y": 1280,
+  "width": 256,
+  "height": 256,
+  "FloorObjs": [
+    {"id":39748, "gid":239, "x":88, "y":104, "width":80, "height":104}
+  ],
+  "Objs": [
+    {"id":39742, "gid":41, "x":112, "y":104, "width":32, "height":32},
+    {"id":39743, "gid":35, "x":112, "y":136, "width":16, "height":16},
+    {"id":39744, "gid":35, "x":128, "y":136, "width":16, "height":16}
+  ],
+  "WallsUpper": [
+    {"id":39733, "gid":9, "x":56, "y":216, "width":24, "height":24},
+    {"id":39734, "gid":10, "x":176, "y":216, "width":24, "height":24},
+    {"id":39735, "gid":11, "x":56, "y":72, "width":24, "height":24},
+    {"id":39736, "gid":12, "x":176, "y":72, "width":24, "height":24},
+    {"id":39737, "gid":32, "x":80, "y":72, "width":96, "height":24},
+    {"id":39738, "gid":30, "x":56, "y":96, "width":24, "height":120},
+    {"id":39739, "gid":29, "x":80, "y":216, "width":96, "height":24},
+    {"id":39740, "gid":31, "x":176, "y":96, "width":24, "height":120}
+  ],
+  "OutOfBounds": [
+    {"id":39745, "x":16, "y":16, "width":40, "height":224},
+    {"id":39746, "x":200, "y":16, "width":40, "height":224},
+    {"id":39747, "x":56, "y":16, "width":144, "height":56}
+  ],
+  "Doors": [
+    {"id":39741, "gid":1, "x":112, "y":216, "width":32, "height":24, "Position":6, "Location":"Bottom"}
+  ]
+}

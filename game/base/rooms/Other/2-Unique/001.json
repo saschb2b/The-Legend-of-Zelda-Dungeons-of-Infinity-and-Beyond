@@ -1,0 +1,44 @@
+{
+  "id": 23077,
+  "type": "Unique",
+  "x": 48,
+  "y": 56,
+  "width": 256,
+  "height": 256,
+  "name": "FinalBoss",
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Holes": [
+    {"id":30686, "gid":46, "x":-8, "y":0, "width":40, "height":224},
+    {"id":30687, "gid":46, "x":224, "y":0, "width":40, "height":224},
+    {"id":30688, "gid":46, "x":32, "y":-8, "width":192, "height":40}
+  ],
+  "WallsUpper": [
+    {"id":23082, "gid":29, "x":0, "y":216, "width":256, "height":24}
+  ],
+  "ExtraCeilings": [
+    {"id":23178, "x":0, "y":240, "width":256, "height":16}
+  ],
+  "Doors": [
+    {"id":23084, "gid":1, "x":112, "y":216, "width":32, "height":24}
+  ],
+  "WallsCommon": [
+    {"id":39850, "gid":44, "x":80, "y":112, "width":16, "height":16},
+    {"id":39851, "gid":44, "x":160, "y":112, "width":16, "height":16},
+    {"id":39853, "gid":44, "x":40, "y":32, "width":16, "height":16},
+    {"id":39854, "gid":44, "x":32, "y":48, "width":16, "height":16},
+    {"id":39855, "gid":44, "x":56, "y":32, "width":16, "height":16},
+    {"id":39856, "gid":44, "x":200, "y":32, "width":16, "height":16},
+    {"id":39857, "gid":44, "x":208, "y":48, "width":16, "height":16},
+    {"id":39858, "gid":44, "x":200, "y":200, "width":16, "height":16},
+    {"id":39859, "gid":44, "x":208, "y":184, "width":16, "height":16},
+    {"id":39861, "gid":44, "x":32, "y":184, "width":16, "height":16},
+    {"id":39862, "gid":44, "x":40, "y":200, "width":16, "height":16},
+    {"id":39863, "gid":44, "x":56, "y":200, "width":16, "height":16},
+    {"id":39864, "gid":44, "x":72, "y":192, "width":16, "height":16},
+    {"id":39865, "gid":44, "x":88, "y":192, "width":16, "height":16},
+    {"id":39866, "gid":44, "x":184, "y":200, "width":16, "height":16},
+    {"id":39867, "gid":44, "x":168, "y":192, "width":16, "height":16},
+    {"id":39868, "gid":44, "x":152, "y":192, "width":16, "height":16},
+    {"id":39870, "gid":44, "x":184, "y":32, "width":16, "height":16}
+  ]
+}
