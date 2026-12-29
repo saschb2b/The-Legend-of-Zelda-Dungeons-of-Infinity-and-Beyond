@@ -141,11 +141,8 @@ void FireShadows::lay(const Frame& frame, bool upper) {
     const float floor = upper ? 0 : kLowerFloor;
     for (Cast& cast : casts) cast.in_window = in_window_light(frame.lighting.room(cast.room).sun_on(floor), cast.shadow);
     graphics_.set_blend_factors(2, 4, 2, 6);  // Where two cross it is darker, but never black.
-    std::stable_sort(casts.begin(), casts.end(), [](const Cast& one, const Cast& other) {
-        if (one.room != other.room) return one.room < other.room;
-        if (one.in_window != other.in_window) return one.in_window < other.in_window;
-        return one.shape < other.shape;
-    });
+    // Keep the blend order unchanged: GL_ONE / GL_ONE_MINUS_SRC_COLOR is not bit-exact under reordering in 8-bit targets.
+    std::stable_sort(casts.begin(), casts.end(), [](const Cast& one, const Cast& other) { return one.room < other.room; });
     const Limits seen = limits();
     for (size_t from = 0, to = 0; from < casts.size(); from = to) {
         while (to < casts.size() && casts[to].room == casts[from].room && casts[to].in_window == casts[from].in_window && casts[to].shape == casts[from].shape) to++;
