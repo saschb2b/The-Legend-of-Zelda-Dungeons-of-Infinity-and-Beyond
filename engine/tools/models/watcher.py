@@ -212,5 +212,5 @@ if __name__ == '__main__':
     far = [statue(False).begin(), small_parts(False).begin()]
     watcher.build([statue(True).begin(), small_parts(True).begin()], tone)
     watcher.build(far, tone)
-    size = write(out / 'watcher.model', watcher.grades, watcher.views, __file__)
+    size = write(out / 'everywhere/watcher.glb', watcher.grades, watcher.views, __file__)
     watcher.say(f'{size} bytes')

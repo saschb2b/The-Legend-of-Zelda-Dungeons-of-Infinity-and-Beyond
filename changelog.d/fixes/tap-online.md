@@ -1,0 +1,1 @@
+- **When you play online, you can tap an item in the bag, an answer or a choice after Game Over.** Before, only the buttons worked there.

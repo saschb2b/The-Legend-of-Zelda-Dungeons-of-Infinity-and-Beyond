@@ -1,0 +1,1 @@
+- **The title keeps moving while the graphics driver prepares the game for the first time.** On PCs with Radeon graphics under Windows or Mesa under Linux, this work can go on in the background.
