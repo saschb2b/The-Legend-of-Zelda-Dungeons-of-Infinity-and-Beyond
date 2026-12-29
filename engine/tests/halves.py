@@ -18,7 +18,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from scene import fill_memory, last_words  # noqa: E402
 
-PLACES = {'a dungeon': (['16 floor 1', '199 safe', '200 room 4'], (4, 5, 6, 7)), 'the forest': ([], (0, 1, 2, 3))}  # what brings them there, where all are, and where the others go
+# What brings them there, where all are, and where the others go. With their neighbours these rooms fit into what a view keeps in a test (Workshop::keep), or they would be built again for that
+PLACES = {'a dungeon': (['16 floor 1', '199 safe', '200 room 4'], (4, 5, 6, 3)), 'the forest': ([], (0, 1, 2, 3))}
 JOINS, NEXT, BEGIN, APART, TIMES, REST = 300, 20, 360, 60, 4, 300  # steps. NEXT: from one who comes in to the next one
 FALLS, LATER = 420, 8  # steps after he has fallen, and between two pictures
 PANES = (0.141, 0.056, 0.188, 0.278)  # of a window in that dungeon, on the left of the picture and outside of its middle: left, top, right, bottom
