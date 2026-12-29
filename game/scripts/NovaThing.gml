@@ -159,3 +159,19 @@ function NovaThing_Middle(box) { return [box[0] + box[2] * 0.35, box[1] + box[3]
 function NovaThing_IsNear() { return point_distance(x, y, oLink.x, oLink.y) < 80; }
 
 function NovaThing_Hero(across, down) { with (oLink) return NovaStatus_Body(across, down); }
+
+// Of oRender. The invitation keeps clear of Link and the word at what he can use.
+function NovaThing_Join(layout, scale, slot, x, y, side, alpha) {
+    var hints = [NovaHint_Join(slot)], size = NovaHint_StripSize(hints), wide = size[0], high = size[1];
+    var left = clamp(x - wide / 2, 4, layout.world_width / scale - wide - 4);
+    var above = max(4, y - 10 - high), below = min(y + 10, layout.world_height / scale - high - 4);
+    var places = [[left, above, wide, high], [left, below, wide, high], [x + (side > 0 ? 10 : -10 - wide), y - high / 2, wide, high]];
+    var place = places[0];
+    if (NovaHD_On()) {
+        var spot = global.NovaInvitation.spot;
+        alpha *= NovaThing_FollowSpot(spot, places, layout, scale, noone, PromptBox);
+        place = places[spot.place];
+    }
+    global.NovaUI.alpha = alpha;
+    NovaHint_DrawStrip(hints, place[0] + wide, place[1] + high / 2, wide);
+}

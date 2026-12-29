@@ -60,7 +60,7 @@ Value pad_expected(Call& call) { return call.engine().input.shows_controller(pla
 
 // For the prompts and the picture of the controller in the player's hands. NovaPad_Kind() is its ControllerKind (system/controller_kinds.h), and
 // NovaPad_Place(BUTTON) says for gp_face1 to gp_face4 where that button lies: 0 below, 1 right, 2 left, 3 above.
-Value pad_kind(Call& call) { return static_cast<int>(controllers(call).kind(in_hand(call))); }
+Value pad_kind(Call& call) { return static_cast<int>(controllers(call).kind(call.count() ? call.whole(0) : in_hand(call))); }
 Value pad_place(Call& call) { return controllers(call).place(in_hand(call), call.whole(0)); }
 
 // NovaPad_Has(BUTTON): whether there is such a button on it at all.
@@ -122,7 +122,7 @@ const Function controller_functions[] = {
     {"gamepad_enumerate", 0, 0, do_nothing},
     {"gamepad_remove_mapping", 1, 1, do_nothing},
     {"NovaPad_Expected", 0, 0, pad_expected},
-    {"NovaPad_Kind", 0, 0, pad_kind},
+    {"NovaPad_Kind", 0, 1, pad_kind},
     {"NovaPad_Place", 1, 1, pad_place},
     {"NovaPad_Has", 1, 1, pad_has},
     {"NovaPad_Lost", 0, 0, pad_lost},

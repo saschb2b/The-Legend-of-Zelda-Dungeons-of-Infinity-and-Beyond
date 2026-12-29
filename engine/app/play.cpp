@@ -232,6 +232,7 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     engine.world.strict = options.strict;
     if (!options.counted()) knows_computer_ = recall_quality(engine);
     engine.hd_view.choice.keep_scale(options.pixels);
+    if (options.room_memory > 0) engine.hd_view.workshop().keep(static_cast<size_t>(options.room_memory) << 20);
     if (options.impatient) engine.hd_view.linger().switch_off();
     begun_ = true;
     engine.world.start(program.meanwhile);
