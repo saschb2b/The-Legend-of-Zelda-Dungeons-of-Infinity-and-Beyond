@@ -58,7 +58,7 @@ private:
     bool in_window(double x, double high, double around) const;
     // A block that lies in the wall and stands out of it. All of these count from its foot upwards.
     void put(double left, double low, double right, double high, double out, const Paint& paint, double round = 0.4) {
-        wall_.block({left, -high, -0.6}, {right, -low, out}, round, high - low > right - left ? grown_up(paint) : paint);
+        wall_.inlaid().block({left, -high, -0.6}, {right, -low, out}, round, high - low > right - left ? grown_up(paint) : paint);
     }
     void add_stone(double left, double low, double right, double high, double out, const Paint& paint);
     void make_other();
@@ -257,7 +257,7 @@ void FrontMaker::add_timber() {
         const double low = -kSill - 1.6, high = -kRail + 0.7;
         Outline brace{{foot, low}, {foot + wide, low}, {head, high}, {head - wide, high}};
         if (wide > 0) std::reverse(brace.begin(), brace.end());
-        wall_.plate(brace, {(foot + head) / 2, (low + high) / 2}, -0.3, kOut - 0.3, 0.2, beam);
+        wall_.inlaid().plate(brace, {(foot + head) / 2, (low + high) / 2}, -0.3, kOut - 0.3, 0.2, beam);
     }
     for (int i = 0; i <= fields; i++) put(line(i) - kThick, kSill, line(i) + kThick, kHigh - 0.6, kOut, post, 0.35);
     put(kIn + 2, kSill, wide_ - kIn - 2, kSill + 1.7, kOut + 0.1, beam, 0.35);

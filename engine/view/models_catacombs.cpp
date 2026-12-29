@@ -82,7 +82,7 @@ void add_tomb(Modeller& to) {
 void add_prisoner(Modeller& to) {
     const Paint bone{15, 6, Matter::kBone, 0.94}, shade{11, 17, Matter::kBone}, dark{7, 22, Matter::kStone, 0.12}, iron{3, 2, Matter::kIron}, rim{3, 2, Matter::kStone};
     const Outline hollow = softened({{8.4, 22}, {8, 14}, {8.4, 6.6}, {11.4, 2.8}, {20.6, 2.8}, {23.6, 6.6}, {24, 14}, {23.6, 22}}, 2);
-    to.plate(hollow, {16, 13}, 0, 0.3, 0.1, dark);
+    to.inlaid().plate(hollow, {16, 13}, 0, 0.3, 0.1, dark);
     to.cord(hollow, 0.3, 0.8, rim);
     for (const double side : {-1.0, 1.0}) {
         const auto x = [&](double far) { return 16 + side * far; };
@@ -105,7 +105,7 @@ void add_prisoner(Modeller& to) {
 // A smooth arch with a ridge along its inner edge, where a lamp shows first. Webs hang in the hollow below it, and a skull lies on its ledge.
 void add_niche(Modeller& to) {
     const Paint stone{12, 2, Matter::kStone, 0.94}, shade{3, 11, Matter::kStone}, dark{7, 12, Matter::kStone, 0.3}, web{11, 10, Matter::kCloth}, bone{15, 18, Matter::kBone};
-    to.plate(softened({{6.4, 22}, {6.4, 9}, {10, 5.6}, {22, 5.6}, {25.6, 9}, {25.6, 22}}, 1), {16, 14}, 0, 0.3, 0.1, dark);
+    to.inlaid().plate(softened({{6.4, 22}, {6.4, 9}, {10, 5.6}, {22, 5.6}, {25.6, 9}, {25.6, 22}}, 1), {16, 14}, 0, 0.3, 0.1, dark);
     for (const double side : {-1.0, 1.0}) {
         const auto x = [&](double far) { return 16 + side * far; };
         to.rod({{{x(4), 7, 0.6}, 0.3}, {{x(5), 9.4, 1.2}, 0.7}, {{x(4.4), 11.6, 0.8}, 0.15}}, web);
@@ -117,7 +117,7 @@ void add_niche(Modeller& to) {
     arch.line(1.9, 6.1, -0.15, 0.6, stone);
     for (const double where : {3.0, 5.0}) arch.joint(where, dark);
     // Its ledge is made of five stones.
-    for (const auto& [from, until] : {Dot{0.6, 5.9}, {6, 11.9}, {12, 20}, {20.1, 26}, {26.1, 31.4}}) to.block({from, 20.8, -1}, {until, 23.6, from < 1 || until > 31 ? 4 : 3.6}, 0.35, until > 12 && from < 20 ? stone : shade);
+    for (const auto& [from, until] : {Dot{0.6, 5.9}, {6, 11.9}, {12, 20}, {20.1, 26}, {26.1, 31.4}}) to.inlaid().block({from, 20.8, -1}, {until, 23.6, from < 1 || until > 31 ? 4 : 3.6}, 0.35, until > 12 && from < 20 ? stone : shade);
     add_skull(looking_up(to, {16, 16.4, 2}), {0, 0, 0}, 3.9, {bone, stone, dark, true});
 }
 
