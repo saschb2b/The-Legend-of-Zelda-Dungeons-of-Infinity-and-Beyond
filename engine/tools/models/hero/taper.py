@@ -188,8 +188,8 @@ def hat(cut, w, wind=(0, 0, 0)):
     line = [q + ways @ (blow * .22 * max(i - 2, 0) / 4 * max(i - 2, 0) / 2) for i, q in enumerate(line)]
     line = between(line, 26)
     cut.tube(line, .20, lambda i: 'band' if i < 23 else 'char' if i < 24 else 'ember', 8)
-    # Tapers, swept back like feathers, held behind the band by one more turn of the wick. One has burnt.
-    for i, (a, b, long, used, lift) in enumerate(((-60, -108, 5.9, 0, 2.9), (-67, -117, 7.2, 0, 2.2), (-74, -134, 4.3, 1, 2.3), (-81, -128, 6.4, 0, 1.4))):
+    # Tapers, swept back like feathers, held behind the band by one more turn of the wick. One has burnt. None reaches the rim: seen from the front, a wick beyond it was a bristle on the hat.
+    for i, (a, b, long, used, lift) in enumerate(((-60, -108, 5.1, 0, 2.9), (-67, -117, 5.65, 0, 2.2), (-74, -134, 4.1, 1, 2.3), (-81, -128, 5.0, 0, 1.4))):
         foot = there(a, 3.72, .0)
         way = unit(there(b, 9.0, lift) - foot)
         tip = foot + way * long
@@ -198,7 +198,7 @@ def hat(cut, w, wind=(0, 0, 0)):
         line = between([foot, middle, tip], 14)
         cut.tube(line, np.interp(np.linspace(0, 1, 14), (0, .1, .93, 1), (.27, .33, .29, .15)), lambda j, used=used: 'wax2' if used and j > 10 else 'wax', 12)
         cut.begin(f'taperwick{i}')
-        cut.tube([tip - way * .1, tip + way * .35 + ways[:, 2] * .04, tip + way * (.62 if used else .8) + ways[:, 2] * .22], (.095, .085, .06), 'char', 7)
+        cut.tube([tip - way * .1, tip + way * .26 + ways[:, 2] * .04, tip + way * .48 + ways[:, 2] * .17], (.12, .11, .075), 'char', 7)
     cut.begin('hold')
     for z, out_ in ((.98, 4.18), (.62, 4.30)):
         cut.tube(between([there(-49, 3.66, z + .1), there(-57, 4.0, z + .02), there(-68, out_, z), there(-80, out_, z - .02), there(-90, 3.98, z), there(-97, 3.66, z + .06)], 22), .20, 'band', 8)

@@ -275,7 +275,14 @@ def carry_walk(t):
 GRASPS = dict(REST, shrug={-1: (-3, 16), 1: (-3, 16)}, hips=(0, 1.0, -3.4), below=(0, 34, 0), above=(0, 50, 0), head=(0, -44, 0), feet=((2.1, .6, 0), (-2.0, -1.4, 0)), toes=((.4, -1, 0), (-.3, -1, 0)), knees=((.7, -1, 0), (-.6, -1, 0)),
               right=palm(-1, (-3.9, -7.6, 4.3), (1, 0, .1), (.2, -1, -.3), (-1, .2, .4)), left=palm(1, (3.9, -7.6, 4.3), (-1, 0, .1), (-.2, -1, -.3), (1, .2, .4)), fingers={-1: .2, 1: .2}, knife='hip', wind=(0, .8, .4), wick=(0, 1.5, .5))
 RAISES = dict(LOADED, shrug={-1: (8, 8), 1: (8, 8)}, hips=(0, -.2, -1.4), below=(0, 10, 0), above=(0, 14, 0), head=(0, -24, 0), feet=GRASPS['feet'], right=palm(-1, (-3.9, -6.8, 12.4), (.8, 0, .6), (.1, -.8, .6), (-1, .5, -.5)), left=palm(1, (3.9, -6.8, 12.4), (-.8, 0, .6), (-.1, -.8, .6), (1, .5, -.5)), fingers={-1: .2, 1: .2})
-lift = keys(((0, GRASPS), (.30, mix(GRASPS, RAISES, .35), fast_in), (.66, RAISES, straight), (1, LOADED, fast_out)))
+# The game shows five of its six pictures, so it ends at .83. From .62 on the load flies up in two steps (`tossing.cpp`), and her hands with it. Then it lands on her: she sinks in her knees, and
+# stands up under it (`carry_first`).
+SINKS = dict(mix(GRASPS, RAISES, .55), hips=(0, .6, -2.7), below=(0, 20, 0), above=(0, 30, 0), head=(0, -34, 0))
+HEAVES = dict(RAISES, shrug={-1: (10, 8), 1: (10, 8)}, hips=(0, -.3, -.7), below=(0, 4, 0), above=(0, 4, 0), head=(0, -20, 0),
+              right=palm(-1, (-4.4, -6.6, 13.8), (.7, .1, .7), (-.1, -.7, .7), (-1, .5, -.6)), left=palm(1, (4.4, -6.6, 13.8), (-.7, .1, .7), (.1, -.7, .7), (1, .5, -.6)), fingers={-1: .15, 1: .15})
+LANDS = dict(LOADED, hips=(0, .3, -1.9), below=(0, 4, 0), above=(0, 3, 0), head=(0, -4, 3))
+lift = keys(((0, GRASPS), (.17, GRASPS), (.27, mix(GRASPS, RAISES, .35), fast_out), (.51, SINKS), (.62, HEAVES, fast_in), (.70, dict(LOADED, hips=(0, 0, .1), above=(0, -4, 0), head=(0, -9, 3)), straight), (.83, LANDS), (1, LANDS)))
+carry_first = keys(((0, LANDS), (.45, dict(LOADED, hips=(0, 0, -.2), above=(0, -2, 0))), (1, LOADED)))
 FLINGS = dict(REST, shrug={-1: (10, 14), 1: (10, 14)}, loose=dict(right=.6, left=.6), hips=(0, -1.8, -1.5), below=(0, 14, 0), above=(0, 28, 0), head=(0, -44, 0), feet=((1.8, 3.6, 1.0), (-1.6, -3.8, 0)), toes=((.3, -.8, -.5), (-.1, -1, 0)), knees=((.3, -.9, 0), (-.1, -1, .1)),
               right=palm(-1, (-2.9, -7.6, 13.6), (.3, -.9, .3), (-.1, -.3, 1), (-1, .5, -.5)), left=palm(1, (2.9, -7.6, 13.6), (-.3, -.9, .3), (.1, -.3, 1), (1, .5, -.5)), fingers={-1: -.1, 1: -.1}, knife='hip', wind=(0, 3.4, 1.8), wick=(0, 5, 3))
 # It leaves her hands in the first picture, so all her strength is in what comes after: she snaps through, and goes on over her front foot until she catches herself.
@@ -553,6 +560,7 @@ MOVES = {
     'push': dict(pose=push, seconds=.72, loop=True, ahead=0),
     'walk_after': dict(pose=walk_after, seconds=12 / 60),
     'carry': dict(pose=carry, seconds=2.4, loop=True, holds=1),
+    'carry_first': dict(pose=carry_first, seconds=.42, holds=1),
     'carry_walk': dict(pose=carry_walk, seconds=.36, loop=True, ahead=75, holds=1),
     'lift': dict(pose=led(lift, 11), seconds=3 / 16),
     'throw': dict(pose=led(throw, 15), seconds=3 / 12),
