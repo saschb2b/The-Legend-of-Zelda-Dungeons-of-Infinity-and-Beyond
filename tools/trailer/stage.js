@@ -44,7 +44,28 @@ void main() {
     + (texture(film, vec2(before.x, behind.y)).rgb * a.x + texture(film, vec2(here.x, behind.y)).rgb * m.x + texture(film, behind).rgb * d.x) * d.y;
   colour = vec4(clamp(all, 0.0, 1.0), 1.0);
 }`,
-  // A window on the dark ground, with a thin line of light around it
+  // Words and signs. They come out of the middle with a light at the edge of what is there, and another light can pass over them (`sweep`, a place across the picture)
+  letters: HEAD + `uniform sampler2D film;
+uniform vec4 rect;
+uniform float come, seen, sweep;
+void main() {
+  vec4 c = texture(film, on);
+  float away = abs(on.x - 0.5) * 2.0, front = come * 1.35, there = 1.0 - smoothstep(front - 0.35, front, away);
+  float edge = exp(-pow((away - front + 0.2) / 0.16, 2.0)) * (1.0 - come), passes = exp(-pow((at.x + 0.12 * (at.y - rect.y) - sweep) / 0.02, 2.0));
+  colour = vec4(c.rgb + vec3(1.0, 0.86, 0.6) * c.a * (0.9 * edge + 0.5 * passes), c.a) * there * seen;
+}`,
+  // Nothing but the light of a picture, far behind everything: a tiny copy of it, made so wide and so soft (a B-spline) that it has no edges
+  spread: HEAD + `uniform sampler2D film;
+uniform vec4 part;
+uniform float light;
+void main() {
+  vec2 many = vec2(textureSize(film, 0)), place = (part.xy + on * part.zw) * many, first = floor(place - 0.5) + 0.5, f = place - first, n = 1.0 - f;
+  vec2 a = n * n * n / 6.0, b = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, d = f * f * f / 6.0, c = 1.0 - a - b - d, g = a + b, h = c + d;
+  vec2 low = part.xy * many + 0.5, high = (part.xy + part.zw) * many - 0.5, p = clamp(first - 1.0 + b / g, low, high) / many, q = clamp(first + 1.0 + d / h, low, high) / many, from = at - 0.5;
+  vec3 all = (texture(film, p).rgb * g.x + texture(film, vec2(q.x, p.y)).rgb * h.x) * g.y + (texture(film, vec2(p.x, q.y)).rgb * g.x + texture(film, q).rgb * h.x) * h.y;
+  colour = vec4(all * light * (1.0 - 1.5 * dot(from, from)) + vec3(0.010, 0.014, 0.022), 1.0);
+}`,
+  // A window in front of that light, with a shadow behind it and a thin line of gold around it
   window: HEAD + `uniform sampler2D film;
 uniform vec4 part, frame;    // of the recording, and where it stands, in pixels
 uniform vec2 size;           // of the whole picture
@@ -53,9 +74,10 @@ uniform vec3 warm;
 void main() {
   vec2 p = at * size, half_ = 0.5 * frame.zw, from = p - frame.xy - half_;
   float corner = 7.0 * unit, away = length(max(abs(from) - half_ + corner, 0.0)) + min(max(abs(from.x) - half_.x + corner, abs(from.y) - half_.y + corner), 0.0) - corner;
-  float inside = clamp(0.5 - away, 0.0, 1.0), rim = exp(-pow((away - unit) / (1.3 * unit), 2.0)), glow = exp(-max(away, 0.0) / (22.0 * unit)) * (1.0 - inside);
-  vec3 c = texture(film, part.xy + clamp((p - frame.xy) / frame.zw, 0.0, 1.0) * part.zw).rgb * inside * (1.0 - rim);
-  colour = vec4((c + warm * (rim * (0.75 + 0.6 * shines) + glow * (0.13 + 0.4 * shines))) * seen, inside * seen);
+  float inside = clamp(0.5 - away, 0.0, 1.0), rim = clamp(1.6 * unit - abs(away - 1.6 * unit) + 0.5, 0.0, 1.0), glow = exp(-max(away, 0.0) / (22.0 * unit)) * (1.0 - inside);
+  float dark = 0.62 * exp(-max(away, 0.0) / (30.0 * unit)) * (1.0 - inside), high = clamp((p.y - frame.y) / frame.w, 0.0, 1.0);
+  vec3 c = texture(film, part.xy + clamp((p - frame.xy) / frame.zw, 0.0, 1.0) * part.zw).rgb * inside * (1.0 - rim), gold = mix(vec3(1.0, 0.93, 0.74), vec3(0.80, 0.58, 0.29), high);
+  colour = vec4((c + gold * rim * (1.0 + 0.5 * shines) + warm * glow * 0.42 * shines) * seen, max(max(inside, rim), dark) * seen);
 }`,
   // The ground of the old drawing as the camera sees it that leans back. Its pixels stay sharp and have smooth edges.
   old: HEAD + `uniform sampler2D view, room;
@@ -282,78 +304,169 @@ const over = (what, rect, seen, onto, light = 1) => {
   gl.disable(gl.BLEND);
 };
 
-// ---- Words
-/** One line in the letters of the title, with a soft shadow, so that one reads it on light and on dark */
-function line(text) {
-  return sheet('line ' + text, () => {
-    const size = Math.round(height * 0.062), font = `600 ${size}px Cinzel`, [, probe] = easel(8, 8);
-    probe.font = font;
-    const [one, pen] = easel(probe.measureText(text).width + 2 * size, 2.4 * size);
-    Object.assign(pen, {font, textAlign: 'center', textBaseline: 'middle', fillStyle: '#fff1d0', shadowColor: 'rgba(0,0,0,.9)', shadowBlur: 0.4 * size});
-    for (let i = 0; i < 3; ++i) pen.fillText(text, one.width / 2, one.height / 2);
-    return one;
-  });
+// ---- Words. All of them are gold capitals with wide gaps between two thin lines, on a picture that gets dark towards its lower edge
+const GOLD = ['#fffbee', '#ffe9b6', '#e3b061'], LINE = '#e8bf74', WORDS = 0.872;
+const gold = (pen, top, bottom) => { const all = pen.createLinearGradient(0, top, 0, bottom); GOLD.forEach((one, i) => all.addColorStop(i / 2, one)); return all; };
+/** Capitals in gold, their middle at `y`. It gives back how wide they are */
+function capitals(pen, text, x, y, size, gap, {weight = 600, fill, align = 'center', shadow = true} = {}) {
+  Object.assign(pen, {font: `${weight} ${size}px Cinzel`, letterSpacing: `${gap}px`, textBaseline: 'alphabetic', textAlign: 'left'});
+  const high = pen.measureText('H').actualBoundingBoxAscent, wide = pen.measureText(text).width - gap, left = x - (align === 'center' ? wide / 2 : 0);
+  if (shadow) {
+    Object.assign(pen, {fillStyle: '#0b0805', shadowColor: 'rgba(2,6,8,.95)', shadowBlur: 0.3 * size, shadowOffsetY: 0.03 * size});
+    for (let i = 0; i < 2; ++i) pen.fillText(text, left, y + high / 2);
+    Object.assign(pen, {shadowColor: 'transparent', shadowBlur: 0, shadowOffsetY: 0});
+  }
+  pen.fillStyle = fill ?? gold(pen, y - high / 2, y + high / 2);
+  pen.fillText(text, left, y + high / 2);
+  pen.letterSpacing = '0px';
+  return wide;
 }
-/** Drawings of one line, on a square of 100: what one plays it on */
-const DRAWN = {
-  computer: 'M12 18h76a4 4 0 0 1 4 4v44a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4zM50 70v14M32 85h36',
-  handheld: 'M14 28h72a10 10 0 0 1 10 10v24a10 10 0 0 1-10 10H14A10 10 0 0 1 4 62V38a10 10 0 0 1 10-10zM29 36h42v28H29zM16 44v12M10 50h12M84 44v.1M84 56v.1',
-  phone: 'M33 8h34a7 7 0 0 1 7 7v70a7 7 0 0 1-7 7H33a7 7 0 0 1-7-7V15a7 7 0 0 1 7-7zM44 83h12',
-  window: 'M12 18h76a5 5 0 0 1 5 5v54a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5V23a5 5 0 0 1 5-5zM7 35h86M17 26.5v.1M26 26.5v.1M35 26.5v.1',
-};
-function sketch(pen, name, x, y, size, colour) {
+function diamond(pen, x, y, size, colour) {
   pen.save();
-  pen.translate(x, y - size / 2);
-  pen.scale(size / 100, size / 100);
-  Object.assign(pen, {strokeStyle: colour, lineWidth: 5, lineCap: 'round', lineJoin: 'round'});
-  pen.stroke(new Path2D(DRAWN[name]));
+  Object.assign(pen, {fillStyle: colour, shadowColor: colour, shadowBlur: size});
+  pen.beginPath();
+  for (const [u, v] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) pen.lineTo(x + u * size, y + v * size);
+  pen.fill();
   pen.restore();
 }
-/** One row of names over the whole width, dark or, one at a time, in full light */
-function names(row, number, lit, only = -1) {
-  return sheet(`names ${number} ${lit} ${only}`, () => {
-    const [one, pen] = easel(width, height), part = height / 1080, size = 46 * part, gap = 58 * part;
-    Object.assign(pen, {font: `700 ${size}px Cinzel`, textBaseline: 'middle', fillStyle: lit ? '#ffe9bd' : '#8f97a6', shadowColor: 'rgba(0,0,0,.9)', shadowBlur: 12 * part});
-    const wides = row.map(({text}) => pen.measureText(text).width);
-    let x = (width - wides.reduce((sum, wide) => sum + wide, gap * (row.length - 1))) / 2;
-    row.forEach(({text}, i) => { if (!lit || i === only) for (let k = 0; k < 2; ++k) pen.fillText(text, x, (936 + 62 * number) * part); x += wides[i] + gap; });
-    return one;
-  });
+/** A line that ends in nothing, from its bright end `x` on, so far to the right or to the left */
+function fading(pen, x, y, far, thick) {
+  const all = pen.createLinearGradient(x, 0, x + far, 0);
+  all.addColorStop(0, LINE);
+  all.addColorStop(1, 'rgba(232,191,116,0)');
+  pen.fillStyle = all;
+  pen.fillRect(Math.min(x, x + far), Math.round(y - thick / 2), Math.abs(far), Math.max(1, Math.round(thick)));
 }
-/** The last card. The name above it is the one of the title, which stays. The code leads to the address below it, the page of the game */
-function card({name, address, systems}) {
-  return sheet('card', () => {
-    const [one, pen] = easel(width, height), part = height / 1080, middle = width / 2, left = 130 * part;
-    Object.assign(pen, {textBaseline: 'middle', textAlign: 'center', shadowColor: 'rgba(0,0,0,.85)', shadowBlur: 14 * part, fillStyle: '#fff1d0', font: `700 ${Math.round(74 * part)}px Cinzel`});
-    pen.fillText(name, middle, 418 * part);
-    pen.textAlign = 'left';
-    systems.forEach(([drawn, ...row], i) => { // the largest thing after the logo. What stands behind a line is smaller
-      const y = (548 + 98 * i) * part;
-      let x = left + 118 * part;
-      sketch(pen, drawn, left, y, 80 * part, '#e8bf74');
-      for (const text of row) {
-        const [large, small] = text.split('|');
-        Object.assign(pen, {font: `700 ${Math.round(70 * part)}px Cinzel`, fillStyle: '#fff1d0'});
-        pen.fillText(large, x, y + 3 * part);
-        x += pen.measureText(large).width + 52 * part;
-        if (!small) continue;
-        Object.assign(pen, {font: `400 ${Math.round(42 * part)}px "Alegreya Sans"`, fillStyle: '#c9d1de'});
-        pen.fillText(small, x - 34 * part, y + 9 * part);
-      }
+/** One line of them. ' · ' becomes a diamond. `marks` are the colours of those at both ends, half of them on each side */
+function words({text, marks = [LINE, LINE], size = 50, long = 200}) {
+  return sheet('words ' + text, () => {
+    const part = height / 1080, type = size * part, gap = 0.14 * type, middle = 0.9 * type, pieces = text.toUpperCase().split(' · '), [, probe] = easel(8, 8);
+    Object.assign(probe, {font: `600 ${type}px Cinzel`, letterSpacing: `${gap}px`});
+    const wides = pieces.map(piece => probe.measureText(piece).width - gap), space = 1.7 * type, all = wides.reduce((sum, wide) => sum + wide, space * (pieces.length - 1)), side = 0.9 * type, half = marks.length / 2, apart = 0.62 * type;
+    const [one, pen] = easel(all + 2 * (side + long * part + apart * (half - 1)) + 2 * type, 2 * middle), centre = one.width / 2;
+    let x = centre - all / 2;
+    pieces.forEach((piece, i) => {
+      capitals(pen, piece, x, middle, type, gap, {align: 'left'});
+      x += wides[i] + space;
+      if (i < pieces.length - 1) diamond(pen, x - space / 2, middle, 0.13 * type, LINE);
     });
-    const squares = code(`https://${address}/`), side = Math.max(1, Math.round(7 * part)), edge = 4 * side, whole = squares.length * side + 2 * edge, right = width - left - whole, top = 536 * part;
-    pen.shadowBlur = 0;
-    pen.fillStyle = '#fff';
-    pen.fillRect(right, top, whole, whole);
-    pen.fillStyle = '#0b0f18';
-    squares.forEach((row, y) => row.forEach((on, x) => { if (on) pen.fillRect(Math.round(right + edge + x * side), Math.round(top + edge + y * side), side, side); }));
-    Object.assign(pen, {textAlign: 'center', fillStyle: '#fff1d0', font: `700 ${Math.round(49 * part)}px "Alegreya Sans"`});
-    pen.fillText(address, middle, 951 * part);
-    Object.assign(pen, {fillStyle: '#9fabbd', font: `400 ${Math.round(26 * part)}px "Alegreya Sans"`});
-    pen.fillText(texts.unofficial, middle, 1010 * part);
+    for (const way of [-1, 1]) {
+      const own = way < 0 ? marks.slice(0, half).reverse() : marks.slice(half);
+      own.forEach((colour, i) => diamond(pen, centre + way * (all / 2 + side + i * apart), middle, 0.15 * type, colour));
+      fading(pen, centre + way * (all / 2 + side + (half - 1) * apart + 0.36 * type), middle, way * long * part, 2 * part);
+    }
     return one;
   });
 }
+/** The picture gets dark towards an edge: how dark at which height */
+const shade = (name, stops) => sheet('shade ' + name, () => {
+  const [one, pen] = easel(4, 512), all = pen.createLinearGradient(0, 0, 0, 512);
+  for (const [at, dark] of stops) all.addColorStop(at, `rgba(3,8,11,${dark})`);
+  pen.fillStyle = all;
+  pen.fillRect(0, 0, 4, 512);
+  return one;
+});
+const write = (what, rect, come, onto, seen = 1, sweep = -1) => {
+  if (come <= 0 || seen <= 0) return;
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  paint('letters', {film: what, come, seen, sweep}, rect, onto);
+  gl.disable(gl.BLEND);
+};
+/** The middle of a sheet at this height of a picture that is 1080 high */
+const centred = (one, y, x = 960) => [x / 1920 - one.wide / width / 2, y / 1080 - one.high / height / 2, one.wide / width, one.high / height];
+
+// ---- The systems. Drawings of one line on a square of 100, our own: what one plays it on
+const SIGNS = {
+  computer: 'M12 17h76a4 4 0 0 1 4 4v46a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V21a4 4 0 0 1 4-4zM50 71v14M32 86h36',
+  laptop: 'M24 22h52a4 4 0 0 1 4 4v42H20V26a4 4 0 0 1 4-4zM6 68h88c0 7-4 11-10 11H16C10 79 6 75 6 68z',
+  terminal: 'M13 17h74a5 5 0 0 1 5 5v56a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5V22a5 5 0 0 1 5-5zM25 37l14 13-14 13M49 64h24',
+  deck: 'M15 27h70a12 12 0 0 1 12 12v22a12 12 0 0 1-12 12H15A12 12 0 0 1 3 61V39a12 12 0 0 1 12-12zM28 36h44v28H28zM15.500 40a4 4 0 1 0 .01 0zM84.500 40a4 4 0 1 0 .01 0zM12.500 58h6M81.500 58h6',
+  handheld: 'M28 6h44a7 7 0 0 1 7 7v68a13 13 0 0 1-13 13H28a7 7 0 0 1-7-7V13a7 7 0 0 1 7-7zM32 17h36v28H32zM39 58v16M31 66h16M64 60v.1M59 71v.1',
+  phone: 'M34 7h32a7 7 0 0 1 7 7v72a7 7 0 0 1-7 7H34a7 7 0 0 1-7-7V14a7 7 0 0 1 7-7zM50 17v.1',
+  slim: 'M34 7h32a9 9 0 0 1 9 9v68a9 9 0 0 1-9 9H34a9 9 0 0 1-9-9V16a9 9 0 0 1 9-9zM44 17h12M42 84h16',
+  tablet: 'M20 9h60a7 7 0 0 1 7 7v68a7 7 0 0 1-7 7H20a7 7 0 0 1-7-7V16a7 7 0 0 1 7-7zM42 82h16',
+  globe: 'M50 9a41 41 0 1 0 .01 0zM11 37h78M11 63h78M50 9c-26 23-26 59 0 82M50 9c26 23 26 59 0 82',
+};
+const ROW = {signs: 893, names: 949, size: 56, type: 28, gap: 34, apart: 60};
+/** The row of all systems: everyone in the dark, or only one of them in the light. In front of a new group stands a thin line */
+function systems(groups, only = -1) {
+  return sheet(`systems ${only}`, () => {
+    const part = height / 1080, [one, pen] = easel(width, 130 * part), font = `700 ${ROW.type * part}px "Alegreya Sans"`, top = ROW.signs - 40;
+    Object.assign(pen, {font, letterSpacing: `${0.6 * part}px`, textBaseline: 'middle', textAlign: 'center', lineCap: 'round', lineJoin: 'round'});
+    const wides = groups.map(group => group.map(([, name]) => Math.max(pen.measureText(name).width, ROW.size * part)));
+    let x = (width - wides.flat().reduce((sum, wide) => sum + wide, 0) - part * groups.reduce((sum, group) => sum + ROW.gap * (group.length - 1), ROW.apart * (groups.length - 1))) / 2, number = 0;
+    groups.forEach((group, i) => {
+      if (i && only < 0) {
+        const all = pen.createLinearGradient(0, 0, 0, 120 * part);
+        [[0, 0], [0.3, 0.8], [0.7, 0.8], [1, 0]].forEach(([at, seen]) => all.addColorStop(at, `rgba(232,191,116,${seen})`));
+        pen.fillStyle = all;
+        pen.fillRect(Math.round(x - ROW.apart * part / 2), 0, Math.max(1, Math.round(1.5 * part)), 120 * part);
+      }
+      group.forEach(([sign, name], k) => {
+        const lit = number++ === only, middle = x + wides[i][k] / 2, size = ROW.size * part;
+        if (lit || only < 0) {
+          Object.assign(pen, {shadowColor: lit ? 'rgba(2,6,8,.95)' : 'transparent', shadowBlur: lit ? 9 * part : 0, fillStyle: lit ? '#fff3d6' : '#7f8a99'});
+          for (let n = 0; n < 1 + lit; ++n) pen.fillText(name, middle, (ROW.names - top) * part);
+          pen.save();
+          pen.translate(middle - size / 2, (ROW.signs - top) * part - size / 2);
+          pen.scale(size / 100, size / 100);
+          Object.assign(pen, {strokeStyle: lit ? '#f3c97e' : '#7f8a99', lineWidth: 5});
+          for (let n = 0; n < 1 + lit; ++n) pen.stroke(new Path2D(SIGNS[sign]));
+          pen.restore();
+        }
+        x += wides[i][k] + (k < group.length - 1 ? ROW.gap : ROW.apart) * part;
+      });
+    });
+    return one;
+  });
+}
+/** `since(at)`: how much of the light has come for the one that is asked for at this second */
+function paintSystems(groups, since, onto) {
+  const rect = [0, (ROW.signs - 40) / 1080, 1, Math.ceil(130 * height / 1080) / height];
+  over(systems(groups), rect, 0.5, onto);
+  groups.flat().forEach(([, , at], i) => { const come = since(at); over(systems(groups, i), rect, come, onto, 1 + 0.9 * (1 - come)); });
+}
+
+// ---- The last card
+/** The outline of the game's own panels: a box whose corners are cut */
+const panel = (x, y, wide, high, cut) => { const one = new Path2D(); for (const [u, v] of [[cut, 0], [wide - cut, 0], [wide, cut], [wide, high - cut], [wide - cut, high], [cut, high], [0, high - cut], [0, cut]]) one.lineTo(x + u, y + v); one.closePath(); return one; };
+/** What one can do now, on a plate of gold */
+function plate(text) {
+  return sheet('plate ' + text, () => {
+    const part = height / 1080, type = 39 * part, gap = 0.13 * type, high = 72 * part, edge = 44 * part, [, probe] = easel(8, 8);
+    Object.assign(probe, {font: `700 ${type}px Cinzel`, letterSpacing: `${gap}px`});
+    const wide = probe.measureText(text.toUpperCase()).width - gap + 108 * part, [one, pen] = easel(wide + 2 * edge, high + 2 * edge), all = pen.createLinearGradient(0, edge, 0, edge + high);
+    [[0, '#fff0c4'], [0.45, '#f6cf83'], [1, '#c98c3c']].forEach(([at, colour]) => all.addColorStop(at, colour));
+    Object.assign(pen, {fillStyle: all, shadowColor: 'rgba(255,186,92,.5)', shadowBlur: 34 * part});
+    pen.fill(panel(edge, edge, wide, high, 13 * part));
+    Object.assign(pen, {shadowColor: 'transparent', shadowBlur: 0, strokeStyle: 'rgba(92,52,14,.75)', lineWidth: 1.6 * part});
+    pen.stroke(panel(edge + 7 * part, edge + 7 * part, wide - 14 * part, high - 14 * part, 9 * part));
+    for (const x of [edge + 31 * part, edge + wide - 31 * part]) diamond(pen, x, edge + high / 2, 5.5 * part, '#7a4716');
+    capitals(pen, text.toUpperCase(), one.width / 2, edge + high / 2, type, gap, {weight: 700, fill: '#2b1706', shadow: false});
+    return one;
+  });
+}
+/** A line of small letters */
+const small = (text, size, colour, weight = 700, gap = 0.4) => sheet('small ' + text, () => {
+  const part = height / 1080, type = size * part, font = `${weight} ${type}px "Alegreya Sans"`, rows = text.split('\n'), [, probe] = easel(8, 8);
+  Object.assign(probe, {font, letterSpacing: `${gap * part}px`});
+  const [one, pen] = easel(Math.max(...rows.map(row => probe.measureText(row).width)) + 2 * type, (0.6 + 1.24 * rows.length) * type);
+  Object.assign(pen, {font, letterSpacing: `${gap * part}px`, textBaseline: 'middle', textAlign: rows.length > 1 ? 'left' : 'center', fillStyle: colour, shadowColor: 'rgba(2,6,8,.95)', shadowBlur: 0.35 * type});
+  for (let n = 0; n < 2; ++n) rows.forEach((row, i) => pen.fillText(row, rows.length > 1 ? type : one.width / 2, (0.92 + 1.24 * i) * type));
+  return one;
+});
+/** The code that a phone reads, on a light panel with a line of gold */
+const square = address => sheet('code', () => {
+  const part = height / 1080, rows = code(`https://${address}/`), side = Math.round(5 * part), whole = (rows.length + 5) * side, cut = 9 * part, edge = 14 * part, [one, pen] = easel(whole + 2 * edge, whole + 2 * edge);
+  Object.assign(pen, {fillStyle: '#f6ebd2', shadowColor: 'rgba(2,6,8,.9)', shadowBlur: 12 * part});
+  pen.fill(panel(edge, edge, whole, whole, cut));
+  Object.assign(pen, {shadowColor: 'transparent', strokeStyle: LINE, lineWidth: 2 * part});
+  pen.stroke(panel(edge, edge, whole, whole, cut));
+  pen.fillStyle = '#1b1108';
+  rows.forEach((row, y) => row.forEach((on, x) => { if (on) pen.fillRect(Math.round(edge + 2.5 * side) + x * side, Math.round(edge + 2.5 * side) + y * side, side, side); }));
+  return one;
+});
 
 // ---- Shots
 const KINDS = {
@@ -413,32 +526,54 @@ const KINDS = {
     paint('light', {before, after, wakes: wakes(now, shot.lamps), front: between(-0.1, 1.14, comes), time, glow: 0, warm: shot.warm ?? WARM, shape: [1, height / width],
       part: [left, top, wide, wide], lamp: [(shot.lamps[0][0] - left) / wide, (shot.lamps[0][1] - top) / wide]}, WHOLE, onto);
   },
-  /** Recordings in windows of their own, each in its shape: {film, at: when it lights up, frame: [left, top, wide, high] of a picture 1080 high} */
+  /** Recordings in windows of their own, one before the other: {film, at: when it lights up, frame: [left, top, wide, high] of a picture 1080 high, part: what one sees of it, marks: the colours below it} */
   async windows(shot, time, onto) {
-    dark(onto);
-    for (const {film: name, at, frame, starts = 0} of shot.windows) {
+    const [first] = shot.windows;
+    paint('spread', {film: await film(first.film, Math.round(time * RATE) + (first.starts ?? 0), 32, 18, 'spread'), part: WHOLE, light: 0.42 * soft(passed(time, 0, 0.4))}, WHOLE, onto);
+    for (const [i, {film: name, at, frame, starts = 0, marks = [], part = [0, 0, 1]}] of shot.windows.entries()) {
       if (time < at) continue;
-      const place = frame.map(value => value * height / 1080), one = await film(name, Math.round(time * RATE) + starts, 2 * Math.round(place[2] / 2), 2 * Math.round(place[3] / 2));
-      onDark(one, WHOLE, place, soft(passed(time, at, at + 0.25)), 1 - soft(passed(time, at, at + 0.7)), onto);
+      const place = frame.map(value => value * height / 1080), one = await film(name, Math.round(time * RATE) + starts, ...[2, 3].map(k => 2 * Math.round(place[k] / part[2] / 2)));
+      onDark(one, [...part, part[2]], place, soft(passed(time, at, at + 0.25)), 1 - soft(passed(time, at, at + 0.7)), onto);
+      if (marks.length) { const sign = heroes(i, marks); over(sign, centred(sign, frame[1] + frame[3] + 1.6, frame[0] + frame[2] / 2), soft(passed(time, at + 0.1, at + 0.4)), onto); }
     }
   },
   /** One recording of a program whose window changes its shape (film.py, PULLED). Its places stand in a list, and below it the systems light up that have such a screen */
   async shapes(shot, time, onto) {
     const number = Math.round(time * RATE) + (shot.starts ?? 0), places = shot.track.places, [left, top, wide, high] = places[Math.min(number, places.length - 1)], since = shot.beats.findLast(beat => time >= beat) ?? 0;
-    dark(onto);
-    onDark(await film(shot.film, number), [left, top, wide, high], [left * width, top * height, wide * width, high * height], 1, 1 - soft(passed(time, since, since + 0.6)), onto);
-    for (const [i, row] of shot.names.entries()) over(names(row, i, false), WHOLE, 0.3, onto);
-    for (const [i, row] of shot.names.entries()) for (const [k, {at}] of row.entries()) over(names(row, i, true, k), WHOLE, soft(passed(time, at, at + 0.2)), onto);
+    const whole = soft((wide - 0.9) / 0.1), one = await film(shot.film, number);
+    paint('spread', {film: await film(shot.film, number, 96, 54, 'spread'), part: [left, top, wide, high], light: 0.4}, WHOLE, onto);
+    if (whole < 1) onDark(one, [left, top, wide, high], [left * width, top * height, wide * width, high * height], 1, (1 - soft(passed(time, since, since + 0.6))) * (1 - whole), onto);
+    else paint('picture', {film: one, part: WHOLE, light: 1, seen: 1}, WHOLE, onto);
+    over(FOOT(), WHOLE, whole, onto);
+    paintSystems(shot.systems, at => soft(passed(time, at, at + 0.35)), onto);
   },
-  /** The last card. The title of the game stops and gets dark, only its name stays as it is, and the rest comes below it */
+  /** The last card. From the lamps of the heroes the light goes over the title of the game, whose name stays, and below it comes what one can do now */
   async card(shot, time, onto) {
-    paint('picture', {film: await film(shot.film, shot.still), part: WHOLE, light: between(1, shot.light, soft(passed(time, 0, 0.6))), seen: 1}, WHOLE, onto);
-    over(sheet('name', () => logo), [604 / 1920, 17 / 1080, 712 / 1920, 712 * LOGO.high / LOGO.wide / 1080], 1, onto);
-    over(card(shot), WHOLE, soft(passed(time, 0.2, 0.75)), onto);
+    const number = Math.round(time * RATE), ours = await taken(shot, shot.film, number + (shot.starts ?? 0)), [left, top, wide] = view(shot, time), comes = passed(time, 0, shot.takes), after = comes < 1 ? layer('after') : onto;
+    paintView(ours, [left, top, wide], after);
+    over(TOP(), WHOLE, 1, after);
+    over(FOOT(), WHOLE, 1, after);
+    const grows = soft(passed(time, shot.takes - 0.1, shot.takes + 0.9)), across = between(712, 800, grows), name = sheet('name', () => { const [one, pen] = easel(800 * height / 1080, 364 * height / 1080); pen.imageSmoothingQuality = 'high'; pen.drawImage(logo, 0, 0, one.width, one.height); return one; });
+    write(name, [0.5 - across / 3840, between(17, 28, grows) / 1080, across / 1920, across * LOGO.high / LOGO.wide / 1080], 1, after, 1, between(0.2, 0.85, passed(time, 1.9, 2.9)));
+    if (comes < 1) {
+      const before = layer('before');
+      paint('picture', {film: await film(shot.title.film, shot.title.starts + number), part: WHOLE, light: 1, seen: 1}, WHOLE, before);
+      over(FOOT(), WHOLE, 1, before);
+      paint('light', {before, after, wakes: wakes(ours, shot.lamps), front: between(-0.1, 1.14, comes), time, glow: 0, warm: WARM, shape: [1, height / width], part: [left, top, wide, wide], lamp: [(shot.lamps[0][0] - left) / wide, (shot.lamps[0][1] - top) / wide]}, WHOLE, onto);
+    }
+    paintSystems(shot.systems, () => 1, onto);
+    const [now, does] = shot.offers, button = plate(does), says = words({text: now, size: 25, long: 150}), where = small(shot.address, 30, '#fff3d6'), whose = small(shot.whose, 18, '#b4bfcc', 400), reads = square(shot.address);
+    write(says, centred(says, 702), soft(passed(time, 0.5, 1)), onto);
+    write(button, centred(button, 763), soft(passed(time, 0.5, 1)), onto, 1, between(0.2, 0.85, passed(time, 2.3, 3.1)));
+    write(where, centred(where, 1010), soft(passed(time, 0.9, 1.4)), onto);
+    const seen = soft(passed(time, 1.1, 1.6));
+    over(reads, [(1824 + 14) / 1920 - reads.wide / width, (1026 + 14) / 1080 - reads.high / height, reads.wide / width, reads.high / height], seen, onto);
+    over(whose, [(96 - 20) / 1920, (1026 + 6) / 1080 - whose.high / height, whose.wide / width, whose.high / height], seen, onto);
   },
 };
+const FOOT = () => shade('foot', [[0, 0], [0.5, 0], [0.66, 0.42], [0.8, 0.8], [1, 0.93]]), TOP = () => shade('head', [[0, 0.62], [0.2, 0.42], [0.38, 0], [1, 0]]), BELOW = () => shade('below', [[0, 0], [0.68, 0], [0.86, 0.6], [1, 0.72]]);
+const heroes = (number, marks) => sheet('hero ' + number, () => { const part = height / 1080, [one, pen] = easel((marks.length * 22 + 20) * part, 30 * part); marks.forEach((colour, i) => diamond(pen, (21 + 22 * i) * part, one.height / 2, 7.5 * part, colour)); return one; });
 const WARM = [1, 0.72, 0.4];
-const dark = onto => { gl.bindFramebuffer(gl.FRAMEBUFFER, onto?.frame ?? null); gl.clearColor(0.016, 0.02, 0.03, 1); gl.clear(gl.COLOR_BUFFER_BIT); };
 function onDark(one, part, frame, seen, shines, onto) {
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -472,8 +607,9 @@ async function compose(number) {
   const since = time - shot.from, left = shot.to - time, whole = layer('whole');
   await KINDS[shot.kind](shot, since, whole);
   if (shot.says) { // one line below the middle, never less than a second and a half
-    const {text, from, to} = shot.says, one = line(text), wide = one.wide / width, high = one.high / height;
-    over(one, [0.5 - wide / 2, 0.86 - high / 2, wide, high], soft(passed(since, from, from + 0.3)) * (1 - soft(passed(since, to - 0.3, to))), whole);
+    const {from, to} = shot.says, one = words(shot.says), seen = 1 - soft(passed(since, to - 0.3, to));
+    over(BELOW(), WHOLE, soft(passed(since, from, from + 0.4)) * seen, whole);
+    write(one, centred(one, WORDS * 1080), soft(passed(since, from, from + 0.6)), whole, seen);
   }
   paint('out', {film: whole, light: (shot.comes ? soft(passed(since, 0, shot.comes)) : 1) * (shot.goes ? soft(passed(left, 0, shot.goes)) : 1), time});
 }

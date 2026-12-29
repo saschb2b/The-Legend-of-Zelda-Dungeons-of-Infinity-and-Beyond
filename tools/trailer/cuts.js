@@ -28,6 +28,13 @@ const after = (from, long, ...films) => films.map(([film, starts, part, more], i
   const begins = from + long.slice(0, i).reduce((sum, each) => sum + each, 0);
   return {from: begins, to: begins + long[i], kind: 'film', film, starts, part, ...more};
 });
+/** All systems of a release in groups: a drawing (stage.js, SIGNS), the name, and with which second of `any-screen` it lights up */
+const SYSTEMS = [
+  [['computer', 'Windows', 6], ['laptop', 'macOS', 4], ['terminal', 'Linux', 5]], [['deck', 'Steam Deck', 4], ['handheld', 'PortMaster', 2]],
+  [['phone', 'Android', 0], ['slim', 'iPhone', 0], ['tablet', 'iPad', 3]], [['globe', 'Browser', 1]],
+];
+/** The colours of the four heroes, as the game marks them */
+const FOUR = ['#7fdc5c', '#ff5b48', '#56a9ff', '#b98cff'];
 CUTS.trailer = {
   seconds: 97.5,
   shots: [
@@ -35,7 +42,7 @@ CUTS.trailer = {
     // The castle: four long pictures. Two of them begin as they were drawn
     {from: 15, to: 18, kind: 'film', film: 'castle-light', starts: 4, part: [[0.13, 0.03, 0.72], [0.02, 0.01, 0.72]]},
     {from: 18, to: 21, kind: 'light', old: 'castle-hall-old', first: 0, ours: 'castle-hall', starts: 0, light: [0.75, 1.9], lamps: HALL, part: [[0.1, 0, 0.8], [0.155, 0, 0.69]]},
-    {from: 21, to: 24, kind: 'film', film: 'castle-windows', starts: 0, part: [[0.11, 0, 0.78], [0.17, 0, 0.67]], says: {text: 'An old world in a new light.', from: 0.3, to: 2.9}},
+    {from: 21, to: 24, kind: 'film', film: 'castle-windows', starts: 0, part: [[0.11, 0, 0.78], [0.17, 0, 0.67]], says: {text: 'An old world in a new light', from: 0.3, to: 2.9}},
     {from: 24, to: 27, kind: 'light', old: 'castle-pool-old', first: 0, ours: 'castle-pool', starts: 0, light: [0.75, 1.7], lamps: POOL, part: [[0.09, 0.02, 0.82], [0.13, 0.05, 0.73]]},
     // Every run is another one. One long, two short, as the drums do it
     ...after(27, [1, 0.5, 0.5, 1, 0.5, 0.5, 1, 1],
@@ -49,28 +56,27 @@ CUTS.trailer = {
     // The village: one look into the sky, then one walk through the whole year
     {from: 39, to: 42, kind: 'film', film: 'village-morning', starts: 0, comes: 0.5},
     {from: 42, to: 48, kind: 'turns', films: ['village-spring', 'village-summer', 'village-autumn', 'village-winter'], at: [1.5, 3, 4.5], takes: 0.5, starts: 10, lamps: [[0.5, 0.6]],
-      says: {text: 'A village that changes with the year.', from: 0.4, to: 5.6}},
+      says: {text: 'A village for every season', from: 0.4, to: 5.6}},
     {from: 48, to: 51, kind: 'film', film: 'village-night', starts: 10, part: [[0, 0.02, 0.92], [0.08, 0.05, 0.92]]},
     ...after(51, [1.5, 1.5], ['village-hearth', 0, [[0.13, 0.03, 0.75], [0.17, 0.06, 0.67]]], ['village-feast', 6, [[0.14, 0.02, 0.76], [0.17, 0.04, 0.69]]]),
     // The arcade
     ...after(54, [3, 2, 2, 2], ['arcade-hall', 0, [[0.05, 0.08, 0.9], [0.13, 0.14, 0.76]]], ['arcade-dance', 0, [[0.17, 0.16, 0.64], [0.21, 0.19, 0.57]]],
       ['arcade-tower', 25, [[0.22, 0.2, 0.62], [0.22, 0.04, 0.62]]], ['arcade-cucco', 20, [[0.24, 0.09, 0.66], [0.29, 0.14, 0.58]]]),
-    // Together: four on one screen until they part and the picture divides, then four programs in one adventure
-    {from: 63, to: 66, kind: 'film', film: 'together-one', starts: 0, says: {text: 'Up to four players', from: 0.3, to: 2.9}},
-    {from: 66, to: 70.5, kind: 'windows', says: {text: 'One screen. Home network. Online.', from: 0.5, to: 4.4}, goes: 0.3, windows: [
-      {film: 'together-0', at: 0, frame: [340, 54, 848, 477]}, {film: 'together-1', at: 0.5, frame: [340, 561, 446, 279]},
-      {film: 'together-2', at: 1, frame: [816, 561, 372, 279]}, {film: 'together-3', at: 1.5, frame: [1218, 54, 363, 786]}]},
+    // Together: four on one screen until they part and the picture divides, then four programs in one adventure, each on a screen of its own shape
+    {from: 63, to: 64.5, kind: 'film', film: 'together-one', starts: 36, says: {text: 'Up to four players', marks: FOUR, from: 0.3, to: 9}},
+    {from: 64.5, to: 66, kind: 'film', film: 'together-one', starts: 372, says: {text: 'Up to four players', marks: FOUR, from: -1, to: 1.4}},
+    {from: 66, to: 70.5, kind: 'windows', says: {text: 'On one screen · Or online', from: 0.5, to: 4.4}, goes: 0.3, windows: [
+      {film: 'online-0', at: 0, frame: [228, 56, 1072, 452], part: [0.1, 0, 0.8], marks: [FOUR[0]]}, {film: 'online-1', at: 0.5, frame: [228, 536, 550, 310], part: [0.12, 0, 0.8], marks: [FOUR[1], FOUR[1]]},
+      {film: 'online-2', at: 1, frame: [806, 536, 494, 310], part: [0.05, 0, 0.9], marks: [FOUR[2], FOUR[2], FOUR[2]]}, {film: 'online-3', at: 1.5, frame: [1328, 56, 364, 790], marks: [FOUR[3], FOUR[3], FOUR[3], FOUR[3]]}]},
     // Further down
     ...after(70.5, [1.5, 1.5, 1.5, 1.5], ['deep-sand', 0, [[0.18, 0.17, 0.62], [0.18, 0.08, 0.62]]], ['deep-lake', 0, [[0.06, 0.03, 0.78], [0.13, 0.03, 0.76]]],
       ['deep-falls', 0, [[0.2, 0.14, 0.62], [0.2, 0.05, 0.62]]], ['deep-fountain', 0, [[0.17, 0.02, 0.69], [0.21, 0.06, 0.6]]]),
     // The castle in the sky, behind him
     {from: 76.5, to: 79.5, kind: 'film', film: 'sky-arrival', starts: 115, comes: 0.3},
     {from: 79.5, to: 82.5, kind: 'film', film: 'sky-door', starts: 0, goes: 0.5},
-    // Any screen, and the card grows out of the last one
-    {from: 82.5, to: 90.5, kind: 'shapes', film: 'any-screen', along: 'any-screen', beats: [0, 1, 2, 3, 4, 5, 6, 7], names: [
-      [{text: 'Android', at: 0}, {text: 'iPhone', at: 0}, {text: 'Browser', at: 1}, {text: 'PortMaster', at: 2}, {text: 'iPad', at: 3}],
-      [{text: 'Steam Deck', at: 4}, {text: 'macOS', at: 4}, {text: 'Linux', at: 5}, {text: 'Windows', at: 6}]]},
-    {from: 90.5, to: 97.5, kind: 'card', film: 'any-screen', still: 479, light: 0.16, name: 'Out now. Free.', address: 'saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond',
-      systems: [['computer', 'Windows', 'macOS', 'Linux'], ['handheld', 'Steam Deck', 'PortMaster|handhelds'], ['phone', 'Android', 'iPhone', 'iPad'], ['window', 'Browser|nothing to install']]},
+    // Any screen: its window changes on every beat, and below it the systems light up that have such a one. They stay for the card, and so does the name
+    {from: 82.5, to: 90.5, kind: 'shapes', film: 'any-screen', along: 'any-screen', beats: [0, 1, 2, 3, 4, 5, 6, 7], systems: SYSTEMS},
+    {from: 90.5, to: 97.5, kind: 'card', film: 'heroes', starts: 0, part: [[0.226, 0.215, 0.56], [0.24, 0.232, 0.53]], lamps: [[0.36, 0.5], [0.45, 0.56], [0.55, 0.56], [0.64, 0.5]], takes: 1, title: {film: 'any-screen', starts: 480}, systems: SYSTEMS,
+      offers: ['Available now', 'Free download'], address: 'saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond', whose: 'Based on Dungeons of Infinity\nby Justin Bohemier.\nUnofficial fan project. The Legend\nof Zelda belongs to Nintendo.'},
   ],
 };
