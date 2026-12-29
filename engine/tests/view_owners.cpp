@@ -356,24 +356,26 @@ bool is_on_way(double x, double y, const Owner& body, double across, double down
     return false;
 }
 
-// A branch can move in the light without its tree standing in the room. Keep a second canvas with just the leaves at this instant.
-// A place that no body accounts for must have exactly the shade of a leaf there, and only in the main light.
-std::vector<uint8_t> shade_of_leaves(const HdView::Parts& parts, Graphics& graphics, int width, int height) {
+// A branch outside a window or a creature swimming overhead has no body in the room.
+// Its shade must match the same moment on a separate canvas, in the main light alone.
+std::vector<uint8_t> shade_from_above(const HdView::Parts& parts, Graphics& graphics, const ShaderSet& shaders, int width, int height) {
     std::vector<uint8_t> pixels;
     const auto before = graphics.settings();
     int canvas = 0;
+    const auto begin = [&] {
+        if (canvas) return;
+        canvas = graphics.add_surface(width, height);
+        graphics.set_target(canvas);
+        graphics.set_colour_writes(true, true, true, true);
+        graphics.set_blending(true);
+        graphics.clear(0);
+    };
     parts.rooms.each([&](const RoomModel& model) {
         const Sunlight& light = parts.lighting.room(model.index).sunlight;
         for (int i = 0; i < light.count; i++) {
             const RoomWindow& window = light.panes[i].window;
             if (window.style != RoomWindow::kBreach) continue;
-            if (!canvas) {
-                canvas = graphics.add_surface(width, height);
-                graphics.set_target(canvas);
-                graphics.set_colour_writes(true, true, true, true);
-                graphics.set_blending(true);
-                graphics.clear(0);
-            }
+            begin();
             FloorPair::each(parts.scene.atlas, [&](bool upper) {
                 FloorPair::use(graphics, parts.scene.atlas, upper);
                 const LeafField field = leaf_field_of(light, window, upper ? 0 : static_cast<float>(kLowerFloor));
@@ -381,6 +383,13 @@ std::vector<uint8_t> shade_of_leaves(const HdView::Parts& parts, Graphics& graph
             });
         }
     });
+    if (parts.lighting.passing_shade.strength > 0) {
+        begin();
+        FloorPair::each(parts.scene.atlas, [&](bool upper) {
+            FloorPair::use(graphics, parts.scene.atlas, upper);
+            parts.lighting.passing_shade.draw(graphics, shaders);
+        });
+    }
     if (canvas) {
         graphics.reset_target();
         pixels.resize(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
@@ -399,7 +408,7 @@ void Tour::look_at_canvas(Findings& all, const std::string& there) {
     if (width <= 0 || height <= 0) return check(false, there + ": there is no canvas with shadows");
     std::vector<uint8_t> pixels(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
     graphics.read(canvas, {0, 0, width, height}, pixels.data());
-    const auto leaves = shade_of_leaves(parts, graphics, width, height);
+    const auto overhead = shade_from_above(parts, graphics, engine->hd_view.shaders(), width, height);
     std::vector<Owner> bodies;
     for (const Stand& stand : parts.stands) bodies.push_back(body_of(stand));
     const Rectangle& seen = parts.scene.atlas.above;
@@ -457,7 +466,7 @@ void Tour::look_at_canvas(Findings& all, const std::string& there) {
                         near = fire.sum() > 0 && is_on_way(x, y, body, across / far * length, down / far * length, 0.2 * body.tall + 2);
                     }
                 }
-                if (!main && !leaves.empty()) main = leaves[static_cast<size_t>(pixel - pixels.data()) + 3] == pixel[3];
+                if (!main && !overhead.empty()) main = overhead[static_cast<size_t>(pixel - pixels.data()) + 3] == pixel[3];
                 if (main && near) continue;
                 all.stray++;
                 all.where_stray = there + at(x, y) + (upper ? " on the upper floor" : " on the lower floor") + (main ? "" : ", of the main light") + (near ? "" : ", of all light");
