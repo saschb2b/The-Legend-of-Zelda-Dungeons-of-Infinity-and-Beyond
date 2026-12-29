@@ -6957,8 +6957,8 @@ msgstr "Há outras coisas em {folder}, por isso a pasta savedata continua lá. S
 
 #. One line under the opening light if the game needs more than ten seconds to prepare its pictures
 msgctxt "start.preparing"
-msgid "Getting ready. Next time will be quicker."
-msgstr "Preparando o jogo. Da próxima vez será mais rápido."
+msgid "Getting ready. The first start takes longest."
+msgstr "Preparando o jogo. A primeira vez demora mais."
 
 #. One word in small letters under a little light, while the game opens or a floor is made
 msgctxt "start.wait"

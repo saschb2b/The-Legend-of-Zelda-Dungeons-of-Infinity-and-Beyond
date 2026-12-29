@@ -8,7 +8,7 @@ msgstr ""
 
 #. One line under the opening light if the game needs more than ten seconds to prepare its pictures
 msgctxt "start.preparing"
-msgid "Getting ready. Next time will be quicker."
+msgid "Getting ready. The first start takes longest."
 
 #. One word in small letters under a little light, while the game opens or a floor is made
 msgctxt "start.wait"
