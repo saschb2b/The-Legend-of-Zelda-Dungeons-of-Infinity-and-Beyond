@@ -282,3 +282,17 @@ function NovaRules_Defence() {
     global.Inventory.ItemData[ItemClass.Heart].Amount = 16;
     NovaRules_Gear(0, 0, -1, -1);
 }
+// How many enemies come as guests to a room for two, for three and for four: into one that has few, one that is nearly full and one that is full for two already
+function NovaRules_Guests() {
+    for (var is_large = 0; is_large < 2; is_large++) for (var foes = 4; foes < 15; foes += 3) {
+        var text = "";
+        for (var heroes = 2; heroes <= NovaPartyMost; heroes++) text += (heroes == 2 ? "" : " ") + string(NovaPartyFoes_Wanted(heroes, is_large == 1, 0, foes));
+        NovaRules_Tell("guests in " + (is_large == 1 ? "a large room" : "a small room") + " with " + string(foes) + " enemies, for two, three and four", text);
+    }
+    var one_by_one = "", had = 0;
+    for (var heroes = 2; heroes <= NovaPartyMost; heroes++) {
+        had = max(had, NovaPartyFoes_Wanted(heroes, true, had, 5 + had));
+        one_by_one += (heroes == 2 ? "" : " ") + string(had);
+    }
+    NovaRules_Tell("guests in a large room with 5 enemies once the second, the third and the fourth of them have come in one after the other", one_by_one);
+}

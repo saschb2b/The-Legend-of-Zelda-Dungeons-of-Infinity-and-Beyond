@@ -91,7 +91,7 @@ void WallCourses::put_flat(const Run& run, const Stone& stone, std::vector<Node>
             if (own >= 0) kept.push_back(here);
             if ((own >= 0) == (other >= 0)) continue;
             const double part = own / (own - other);
-            kept.push_back({mix(here.along, next.along, part), mix(here.back, next.back, part), mix(here.z, next.z, part), {}, mix(here.open, next.open, part),
+            kept.push_back({mix(here.along, next.along, part), mix(here.back, next.back, part), mix(here.z, next.z, part), here.normal + (next.normal - here.normal) * part, mix(here.open, next.open, part),
                             mix(here.across, next.across, part), mix(here.up, next.up, part)});
         }
         face = std::move(kept);
@@ -99,11 +99,11 @@ void WallCourses::put_flat(const Run& run, const Stone& stone, std::vector<Node>
     Vector normal = normal_of(face);
     if (length(normal) < 1e-6) return;
     normal = unit(normal);
+    for (Node& node : face) node.normal = grid_.snows ? unit(normal + node.normal) : normal;
     keep([&](const Node& node) { return node.along - from; });
     keep([&](const Node& node) { return to - node.along; });
     if (run.lower > 0) keep([&](const Node& node) { return node.z - run.high * run.lower; });
     if (run.upper < 1) keep([&](const Node& node) { return run.high * run.upper - node.z; });
-    for (Node& node : face) node.normal = normal;
     for (size_t at = 1; at + 1 < face.size(); at += 2) {
         for (const size_t which : {size_t{0}, at, at + 1, std::min(at + 2, face.size() - 1)}) corners.push_back(corner(run, top ? stone.top : stone.front, stone.lit, face[which], plain));
     }
@@ -147,6 +147,11 @@ void WallCourses::add_rock(const Run& run, const Crag::Wall& wall, bool on_top, 
                 for (int i = face.first; i < face.first + face.count; i++) {
                     const Crag::Point& point = lump.points[static_cast<size_t>(i)];
                     nodes.push_back(node_of(run, wall, point));
+                    if (grid_.snows && !on_top) {
+                        // Snow rounds off the shoulder of a stone. Carry the slope across the small faces that meet there.
+                        const Vector out{point.along - lump.along, point.out + 1, point.up - lump.up};
+                        nodes.back().normal = unit(out) * 0.85;
+                    }
                     // It is worn.
                     if (on_top) nodes.back().up = behind ? 0.5 + std::max(-point.out - 1.0, 0.0) / 38 : point.raised > 0.3 ? 0.5 : 0.42;
                 }
