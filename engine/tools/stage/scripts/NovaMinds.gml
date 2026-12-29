@@ -118,7 +118,7 @@ function NovaMinds_Look(frame, notes) {
     return [
         ["stands in a wall", walks && !moves && !NovaParty_IsFree(x, y), 60],
         ["is in another room than his picture", himself && !moves && !falls && room_now != global.CurrentRoomIndex, 60],
-        ["is not in the picture that he shares", !seen && !falls, 60],
+        ["is not in the picture that he shares", !seen && !falls && !NovaPartyScene_HoldsFriend(), 60], // while a friend is told something they all look there
         ["rides on nobody", NovaDoes == NovaPartyDoes.Rides && !is_held, 3],
         ["holds nobody", holds >= 0 && global.NovaParty.heroes[max(holds, 0)].NovaDoes != NovaPartyDoes.Rides, 3],
         ["flies for too long", NovaDoes == NovaPartyDoes.Flies, 120],
