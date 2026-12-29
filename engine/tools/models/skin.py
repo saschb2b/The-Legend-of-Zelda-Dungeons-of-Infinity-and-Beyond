@@ -6,7 +6,6 @@ paper of 1998). Another tone counts like another place, so the pale edge of a br
 
 What a drawing shows lies on a sheet (`Sheet`): aside, its row, and how far it stands out to the viewer. That is how a relief is made that leans back. The sheet moves each row to where it stands upright.
 """
-import hashlib
 import heapq
 import math
 from pathlib import Path
@@ -1191,8 +1190,4 @@ def carve(figure, parts, strips, tones, box, faces, step, sheet, foot=3, half=Tr
 
 def write(path, grades, views, script):
     """As in sculpture.py. The file knows this one, too: whoever changes it makes again all that use it."""
-    size, scripts = sculpture.write(path, grades, views, script), (script, __file__, sculpture.__file__)
-    file = bytearray(Path(path).read_bytes())
-    file[8:16] = hashlib.sha256(b''.join(Path(each).read_bytes() for each in scripts)).digest()[:8]
-    Path(path).write_bytes(file)
-    return size
+    return sculpture.write(path, grades, views, script, __file__)
