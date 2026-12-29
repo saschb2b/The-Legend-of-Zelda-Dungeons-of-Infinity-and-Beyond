@@ -11,6 +11,7 @@ Linux, macOS and Windows get online play (engine/docs/ONLINE.md) if FOLDER has E
 five EOS_… values of VALUES. BEYOND_EOS=FOLDER does the same. Without one of them the package is the same but for that.
 """
 import argparse
+import datetime
 import hashlib
 import html
 import json
@@ -23,6 +24,7 @@ import struct
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -251,18 +253,100 @@ def linux(version, program=None, out=DIST):
                           "-DCMAKE_EXE_LINKER_FLAGS='-static-libstdc++ -static-libgcc -no-pie'",  # file managers do not start a PIE
                           after='strip -g /out/beyond')  # keeps the names of the functions, which say where it hangs or crashes
         check_needs(program, {'libc.so.6', 'libm.so.6', 'libdl.so.2', 'libpthread.so.0', 'librt.so.1', 'ld-linux-x86-64.so.2'}, 31)
-    return app_image(program, out)
+    return app_image(version, program, out)
+
+
+# The page serves these whole frames at permanent addresses, independently of its films.
+LINUX_SHOTS = ('lanterns', 'temple', 'battle', 'arcade')
+
+
+def locale_of(code):
+    """AppStream and desktop entries use locale names, including the two Chinese translations."""
+    return {'en': '', 'zh-Hans': 'zh_CN', 'zh-Hant': 'zh_TW'}.get(code, code.replace('-', '_'))
+
+
+def linux_words():
+    """Only the sentences that the website and the game do not have."""
+    return json.loads((HERE / 'linux/catalogue.json').read_text(encoding='utf-8'))
 
 
 def entry_of_apps():
-    """The entry in a desktop's list of apps, with its comment in every language: Comment[pt_BR]=…"""
-    comments = {'' if language == 'en' else f'[{language.replace("-", "_")}]': texts['setup.about'] for language, texts in words('setup').items()
-                if 'setup.about' in texts}
+    """The desktop and the catalogue share a summary. Prefer the game's translation when it has one."""
+    comments = {code: texts['setup.about'] for code, texts in words('setup').items() if 'setup.about' in texts}
+    for code, extra in linux_words().items():
+        if 'summary' in extra and (ROOT / f'game/text/site.{code}.json').exists():
+            comments.setdefault(code, extra['summary'])
     entry = (HERE / 'linux/beyond.desktop').read_text(encoding='utf-8')
-    return entry.replace('Comment=\n', ''.join(f'Comment{language}={text}\n' for language, text in comments.items()))
+    lines = [f'Comment={comments.pop("en")}']
+    lines.extend(f'Comment[{locale_of(code)}]={text}' for code, text in comments.items())
+    return entry.replace('Comment=\n', '\n'.join(lines) + '\n')
 
 
-def app_image(program, out):
+def catalogue_pages(online):
+    """Keep the original English paragraph first, followed by its translations."""
+    extra = linux_words()
+    folder = ROOT / 'game/text'
+    languages = {file.stem.split('.')[1] for file in folder.glob('site.*.json')}
+    pages = {}
+    for code in ['en', *sorted(languages - {'en'})]:
+        page = json.loads((folder / f'site.{code}.json').read_text(encoding='utf-8'))
+        join = '' if code in ('ja', 'zh-Hans', 'zh-Hant') else ' '
+        pages[locale_of(code)] = {
+            'game': page['intro'] + join + page['runs.rules'],
+            'start': page['first'] + join + extra[code]['terms' if online else 'gpl'],
+            'lanterns': page['world.night'], **extra[code]}
+    return pages
+
+
+def metainfo(version, entry, online):
+    """The AppStream page that Linux catalogues read without starting the game."""
+    def translated(parent, tag, language, text):
+        ET.SubElement(parent, tag, {'xml:lang': language} if language else {}).text = text
+
+    desktop = dict(line.split('=', 1) for line in entry.splitlines() if '=' in line)
+    source = 'https://github.com/' + json.loads((HERE / 'recomplauncher.json').read_text())['repo']
+    component = ET.Element('component', type='desktop-application')
+    ET.SubElement(component, 'id').text = PACKAGE
+    ET.SubElement(component, 'metadata_license').text = 'CC0-1.0'
+    ET.SubElement(component, 'project_license').text = 'LicenseRef-proprietary=' + HOME + 'terms.txt' if online else 'GPL-3.0-only'
+    ET.SubElement(component, 'name').text = desktop['Name']
+    for key, text in desktop.items():
+        if key.startswith('Comment'):
+            translated(component, 'summary', key.removeprefix('Comment').strip('[]'), text)
+    pages = catalogue_pages(online)
+    description = ET.SubElement(component, 'description')
+    for paragraph in ('game', 'start'):
+        for language, texts in pages.items():
+            translated(description, 'p', language, texts[paragraph])
+    ET.SubElement(component, 'launchable', type='desktop-id').text = PACKAGE + '.desktop'
+    for kind, address in (('homepage', HOME), ('bugtracker', source + '/issues'), ('vcs-browser', source)):
+        ET.SubElement(component, 'url', type=kind).text = address
+    ET.SubElement(ET.SubElement(component, 'developer', id='io.github.saschb2b'), 'name').text = 'Saschb2b'
+    categories = ET.SubElement(component, 'categories')
+    for category in desktop['Categories'].rstrip(';').split(';'):
+        ET.SubElement(categories, 'category').text = category
+    pictures = ET.SubElement(component, 'screenshots')
+    for i, name in enumerate(LINUX_SHOTS):
+        shot = ET.SubElement(pictures, 'screenshot', {'type': 'default'} if i == 0 else {})
+        for language, texts in pages.items():
+            translated(shot, 'caption', language, texts[name])
+        ET.SubElement(shot, 'image', type='source', width='1280', height='720').text = HOME + f'media/linux/{name}.png'
+    # Pixel battles and bones, beer in the pub, and bets with rupees. Online play uses a device ID and has no chat.
+    rating = ET.SubElement(component, 'content_rating', type='oars-1.1')
+    answers = {'violence-cartoon': 'moderate', 'violence-fantasy': 'moderate', 'violence-bloodshed': 'mild', 'violence-desecration': 'mild',
+               'drugs-alcohol': 'moderate', 'language-profanity': 'mild', 'language-humor': 'mild', 'money-gambling': 'moderate',
+               'social-info': 'moderate'}  # optional anonymous statistics
+    if online:
+        answers.update({'social-chat': 'mild', 'social-info': 'intense'})
+    for key, value in answers.items():
+        ET.SubElement(rating, 'content_attribute', id=key).text = value
+    day = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    ET.SubElement(ET.SubElement(component, 'releases'), 'release', version=version, date=day, type='development' if '-' in version else 'stable')
+    ET.indent(component)
+    return ET.tostring(component, encoding='utf-8', xml_declaration=True) + b'\n'
+
+
+def app_image(version, program, out):
     """A single file that starts like a program. In it is a folder with this one, and beside it what file managers and launchers read."""
     work = WORK / 'linux/image'
     shutil.rmtree(work, ignore_errors=True)
@@ -271,10 +355,14 @@ def app_image(program, out):
     shutil.copy(program, folder / TITLE)
     (folder / 'AppRun').symlink_to(TITLE)
     shutil.copy(HERE / 'linux/beyond.png', folder / f'{PACKAGE}.png')
-    (folder / f'{PACKAGE}.desktop').write_text(entry_of_apps(), encoding='utf-8')
+    entry = entry_of_apps()
+    (folder / f'{PACKAGE}.desktop').write_text(entry, encoding='utf-8')
     (folder / '.DirIcon').symlink_to(f'{PACKAGE}.png')
     (folder / 'LICENSE.txt').write_text(licenses('linux'))
     lay(library('linux', 'lib/') | terms('linux'), folder)
+    info = folder / 'usr/share/metainfo'
+    info.mkdir(parents=True)
+    (info / f'{PACKAGE}.metainfo.xml').write_bytes(metainfo(version, entry, (folder / 'licenses/EULA.txt').is_file()))
     shutil.copy(HERE / 'recomplauncher.json', folder)
     in_container('linux', work, 'sh', '-ec', """
         chmod -R u=rwX,go=rX /out/folder

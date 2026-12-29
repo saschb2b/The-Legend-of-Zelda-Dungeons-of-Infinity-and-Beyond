@@ -24,7 +24,7 @@ msgid "On one screen"
 
 #. The whole page for two players with two controllers
 msgctxt "together.couch_detail"
-msgid "While you play, press a button on a second controller."
+msgid "While you play, press {@join} on another controller."
 
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"
