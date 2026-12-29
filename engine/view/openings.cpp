@@ -50,6 +50,8 @@ constexpr Opening kToTheSun = {
     {2.8f,     {1.50f, 1.04f, 0.56f},  {0, 0, 0},               0.010f, 0,     0,     0,      4.0f,  0,         0.30f,    1,      1},
     {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {}, false, false, 0, 1.6f, true, 0, 0, false, 0.26f,
 };
+// gap_sun() in relief_shaders.h relies on kToTheSun having no carried lantern (Passing.w == 0) or below-lake stained windows.
+static_assert(kToTheSun.carried == 0.0f);
 // The ruins (8): where nothing is left of the storey the sun of a late morning comes in over the ledge (storey_ruins.h). It stands high in the north, so this is
 // one field on the floor. Its last 16 pixels lie below the crown of the tree beside it.
 constexpr Opening kToTheWood = {
@@ -70,6 +72,8 @@ constexpr Opening kToTheLake = {
     {1.5f,     {0.91f, 1.18f, 0.77f},  {0.15f, -0.02f, -0.18f}, 0.014f, 0.35f, -0.7f, 0,      2.0f,  0.25f,     0.22f,    0.86f,  0.75f},
     {0.06f, 0.22f, 0.26f}, {0.13f, 0.43f, 0.48f}, {1, 1, 1}, {}, false, false, 0, 1.6f, true, 0, 0, true, 0.25f, 1.8f,
 };
+// lake_rows() in window_shaders.h relies on kToTheLake never carrying positive (rain-on-glass) water.
+static_assert(kToTheLake.light.water <= 0.0f);
 // Moldorm's tower (11): the rock is split, two pixels wide on the ledge and wider above that (fangs.h). It is four in the afternoon, cold and blue, and snow blows in.
 constexpr Opening kToTheSnow = {
     {8, 37, -39, 0, 2, 5}, 17, {7, 34, 3.2f},

@@ -435,18 +435,21 @@ float seen_there() {
 }
 #ifdef FULL
 // Lays it on the floor. Where its surface bends up to the stone, or down to it if it is thick, it catches the light of what stands on that side.
-void lay_free(float level, float sunk, inout float water, inout float seen, inout vec3 colour, inout vec2 slope, inout float gloss, inout float sharpness) {
-    float uneven = noise(world.xy / 70.0).g - 0.5, thick = step(Ground.a, -0.5), damp = lay_damp(level, uneven, colour);
+// Split around pour() and seen_there() so kReliefFull shares one call site of each with regular water.
+vec3 lay_free_before(float level, float sunk, float water, inout vec3 colour, inout vec2 slope, inout float gloss, inout float sharpness, out float uneven, out float thick) {
+    uneven = noise(world.xy / 70.0).g - 0.5;
+    thick = step(Ground.a, -0.5);
+    float damp = lay_damp(level, uneven, colour);
     gloss += mix(0.10 - 0.15 * gloss, -0.7 * gloss, thick) * damp;
     sharpness = mix(sharpness, 0.80, damp * (1.0 - thick));
     slope *= 1.0 - 0.55 * damp;
-    if (water <= 0.01) return;
+    if (water <= 0.01) return colour;
     // It is deeper in joints and between scales.
     if (thick < 0.5) body = 1.0 - (1.0 - body) * exp(-0.9 * sunk * smoothstep(0.1, 0.8, hollow));
     // Below it one sees the floor by the shade of its stones: the light comes from the back.
-    vec3 sea = pour(vec4(0.0), colour * (1.0 - clamp(dot(slope, vec2(0.5, 0.9)), -0.4, 0.4) * (1.0 - 0.45 * body)));
-    // Floors are darker than it in the game's picture, and a film is as light as the floor below it.
-    if (Wet.w < 1.0) seen = min(seen_there() * mix(2.4, 1.0, body), 1.1);
+    return colour * (1.0 - clamp(dot(slope, vec2(0.5, 0.9)), -0.4, 0.4) * (1.0 - 0.45 * body));
+}
+void lay_free_after(vec3 sea, float water, float uneven, float thick, float seen, inout vec3 colour, inout vec2 slope, inout float gloss, inout float sharpness) {
     colour = mix(colour, sea * seen, water);
     slope = mix(slope, lean, water * mix(0.35 + 0.65 * body, 1.0, thick));
     // The scales that the game draws on blood are broad here, and slow, and only a little lighter.
@@ -532,32 +535,11 @@ vec4 flames_in(vec3 at) {
 }
 // The windows of a room in it, where still water would show them. As the net on the bed the waves break them.
 uniform vec3 SeenFoot, SeenTop;  // what one sees through them, at their foot and at their top (Look::put_sunlight)
-vec3 glazed(vec2 at) {
-    vec3 all = stained(at);
-    return all * (1.0 - 0.6 * smoothstep(1.02, 1.12, all.b));
-}
 // A window of small panes in two colours would lie in it as a ribbon, because nothing else of that wall is seen there. So it is one soft gleam, which the ripples make thinner in
 // some places and push a little aside.
 float gleam_in(vec2 place, vec2 at) {
     vec4 ripples = noise(at / vec2(210.0, 62.0) + Wet.z * vec2(0.00016, -0.00012));
     return past_edge(cut_of(vec2(place.x + (ripples.g - 0.5) * 16.0, place.y)), 5.0) * mix(0.3, 1.0, smoothstep(0.30, 0.65, ripples.r));
-}
-vec3 panes_in(vec3 at, vec2 slope) {
-    vec3 all = vec3(0.0);
-    float up = EyeAt.z - at.z;
-    slope *= 1.0 + 1.5 * lies;
-    for (int i = 0; i < 6; i++) {
-        if (float(i) >= Pane.w) break;
-        vec2 window = PaneAt[i].xy - SunFall.xy * PaneAt[i].z, eye = EyeAt.xy - window, along = normalize(eye);
-        float high = PaneAt[i].z - at.z, sum = high + up;
-        vec2 way = at.xy - window - eye * (high / sum);
-        float down = dot(way, along) * sum * sum / (length(eye) * up), aside = dot(way, vec2(along.y, -along.x)) * sum / up;
-        vec2 place = vec2(aside + slope.x * 12.0, (slope.y * 20.0 - down) * 0.62);
-        vec3 seen = mix(SeenTop, SeenFoot, clamp(0.5 + 0.5 * place.y / Pane.z, 0.0, 1.0));
-        asked = float(i);
-        all += seen * (Others.a > 0.0 ? mix(vec3(1.0), Others.rgb, Others.a) * (0.5 * gleam_in(place, at.xy)) : glazed(place) * passes(place, 0.7 + 0.9 * lies));
-    }
-    return all;
 }
 // A ring is light on the side that shows the sky or a lamp, and dark on the other.
 vec3 with_rings(vec3 lit, float water) {
@@ -565,7 +547,7 @@ vec3 with_rings(vec3 lit, float water) {
     return lit * (1.0 + 2.2 * min(turns, 0.0)) + (0.10 + 0.90 * Web.rgb) * min(dull, 1.2) * (1.8 * max(turns, 0.0));
 }
 // `sun` is what of the main light falls here, and `seen` how much one sees of a place in the dark. What shines by itself in the mirror is added to `shines`.
-vec3 on_water(vec3 lit, float water, float seen, vec3 sun, inout vec3 shines) {
+vec3 on_water(vec3 lit, float water, float seen, vec3 sun, vec3 water_panes, inout vec3 shines) {
     float time = Wet.z;
     vec2 on = gl_FragCoord.xy * Screen.xy;
     vec4 mirrored = mirror_at(on + lean * vec2(0.014, 0.022));
@@ -611,7 +593,7 @@ vec3 on_water(vec3 lit, float water, float seen, vec3 sun, inout vec3 shines) {
         // Where the cold shaft touches the pool, the moving crests catch the light before it reaches the bed.
         float flecks = smoothstep(0.04, 0.45, lines + fold * 1.8) * smoothstep(0.12, 0.82, stone.g + lean.x);
         lit += vec3(0.54, 0.68, 0.80) * (down * flecks * water * seen);
-    } else if (Pane.w > 0.0) lit += (panes_in(world, lean) * mix(0.30, 0.36, lies) + sunny * vec3(0.32, 0.24, 0.13)) * (max(0.85 + 0.6 * lines, 0.15) * water * seen);
+    } else if (Pane.w > 0.0) lit += (water_panes * mix(0.30, 0.36, lies) + sunny * vec3(0.32, 0.24, 0.13)) * (max(0.85 + 0.6 * lines, 0.15) * water * seen);
     // A thin light line where its surface bends up to the ground
     return with_rings(lit, water) + mix(vec3(0.20, 0.27, 0.31), 0.32 * Web.rgb, 0.6 * lies) * min(dull, 1.2) * (rim * water * seen);
 }
