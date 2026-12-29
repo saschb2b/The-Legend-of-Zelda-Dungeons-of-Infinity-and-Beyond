@@ -80,6 +80,8 @@ function NovaThird_DrawMark(_layout) {
     if (eye.mark <= 0 || !instance_exists(eye.target)) return;
     var target = eye.target, place = NovaHD_Point(target.x, target.y_base), size = NovaHD_Follow(target.x, target.y_base)[0];
     var tall = clamp(target.y_base - target.y + max(sprite_get_yoffset(target.sprite_index), 16), 16, 90) + 5 + 1.2 * dsin(current_time * 0.3);
+    // The head turns about its middle. Leave two pixels between its shell and the tip.
+    if (target.object_index == oBoss_Lanmola) tall = target.y_base - target.y + 10;
     var wide = size * _layout.world_x, high = size * _layout.world_y;
     var middle = _layout.world_left + place[0] * _layout.world_x, tip = _layout.world_top + place[1] * _layout.world_y - tall * high;
     draw_set_alpha(eye.mark);
