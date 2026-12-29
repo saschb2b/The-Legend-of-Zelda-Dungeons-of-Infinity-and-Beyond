@@ -27,7 +27,7 @@ struct Place {
 };
 
 // A picture that chance puts together. It fills blocks anew, makes textures and surfaces and removes them again, keeps drawings for later, and sends what it has now and then.
-void draw_picture(Painter& painter, const Place& place, Chance& chance) {
+void draw_picture(Painter& painter, const Place& place, Chance& chance, int& recordings) {
     Graphics& graphics = painter.graphics;
     graphics.set_view(0, 0, kSide, kSide, {0, 0, kSide, kSide});
     std::vector<int> sources = {painter.texture, place.kept[0], place.kept[1], place.bright};
@@ -47,6 +47,7 @@ void draw_picture(Painter& painter, const Place& place, Chance& chance) {
     graphics.begin_recording();
     draw();
     const Graphics::Recording recording = graphics.end_recording();
+    bool has_recording = true;
     for (int i = 0; i < 12; i++) {
         const int is_bright = chance.below(3) == 0, passing = graphics.add_surface(kSide + is_bright, kSide);  // No other is as wide, so it is a new one
         if (is_bright) graphics.set_bright(passing, true);
@@ -56,8 +57,8 @@ void draw_picture(Painter& painter, const Place& place, Chance& chance) {
         if (chance.below(3) == 0) painter.fill(chance.colour());
         if (chance.below(5) == 0) graphics.remove_block(painter.block), painter.block = graphics.add_block(), painter.fill(chance.colour());
         if (chance.below(4) == 0) graphics.submit();
-        if (chance.below(4) == 0) graphics.release_recordings();
-        else if (i == 2) graphics.set_target(place.canvas), graphics.draw_recording(recording, {}), graphics.reset_target();
+        if (chance.below(i <= 2 ? 8 : 4) == 0) graphics.release_recordings(), has_recording = false;
+        else if (i == 2 && has_recording) graphics.set_target(place.canvas), graphics.draw_recording(recording, {}), graphics.reset_target(), recordings++;
         draw_on(place.canvas);
         sources.pop_back();
         graphics.remove_texture(passing);
@@ -87,7 +88,7 @@ Picture draw_other(Painter& painter, Chance& chance) {
 
 struct Result {
     std::vector<Picture> pictures, others;
-    int portions = 0;
+    int portions = 0, recordings = 0;
     size_t memory = 0, blocks = 0;
 };
 
@@ -101,10 +102,11 @@ Result play(uint32_t seed, bool in_portions, Failures& failures) {
     place.make(graphics);
     Chance chance{seed}, other{seed + 1000};
     for (int number = 0; number < 3; number++) {
-        draw_picture(painter, place, chance);  // an older one, which has gone long ago
+        int older = 0;
+        draw_picture(painter, place, chance, older);  // an older one, which has gone long ago
         graphics.end_picture();
         if (in_portions) graphics.hold_back();
-        draw_picture(painter, place, chance);
+        draw_picture(painter, place, chance, result.recordings);
         if (in_portions) graphics.end_holding();
         graphics.end_picture();
         for (int i = 0; i < 20; i++) {
@@ -121,17 +123,21 @@ Result play(uint32_t seed, bool in_portions, Failures& failures) {
 }
 
 void test_by_chance(Failures& failures) {
-    int portions = 0;
-    for (uint32_t seed = 1; seed <= 60; seed++) {
+    constexpr int kSeeds = 60, kRounds = kSeeds * 3;
+    int portions = 0, recordings = 0;
+    for (uint32_t seed = 1; seed <= kSeeds; seed++) {
         const Result whole = play(seed, false, failures), parts = play(seed, true, failures);
         const std::string name = "seed " + std::to_string(seed);
         failures.check(whole.pictures == parts.pictures, name + ": the picture is another one in portions");
         failures.check(whole.others == parts.others, name + ": what was drawn in the meantime is another one");
         failures.check(whole.blocks == parts.blocks && whole.memory == parts.memory, name + ": nothing is left of it");
         failures.check(whole.portions == 0 && parts.portions > 60, name + ": it goes in " + std::to_string(parts.portions) + " portions");
+        failures.check(whole.recordings == parts.recordings, name + ": the same rounds drew a recording");
         portions += parts.portions;
+        recordings += parts.recordings;
     }
-    printf("60 pictures in %d portions\n", portions);
+    failures.check(recordings > kRounds / 2, "a recording was drawn in " + std::to_string(recordings) + " of " + std::to_string(kRounds) + " rounds");
+    printf("%d pictures in %d portions, %d of %d rounds with a recording\n", kSeeds, portions, recordings, kRounds);
 }
 
 // Whoever needs it earlier gets it, and nobody has to say that it was held back.

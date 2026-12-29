@@ -221,7 +221,8 @@ void test_roots() {
     room.props.trunks.clear();
     for (int i = 0; i < kTreeVariants; i++) room.props.trunks.push_back({512 + 40 + 56.0 * (i % 3), 512 + 50 + 80.0 * (i / 3), tree.trunk, false, i, i % 2 == 1});
     const GroundForm::Land land = lawn();
-    MeadowBuilder builder(room.grid, room.props, {}, {}, {}, {}, 0, &land);
+    const std::vector<GrassEdge> edges;
+    MeadowBuilder builder(room.grid, room.props, edges, {}, {}, {}, 0, &land);
     while (builder.step()) {}
     const Meadow grown = builder.take();
     int around = 0, inside = 0;
@@ -247,7 +248,8 @@ void test_end() {
     const double bottom = 512 + Room::kSize * kTile;
     const GroundForm::Land land = lawn();
     const auto grow = [&](double further) {
-        MeadowBuilder builder(room.grid, room.props, {}, {}, {}, {}, further, &land);
+        const std::vector<GrassEdge> edges;
+        MeadowBuilder builder(room.grid, room.props, edges, {}, {}, {}, further, &land);
         while (builder.step()) {}
         return builder.take();
     };

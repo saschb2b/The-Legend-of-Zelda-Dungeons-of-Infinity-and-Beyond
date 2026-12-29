@@ -189,9 +189,11 @@ struct TriedWay final : HdrWay {
 };
 
 // That of a phone has 10 bits for each colour.
-struct Phone : Rig {
+struct PhoneState {
     HdrDisplay display;
     TriedWay::Seen seen;
+};
+struct Phone : PhoneState, Rig {
     uint32_t framebuffer = 0;
     static constexpr uint32_t kTenBits = 0x8059, kFourTogether = 0x8368;  // GL_RGB10_A2, GL_UNSIGNED_INT_2_10_10_10_REV
 
@@ -298,13 +300,13 @@ void check_phone(float headroom) {
 // What Windows gets of a picture: the light itself, 1 for 80 candelas. Up to white it is the same that every other program has there.
 void check_windows(float brightest) {
     const std::string name = "Windows with " + std::to_string(brightest) + " candelas: ";
-    Rig rig("0");
-    if (!rig.ready) return;
     HdrDisplay display;
     display.on = display.takes_light = true;
     display.white = 240;
     display.brightest = brightest;
     TriedWay::Seen seen;
+    Rig rig("0");
+    if (!rig.ready) return;
     rig.gl.GenTextures(1, &seen.texture);
     rig.gl.BindTexture(gl::kTexture2D, seen.texture);
     rig.gl.TexImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgbaHalfFloats), kWidth, kHeight, 0, gl::kRgba, gl::kHalfFloat, nullptr);
@@ -361,11 +363,11 @@ void check_windows(float brightest) {
 
 // What happens there while one plays.
 void check_moving() {
-    Rig rig("0");
-    if (!rig.ready) return;
     HdrDisplay display;
     display.on = display.takes_light = true;
     TriedWay::Seen seen;
+    Rig rig("0");
+    if (!rig.ready) return;
     rig.gl.GenTextures(1, &seen.texture);
     rig.gl.BindTexture(gl::kTexture2D, seen.texture);
     rig.gl.TexImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgbaHalfFloats), kWidth, kHeight, 0, gl::kRgba, gl::kHalfFloat, nullptr);
@@ -413,12 +415,12 @@ void check_moving() {
 }
 
 void check_missing() {
-    Rig rig("0");
-    if (!rig.ready) return;
     HdrDisplay display;
     display.on = display.takes_light = true;
     TriedWay::Seen seen;
     seen.is_missing = true;
+    Rig rig("0");
+    if (!rig.ready) return;
     rig.screen.take_way(std::make_unique<TriedWay>(seen), [&] { return display; });
     rig.window.hdr.wanted = true;
     for (int i = 0; i < 3; i++) {
