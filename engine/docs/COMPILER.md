@@ -2,7 +2,7 @@
 
 The game's scripts lie as text in `game/`. When the program is built, `compiler/` turns them into C++. So a function of the game is a function of the program: it runs faster, and nothing has to be translated on the player's device.
 
-GameMaker's bytecode and the interpreter are still needed for what `game/` does not have: the libraries Input and XZip, which stay in the original's file, and the events of Input's objects. Both ways call each other without knowing it. With `beyond --interpret` everything is interpreted that the game file has, so that both can be compared.
+All the scripts the game runs come from `game/`, including [Input](../../game/libraries/input/README.md) and the creation code of both rooms. The game reads and writes its two save entries in `NovaArchive.gml`. The interpreter stays for comparisons. With `beyond --interpret` it runs the game file’s bytecode. With `--count` an ordinary game should show no interpreted instructions.
 
 ## Building
 
@@ -21,7 +21,7 @@ engine/compiler/compile.py --scripts game --names game/names.json --additions ga
 engine/tools/check_source.py game           only looks for mistakes, with --unused also for functions that nobody calls
 ```
 
-Scripts can lie in one of two layouts: `scripts/NAME.gml` and `objects/OBJECT/EVENT.gml` as in `game/`, or all in one folder under the names of their code in a game file, `gml_GlobalScript_NAME.gml` and `gml_Object_OBJECT_EVENT.gml`.
+The compiler reads [the game’s folders](../../game/README.md), including scripts and events under `libraries/NAME/`, or one folder of files named after their code in a game file, such as `gml_GlobalScript_NAME.gml`, `gml_Object_OBJECT_EVENT.gml` and `gml_Room_ROOM_Create.gml`.
 
 `names.json` holds the names of the original's objects, sprites, sounds … in their order, and nothing else of the game. So the build needs no copy of the game. `tools/asset_names.py GAME_FILE game/names.json` made it. A name's place is its number, those of `additions.txt` come behind. At the start the program compares the names in its code with the game file, and refuses to run if they differ: `this program was made for another version of the game: its object 12 is …`.
 
@@ -29,7 +29,7 @@ Scripts can lie in one of two layouts: `scripts/NAME.gml` and `objects/OBJECT/EV
 
 These mistakes end the build, each with its file and line: what is no GML, functions and enums that nobody defines or that are there twice, texts that do not exist or have other values, too many arguments, variables that nobody sets, members that an enum lacks, events of objects that do not exist, constants and variables of GameMaker that the engine does not have. With `--lenient` they are only reported, and calling such a function is an error of the script when it happens.
 
-`--leave-out PATTERN …` leaves scripts in the game file. That is always done for the two libraries, except for a script of theirs that `game/` has itself, like `__input_config_verbs`.
+For comparisons, `--leave-out PATTERN …` asks the interpreter to run matching scripts from the game file. By default the list is empty.
 
 ## How it works
 
@@ -139,7 +139,7 @@ Tours of all 13 floors on a PC (Core Ultra X7 358H), in milliseconds, with every
 | … of a quiet picture | 0.047 | 0.072 |
 | Start of the program | 76 | 78 |
 
-Of the processor time of a tour, 10 % are the scripts themselves and 7 % is the interpreter, which Input still needs: 8,200 instructions in every step. If Input was in `game/` as well, a quiet step would take 0.029 ms. That has been tried, and all cases stay equal. The rest is the library, the memory of values and the graphics driver.
+These times come from before the game compiled Input. At the time, scripts took 10 % of the processor time of a tour and the interpreter took 7 % (8,200 instructions per step). A trial with Input compiled took 0.029 ms in a quiet step.
 
 The scripts are 7.2 MB of machine code and 0.6 MB of constants on 64-bit ARM. The compiler takes 5 seconds, and building the whole program 2 to 3 minutes with 3 jobs, each with up to 0.4 GB of memory.
 

@@ -13,6 +13,7 @@
 namespace beyond {
 
 class Water;
+struct RoomSlide;
 
 class ParticleDrawing {
 public:
@@ -35,7 +36,8 @@ public:
     static constexpr double kSandBeats = 2, kDustBeats = 0.75;  // of such a thread in a step
 
     // Before a picture: finds out where everything is in it, and in which light. `shown` are particles, too, but only of this picture.
-    void begin(const Frame& frame, const std::vector<Particle>& particles, const std::vector<Particle>& shown, const std::vector<Piece>& pieces, const Water* water = nullptr);
+    void begin(const Frame& frame, const std::vector<Particle>& particles, const std::vector<Particle>& shown, const std::vector<Piece>& pieces, const Water* water = nullptr,
+               const RoomSlide* slide = nullptr, bool arriving = false);
 
     // On the floor of a level, under all that stands there.
     void draw_floor(const Frame& frame, int level, RoomModels::Which which);
