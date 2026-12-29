@@ -35,8 +35,8 @@ public:
     // Somebody may come in during the next step, too. Whoever wants that says so in every step: otherwise a further controller is the first one's as well, as
     // in every menu. `in_page`: the first one is alone and has the game waiting. There he may take up what he likes.
     void open(bool in_page = false, bool invite = false) { opens_ = true, opens_page_ = in_page, invites_ = invite; }
-    // Keep an existing touch controller. A tap on a page alone must never bring one up beside a real controller.
-    bool accepts_touch(bool already) const { return (is_open_ || several()) && !is_apart_ && (already || !(in_page_ || opens_page_)); }
+    // Whether a finger may take the first hero although there is a real controller, and keep him.
+    bool accepts_touch() const { return (is_open_ || several()) && !is_apart_; }
     // START on this device (Enter for the keys) accepts the invitation instead of opening a page.
     int invitation() const { return shows_ ? offered_ : kNone; }
     int remaining() const { return left_; }
