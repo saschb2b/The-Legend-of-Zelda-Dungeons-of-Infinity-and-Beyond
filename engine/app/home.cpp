@@ -133,11 +133,11 @@ bool Home::open(Options& options, bool anyway) {
     options.folder = options.keep = folder.path;
     options.at_home = folder.given_by_system;
     options.tries_hdr = Window::has_new_hdr() && (plays || environment("BEYOND_TEST_HDR_TRIAL") == "1");
-    const bool nobody_played = options.tries_hdr && HdrTrial::was_left(folder.path), leaves_hdr = nobody_played || (plays && lost && ended_with_hdr(before));
-    if (nobody_played) log_line("The start before had HDR, and nobody played on with it. So that is off now, until somebody chooses it again");
-    else if (leaves_hdr) log_line("It ended in its first pictures with HDR. So that is off now, until somebody chooses it again");
-    read_choices(options, leaves_hdr);
-    if (nobody_played) HdrTrial::forget(folder.path);
+    std::string no_hdr = options.tries_hdr ? HdrTrial::refuses(folder.path) : "";
+    if (no_hdr.empty() && plays && lost && ended_with_hdr(before)) no_hdr = "It ended in its first pictures with HDR";
+    if (!no_hdr.empty()) log_line("%s. So that is off now, until somebody chooses it again", no_hdr.c_str());
+    read_choices(options, !no_hdr.empty());
+    if (!no_hdr.empty()) HdrTrial::forget(folder.path);
     return true;
 }
 

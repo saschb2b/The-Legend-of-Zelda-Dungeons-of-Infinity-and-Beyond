@@ -380,14 +380,14 @@ void check_arriving() {
     };
     show(7);
     show(8);
-    check(seen.shown == 200 && seen.looks == 0 && !choice.stays, "on trial: nobody looks back at a chip that is known");
-    choice.on_trial = true;
+    check(seen.shown == 200 && seen.looks == 0 && !choice.arrives, "on trial: nobody looks back at a chip that is known");
+    choice.looks = true;
     show(0);
-    check(seen.looks == 3 && !choice.stays, "on trial: a black picture is no sign");
+    check(seen.looks == 3 && !choice.arrives, "on trial: a black picture is no sign");
     show(7);
-    check(!choice.stays, "on trial: one that stands still is none either");
+    check(!choice.arrives, "on trial: one that stands still is none either");
     show(8);
-    check(choice.stays, "on trial: light that moves has got there");
+    check(choice.arrives && !choice.stays, "on trial: light that moves has got there, and nobody has said that they see it");
     rig.gl.DeleteTextures(1, &seen.texture);
 }
 

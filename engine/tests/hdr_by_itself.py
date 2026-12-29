@@ -4,7 +4,7 @@
 hdr_by_itself.py PROGRAM GAME PACK    `beyond`, zeldadoi.port and the pack with the stage that tools/scene.py --build makes. No window appears. About a minute.
 
 A player who sees nothing closes the window, and the next start has to be without HDR. Whoever plays on keeps it, and so does who leaves by the menu. Where the
-pictures get to the display a short look at the title is enough.
+pictures get to the display one may look at the title and close the window twice before that. The third time in a row counts as seeing nothing.
 """
 import os
 import re
@@ -20,7 +20,7 @@ from scene import fill_memory  # noqa: E402
 BACK, CONFIRM, DEFAULTS, SHOULDER, START, UP, DOWN, LEFT, RIGHT = 0, 1, 2, 5, 9, 12, 13, 14, 15
 MENU = 400  # The step at which somebody opens the menu of the title
 OPTIONS = [START, DOWN, DOWN, DOWN, CONFIRM, SHOULDER]  # From the title to `Options > Display`. HDR is the third row from below there.
-TRIAL, GOOD, OFF = 'on trial\n', 'good on ', '[Display]\nHDR="0.000000"\nHDRLight="0.000000"\n'
+TRIAL, MOVED, GOOD, OFF = 'on trial, moved 0\n', 'on trial, moved %d\n', 'good on ', '[Display]\nHDR="0.000000"\nHDRLight="0.000000"\n'
 KEPT = OFF.replace('HDR="0', 'HDR="1') + 'HDRWhite="0.000000"\n'
 mistakes = []
 
@@ -78,6 +78,13 @@ def taps(first, *buttons, between=16):
     return [(first + between * number, button, first + between * number + 4) for number, button in enumerate(buttons)]
 
 
+def walk_about(player, arrives=False):
+    """Half a minute in the forest"""
+    walks = [press for step in range(200, 2600, 80) for press in ((step, LEFT, step + 40), (step + 40, RIGHT, step + 80))]
+    player.play(3000, 3100, presses=walks, plan='2 play 0\n16 floor 0\n', arrives=arrives)
+    player.check(True, GOOD, '')
+
+
 def sees_nothing(place):
     player = Player(place, 'who sees nothing')
     player.play(300)
@@ -98,11 +105,37 @@ def sees_nothing(place):
 
 
 def looks_shortly(place):
-    """Somebody new sees the title for some seconds on a good display, and closes the window"""
+    """Somebody new sees the title for some seconds on a good display and closes the window, three times. The program knows only that the pictures get there."""
     player, calm = Player(place, 'who looks shortly', has_played=False), '[Accessibility]\nAtFirst="0.000000"\n'
-    for _ in range(2):
+    for number in range(1, 4):
         player.play(300, arrives=True)
-        player.check(True, GOOD, calm)
+        player.check(True, MOVED % number, calm)
+        check(f'start {number} of 3' in player.said, f'the log counts the starts:\n{player.said}')
+    player.play(300, arrives=True)
+    player.check(False, '', calm + OFF)
+    check('The last 3 starts had HDR, and nobody played on with it' in player.said, f'the log says why it is off after three:\n{player.said}')
+
+
+def plays_later(place):
+    player = Player(place, 'who plays later')
+    for number in range(1, 3):
+        player.play(300, arrives=True)
+        player.check(True, MOVED % number, '')
+    walk_about(player, arrives=True)
+    player.play(300, arrives=True)
+    player.check(True, GOOD, '')
+    check('HDR is on trial' not in player.said, 'what somebody has played with is not on trial')
+
+
+def comes_from_3_0_0(place):
+    """They closed that on the title, and it did not look whether its pictures got to the display. So there is one more try, on a black display as well."""
+    for name, arrives, first, then in (('who saw 3.0.0', True, MOVED % 1, (True, MOVED % 2, '')), ('who saw nothing of 3.0.0', False, TRIAL, (False, '', OFF))):
+        player = Player(place, name)
+        (player.folder / 'hdr.txt').write_text('on trial\n')
+        player.play(300, arrives=arrives)
+        player.check(True, first, '')
+        player.play(300, arrives=arrives)
+        player.check(*then)
 
 
 def is_new(place):
@@ -124,9 +157,7 @@ def finds_nothing(place):
 
 def plays_on(place):
     player = Player(place, 'who plays on')
-    walks = [press for step in range(200, 2600, 80) for press in ((step, LEFT, step + 40), (step + 40, RIGHT, step + 80))]
-    player.play(3000, 3100, presses=walks, plan='2 play 0\n16 floor 0\n')
-    player.check(True, GOOD, '')
+    walk_about(player)
     player.play(300)
     player.check(True, GOOD, '')
 
@@ -147,8 +178,8 @@ def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__.strip())
     PROGRAM, GAME, PACK = (Path(word).resolve() for word in sys.argv[1:])
-    with tempfile.TemporaryDirectory() as place, ThreadPoolExecutor(6) as at_once:
-        for done in [at_once.submit(test, place) for test in (sees_nothing, looks_shortly, is_new, finds_nothing, plays_on, leaves)]:
+    with tempfile.TemporaryDirectory() as place, ThreadPoolExecutor(8) as at_once:
+        for done in [at_once.submit(test, place) for test in (sees_nothing, plays_later, plays_on, looks_shortly, leaves, comes_from_3_0_0, is_new, finds_nothing)]:
             done.result()
     print(f'{len(mistakes)} wrong')
     return bool(mistakes)

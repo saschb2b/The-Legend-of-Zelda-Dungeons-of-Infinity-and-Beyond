@@ -65,7 +65,8 @@ struct HdrChoice {
     // What says that somebody sees the picture (app/hdr_trial.h): so many steps Link has walked since the program looked last, or the player wants to keep it.
     int walked = 0;
     bool stays = false;
-    bool on_trial = false;       // Nobody has said so yet. So the program looks for itself whether the pictures get there, and then `stays` says it as well
+    bool looks = false;          // Nobody has said so yet. So the program looks for itself whether the pictures get to the display
+    bool arrives = false;        // and has found that they do and that they move
     bool is_away = false;        // For tests: as if the window stood on a display without it just now
     bool is_black = false;       // For tests: as if nothing of the pictures got to the display
 };
