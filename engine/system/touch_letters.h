@@ -26,7 +26,7 @@ public:
 
     void read(std::string_view file);
     // In capitals. Nothing if a letter is not there.
-    TouchWord write(std::string_view text) const;
+    TouchWord write(std::string_view text, bool turkish = false) const;
 
 private:
     struct Letter {

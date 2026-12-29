@@ -1,4 +1,6 @@
 """The words of the game: the files of its languages (game/text), and the tools that make, compare and measure them."""
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -113,7 +115,7 @@ class LanguageTests(Case):
         self.assertEqual(translations.look_at(self.language(**self.GOOD), self.english()), [])
 
     def test_what_the_game_cannot_use(self):
-        for key, text, reason in (('menus__yes', 'Oui {count}', 'no {count}'), ('menus__yes', 'О', 'no letter О'), ('menus__yes', '*Oui*', 'stands out'), ('menus__yes', 'Oui ', 'a space'),
+        for key, text, reason in (('menus__yes', 'Oui {count}', 'no {count}'), ('menus__yes', 'Ω', 'no letter Ω'), ('menus__yes', '*Oui*', 'stands out'), ('menus__yes', 'Oui ', 'a space'),
                                   ('menus__yes', 'Oui {', 'counterpart'), ('village__sign', '*Boutique* Ouvert.', 'ends a title'), ('play__hold', '{@action} {seconds}', 'no button {@action}'),
                                   ('play__found', ['', 'b'], 'empty'), ('village__sign', '(Link) *Boutique*^Ouvert.', '(Somebody)')):
             with self.subTest(key=key, text=text):
@@ -286,6 +288,9 @@ class WidthTests(unittest.TestCase):
             self.assertEqual(measure.message('一二三四五六七。八九十十一十二十三十四', 'test', 31),
                              ['一二三', '四五', '六七。', '八九十', '十一十', '二十', '三十四'])
             self.assertEqual(measure.message('一二三四五六七八九十', 'test', 31), ['一二三', '四五六', '七', '八九十'])
+            self.assertEqual(list(measure.line_words('一、二。三！四？（五）「六」')), ['一、', '二。', '三！', '四？', '（五）', '「六」'])
+            self.assertEqual(text_space.lines('이 마을에서 만나요', 50), ['이', '마을에서', '만나요'])
+            self.assertEqual(text_space.lines('이 마을에서는', 30), ['이', '마을에', '서는'])
 
     def test_japanese_phrases(self):
         self.assertEqual(measure.message('反乱軍の村へようこそ！　悪さをしたら、サルラックの穴行きだぞ！'),
@@ -330,6 +335,10 @@ class WidthTests(unittest.TestCase):
 class GameTests(unittest.TestCase):
     """What lies in game/text now."""
 
+    @unittest.skipUnless(shutil.which('node'), 'node is not here')
+    def test_language_of_the_browser(self):
+        subprocess.run(['node', ROOT / 'engine/tests/browser_languages.mjs'], check=True, timeout=30)
+
     def test_the_game_can_use_all_of_it(self):
         english = po.english(translations.TEXT / 'en')
         self.assertEqual([str(finding) for path in translations.files() for finding in translations.look_at(po.read(path), english) if finding.kind == 'wrong'], [])
@@ -372,12 +381,34 @@ class GameTests(unittest.TestCase):
             language.entries.append(po.Entry('village.grave.stupid', 'Arrow', texts=['A1\n→']))
             po.write(language, root / 'text/ja.po')
             files = letter_pages.pages(root)
-            self.assertEqual(files['letters/names/signs'].decode(), '日本語')
+            self.assertEqual(files['letters/names/signs'].decode(), ''.join(dict.fromkeys(''.join(letter_pages.NAMES.values()))))
             self.assertEqual(set(files['letters/ja/signs'].decode()), set('バッグ→'))
             self.assertEqual(len(files['letters/ja/pixels']), 4 * 800)
             self.assertEqual(len(files['letters/ja/heading']), 4 * 1600)
             self.assertEqual(len(files['letters/ja/world']), 4 * 1600)
             self.assertIn('グ 900'.encode(), files['touch/ja/glass'])
+
+    def test_russian_uses_the_same_strokes_as_latin(self):
+        self.assertEqual(measure.width('АРТ', 'sNovaLetters'), measure.width('APT', 'sNovaLetters'))
+        self.assertEqual(measure.width('АРТ'), measure.width('APT'))
+        self.assertGreater(measure.width('Ж'), measure.width('Г'))
+        self.assertGreater(measure.width('Ш', 'sNovaSerif'), measure.width('Г', 'sNovaSerif'))
+        label = po.Entry('play.glass.pause', 'Pause', texts=['Пауза'])
+        rows = letter_pages.drawings('ru')
+        on_glass = letter_pages.glass(po.File(entries=[label]), rows)
+        for c in 'ПАУЗ':
+            self.assertIn(f'{c} '.encode(), on_glass)
+
+    def test_local_drawings_take_priority_over_names(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'text').mkdir()
+            language = po.File(header='Language: zh-Hant\n', entries=[po.Entry('menus.title', 'Chinese', texts=['中文'])])
+            po.write(language, root / 'text/zh-Hant.po')
+            files = letter_pages.pages(root)
+            self.assertEqual(files['letters/zh-Hant/signs'].decode(), '中文')
+            self.assertEqual(files['letters/zh-Hant/heading'][:1600], letter_pages.drawings('zh-Hant')['中'][800:2400])
+            self.assertNotIn('letters/zh-Hans/pixels', files)
 
     def test_whole_sentences_in_every_language(self):
         english = {entry.key: entry.english for entry in po.english(translations.TEXT / 'en')}
@@ -411,7 +442,7 @@ class GameTests(unittest.TestCase):
 
     def test_the_glass_has_all_capitals(self):
         there = {line.split(' ')[0] for line in (ROOT / 'game/touch/letters.txt').read_text(encoding='utf-8').splitlines()}
-        self.assertEqual([letter for letter in measure.widths('sNovaLetters') if letter.isalpha() and letter.upper() != letter.lower() and len(letter.upper()) == 1 and letter.upper() not in there], [])
+        self.assertEqual([letter for letter in measure.base_widths('sNovaLetters') if letter.isalpha() and letter.upper() != letter.lower() and len(letter.upper()) == 1 and letter.upper() not in there], [])
 
 
 class WrittenTests(unittest.TestCase):

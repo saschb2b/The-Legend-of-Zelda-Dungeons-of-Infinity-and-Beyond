@@ -66,6 +66,9 @@ public final class GameActivity extends SDLActivity {
         return new int[4];
     }
 
+    // Retain the script in zh-Hant and zh-Hans even when there is no country.
+    public String languageTags() { return getResources().getConfiguration().getLocales().toLanguageTags(); }
+
     /** What a display with HDR gives beyond white, what else is to be said about that, and a surface for its pictures. See Light. */
     public float[] light() { return knowsLight() ? light.now() : null; }
     public String aboutLight() { return knowsLight() ? light.about() : ""; }

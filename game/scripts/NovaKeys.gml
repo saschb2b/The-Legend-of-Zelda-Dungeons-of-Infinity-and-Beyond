@@ -119,7 +119,7 @@ function NovaKeys_Typed() {
         typed = typed ?? "";
         if (!keyboard_check_pressed(key)) continue;
         var written = i >= 26 && i < 36 ? chr(key - NovaKeyPlaces) : NovaKey_Written(key);
-        typed = keyboard_check(vk_shift) ? written : string_lower(written);
+        typed = keyboard_check(vk_shift) ? written : beyond_unshifted(written);
     }
     if (keyboard_check(vk_space)) typed = keyboard_check_pressed(vk_space) ? " " : typed ?? "";
     return keyboard_check_pressed(vk_backspace) ? "\b" : typed;

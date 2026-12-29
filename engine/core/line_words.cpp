@@ -79,6 +79,21 @@ std::vector<std::string_view> line_words(std::string_view text) {
 
 size_t line_end(const std::vector<std::string_view>& words, size_t first, size_t half, size_t past) {
     if (past == words.size()) return past;
+    // The measuring tools also see unlabelled text. A paragraph with Han alone can break at any permitted place.
+    bool kana = false;
+    for (const auto word : words) {
+        for (size_t i = 0; i < word.size();) {
+            const auto c = read_character(word, i);
+            if (includes(kKana, c)) kana = true;
+            if (!includes(kHangul, c)) continue;
+            // Keep a Korean word whole even when the previous space is before half the line.
+            for (size_t end = past; end > first; end--) {
+                if (line_space(words[end])) return end;
+            }
+            return past;  // the word itself is longer than the line
+        }
+        if (kana) break;
+    }
     // Leave three signs for the last line when possible, counting neither spaces nor the braces of a gold word.
     const auto signs = [](std::string_view word) {
         word.remove_prefix(line_space(word));
@@ -87,6 +102,7 @@ size_t line_end(const std::vector<std::string_view>& words, size_t first, size_t
     size_t tail = 0;
     for (size_t i = past; i < words.size() && tail < 3; i++) tail += signs(words[i]);
     while (tail < 3 && past > first + 1) tail += signs(words[--past]);
+    if (!kana) return past;
     for (size_t end = past; end > first && end >= half; end--) {
         if (phrase(words, end)) return end;
     }

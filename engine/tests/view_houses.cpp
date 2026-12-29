@@ -482,6 +482,57 @@ void test_furniture_seeds() {
           "the slats vary in colour without changing shape");
     const auto straw = draw(48, 91, 0, true), bottles = draw(48, 91, 1, true), fruit = draw(48, 91, 4, true);
     check(!straw.empty() && straw.size() != bottles.size() && bottles.size() != fruit.size() && straw.size() != fruit.size(), "the crate can still hold three different loads");
+    // A room may pull just one drawer forward a pixel. Its handle
+    // should travel with it while the frame and cornice stay put.
+    for (bool fine : {true, false}) {
+        const auto closed = draw(69, 85, 0, fine), open = draw(69, 85, 1, fine);
+        const auto* drawer = ModelFiles::get(ModelFiles::kDrawers).part("drawer 4", fine);
+        size_t moved = 0, expected = 0;
+        if (drawer) {
+            for (const auto& face : drawer->faces) if (face.surface[AllAround::is_on() ? 1 : 0] >= 0) expected += 4;
+        }
+        const bool right = std::equal(closed.begin(), closed.end(), open.begin(), open.end(), [&](const Corner& a, const Corner& b) {
+            if (same_point(a, b)) return true;
+            ++moved;
+            return a.x == b.x && a.z == b.z && std::abs(b.y - a.y - 1) < .00002;
+        });
+        check(right && moved && moved == expected, "only the bottom drawer stands out");
+    }
+}
+
+// A room chooses one complete set in either camera and at either
+// quality. Changing detail must not put a second quilt on top.
+void test_bedding() {
+    const bool saved = AllAround::is_on();
+    for (const int column : {50, 54, 58}) {
+        const auto* bed = find_bed(column, 80);
+        check(bed != nullptr, "a bed belongs to this tile");
+        if (!bed) continue;
+        for (const bool around : {true, false}) {
+            AllAround::set(around);
+            for (const bool fine : {true, false}) {
+                const auto draw = [&](int seed) {
+                    std::vector<Corner> made;
+                    Modeller to(space_on_floor(96, 64, 0, 0, 0), fine, made);
+                    bed->model(to, seed);
+                    return made;
+                };
+                const auto first = draw(0), second = draw(1), third = draw(3);
+                const auto same_point = [](const Corner& a, const Corner& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
+                const auto same = [&](const auto& a, const auto& b) { return std::equal(a.begin(), a.end(), b.begin(), b.end(), same_point); };
+                check(!first.empty() && same(first, draw(0)), "the same room keeps its bedding");
+                check(!same(first, second) && !same(second, third) && !same(first, third), "three sets of bedding");
+                const auto name = column == 50 ? ModelFiles::kBlueBed : column == 54 ? ModelFiles::kOpenBed : ModelFiles::kLowBed;
+                std::vector<Corner> preview;
+                Modeller to(space_on_floor(96, 64, 0, 0, 0), fine, preview);
+                ModelFiles::put(to, name);
+                check(same(first, preview), "the workshop shows the first set alone");
+                // A fold can hide another fold from above. Only the complete meshes have the same size.
+                if (around) check(first.size() == second.size() && second.size() == third.size(), "one quilt from behind");
+            }
+        }
+    }
+    AllAround::set(saved);
 }
 
 void test_bodies() {
@@ -1185,6 +1236,7 @@ int main() {
     test_hut();
     test_fallen();
     test_bodies();
+    test_bedding();
     test_furniture_seeds();
     test_pub();
     test_bones();
