@@ -57,7 +57,9 @@ jobs:
       - name: Check invitations, return visits and two copies of the game
         shell: bash
         run: |
-          cmake -S engine -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+          config=Release
+          if [[ "$RUNNER_OS" == Windows ]]; then config=Debug; fi
+          cmake -S engine -B build -G Ninja -DCMAKE_BUILD_TYPE="$config" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
           cmake --build build --parallel 3 --target test_net_home test_net_meeting test_library_online
           build/test_net_home
           build/test_net_meeting
