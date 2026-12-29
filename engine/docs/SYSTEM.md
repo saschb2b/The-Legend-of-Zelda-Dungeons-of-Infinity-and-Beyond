@@ -190,6 +190,12 @@ What the player sees and gets is in [PLATFORMS.md](PLATFORMS.md). These parts of
 | `Updates` | Does what **`UpdateSteps`** decides, with a `Download`, `NewProgram` and `Trial`. **`releases`** reads GitHub's list, **`plain_text`** its Markdown |
 | `NewProgram` | Takes the program out of a package while its bytes arrive. Nothing is there before length and SHA-256 are right |
 
+### Several processes before the first picture
+
+The Radeon driver on Windows reads its cache when a process first opens OpenGL. A new context in the same process does not pick up what another process has finished since. On 29 December 2026 eleven large shaders took 19.5 seconds in one process, 7.2 to 7.8 in four and 0.32 in a fresh process afterwards.
+
+A copy of the game with the private argument `--prepare-shaders` answers on a pipe before opening a hidden window. It skips the app, its saves and the network. The first copy measures Automatic with the chip test. Given the same quality, light and pack, every copy makes the same list of shaders for the pages, title, forest and rooms. Each takes its share, starting with the largest, and tries their drawings in the driver's own context. The first byte after the greeting gives the quality. Progress counts the length of the texts.
+
 ### While the original comes
 
 The first start waits for the original, ten seconds or ten minutes, and it is the only one that many players see. So does the first visit with a browser. `HeadStart` uses that time, while the page stands there and its bar goes on:

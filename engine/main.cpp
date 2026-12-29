@@ -1,4 +1,5 @@
 #include "app/app.h"
+#include "app/shader_work.h"
 #include "net/epic.h"
 #include "script/native_code.h"
 #include "system/program.h"
@@ -13,6 +14,7 @@ static const beyond::NativeCode* const scripts = nullptr;
 #endif
 
 int main(int count, char** arguments) {
+    if (count > 1 && std::string_view(arguments[1]) == "--prepare-shaders") return beyond::leave_main(beyond::prepare_shaders(count, arguments));
     if (count == 2 && std::string_view(arguments[1]) == "--online") {
         beyond::find_console();
         return beyond::leave_main(beyond::check_epic());

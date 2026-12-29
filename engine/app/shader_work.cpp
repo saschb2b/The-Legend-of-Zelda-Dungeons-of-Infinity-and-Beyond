@@ -1,0 +1,130 @@
+#include "app/shader_work.h"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <string_view>
+
+#include "app/early_shaders.h"
+#include "app/pack.h"
+#include "system/program.h"
+#include "system/shader_process.h"
+#include "system/window.h"
+#include "view/chip_test.h"
+
+namespace beyond {
+
+namespace {
+
+struct Task {
+    uintptr_t pipe = 0;
+    int index = 0, of = 0, quality = 0, bright = 0;
+    Size window = {};
+};
+
+template <class Number>
+bool number(std::string_view word, Number& to) {
+    const char* const end = word.data() + word.size();
+    const auto read = std::from_chars(word.data(), end, to);
+    return read.ec == std::errc{} && read.ptr == end;
+}
+
+bool read_task(int count, char** args, Task& task) {
+    return count == 10 && number(args[2], task.pipe) && task.pipe && number(args[3], task.index) && number(args[4], task.of) &&
+           task.of >= 2 && task.of <= kMostChildren && task.index >= 0 && task.index < task.of &&
+           number(args[5], task.quality) && task.quality >= (task.index ? 1 : 0) && task.quality <= kQualities &&
+           number(args[6], task.bright) && (task.bright == 0 || task.bright == 1) &&
+           number(args[7], task.window.width) && number(args[8], task.window.height) &&
+           task.window.width > 0 && task.window.height > 0 && task.window.width <= 65536 && task.window.height <= 65536;
+}
+
+struct Piece {
+    int shader;
+    size_t cost;
+};
+
+// Everybody sees the same list. Give the dearest remaining shader to whoever has least so far.
+std::vector<Piece> share(EarlyShaders& early, const Task& task, Quality quality) {
+    Graphics& graphics = early.graphics();
+    std::vector<Piece> pieces;
+    for (const int shader : early.for_start(quality, task.bright != 0)) {
+        const size_t cost = graphics.vertex_text(shader).size() + graphics.fragment_text(shader).size();
+        pieces.push_back({shader, cost});
+    }
+    const auto first = [&](const Piece& piece) { return graphics.shader_name(piece.shader) == "relief inside"; };
+    std::stable_sort(pieces.begin(), pieces.end(), [&](const Piece& a, const Piece& b) {
+        return first(a) != first(b) ? first(a) : a.cost > b.cost;
+    });
+    std::array<size_t, kMostChildren> costs = {};
+    std::vector<Piece> mine;
+    for (const Piece& piece : pieces) {
+        const auto least = std::min_element(costs.begin(), costs.begin() + task.of);
+        *least += piece.cost;
+        if (least == costs.begin() + task.index) mine.push_back(piece);
+    }
+    return mine;
+}
+
+bool make(EarlyShaders& early, Task task) {
+    Graphics& graphics = early.graphics();
+    graphics.set_window(16, 16);
+    if (!task.quality) {
+        ChipTest test;
+        if (!test.start(graphics)) return false;
+        while (!test.is_known()) test.work(0.025, task.window);
+        task.quality = static_cast<int>(test.best_for(task.window)) + 1;
+        test.stop();
+    }
+    if (!shader_answer(task.pipe, static_cast<uint8_t>(task.quality))) return false;
+    const auto quality = static_cast<Quality>(task.quality - 1);
+    const auto mine = share(early, task, quality);
+    size_t done = 0, all = 0;
+    for (const Piece& piece : mine) all += piece.cost;
+    if (!all) return false;
+    FirstUses surface(graphics), window(graphics, true);
+    for (const Piece& piece : mine) {
+        if (!graphics.shader_works(piece.shader)) return false;
+        const std::vector<int> one = {piece.shader};
+        for (const auto place : {FirstUses::kTitle, FirstUses::kForest, FirstUses::kRooms}) {
+            while (surface.work(quality, place, one, 0.025, task.bright != 0)) {}
+            // Under HDR both use a half-float surface. In SDR the helper also has the actual back buffer.
+            if (!task.bright) while (window.work(quality, place, one, 0.025)) {}
+        }
+        done += piece.cost;
+        if (!shader_answer(task.pipe, static_cast<uint8_t>(kFirstPercent + done * 100 / all))) return false;
+    }
+    window.stop();
+    surface.stop();
+    return true;
+}
+
+}  // namespace
+
+int prepare_shaders(int count, char** arguments) {
+    Task task;
+    if (!read_task(count, arguments, task) || !shader_answer(task.pipe, 0)) return 1;
+    begin_program();
+    Options options;
+    options.additions = arguments[9];
+    Pack pack;
+    pack.open(options);
+    if (!pack.bytes().size) return 1;
+    WindowSettings settings;
+    settings.hidden = true;
+    settings.full_screen = false;
+    settings.width = settings.height = 16;
+    settings.hdr.wanted = task.bright != 0;
+    Window window;
+    std::string error;
+    if (!window.open(settings, error)) return 1;
+    window.set_waiting(false);
+    EarlyShaders early;
+    const bool ready = early.start(pack.bytes(), task.bright != 0);
+    const bool made = ready && make(early, task);
+    if (ready) early.stop();
+    window.close();
+    end_program();
+    return made ? 0 : 1;
+}
+
+}  // namespace beyond
