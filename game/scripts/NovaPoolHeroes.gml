@@ -25,10 +25,13 @@ function NovaPool_NewPlayer(hero, place) {
     return player;
 }
 
-// Whether he has put his shield away for one. A function of oLink
+// Whether he has put his shield away for one, or is on his way back from the table. A function of oLink
 function NovaPool_HoldsCue() {
     var hero = id;
-    with (oNovaPool) for (var i = 0; i < array_length(Players); i++) if (Players[i].Hero == hero) return true;
+    with (oNovaPool) {
+        for (var i = 0; i < array_length(Players); i++) if (Players[i].Hero == hero) return true;
+        for (var i = 0; i < array_length(Leaving); i++) if (Leaving[i].Hero == hero) return true;
+    }
     return false;
 }
 
@@ -116,6 +119,7 @@ function NovaPool_Release(player) {
         x = other.x + NovaPoolClothX + player.FromX;
         y = other.y + NovaPoolClothY + player.FromY;
         UpdateState(LinkState.Standing);
+        image_index = 0; // that of his walk is not one of his shield's
     }
     global.Paused = false;
     input_clear_momentary(true);
@@ -133,7 +137,7 @@ function NovaPool_StandBehind(player) {
     player.Spot = -1;
     if (State == NovaPoolState.Rolls && Time > 30) return; // he looks after them from where he stands
     var across = BallX[NovaPoolWhite], down = BallY[NovaPoolWhite], way_x = -AimX, way_y = -AimY;
-    if (State == NovaPoolState.Strikes || State == NovaPoolState.Rolls) {
+    if (State == NovaPoolState.Strikes || State == NovaPoolState.Rolls || State == NovaPoolState.Dodges) {
         across = CueX;
         down = CueY;
     } else if (State != NovaPoolState.Aims) {
@@ -201,7 +205,7 @@ function NovaPool_Walk(player) {
 
 // The cue comes down to the ball when he stands there, and goes up again after the stroke
 function NovaPool_Carry(player, has_it) {
-    var aims = has_it && player.IsThere && (State == NovaPoolState.Aims || State == NovaPoolState.Strikes || (State == NovaPoolState.Rolls && Time < 34));
+    var aims = has_it && player.IsThere && (State == NovaPoolState.Aims || State == NovaPoolState.Strikes || State == NovaPoolState.Dodges || (State == NovaPoolState.Rolls && Time < 34));
     player.Cue = clamp(player.Cue + (aims ? 0.12 : -0.1), 0, 1);
     if (State != NovaPoolState.Won) return;
     player.Cue = 0;
@@ -220,6 +224,10 @@ function NovaPool_MoveCue() {
     } else if (State == NovaPoolState.Rolls) {
         var past = NovaPoolHalf - 1 - 3 * Power;
         Tip = Time < 6 ? NovaPoolHalf + (past - NovaPoolHalf) * Time / 6 : past;
+    } else if (State == NovaPoolState.Dodges) {
+        // Through where it was, and after a while back
+        if (Time < 6) Tip = -2.4 + (rests + back * Drawn + 2.4) * (1 - Time / 6);
+        else if (Time > 38) Tip += (rests + 2 - Tip) * 0.12;
     } else Tip = rests;
 }
 

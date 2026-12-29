@@ -11,6 +11,7 @@ Best = 0;     // and of the best one that somebody has played alone. 0: there is
 Winner = -1;  // his place
 Cheers = 0;   // steps since then
 Passed = false; // whoever had the table has gone, and the next one is there already
+Tired = false; // the white one has already stepped aside once
 
 AimX = 0;     // where the cue points
 AimY = -1;
@@ -23,7 +24,7 @@ Held = 0;     // steps in which the thumb has pushed
 ThumbX = 0;
 ThumbY = 0;
 Pulls = false; // it was a finger
-PullX = 0;
+PullX = 0;     // where it began. Or the white one goes there out of the way
 PullY = 0;
 CueX = 0;     // the ball that it points at,
 CueY = 0;

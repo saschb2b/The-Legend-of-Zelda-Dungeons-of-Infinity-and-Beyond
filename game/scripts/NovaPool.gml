@@ -21,11 +21,12 @@
 #macro NovaPoolDraws 56      // steps until the cue is all the way back
 #macro NovaPoolAway 44       // steps in which the picture goes back to the room
 #macro NovaPoolCheers 80     // steps for whoever has won, before somebody can begin anew
+#macro NovaPoolTired 3       // the round in which the white one has had enough
 #macro NovaPoolWhite 0       // the first two balls,
 #macro NovaPoolGold 1
 #macro NovaPoolNobodys -1    // and whose they are
 
-enum NovaPoolState { Racks, Places, Aims, Strikes, Rolls, Won, Ends }
+enum NovaPoolState { Racks, Places, Aims, Strikes, Rolls, Won, Ends, Dodges }
 
 // ---- Beginning and leaving
 
@@ -106,6 +107,7 @@ function NovaPool_Step() {
             break;
         case NovaPoolState.Rolls: if (!NovaPool_Roll() && Time > 24 && !NovaPool_Falls()) NovaPool_Rest(); break;
         case NovaPoolState.Won: Cheers++; break;
+        case NovaPoolState.Dodges: NovaPool_StepDodge(); break;
         case NovaPoolState.Ends: if (Time >= NovaPoolAway && array_length(Leaving) == 0) instance_destroy(); break;
     }
     NovaPool_StepBalls();
@@ -332,6 +334,7 @@ function NovaPool_WaitsTooLong() {
 // He has let the cue go. It takes a few steps to the ball, and fewer the harder that is
 function NovaPool_Swing() {
     var drawn = Drawn;
+    if (NovaPool_StepsAside()) return;
     NovaPool_SetState(NovaPoolState.Strikes);
     Drawn = drawn;
     Swings = 6 - round(3 * drawn);
@@ -348,6 +351,43 @@ function NovaPool_Strike() {
     Time = 0;
     audio_play_sound(Sound_NovaPool_Stroke, 1, false, 0.35 + 0.65 * Power, 0, 0.94 + 0.1 * Power);
     NovaPool_In(Players[Turn], function(player) { NovaPulse(0.15 + 0.5 * Power, 0.2); });
+}
+
+// Whoever plays a third round has it once: the white one steps out of the way of a hard stroke, and comes back when the cue is gone. That stroke does not count
+function NovaPool_StepsAside() {
+    static aside = 3.3;
+    if (Tired || Rounds < NovaPoolTired || Struck < 2 || Drawn < 0.55) return false;
+    var home_x = BallX[NovaPoolWhite], home_y = BallY[NovaPoolWhite], ahead_x = LineX - home_x, ahead_y = LineY - home_y, edge = NovaPoolHalf + 0.1;
+    if (ahead_x * ahead_x + ahead_y * ahead_y < 25) return false; // the cue goes where it was
+    for (var side = -1; side <= 1; side += 2) {
+        var across = home_x - AimY * side * aside, down = home_y + AimX * side * aside;
+        if (across < edge || across > NovaPoolWide - edge || down < edge || down > NovaPoolLong - edge) continue;
+        if (!NovaPool_IsFree(across, down, NovaPoolWhite) || !NovaPool_IsFree((across + home_x) / 2, (down + home_y) / 2, NovaPoolWhite)) continue;
+        var drawn = Drawn;
+        Tired = true;
+        PullX = across;
+        PullY = down;
+        CueX = home_x;
+        CueY = home_y;
+        NovaPool_SetState(NovaPoolState.Dodges);
+        Drawn = drawn;
+        return true;
+    }
+    return false;
+}
+
+function NovaPool_StepDodge() {
+    static goes = 8, stays = 58, comes = 92;
+    var part = Time < goes ? Time / goes : Time < stays ? 1 : max(1 - (Time - stays) / (comes - stays), 0);
+    part = part * part * (3 - 2 * part);
+    BallX[@ NovaPoolWhite] = CueX + (PullX - CueX) * part;
+    BallY[@ NovaPoolWhite] = CueY + (PullY - CueY) * part;
+    if (Time == 5) audio_play_sound(Sound_Sword1, 1, false, 0.4, 0, 1.2);
+    for (var i = 0; i < array_length(Players); i++) if (i != Turn && (Time == 24 + 5 * i || Time == 46 + 5 * i)) Players[i].Knock = NovaPoolKnock; // they have seen it
+    if (Time < comes + 6) return;
+    BallX[@ NovaPoolWhite] = CueX;
+    BallY[@ NovaPoolWhite] = CueY;
+    NovaPool_SetState(NovaPoolState.Aims);
 }
 
 // To begin with the cue looks at the nearest of the balls that he should hit. So nobody has to ask which ones are his

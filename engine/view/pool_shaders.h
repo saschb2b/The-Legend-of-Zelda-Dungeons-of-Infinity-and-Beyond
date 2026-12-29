@@ -97,7 +97,7 @@ void main() {
     } else if (kind < 3.5) {
         // It only adds light, so the cloth shows through.
         float ring = 1.0 - smoothstep(0.0, 0.34, abs(far - 0.60)), glow = 1.0 - smoothstep(0.35, 1.0, far);
-        gl_FragColor = vec4(colour * (there * (0.55 * ring * ring + 0.35 * glow)), 0.0);
+        gl_FragColor = vec4(colour * (there * (0.17 * ring * ring + 0.15 * glow)), 0.0);
         return;
     } else if (kind < 4.5) {
         there *= (1.0 - smoothstep(0.35, 1.0, abs(on.y))) * (0.45 + 0.55 * step(0.42, fract(on.z * 0.55)));
@@ -152,7 +152,8 @@ void main() {
     } else {
         // Chalk is rough, and has the grain of the wood in it.
         float rough = noise(place * 0.61).r;
-        there *= (1.0 - smoothstep(0.55, 1.0, abs(on.y) + 0.5 * (rough - 0.5))) * (1.0 - smoothstep(0.90, 1.0, abs(on.x))) * smoothstep(0.10, 0.50, rough + 0.2);
+        there *= (1.0 - smoothstep(0.70, 1.0, abs(on.y) + 0.35 * (rough - 0.5))) * (1.0 - smoothstep(0.90, 1.0, abs(on.x))) * smoothstep(0.0, 0.35, rough + 0.1);
+        lit = max(lit, vec3(0.75));
     }
     gl_FragColor = shown(shoulder(colour * lit), there);
 }

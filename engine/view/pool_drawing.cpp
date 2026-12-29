@@ -197,8 +197,8 @@ void PoolDrawing::lay_wood(const PoolGame& pool) {
 // The strokes of whoever plays alone in chalk, on the side where nothing of his is, and those of his best round in gold: four beside each other, and the fifth one through them, as in the flat
 // view (NovaPool_TallyAt)
 void PoolDrawing::lay_tally(const PoolGame& pool) {
-    constexpr double kRows[] = {2.9, 5.4, 7.9, 10.4, 18.6, 21.1, 23.6, 26.1}, kTray = 2.55, kNext = 0.62, kLong = 0.85, kWide = 0.15, kOver = 0.03;
-    constexpr Colour kWhite{0.82f, 0.82f, 0.86f}, kGold{1.0f, 0.62f, 0.14f};
+    constexpr double kRows[] = {2.9, 5.4, 7.9, 10.4, 18.6, 21.1, 23.6, 26.1}, kTray = 2.75, kNext = 0.60, kLong = 0.85, kWide = 0.19, kOver = 0.03;
+    constexpr Colour kWhite{0.95f, 0.95f, 1.0f}, kGold{1.0f, 0.70f, 0.16f};
     const PoolGame::Moment& now = pool.moment();
     if (now.players.size() != 1) return;
     const int place = now.players.front().place;
@@ -209,7 +209,7 @@ void PoolDrawing::lay_tally(const PoolGame& pool) {
             const double x = middle + (column - 1.5) * kNext, y = kRows[row], leans = 0.06 * (i * 7 % 3 - 1);
             const Vector from = column < 4 ? Vector{x - leans, y - kLong, kWood + kOver} : Vector{middle - 1.2, y + 0.4, kWood + kOver};
             const Vector to = column < 4 ? Vector{x + leans, y + kLong, kWood + kOver} : Vector{middle + 1.15, y - 0.35, kWood + kOver};
-            lay_along(PoolPart::kChalk, pool.corner() + from, pool.corner() + from + (to - from) * std::min(all - i, 1.0), kWide, kWide, is_gold ? kGold : kWhite, 0.9f, 0, 0);
+            lay_along(PoolPart::kChalk, pool.corner() + from, pool.corner() + from + (to - from) * std::min(all - i, 1.0), kWide, kWide, is_gold ? kGold : kWhite, 1, 0, 0);
         }
     }
 }
