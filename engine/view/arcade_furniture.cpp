@@ -263,7 +263,7 @@ void add_prizes(Joinery& make) {
 // The ice, the lights and the painted band on the front have a drawing of their own (ice_drawing).
 void add_ice_table(Joinery& make) {
     Modeller& room = make.room();
-    const Paint blue = painted(PaintBox::kNight, kWood), ivory = painted(PaintBox::kCream, kWood, 1.4);
+    const Paint blue = painted(PaintBox::kNight, kGlaze), ivory = painted(PaintBox::kCream, kGlaze, 1.4);
     make.foot(36, -20, 33, 18);
     // Flat boards meet edge to edge. The openings in the end rails run through to the ice.
     const auto face = [&](Vector at, Vector across, Vector down, const Paint& paint) {

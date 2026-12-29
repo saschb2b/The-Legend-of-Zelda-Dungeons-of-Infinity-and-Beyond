@@ -39,8 +39,8 @@ void main() {
         c += vec3(0.95) * (1.0 - smoothstep(0.12, 0.30, length(q - Eye.xy + 0.29)));
         vec4 top = read_ice(uv + vec2(0.0, 0.5));
         c = mix(c, top.rgb, top.a);
-        c *= 0.69 + 0.31 * smoothstep(0.0, 2.0, min(30.0 - abs(q.x), 15.5 - abs(q.y)));
-        c += 0.14 * exp(-dot((q + vec2(15.0, 6.0)) * vec2(0.15, 0.32), (q + vec2(15.0, 6.0)) * vec2(0.15, 0.32)));
+        c *= 0.94 + 0.06 * smoothstep(0.0, 2.0, min(30.0 - abs(q.x), 15.5 - abs(q.y)));
+        c += 0.055 * exp(-dot((q + vec2(15.0, 6.0)) * vec2(0.15, 0.32), (q + vec2(15.0, 6.0)) * vec2(0.15, 0.32)));
     } else if (kind < 1.5) {
         c = side(step(0.0, own)) * (0.25 + 0.54 * (1.0 - abs(p.y)));
     } else if (kind < 2.5) {
@@ -56,9 +56,9 @@ void main() {
         c = vec3(1.0, 0.91, 0.63) * (1.2 - 0.46 * r);
         a = 1.0 - smoothstep(0.80, 1.0, r);
     } else if (kind < 5.5) {
-        c = vec3(0.86, 0.59, 0.29) * (0.69 - 0.28 * p.y + 0.32 * exp(-36.0 * (p.y + 0.21) * (p.y + 0.21)) - 0.21 * pow(abs(p.x), 9.0));
+        c = vec3(1.40, 0.92, 0.36) * (0.82 - 0.33 * p.y + 0.32 * exp(-36.0 * (p.y + 0.21) * (p.y + 0.21)) - 0.21 * pow(abs(p.x), 9.0));
     } else if (kind < 6.5) {
-        c = vec3(0.92, 0.72, 0.47) * (1.0 - 0.66 * r) + 0.5 * (1.0 - smoothstep(0.0, 0.6, length(p + 0.23)));
+        c = vec3(1.60, 1.20, 0.66) * (1.0 - 0.72 * r) + 1.1 * (1.0 - smoothstep(0.0, 0.6, length(p + 0.23)));
         a = 1.0 - smoothstep(0.81, 1.0, r);
     } else if (kind < 7.5) {
         c = vec3(0.91, 1.0, 1.0);
@@ -81,15 +81,25 @@ void main() {
         c = p.x > 0.44 && p.x < 0.58 ? side(kind - 14.0) : vec3(0.72, 0.46, 0.34);
         c *= 0.98 - 0.29 * p.y * p.y - 0.25 * p.y;
         a = 1.0 - smoothstep(0.68, 1.0, abs(p.y));
-    } else {
+    } else if (kind < 19.5) {
         vec2 uv = vec2(0.5 + p.x * 0.42, 0.25 + p.y * 0.16);
         float mist = read_ice(uv + vec2(0.05 * sin(own), 0.07 * cos(p.x * 12.0 + own))).g;
         c = vec3(0.71, 0.87, 1.0);
         a = smoothstep(0.20, 0.64, mist) * (1.0 - smoothstep(0.0, 1.0, abs(p.y))) * (1.0 - smoothstep(0.63, 1.0, abs(p.x))) * (kind < 18.5 ? 0.68 : 0.28);
+    } else if (kind < 20.5) {
+        c = vec3(1.45, 0.76, 0.21);
+    } else if (kind < 21.5) {
+        c = vec3(1.82, 1.39, 1.05) * (1.0 + 0.14 * p.y - 0.17 * pow(abs(p.y), 8.0));
+    } else if (kind < 22.5) {
+        float edge = max(abs(p.x), abs(p.y));
+        c = vec3(1.85, 1.09, 0.32) * (1.1 - 0.26 * p.y - 0.42 * smoothstep(0.78, 1.0, edge));
+        c += vec3(0.97, 0.84, 0.55) * exp(-27.0 * (p.y + 0.36) * (p.y + 0.36));
+    } else {
+        c = vec3(0.045, 0.083, 0.31) + vec3(0.18, 0.21, 0.33) * pow(max(0.0, -p.y), 3.0);
     }
-    if (kind > 19.5) { c = vec3(0.87, 0.53, 0.18); a = 1.0; }
     if (kind > 3.5 && kind < 4.5) c *= 1.55;
-    gl_FragColor = vec4((1.0 - exp(-1.18 * c)) * (0.8 * a), a);
+    vec3 surface = kind < 0.5 ? c * 1.02 : (1.0 - exp(-1.18 * c)) * (kind > 19.5 ? 0.98 : 0.8);
+    gl_FragColor = vec4(surface * a, a);
 }
 )";
 

@@ -979,7 +979,13 @@ void HdView::go_close(const Stage::Close& close) {
     const double times = is_coarse() ? std::floor(close.times) : close.times;
     if (times <= 1) return;
     const double x = camera.sides().left + camera.own_width() / 2, y = camera.sides().top + camera.own_height() / 2;
-    camera.come_near({at.x - (x - at.x) / (times - 1), at.y - (y - at.y) / (times - 1), 1}, mix(1, times, static_cast<double>(close.part)));
+    // Stop at the front of the ice table, before the bright sign of the next machine.
+    double middle = y;
+    if (close.south > 0) {
+        const auto edge = camera.project(close.at.x, close.at.y + close.south, 0);
+        middle += camera.own_height() / 2 - (edge.y - at.y) * times;
+    }
+    camera.come_near({at.x - (x - at.x) / (times - 1), at.y - (middle - at.y) / (times - 1), 1}, mix(1, times, static_cast<double>(close.part)));
 }
 
 // An eye behind him sees another side of him than the one that he has in the room (NovaThird_Turn), and on that one are his hands.

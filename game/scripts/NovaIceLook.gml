@@ -34,7 +34,8 @@ function NovaIce_DrawPlay(cx, cy, scale) {
         draw_circle(px, py, 1.8 * scale, false);
         for (var k = 0; k < scale; k++) draw_line(px, py + k, cx + b.Side * (scale == 1 ? 44 : 41) * scale, cy + b.Hand * scale + k);
     }
-    var dx = cx + DiscX * scale, dy = cy + (DiscY - Lift) * scale;
+    var lifted = Winner != 0 && Cheers >= 26 && scale > 1;
+    var dx = cx + (lifted ? Winner * 34 : DiscX) * scale, dy = cy + (lifted ? -6 : DiscY - Lift) * scale;
     draw_set_color(#251D35);
     draw_circle(dx, dy, 2.7 * scale, false);
     draw_set_color(#FAD476);

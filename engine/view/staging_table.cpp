@@ -97,15 +97,15 @@ void Staging::play_ice() {
     if (at_ice_.part <= 0) return;
     if (game) ice_centre_ = {game->x, game->y - 14, 0};
     const float part = at_ice_.soft();
-    stage_.close = {ice_centre_, 2, part};
+    stage_.close = {ice_centre_, 2, part, 40};
     Spotlight spot;
     spot.at = ice_centre_;
     spot.at.y += 10;
-    spot.reach = mix(420, 87, part);
+    spot.reach = mix(420, 105, part);
     spot.high = 0.56f;
     spot.edge = 0.29f;
-    spot.outside = mix(kWhite, {0.35f, 0.31f, 0.42f}, part);
-    spot.blur = 0.92f * part;
+    spot.outside = mix(kWhite, {0.66f, 0.63f, 0.72f}, part);
+    spot.blur = 0.72f * part;
     stage_.show(spot);
 }
 

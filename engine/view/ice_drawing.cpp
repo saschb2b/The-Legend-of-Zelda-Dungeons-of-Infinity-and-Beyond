@@ -34,6 +34,15 @@ void IceDrawing::draw(const Frame& frame, float mark) {
         part(kind, a - edge, b - a, edge * 2, amount);
     };
     flat(0, {0, 0, 13.6}, 30, 15.5);
+    for (const double side : {-1.0, 1.0}) {
+        flat(21, {0, side * 17.75, 16.02}, 30.5, 2.25);
+        flat(20, {0, side * 16.19, 16.04}, 30.5, 0.18);
+        for (const double end : {-1.0, 1.0}) {
+            flat(21, {end * 33, side * 10.05, 16.02}, 3, 5.45);
+            flat(20, {end * 30.84, side * 10.05, 16.04}, 0.18, 5.45);
+            flat(22, {end * 33.25, side * 17.75, 16.53}, 2.75, 2.25);
+        }
+    }
     for (const int side : {-1, 1}) {
         flat(1, {side * 32.1, 0, 13.7}, 2.1, 4.6, static_cast<float>(side));
         const int lights = side < 0 ? game.left : game.right;
@@ -49,8 +58,8 @@ void IceDrawing::draw(const Frame& frame, float mark) {
         for (const double y : {-17.8, 17.8}) flat(6, {side * 33.25, y, 16.6}, 0.64, 0.68);
         for (const double x : {31.5, 35.0}) for (const double z : {5.0, 13.4}) flat(6, {side * x, 20.2, z}, 0.52, 0.62);
     }
-    for (double y : {-16.9, 16.9}) flat(20, {0, y, 16.04}, 30.5, 0.16);
-    for (double x : {-31.5, 31.5}) for (double y : {-10.1, 10.1}) flat(20, {x, y, 16.04}, 0.16, 5.5);
+    part(23, {-30.5, 20.05, 16}, {61, 0, 0}, {0, 0, -4});
+    part(23, {-30, -15.44, 16}, {60, 0, 0}, {0, 0, -2.4});
     const size_t count = game.track.size();
     for (size_t i = shaders_.have_all() || count < 10 ? 1 : count - 8; i < count; i++) {
         const Vector a = game.track[i - 1], b = game.track[i];
