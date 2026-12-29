@@ -42,6 +42,7 @@
 3. **Set it down with both hands, then let go.** A hand at each side of the brim just behind the ears leaves the face free and the fingers visible from behind. Once the weight is on the crown the hips and the free arms answer each step. The hands come back for the throw.
 4. **Fit the hollow to the foot.** Watch the bottom edge of the load from the side. The fold must come up in front of it. Follow the centre of the hollow through a step and a turn, including when the camera turns. Leave the crown level even if the empty hat tips to show the face.
 5. Look at it **in the game**, with the thing on it, from the front, both sides, behind and above. The figure alone shows none of this.
+6. **Follow one painted mark through a turn.** It goes round with the head. Watch the hands leave and come back one picture at a time. The fold closes over several pictures as the load leaves. With the face hidden, check the eight directions from above by the plait, lamp and arms.
 
 ## Weapons and shields
 
