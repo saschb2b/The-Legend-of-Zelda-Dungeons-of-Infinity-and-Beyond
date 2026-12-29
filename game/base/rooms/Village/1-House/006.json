@@ -1,0 +1,42 @@
+{
+  "id": 28742,
+  "type": "House",
+  "x": 768,
+  "y": 1792,
+  "width": 256,
+  "height": 256,
+  "name": "Store",
+  "properties": {
+    "ForceWallTheme": 13,
+    "House_MapGridX": 3,
+    "House_MapGridY": 7
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Objs": [
+    {"id":28762, "gid":85, "type":"Potions", "x":96, "y":40, "width":64, "height":32, "name":"Store"},
+    {"id":28763, "gid":85, "type":"Potions", "x":48, "y":96, "width":64, "height":32, "name":"Store"},
+    {"id":28787, "gid":85, "type":"Potions", "x":48, "y":152, "width":64, "height":32, "name":"Store"},
+    {"id":28809, "gid":177, "x":152, "y":120, "width":16, "height":80},
+    {"id":28810, "gid":172, "x":152, "y":200, "width":16, "height":16},
+    {"id":28811, "gid":180, "x":152, "y":104, "width":16, "height":16},
+    {"id":28812, "gid":173, "x":168, "y":104, "width":40, "height":24},
+    {"id":28813, "gid":175, "x":208, "y":104, "width":8, "height":24},
+    {"id":28814, "gid":167, "x":40, "y":24, "width":48, "height":32},
+    {"id":28820, "gid":192, "type":"Flip", "x":152, "y":144, "width":16, "height":16},
+    {"id":28831, "gid":160, "type":"0", "x":168, "y":112, "width":32, "height":32},
+    {"id":28864, "gid":186, "type":"0", "x":200, "y":120, "width":16, "height":24},
+    {"id":29856, "gid":209, "type":"Sitting", "x":176, "y":160, "width":16, "height":23, "name":"Villager_ShopKeeper_Potions", "properties":{"Dialogue":"I'm making a potion that cures baldness, all I'm missing is a magic mushroom.", "NoWall":"", "Response":"?Oh you have a mushroom, I need it to finish my potion, can I have it?\nThank you for the mushroom\nThank you, here's a bag of magic powder in exchange. Sprinkle it on stuff, maybe something will happen.\nOk, let me know if you change your mind."}},
+    {"id":40507, "gid":160, "type":"1", "x":168, "y":24, "width":32, "height":32},
+    {"id":40508, "gid":186, "type":"0", "x":200, "y":32, "width":16, "height":24}
+  ],
+  "WallsUpper": [
+    {"id":28751, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":28752, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":28753, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":28754, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":28755, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":28756, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":28757, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":28758, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "id": 40069,
+  "type": "Treasure",
+  "x": 1024,
+  "y": 2560,
+  "width": 256,
+  "height": 256,
+  "Objs": [
+    {"id":40086, "gid":42, "x":88, "y":40, "width":80, "height":72},
+    {"id":40087, "gid":35, "x":112, "y":56, "width":16, "height":16},
+    {"id":40088, "gid":35, "x":128, "y":56, "width":16, "height":16},
+    {"id":40094, "gid":41, "x":48, "y":176, "width":32, "height":32},
+    {"id":40095, "gid":41, "x":176, "y":176, "width":32, "height":32}
+  ],
+  "WallsUpper": [
+    {"id":40070, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":40071, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":40072, "gid":11, "x":16, "y":80, "width":24, "height":24},
+    {"id":40073, "gid":12, "x":216, "y":80, "width":24, "height":24},
+    {"id":40074, "gid":32, "x":40, "y":80, "width":24, "height":24},
+    {"id":40075, "gid":31, "x":216, "y":104, "width":24, "height":112},
+    {"id":40076, "gid":30, "x":16, "y":104, "width":24, "height":112},
+    {"id":40077, "gid":29, "x":40, "y":216, "width":176, "height":24},
+    {"id":40078, "gid":32, "x":192, "y":80, "width":24, "height":24},
+    {"id":40079, "gid":12, "x":168, "y":16, "width":24, "height":24},
+    {"id":40080, "gid":32, "x":88, "y":16, "width":80, "height":24},
+    {"id":40081, "gid":11, "x":64, "y":16, "width":24, "height":24},
+    {"id":40082, "gid":15, "x":64, "y":80, "width":24, "height":24},
+    {"id":40083, "gid":16, "x":168, "y":80, "width":24, "height":24},
+    {"id":40084, "gid":31, "x":168, "y":40, "width":24, "height":40},
+    {"id":40085, "gid":30, "x":64, "y":40, "width":24, "height":40}
+  ],
+  "OutOfBounds": [
+    {"id":40092, "x":16, "y":16, "width":48, "height":64},
+    {"id":40093, "x":192, "y":16, "width":48, "height":64}
+  ],
+  "Doors": [
+    {"id":40089, "gid":1, "x":112, "y":216, "width":32, "height":24, "Position":6, "Location":"Bottom"},
+    {"id":40090, "gid":3, "x":216, "y":112, "width":24, "height":32, "Position":3, "Location":"Right"},
+    {"id":40091, "gid":2, "x":16, "y":112, "width":24, "height":32, "Position":9, "Location":"Left"}
+  ]
+}
