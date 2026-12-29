@@ -62,6 +62,25 @@ void check_the_shaft(const BuiltHall& built) {
     }
 }
 
+// From the far end of a recess a tall window still shows the stone high over the pier (prison 3:21, seed 14).
+void check_above_the_pier() {
+    Room room = make_hall(2, false);
+    add_wall(room, 2, {9, 8, InnerWall::kNorth});
+    const BuiltHall hall(room);
+    StoreySite site(*hall.relief.walls, {}, 2);
+    const double crown = site.walls.base() + site.walls.high();
+    for (const bool fine : {false, true}) {
+        site.fine = fine;
+        for (size_t i = 0; i < site.runs.size(); i++) {
+            std::vector<Corner> made;
+            hall_of_the_prison().before(site, static_cast<int>(i), made);
+            const Run& run = site.runs[i];
+            const bool high = std::any_of(made.begin(), made.end(), [&](const Corner& corner) { return corner.z > crown + 120 && corner.z < UpperStorey::kHigh - 1; });
+            check(high == (run.is_across() || run.between), "stone goes on above the pier and the recesses, but the outer sides stay dark");
+        }
+    }
+}
+
 void check_the_day(const BuiltHall& built) {
     StoreySite site(*built.relief.walls, {{WallFrame::kWest, 128, 30, Mark::kLamp}}, 2);
     const Run west = wall_of(site, WallFrame::kWest);
@@ -127,6 +146,7 @@ int main() {
     const BuiltHall built(make_hall(2, false));
     check_the_openings(built);
     check_the_day(built);
+    check_above_the_pier();
     check_the_shaft(built);
     check_the_round(built);
     return result();

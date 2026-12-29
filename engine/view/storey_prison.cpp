@@ -19,7 +19,7 @@ constexpr double kPi = 3.14159265358979;
 constexpr UpperStorey::Rhythm kRhythm{41, 20, 41, 11.5, 11.5, 5, false};
 constexpr double kPier = kRhythm.pier, kStout = 2.2, kFoot = 2.9;  // half as wide as one, how far it stands out, and its foot, which lies on the ledge below
 // Over the crown of the wall below: a sill, the openings with their round corners, the second ledge, and where the last stones are lost in the dark
-constexpr double kSill = 4, kHead = kSill + 14, kRound = 5, kLedge = 22, kOver = 28, kDark = 56;
+constexpr double kSill = 4, kHead = kSill + 14, kRound = 5, kLedge = 22, kOver = 28, kDark = 56, kOverPier = 140;
 constexpr double kProud = 1.2;    // The second ledge stands out so far,
 constexpr double kDeep = 4.5;     // and so far it is from the room to the passage behind the wall. Of its floor one sees no more than
 constexpr double kSeen = 20;      // that, and never what is beyond
@@ -198,8 +198,11 @@ void PrisonWall::before(const std::vector<PrisonBay>& bays) const {
     moulding({{0.05, UpperStorey::kBehind + 0.5}, {0.05, 1.4}}, places, own_stone(1));
     moulding({{0, 1.5}, {kSill - 1.2, 1.5}, {kSill, 0.4}, {kSill, -0.6}}, places, own_stone(1));
     moulding({{kLedge - 2.4, 0.08}, {kLedge, 0.08}}, places, own_stone(0.36));
-    courses(into_corner(run_.from), into_corner(run_.to), kOver, kDark, -0.6, own_stone(0.9), {24, 9.4, 0.3, 0.8, 0.5});
-    flat(into_corner(run_.from), into_corner(run_.to), kDark, top(), -0.6, stone(0, 0));
+    // In a tall window one sees nine more courses over a pier. Carry them into both recesses, but leave the outer sides in the dark.
+    const bool behind_pier = run_.is_across() && std::any_of(site_.runs.begin(), site_.runs.end(), [](const Run& run) { return run.between; });
+    const double high = run_.between || behind_pier ? kOverPier : kDark;
+    courses(into_corner(run_.from), into_corner(run_.to), kOver, high, -0.6, own_stone(0.9), {24, 9.4, 0.3, 0.8, 0.5});
+    flat(into_corner(run_.from), into_corner(run_.to), high, top(), -0.6, stone(0, 0));
     moulding({{kLedge - 0.4, kProud}, {kLedge + 3.4, kProud}, {kLedge + 4.4, 0.4}, {kOver, 0.4}, {kOver + 0.4, -1.3}}, places, own_stone(1));
     for (const PrisonBay& bay : bays) pier(bay.from);
     if (!bays.empty()) pier(bays.back().to);
