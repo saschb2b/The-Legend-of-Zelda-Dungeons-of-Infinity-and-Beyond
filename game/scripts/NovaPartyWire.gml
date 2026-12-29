@@ -84,7 +84,8 @@ function NovaPartyWire_Step() {
     if (NovaHD_On()) down += 1 << (array_length(verbs) + 4);
     if (wire.high) down += 1 << (array_length(verbs) + 5);
     if (keyboard_check(vk_escape)) down |= 1 << array_get_index(verbs, NovaVerb_Back); // every page knows it
-    beyond_party_hold(down, pushes[3] - pushes[2], pushes[1] - pushes[0], 0, 0);
+    var pull = NovaPool_Finger();
+    beyond_party_hold(down, pushes[3] - pushes[2], pushes[1] - pushes[0], pull[0], pull[1]);
     beyond_party_listen(false);
     NovaPartyWire_Hears();
     wire.device = [variable_struct_get(player, "__profile_name"), variable_struct_get(player, "__source_array")];

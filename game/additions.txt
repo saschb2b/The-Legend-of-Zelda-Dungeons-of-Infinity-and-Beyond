@@ -743,6 +743,46 @@ sound Sound_NovaGlint
   volume 0.9
   group audiogroup_SFX
 
+sound Sound_NovaPool_Stroke
+  file sounds/Sound_NovaPool_Stroke.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaPool_Click
+  file sounds/Sound_NovaPool_Click.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaPool_Cushion
+  file sounds/Sound_NovaPool_Cushion.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaPool_Pocket
+  file sounds/Sound_NovaPool_Pocket.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaPool_Gold
+  file sounds/Sound_NovaPool_Gold.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaPool_Put
+  file sounds/Sound_NovaPool_Put.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaPool_Knock
+  file sounds/Sound_NovaPool_Knock.ogg
+  volume 0.6
+  group audiogroup_SFX
+
+sound Sound_NovaPool_Won
+  file sounds/Sound_NovaPool_Won.ogg
+  volume 0.6
+  group audiogroup_SFX
+
 sprite sNovaButtons
   size 128 128
   origin 0 0
@@ -1357,6 +1397,75 @@ sprite sNovaLantern_Light
   speed 0
   pictures 40 pictures/sNovaLantern_Light.png
 
+sprite sNovaPool_Table
+  size 135 196
+  origin 0 0
+  box 0 0 134 195
+  pictures 1 pictures/sNovaPool_Table.png
+
+sprite sNovaPool_Cloth
+  size 30 43
+  origin 0 0
+  box 0 0 29 42
+  pictures 1 pictures/sNovaPool_Cloth.png
+
+sprite sNovaPool_Ball
+  size 11 11
+  origin 5 5
+  box 0 0 10 10
+  speed 0
+  pictures 6 pictures/sNovaPool_Ball.png
+
+sprite sNovaPool_Stones
+  size 5 5
+  origin 2 2
+  box 0 0 4 4
+  speed 0
+  pictures 8 pictures/sNovaPool_Stones.png
+
+sprite sNovaPool_Cue
+  size 150 5
+  origin 0 2
+  box 0 0 149 4
+  pictures 1 pictures/sNovaPool_Cue.png
+
+sprite sNovaPool_Dot
+  size 3 3
+  origin 1 1
+  box 0 0 2 2
+  speed 0
+  pictures 7 pictures/sNovaPool_Dot.png
+
+sprite sNovaPool_Shade
+  size 13 13
+  origin 6 6
+  box 0 0 12 12
+  pictures 1 pictures/sNovaPool_Shade.png
+
+sprite sNovaPool_Gleam
+  size 11 11
+  origin 5 5
+  box 0 0 10 10
+  pictures 1 pictures/sNovaPool_Gleam.png
+
+sprite sNovaPool_Mark
+  size 21 21
+  origin 10 10
+  box 0 0 20 20
+  pictures 1 pictures/sNovaPool_Mark.png
+
+sprite sNovaPool_Ring
+  size 11 11
+  origin 5 5
+  box 0 0 10 10
+  pictures 1 pictures/sNovaPool_Ring.png
+
+sprite sNovaPool_Hollow
+  size 13 13
+  origin 6 6
+  box 0 0 12 12
+  pictures 1 pictures/sNovaPool_Hollow.png
+
 shader shd_CRT
   vertex shaders/shd_CRT.vsh
   fragment shaders/shd_CRT.fsh
@@ -1521,6 +1630,11 @@ object oNovaKnock
 
 object oNovaDraught
   parent oEffects
+
+# The game at the pool table. Invisible for the same reason
+object oNovaPool
+  parent oNovaArcade
+  invisible
 
 room Room_Title
   height 300

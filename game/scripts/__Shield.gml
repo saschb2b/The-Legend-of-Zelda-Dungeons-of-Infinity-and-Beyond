@@ -120,6 +120,7 @@ function Shield_Draw(){
 	}
 
 	if(ItemHolding != noone && instance_exists(ItemHolding)) exit; //if holding an item don't draw shield
+	if(NovaPool_HoldsCue()) exit;
 
 	if(oCamera.RoomTransition == NONE || oCamera.OpenTransition){ //you can spot the larger shields at Link's feet when he's waiting at a door for the camera to finish transitoning, so don't draw the shield during the transition
 		var ImgInd = floor(image_index);
