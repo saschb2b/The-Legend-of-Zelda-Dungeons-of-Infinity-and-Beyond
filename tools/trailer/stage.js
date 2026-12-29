@@ -293,7 +293,8 @@ function card({name, address, leads, systems}) {
 const KINDS = {
   /** A recording as it is */
   async film(shot, time, onto) {
-    paint('picture', {film: await film(shot.film, Math.round(time * RATE) + (shot.starts ?? 0)), part: [0, 0, 1, 1], light: 1, seen: 1}, [0, 0, 1, 1], onto);
+    const [left, top, wide] = shot.part ?? [0, 0, 1]; // of a larger recording, so that it stays sharp
+    paint('picture', {film: await film(shot.film, Math.round(time * RATE) + (shot.starts ?? 0), Math.round(width / wide), Math.round(height / wide)), part: [left, top, wide, wide], light: 1, seen: 1}, WHOLE, onto);
   },
   /** The walk through the old drawing, and through ours from the moment on in which his lamp lights it */
   async light(shot, time, onto) {

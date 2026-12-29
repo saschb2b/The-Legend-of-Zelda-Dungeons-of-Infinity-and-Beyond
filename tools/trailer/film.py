@@ -65,9 +65,9 @@ def day(month, date, hour, minute=0):
 FLASH = '--do "240 set oIntro alarm.1 170" --do "416 set oIntro alarm.1 4000"'  # lightning at step 410
 HALL = '--at 1:4 --do "202 clear" --do "203 place 128 196" --do "204 face up" --input 290:12:352'
 POOL = '--at 5:11 --seed 12 --do "202 clear" --do "203 place 140 186" --do "204 face up" --input 290:12:350,350:14:372'
-STATUES = '--input 240:12:640'  # one walk between them and over the bridge, in four seasons
+STATUES = '--input 240:12:640,390:15:402'  # one walk between them and over the bridge, in four seasons
 # The arrival of the last floor. It comes by itself when he goes there from the one before
-SKY = '--at 12:54 --do "202 face up" --do "590 floor 13" --do "240 set global NovaCamera 1" --do "776 set global NovaThirdTurn 0" --do "776 face up"'
+SKY = '--at 12:54 --do "202 face up" --do "590 floor 13" --do "776 set global NovaThirdTurn 0" --do "776 face up"'
 
 # Name: first and last step, quality (0 is the old drawing, 4 the best one), and what happens
 SHOTS = {
@@ -93,31 +93,35 @@ SHOTS = {
     'run-square': ('300:400', 4, f'--at 6:1 {day(5, 10, 11)} --do "202 place 226 446" --input 296:14:400'),
     'run-wheel': ('280:370', 4, behind('8:16', 128, 200, '--input 260:12:300')),
     'run-mines': ('855:955', 4, '--at 10:0'),
-    'run-tent': ('330:490', 4, behind('s6', how='--do "203 beside oSaveTent 16 28" --input 240:1:243,300:1:303 --do "310 set oSaveTent alarm.0 4000" --do "314 face down"')),  # he has said Yes to a rest
+    'run-tent': ('240:400', 4, '--at s6 --do "210 set global DB_ExitCode 1" --do "210 set oSaveTent DB_Started 1" --do "213 set oSaveTent alarm.0 4000" --do "216 face down"'),  # he has said Yes to a rest, and his fire burns
 
-    'village-morning': ('250:480', 4, behind('6:0', 258, 268, f'{day(5, 10, 7, 30)} --input 245:15:480', turn=90, tilt='380:60')),
-    'village-spring': ('250:620', 4, behind('6:3', 292, 340, f'{day(4, 12, 11)} {STATUES}')),
-    'village-summer': ('250:620', 4, behind('6:3', 292, 340, f'{day(6, 28, 13)} {STATUES}')),
-    'village-autumn': ('250:620', 4, behind('6:3', 292, 340, f'{day(11, 5, 15, 30)} {STATUES}')),
-    'village-winter': ('250:620', 4, behind('6:3', 292, 340, f'{day(12, 20, 16, 30)} {STATUES}')),
-    'village-night': ('250:450', 4, behind('6:0', 258, 268, f'{day(5, 10, 23)} --do "207 give Lamp" --do "208 equip Lamp" --do "210 use Lamp" --do "212 set global NovaThirdTurn 104" --input 245:15:450', turn=90)),
+    'village-morning': ('250:480', 4, behind('6:0', 258, 268, f'{day(5, 10, 7, 30)} --input 245:12:480', turn=90, tilt='380:60')),
+    'village-spring': ('260:640', 4, behind('6:3', 280, 340, f'{day(4, 12, 11)} {STATUES}')),
+    'village-summer': ('260:640', 4, behind('6:3', 280, 340, f'{day(6, 28, 13)} {STATUES}')),
+    'village-autumn': ('260:640', 4, behind('6:3', 280, 340, f'{day(11, 5, 15, 30)} {STATUES}')),
+    'village-winter': ('260:640', 4, behind('6:3', 280, 340, f'{day(12, 20, 16, 30)} {STATUES}')),
+    'village-night': ('250:450', 4, behind('6:0', 258, 268, f'{day(5, 10, 23)} --do "207 give Lamp" --do "208 equip Lamp" --do "210 use Lamp" --do "212 set global NovaThirdTurn 100" --input 245:12:450', turn=90)),
     'village-hearth': ('260:460', 4, behind('6:8', 128, 190, f'{day(5, 10, 22)} --input 280:12:330')),
+    'village-library': ('260:380', 4, behind('6:15', how=f'{day(5, 10, 22)} --input 270:12:330')),
+    'village-feast': ('260:380', 4, behind('6:21', how=f'{day(5, 10, 19)} --input 270:12:330')),
 
     'arcade-hall': ('250:410', 4, behind('6:7', 256, 480, '--input 240:12:420')),
     'arcade-dance': ('300:460', 4, behind('6:7', 275, 383, '--input 300:14:306,324:15:330,348:15:354,372:14:378,396:12:402,420:13:426,444:14:450')),
-    'arcade-tower': ('250:420', 4, behind('6:7', 256, 236, '--do "205 give Rupee 0 50" --do "210 give Sword 1" --input 250:1:253,287:1:290')),
+    'arcade-tower': ('260:430', 4, behind('6:7', 256, 236, '--do "205 give Rupee 0 50" --do "210 give Sword 1" --do "215 auto beside oNovaFairTower below" --input 260:1:263,297:1:300')),
     'arcade-cucco': ('250:420', 4, behind('6:7', 450, 284, '--do "205 give Rupee 0 50" --input 240:1:243')),
 
     # Further down: each in another colour, and no names
-    'deep-sand': ('300:410', 4, behind('7:8', how='--do "202 clear" --input 270:12:410')),
+    'deep-sand': ('300:410', 4, behind('7:8', 128, 168, '--do "202 clear" --input 280:12:410')),
     'deep-green': ('300:410', 4, behind('8:31', how='--do "202 clear" --input 270:12:410')),
     'deep-lake': ('300:410', 4, behind('9:15', 128, 200, '--do "202 clear" --input 280:12:410')),
     'deep-torches': ('300:410', 4, behind('10:2', 128, 400, '--do "202 clear" --input 280:12:410')),
     'deep-fountain': ('300:410', 4, behind('11:8', 128, 200, '--do "202 clear" --input 280:12:350')),
 
-    'sky-arrival': ('600:800', 4, SKY),
-    'sky-door': ('860:1100', 4, SKY + ' --input 800:12:1100'),
+    'sky-arrival': ('640:800', 4, SKY),  # the flight over the clouds is longer than these steps, the game waits for it
+    'sky-door': ('920:1110', 4, SKY + ' --do "240 set global NovaCamera 1" --input 800:12:1100'),
 }
+
+CLOSER = {'run-tent': 2}  # recorded so many times as large, because the cut shows only a part of it
 
 # The mosaic: sixteen places from above, each from this step on. All of them are recorded in both views, and the first four and nine are seen alone before
 CELLS = [
@@ -134,7 +138,7 @@ CELLS = [
     (500, '--at 6:4 --do "1 day 12 20" --input 500:12:640'),
     (320, '--at 7:2 --do "203 near 128 300" --do "204 face up" --input 320:12:520'),
     (320, '--at 9:15 --seed 31 --input 330:15:480'),
-    (320, f'--at 6:15 {day(5, 10, 22)} --input 330:12:380,400:15:460'),
+    (320, f'--at 6:1 {day(5, 10, 11)} --do "202 place 232 430" --input 330:13:380,400:14:460 --second 240:1:244,340:15:400,410:13:470'),  # two on one screen
     (290, POOL),
     (352, '--at 1 --do "200 room 7" --do "202 place 120 98" --do "203 face up" --input 352:12:366,372:1:376'),
 ]
@@ -149,14 +153,19 @@ ROOMS = {'forest-room': (1, 512, 512, 98)}
 def film(name, size, looks):
     steps, quality, how = SHOTS[name]
     first, last = map(int, steps.split(':'))
-    if name.startswith('cell-'):
-        size = '{}x{}'.format(*(int(side) // 2 for side in size.split('x')))
+    scale = 0.5 if name.startswith('cell-') else CLOSER.get(name, 1) if not looks else 1
+    size = '{}x{}'.format(*(round(int(side) * scale) for side in size.split('x')))
     call = [sys.executable, ROOT / 'engine/tools/scene.py', f'trailer-{name}', *shlex.split(how), '--quality', quality, '--size', size if quality else OLD, '--lines', 0, '--do', '1 safe']
+    program = []
+    if '--second' in call:  # another controller. The stage gives that to the program as it is
+        at = call.index('--second')
+        program, call[at:at + 2] = ['--', *call[at:at + 2]], []
     if '--hud' in call:
         call.remove('--hud')
     else:
         call.append('--bare')
     call += ['--shots', ','.join(str(first + (last - first - 1) * i // 4) for i in range(5)), '--across', 5, '--width', 400] if looks else ['--film', steps]
+    call += program
     subprocess.run(list(map(str, call)), check=True, stdout=subprocess.DEVNULL)
     made = ROOT / 'build/scenes' / f'trailer-{name}'
     KEPT.mkdir(parents=True, exist_ok=True)

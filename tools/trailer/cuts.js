@@ -34,17 +34,17 @@ CUTS.trailer = {
     {from: 21, to: 24, kind: 'film', film: 'castle-windows', starts: 10, says: {text: 'An old world in a new light.', from: 0.3, to: 2.9}},
     {from: 24, to: 27, kind: 'light', old: 'castle-pool-old', first: 0, ours: 'castle-pool', starts: 0, light: [0.75, 1.7], lamps: POOL},
     // Every run is another one
-    ...after(27, 0.75, ['run-door', 0], ['run-chest', 0], ['run-shop', 0], ['run-fight', 0], ['run-rupees', 0], ['run-square', 0], ['run-wheel', 0], ['run-mines', 0]),
+    ...after(27, 0.75, ['run-door', 12], ['run-chest', 0], ['run-shop', 0], ['run-fight', 0], ['run-rupees', 0], ['run-square', 10], ['run-wheel', 5], ['run-mines', 0]),
     {from: 33, to: 34.5, kind: 'film', film: 'mosaic-4', starts: 0},
     {from: 34.5, to: 36, kind: 'film', film: 'mosaic-9', starts: 90},
     {from: 36, to: 37.5, kind: 'turns', films: ['mosaic-16-old', 'mosaic-16'], at: [0.375], takes: 0.75, starts: 180, lamps: [[0.5, 0.5]]},
-    {from: 37.5, to: 39, kind: 'film', film: 'run-tent', starts: 0, goes: 0.4},
+    {from: 37.5, to: 39, kind: 'film', film: 'run-tent', starts: 0, part: [0.38, 0.06, 0.5], goes: 0.4},
     // The village: he never stops walking
     {from: 39, to: 42, kind: 'film', film: 'village-morning', starts: 0, comes: 0.5},
     {from: 42, to: 48, kind: 'turns', films: ['village-spring', 'village-summer', 'village-autumn', 'village-winter'], at: [1.5, 3, 4.5], takes: 0.5, starts: 10, lamps: [[0.5, 0.6]],
       says: {text: 'A village that changes with the year.', from: 0.4, to: 5.6}},
     {from: 48, to: 51, kind: 'film', film: 'village-night', starts: 0},
-    {from: 51, to: 54, kind: 'film', film: 'village-hearth', starts: 0},
+    ...after(51, 1.5, ['village-hearth', 20], ['village-feast', 10]),
     // The arcade
     {from: 54, to: 56.25, kind: 'film', film: 'arcade-hall', starts: 0},
     {from: 56.25, to: 58.5, kind: 'film', film: 'arcade-dance', starts: 0},
