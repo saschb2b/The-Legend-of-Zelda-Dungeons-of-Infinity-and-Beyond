@@ -1,11 +1,13 @@
 """The website that platforms/site.py puts together."""
 import io
 import json
+import plistlib
 import re
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+from zipfile import ZipFile
 
 from platforms import build, site
 
@@ -50,11 +52,13 @@ class SiteTest(unittest.TestCase):
     def test_the_stores_for_iphones_find_the_app(self):
         """What they compare with the app stands in its Info.plist, see test_packages.py."""
         app = self.folder / f'{build.NAME}-iOS.ipa'
-        app.write_text('The app')
+        with ZipFile(app, 'w') as package:
+            package.writestr(f'Payload/{build.TITLE}.app/Info.plist', plistlib.dumps(build.ios_privacy()))
         site.stage(self.site, '3.0.0-beta.4', self.game, app)
         about = json.loads((self.site / 'altstore.json').read_text())['apps'][0]
+        self.assertEqual(about['appPermissions'], {'entitlements': [], 'privacy': build.ios_privacy()})
         newest = about['versions'][0]
-        self.assertEqual((about['bundleIdentifier'], newest['version'], newest['buildVersion'], newest['size']), (build.PACKAGE, '3.0.0-beta.4', '3000004', 7))
+        self.assertEqual((about['bundleIdentifier'], newest['version'], newest['buildVersion'], newest['size']), (build.PACKAGE, '3.0.0-beta.4', '3000004', app.stat().st_size))
         self.assertTrue(newest['downloadURL'].endswith(f'/releases/download/v3.0.0-beta.4/{app.name}'))
         self.assertEqual({name: about[name] for name in ('version', 'downloadURL', 'size')}, {name: newest[name] for name in ('version', 'downloadURL', 'size')})
         for picture in [shot['imageURL'] for shot in about['screenshots']] + [json.loads((self.site / 'altstore.json').read_text())['headerURL']]:
@@ -62,10 +66,13 @@ class SiteTest(unittest.TestCase):
 
     def test_the_release_follows_the_betas_on_phones(self):
         app = self.folder / f'{build.NAME}-iOS.ipa'
-        app.write_bytes(b'The app')
+        with ZipFile(app, 'w') as package:
+            package.writestr(f'Payload/{build.TITLE}.app/Info.plist', plistlib.dumps({'CFBundleName': build.TITLE}))
         self.assertLess(build.one_number('3.0.0-beta.7'), build.one_number('3.0.0'))
         self.assertEqual(build.one_number('3.0.0'), 3000099)
-        newest = site.source('3.0.0', app, '2026-12-29')['apps'][0]['versions'][0]
+        release = site.source('3.0.0', app, '2026-12-29')['apps'][0]
+        self.assertEqual(release['appPermissions']['privacy'], {})
+        newest = release['versions'][0]
         self.assertEqual((newest['version'], newest['buildVersion']), ('3.0.0', '3000099'))
         self.assertTrue(newest['downloadURL'].endswith(f'/releases/download/v3.0.0/{app.name}'))
 
