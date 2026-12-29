@@ -24,6 +24,7 @@
 #include "view/fringe.h"
 #include "view/hen.h"
 #include "view/pool_game.h"
+#include "view/ice_game.h"
 #include "view/heroes.h"
 #include "view/horizon.h"
 #include "view/leaps.h"
@@ -329,6 +330,7 @@ private:
     Leaps leaps_;
     Hen hen_;
     PoolGame pool_;
+    IceGame ice_;
     Effects effects_;
     Scene scene_;
     Workshop workshop_;

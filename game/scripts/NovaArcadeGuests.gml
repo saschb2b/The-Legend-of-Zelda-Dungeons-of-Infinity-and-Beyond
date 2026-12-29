@@ -42,8 +42,8 @@ function NovaArcade_Guests() {
         [NovaDress.Maid, watch, [sVillager_Woman_Left, sVillager_Woman_Right], 40, 217, 224, 0, [0, 12, 2]],
         [NovaDress.Cousin, watch, [sVillager_ArcadeKid1_Left, sVillager_ArcadeKid1_Right], 30, 424, 252, 0, [1, 0, 2]],
         [NovaDress.Nephew, watch, [sVillager_TreasureBoy_Down, sVillager_TreasureBoy_Right], 30, 435, 304, 0, [1, 30, 2]],
-        [NovaDress.Sister, stroll, sister, 10, 136, 280, 0, [[136, 280], [392, 280]]],
-        [NovaDress.Boy, stroll, boy, 7, 118, 283, 0, [[118, 283], [374, 283]]],
+        [NovaDress.Sister, stroll, sister, 10, 136, 251, 0, [[136, 251], [392, 251]]],
+        [NovaDress.Boy, stroll, boy, 7, 118, 252, 0, [[118, 252], [374, 252]]],
         [NovaDress.Cook, stroll, cook, 9, 340, 134, 0, [[340, 134], [176, 134]]],
     ];
 }

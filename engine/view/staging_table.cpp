@@ -84,4 +84,28 @@ void Staging::play_pool() {
     stage_.add(kTableLight, {table_.x, table_.y, 0}, 36, 120, kLamp * (1.8f * there), 0, Stage::kShadesOfThings);
 }
 
+void Staging::play_ice() {
+    Instance* const game = find(kIceGame);
+    bool plays = false, nearby = game != nullptr;
+    world_.party.each_shown([&](int) {
+        const Instance* const hero = find(kLink);
+        const bool holds = game && has_cue(*game);
+        plays = plays || holds;
+        nearby = nearby && (holds || (hero && std::abs(hero->x - game->x) < 64 && std::abs(hero->y - game->y + 14) < 52));
+    });
+    at_ice_.go(plays && nearby, 42, 36);
+    if (at_ice_.part <= 0) return;
+    if (game) ice_centre_ = {game->x, game->y - 14, 0};
+    const float part = at_ice_.soft();
+    stage_.close = {ice_centre_, 2, part};
+    Spotlight spot;
+    spot.at = ice_centre_;
+    spot.reach = mix(420, 73, part);
+    spot.high = 0.92f;
+    spot.edge = 0.82f;
+    spot.outside = mix(kWhite, {0.35f, 0.31f, 0.42f}, part);
+    spot.blur = 0.92f * part;
+    stage_.show(spot);
+}
+
 }  // namespace beyond

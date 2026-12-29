@@ -1397,6 +1397,24 @@ sprite sNovaLantern_Light
   speed 0
   pictures 40 pictures/sNovaLantern_Light.png
 
+sprite sNovaIce_Table
+  size 72 50
+  origin 36 30
+  box 0 0 71 49
+  pictures 1 pictures/sNovaIce_Table.png
+
+sprite sNovaIce_Large
+  size 216 150
+  origin 108 60
+  box 0 0 215 149
+  pictures 1 pictures/sNovaIce_Large.png
+
+sprite sNovaIce_Slab
+  size 600 620
+  origin 0 0
+  box 0 0 599 619
+  pictures 1 pictures/sNovaIce_Slab.png
+
 sprite sNovaPool_Table
   size 135 196
   origin 0 0

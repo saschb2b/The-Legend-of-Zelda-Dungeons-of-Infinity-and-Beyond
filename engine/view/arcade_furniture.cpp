@@ -260,11 +260,50 @@ void add_prizes(Joinery& make) {
     for (const double at : {kLeft, kRight - kThick}) make.edge(side, at, at + kThick, kBack, board);
 }
 
+// The ice, the lights and the painted band on the front have a drawing of their own (ice_drawing).
+void add_ice_table(Joinery& make) {
+    Modeller& room = make.room();
+    const Paint blue = painted(PaintBox::kNight, kWood), ivory = painted(PaintBox::kCream, kWood, 1.4);
+    make.foot(36, -20, 33, 18);
+    // Flat boards meet edge to edge. The openings in the end rails run through to the ice.
+    const auto face = [&](Vector at, Vector across, Vector down, const Paint& paint) {
+        room.surface(1, 1, paint, [&](double u, double v) { return at + across * u + down * v; });
+    };
+    const auto sides = [&](double x, double y, double w, double h, double z, double high, const Paint& paint) {
+        const Vector below{0, 0, z - high};
+        face({x + w, y, high}, {-w, 0, 0}, below, paint);
+        face({x, y, high}, {0, h, 0}, below, paint);
+        face({x + w, y + h, high}, {0, -h, 0}, below, paint);
+        face({x, y + h, high}, {w, 0, 0}, below, paint);
+    };
+    for (double x : {7.0, 55.0}) sides(x, -35, 10, 30, 0, 3, black());
+    for (double y : {-35.0, 0.0}) face({0, y, 3}, {72, 0, 0}, {0, -5, 0}, blue);
+    for (double x : {0.0, 17.0, 65.0}) face({x, -5, 3}, {x == 17 ? 38.0 : 7.0, 0, 0}, {0, -30, 0}, blue);
+    sides(0, -40, 72, 40, 3, 13.6, blue);
+    face({6, -35.5, 13.6}, {60, 0, 0}, {0, 31, 0}, painted(PaintBox::kSky, kGlaze));
+    for (double x : {0.0, 66.0}) {
+        face({x, -24.6, 13.6}, {6, 0, 0}, {0, 9.2, 0}, blue);
+        for (double y : {-35.5, -15.4}) {
+            sides(x, y, 6, 10.9, 13.6, 16, ivory);
+            face({x, y, 16}, {6, 0, 0}, {0, 10.9, 0}, ivory);
+        }
+    }
+    for (double y : {-40.0, -4.5}) {
+        sides(0, y, 72, 4.5, 13.6, 16, blue);
+        face({5.5, y, 16}, {61, 0, 0}, {0, 4.5, 0}, ivory);
+        for (double x : {0.0, 66.5}) {
+            sides(x, y, 5.5, 4.5, 16, 16.5, brass());
+            face({x, y, 16.5}, {5.5, 0, 0}, {0, 4.5, 0}, brass());
+        }
+    }
+}
+
 }  // namespace
 
 bool is_arcade_furniture(ThingShape shape) {
     switch (shape) {
         case ThingShape::kDanceStage:
+        case ThingShape::kIceTable:
         case ThingShape::kRoundTable:
         case ThingShape::kSmallTable:
         case ThingShape::kStool:
@@ -279,6 +318,7 @@ void add_arcade_furniture(ThingShape shape, const SolidPlace& place, bool fine, 
     const auto build = [&](Joinery make) {
         switch (shape) {
             case ThingShape::kDanceStage: add_dance_stage(make); break;
+            case ThingShape::kIceTable: add_ice_table(make); break;
             case ThingShape::kRoundTable: add_round_table(make); break;
             case ThingShape::kSmallTable: add_small_table(make); break;
             case ThingShape::kStool: add_stool(make); break;

@@ -1,1 +1,1 @@
-// The slab.
+draw_self();

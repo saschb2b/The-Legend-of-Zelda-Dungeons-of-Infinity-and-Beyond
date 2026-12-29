@@ -56,7 +56,7 @@ public:
         kLink, kDeath, kRevival, kIntro, kFrog, kMessage, kWallDoor, kChest, kLargeChest, kItem, kTrap, kCrystal, kWarp, kCurse, kFairy,
         kKnights, kKnight, kBreaking, kRemains, kHeartPiece, kBlueCrystal, kTent, kTentFire, kSavedPage, kQueen, kScreen, kWorms, kWorm, kHeap, kHighHeap,
         kSplash, kBigWorm, kWizard, kEnd, kCrystals, kGate, kGem, kWaterSplash, kZora, kZelda, kKing, kOldLady, kPrisoner, kDeadMan, kStranger,
-        kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kCamera, kDraught, kSmallFairy, kPoolGame, kActors
+        kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kCamera, kDraught, kSmallFairy, kPoolGame, kIceGame, kActors
     };
 
 private:
@@ -201,6 +201,7 @@ private:
     void shock(float part);
     // --- A game of pool: staging_table.cpp ---------------------------------------------------------------------------
     void play_pool();
+    void play_ice();
     bool has_cue(Instance& game) const;
     bool is_at_table(Instance& game) const;
     float leans_at_table(Instance& game) const;
@@ -358,6 +359,8 @@ private:
     static constexpr int kFreed = 170;
     int freed_ = kFreed;                // pictures since he is rid of it
     Ease goes_down_, cheers_;           // the picture to the pool table, and from there to whoever has won
+    Ease at_ice_;
+    Place ice_centre_;
     Place table_;
     float leans_ = 0;                   // and it leans to the south, for whoever stands there
 };
