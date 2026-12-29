@@ -4850,6 +4850,14 @@ msgctxt "options.integer_scale.help"
 msgid "Enlarges the picture by whole numbers only, so that all pixels have the same size. Leaves wider borders."
 msgstr "整数倍で拡大し、すべての画素を同じ大きさにします。周囲の余白が広がります。"
 
+msgctxt "options.run_timer"
+msgid "Run timer"
+msgstr "タイマー"
+
+msgctxt "options.run_timer.help"
+msgid "Show the time that counts towards your best time."
+msgstr "ベストタイムの記録に使う時間を表示します。"
+
 msgctxt "options.gore"
 msgid "Blood and remains"
 msgstr "血や死体"

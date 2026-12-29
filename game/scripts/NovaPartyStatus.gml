@@ -41,6 +41,15 @@ function NovaPartyStatus_Draw(layout, who, there, corner) {
     var box = beside ? [card.x - NovaSidesMargin, card.y - NovaSidesMargin, NovaSidesWidth + 2 * NovaSidesMargin, (rows == 1 ? NovaSidesHeight : height / rows) + 2 * NovaSidesMargin]
         : [card.x - 44, card.y - 76, NovaPartyCorner + 88, 160];
     NovaStatus_DrawHalf(half, layout, NovaPartyStatus_Shown(status, card), box, there * oHUD.MainAlpha, beside ? NovaPartyStatus_PaintCard : NovaPartyStatus_PaintCorner, card);
+    // A shared picture has one clock, with the first card. On separate devices that card belongs to the local player.
+    if (side == 0 && row == 0 && NovaTimer_Here()) {
+        var hearts = ceil(global.Inventory.ItemData[ItemClass.HeartPiece].Amount / NovaPartyHearts) * 8.6;
+        var counters = NovaStatus_Room(NovaPartyStatus_Counts(status, 0, 3)) + NovaStatus_Room(NovaPartyStatus_Counts(status, 1, 2));
+        global.NovaUI.alpha = there * oHUD.MainAlpha * NovaStatus_Shown(half);
+        var things = NovaStatus_Room(max(status.parts[NovaStatusPart.Bar], status.parts[NovaStatusPart.Slot])) * 40;
+        var top = beside ? 12 : card.y + max(things, hearts + 4 + 14 * counters);
+        NovaTimer_Draw(beside ? width - NovaStatusLeft : card.x + NovaPartyCorner - 6, top, NovaTimer_Elapsed(), layout);
+    }
     NovaUI_End();
     status.seen = true;
 }
