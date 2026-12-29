@@ -704,12 +704,22 @@ function NovaPartySight_Over() {
     NovaPartySight_DrawCards(sight, sight.goals, sight.starts, clamp(sight.done * 2.5 - 1.5, 0, 1));
 }
 
-// Whoever presses a button and finds no place reads why. Below in the middle of the one picture, and of several on the line between them, where no other word stands
+// Why there is none. If only this device is too slow for one more the flat view has a place for him
+function NovaPartySight_Full() {
+    var places = NovaParty_Places();
+    if (places < beyond_party_most()) return Say("play.alert.places_here", {number: places});
+    return places == 2 ? Say("play.alert.places_both") : Say("play.alert.places", {number: places});
+}
+
+// Whoever presses a button and finds no place reads why. Below in the middle of the one picture, between or above the cards of the third and the fourth, and of several on the line
+// between them, where no other word stands
 function NovaPartySight_DrawFull() {
     var age = (current_time - global.NovaParty.knocked) / NovaPartyKnock, shown = NovaUI_Ease(age * 8) * NovaUI_Ease((1 - age) * 4);
     if (age < 0 || age >= 1) return;
-    var width = display_get_gui_width(), height = display_get_gui_height(), scale = NovaStatus_Scale(NovaHUDLayout(width, height)), seams = beyond_party_seams();
-    var x = width / 2, y = height - 16 * scale, least = infinity;
+    var width = display_get_gui_width(), height = display_get_gui_height(), layout = NovaHUDLayout(width, height), scale = NovaStatus_Scale(layout), seams = beyond_party_seams();
+    NovaUI_BeginWorld(0, 0, scale);
+    var words = NovaPartySight_Full(), letters = NovaHint_LetterSize(), wide = NovaUI_TextWidth(words, letters);
+    var x = width / 2, y = min(height - 16 * scale, NovaPartySight_LowCards(layout, wide) - 20 * scale), least = infinity;
     for (var i = 0; i < array_length(seams); i++) {
         var seam = seams[i], middle = [(seam[0] + seam[2]) / 2, (seam[1] + seam[3]) / 2], far = point_distance(middle[0], middle[1], width / 2, height / 2);
         if (far >= least) continue;
@@ -717,11 +727,23 @@ function NovaPartySight_DrawFull() {
         x = middle[0];
         y = middle[1];
     }
-    NovaUI_BeginWorld(0, 0, scale);
-    var places = beyond_party_most(), words = places == 2 ? Say("play.alert.places_both") : Say("play.alert.places", {number: places}), letters = NovaHint_LetterSize(), wide = NovaUI_TextWidth(words, letters);
     NovaUI_Breath(x / scale - wide / 2, y / scale, wide, letters, shown);
     NovaUI_Text(x / scale, y / scale - 7.5 * letters, words, letters, NovaCream, 0.5, shown);
     NovaUI_End();
+}
+
+// Where the cards in the lower corners of the one picture begin, if words of this width have no room between them
+function NovaPartySight_LowCards(layout, wide) {
+    var scale = NovaStatus_Scale(layout), top = infinity, parts = global.NovaSight.parts, before = beyond_party_now();
+    if (array_length(parts) != 1 || NovaSides_Fit(layout) == NovaSidesHeight || layout.stage_width / scale - 2 * (NovaStatusLeft + NovaPartyCorner + 6) >= wide) return top;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
+        var corner = NovaPartySight_Corner(parts[0].heroes, i);
+        if (corner.row == 0) continue;
+        beyond_party_turn(i);
+        with (oRender) top = min(top, layout.stage_top + NovaPartyStatus_CornerTop(Status, layout, scale, corner.row, corner.rows) * scale);
+    }
+    beyond_party_turn(before);
+    return top;
 }
 
 // `others`: where they are at the other end of this way. A picture that is the same there has its cards all the time (NovaPartySight_OverPart)

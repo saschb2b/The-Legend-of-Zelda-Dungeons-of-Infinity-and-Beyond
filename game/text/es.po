@@ -6595,6 +6595,11 @@ msgctxt "play.alert.places"
 msgid "All {number} places are taken"
 msgstr "Las {number} plazas están ocupadas"
 
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. In the flat view there would be a place. One line
+msgctxt "play.alert.places_here"
+msgid "More than {number}? Switch to the flat view"
+msgstr "¿Más de {number}? Cambia a la vista clásica"
+
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
 msgid "A secret door is near!"
