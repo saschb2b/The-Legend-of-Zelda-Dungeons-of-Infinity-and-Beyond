@@ -40,6 +40,7 @@ public:
         std::vector<uint32_t> drawn;   // the game's drawing of liquids there, red in the lowest byte. 0: none, or so little that one sees the floor in it
         std::vector<uint32_t> floor;   // what it has below that. 0 where nobody knows
         std::vector<uint8_t> tiles;    // kinds()
+        std::vector<int> hems;         // tiles of the gold border of a rug, in the same order
         int seed = 0;                  // of its small accidents
         bool is_thick = false;         // it goes over joints, and its edge is round
         float stones = 1;              // how far its edge follows those of the floor. Next to nothing is left of a fine relief, which its skin pulls straight
@@ -102,6 +103,7 @@ private:
     template <bool kToLeast> void pull(int y);
     void sink(int y);
     void finish(int y);
+    void wet_hem(int tile);
 
     Part part_;
     size_t phase_ = 0;
