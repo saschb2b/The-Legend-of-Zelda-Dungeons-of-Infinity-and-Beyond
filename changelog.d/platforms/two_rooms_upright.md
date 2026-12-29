@@ -1,0 +1,1 @@
+- **On a phone or a window held upright, two who are in different rooms see them one above the other now, each twice as large.** Before, both stood side by side in narrow strips. And while you are together, the hearts of both stand above the room and no longer over its wall.

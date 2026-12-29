@@ -80,7 +80,15 @@ What somebody has *made* of a text, by cutting it into lines or painting it into
 
 `engine/tools/letters.py` draws the letters that the original's fonts lack: all of Latin-1 and Latin Extended-A in the four colours of the dialogue font, in the small one, and in the serif of our headings. An accent is one drawing that is laid over many letters (`letters.txt`, `letters_small.txt`). It writes the pictures and `game/pictures/letters.txt`, which says what they show, and `font_add_letters` makes a font of them. Without the file of a font it only makes the smooth letters of what stands in the room, `sNovaSans`, from the font of our website. That has those of Western Europe. A text with others, like a Polish or a Turkish one, is written there in the game's letters, too (`NovaUI_IsSmooth`). The first page has letters of its own, from the same tool (`app/page_letters.cpp`).
 
-A language with another alphabet needs its letters drawn there first. Nothing else asks which letters there are: a text is read by whole characters everywhere, and `text` names the ones that a font lacks. One that is written without spaces, like Chinese, also needs lines that may end between two of its signs. Today a line ends at a space, in `Drawing::break_lines`, `NovaUI_Lines`, `NovaMessage_BreakLines` and `PageLetters::lines`.
+A language with another alphabet needs its letters drawn there first. Nothing else asks which letters there are: a text is read by whole characters everywhere, and `text` names the ones that a font lacks.
+
+### Where lines end
+
+The game breaks a line at a space, or between signs in kana, Han or Hangul. `core/line_words.h` holds the table for the game and for `tools/measure.py`. A row gives a kind of sign, the kinds that may follow it on a new line, and its signs. The first matching row counts. Write a range with a hyphen between its two ends.
+
+`line_words` gives the pieces of one paragraph. It keeps a real space at the beginning of the next piece, so joining them gives the original text. Drop that space only at the beginning of a new line. The first page and the drawing of text ask it directly. Scripts ask `beyond_line_words(text)`, which gives `undefined` when the old split at spaces suffices. A button or a word in gold stays whole, with a following particle if there is one. A word too wide for a line stays whole too, so that the tools can name it.
+
+The box of a message keeps one pixel free on a line it breaks itself. Where a sentence ends in the last line of a page, the next sentence begins on the next page. Words said in passing use the same breaks, but balance the two lines above a head.
 
 A space before `!` in French is narrow, and no line ends there. Translators write a plain one, and `text update` makes the right one of it.
 

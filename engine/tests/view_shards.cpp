@@ -16,7 +16,7 @@
 #include "view/height_map.h"
 #include "view/kept_shards.h"
 #include "view/matter.h"
-#include "view/pot_paint.h"
+#include "view/painted_shaders.h"
 #include "view/pot_shards.h"
 #include "view/pots.h"
 #include "view/pumpkin_shards.h"
@@ -131,7 +131,7 @@ constexpr double kPi = 3.14159265358979323846;
 
 // So much of the lip belongs to a piece, in degrees around the pot
 double part_of_lip(const Shard& piece) {
-    constexpr double kLip = 10.8;  // so high
+    constexpr double kLip = 9.5;  // so high
     std::vector<double> around;
     for (const Vector& point : piece.points) {
         const Vector at = point + piece.middle;
@@ -190,7 +190,7 @@ void test_cuts() {
             const double way = number * 0.9;
             std::vector<Shard> pieces = cut_pot(form, fine);
             for (Shard& piece : pieces) {
-                if (number % 5) piece.break_edges(Vector{5.9 * std::sin(way), 5.9 * std::cos(way), 5} - piece.middle);
+                if (number % 5) piece.break_edges(Vector{6.1 * std::sin(way), 6.1 * std::cos(way), 4.5} - piece.middle);
             }
             const std::string who = "pot " + std::to_string(number) + (fine ? ": " : ", coarse: ");
             double weight = 0;
@@ -208,7 +208,7 @@ void test_cuts() {
             }
             check(large == 4, who + "four large ones come out of its belly");
             check(pieces.size() <= (fine ? 20 : 9) && 2 * faces <= (fine ? 900 : 520), who + std::to_string(pieces.size()) + " pieces, " + std::to_string(2 * faces) + " triangles");
-            if (fine) least = std::min(least, weight / (form.wide * form.wide * form.high)), most = std::max(most, weight / (form.wide * form.wide * form.high));
+            if (fine) least = std::min(least, weight), most = std::max(most, weight);
         }
     }
     check(most / least < 1.06, "however it is cut, all pieces are the whole pot: " + say(least) + " to " + say(most));
@@ -260,24 +260,20 @@ void test_first_step() {
                 check(piece.seen(0.7).at.x == piece.at.x, "nothing has moved yet");
                 add_flying(piece.body, piece.seen(0), look_of(piece), middle + eye * 400, pieces);
             }
-            SolidPlace where;
-            where.x = pot.foot.x - kPotX, where.y = pot.foot.y - kPotY, where.z = pot.foot.z;
-            ShapeFaces shape;
-            add_pot(where, pot.form, fine, shape);
-            shape.seen.insert(shape.seen.end(), shape.behind.begin(), shape.behind.end());
+            std::vector<Corner> whole = paint_pot({}, 0, fine);
+            for (Corner& corner : whole) corner.x += static_cast<float>(pot.foot.x - kPotX), corner.y += static_cast<float>(pot.foot.y - kPotY), corner.z += static_cast<float>(pot.foot.z);
             // The pot stands, so instead of it the line is turned.
             const Turn undone{-pot.turn.x, -pot.turn.y, -pot.turn.z, pot.turn.w};
             const Vector right = cross({0, 0, 1}, eye), up = cross(eye, unit(right));
-            const double at_foot = PotPaint::wall(pot.form.number, 0, 0).v;
             // What the pot shows there. Near its outline a little further on lies quite another place, so what is beside it counts as well.
             const auto has = [&](const Vector& from, const Hit& now) {
-                const Hit before = look(shape.seen, true, middle + turned(from - middle, undone), turned(eye, undone));
+                const Hit before = look(whole, true, middle + turned(from - middle, undone), turned(eye, undone));
                 if (!now.any() || !before.any()) return now.any() == before.any();
-                if (now.light < 0.3 && before.light < 0.3) return true;  // It is dark in there, however deep.
-                constexpr double kTurn = static_cast<double>(PotPaint::kAround) / PotPaint::kUnit;  // Behind its right end the picture begins once more.
-                const bool is_foot = std::fabs(now.v - at_foot) < 0.05;  // That has one row of it all over.
-                const double aside = is_foot ? 0 : std::fabs(now.u - before.u);
-                return std::fabs(now.nearest - before.nearest) < 0.5 && std::min(aside, std::fabs(aside - kTurn)) < 0.6 && std::fabs(now.v - before.v) < 0.6 && std::fabs(now.light - before.light) < 0.12;
+                if (now.v > PotLine::kMouth && before.v > PotLine::kMouth) return true;  // It is dark in there, however deep.
+                // The same field, and the same tooth: so many eighths around it, and so far on its line. Its foot has only one of those.
+                const bool is_foot = now.v < 0.4 && before.v < 0.4;
+                const double aside = is_foot ? 0 : std::remainder(now.u - (before.u - 8.0 * pot.form.turned / PotForm::kSides), 8);
+                return std::fabs(now.nearest - before.nearest) < 0.5 && std::fabs(aside) < 0.16 && std::fabs(now.v - before.v) < 0.6;
             };
             int places = 0, wrong = 0;
             each_line(middle, eye, 7.5, 0.3, [&](const Vector& from) {
@@ -295,6 +291,48 @@ void test_first_step() {
         }
     }
     check(others < all * 0.05, "What differs are the cracks: " + std::to_string(others) + " of " + std::to_string(all) + " places");
+}
+
+// On its outside a piece shows the fields that it had in the pot, in all of their light. Where it has broken, and on its inside, there is raw clay, and that was dark as long as the pot was whole.
+void test_fields_of_pieces() {
+    for (int number = 0; number < 14; number++) {
+        const BrokenPot pot = pot_that_breaks(PotBlow::kStruck, number, {0, 0, 0});
+        for (const bool fine : {true, false}) {
+            const std::string who = "pot " + std::to_string(number) + (fine ? ": " : ", coarse: ");
+            int raw = 0, wall = 0, dark = 0, away = 0;
+            for (const Shard& piece : cut_pot(pot.form, fine)) {
+                for (const Shard::Face& face : piece.faces) {
+                    (face.is_raw ? raw : wall)++;
+                    for (size_t k = 0; k < 4; k++) {
+                        dark += !face.is_raw && (face.light[k] != 1 || face.whole[k] != 1);
+                        away += face.v[k] < 0 || static_cast<double>(face.v[k]) > PotLine::kAll || std::fabs(face.u[k]) > 24;
+                    }
+                }
+            }
+            check(raw > 20 && wall > 20, who + "it has " + std::to_string(wall) + " faces of its wall and " + std::to_string(raw) + " of raw clay");
+            check(dark == 0 && away == 0, who + std::to_string(dark) + " corners are darker than their field, and " + std::to_string(away) + " are not on its line");
+        }
+    }
+}
+
+// In the air each of them has a thin dark line around it, and none any more on the floor.
+void test_line() {
+    const auto count = [](const std::vector<Corner>& corners, int kind) {
+        return std::count_if(corners.begin(), corners.end(), [&](const Corner& corner) { return static_cast<int>(corner.colour >> 24) % 4 == kind; });
+    };
+    for (int number = 0; number < 14; number++) {
+        Breakage broken = break_pot(pot_that_breaks(PotBlow::kStruck, number), true);
+        for (int i = 0; i < 6; i++) broken.step(kEverywhere);
+        for (const FlyingShard& piece : broken.pieces) {
+            std::vector<Corner> flies, lies;
+            add_flying(piece.body, piece.seen(0), look_of(piece), piece.at + kGameEye * 400, flies);
+            add_lying(piece, look_of(piece), lies);
+            const auto line = count(flies, PaintedPart::kLine);
+            check(line > 0 && static_cast<int>(flies.front().colour >> 24) % 4 == PaintedPart::kLine && static_cast<int>(flies.back().colour >> 24) % 4 != PaintedPart::kLine, "its line comes before all of it");
+            check(line / 4 <= static_cast<long>(piece.body.faces.size()), "and has a face for each that looks away");
+            check(count(lies, PaintedPart::kLine) == 0 && count(lies, PaintedPart::kWall) == 0, "what lies there has none, and no gleam");
+        }
+    }
 }
 
 void test_look() {
@@ -359,7 +397,29 @@ void test_walls() {
     }
 }
 
+// Straight ahead there is only more of the wall for whatever has got into the corner of one. It comes out over that.
+void test_corner() {
+    const auto is_wall = [](double x, double y) { return x > 100 || y < 100; };
+    const Breakage::Ground ground = [&](const FlyingShard&, double x, double y) {
+        Breakage::Spot spot;
+        spot.kind = is_wall(x, y) ? Breakage::Spot::kWall : Breakage::Spot::kFree;
+        return spot;
+    };
+    for (int number = 0; number < 6; number++) {
+        Breakage broken = break_pot(pot_that_breaks(PotBlow::kDropped, number), true);
+        for (size_t i = 0; i < broken.pieces.size(); i++) {
+            FlyingShard& piece = broken.pieces[i];
+            const double deep = 0.6 + 0.2 * static_cast<double>(i % 20);
+            piece.at = {100 + deep, 100 - deep, piece.at.z};
+            piece.goes = {};
+        }
+        for (int i = 0; i < Breakage::kLongest + 40; i++) broken.step(ground);
+        for (const FlyingShard& piece : broken.pieces) check(piece.is_gone || !is_wall(piece.at.x, piece.at.y), "what is in the corner of a wall comes out over it");
+    }
+}
+
 void test_ways() {
+    constexpr double kStands = 0.78 * PotLine::kBall.across;  // higher than any piece is that lies flat
     for (const PotBlow::Kind kind : {PotBlow::kStruck, PotBlow::kDropped, PotBlow::kThrown, PotBlow::kBlown}) {
         const char* const kNames[] = {"struck: ", "dropped: ", "thrown: ", "blown: "};
         const std::string who = kNames[kind];
@@ -387,7 +447,7 @@ void test_ways() {
                 check(!Hall::is_hole(piece.at.x, piece.at.y, 0.5), who + "nor over a hole");
                 const double floor = Hall::is_plate(piece.at.x, piece.at.y) ? 1.65 : 0;
                 check(std::fabs(piece.floor - floor) < 1.7 && piece.low == 0, who + "it lies on its floor");
-                upright += top_of(piece) - piece.floor > 4.6;
+                upright += top_of(piece) - piece.floor > kStands;
                 near += has_treasure && std::hypot(piece.at.x - foot.x, piece.at.y - foot.y) <= Breakage::kFree;
                 far = std::max(far, std::hypot(piece.at.x - foot.x, piece.at.y - foot.y));
             }
@@ -551,7 +611,7 @@ double part_of_wall(const Shard& piece, const ShellCut& cut) {
     double wall = 0;
     for (const Shard::Face& face : piece.faces) {
         const auto at = [&](size_t k) { return piece.points[face.points[k]]; };
-        const bool is_wall = face.matter == cut.matter && (cut.matter == Shard::kOwn ? face.u[0] != cut.inner_u && face.u[0] != cut.edge_u : !face.is_inner);
+        const bool is_wall = face.matter == cut.matter && (cut.matter == Shard::kOwn ? face.u[0] != cut.inner_u && face.u[0] != cut.edge_u : !face.is_raw);
         if (is_wall) wall += size_of(at);
     }
     return wall;
@@ -936,9 +996,12 @@ int main() {
     test_cuts();
     test_cut_ahead();
     test_first_step();
+    test_fields_of_pieces();
+    test_line();
     test_look();
     test_ways();
     test_walls();
+    test_corner();
     test_weight();
     test_faces();
     test_all_around();

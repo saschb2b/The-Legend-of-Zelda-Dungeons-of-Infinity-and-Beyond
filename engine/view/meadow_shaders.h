@@ -11,7 +11,7 @@ namespace beyond {
 
 // After kGrowing
 constexpr const char* kMeadowCorner = R"(
-uniform vec3 Walkers[2]; // where the heroes walk, and 1 for each who is there (heroes.h)
+uniform vec3 Walkers[4]; // where the heroes walk, and 1 for each who is there (heroes.h). Behind the last of them all are 0
 #ifdef FULL
 uniform vec3 Steps[12];  // where they have walked, the last place first, and how much the grass still lies there (trail.h)
 #endif
@@ -48,7 +48,8 @@ vec2 bent(float lean) {
     sheen += lies * 1.2;
 #endif
     // Those beside somebody give way.
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 4; i++) {
+        if (Walkers[i].z <= 0.0) break;
         vec2 way = root - Walkers[i].xy;
         float near = (1.0 - smoothstep(5.0, 13.0, length(way * vec2(1.0, 1.7)))) * (Walkers[i].z * (1.0 - hangs));
         to += vec2(clamp(way.x * 0.4, -1.0, 1.0) * 0.5, 0.17) * (high * near);

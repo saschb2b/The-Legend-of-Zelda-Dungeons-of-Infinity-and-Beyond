@@ -56,6 +56,8 @@ public:
     // voice is paused.
     double gain(int what);
     void set_gain(int what, double gain, double milliseconds = 0);
+    // Two who play on a device each: what sounds where only the friend is goes on here, but nobody hears it. gain() does not tell, because a script has to be told the same on both devices.
+    void set_heard(int voice, bool heard, double milliseconds = 0);
     double group_gain(int group);
     void set_group_gain(int group, double gain, double milliseconds = 0);
     double master_gain();
@@ -90,6 +92,7 @@ private:
         int64_t start = 0;    // the frame where it began or jumped to
         Glide gain;
         float pitch = 1;
+        bool heard = true;
     };
 
     // The decoders for all files with the same setup.
@@ -112,6 +115,7 @@ private:
 
     int64_t now();
     void change(Glide& known, Glide* heard, double gain, double milliseconds);
+    void send_gain(Glide* glide, double gain, double milliseconds);
     void send(const SoundOrder& order);
     void send(SoundOrder::Kind kind, int slot);
     void send_waiting();

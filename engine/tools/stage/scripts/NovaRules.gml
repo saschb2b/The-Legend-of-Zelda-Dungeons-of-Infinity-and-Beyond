@@ -3,11 +3,11 @@
 //   rules hall                     makes flat ground of the room that Link is in, with nobody and nothing on it
 //   rules fresh X Y WAY            Link stands there, in pixels from the middle of the room, with nothing going on, and chance begins anew
 //   rules gear SWORD TUNIC SHIELD GLOVES     what he wears, each from 0 on, -1 is nothing
-//   rules friend [DX DY WAY]       a second hero steps out of him, or stands there at once, in pixels from Link. "as 1 rules hold ..." are his buttons
+//   rules friend [DX DY WAY]       another hero steps out of him, or stands there at once, in pixels from Link. "as 1 rules hold ..." are the buttons of the first of them
 //   rules hold up&B                he holds these buttons until the next such line, "none" is no button, "on" goes on through the door of "through"
 //   rules sees NAME ...            from now on tells these after every step: oLink.x, oEnemy.Energy (of the first one), #oArrow (how many there are),
 //                                  ~Sound_SwordCharge (whether it plays), bag.Heart (how much he has of it, bag.Coupon.2 is the third kind), global.Paused, "nothing": no more.
-//                                  friend:oLink.x and the like: the same of the second one
+//                                  friend:oLink.x and the like: the same of the second one, friend2: of the third and friend3: of the fourth
 //   rules read NAME ...            tells the same once
 //   rules probe OBJECT DX DY [LEVEL]     somebody of this kind stands still beside him, with an energy of 1000
 //   rules ground KIND X Y W H      lays other ground, in tiles of 8 pixels from the middle of the room: hole, water, spikes, flat
@@ -29,12 +29,12 @@
 //   rules begin                    a new bag, chance begins anew, and the next floors are the first of their kind
 //   rules drop NAME                he drops it, as the bag does it
 //   rules gives NAME               he gives it to his friend, as the bag does it
-//   rules hands N                  a game of chance with all that two have (NovaRulesHands.gml)
+//   rules hands N [HEROES]         a game of chance with all that two or more have (NovaRulesHands.gml)
 //   rules save / rules load        his adventure goes into the file, and comes from there into a bag of somebody else
 //   rules again                    this adventure ends, and the next begins at once
 //   rules status WORDS             tells as a rule what he has then
 //   rules table NAME               what a function NovaRules_NAME counts and tells at once
-global.NovaRules = {seen: [], held: [[], []], goes: [], stays: [], ground: [0, 0]};
+global.NovaRules = {seen: [], held: [[], [], [], []], goes: [], stays: [], ground: [0, 0]};
 
 function NovaRules_Step(frame) {
     var lab = global.NovaRules, who = beyond_party_now();
@@ -44,7 +44,7 @@ function NovaRules_Step(frame) {
         show_debug_message(text);
     }
     for (var i = 0; i < array_length(lab.held[who]); i++) NovaBot_Press(lab.held[who][i]);
-    if (who == beyond_party_size() - 1) NovaRulesHands_Step();
+    if (beyond_party_next(who) < 0) NovaRulesHands_Step();
 }
 function NovaRules_Text(value) {
     if (is_undefined(value)) return "-";
@@ -53,9 +53,9 @@ function NovaRules_Text(value) {
     return string_format(real(value), 1, 4);
 }
 function NovaRules_See(eye) {
-    if (!eye.friend) return NovaRules_SeeHere(eye);
-    if (!NovaParty_IsOn()) return "-";
-    var before = beyond_party_turn(1), seen = NovaRules_SeeHere(eye);
+    if (eye.friend == 0) return NovaRules_SeeHere(eye);
+    if (!NovaParty_Has(eye.friend)) return "-";
+    var before = beyond_party_turn(eye.friend), seen = NovaRules_SeeHere(eye);
     beyond_party_turn(before);
     return seen;
 }
@@ -76,8 +76,8 @@ function NovaRules_SeeHere(eye) {
 function NovaRules_Eyes(words) {
     var eyes = [];
     for (var i = 3; i < array_length(words); i++) {
-        var word = words[i], friend = string_pos("friend:", word) == 1;
-        if (friend) word = string_delete(word, 1, 7);
+        var word = words[i], friend = max(string_pos("friend:", word) == 1, 2 * (string_pos("friend2:", word) == 1), 3 * (string_pos("friend3:", word) == 1));
+        if (friend > 0) word = string_delete(word, 1, string_pos(":", word));
         var first = string_char_at(word, 1), eye = {friend: friend, sound: first == "~", counts: first == "#", object: noone, name: "", has: -1, kind: 0, everywhere: false};
         if (eye.sound || eye.counts) word = string_delete(word, 1, 1);
         else {
@@ -166,7 +166,7 @@ function NovaRules_Do(words) {
             return "a new bag";
         case "drop": return NovaRules_Drop(NovaRules_Class(words[3]));
         case "gives": return NovaRules_Gives(NovaRules_Class(words[3]));
-        case "hands": return NovaRulesHands_Begin(real(words[3]));
+        case "hands": return NovaRulesHands_Begin(real(words[3]), array_length(words) > 4 ? real(words[4]) : 2);
         case "save": User_SaveGame(); return "saved";
         case "load": NovaRules_Load(); return "loaded";
         case "again": instance_create_layer(0, 0, "System", oQuit, {QuitTo: 0}); return "another adventure";
@@ -230,10 +230,10 @@ function NovaRules_Gear(sword, tunic, shield, gloves) {
 }
 function NovaRules_Fresh(px, py, way) {
     var lab = global.NovaRules, items = global.Inventory.ItemData, place = global.Level.Rooms[global.CurrentRoomIndex];
-    if (NovaParty_IsOn()) NovaParty_Leave(1, true);
-    global.NovaBots = false;
+    for (var i = NovaPartyMost - 1; i > 0; i--) if (NovaParty_Has(i)) NovaParty_Leave(i, true);
+    global.NovaBots = 0;
     global.NovaHands = undefined;
-    lab.held = [[], []];
+    lab.held = [[], [], [], []];
     with (oSoldierWeapon) instance_destroy(id, false);
     with (all) if (!persistent && !array_contains(global.NovaRules.stays, id)) instance_destroy(id, false);
     NovaRules_Ground("flat", 5, 5, place.TileW - 10, place.TileH - 10);
@@ -276,9 +276,10 @@ function NovaRules_Way(name) {
     return ways[$ name];
 }
 function NovaRules_Friend(words) {
-    if (!NovaBot_Party(global.NovaBot)) throw "nobody can come in here";
+    var were = beyond_party_size();
+    if (!NovaBot_Party(global.NovaBot, were + 1)) throw "nobody can come in here";
     if (array_length(words) < 6) return "a friend steps out of him";
-    var first = oLink.id, before = beyond_party_turn(1);
+    var first = oLink.id, before = beyond_party_turn(were);
     with (oLink) {
         NovaPartyFriends_Stand(first.x + real(words[3]), first.y + real(words[4]));
         Facing = NovaRules_Way(words[5]);
