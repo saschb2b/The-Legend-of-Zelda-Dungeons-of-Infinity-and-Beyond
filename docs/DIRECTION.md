@@ -344,15 +344,15 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **In the code.** `engine/view/staging.h` sees what the game does, `engine/view/stage.h` says what that does to light, lens and camera, `engine/view/staging_beginning.cpp` is a good example.
 
-## Together: two in one adventure
+## Together: up to four in one adventure
 
-**Wanted.** Two friends and one adventure, on one couch or each at home. It is the game that one knows alone and no second one beside it. Every thing in it is there once, so they talk about who takes the bow. Keys and maps belong to both, and whatever one carries or wears he can give away. They may go different ways. The stairs, the great doors and the tent wait for both, and say so.
+**Wanted.** Two, three or four friends and one adventure, on one couch or each at home. It is the game that one knows alone and no second one beside it. Every thing in it is there once, so they talk about who takes the bow. Keys and maps belong to all of them, and whatever one carries or wears he can give away. They may go different ways. The stairs, the great doors and the tent wait for everybody, and say so.
 
 **Refused.** Friends who hurt each other. A second one who only watches, or waits and does not know why. A rule that one has to read somewhere.
 
-**Finished when** somebody who has never played takes the second controller, and nobody has to explain anything.
+**Finished when** somebody who has never played takes another controller, and nobody has to explain anything.
 
-**In the code.** [PARTY.md](../engine/docs/PARTY.md) for two on one screen, [ONLINE.md](../engine/docs/ONLINE.md) for two at home.
+**In the code.** [PARTY.md](../engine/docs/PARTY.md) for one screen, [ONLINE.md](../engine/docs/ONLINE.md) for friends who are at home.
 
 ## Interface: messages, hearts, hints and menus
 

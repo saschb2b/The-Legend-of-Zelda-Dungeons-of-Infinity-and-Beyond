@@ -10,6 +10,7 @@
 #include "script/array.h"
 #include "script/json.h"
 #include "script/struct.h"
+#include "view/chest.h"
 #include "view/paint_box.h"
 #include "view/pots.h"
 #include "view/all_around.h"
@@ -19,14 +20,22 @@ namespace beyond::ModelFiles {
 
 namespace {
 
-constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest", "everywhere/large-chest", "everywhere/green-present",
-                                  "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/pot", "everywhere/torch", "everywhere/spiked-block", "everywhere/block",
-                                  "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
-                                  "village/slab-table", "village/dark-table", "village/round-stool", "village/crate",
-                                  "village/blue-bed", "village/open-bed", "village/low-bed",
-                                  "village/wardrobe", "village/cabinet", "village/drawers", "village/long-drawers", "village/short-drawers", "village/till",
-                                  "village/bookcase", "village/glass-case", "village/jar-shelf", "village/jug-shelf"};
+struct File {
+    const char* path;
+    TileDrawing tile{};
+};
+constexpr File kFiles[] = {
+#define MODEL(name, ...) {__VA_ARGS__},
+#include "view/model_list.h"
+#undef MODEL
+};
 static_assert(std::size(kFiles) == kNames);
+static_assert([] {
+    for (size_t i = 1; i < std::size(kFiles); i++) {
+        if (std::string_view(kFiles[i - 1].path) >= kFiles[i].path) return false;
+    }
+    return true;
+}(), "Keep model_list.h sorted by path, with each model listed once.");
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
 struct Files {
@@ -558,7 +567,9 @@ const Drawing* drawing_of(Name name) {
     return name == kTorch ? &torch : name == kSpikes ? &spikes : name == kBlock ? &block : nullptr;
 }
 
-std::string path(Name name) { return std::string("models/") + kFiles[name] + ".glb"; }
+TileDrawing tile_drawing(Name name) { return kFiles[name].tile; }
+bool furniture(Name name) { return name != kPot && !drawing_of(name) && !chest_for(name); }
+std::string path(Name name) { return std::string("models/") + kFiles[name].path + ".glb"; }
 
 const Part* Model::part(const std::string& name, bool fine) const {
     const std::string wanted = fine ? name : name + ".light";
@@ -609,7 +620,7 @@ bool read_model(Bytes bytes, bool village, const std::vector<Paint>& paints, Mod
 bool replace(Name name, Bytes bytes, std::string& reason) {
     reason = "Please save this model again as a complete GLB.";
     Model next;
-    Reader reader{{}, {}, {}, kMostFaces, name >= kPegged, reason, files().paints, drawing_of(name), name == kPot};
+    Reader reader{{}, {}, {}, kMostFaces, furniture(name), reason, files().paints, drawing_of(name), name == kPot};
     if (!reader.read(bytes, next) || (name == kPot && !reader.pot(next))) return false;
     for (const bool fine : {true, false}) {
         const auto need = [&](const char* piece) {
@@ -631,7 +642,7 @@ bool replace(Name name, Bytes bytes, std::string& reason) {
             if (!marker("foot") || (name == kTorch && !marker("flame"))) return false;
             continue;
         }
-        if (name == kPot || name >= kPegged) continue;
+        if (name == kPot || furniture(name)) continue;
         if (!need("lid")) return false;
         const Part* hinge = next.part("hinge", fine);
         const Part* light = next.part("light", fine);

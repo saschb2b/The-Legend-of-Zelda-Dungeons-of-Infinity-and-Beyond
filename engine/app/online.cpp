@@ -71,11 +71,11 @@ bool Play::before_input(int64_t number) {
     if (!wish.empty() && !invited_ && number >= 240) {
         invited_ = true;
         Meeting::Code code{};
-        if (wish == "invite") session.invite("Host", engine.world.party.most);
-        else if (Session::read_code(wish, code)) session.join(code, "Guest", engine.world.party.most);
+        if (wish == "invite") session.invite("Host", engine.world.party.most_apart);
+        else if (Session::read_code(wish, code)) session.join(code, "Guest", engine.world.party.most_apart);
     }
     session.step(Clock::now());
-    if (wish == "invite") for (int i = 1; i < engine.world.party.most; ++i) {
+    if (wish == "invite") for (int i = 1; i < engine.world.party.most_apart; ++i) {
         if (std::string_view(session.state(i)) == "knocking") session.answer(i, true);
     }
 

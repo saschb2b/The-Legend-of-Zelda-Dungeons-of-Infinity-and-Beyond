@@ -1,0 +1,2 @@
+- **Up to four of you can play on one screen now.** Whoever presses a button on another controller steps out of Link, with a colour and a sign of their own. In the same room you share the picture. When your ways part, every room gets its part of the screen, and with three rooms the map of the floor stands in the fourth.
+- **Everybody keeps up, whatever you play on.** HD-2D has as many places as your device can draw rooms for, but always two. The flat view has four everywhere, and the page *Together* says how many you can be.

@@ -35,9 +35,8 @@ public:
     // So many can play together. Each of them has a place that stays his, whoever else comes and goes, and that is his number everywhere. The first one is always
     // there, because it is his adventure. Of the others any can be empty.
     static constexpr int kMost = 4;
-    // And so many are let in as yet. A third and a fourth only come in tests, until everything is right for them (docs/PARTY.md). Whatever asks for how many there is room asks this
-    static constexpr int kOpen = 2;
-    int most = kOpen;
+    // So many are let in, at one screen and over the internet. There a third and a fourth only come in tests, until everything is right for them (docs/ONLINE.md)
+    int most = kMost, most_apart = 2;
     int fits = 0;  // of them on one screen, for tests. 0: as many as the device can draw
     bool on() const { return heroes_.size() > 1; }
     int size() const { return static_cast<int>(std::count_if(heroes_.begin(), heroes_.end(), [](const Hero& hero) { return hero.is_there; })); }
