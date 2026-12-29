@@ -32,5 +32,12 @@
   "spice": {"matter": "wood", "gloss": 0.14, "colours": ["986840"], "swatch": 49},
   "cream": {"matter": "sand", "gloss": 0.14, "colours": ["D0C8A0"], "swatch": 90},
   "olive": {"matter": "wood", "gloss": 0.14, "colours": ["887040"], "swatch": 11},
-  "pine-cloth": {"matter": "cloth", "gloss": 0.12, "colours": ["F0D0AE"], "swatch": 32}
+  "pine-cloth": {"matter": "cloth", "gloss": 0.12, "colours": ["F0D0AE"], "swatch": 32},
+  "grey-linen": {"matter": "cloth", "gloss": 0.12, "colours": ["C0C0C0"], "swatch": 37},
+  "linen": {"matter": "cloth", "gloss": 0.12, "colours": ["F1F1F1"], "swatch": 36},
+  "sky": {"matter": "cloth", "gloss": 0.12, "colours": ["73A5C6"], "swatch": 38},
+  "sea": {"matter": "cloth", "gloss": 0.12, "colours": ["31739C"], "swatch": 39},
+  "dark-rosy": {"matter": "cloth", "gloss": 0.12, "colours": ["BD9C94"], "swatch": 41},
+  "rosy": {"matter": "cloth", "gloss": 0.12, "colours": ["CEB5AD"], "swatch": 40},
+  "sheepskin": {"matter": "cloth", "gloss": 0.12, "colours": ["F1F1F1"], "swatch": 36}
 }

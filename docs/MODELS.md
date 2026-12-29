@@ -5,7 +5,7 @@ For a quick look, open **Blender 4.2 or newer**, choose **File → Import → gl
 | Folder | Files |
 | --- | --- |
 | [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb`, `torch.glb`, `spiked-block.glb`, `pot.glb`, `fairy.glb`, `watcher.glb` |
-| [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb`, `slab-table.glb`, `dark-table.glb`, `round-stool.glb` and `crate.glb` (take the waved table's place in the preview) |
+| [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb`, `slab-table.glb`, `dark-table.glb`, `round-stool.glb`, `crate.glb`, `blue-bed.glb`, `open-bed.glb` and `low-bed.glb` (take the waved table's place in the preview) |
 | [fortress/](../game/models/fortress/) | `boar.glb`, `demon.glb`, `horned.glb`, `knight.glb`, `tusked.glb`, `wizard.glb` |
 | [lanmola/](../game/models/lanmola/) | `tortoise.glb` also supplies the other shell finishes |
 | [ruins/](../game/models/ruins/) | `owl.glb` |
@@ -63,6 +63,7 @@ and stays out of the GLB.
 - Keep names and origins. The `body` stays still, the `lid` turns around the `hinge` empty, and the `lock`, `left-grip` and `right-grip` swing. Keep the `light` empty at the opening.
 - The stationary and moving spike blocks use `spiked-block.glb`. The twelve blades are separate parts. `foot` places the shadow.
 - In the torch, move the `flame` empty with the cup and `foot` with the base. The UV map picks pixels from the torch drawing, which stays on your computer.
+- Each bed has three sets of bedding. Keep `quilt 1` with `pillow 1`, and the same for 2 and 3. The low bed has one bolster. The workshop shows the first set. In Blender, hide the first quilt and pillow to try the other sets.
 - On the round stool, keep the `split` pivot at the centre of the seat. The game turns that mark for each stool. On the crate, `body` goes behind the contents and the six boards named `slat 1` through `slat 6` vary in colour. The kitchen supplies the meal on the dark table. The workshop previews the empty furniture.
 - For shape changes and modifiers, edit the hidden `.light` parts too for Low and Medium detail. Choose materials by name from [game/models/palette.json](../game/models/palette.json).
 - Save one GLB without pictures, up to **4 MiB** and **24,000 triangles** including variants and modifiers. Above that count Blender warns “Reduce the number of triangles before saving.” The game explains rejected files and keeps the last good model.

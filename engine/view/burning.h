@@ -76,6 +76,7 @@ public:
         new_.clear();
     }
     // For whoever wants less movement: the part of it that is left.
+    bool steady() const { return part_ == 0; }
     void calm(float part) { part_ = part; }
 
 private:
