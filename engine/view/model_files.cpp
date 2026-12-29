@@ -23,7 +23,9 @@ constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest",
                                   "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/pot", "everywhere/torch", "everywhere/spiked-block", "everywhere/block",
                                   "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
                                   "village/slab-table", "village/dark-table", "village/round-stool", "village/crate",
-                                  "village/blue-bed", "village/open-bed", "village/low-bed"};
+                                  "village/blue-bed", "village/open-bed", "village/low-bed",
+                                  "village/wardrobe", "village/cabinet", "village/drawers", "village/long-drawers", "village/short-drawers", "village/till",
+                                  "village/bookcase", "village/glass-case", "village/jar-shelf", "village/jug-shelf"};
 static_assert(std::size(kFiles) == kNames);
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
@@ -64,7 +66,8 @@ bool palette(Bytes bytes, std::vector<Paint>& paints, std::string& error) {
     if (!json(bytes, memory, doc, error) || doc.structure()->size() > 128) return false;
     const std::pair<const char*, Matter::Kind> kinds[] = {
         {"clay", Matter::kClay}, {"blade", Matter::kBlade}, {"wood", Matter::kWood}, {"gold", Matter::kGold}, {"iron", Matter::kIron}, {"steel", Matter::kSteel}, {"cloth", Matter::kCloth},
-        {"lacquer", Matter::kLacquer}, {"glass", Matter::kGlass}, {"glaze", Matter::kGlaze}, {"sand", Matter::kSand}};
+        {"lacquer", Matter::kLacquer}, {"glass", Matter::kGlass}, {"glaze", Matter::kGlaze}, {"bone", Matter::kBone},
+        {"figure", Matter::kFigure}, {"sand", Matter::kSand}};
     std::array<bool, 9> found{};
     for (size_t i = 0; i < doc.structure()->size(); i++) {
         const Value& value = doc.structure()->values[i];
@@ -499,7 +502,15 @@ bool lay_wood(const ModelSpace& space, const Face& face, int flags, WoodPlace (&
     const Vector origin{a[0], a[1], a[2]}, extent{a[3], a[4], face.points[0].along};
     WoodPlace old, here;
     if (flags & 16) {
-        const ModelSpace axes = (flags & 32) ? space.upright({}) : space;
+        // A side panel runs from the front to the back of the case.
+        // Match the board's own axes when placing its grain in the room.
+        ModelSpace axes = (flags & 32) ? space.upright({}) : space;
+        switch ((flags >> 14) & 3) {
+            case 1: axes = space.set({}, {0, -1, 0}, {0, 0, -1}, {1, 0, 0}); break;
+            case 2: axes = space.set({}, {0, 1, 0}, {0, 0, -1}, {-1, 0, 0}); break;
+            case 3: axes = space.set({}, {-1, 0, 0}, {0, 0, -1}, {0, -1, 0}); break;
+            default: break;
+        }
         // A bevel at exactly 45 degrees could be either a side or an
         // end after float rounding. Keep the cut made by the artist and
         // take only the change in grain origin from the timber.
@@ -653,6 +664,16 @@ const Model& get(Name name) {
     return all.models[name];
 }
 
+bool furniture_set(std::string_view part, int choice) {
+    if (part.size() < 3 || part[part.size() - 2] != ' ') return true;
+    const auto kind = part.substr(0, part.size() - 2);
+    for (const auto* group : {"quilt", "pillow", "bottom books", "middle books", "top books", "left door", "right door",
+                              "cups", "jugs", "bowls", "flasks"}) {
+        if (kind == group) return part.back() - '0' == choice;
+    }
+    return true;
+}
+
 // A carving stands upright in Blender. The roof mount uses rows down its
 // face instead. Its pitch, the eye and the light come from the room.
 void put(const Modeller& maker, Name name, int frame, const Selection& select) {
@@ -700,7 +721,9 @@ void put(const Modeller& maker, Name name, int frame, const Selection& select) {
             wood[i] = around || !sign ? WoodPlace{v.u, v.v} : WoodPlace{v.along, v.across};
         }
         Corner* corners = &out[out.size() - 4];
-        find_small_light(corners, (flags & 2) != 0);
+        if (ink.matter != Matter::kBone) find_small_light(corners, (flags & 2) != 0);
+        // A book spine uses the grain channels for the distance to each end of the binding.
+        if (fine && around && ink.matter == Matter::kFigure && (flags & 64)) WoodGrain::tell(corners, wood, false);
         if (fine && has_fibres(ink.matter)) {
             bool cut = (flags & (around ? 1 : 4)) != 0;
             if (!sign) cut = lay_wood(space, face, flags, wood, cut);
@@ -722,9 +745,8 @@ void put(const Modeller& maker, Name name, int frame, const Selection& select) {
         if (sign ? &part != body : light_part(part.name) != light) continue;
         std::string_view title(part.name);
         if (light) title.remove_suffix(6);
-        // In the workshop the waved table stands in for other furniture.
-        // Show just the first set of bedding there, even after a Blender edit.
-        if (!select && (title == "quilt 2" || title == "quilt 3" || title == "pillow 2" || title == "pillow 3")) continue;
+        // A preview of numbered sets shows the first set by default.
+        if (!select && !furniture_set(title, 1)) continue;
         const double shade = select ? select(title) : 1;
         if (shade == 0) continue;
         for (const Face& face : part.faces) {
