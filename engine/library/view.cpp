@@ -254,8 +254,7 @@ size_t memory_for_rooms(bool keeps_copies) {
 }
 }  // namespace
 
-bool recall_quality(Engine& engine) {
-    const Ini settings = read_settings(engine);
+QualityChoice::Found measured_quality(const Ini& settings) {
     const std::string* const text = settings.find(kSection, kKey);
     QualityChoice::Found found;
     int quality = 0, alone = 0, way = kFirstWay;
@@ -267,6 +266,12 @@ bool recall_quality(Engine& engine) {
     } else {
         found = {};
     }
+    return found;
+}
+
+bool recall_quality(Engine& engine) {
+    const Ini settings = read_settings(engine);
+    const auto found = measured_quality(settings);
     if (!has_graphics_chip(engine.about.chip)) engine.hd_view.choice.do_without_chip();
     engine.hd_view.choice.switch_on(found);
     engine.hd_view.workshop().keep(memory_for_rooms(engine.drawing.graphics.keeps_copies()));

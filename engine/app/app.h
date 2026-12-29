@@ -15,6 +15,7 @@
 #include "app/options.h"
 #include "app/pack.h"
 #include "app/play.h"
+#include "app/prelude.h"
 #include "app/pretended_display.h"
 #include "app/screen.h"
 #include "app/standstill.h"
@@ -112,6 +113,7 @@ private:
 
     Options options_;
     Home home_;
+    Prelude prelude_;
     Pack pack_;
     Files files_;
     Window window_;

@@ -74,6 +74,13 @@ int App::start(int count, char** arguments) {
     pack_.open(options_);
     choose_language();
     if (by_player && pack_.bytes().size == 0) error = pack_.missing();
+    if (by_player && error.empty() && !prelude_.start(options_, home_, window_settings(), pack_)) {
+        prelude_.stop();
+        log_line("%s", kProgramEnds);
+        home_.close();
+        end_program();
+        return kDone;
+    }
     app_list_.open(AppList::request_of(options_));
     waits_for_page_ = !by_player && page_is_loading();
     if (!error.empty() || !film_.start(error) || (!by_player && !waits_for_page_ && !files_.open(options_.folder, options_.saves, error)) ||
@@ -345,6 +352,7 @@ bool App::wait_for_page() {
 }
 
 bool App::frame() {
+    if (prelude_.closed()) return false;
     if (waits_for_page_) return wait_for_page();
     if (!begun_ && !opening_.goes_on()) return !files_.ready() || begin();
     if (minimize_at_ >= 0 && steps_ >= minimize_at_) pretend_minimized();
@@ -619,6 +627,7 @@ void App::show() {
 void App::show_screen() {
     const double begin = Clock::now();
     screen_.show();
+    prelude_.first_picture();
     if (display_.rate() > 0) {
         screen_.wait();
         display_.show(shows_);
@@ -707,6 +716,7 @@ void App::save_picture(int64_t step, bool is_last) {
 }
 
 int App::stop() {
+    prelude_.stop();
     wait_for_own_pages();
     if (begun_ && options_.hidden && environment("BEYOND_TEST_ONLINE_PAGES") == "1") {
         if (test_epic_pages(true)) log_line("Online pages read.");

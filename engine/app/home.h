@@ -8,6 +8,7 @@
 
 #include "library/options.h"
 #include "system/real_files.h"
+#include "view/quality_choice.h"
 
 namespace beyond {
 
@@ -30,6 +31,12 @@ public:
     // After the game has opened its settings, so a download alone never changes them.
     static void keep_driver(const DriverTrial& driver, Files& files);
 #endif
+    // The choice that the scripts will read. Negative for a flat picture, zero for Automatic.
+    int quality() const { return quality_; }
+    int for_window(int scale) const {
+        return !quality_ && measured_.scale == scale && scale > 0 ? static_cast<int>(measured_.quality) + 1 : quality_;
+    }
+
     // Another program may have the saves now.
     void leave_saves() { saves_.let_go(); }
     // The end of the log, too.
@@ -39,6 +46,8 @@ private:
     bool take_saves(const std::string& folder);
 
     std::string home_;  // folder of whoever plays
+    int quality_ = 0;
+    QualityChoice::Found measured_;
     FolderLock saves_;
     FILE* log_ = nullptr;
 };

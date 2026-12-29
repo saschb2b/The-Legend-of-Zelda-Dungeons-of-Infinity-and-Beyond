@@ -1,5 +1,6 @@
 #include "app/early_shaders.h"
 
+#include <algorithm>
 #include <string_view>
 
 #include "app/page_letters.h"
@@ -43,6 +44,17 @@ bool EarlyShaders::try_one(int which) {
 bool EarlyShaders::gives_none() const {
     constexpr int kSome = 3;  // One of them may be broken.
     return drawing_.graphics.count_prepared().all >= kSome && drawing_.graphics.count_kept() == 0;
+}
+
+std::vector<int> EarlyShaders::for_start(Quality quality, bool bright) {
+    shaders_.want_bright(bright);
+    ask_for(quality, false);
+    auto all = shaders_.for_first_picture();
+    // Normally the first call of ShaderSet::work finds the pages. Here it would also begin to link them in every process.
+    for (const int shader : graphics().find_shaders("shd_")) {
+        if (std::find(all.begin(), all.end(), shader) == all.end()) all.push_back(shader);
+    }
+    return all;
 }
 
 bool EarlyShaders::work(Quality quality, bool title) {
