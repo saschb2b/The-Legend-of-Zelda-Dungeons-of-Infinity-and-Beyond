@@ -1,11 +1,6 @@
-// Large JSON files of the game, and what comes of them.
-//
-// The rooms are 47 MB of JSON: a slow handheld needs more than a second to get them from its memory card, and some more to read them. No picture
-// could change for so long. So the scripts say as soon as the program starts which files they will want, and it reads those before the first
-// step, a part at a time, while the first page goes on (App::prepare). What comes of them is kept for the next start. It takes 1 MB and a moment.
-//
-// The first line of a kept file says what it was made of, and in which form. If that is another one now, or if anything is wrong with the file,
-// it counts as missing and is made again. So it can be deleted at any time.
+// The build packs the rooms and floor plans in blocks (tools/packed.py). The scripts ask for them before the first step.
+// JsonFiles opens a few blocks at a time while the first page is on screen. Older packs and tests can still supply JSON.
+// For these only, the first line of a cache identifies its source. A cache can always be made again.
 #pragma once
 
 #include <memory>

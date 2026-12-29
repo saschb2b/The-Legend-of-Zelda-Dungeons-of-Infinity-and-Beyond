@@ -174,10 +174,11 @@ ChestPieces Maker::make(ShapeFaces& to) {
         if (std::string_view(kind_.sprite) == kChestTable[i].sprite) model = static_cast<ModelFiles::Name>(i);
     }
     const auto& file = ModelFiles::get(model);
+    const bool fine = file.workshop_detail.value_or(fine_);
     ChestPieces pieces;
     if (file.parts.empty()) return pieces;
     for (int i = 0; i < ChestPieces::kPieces; i++) {
-        if (const auto* part = file.part(kParts[i], fine_)) pieces.hinges[i] = part->pivot;
+        if (const auto* part = file.part(kParts[i], fine)) pieces.hinges[i] = part->pivot;
     }
     hinge_ = pieces.hinges[ChestPieces::kLid];
     // The tongue hangs straight down. Its barrel stands a little proud of
@@ -189,7 +190,7 @@ ChestPieces Maker::make(ShapeFaces& to) {
                        hinge_.z + reach * std::sin(angle) + (rest.z - hinge_.z) * std::cos(angle)};
     pieces.hinges[ChestPieces::kHasp] = moved;
     for (int i = 0; i < ChestPieces::kPieces; i++) {
-        const auto* part = file.part(kParts[i], fine_);
+        const auto* part = file.part(kParts[i], fine);
         if (!part) continue;
         piece_ = static_cast<ChestPieces::Piece>(i);
         for (const auto& face : part->faces) {

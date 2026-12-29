@@ -1,0 +1,39 @@
+{
+  "id": 23062,
+  "type": "Unique",
+  "x": 48,
+  "y": 312,
+  "width": 256,
+  "height": 512,
+  "name": "FinalBossHall",
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Holes": [
+    {"id":30695, "gid":46, "x":-8, "y":32, "width":64, "height":448},
+    {"id":30696, "gid":46, "x":200, "y":32, "width":64, "height":448}
+  ],
+  "FloorObjs": [
+    {"id":31256, "gid":239, "x":104, "y":48, "width":48, "height":416}
+  ],
+  "Objs": [
+    {"id":25467, "gid":41, "x":160, "y":400, "width":32, "height":32},
+    {"id":25468, "gid":41, "x":64, "y":400, "width":32, "height":32},
+    {"id":25469, "gid":41, "x":160, "y":240, "width":32, "height":32},
+    {"id":25470, "gid":41, "x":64, "y":240, "width":32, "height":32},
+    {"id":25471, "gid":41, "x":64, "y":320, "width":32, "height":32},
+    {"id":25472, "gid":41, "x":160, "y":320, "width":32, "height":32},
+    {"id":25473, "gid":41, "x":64, "y":160, "width":32, "height":32},
+    {"id":25474, "gid":41, "x":160, "y":160, "width":32, "height":32}
+  ],
+  "WallsUpper": [
+    {"id":23071, "gid":32, "x":0, "y":16, "width":256, "height":24},
+    {"id":23072, "gid":29, "x":0, "y":472, "width":256, "height":24}
+  ],
+  "ExtraCeilings": [
+    {"id":23177, "x":0, "y":0, "width":256, "height":16},
+    {"id":23179, "x":0, "y":496, "width":256, "height":16}
+  ],
+  "Doors": [
+    {"id":23073, "gid":4, "x":112, "y":16, "width":32, "height":24},
+    {"id":23074, "gid":1, "x":112, "y":472, "width":32, "height":24}
+  ]
+}
