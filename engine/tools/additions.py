@@ -10,6 +10,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+import levels
+import packed
 import po
 import translations
 from gamefile import GameFile
@@ -206,6 +208,10 @@ def pack(checker, out):
         add('additions.txt', checker.path.read_bytes(), zipfile.ZIP_DEFLATED)
         for name, data in sorted(checker.files.items()):
             add(name, data, zipfile.ZIP_DEFLATED if name.endswith(('sh', '.model', '.glb', 'palette.json')) else zipfile.ZIP_STORED)
+        base = checker.folder / 'base'
+        if (base / 'rooms').is_dir() or (base / 'plans').is_dir():
+            for name in ('data_d', 'data_r'):
+                add('levels/data/' + name, packed.pack(levels.read(base, name)), zipfile.ZIP_STORED)
         for name, data in checker.languages.items():
             add(name, data, zipfile.ZIP_DEFLATED)
 

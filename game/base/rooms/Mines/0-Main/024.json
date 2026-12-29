@@ -1,0 +1,36 @@
+{
+  "id": 41532,
+  "type": "Main",
+  "x": 1280,
+  "y": 1792,
+  "width": 256,
+  "height": 256,
+  "name": "34",
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Objs": [
+    {"id":42265, "gid":35, "x":72, "y":72, "width":16, "height":16, "properties":{"Item":"oItem_Bombs"}}
+  ],
+  "WallsUpper": [
+    {"id":41566, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":41567, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":41568, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":41569, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":41570, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":41571, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":41572, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":41573, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ],
+  "WallsLower": [
+    {"id":41614, "gid":27, "x":192, "y":64, "width":24, "height":128},
+    {"id":41615, "gid":20, "x":192, "y":40, "width":24, "height":24},
+    {"id":41616, "gid":28, "x":64, "y":40, "width":128, "height":24},
+    {"id":41617, "gid":18, "x":192, "y":192, "width":24, "height":24},
+    {"id":41618, "gid":17, "x":40, "y":192, "width":24, "height":24},
+    {"id":41619, "gid":25, "x":64, "y":192, "width":128, "height":24},
+    {"id":41620, "gid":26, "x":40, "y":64, "width":24, "height":128},
+    {"id":41621, "gid":19, "x":40, "y":40, "width":24, "height":24}
+  ],
+  "LowerFloor": [
+    {"id":41630, "x":40, "y":40, "width":176, "height":176}
+  ]
+}

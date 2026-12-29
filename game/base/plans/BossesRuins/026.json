@@ -1,0 +1,440 @@
+{
+  "Rooms": [
+    {
+      "GridX": 5,
+      "GridY": 4,
+      "Doors": [
+        {"Level":"Lower", "x":112, "Location":"Bottom", "Status":3, "y":192, "ConnectedRoomIndex":-1, "ConnectedDoorPos":24, "Position":18},
+        {"Level":"Lower", "x":40, "Location":"Left", "Status":3, "y":152, "ConnectedRoomIndex":-1, "ConnectedDoorPos":16, "Position":20},
+        {"Level":"Lower", "x":192, "Location":"Right", "Status":3, "y":152, "ConnectedRoomIndex":-1, "ConnectedDoorPos":20, "Position":16},
+        {"Level":"Lower", "x":112, "Location":"Top", "y":40, "ConnectedRoomIndex":1, "ConnectedDoorPos":18, "Position":24}
+      ]
+    },
+    {
+      "GridX": 5,
+      "GridY": 3,
+      "Doors": [
+        {"Level":"Lower", "x":112, "Location":"Bottom", "y":192, "ConnectedRoomIndex":0, "ConnectedDoorPos":24, "Position":18},
+        {"Level":"Lower", "x":192, "Location":"Right", "y":72, "ConnectedRoomIndex":2, "ConnectedDoorPos":22, "Position":14}
+      ]
+    },
+    {
+      "GridX": 6,
+      "GridY": 3,
+      "Doors": [
+        {"Level":"Lower", "x":40, "Location":"Left", "y":72, "ConnectedRoomIndex":1, "ConnectedDoorPos":14, "Position":22},
+        {"Level":"Lower", "x":152, "Location":"Top", "y":40, "ConnectedRoomIndex":3, "ConnectedDoorPos":17, "Position":13},
+        {"Level":"Lower", "x":112, "Location":"Bottom", "y":192, "ConnectedRoomIndex":4, "ConnectedDoorPos":24, "Position":18}
+      ]
+    },
+    {
+      "GridX": 6,
+      "GridY": 2,
+      "Doors": [
+        {"Level":"Lower", "x":152, "Location":"Bottom", "y":192, "ConnectedRoomIndex":2, "ConnectedDoorPos":13, "Position":17},
+        {"Level":"Lower", "x":40, "Location":"Left", "y":72, "ConnectedRoomIndex":5, "ConnectedDoorPos":14, "Position":22}
+      ]
+    },
+    {
+      "GridX": 6,
+      "GridY": 4,
+      "Doors": [
+        {"Level":"Lower", "x":112, "Location":"Top", "y":40, "ConnectedRoomIndex":2, "ConnectedDoorPos":18, "Position":24},
+        {"Level":"Lower", "x":192, "Location":"Right", "y":152, "ConnectedRoomIndex":6, "ConnectedDoorPos":20, "Position":16}
+      ]
+    },
+    {
+      "GridX": 5,
+      "GridY": 2,
+      "Doors": [
+        {"Level":"Lower", "x":192, "Location":"Right", "y":72, "ConnectedRoomIndex":3, "ConnectedDoorPos":22, "Position":14}
+      ]
+    },
+    {
+      "GridX": 7,
+      "GridY": 4,
+      "Doors": [
+        {"Level":"Lower", "x":40, "Location":"Left", "y":152, "ConnectedRoomIndex":4, "ConnectedDoorPos":16, "Position":20},
+        {"Level":"Lower", "x":112, "Location":"Top", "y":40, "ConnectedRoomIndex":7, "ConnectedDoorPos":18, "Position":24},
+        {"Level":"Lower", "x":152, "Location":"Bottom", "y":192, "ConnectedRoomIndex":8, "ConnectedDoorPos":13, "Position":17}
+      ]
+    },
+    {
+      "GridX": 7,
+      "GridY": 3,
+      "Doors": [
+        {"Level":"Lower", "x":112, "Location":"Bottom", "y":192, "ConnectedRoomIndex":6, "ConnectedDoorPos":24, "Position":18},
+        {"Level":"Lower", "x":112, "Location":"Top", "y":40, "ConnectedRoomIndex":47, "ConnectedDoorPos":18, "Position":24}
+      ]
+    },
+    {
+      "GridX": 7,
+      "GridY": 5,
+      "Doors": [
+        {"Level":"Lower", "x":152, "Location":"Top", "y":40, "ConnectedRoomIndex":6, "ConnectedDoorPos":17, "Position":13},
+        {"Level":"Lower", "x":40, "Location":"Left", "y":152, "ConnectedRoomIndex":9, "ConnectedDoorPos":16, "Position":20},
+        {"Level":"Lower", "x":152, "Location":"Bottom", "y":192, "ConnectedRoomIndex":10, "ConnectedDoorPos":13, "Position":17}
+      ]
+    },
+    {
+      "GridX": 6,
+      "GridY": 5,
+      "Doors": [
+        {"Level":"Lower", "x":192, "Location":"Right", "y":152, "ConnectedRoomIndex":8, "ConnectedDoorPos":20, "Position":16},
+        {"Level":"Lower", "x":112, "Location":"Bottom", "y":192, "ConnectedRoomIndex":11, "ConnectedDoorPos":24, "Position":18},
+        {"Level":"Lower", "x":40, "Location":"Left", "y":112, "ConnectedRoomIndex":12, "ConnectedDoorPos":15, "Position":21}
+      ]
+    },
+    {
+      "GridX": 7,
+      "GridY": 6,
+      "Doors": [
+        {"Level":"Lower", "x":152, "Location":"Top", "y":40, "ConnectedRoomIndex":8, "ConnectedDoorPos":17, "Position":13}
+      ]
+    },
+    {
+      "GridX": 6,
+      "GridY": 6,
+      "Doors": [
+        {"Level":"Lower", "x":112, "Location":"Top", "y":40, "ConnectedRoomIndex":9, "ConnectedDoorPos":18, "Position":24},
+        {"Level":"Lower", "x":40, "Location":"Left", "y":152, "ConnectedRoomIndex":13, "ConnectedDoorPos":16, "Position":20}
+      ]
+    },
+    {
+      "GridX": 5,
+      "GridY": 5,
+      "Doors": [
+        {"Level":"Lower", "x":192, "Location":"Right", "y":112, "ConnectedRoomIndex":9, "ConnectedDoorPos":21, "Position":15}
+      ]
+    },
+    {
+      "GridX": 5,
+      "GridY": 6,
+      "Doors": [
+        {"Level":"Lower", "x":192, "Location":"Right", "y":152, "ConnectedRoomIndex":11, "ConnectedDoorPos":20, "Position":16},
+        {"Level":"Lower", "x":112, "Location":"Bottom", "y":192, "ConnectedRoomIndex":14, "ConnectedDoorPos":24, "Position":18},
+        {"Level":"Lower", "x":40, "Location":"Left", "y":72, "ConnectedRoomIndex":15, "ConnectedDoorPos":14, "Position":22}
+      ]
+    },
+    {
+      "GridX": 5,
+      "GridY": 7,
+      "Doors": [
+        {"Level":"Lower", "x":112, "Location":"Top", "y":40, "ConnectedRoomIndex":13, "ConnectedDoorPos":18, "Position":24},
+        {"Level":"Lower", "x":40, "Location":"Left", "y":112, "ConnectedRoomIndex":16, "ConnectedDoorPos":15, "Position":21},
+        {"Level":"Lower", "x":192, "Location":"Right", "y":112, "ConnectedRoomIndex":46, "ConnectedDoorPos":21, "Position":15}
+      ]
+    },
+    {
+      "GridX": 4,
+      "GridY": 6,
+      "Doors": [
+        {"Level":"Lower", "x":192, "Location":"Right", "y":72, "ConnectedRoomIndex":13, "ConnectedDoorPos":22, "Position":14}
+      ]
+    },
+    {
+      "GridX": 3,
+      "GridY": 7,
+      "GridW": 2,
+      "SpecialObj": 10,
+      "Doors": [
+        {"Level":"Lower", "x":448, "Location":"Right", "y":112, "ConnectedRoomIndex":14, "ConnectedDoorPos":21, "Position":15},
+        {"Level":"Lower", "x":112, "Location":"Top", "y":40, "ConnectedRoomIndex":17, "ConnectedDoorPos":18, "Position":23}
+      ]
+    },
+    {
+      "GridX": 3,
+      "GridY": 6,
+      "Doors": [
+        {"Level":"Lower", "x":112, "Location":"Bottom", "y":192, "ConnectedRoomIndex":16, "ConnectedDoorPos":23, "Position":18},
+        {"x":112, "Location":"Top", "y":16, "ConnectedRoomIndex":18, "ConnectedDoorPos":6, "Position":12}
+      ]
+    },
+    {
+      "GridX": 3,
+      "GridY": 5,
+      "Section_ID": 2,
+      "Section_WallType": 1,
+      "Section_Color": 1,
+      "Doors": [
+        {"x":216, "Location":"Right", "Status":1, "y":56, "ConnectedRoomIndex":20, "ConnectedDoorPos":10, "Position":2},
+        {"x":112, "Location":"Bottom", "y":216, "ConnectedRoomIndex":17, "ConnectedDoorPos":12, "Position":6},
+        {"x":112, "Location":"Top", "Status":2, "y":16, "ConnectedRoomIndex":19, "ConnectedDoorPos":6, "Position":12},
+        {"x":216, "Location":"Right", "y":168, "ConnectedRoomIndex":20, "ConnectedDoorPos":8, "Position":4},
+        {"x":16, "Location":"Left", "y":56, "ConnectedRoomIndex":23, "ConnectedDoorPos":2, "Position":10},
+        {"x":16, "Location":"Left", "Status":1, "y":168, "ConnectedRoomIndex":23, "ConnectedDoorPos":4, "Position":8}
+      ]
+    },
+    {
+      "GridX": 3,
+      "GridY": 4,
+      "SpecialObj": 4,
+      "Warp_DestRoomIndex": 26,
+      "Warp_DestGridPosition": 49,
+      "Doors": [
+        {"x":112, "Location":"Bottom", "y":216, "ConnectedRoomIndex":18, "ConnectedDoorPos":12, "Position":6}
+      ]
+    },
+    {
+      "GridX": 4,
+      "GridY": 5,
+      "Section_ID": 21,
+      "Doors": [
+        {"x":56, "Location":"Top", "y":16, "ConnectedRoomIndex":21, "ConnectedDoorPos":7, "Position":11},
+        {"x":16, "Location":"Left", "y":168, "ConnectedRoomIndex":18, "ConnectedDoorPos":4, "Position":8},
+        {"x":168, "Location":"Top", "y":16, "ConnectedRoomIndex":21, "ConnectedDoorPos":5, "Position":1},
+        {"x":16, "Location":"Left", "y":56, "ConnectedRoomIndex":18, "ConnectedDoorPos":2, "Position":10}
+      ]
+    },
+    {
+      "GridX": 4,
+      "GridY": 4,
+      "Section_ID": 20,
+      "Doors": [
+        {"x":56, "Location":"Top", "y":16, "ConnectedRoomIndex":22, "ConnectedDoorPos":7, "Position":11},
+        {"x":168, "Location":"Bottom", "y":216, "ConnectedRoomIndex":20, "ConnectedDoorPos":1, "Position":5},
+        {"x":168, "Location":"Top", "y":16, "ConnectedRoomIndex":22, "ConnectedDoorPos":5, "Position":1},
+        {"x":56, "Location":"Bottom", "y":216, "ConnectedRoomIndex":20, "ConnectedDoorPos":11, "Position":7}
+      ]
+    },
+    {
+      "GridX": 4,
+      "GridY": 3,
+      "SpecialObj": 1,
+      "Doors": [
+        {"x":168, "Location":"Bottom", "Status":1, "y":216, "ConnectedRoomIndex":21, "ConnectedDoorPos":1, "Position":5},
+        {"x":56, "Location":"Bottom", "y":216, "ConnectedRoomIndex":21, "ConnectedDoorPos":11, "Position":7}
+      ]
+    },
+    {
+      "GridX": 2,
+      "GridY": 5,
+      "Section_ID": 3,
+      "Doors": [
+        {"x":216, "Location":"Right", "y":168, "ConnectedRoomIndex":18, "ConnectedDoorPos":8, "Position":4},
+        {"x":216, "Location":"Right", "y":56, "ConnectedRoomIndex":18, "ConnectedDoorPos":10, "Position":2},
+        {"x":168, "Location":"Top", "y":16, "ConnectedRoomIndex":24, "ConnectedDoorPos":5, "Position":1},
+        {"x":56, "Location":"Top", "y":16, "ConnectedRoomIndex":24, "ConnectedDoorPos":7, "Position":11}
+      ]
+    },
+    {
+      "GridX": 2,
+      "GridY": 4,
+      "Section_ID": 20,
+      "Doors": [
+        {"x":56, "Location":"Bottom", "y":216, "ConnectedRoomIndex":23, "ConnectedDoorPos":11, "Position":7},
+        {"x":168, "Location":"Bottom", "y":216, "ConnectedRoomIndex":23, "ConnectedDoorPos":1, "Position":5},
+        {"x":56, "Location":"Top", "y":16, "ConnectedRoomIndex":25, "ConnectedDoorPos":7, "Position":11},
+        {"x":168, "Location":"Top", "y":16, "ConnectedRoomIndex":25, "ConnectedDoorPos":5, "Position":1}
+      ]
+    },
+    {
+      "GridX": 2,
+      "GridY": 3,
+      "SpecialObj": 2,
+      "Doors": [
+        {"x":168, "Location":"Bottom", "Status":1, "y":216, "ConnectedRoomIndex":24, "ConnectedDoorPos":1, "Position":5},
+        {"x":56, "Location":"Bottom", "y":216, "ConnectedRoomIndex":24, "ConnectedDoorPos":11, "Position":7}
+      ]
+    },
+    {
+      "GridX": 1,
+      "GridY": 6,
+      "WarpDest_WarpRoomIndex": 19,
+      "Doors": [
+        {"x":16, "Location":"Left", "y":112, "ConnectedRoomIndex":27, "ConnectedDoorPos":3, "Position":9}
+      ]
+    },
+    {
+      "GridX": 0,
+      "GridY": 6,
+      "Doors": [
+        {"x":216, "Location":"Right", "y":112, "ConnectedRoomIndex":26, "ConnectedDoorPos":9, "Position":3},
+        {"x":56, "Location":"Top", "y":16, "ConnectedRoomIndex":28, "ConnectedDoorPos":7, "Position":11}
+      ]
+    },
+    {
+      "GridX": 0,
+      "GridY": 4,
+      "GridH": 2,
+      "Doors": [
+        {"x":56, "Location":"Bottom", "y":472, "ConnectedRoomIndex":27, "ConnectedDoorPos":11, "Position":7},
+        {"x":56, "Location":"Top", "y":16, "ConnectedRoomIndex":29, "ConnectedDoorPos":7, "Position":11},
+        {"x":216, "Location":"Right", "y":112, "ConnectedRoomIndex":43, "ConnectedDoorPos":9, "Position":2},
+        {"x":216, "Location":"Right", "y":368, "ConnectedRoomIndex":44, "ConnectedDoorPos":9, "Position":4}
+      ]
+    },
+    {
+      "GridX": 0,
+      "GridY": 3,
+      "Doors": [
+        {"x":56, "Location":"Bottom", "y":216, "ConnectedRoomIndex":28, "ConnectedDoorPos":11, "Position":7},
+        {"x":216, "Location":"Right", "y":168, "ConnectedRoomIndex":30, "ConnectedDoorPos":8, "Position":4}
+      ]
+    },
+    {
+      "GridX": 1,
+      "GridY": 3,
+      "Doors": [
+        {"x":16, "Location":"Left", "y":168, "ConnectedRoomIndex":29, "ConnectedDoorPos":4, "Position":8},
+        {"x":112, "Location":"Top", "y":16, "ConnectedRoomIndex":31, "ConnectedDoorPos":7, "Position":12}
+      ]
+    },
+    {
+      "GridX": 1,
+      "GridY": 2,
+      "GridW": 2,
+      "Doors": [
+        {"x":112, "Location":"Bottom", "y":216, "ConnectedRoomIndex":30, "ConnectedDoorPos":12, "Position":7},
+        {"x":472, "Location":"Right", "Status":2, "y":112, "ConnectedRoomIndex":36, "ConnectedDoorPos":9, "Position":3},
+        {"x":368, "Location":"Top", "Status":1, "y":16, "ConnectedRoomIndex":37, "ConnectedDoorPos":6, "Position":1},
+        {"x":16, "Location":"Left", "y":112, "ConnectedRoomIndex":38, "ConnectedDoorPos":3, "Position":9}
+      ]
+    },
+    {
+      "GridX": 4,
+      "GridY": 0,
+      "SpecialObj": 6,
+      "Doors": [
+        {"x":112, "Location":"Bottom", "y":216, "ConnectedRoomIndex":34, "ConnectedDoorPos":12, "Position":6},
+        {"x":112, "Location":"Top", "y":16, "ConnectedRoomIndex":-1, "ConnectedDoorPos":-1, "Position":12}
+      ]
+    },
+    {
+      "GridX": 5,
+      "GridY": 1,
+      "SpecialObj": 6,
+      "Doors": [
+        {"x":16, "Location":"Left", "y":112, "ConnectedRoomIndex":34, "ConnectedDoorPos":3, "Position":9},
+        {"x":216, "Location":"Right", "y":112, "ConnectedRoomIndex":-1, "ConnectedDoorPos":9, "Position":3}
+      ]
+    },
+    {
+      "GridX": 4,
+      "GridY": 1,
+      "Doors": [
+        {"x":112, "Location":"Bottom", "y":216, "ConnectedRoomIndex":45, "ConnectedDoorPos":12, "Position":6},
+        {"x":16, "Location":"Left", "Status":4, "y":112, "ConnectedRoomIndex":35, "ConnectedDoorPos":3, "Position":9},
+        {"x":112, "Location":"Top", "Status":4, "y":16, "ConnectedRoomIndex":32, "ConnectedDoorPos":6, "Position":12},
+        {"x":216, "Location":"Right", "Status":4, "y":112, "ConnectedRoomIndex":33, "ConnectedDoorPos":9, "Position":3}
+      ]
+    },
+    {
+      "GridX": 3,
+      "GridY": 1,
+      "SpecialObj": 6,
+      "Doors": [
+        {"x":216, "Location":"Right", "y":112, "ConnectedRoomIndex":34, "ConnectedDoorPos":9, "Position":3},
+        {"x":16, "Location":"Left", "y":112, "ConnectedRoomIndex":37, "ConnectedDoorPos":3, "Position":9}
+      ]
+    },
+    {
+      "GridX": 3,
+      "GridY": 2,
+      "Doors": [
+        {"x":16, "Location":"Left", "y":112, "ConnectedRoomIndex":31, "ConnectedDoorPos":3, "Position":9},
+        {"x":216, "Location":"Right", "y":112, "ConnectedRoomIndex":45, "ConnectedDoorPos":9, "Position":3},
+        {"x":112, "Location":"Bottom", "y":216, "ConnectedRoomIndex":48, "ConnectedDoorPos":12, "Position":6}
+      ]
+    },
+    {
+      "GridX": 2,
+      "GridY": 1,
+      "SpecialObj": 1,
+      "Doors": [
+        {"x":16, "Location":"Left", "y":112, "ConnectedRoomIndex":41, "ConnectedDoorPos":3, "Position":9},
+        {"x":112, "Location":"Bottom", "y":216, "ConnectedRoomIndex":31, "ConnectedDoorPos":1, "Position":6}
+      ]
+    },
+    {
+      "GridX": 0,
+      "GridY": 2,
+      "Doors": [
+        {"x":216, "Location":"Right", "Status":1, "y":112, "ConnectedRoomIndex":31, "ConnectedDoorPos":9, "Position":3},
+        {"x":112, "Location":"Top", "y":16, "ConnectedRoomIndex":39, "ConnectedDoorPos":6, "Position":12}
+      ]
+    },
+    {
+      "GridX": 0,
+      "GridY": 1,
+      "Doors": [
+        {"x":112, "Location":"Bottom", "y":216, "ConnectedRoomIndex":38, "ConnectedDoorPos":12, "Position":6},
+        {"x":112, "Location":"Top", "y":16, "ConnectedRoomIndex":40, "ConnectedDoorPos":7, "Position":12}
+      ]
+    },
+    {
+      "GridX": 0,
+      "GridY": 0,
+      "GridW": 2,
+      "Doors": [
+        {"x":112, "Location":"Bottom", "y":216, "ConnectedRoomIndex":39, "ConnectedDoorPos":12, "Position":7},
+        {"x":368, "Location":"Bottom", "y":216, "ConnectedRoomIndex":41, "ConnectedDoorPos":12, "Position":5},
+        {"x":472, "Location":"Right", "y":112, "ConnectedRoomIndex":42, "ConnectedDoorPos":9, "Position":3}
+      ]
+    },
+    {
+      "GridX": 1,
+      "GridY": 1,
+      "Doors": [
+        {"x":112, "Location":"Top", "y":16, "ConnectedRoomIndex":40, "ConnectedDoorPos":5, "Position":12},
+        {"x":216, "Location":"Right", "y":112, "ConnectedRoomIndex":37, "ConnectedDoorPos":9, "Position":3}
+      ]
+    },
+    {
+      "GridX": 2,
+      "GridY": 0,
+      "SpecialObj": 10,
+      "Doors": [
+        {"x":16, "Location":"Left", "y":112, "ConnectedRoomIndex":40, "ConnectedDoorPos":3, "Position":9}
+      ]
+    },
+    {
+      "GridX": 1,
+      "GridY": 4,
+      "SpecialObj": 5,
+      "Doors": [
+        {"x":16, "Location":"Left", "y":112, "ConnectedRoomIndex":28, "ConnectedDoorPos":2, "Position":9}
+      ]
+    },
+    {
+      "GridX": 1,
+      "GridY": 5,
+      "SpecialObj": 10,
+      "Doors": [
+        {"x":16, "Location":"Left", "y":112, "ConnectedRoomIndex":28, "ConnectedDoorPos":4, "Position":9}
+      ]
+    },
+    {
+      "GridX": 4,
+      "GridY": 2,
+      "SpecialObj": 3,
+      "Doors": [
+        {"x":16, "Location":"Left", "y":112, "ConnectedRoomIndex":36, "ConnectedDoorPos":3, "Position":9},
+        {"x":112, "Location":"Top", "Status":1, "y":16, "ConnectedRoomIndex":34, "ConnectedDoorPos":6, "Position":12}
+      ]
+    },
+    {
+      "GridX": 6,
+      "GridY": 7,
+      "Doors": [
+        {"Level":"Lower", "x":40, "Location":"Left", "y":112, "ConnectedRoomIndex":14, "ConnectedDoorPos":15, "Position":21}
+      ]
+    },
+    {
+      "GridX": 7,
+      "GridY": 2,
+      "SpecialObj": 5,
+      "Doors": [
+        {"Level":"Lower", "x":112, "Location":"Bottom", "y":192, "ConnectedRoomIndex":7, "ConnectedDoorPos":24, "Position":18}
+      ]
+    },
+    {
+      "GridX": 3,
+      "GridY": 3,
+      "SpecialObj": 5,
+      "Doors": [
+        {"x":112, "Location":"Top", "y":16, "ConnectedRoomIndex":36, "ConnectedDoorPos":6, "Position":12}
+      ]
+    }
+  ]
+}
