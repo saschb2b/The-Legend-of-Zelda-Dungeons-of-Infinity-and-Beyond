@@ -5,6 +5,7 @@ a second one comes in beside somebody with 1 hearts: his hearts, how many he can
 he brings a sword, a shield, clothes and no lamp = 0 0 0 -1
 somebody walks 60 steps against his friend: how far both go = 48, 42
 somebody walks 60 steps against his friend before a wall: how far both go = 52, 24
+both walk side by side into an opening for one of them: how far each of them goes in 80 steps = 97.5, 87
 he lifts his friend: steps until that one is on his hands = 1
 he lifts his friend: how high over him that one is then, and how far he goes in one step at most = 18, 4.354
 he throws his friend: steps in the air, how far away he is at the end, hearts that this takes from him = 20, 66, 0
@@ -38,7 +39,7 @@ he catches one while both stand: hearts of both then = 14 16
 he gets up: steps in which the beginning of the song of the fairies is there, and in which the rest of it is = 143, 116
 both have a page open: the chosen row of the second one after he has pressed down, after the first one has, and after he has done so in the step in which the first one closes his bag = 1, 1, 2
 the place in the bag of the first one before and after he has pressed right, and whether it is closed in the end = 0, 1, yes
-two go through a door half beside each other: steps until both stand behind it, and how far apart = 109, 13.5 73.853
+two go through a door half beside each other: steps until both stand behind it, and how far apart = 101, 9 73.853
 two go through a door one a step behind the other: steps until both stand behind it, and how far apart = 114, 0 14.8
 two go through a door one far behind the other: steps until both stand behind it, and how far apart = 119, 0 -15
 a friend comes 60 to 90 steps later through a door that shuts behind the first one: how far behind him he stands in the end = 97.5 102 94.5 93 88.5 93 88.5

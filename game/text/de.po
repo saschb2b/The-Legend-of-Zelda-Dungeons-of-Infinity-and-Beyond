@@ -6490,6 +6490,11 @@ msgctxt "play.alert.waits"
 msgid "Waiting for your friend"
 msgstr "Hier geht es zu zweit weiter"
 
+#. The same when three or four play together. One line
+msgctxt "play.alert.waits_all"
+msgid "Waiting for your friends"
+msgstr "Hier geht es nur gemeinsam weiter"
+
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
 msgid "A secret door is near!"
@@ -6531,6 +6536,15 @@ msgid ""
 "the heroes of Hyrule."
 msgstr ""
 "Danke euch beiden,\n"
+"ihr Helden von Hyrule."
+
+#. After the last fight, when three or four have played together
+msgctxt "play.end.thanks_all"
+msgid ""
+"Thanks to all of you,\n"
+"the heroes of Hyrule."
+msgstr ""
+"Danke euch allen,\n"
 "ihr Helden von Hyrule."
 
 #. After the last fight
