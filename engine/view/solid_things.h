@@ -90,7 +90,6 @@ private:
         // One that is turned shows other faces, and in another order. There is a mesh for each way to look at it, as soon as somebody does. 0: not yet
         static constexpr int kWays = 27;
         std::array<int, kWays> turned{};
-        uint32_t turned_faces = 0;
         std::vector<SolidFaces::Foot> feet;
         Hull hull;
         bool has_soft() const { return seen > soft_from || flakes_from; }

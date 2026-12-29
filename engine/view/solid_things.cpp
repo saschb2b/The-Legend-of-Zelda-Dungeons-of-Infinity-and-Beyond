@@ -193,8 +193,7 @@ void SolidThings::add_order(Model& model, const Turn& turn) const {
         std::swap(shape.seen[i + 2], shape.seen[i + 3]);  // around the face
         if (model.is_painted) std::swap(shape.seen[i + 1], shape.seen[i + 3]);
     }
-    model.turned_faces = static_cast<uint32_t>(shape.seen.size() / 4);
-    mesh = graphics_.add_mesh(shape.seen.data(), model.turned_faces, model.is_painted);
+    mesh = graphics_.add_mesh(shape.seen.data(), shape.seen.size() / 4, model.is_painted);
 }
 
 // The one of an open chest is also that from which its lid comes back, and those between have their way in the middle of what they stand for.
@@ -502,7 +501,8 @@ void SolidThings::draw(const Stand& stand, const TiltedCamera& camera, int flat,
         draw_chest(model, stand, at, flat, how == kMirrored ? kForMirror : how == kSoft ? kForSoft : kForSeen);
     } else if (how == kSeen || how == kSoft) {
         const uint32_t from = how == kSoft ? model.soft_from : 0;
-        if (order) graphics_.draw_mesh(order, 0, model.turned_faces, flat);
+        // Each way of looking at a pot has its own number of faces. The last ones close the lip over its dark inside.
+        if (order) graphics_.draw_block(order, flat);
         else if (model.seen > from) graphics_.draw_mesh(model.mesh, from, model.seen - from, flat);
         if (model.flakes_from && (how == kSoft || !around_)) draw_globe(model, stand, camera, at, flat);
     } else if (how == kShaded) graphics_.draw_mesh(model.mesh, model.solid_from, model.solid, flat);
