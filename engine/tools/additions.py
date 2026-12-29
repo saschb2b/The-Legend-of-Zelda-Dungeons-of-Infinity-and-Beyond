@@ -63,6 +63,8 @@ class Checker:
         self.folder, self.path = folder, folder / 'additions.txt'
         self.entries = read(self.path)
         self.files = {}
+        later = folder / 'later.txt'  # what no release has yet
+        self.later = {word for line in later.read_text(encoding='utf-8').splitlines() for word in line.split('#')[0].split()} if later.exists() else set()
         self.known = None  # what the original has, by kind: {name: something about it}
         if original:
             self.known = {
@@ -170,7 +172,7 @@ class Checker:
             seen.add((kind, name))
         for path in sorted(self.folder.rglob('*')):
             name = path.relative_to(self.folder).as_posix()
-            if path.suffix in ('.png', '.ogg', '.wav', '.vsh', '.fsh', '.glb') and name not in self.files:
+            if path.suffix in ('.png', '.ogg', '.wav', '.vsh', '.fsh', '.glb') and name not in self.files and name not in self.later:
                 raise Mistake(f'{path}: nothing in {self.path.name} uses this file')
 
 
