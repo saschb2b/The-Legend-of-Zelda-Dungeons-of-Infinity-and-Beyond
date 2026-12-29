@@ -17,6 +17,7 @@ public:
         int steps = 0;        // since he has come to this floor, 60 in a second
         float calm = 1;       // 0 while somebody fights in his room, and where the boss of the floor lives. From one to the other it goes softly
         int boss_gone = -1;   // so many steps ago that one has died, or -1
+        bool is_still = false;  // He wants no light that comes and goes (Lighting::stands_still)
     };
     // How bright it is at such a moment, from 0 to 1. The numbers are those of the corner shader (body_shaders.h).
     struct Beat {
@@ -37,6 +38,7 @@ public:
         int floor = -1;
         bool is_calm = true;   // nobody fights in the room where he is
         bool is_lair = false;  // The boss lives there. Once that one has been awake and is not any more, it is dead.
+        bool is_still = false;
     };
     void update(const Here& here, int passed);
     Beat beat(const Habit& habit) const { return habit.beats ? habit.beats(clock_) : Beat{}; }

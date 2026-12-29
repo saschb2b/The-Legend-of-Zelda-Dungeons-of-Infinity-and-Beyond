@@ -47,6 +47,7 @@ struct Options {
     std::string controllers;           // no game, only questions about the controller. The file for what comes of them
     int width = 0, height = 0;         // of the window. 0 without --screen
     bool window = false;
+    bool tries_hdr = false;            // HDR that comes by itself is on trial (app/hdr_trial.h)
     HdrChoice hdr;                     // what the player has chosen before,
     int limit = 0;                     // and how many pictures a second at most (Window::limit)
     bool seeded = false;

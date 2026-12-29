@@ -55,6 +55,7 @@
 #include "view/relief_shaders.h"
 #include "view/roaming_shade_shaders.h"
 #include "view/screen_shaders.h"
+#include "view/spot_shaders.h"
 #include "view/shade_shaders.h"
 #include "view/shaft_shaders.h"
 #include "view/shaders.h"
@@ -328,6 +329,7 @@ void ShaderSet::add_all(Quality quality, bool around) {
     add(kEmber, "ember", {kEmberVertex}, {kBrighter, kBurning, kRisingFlame, kCoals, kEmberFragment});
     add_flat(kGlow, "glow of a moment", {kBrighter, kGlowFragment});
     add_flat(kScreenLight, "light of a screen", {kScreenLightFragment});
+    add(kSpot, "light that turns", {kSpotVertex}, {kSpotFragment});
     add(kBodyOfLight, "body of light", {kGusts, kBodyCorner, kBodyOfLightVertex}, {kShoulder, kBrighter, kBodyOfLightFragment});
     if (is_lit) add_flat(kFringe, "mist at the edges", {kFringeMist, kFringeFragment});
     else add(kFringe, "mist at the edges", {kFringeMist, kFringeNetVertex}, {kFringeNetFragment});
@@ -434,6 +436,13 @@ int ShaderSet::add_game_figure(Kind kind, const char* name, Quality quality, boo
 void ShaderSet::want_bright(bool is_bright) {
     if (is_bright != wants_bright_) asked_since_ = Stopwatch::now();
     wants_bright_ = is_bright;
+}
+
+std::vector<int> ShaderSet::of_other_light() const {
+    std::vector<int> all;
+    const int first = wants_bright_ ? 0 : kQualities;
+    for (int set = first; set < first + kQualities; set++) all.insert(all.end(), all_[set].begin(), all_[set].end());
+    return all;
 }
 
 void ShaderSet::add_around(Quality quality) {

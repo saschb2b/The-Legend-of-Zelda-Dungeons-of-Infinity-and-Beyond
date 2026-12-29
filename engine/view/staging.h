@@ -41,6 +41,7 @@ public:
     Linger linger;
     float to_roof() const { return roof_; }
     bool shows_around = false;  // the window shows more of the place than the game's picture does (HdView::goes_on)
+    bool lets_haze = false;     // Haze that only makes a room finer is worth it (let_haze_out)
     std::vector<Shine> asked_for;  // lights of the scripts, until they say something else
     static constexpr Vector kLean{0, -0.829, 0.559};
     Vector lean = kLean;        // so far from its foot the eye sees every row of a drawing (TiltedCamera::lean)
@@ -131,6 +132,7 @@ private:
     void give();
     void show_chest(bool is_full);
     void let_cold_out();
+    void let_haze_out();
     void show_find(bool is_there, bool waits);
     void add_glint(float aside, float size);
     // --- What becomes of the hero: staging_states.cpp ----------------------------------------------------------------

@@ -19,7 +19,7 @@ constexpr KnownMesh kKnownMeshes[] = {
     {"arcade/claw-machine", {"hidden 234 through 104 twice 107 spare 44 empty 243 small 235 thin 48 fans 5 leans 11", "hidden 116 through 127 twice 4 spare 24 empty 134 small 129 fans 5 leans 11"}},
     {"arcade/cucco-ride", {"hidden 473 through 366 spare 160 empty 552 small 1208 thin 281 fans 8 floating 2", "hidden 64 through 236 empty 280 small 530 thin 158 dense 774 fans 2 floating 3"}},
     {"arcade/cucco-wing", {"hidden 110 through 84 empty 80", "hidden 10 through 37 empty 48"}},
-    {"arcade/dance-stage", {"hidden 178 through 89 twice 10 empty 306 small 575 thin 126", "hidden 58 through 24 spare 10 empty 28 small 51 thin 14 floating 2"}},
+    {"arcade/dance-stage", {"hidden 178 through 89 twice 10 empty 306 small 575 thin 126", "hidden 58 through 24 empty 28 small 51 thin 14 floating 2"}},
     {"arcade/fairy-post", {"hidden 164 empty 72 fans 3 floating 1", "hidden 52 empty 24 floating 1"}},
     {"arcade/neon", {"hidden 24 through 32 twice 9 spare 37 small 89 thin 93 floating 2 later 43 leans 33", "through 8 twice 22 spare 10 small 64 thin 16 dense 188 floating 2 later 37 leans 34"}},
     {"arcade/pinball", {"hidden 88 through 50 twice 17 empty 80 small 140 thin 45", "hidden 28 through 38 twice 6 empty 21 small 74 thin 17"}},

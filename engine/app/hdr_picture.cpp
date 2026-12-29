@@ -102,7 +102,8 @@ void HdrPicture::stop() {
 
 void HdrPicture::pretend(const HdrDisplay& display) {
     pretended_ = display;
-    pretends_ = window_->hdr.may_come = true;
+    pretends_ = true;
+    window_->hdr.may_come = (window_->hdr.wanted && !window_->hdr.is_away) || !window_->changes_for_hdr();
     next_look_ = 0;
     follow();
 }
@@ -132,6 +133,7 @@ void HdrPicture::follow() {
     if (now < next_look_ && !chosen) return;
     next_look_ = now + kEvery;
     const HdrDisplay before = std::exchange(display_, pretends_ ? pretended_ : look_());
+    if (choice.is_away) display_.on = false;
     choice.says_white = display_.on ? display_.white : 0;
     choice.says_light = display_.on && display_.measured ? display_.brightest : 0;
     if (choice.white > 0) display_.white = std::clamp(choice.white, kLeast, kMost);
@@ -155,6 +157,7 @@ void HdrPicture::open() {
         window_->hdr.needs_context = true;
         return;
     }
+    window_->begin_hdr();
     if (pretends_) {
         is_on_ = is_bright_ = make_programs();
         return;

@@ -368,6 +368,13 @@ void try_window(TestEngine& test) {
     check_value(test.call("NovaWindow_Hdr"), 3, "NovaWindow_Hdr on a phone");
     check_value(test.call("NovaWindow_HdrAtFirst"), hdr.wanted, "NovaWindow_HdrAtFirst is what is wanted as long as nobody has chosen");
     check_value(test.call("NovaWindow_HdrOnPhone"), HdrChoice::kOnPhone, "NovaWindow_HdrOnPhone");
+    check_value(test.call("NovaWindow_HdrAsks"), HdrChoice::kOnPhone || Window::has_new_hdr(), "NovaWindow_HdrAsks: where few devices have shown it yet");
+    test.call("NovaWindow_HdrWalks");
+    test.call("NovaWindow_HdrWalks");
+    test.call("NovaWindow_HdrStays");
+    check(hdr.walked == 2 && hdr.stays, "NovaWindow_HdrWalks and NovaWindow_HdrStays lie there until the program looks");
+    hdr.walked = 0;
+    hdr.stays = false;
     check_value(test.call("NovaWindow_HdrWhite"), 0, "NovaWindow_HdrWhite while nobody knows it");
     check_value(test.call("NovaWindow_HdrLight"), 0, "NovaWindow_HdrLight while nobody knows it");
     hdr.says_white = 240;

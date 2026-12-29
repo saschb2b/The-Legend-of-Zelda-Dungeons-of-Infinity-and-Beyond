@@ -16,6 +16,7 @@ The app has one folder of its own, called DATA here:
 | `data_r.cache`, `data_d.cache` | Older versions kept rooms and plans here. The [pack](SYSTEM.md#files) now supplies both. Old caches can be deleted. |
 | `log.txt` | What the program had to say since its last start, first of all its version, the system, the device and DATA, later [how fast it was](#what-a-device-says). What it writes to the standard error output stands here too. Players send us this file, so [no line says who they are](#what-a-device-says) |
 | `log-before.txt` | The `log.txt` of the start before. There is only this one, each start replaces it |
+| `hdr.txt` | Only on Windows, on a display with HDR: whether that is [on trial](HDR.md#windows), and on which graphics chips it was good |
 
 DATA is the first of these that fits:
 

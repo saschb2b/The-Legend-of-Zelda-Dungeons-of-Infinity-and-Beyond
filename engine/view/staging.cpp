@@ -143,6 +143,7 @@ void Staging::go_on(bool jumped) {
     float_over_pool();
     rest();
     of_one([&] { wish(), play(), bargain(); });
+    let_haze_out();
     go_down();
     step_out();
     greet();

@@ -27,7 +27,7 @@ public:
         kPagedFigure,                          // which some take to the page of figures as well,
         kPaintedThing,                         // what one can take, open or break, the same in all qualities (painted_shaders.h),
         kTiles,                                // the game's floors and walls for the flat pictures (tile_light.h), only in the lighter qualities,
-        kFall, kDrain, kLake, kSilt, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kGroundFog, kBack, kDarkness, kDistant, kRooms, kStars, kSunbeam, kShaft, kGlow, kScreenLight, kBodyOfLight, kFringe, kFringeThing, kStairwell,
+        kFall, kDrain, kLake, kSilt, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kGroundFog, kBack, kDarkness, kDistant, kRooms, kStars, kSunbeam, kShaft, kGlow, kScreenLight, kSpot, kBodyOfLight, kFringe, kFringeThing, kStairwell,
         kShoreWide, kShoreAcross, kShoreDown, kShore,  // what the floors are like
         kFairyPool,                            // and the one with stones around it (fairy_pool.h),
         kTouch, kPrint, kRill, kWallShade, kBodyShade, kPlantShade, kShape, kMovingShade, kShadeInWindow, kFireShadow, kOutline, kRoamingShade, kSwayingShade, kMark, kShapeBelow, kPassing, kStillOnFloor, kStillInLight, kStillOnSkin,  // shadows
@@ -57,6 +57,7 @@ public:
     bool wants_bright() const { return wants_bright_; }
     bool are_bright() const { return chosen_ >= kQualities; }
     bool has_other_light() const { return are_bright() != wants_bright(); }  // Then somebody has to choose again.
+    std::vector<int> of_other_light() const;  // all that are there for the one that nobody wants now
 
     // From now on those of this quality count. The picture that uses one first has to wait until it is translated, if nobody has asked for it
     // before. The game's own shaders must be there.

@@ -592,6 +592,7 @@ void Scene::draw_around(const Frame& frame, const Contents& contents) {
         glows_.draw(frame, Glows::kOnUpperFloor);
         frame.lighting.screens.draw(graphics_, shaders_, camera, kLowerFloor);
         frame.lighting.screens.draw(graphics_, shaders_, camera, 0);
+        frame.lighting.spots.draw_on_floor(graphics_, shaders_, camera);
         draw_mist(frame);
     }
     {
@@ -602,6 +603,7 @@ void Scene::draw_around(const Frame& frame, const Contents& contents) {
     const InDepth seen_through(graphics_, kSeenThrough);
     sunbeams_.draw(frame);
     shafts_.draw(frame, water);
+    frame.lighting.spots.draw_in_air(graphics_, shaders_, frame.camera, frame.time);
     glows_.draw(frame, Glows::kInAir);
     standing_.draw_soft(frame);
     draw_fireworks(frame, false);
@@ -798,6 +800,7 @@ void Scene::draw_floors(const Frame& frame, const Contents& contents) {
     standing_.draw_on_faces(frame, structure_, true);
     glows_.draw(frame, Glows::kOnUpperFloor);
     frame.lighting.screens.draw(graphics_, shaders_, camera, 0);
+    frame.lighting.spots.draw_on_floor(graphics_, shaders_, camera);
     draw_mist(frame);
     draw_fireworks(frame, true);
     draw_falls(frame, Falls::kAtUpper);
@@ -833,6 +836,7 @@ void Scene::draw_storeys(const Frame& frame) {
     tall_windows_.draw(frame);
     standing_.draw_on_walls(frame);
     shafts_.draw(frame, water);
+    frame.lighting.spots.draw_in_air(graphics_, shaders_, frame.camera, frame.time);
 }
 
 // --- Relief ----------------------------------------------------------------------------------------------------------

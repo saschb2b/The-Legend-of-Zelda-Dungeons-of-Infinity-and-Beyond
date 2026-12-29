@@ -49,6 +49,19 @@ Value hdr(Call& call) { return static_cast<int>(window(call).hdr.state); }
 // Whether a player who has not chosen gets it.
 Value hdr_at_first(Call&) { return HdrChoice::kAtFirst; }
 
+// Whether whoever switches it on has to be asked if it can stay, because few devices have shown it yet.
+Value hdr_asks(Call&) { return HdrChoice::kOnPhone || Window::has_new_hdr(); }
+
+// The player has said that it can, or Link walks in this step. Nobody does either without seeing the picture (app/hdr_trial.h).
+Value hdr_stays(Call& call) {
+    call.engine().window.hdr.stays = true;
+    return {};
+}
+Value hdr_walks(Call& call) {
+    call.engine().window.hdr.walked++;
+    return {};
+}
+
 // Whether it is a phone, which alone decides how bright white is. NovaWindow_Hdr says so only once the picture is there.
 Value hdr_on_phone(Call&) { return HdrChoice::kOnPhone; }
 
@@ -136,9 +149,12 @@ const Function window_functions[] = {
     {"NovaWindow_Density", 0, 0, density},
     {"NovaWindow_Edges", 0, 0, edges},
     {"NovaWindow_Hdr", 0, 0, hdr},
+    {"NovaWindow_HdrAsks", 0, 0, hdr_asks},
     {"NovaWindow_HdrAtFirst", 0, 0, hdr_at_first},
     {"NovaWindow_HdrLight", 0, 0, hdr_light},
     {"NovaWindow_HdrOnPhone", 0, 0, hdr_on_phone},
+    {"NovaWindow_HdrStays", 0, 0, hdr_stays},
+    {"NovaWindow_HdrWalks", 0, 0, hdr_walks},
     {"NovaWindow_HdrWhite", 0, 0, hdr_white},
     {"NovaWindow_HdrWhole", 0, 0, hdr_whole},
     {"NovaWindow_SetHdr", 3, 3, set_hdr},

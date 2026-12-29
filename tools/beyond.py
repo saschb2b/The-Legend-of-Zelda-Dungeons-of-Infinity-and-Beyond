@@ -33,6 +33,7 @@ Other work
   run COMMAND …                        something else that is heavy, in its turn
   release plan 3.0.0                   the steps from a state of the game to a version that its players find, --help names them
   fresh                                is this checkout on the newest state of all who work on it? merge brings it in
+  requests                             all open requests in one look: what went in, what is red, what meets main, what nobody has armed
   clean                                what of earlier work can go, --remove removes it
 
 Results are in build/ of this checkout. What all checkouts share is in .build/shared of the main one."""
@@ -356,6 +357,11 @@ def fresh(given):
     return newest.main(given.what)
 
 
+def requests(given):
+    import open_requests
+    return open_requests.main(given.since)
+
+
 def clean(given):
     import clean as cleaning
     return cleaning.main(given.remove)
@@ -449,6 +455,8 @@ def parser():
     add('build', build, 'Builds build/beyond, with the staging object in the game.', ('targets', {'nargs': '*', 'help': 'or these, like test_view_wind'}), jobs={'type': int, 'default': 3})
     add('fresh', fresh, 'What the newest main on GitHub has that is missing here. `merge` brings it in, `stamp` is one line for below a picture.',
         ('what', {'nargs': '?', 'default': '', 'choices': ['', 'merge', 'stamp']}))
+    add('requests', requests, 'The open requests on GitHub: what merges by itself, what is red or cannot be joined, what is finished and not armed. A ! stands before each that needs somebody.',
+        since={'default': 'midnight', 'metavar': 'WHEN', 'help': 'what has gone in since then, like 05:10 or yesterday'})
     add('clean', clean, 'What earlier work has left that a command makes again: old scenes, programs before a change, checkouts whose work is in origin/main and in which nothing else lies.\n'
         'It only says so. Recordings, saves, notes and what no tool has made stay.', remove={**yes, 'help': 'and removes it'})
     folder = {'default': '', 'metavar': 'FOLDER'}

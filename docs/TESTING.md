@@ -78,6 +78,8 @@ They lead to a version step by step: `v3.0.0-beta.N` as long as something of it 
 
 ### Before a state is cut
 
+The skill [`finish`](../.claude/skills/finish/SKILL.md) leads there on the day a version is wanted.
+
 All of this has run on exactly the commit that is cut, and all of it was right. A state of which something is wrong is not cut. Mend it, or take out what brought the mistake, and run on the new commit whatever the repair can reach.
 
 - **What the changes since the last version need:** `python3 tools/beyond.py check --base origin/main`. In it `same` plays all floors with and without the view and has 0 wrong, and `tour` goes on with the adventures that every earlier version has left. What it leaves out has a reason, and the pull request names it. `release check` and `release cut` say which of these checks were not right on this state.
