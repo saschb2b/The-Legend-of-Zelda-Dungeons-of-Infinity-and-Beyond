@@ -20,7 +20,8 @@ namespace {
 
 constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest", "everywhere/large-chest", "everywhere/green-present",
                                   "everywhere/red-present", "everywhere/ribbon-chest", "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
-                                  "village/slab-table", "village/dark-table", "village/round-stool", "village/crate"};
+                                  "village/slab-table", "village/dark-table", "village/round-stool", "village/crate",
+                                  "village/blue-bed", "village/open-bed", "village/low-bed"};
 static_assert(std::size(kFiles) == kNames);
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
@@ -593,7 +594,9 @@ void put(const Modeller& maker, Name name, int frame, const Selection& select) {
     const auto show = [&](const Part& part, const Face& face, double shade) {
         const auto& ink = paint(face.paint);
         const int flags = static_cast<int>(face.surface[2]);
-        const auto tint = painted(static_cast<PaintBox::Colour>(ink.swatch), ink.matter);
+        auto tint = painted(static_cast<PaintBox::Colour>(ink.swatch), ink.matter);
+        // The cloth shader distinguishes the nap of a fleece from linen.
+        if (ink.name == "sheepskin") tint.row -= .25;
         Vector normals[4], lit[4], sum, before;
         for (size_t i = 0; i < 4; i++) {
             const Vector n = face.points[i].normal();
@@ -647,6 +650,9 @@ void put(const Modeller& maker, Name name, int frame, const Selection& select) {
         if (sign ? &part != body : light_part(part.name) != light) continue;
         std::string_view title(part.name);
         if (light) title.remove_suffix(6);
+        // In the workshop the waved table stands in for other furniture.
+        // Show just the first set of bedding there, even after a Blender edit.
+        if (!select && (title == "quilt 2" || title == "quilt 3" || title == "pillow 2" || title == "pillow 3")) continue;
         const double shade = select ? select(title) : 1;
         if (shade == 0) continue;
         for (const Face& face : part.faces) {
