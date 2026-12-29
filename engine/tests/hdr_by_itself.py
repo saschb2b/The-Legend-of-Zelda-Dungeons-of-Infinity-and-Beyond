@@ -47,8 +47,8 @@ class Player:
         settings = dict(os.environ, BEYOND_OPENGL='hdr', BEYOND_TEST_HDR_TRIAL='1', DO_NOT_TRACK='1', HOME=str(self.folder),
                         XDG_CACHE_HOME=str(self.folder / 'cache'), XDG_DATA_HOME=str(self.folder / 'share'))
         call = [str(PROGRAM), '--data', str(self.folder), '--additions', str(PACK), '--hidden', '--fast', '--screen', '640x360']
-        call += ['--close', ','.join(map(str, closed)), '--input', ','.join(f'{first}:{button}:{end}' for first, button, end in presses) or '1:20:2']
-        call += ['--hdr', '260:410'] if hdr else []
+        call += ['--close', ','.join(map(str, closed))] + (['--hdr', '260:410'] if hdr else [])
+        call += ['--input', ','.join(f'{first}:{button}:{end}' for first, button, end in presses)] if presses else []
         subprocess.run(call, env=settings, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, timeout=300, check=False)
         self.said = self.read('log.txt')
         check('Error' not in self.said, f'{self.name}: a mistake in the scripts:\n{self.said}')
@@ -122,7 +122,7 @@ def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__.strip())
     PROGRAM, GAME, PACK = (Path(word).resolve() for word in sys.argv[1:])
-    with tempfile.TemporaryDirectory() as place, ThreadPoolExecutor(3) as at_once:
+    with tempfile.TemporaryDirectory() as place, ThreadPoolExecutor(4) as at_once:
         for done in [at_once.submit(test, place) for test in (sees_nothing, finds_nothing, plays_on, leaves)]:
             done.result()
     print(f'{len(mistakes)} wrong')
