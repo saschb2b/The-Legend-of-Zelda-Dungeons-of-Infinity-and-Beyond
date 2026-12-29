@@ -1,0 +1,1 @@
+- **A calmer first title screen** for players who ask their device for less motion or dimmer flashes. Options > Accessibility remembers any changes you make afterwards.

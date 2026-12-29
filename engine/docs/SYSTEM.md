@@ -266,6 +266,16 @@ A acts and confirms, B swings the sword and goes back, X uses the item, Y opens 
 - **The pictures** are those of Kenney's *Input Prompts*, unchanged, with the names that he gave them (`game/buttons/`). `NovaGlyphs.gml` has a row for each kind. On the page of the controls and in the options `NovaPad.gml` draws the controller itself with lines (`Drawing::pen`). `NovaPadShapes.gml` has the shape of each kind: the corners of the right half of its body, which the line rounds, and the places of all buttons. They are ours, drawn from the shape of the real thing. No picture was traced, and the signs of the makers stay out.
 - **`log.txt`** has a line for each that comes or goes, see [PLATFORMS.md](PLATFORMS.md#what-a-device-says). On the Switch, where eight are always there, only for those on which somebody has pressed something.
 
+## First picture
+
+`NovaWindow_Calm` reads two bits on the first start only. See [Accessibility](MENUS.md#accessibility) for the initial choices.
+
+- Browsers read [prefers-reduced-motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/%40media/prefers-reduced-motion).
+- On Android, the [animation scale](https://developer.android.com/reference/android/provider/Settings.Global#ANIMATOR_DURATION_SCALE) is zero when animations are disabled.
+- Windows supplies [SPI_GETCLIENTAREAANIMATION](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfoa).
+- iOS has [Reduce Motion](https://developer.apple.com/documentation/UIKit/UIAccessibility/isReduceMotionEnabled) and macOS has [the same choice](https://developer.apple.com/documentation/appkit/nsworkspace/accessibilitydisplayshouldreducemotion) in NSWorkspace. Both also have [Dim Flashing Lights](https://developer.apple.com/documentation/mediaaccessibility/flashing-lights) from iOS 16.4 and macOS 13.3.
+- Other systems return zero.
+
 ## Touch screens
 
 Phones, tablets and browsers on them get buttons on the screen. `TouchControls` (`system/touch_controls.h`) knows their places, what the fingers hold and how the buttons look at each moment, in plain numbers without SDL and OpenGL. `TouchPicture` (`app/touch_picture.h`) draws them on top of everything. The website that came before was the model for all of it: its places and movements were read out of Chrome, and the tests compare with these numbers. Only the picture on an upright phone is higher here.
