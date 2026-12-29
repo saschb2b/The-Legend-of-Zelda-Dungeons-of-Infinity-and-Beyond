@@ -47,7 +47,6 @@ OWN = ('Together:', 'Shaders:', 'beyond:', '[time]', 'Quality', 'HD-2D', 'Input:
        'Left the lobby')  # what each program says about itself
 BOTS = ('[bot] ', '[hurt] ', '[press] ', '[play] ', '[gear] ')  # and what a hero does who plays by himself, if each program has its own one
 ORDER = re.compile(r'\[stage\] \d+ hero \d+: (auto|in the other program)')  # what a bot is told that only one program has
-TOLD = re.compile(r'( over row -?\d+ told )[^;]*')  # said in the language of the host: a copied text no longer knows where it comes from, so that the guest's stage cannot say it in English
 A, B, X, Y, L, R, ZR, SELECT, START, UP, DOWN, LEFT, RIGHT = 1, 0, 2, 3, 4, 5, 7, 8, 9, 12, 13, 14, 15
 # As whole_game.py: the title and a new adventure, the bushes, the bomb at the castle's wall
 BUTTONS = '430:1:434,640:1:644,1120:1:1124'
@@ -327,7 +326,7 @@ class Pair:
             self.wrong.append(f'{alike} of {len(both)} sums are the same')
         direct = any(' net direct' in line for line in self.commands)
         own = OWN if direct else OWN + BOTS
-        a, b = ([TOLD.sub(r'\1', text) for _, text in lines if not text.startswith(own) and (direct or not ORDER.match(text))] for lines in (host[sent[0] + 1:close], guest.lines[taken[0] + 1:left]))
+        a, b = ([text for _, text in lines if not text.startswith(own) and (direct or not ORDER.match(text))] for lines in (host[sent[0] + 1:close], guest.lines[taken[0] + 1:left]))
         for i in range(min(len(a), len(b))):
             if a[i] != b[i]:
                 if a[i].startswith('[trace]') and b[i].startswith('[trace]'):

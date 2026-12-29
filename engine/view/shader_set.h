@@ -76,13 +76,15 @@ public:
     // The title has no windows. HeadStart still prepares the rooms when there is time before play.
     void ask_for(Quality quality, const std::vector<int>& more = {}, bool title = false);
     bool for_title() const { return title_; }
+    Quality requested() const { return static_cast<Quality>(asked_); }
+    std::vector<int> for_first_picture();  // still to translate for the title
     std::vector<int> for_rooms() const;  // the ones that can be translated while the title goes on
     bool is_asked() const { return asked_ >= 0; }  // whether anybody has
     std::vector<int> all_asked_for() const;        // the shaders themselves
     bool are_missing() const { return !are_there(); }
     double asked_for() const;  // so many seconds that quality has been wanted
     // A portion of what is missing, between two pictures. False if nothing is any more.
-    bool work();
+    bool work(double on_side = -1);  // fraction prepared by another context, or -1 for the ordinary queue
     // Whether pictures can be drawn in this quality without waiting.
     bool ready(Quality quality) const;
     // How many seconds it probably takes until all is there that was asked for. 0 if nobody knows.
@@ -213,6 +215,7 @@ private:
     int close_[ClosePicture::kMatters] = {};
     float shown_ = 0;
     bool snows_ = false, sands_ = false;
+    double on_side_ = -1;
     int asked_ = -1;                 // the quality that somebody wants,
     double asked_since_ = 0;         // and since when
     std::vector<int> more_, more_around_, first_pages_, pages_;

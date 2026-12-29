@@ -1,5 +1,7 @@
 # Dungeons of Infinity and Beyond
 
+[日本語](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/ja/)
+
 [![Dungeons of Infinity and Beyond: the logo over a forest in the rain, where Link stands on the way to an endless castle](web/media/share.jpg)](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/)
 
 A Zelda roguelike with a new dungeon every run, drawn in HD-2D. Twelve floors lead from Hyrule Castle to Agahnim, and every

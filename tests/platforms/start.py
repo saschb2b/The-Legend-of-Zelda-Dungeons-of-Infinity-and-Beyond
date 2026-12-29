@@ -16,7 +16,7 @@ Each of them has to keep the saves. No window appears. On a Mac both halves of t
 in the real place for them. The folder in an AppImage is shown by a second process: the game has to play on without it, and to end well if
 both are ended at once, as Steam does it. It also puts itself into the list of apps, goes along when it is moved, and takes itself out again.
 desktop-file-validate and python3-gi, GNOME's reader, look at that if they are installed. A game that takes too long says in which functions
-it is, on Linux if gdb is installed.
+it is, on Linux if gdb is installed. If a thread of llvmpipe hangs in pthread_cond_broadcast, the walk starts once more.
 """
 import argparse
 import ctypes
@@ -34,7 +34,10 @@ import time
 from pathlib import Path
 from zipfile import ZipFile
 
-from saves import lost
+if __package__:
+    from .saves import lost
+else:
+    from saves import lost
 
 NAME = 'Dungeons of Infinity and Beyond'
 PROGRAMS = (NAME + '.exe', 'beyond.aarch64')  # in a ZIP
@@ -154,6 +157,18 @@ def where(game, seconds, out):
     if file.exists():
         text = file.read_text(errors='replace')
         print(f'After {seconds} s the game is here:', *(shorter(text) or text.splitlines()[:80]), sep='\n  ')
+        return text
+
+
+def llvmpipe_hang(trace):
+    """Only a broadcast on the stack of a named llvmpipe worker counts. Other threads can be waiting normally."""
+    worker = False
+    for line in trace.splitlines():
+        if line.startswith('Thread '):
+            worker = re.search(r'"llvmpipe(?:-\d+)?"', line)
+        elif worker and re.match(r'#\d+\s+(?:0x[0-9a-fA-F]+\s+in\s+)?(?:__GI_)?_*pthread_cond_broadcast\b', line):
+            return True
+    return False
 
 
 def end(game, how='KILL'):
@@ -176,8 +191,9 @@ def beside(game, program):
     return found
 
 
-def run(start, options, limit, out):
+def run(start, options, limit, out, retry=True):
     """Plays until the game ends, for at most `limit` seconds. Returns its exit code, None if it did not end by itself."""
+    trace = None
     began = time.time()
     with (out / 'log.txt').open('w') as log:
         game = subprocess.Popen(**start | {'args': [*start['args'], *options, '--shots-to', out], 'stderr': log})
@@ -185,7 +201,7 @@ def run(start, options, limit, out):
         code = game.wait(limit)
     except subprocess.TimeoutExpired:
         code = None
-        where(game, limit, out)
+        trace = where(game, limit, out)
         end(game, 'TERM')  # if it is only slow, it still says how slow
         try:
             game.wait(60)
@@ -195,6 +211,12 @@ def run(start, options, limit, out):
     print((out / 'log.txt').read_text(errors='replace'))
     pictures = sorted((int(file.stem[5:]), file.stat().st_mtime - began) for file in out.glob('shot_*.png'))
     print('Pictures:', ', '.join(f'step {step} after {seconds:.1f} s' for step, seconds in pictures))
+    if retry and sys.platform == 'linux' and trace and llvmpipe_hang(trace):
+        print('A thread of llvmpipe hung in pthread_cond_broadcast. Starting the same program once more.')
+        for file in (out / 'log.txt', out / f'after-{limit}-s.txt', *out.glob('shot_*.png')):
+            if file.exists():
+                file.rename(out / ('first-' + file.name))
+        return run(start, options, limit, out, retry=False)
     return code
 
 

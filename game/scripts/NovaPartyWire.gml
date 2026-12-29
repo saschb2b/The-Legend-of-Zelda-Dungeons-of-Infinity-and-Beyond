@@ -17,7 +17,7 @@ global.NovaPartyWire = NovaPartyWire_New();
 
 function NovaPartyWire_New() {
     return {here: undefined, mine: undefined, device: undefined, down: array_create(NovaPartyMost, 0), before: array_create(NovaPartyMost, 0), gone: array_create(NovaPartyMost, -1), high: false,
-        copied: false, near: array_create(NovaPartyMost, true)};
+        tap: 0, repeats: 0, copied: false, near: array_create(NovaPartyMost, true)};
 }
 
 // Whatever can be pressed, a bit for each. It has to be the same list on both devices
@@ -45,6 +45,20 @@ function NovaPartyWire_Page(verb, now) {
     var wire = global.NovaPartyWire, who = beyond_party_now(), place = array_length(NovaPartyWire_Verbs()) + array_get_index(NovaPartyWire_PageVerbs(), verb);
     if ((wire.down[who] >> place) & 1 == 0) return false;
     return !now || ((wire.before[who] >> place) & 1 == 0 && !variable_struct_get(__input_global(), "__cleared"));
+}
+
+// A tap means the same cell or answer on both devices, wherever it was drawn here. Bits 23 to 30 follow the verbs. Bit 31 is for a lost controller.
+enum NovaWireTap { Thing = 1, Action = 193, Reply = 209, Fate = 225 }
+function NovaPartyWire_Tap(choice) {
+    var wire = global.NovaPartyWire;
+    wire.tap = choice;
+    wire.repeats = 2; // when the delay shortens, one step can fall away
+}
+
+function NovaPartyWire_Tapped(who) {
+    if (!beyond_party_apart()) return 0;
+    var wire = global.NovaPartyWire, choice = wire.down[who] >> 23;
+    return choice == (wire.before[who] >> 23) ? 0 : choice;
 }
 
 // In every step, before the input library looks at this device (NovaKeys_Step)
@@ -84,6 +98,10 @@ function NovaPartyWire_Step() {
     if (NovaHD_On()) down += 1 << (array_length(verbs) + 4);
     if (wire.high) down += 1 << (array_length(verbs) + 5);
     if (keyboard_check(vk_escape)) down |= 1 << array_get_index(verbs, NovaVerb_Back); // every page knows it
+    if (wire.repeats > 0) {
+        down |= wire.tap << 23;
+        wire.repeats--;
+    }
     var pull = NovaPool_Finger();
     beyond_party_hold(down, pushes[3] - pushes[2], pushes[1] - pushes[0], pull[0], pull[1]);
     beyond_party_listen(false);
@@ -178,6 +196,7 @@ function NovaPartyWire_IsHere() { return beyond_party_only() < 0 || beyond_party
 
 // A copy skips the Create events that fit the game's canvas and start its sounds. Coming home skips them too.
 function NovaPartyWire_Restore(away) {
+    global.NovaPartyWire.repeats = 0;
     if (away) NovaPartyWire_Arrive();
     // Behind another window the game is mute (AltTabCheck). The copy says that of the device it was made on, but how loud this one is stays with it
     global.AltTab = audio_get_master_gain(0) <= 0;
