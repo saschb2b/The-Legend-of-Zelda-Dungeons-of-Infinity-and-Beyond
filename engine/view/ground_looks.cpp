@@ -159,6 +159,9 @@ GroundTexel GroundLooks::shade(const GroundPlace& here, float edge, const Slab* 
                 // Earth covers the low side first. Its grains break up the line across a tilted stone.
                 const float fall = (here.at_x - slab->x) * slab->tilt_across + (here.at_y - slab->y) * slab->tilt_down;
                 const float over = slab->sunk - 0.76f - fall + 0.22f * here.wide + 0.12f * here.rough - 0.08f * edge;
+                // A thin coat left by rain warms the grain without taking the relief away.
+                const float dust = slab->sunk * unit(0.54f - fall + 0.22f * here.wide + 0.15f * here.rough);
+                texel.cover(style_of(Style::kTrodden).earth.light, dust);
                 if (over > -0.15f) texel.mix(shade_earth(here, -1.6f), soft_step(-0.15f, 0.19f, over));
             }
             if (slab && style.sort == Style::kSand) {

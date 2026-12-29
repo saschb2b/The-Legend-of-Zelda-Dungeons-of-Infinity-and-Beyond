@@ -16,7 +16,8 @@ using Style = GroundStyle;
 using End = GroundPlan::End;
 using Stone = GroundPlan::Stone;
 constexpr int kKerb = 80 * Sheet::kColumns + 32;  // the small stones laid around a street
-constexpr int kReach = 4;                       // tiles to each side of its last row
+constexpr int kReach = 4;                         // tiles of open ground beyond its last row
+constexpr int kWorn = 104;                        // pixels back into the street
 
 // A row across the end has pavement behind it, between two kerbs, and open earth before it. A bridge, a doorstep or
 // a stand of trees closes the way. Read a few tiles beyond the room too, for one street can end on both sides of a border.
@@ -57,19 +58,34 @@ void find_ends(const RoomTiles& tiles, GroundPlan& ground) {
 // Where the soil comes furthest in among them. On the trodden strip more of them have gone.
 float edge(float side) { return -7 - 10 * soft_step(15, 2, std::fabs(side)) + 4 * std::sin(side * 0.28f) - 3 * std::cos(side * 0.52f); }
 
+// Where feet have brought sand back into the joints. At its widest, half the street. The two sides wear at different rates.
+float in_way(const End& end, float along, float side) {
+    const float worn = unit(1 + along / kWorn);
+    const float middle = 1.6f * std::sin(0.083f * along) - 0.9f * std::cos(0.15f * along);
+    const float half = std::min(end.half / 2, 0.5f + 11.5f * worn + 1.3f * std::sin(0.18f * along));
+    return half - std::fabs(side - middle);
+}
+
 // Keep the centres on the whole map even for a stone seen across the border, where its local coordinate can be negative.
 bool lost(Stone& stone, const End& end, const GroundPlan& ground, const RoomTiles& tiles) {
     const float along = end.along(stone.x, stone.y), side = end.across(stone.x, stone.y);
-    if (along < -32 || along > 4 || std::fabs(side) > end.half + kTile) return false;
+    if (along < -kWorn || along > 4 || std::fabs(side) > end.half + kTile) return false;
     const int column = static_cast<int>(std::floor(stone.x)), row = static_cast<int>(std::floor(stone.y));
     const auto roll = [&](int which) { return static_cast<float>(chance(ground.left + column, ground.top + row, which)); };
     if (stone.ground == Style::kSteps) {
         const int u = static_cast<int>(std::floor(stone.x / kTile)), v = static_cast<int>(std::floor(stone.y / kTile));
         if (tiles.at(ground.lower ? RoomTiles::kWaterLower : RoomTiles::kWater, u, v) != kKerb) return false;
-        if (along < -4) return along > -22 && roll(71) < 0.42f;
-        if (std::fabs(side) < 11 || roll(71) < 0.32f) return true;
-        // A few of the kerb stones have come loose and rolled on, each by a different amount.
-        const float far = -1 + 24 * roll(78), aside = 7 * roll(73) - 3.5f, size = 0.66f + 0.32f * roll(74);
+        if (along < -4) {
+            if (along < -100) return false;
+            if (roll(71) < (along > -22 ? 0.42f : 0.14f)) return true;
+            if (roll(73) > 0.60f) stone.buried = 0.28f + 0.40f * roll(72);
+            return false;
+        }
+        if (roll(71) < 0.32f) return true;
+        // The middle ones have been kicked furthest, to either side of the way.
+        const bool middle = std::fabs(side) < 8;
+        const float far = middle ? 30 + 20 * roll(78) : -1 + 24 * roll(78);
+        const float aside = middle ? std::copysign(12 + 5 * roll(73), side) : 7 * roll(73) - 3.5f, size = 0.66f + 0.32f * roll(74);
         const float x = stone.x + far * end.right - aside * end.down, y = stone.y + far * end.down + aside * end.right;
         for (int i = 0; i < stone.corners; i++) {
             stone.corner_x[i] = x + (stone.corner_x[i] - stone.x) * size;
@@ -78,9 +94,11 @@ bool lost(Stone& stone, const End& end, const GroundPlan& ground, const RoomTile
         stone.x = x, stone.y = y;
         stone.buried = 0.36f + 0.50f * roll(75);
     } else if (stone.ground == Style::kPavement || stone.ground == Style::kCobbled) {
+        const float in = in_way(end, along, side), worn = unit(1 + along / kWorn);
         const float wear = soft_step(-14, 8, along - edge(side));
-        if (roll(76) < wear * 0.66f) return true;
-        stone.buried = (0.58f + 0.42f * roll(77)) * std::max(wear, soft_step(-32, -4, along));
+        if (roll(76) < std::max(wear * 0.66f, soft_step(-75, -10, along) * soft_step(-2, 6, in) * 0.84f)) return true;
+        const float washed = worn * (0.37f + 0.68f * soft_step(-9, 3, in));
+        stone.buried = (0.65f + 0.35f * roll(77)) * std::max({wear, soft_step(-32, -4, along), washed});
     }
     return false;
 }
@@ -89,18 +107,17 @@ bool lost(Stone& stone, const End& end, const GroundPlan& ground, const RoomTile
 // Through the room border it runs straight for a few pixels, so both sides see the same width.
 void wear_away(GroundPlan& ground, const End& end) {
     constexpr int kFar = kReach * kTile;
-    for (int along = -kFar; along < kFar; along++) {
+    for (int along = -kWorn; along < kFar; along++) {
         const float out = static_cast<float>(along) + 0.5f;
-        const float half = 8 + 3 * soft_step(-20, 2, out) + 2 * std::sin(0.20f * out) * soft_step(10, -4, out) + 5 * soft_step(15, 29, out);
+        const float half = 11 + 5 * soft_step(15, 29, out);
         for (int side = -static_cast<int>(end.half); side < static_cast<int>(end.half); side++) {
             const float across = static_cast<float>(side) + 0.5f;
             const int x = static_cast<int>(std::floor(end.x + out * end.right - across * end.down)), y = static_cast<int>(std::floor(end.y + out * end.down + across * end.right));
             const uint8_t kind = ground.ground(x, y);
             if (kind != Style::kPavement && kind != Style::kCobbled && kind != Style::kGarden && kind != Style::kTrodden) continue;
-            if (out < edge(across)) continue;
-            const float starts = 22 + 4 * std::sin(0.34f * across) + 3 * std::cos(0.72f * across);
-            if (out > starts && kind == Style::kTrodden) continue;
-            const bool path = std::fabs(across) < half && out > -22 + 0.7f * std::fabs(across);
+            const bool path = out < 0 ? in_way(end, out, across) > 0 : std::fabs(across) < half;
+            if (out < edge(across) && (!path || (kind != Style::kPavement && kind != Style::kCobbled))) continue;
+            if (kind == Style::kTrodden && out > 22 + 4 * std::sin(0.34f * across) + 3 * std::cos(0.72f * across)) continue;
             const uint8_t to = path ? Style::kTrodden : Style::kGarden;
             ground.grounds[static_cast<size_t>(y * ground.width() + x)] = to;
             ground.kinds[to].is_there = true;

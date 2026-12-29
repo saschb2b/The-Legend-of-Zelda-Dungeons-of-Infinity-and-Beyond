@@ -82,6 +82,14 @@ void test_end_of_street() {
     const GroundPlan west = read(0, true), east = read(16, true);
     check(west.ends.size() == 1 && east.ends.size() == 1, "both rooms see where the street ends");
     check(west.ground(127, 64) == Style::kTrodden && east.ground(0, 64) == Style::kTrodden && east.ground(0, 44) == Style::kGarden, "feet have worn a narrow way across the border");
+    int first = 116, widest = 0;
+    for (int x = 8; x < 116; x++) {
+        int wide = 0;
+        for (int y = 40; y < 88; y++) wide += west.ground(x, y) == Style::kTrodden;
+        if (wide > 0) first = std::min(first, x);
+        widest = std::max(widest, wide);
+    }
+    check(116 - first >= 90 && widest <= 24, "the way reaches far back into the joints but takes at most half the width");
     int loose = 0;
     for (const GroundPlan::Stone& one : west.stones) {
         if (one.x < 120 || one.buried == 0) continue;
