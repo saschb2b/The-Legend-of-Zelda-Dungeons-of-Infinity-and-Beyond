@@ -20,7 +20,7 @@ namespace {
 
 constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest", "everywhere/large-chest", "everywhere/green-present",
                                   "everywhere/red-present", "everywhere/ribbon-chest", "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
-                                  "village/slab-table"};
+                                  "village/slab-table", "village/dark-table", "village/round-stool", "village/crate"};
 static_assert(std::size(kFiles) == kNames);
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
@@ -452,7 +452,9 @@ bool lay_wood(const ModelSpace& space, const Face& face, int flags, WoodPlace (&
         const auto start = [&](const Vector& where) {
             const Vector basis[] = {axes.right, axes.down, axes.out};
             const Timber board({}, extent, basis, (flags & kGrownUp) != 0, where);
-            const int axis = board.way() == Timber::kBoards ? 2 : board.way();
+            // Up runs along local Y on the front of a crate.
+            const int up = (flags & 32) ? 1 : 2;
+            const int axis = board.way() == Timber::kBoards ? up : board.way();
             if (!cut) {
                 return begins_there(where, basis[axis]);
             }
@@ -471,7 +473,8 @@ bool lay_wood(const ModelSpace& space, const Face& face, int flags, WoodPlace (&
         // sign of a rounding remainder reverse its fibres.
         const Vector placed = space.place(origin);
         if (length(placed - origin) < 1e-8) return cut;
-        here = begins_there(placed, length(extent) < 1e-8 ? Vector{1, 0, 0} : extent);
+        const Vector run = space.right * extent.x + space.down * extent.y + space.out * extent.z;
+        here = begins_there(placed, length(run) < 1e-8 ? Vector{1, 0, 0} : run);
     }
     for (auto& place : wood) {
         place.along += here.along - old.along;
@@ -579,7 +582,7 @@ const Model& get(Name name) {
 
 // A carving stands upright in Blender. The roof mount uses rows down its
 // face instead. Its pitch, the eye and the light come from the room.
-void put(const Modeller& maker, Name name, int frame) {
+void put(const Modeller& maker, Name name, int frame, const Selection& select) {
     const bool sign = name == kSign, around = AllAround::is_on();
     const Model& model = get(name);
     const bool fine = model.workshop_detail.value_or(maker.is_fine());
@@ -587,7 +590,7 @@ void put(const Modeller& maker, Name name, int frame) {
     if (!body) return;
     const ModelSpace& space = maker.space();
     auto& out = maker.corners();
-    const auto show = [&](const Part& part, const Face& face) {
+    const auto show = [&](const Part& part, const Face& face, double shade) {
         const auto& ink = paint(face.paint);
         const int flags = static_cast<int>(face.surface[2]);
         const auto tint = painted(static_cast<PaintBox::Colour>(ink.swatch), ink.matter);
@@ -610,7 +613,7 @@ void put(const Modeller& maker, Name name, int frame) {
             const Vector local = sign ? Vector{p.x, 20 - p.z, p.y} : p;
             const Vector at = space.place(local);
             Vector normal = normals[i];
-            double light = (around ? v.wear : v.worn) * std::clamp(space.light + space.light_down * local.y + space.light_out * local.z, space.least, 1.0);
+            double light = shade * (around ? v.wear : v.worn) * std::clamp(space.light + space.light_down * local.y + space.light_out * local.z, space.least, 1.0);
             if (around && normal.z < 0) {
                 light *= 1 + 0.55 * normal.z;
                 if (!space.relit) normal = unit({normal.x, normal.y, 0});
@@ -634,6 +637,7 @@ void put(const Modeller& maker, Name name, int frame) {
     struct Cut {
         const Part* part;
         const Face* face;
+        double shade;
     };
     const int view = around ? 1 : 0;
     const bool light = light_part(body->name);
@@ -641,14 +645,18 @@ void put(const Modeller& maker, Name name, int frame) {
     order.reserve(body->faces.size());
     for (const Part& part : model.parts) {
         if (sign ? &part != body : light_part(part.name) != light) continue;
+        std::string_view title(part.name);
+        if (light) title.remove_suffix(6);
+        const double shade = select ? select(title) : 1;
+        if (shade == 0) continue;
         for (const Face& face : part.faces) {
             // Negative ranks hide a cut in a hand-finished model. An
             // ordinary mesh can extend behind or below its own origin.
-            if (model.ordinary || face.surface[view] >= 0) order.push_back({&part, &face});
+            if (model.ordinary || face.surface[view] >= 0) order.push_back({&part, &face, shade});
         }
     }
     std::stable_sort(order.begin(), order.end(), [view](Cut a, Cut b) { return a.face->surface[view] < b.face->surface[view]; });
-    for (Cut cut : order) show(*cut.part, *cut.face);
+    for (Cut cut : order) show(*cut.part, *cut.face, cut.shade);
 }
 
 }  // namespace beyond::ModelFiles
