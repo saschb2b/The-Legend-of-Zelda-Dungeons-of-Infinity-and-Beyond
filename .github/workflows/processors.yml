@@ -1,0 +1,29 @@
+# The two halves of the Mac program play one adventure together, with the same game scripts as the handheld test.
+name: Two processors
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/processors.yml
+      - tests/platforms/home.sh
+permissions:
+  contents: read
+concurrency:
+  group: processors-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Play from the title to the last floor on Intel and Apple silicon
+        run: |
+          mkdir original
+          tests/platforms/original.sh original/zeldadoi.port
+          tests/platforms/home.sh macos original

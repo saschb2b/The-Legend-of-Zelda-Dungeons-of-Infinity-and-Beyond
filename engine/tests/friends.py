@@ -15,6 +15,7 @@ be as before.
   comings   the guest comes in every kind of moment, goes, comes back, is killed. Both fall. The host saves, goes, is killed, and plays on alone tomorrow
   first     both start this version for the first time, and their steps are not counted: only then the pages are there that wait for shaders. The guest joins
             on floor 3 as soon as he can, and while his program makes the shaders of that room, the line has to stay
+With --guest-program FILE a second build of the same scripts plays the guest. Use --guest-pack - for a package that carries its own additions.
 With --online FILE and --through epic the packets go through Epic, and there is no Line of ours.
 """
 import argparse
@@ -256,11 +257,14 @@ class Pair:
         commands = '1 day 7 3\n230 state\n320 state\n400 net tell\n'  # what he has at home, and what he has there again
         (home / 'nova-stage.txt').write_text(commands)
         before = files_of(home)
-        one = Game(self.given, f'guest_{len(self.guests) + 1}', home, [*self.way(self.port + 1), '--together', 'join:' + CODE.search(self.host.lines[place][1])[1], '--input', buttons or '9:12:10',
+        other = argparse.Namespace(**vars(self.given))
+        other.program = other.guest_program or other.program
+        other.pack = other.guest_pack or other.pack
+        one = Game(other, f'guest_{len(self.guests) + 1}', home, [*self.way(self.port + 1), '--together', 'join:' + CODE.search(self.host.lines[place][1])[1], '--input', buttons or '9:12:10',
                                                                         *counted(steps), *self.drawn(self.guest_view)], commands, self.fast, self.seed + 40)
         one.before, one.asked = before, place
         self.guests.append(one)
-        one.wait_for(TAKES, 90)
+        one.wait_for(TAKES, self.given.join_limit)
         return one
 
     def end(self, limit, killed=()):
@@ -640,6 +644,12 @@ def own_play(given, port):
     return played(Pair(given, 'own play', port, commands, host=given.press, steps=given.steps, fast=not given.clock, seed=int(given.seeds.split(',')[0])), play)
 
 
+def guest_options(parser):
+    parser.add_argument('--guest-program', help='run this program as the guest')
+    parser.add_argument('--guest-pack', help='its additions, or - for those inside it')
+    parser.add_argument('--join-limit', type=int, default=90, metavar='SECONDS', help='an emulator may take longer to start')
+
+
 def main():
     fill_memory()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -647,6 +657,7 @@ def main():
     parser.add_argument('pack', help='beyond.pack, or - for the one inside a release')
     parser.add_argument('original')
     parser.add_argument('kinds', nargs='+', choices=('floors', 'whole', 'direct', 'alike', 'lines', 'comings', 'first', 'play'))
+    guest_options(parser)
     parser.add_argument('--seeds', default='2,6,9')
     parser.add_argument('--floors', default='1,2,3,4,5,6,7,8,9,10,11,12,13')
     parser.add_argument('--only', default='', help='of the lines and comings those whose names have this')
