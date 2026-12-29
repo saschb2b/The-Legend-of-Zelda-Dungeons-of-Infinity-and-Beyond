@@ -1,0 +1,76 @@
+{
+  "id": 27227,
+  "type": "Main",
+  "x": 1280,
+  "y": 1024,
+  "width": 512,
+  "height": 512,
+  "name": "5",
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "FloorObjs": [
+    {"id":30924, "gid":212, "x":0, "y":312, "width":440, "height":128},
+    {"id":30925, "gid":212, "x":248, "y":80, "width":192, "height":232},
+    {"id":30927, "gid":111, "x":304, "y":184, "width":80, "height":16},
+    {"id":30928, "gid":109, "x":288, "y":104, "width":16, "height":96},
+    {"id":30929, "gid":109, "x":384, "y":104, "width":16, "height":96},
+    {"id":30930, "gid":109, "x":288, "y":88, "width":112, "height":16},
+    {"id":30931, "gid":116, "x":336, "y":176, "width":16, "height":8},
+    {"id":30932, "gid":111, "x":304, "y":168, "width":16, "height":16},
+    {"id":30933, "gid":111, "x":368, "y":168, "width":16, "height":16}
+  ],
+  "Objs": [
+    {"id":28586, "gid":213, "x":64, "y":400, "width":32, "height":32},
+    {"id":28588, "gid":213, "x":256, "y":208, "width":32, "height":32},
+    {"id":28589, "gid":213, "x":368, "y":352, "width":32, "height":32},
+    {"id":28590, "gid":138, "x":24, "y":320, "width":16, "height":24},
+    {"id":28591, "gid":138, "x":40, "y":408, "width":16, "height":24},
+    {"id":28592, "gid":138, "x":168, "y":400, "width":16, "height":24},
+    {"id":28593, "gid":138, "x":400, "y":416, "width":16, "height":24},
+    {"id":28594, "gid":138, "x":352, "y":416, "width":16, "height":24},
+    {"id":28595, "gid":138, "x":272, "y":264, "width":16, "height":24},
+    {"id":28596, "gid":138, "x":264, "y":152, "width":16, "height":24},
+    {"id":28597, "gid":138, "x":264, "y":120, "width":16, "height":24},
+    {"id":28598, "gid":41, "type":"1", "x":104, "y":312, "width":32, "height":32},
+    {"id":28600, "gid":41, "type":"3", "x":400, "y":128, "width":32, "height":32},
+    {"id":28601, "gid":41, "type":"1", "x":224, "y":408, "width":32, "height":32},
+    {"id":28604, "gid":138, "x":208, "y":312, "width":16, "height":24},
+    {"id":28617, "gid":214, "x":304, "y":104, "width":80, "height":80, "properties":{"House":29860}},
+    {"id":28621, "gid":149, "x":400, "y":160, "width":32, "height":24},
+    {"id":28622, "gid":138, "x":408, "y":240, "width":16, "height":24},
+    {"id":28635, "gid":34, "x":304, "y":168, "width":16, "height":16},
+    {"id":28636, "gid":34, "x":368, "y":168, "width":16, "height":16},
+    {"id":31980, "gid":209, "type":"Walking", "x":304, "y":304, "width":16, "height":24, "name":"Villager_DesertMan", "properties":{"Dialogue":"I'm looking for my contact lens, let me know if you find it.\nI lost my lense looking for treasure. I heard a rumor there's some hidden in this desert."}}
+  ],
+  "WallsUpper": [
+    {"id":27231, "gid":29, "x":0, "y":472, "width":472, "height":24},
+    {"id":27245, "gid":10, "x":472, "y":472, "width":24, "height":24},
+    {"id":27248, "gid":31, "x":472, "y":48, "width":24, "height":424},
+    {"id":28088, "gid":32, "x":0, "y":256, "width":192, "height":24},
+    {"id":28089, "gid":12, "x":472, "y":24, "width":24, "height":24},
+    {"id":28482, "gid":32, "x":216, "y":24, "width":256, "height":24},
+    {"id":28486, "gid":15, "x":192, "y":256, "width":24, "height":24},
+    {"id":28487, "gid":30, "x":192, "y":48, "width":24, "height":208},
+    {"id":28488, "gid":11, "x":192, "y":24, "width":24, "height":24}
+  ],
+  "ExtraCeilings": [
+    {"id":27259, "x":0, "y":496, "width":512, "height":16},
+    {"id":27261, "x":496, "y":0, "width":16, "height":496},
+    {"id":28082, "x":0, "y":0, "width":496, "height":24},
+    {"id":28489, "x":0, "y":24, "width":192, "height":232}
+  ],
+  "WallsLower": [
+    {"id":27271, "gid":25, "x":0, "y":448, "width":448, "height":24},
+    {"id":27272, "gid":18, "x":448, "y":448, "width":24, "height":24},
+    {"id":27273, "gid":27, "x":448, "y":72, "width":24, "height":376},
+    {"id":28064, "gid":20, "x":448, "y":48, "width":24, "height":24},
+    {"id":28065, "gid":28, "x":0, "y":280, "width":216, "height":24},
+    {"id":28495, "gid":28, "x":240, "y":48, "width":208, "height":24},
+    {"id":28496, "gid":23, "x":216, "y":280, "width":24, "height":24},
+    {"id":28497, "gid":26, "x":216, "y":72, "width":24, "height":208},
+    {"id":28498, "gid":19, "x":216, "y":48, "width":24, "height":24}
+  ],
+  "LowerFloor": [
+    {"id":27282, "x":216, "y":48, "width":256, "height":424},
+    {"id":28490, "x":0, "y":280, "width":216, "height":192}
+  ]
+}

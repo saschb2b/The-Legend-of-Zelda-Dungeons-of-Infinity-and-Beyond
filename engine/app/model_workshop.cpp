@@ -103,6 +103,9 @@ bool ModelWorkshop::open(const Options& options, Files& files, const Game& game,
         if (which == kGolden || which == kGreen || which == kRed || which == kRibbon)
             sprite_ = find_sprite(game, kChestTable[which].sprite);
         original_ = get(which);
+        // Keep the room on the same mesh as the inspection view even on a
+        // machine that chooses low detail for the rest of the room.
+        preview_detail(name_, fine_);
         read(line_);
         return true;
     }
@@ -146,7 +149,10 @@ void ModelWorkshop::step(Engine& engine, Keyboard& keys, double now, int64_t fra
     if (keys.pressed(116)) globals.set("NovaWorkshopMove", (far_ = !far_) ? 1 : -1);
     if (keys.pressed(117)) globals.set("NovaCamera", (behind_ = !behind_) ? 1 : 0);
     if (keys.pressed(118)) {
-        globals.set("NovaHDQuality", (fine_ = !fine_) ? 3 : 1);
+        fine_ = !fine_;
+        preview_detail(name_, fine_);
+        engine.hd_view.reload_models();
+        globals.set("NovaHDQuality", fine_ ? 3 : 1);
         dirty_ = true;
     }
     if (keys.pressed(119)) globals.set("NovaHourSet", (day_ = !day_) ? 12 : 21);

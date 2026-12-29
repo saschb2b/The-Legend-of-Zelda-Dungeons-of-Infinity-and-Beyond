@@ -1,0 +1,39 @@
+{
+  "id": 39915,
+  "type": "Shop",
+  "x": 512,
+  "y": 1792,
+  "width": 256,
+  "height": 256,
+  "Objs": [
+    {"id":39935, "gid":85, "x":88, "y":64, "width":80, "height":64}
+  ],
+  "WallsUpper": [
+    {"id":39924, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":39925, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":39926, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":39927, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":39928, "gid":29, "x":40, "y":216, "width":176, "height":24},
+    {"id":39929, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":39930, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":39931, "gid":32, "x":40, "y":16, "width":176, "height":24}
+  ],
+  "Doors": [
+    {"id":39933, "gid":1, "x":112, "y":192, "width":32, "height":24, "Position":18, "Location":"Bottom"},
+    {"id":39934, "gid":2, "type":"Lower", "x":40, "y":112, "width":24, "height":32, "Position":21, "Location":"Left"},
+    {"id":39936, "gid":3, "type":"Lower", "x":192, "y":112, "width":24, "height":32, "Position":15, "Location":"Right"}
+  ],
+  "WallsLower": [
+    {"id":39916, "gid":17, "x":40, "y":192, "width":24, "height":24},
+    {"id":39917, "gid":18, "x":192, "y":192, "width":24, "height":24},
+    {"id":39918, "gid":19, "x":40, "y":40, "width":24, "height":24},
+    {"id":39919, "gid":20, "x":192, "y":40, "width":24, "height":24},
+    {"id":39920, "gid":25, "x":64, "y":192, "width":128, "height":24},
+    {"id":39921, "gid":26, "x":40, "y":64, "width":24, "height":128},
+    {"id":39922, "gid":27, "x":192, "y":64, "width":24, "height":128},
+    {"id":39923, "gid":28, "x":64, "y":40, "width":128, "height":24}
+  ],
+  "LowerFloor": [
+    {"id":40041, "x":40, "y":40, "width":176, "height":176}
+  ]
+}
