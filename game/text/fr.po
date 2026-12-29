@@ -268,6 +268,11 @@ msgctxt "browser.broke_off"
 msgid "The connection broke off. Check your network and try again."
 msgstr "La connexion a été coupée. Vérifiez votre réseau et réessayez."
 
+#. Above the retry button when neither download works. PortMaster supplies both packages
+msgctxt "browser.missing_game"
+msgid "Neither PortMaster package supplied the pictures and sounds the game needs."
+msgstr "Aucun des deux paquets de PortMaster ne contenait les images et les sons nécessaires au jeu."
+
 #. Something went wrong
 msgctxt "browser.wrong_file"
 msgid "What arrived is not the game we know. Please try again."
@@ -7005,6 +7010,11 @@ msgstr "Une autre fenêtre télécharge le jeu."
 msgctxt "start.busy.help"
 msgid "This one goes on when it is there."
 msgstr "Celle-ci prendra la suite."
+
+#. On the first page when neither download works. One large line above the name of the folder for a manual installation
+msgctxt "start.missing_media"
+msgid "The pictures and sounds are missing."
+msgstr "Il manque les images et les sons."
 
 #. The large line
 msgctxt "start.wrong_file"
