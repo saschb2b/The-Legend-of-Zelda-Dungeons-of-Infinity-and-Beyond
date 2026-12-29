@@ -26,7 +26,7 @@ std::string today() {
 }  // namespace
 
 Arrival::Arrival(const Texts& texts, Request request)
-    : request_(std::move(request)), start_(texts, {request_.folder, request_.fingers}), since_(Clock::now()) {}
+    : texts_(&texts), request_(std::move(request)), start_(texts, {request_.folder, request_.fingers}), since_(Clock::now()) {}
 
 Arrival::Story Arrival::story() const { return {package_.empty(), done_, Clock::now() - since_, start_.trouble()}; }
 
@@ -90,8 +90,23 @@ void Arrival::begin() {
 }
 
 void Arrival::load(uint64_t from) {
-    download_.start(request_.address, from, start_.needs_certificate() ? Download::Proof::kCertificate : Download::Proof::kChecksum);
+    download_.start(second_ ? request_.second : request_.address, from, start_.needs_certificate() ? Download::Proof::kCertificate : Download::Proof::kChecksum);
     loads_ = true;
+}
+
+// A byte range in one package means nothing in the other. Start with a new writer, keeping the
+// lock and the page. A retry after both failed will begin at the first address again.
+bool Arrival::try_second() {
+    if (second_ || request_.second.empty() || !package_.empty()) return false;
+    download_.stop();
+    second_ = true;
+    setup_.emplace(request_.original);
+    start_ = FirstStart(*texts_, {request_.folder, request_.fingers});
+    start_.next(Clock::now());
+    std::string error;
+    if (setup_->start(request_.folder, error)) load(0);
+    else fail(error);
+    return true;
 }
 
 // The next piece. False if there is none at the moment, or no more.
@@ -121,7 +136,15 @@ bool Arrival::take() {
         if (problem == Download::Problem::kCertificate) {
             log_line("The certificate of the server is not valid on this device, which says that it is %s. The checksum of the file is enough.", today().c_str());
         }
+        if (problem == Download::Problem::kNotThere && try_second()) return false;
         start_.broke_off(problem, Clock::now());
+        if (start_.page().stands && problem != Download::Problem::kNoWay) {
+            if (try_second()) return false;
+            if (second_) {
+                start_.show_folder();
+                if (setup_->received() == 0) second_ = false;
+            }
+        }
     }
     return loads_ && bytes.size > 0;
 }
@@ -143,11 +166,17 @@ void Arrival::fail(const std::string& error) {
     constexpr uint64_t kLittle = 1024 * 1024;
     log_line("%s", error.c_str());
     const bool cannot_write = setup_->cannot_write();
+    if (!cannot_write && try_second()) return;
     setup_.reset();  // and with it what it has written
     loads_ = false;
     download_.stop();
     refused_ = refused_ || (!cannot_write && !package_.empty());
-    if (!cannot_write) return start_.failed(FirstStart::Failure::kWrongFile, Clock::now());
+    if (!cannot_write) {
+        start_.failed(FirstStart::Failure::kWrongFile, Clock::now());
+        if (second_ || !package_.empty()) start_.show_folder();
+        second_ = false;
+        return;
+    }
     const uint64_t free = free_space(request_.folder);
     if (free < request_.original.size + kLittle) return start_.failed(FirstStart::Failure::kNoSpace, Clock::now(), {}, free);
     start_.failed(FirstStart::Failure::kNoWriting, Clock::now(), error.substr(error.rfind(": ") == error.npos ? 0 : error.rfind(": ") + 2));
