@@ -194,7 +194,7 @@ void HeroFigure::step(const HeroMoment& moment, int passed) {
 // stick through his head. To the side he lifts it less and turns it a part of the way. The lower the eye is, the less of all that. From behind a hat that leaves the face free would stand before
 // his shoulders like a plate, so there he bows his head. `around`: where the eye is, from ahead of him. What he feels turns it, too.
 HeroBody::Turned HeroFigure::face(double around, const TiltedCamera& camera, const Vector& right) {
-    constexpr double kPi = 3.14159265358979, kLifts = 0.58, kAside = 0.2, kLoad = 0.45, kLow = 0.5, kHigh = 0.8, kLevel = 0.05;
+    constexpr double kPi = 3.14159265358979, kLifts = 0.58, kAside = 0.2, kLoad = 0.25, kLow = 0.5, kHigh = 0.8, kLevel = 0.05;
     const double steep = std::clamp((camera.cosine() - kLow) / (kHigh - kLow), 0.0, 1.0) * motion_.looks();
     around = std::remainder(around, 2 * kPi);
     const HeroBody::Share& side = body_.shares[around < 0 ? 0 : 1];

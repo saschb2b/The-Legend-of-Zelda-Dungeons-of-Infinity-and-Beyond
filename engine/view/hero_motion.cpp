@@ -242,7 +242,8 @@ const HeroBody::Movement* HeroMotion::next_of(const HeroBody& body, const HeroMo
     if (moment.dies) {
         once_ = nullptr;
     } else if (is_other) {
-        const char* const name = is_loaded(moment) ? "carry" : kPlans[rests ? last_.act : moment.act].movement;
+        const bool lifted = is_loaded(moment) && last_.act == HeroMoment::kPickUp;  // He sets it down on his hat, and lets go.
+        const char* const name = lifted ? "carry" : kPlans[rests ? last_.act : moment.act].movement;
         once_ = find_for(body, std::string(name) + (rests ? "_after" : "_first"), moment.way);
     } else if (once_ && now_ == once_ && part_ >= 1) {
         once_ = nullptr;
