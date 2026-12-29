@@ -18,6 +18,8 @@
 
 namespace beyond {
 
+struct Instance;
+
 class ArcadeScenes {
 public:
     // Those of the author's screens, which have names. Then what runs on the machines of the hall: the show on its stage, four races, and the game
@@ -53,7 +55,12 @@ public:
     };
     // Everything that is seen of a game at a time, from the back to the front. There are sixty steps in a second. Now and then a game with a name
     // shows that.
-    static void play(Scene scene, double time, std::vector<Piece>& to);
+    struct Dance {
+        int plate[2][6]{}, colour[2]{};
+        int round = 0;
+        double pulse = 1;
+    };
+    static void play(Scene scene, double time, std::vector<Piece>& to, const Dance* dance = nullptr);
     static bool shows_name(Scene scene, double time);
     // The colour of its light then, and how bright a piece of it is on the canvas
     static Colour light(int number, double time);
@@ -64,7 +71,7 @@ public:
     // The game that such a small screen of the author's stands for
     Scene of(int sprite) const;
     // Plays some of them, one for each bit, on the present target, which is that canvas. The stage has its own time.
-    void lay(Drawing& drawing, uint32_t scenes, double time, double beats);
+    void lay(Drawing& drawing, uint32_t scenes, double time, double beats, Instance* game);
     // The glass of these looks
     void lay_glass(Drawing& drawing, uint32_t looks);
     // Where they lie there, for what shows them

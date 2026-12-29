@@ -2,7 +2,6 @@
 
 What is particular to a version lies in .build/release/VERSION: page.md is the page for players, plan.toml says which pictures it needs and which commit takes
 which files. Everything else is the same for each of them. docs/TESTING.md has the reasons, the skill `release` what somebody has to look at."""
-import contextlib
 import datetime
 import json
 import os
@@ -12,7 +11,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from pathlib import Path
 
 import changelog
@@ -26,17 +24,37 @@ from shared import BUILD, ROOT, Problem, near
 HELP = '''From a state of the game to a version that its players find. Every step can run again, says what it has done and which one is next. What others can see
 needs --publish. Without it a step only says what it would do there. `tag,files,try` does several, one after the other. Whatever waits for GitHub can take an hour.
 
+  ahead     joins numbered pull requests locally in the given order, without changing your checkout
   plan      makes the folder .build/release/VERSION with a plan and a page out of the entries of changelog.d, and says what these still lack
   check     lets GitHub build this state and start it on every system, before anybody cuts it (--publish)
   pictures  plays the scenes of the plan for its pictures and films, where it says so with the version before beside them. NAMES: only these
   cut       the commits by area and the one of the release, and the words of its pull request, which --publish opens
   tag       waits for the checks of the merged release, but not for a Mac that GitHub has yet to find, and tags it (--publish)
-  files     waits for the run of the tag and fetches the files that it has made
-  try       uses them as their players do, on every system that this PC has. NAMES: only these of sums, mac-zip, linux, old-saves, setup, switch, android
-  publish   the website, the release on GitHub, the page as a visitor finds it, and the version before, which has to find this one (--publish)
+  files     fetches the packages of the tag. With --publish asks GitHub to assemble them while the Mac is still busy
+  try       uses them as their players do, on every system that this PC has. NAMES: only these of sums, signature, mac-zip, linux, old-saves, setup, switch, android
+  publish   the release on GitHub, the website as a visitor finds it, and the update from the version before (--publish)
+  mac       adds the late Mac disk image and ZIP and updates the checksums, page and website (--publish)
   back      merges what the release has changed into the branch that is checked out here, with adventures of this version for the tests of the next ones'''
 
 READ = ('tests.host.test_changelog', 'tests.host.test_harness', 'tests.host.test_website', 'tests.platforms.test_site')  # the tests that read what a release changes
+
+
+def ahead(it):
+    """Keep the candidate reachable so that a later checkout can compare its tree with main."""
+    if not it.given.names or not all(re.fullmatch('[1-9][0-9]*', n) for n in it.given.names):
+        raise Problem('Give the pull request numbers after the version, in merge order.')
+    git('fetch', '-q', 'origin', 'main')
+    commit = git('rev-parse', 'origin/main')
+    for number in it.given.names:
+        git('fetch', '-q', 'origin', f'refs/pull/{number}/head')
+        head = git('rev-parse', 'FETCH_HEAD')
+        if not holds('merge-base', '--is-ancestor', head, commit):
+            tree = git('merge-tree', '--write-tree', commit, head)
+            commit = git('commit-tree', tree, '-p', commit, '-p', head, '-m', f'Try #{number} for {it.version}')
+    ref = f'refs/release-tests/{it.version}'
+    git('update-ref', ref, commit)
+    it.next = 'check the combined game, then compare it with main'
+    return [f'{ref} is {commit}', f'git switch --detach {commit}', f'After the merges: git fetch origin main && git diff --exit-code {commit} origin/main']
 
 
 def has_main(it):
@@ -185,7 +203,7 @@ def request(it, head, media):
     tables = [f'| | {plan["before"]} | {it.version} |\n| --- | --- | --- |\n' + '\n'.join(pairs)] * bool(pairs) + ['| | |\n| --- | --- |\n' + '\n'.join(rows)] * bool(rows)
     said = plan['request']
     ran = re.sub(r'(?m)^- (?!\[)', '- [x] ', said['checked'].strip())
-    parts = [f'**{it.version}:** {plan["overview"]}', f'[The page for players]({changelog.PLACE}/blob/{it.branch}/docs/releases/{it.tag}.md) has its pictures, and the changelog its '
+    parts = [f'**{it.version}:** {plan["overview"]}', f'[The page for players]({changelog.PLACE}/blob/{head}/docs/releases/{it.tag}.md) has its pictures, and the changelog its '
              'section. Merging publishes nothing. The tag, the files and the page in the browser follow.', said.get('why', '').strip(),
              '## What changed', '\n'.join(f'- **{sentence}**' for sentence in it.leads), '## Proof', *tables, '' if tables else 'The page for players shows it.',
              '## Checked', ran, f'**Adventures and saves:** {said["saves"].strip()}', f'**Open:** {said["open"].strip()}']
@@ -203,7 +221,7 @@ def cut(it):
     lines = make_branch(it)
     head, media, words = git('rev-parse', 'HEAD', tree=it.tree), keep_pairs(it), it.place / 'request.md'
     words.write_text(request(it, head, media), encoding='utf-8')
-    it.notes(state=it.state)
+    it.notes(state=it.state, head=head)
     if not it.given.publish:
         it.next = 'cut --publish, which opens the pull request'
         return [f'{it.branch} has {len(lines)} commits. Read `git -C {near(it.tree)} show`, the page and {near(words)}', *said, *lines]
@@ -298,29 +316,102 @@ def tag(it):
         it.next = 'tag --publish'
         return [f'would tag {name} as "{title}", as soon as its checks are right: {run["url"] if run else "GitHub has none"}']
     late = workflows.ended(run, enough=workflows.only_needs_a_mac)
-    git('tag', '-f', '-a', it.tag, commit, '-m', title)
+    git('fetch', '-q', 'origin', 'main')
+    if git('rev-parse', 'origin/main') != commit:
+        raise Problem('main has moved since the release merge. Check the freeze before tagging.')
+    head = it.notes().get('head')
+    if head:
+        if not holds('merge-base', '--is-ancestor', head, commit) or not holds('diff', '--quiet', head, commit):
+            raise Problem('The merge differs from the checked release branch.')
+    if holds('rev-parse', '--verify', f'refs/tags/{it.tag}'):
+        if git('rev-parse', f'refs/tags/{it.tag}^{{commit}}') != commit:
+            raise Problem(f'The local tag {it.tag} points elsewhere.')
+    else:
+        git('tag', '-a', it.tag, commit, '-m', title)
     git('push', '-q', 'origin', f'refs/tags/{it.tag}')
+    # Only the two superseded runs of this release can give their machines to the tag.
+    if head and head != commit:
+        for branch, sha, event in (('main', commit, 'push'), (it.branch, head, 'pull_request')):
+            duplicate = workflows.run_of('ci.yml', '--branch', branch, '--commit', sha, '--event', event, tries=1)
+            if duplicate:
+                status = workflows.github('run', 'view', duplicate['databaseId'], '--json', 'status', '--jq', '.status')
+                if status in ('in_progress', 'queued', 'pending'):
+                    workflows.github('run', 'cancel', duplicate['databaseId'])
     return [f'{it.tag} is {name}', *(f'{job}, because GitHub has no Mac so far. The run of the tag makes this package again.' for job in late if job in ('mac: not begun', 'iphone: not begun')),
             *(NOT_PLAYED.format(job) for job in late if job.startswith('simulator'))]
 
 
-def files(it):
-    if not git('ls-remote', 'origin', f'refs/tags/{it.tag}'):
-        raise Problem(f'GitHub has no {it.tag}: `release tag {it.version} --publish` comes first.')
-    name = f'release-{it.tag}'
+SUMS = 'SHA256SUMS.txt'
+MAC = {trials.MAC_DMG, trials.MAC_ZIP}
+REQUIRED = MAC | {trials.NAME + '-' + end for end in ('Android.apk', 'Linux.AppImage', 'PortMaster.zip', 'Switch.nro', 'Windows-Setup.exe', 'Windows.zip', 'iOS.ipa')}
 
-    def made(_=()):
-        return json.loads(workflows.github('api', f'repos/{{owner}}/{{repo}}/actions/artifacts?name={name}&per_page=1'))['artifacts']
-    # They are there before the second Mac has tried them, which nobody waits for, and also if one of them did not start as it should
-    late = workflows.ended(workflows.run_of('ci.yml', '--branch', it.tag), needed=False, enough=made)
+
+def tag_run(it):
+    git('fetch', '-q', 'origin', f'refs/tags/{it.tag}:refs/tags/{it.tag}')
+    run = workflows.run_of('ci.yml', '--branch', it.tag, '--event', 'push', '--commit', git('rev-parse', f'{it.tag}^{{commit}}'))
+    if not run:
+        raise Problem(f'GitHub has no push run for {it.tag}.')
+    return run
+
+
+def ready_without_mac(jobs):
+    """The gate covers builds and starts, but does not wait for the iPhone package."""
+    results = {job['name']: job['conclusion'] for job in jobs}
+    return (results.get('CI gate') == results.get('iphone') == 'success'
+            and results.get('mac') not in ('failure', 'timed_out')
+            and all(result == 'success' or name in ('mac', 'mac-arm') or name.startswith(('simulator', 'release'))
+                    for name, result in results.items()))
+
+
+def files(it):
+    run, name = tag_run(it), f'release-{it.tag}'
+    number = run['databaseId']
+
+    def made():
+        answer = workflows.github('api', f'repos/{{owner}}/{{repo}}/actions/runs/{number}/artifacts?name={name}')
+        return any(not item['expired'] for item in json.loads(answer)['artifacts'])
+
+    def enough(jobs):
+        failed = any(job['conclusion'] in ('failure', 'timed_out') for job in jobs)
+        waiting = any(job['name'] == 'mac' and job['conclusion'] in ('', 'cancelled') for job in jobs)
+        return failed or (waiting and ready_without_mac(jobs)) or made()
+
+    late = workflows.ended(run, needed=False, enough=enough)
     idle = [job for job in late if job.startswith(workflows.TRIALS) and job.endswith(('cancelled', 'not begun', 'still running'))]
-    wrong = [job for job in late if job not in idle]
-    found = made()
-    if not found:
-        raise Problem('\n'.join(['Its run has left no files. docs/TESTING.md, "Release procedure", says what to do if GitHub had no Mac.', *wrong]))
-    there = [*workflows.fetched(it.files, 'run', 'download', found[0]['workflow_run']['id'], '--name', name).iterdir()]
-    return [f'{len(there)} files, {sum(file.stat().st_size for file in there) >> 20} MB, in {near(it.files)}', *(f'not right: {job}' for job in wrong),
-            *(['Find out why, and try the same file yourself, before anybody gets it.'] if wrong else []), *(NOT_PLAYED.format(job) for job in idle if job.startswith('simulator'))]
+    wrong = [job for job in late if job not in idle and job not in ('mac: not begun', 'mac: cancelled', 'release: not begun', 'release / release: not begun')]
+    if wrong:
+        raise Problem('\n'.join(['The tag needs another look before publication.', *wrong]))
+    if not made():
+        if not it.given.publish:
+            raise Problem(f'No files yet. To assemble the packages separately: release files {it.version} --publish')
+        jobs = json.loads(workflows.github('run', 'view', number, '--json', 'jobs'))['jobs']
+        if not ready_without_mac(jobs):
+            raise Problem(f'The packages and starts of {run["url"]} are not ready.')
+        answer = workflows.github('workflow', 'run', 'files.yml', '--ref', 'main', '-f', f'run={number}')
+        match = re.search(r'https://\S+/actions/runs/(\d+)', answer)
+        if not match:
+            raise Problem(f'Cannot identify the files.yml run for {number}. Check the workflow on GitHub.')
+        number = int(match[1])
+        workflows.ended({'databaseId': number, 'url': match[0]})
+    workflows.fetched(it.files, 'run', 'download', number, '--name', name)
+    has_mac = check_packages(it.files)
+    there = list(it.files.iterdir())
+    return [f'{len(there)} files, {sum(file.stat().st_size for file in there) >> 20} MB, in {near(it.files)}',
+            *([f'After publication: release mac {it.version}'] if not has_mac else []),
+            *(NOT_PLAYED.format(job) for job in idle if job.startswith('simulator'))]
+
+
+def check_packages(folder):
+    """The Mac can finish later. As soon as either file is there, require both and their checksums."""
+    files = list(folder.iterdir())
+    has_mac = any(path.name in MAC for path in files)
+    required = REQUIRED if has_mac else REQUIRED - MAC
+    missing = (required | {SUMS}) - {path.name for path in files if path.is_file() and path.stat().st_size}
+    if missing:
+        raise Problem('Missing files: ' + ', '.join(sorted(missing)))
+    if wrong := trials.sums(folder):
+        raise Problem(f'These are not the files of GitHub: {", ".join(wrong)}')
+    return has_mac
 
 
 def has_files(it):
@@ -330,58 +421,122 @@ def has_files(it):
 
 def try_files(it):
     has_files(it)
+    check_packages(it.files)
     names, out = it.given.names or trials.NAMES, it.place / 'tried'
     if unknown := [name for name in names if name not in trials.NAMES]:
         raise Problem(f'There is no {", ".join(unknown)} to try, only {", ".join(trials.NAMES)}.')
+    fingerprint, tried = shared.digest(it.files / SUMS), previous_trials(it)
     results = trials.use(it, names, out)
-    it.notes(tried=it.notes().get('tried', {}) | results)
+    if shared.digest(it.files / SUMS) != fingerprint:
+        raise Problem('The packages changed during the trials. Repeat them.')
+    it.notes(tried=tried | results, sums=fingerprint)
     lines = [f'{name}: {result}' for name, result in results.items()]
     if any(result.startswith('WRONG') for result in results.values()):
         raise Problem('\n'.join(lines))
     return [*lines, f'Look at the pictures in {near(out)}.']
 
 
-def is_online(it):
-    with contextlib.suppress(OSError), urllib.request.urlopen(f'{trials.SITE}play/', timeout=30) as answer:
-        return f'data-version="{it.version}"' in answer.read().decode('utf-8', 'replace')
-    return False
+def previous_trials(it):
+    notes = it.notes()
+    return notes.get('tried', {}) if notes.get('sums') == shared.digest(it.files / SUMS) else {}
+
+
+def website():
+    older = workflows.run_of('pages.yml', '--branch', 'main', tries=1)
+    workflows.github('workflow', 'run', 'pages.yml', '--ref', 'main')
+    workflows.ended(workflows.run_of('pages.yml', '--branch', 'main', older=older))
 
 
 def publish(it):
     has_files(it)
-    if wrong := trials.sums(it.files):
-        raise Problem(f'These are not the files of GitHub: {", ".join(wrong)}')
-    git('fetch', '-q', 'origin', 'main')  # where its page may have been corrected since the tag
-    (title, words), notes, out, tried = as_published(it, 'origin/main'), it.place / 'words.md', it.place / 'published', it.notes().get('tried', {})
-    notes.write_text(words, encoding='utf-8')
-    every, about = sorted(it.files.iterdir()), ['--title', title, '--notes-file', notes, *(['--prerelease', '--latest=false'] if it.is_pre else [])]
+    has_mac = check_packages(it.files)
+    tried = previous_trials(it)
     lines = [f'{name}: {tried.get(name, "nobody has tried it")}' for name in trials.NAMES if not tried.get(name, '').startswith('right')]
-    wrong = [line for line in lines if ': WRONG' in line]
-    if it.given.publish and not {*wrong} <= {*it.notes().get('accepted', [])}:
-        raise Problem('\n'.join(['Its players would meet this. Mend it, or try it again. Without --publish this step shows it and notes that you want it all the same:', *wrong]))
+    if it.given.publish and any(name not in tried or tried[name].startswith('WRONG') for name in trials.NAMES):
+        raise Problem('\n'.join(['Run the missing or failed trials before publishing.', *lines]))
+    git('fetch', '-q', 'origin', 'main')
+    title, words = as_published(it, 'origin/main')
+    notes, out = it.place / 'words.md', it.place / 'published'
+    if not has_mac:
+        words = words.replace('</h2>', '</h2>\n\n**The disk image and ZIP for macOS will follow.**', 1)
+        it.next = 'mac'
+    else:
+        it.next = 'back'
+    notes.write_text(words, encoding='utf-8')
+    every = sorted(it.files.iterdir())
+    about = ['--title', title, '--notes-file', notes, *(['--prerelease', '--latest=false'] if it.is_pre else ['--latest'])]
     if not it.given.publish:
-        it.notes(accepted=wrong)
         it.next = 'publish --publish'
-        return [f'would bring {trials.SITE} to {it.version}, and then {len(every)} files to GitHub, as "{title}" with the words of {near(notes)}', *lines]
-    # The website first: as soon as GitHub lists a version, the game in a browser asks its player to load the page for it
-    if not is_online(it):
-        older = workflows.run_of('pages.yml', '--branch', 'main', tries=1)
-        workflows.github('workflow', 'run', 'pages.yml', '--ref', 'main')
-        workflows.ended(workflows.run_of('pages.yml', '--branch', 'main', older=older))
+        return [f'would publish {len(every)} files as "{title}" with the words of {near(notes)}, then update {trials.SITE}', *lines]
     try:
-        there = {one['name'] for one in json.loads(workflows.github('release', 'view', it.tag, '--json', 'assets'))['assets'] if one['state'] == 'uploaded'}
+        there = {one['name']: one['digest'] for one in json.loads(workflows.github('release', 'view', it.tag, '--json', 'assets'))['assets']
+                 if one['state'] == 'uploaded'}
     except Problem:
         workflows.github('release', 'create', it.tag, *every, '--verify-tag', *about)
     else:  # its files never change, but the last time may have ended among them
+        if MAC.intersection(there) and not has_mac:
+            raise Problem('At least one Mac file is already online. Use the mac step to finish.')
+        for file in every:
+            if file.name in there and there[file.name] != 'sha256:' + shared.digest(file):
+                raise Problem(f'{file.name} differs from the public release.')
         if missing := [file for file in every if file.name not in there]:
             workflows.github('release', 'upload', it.tag, *missing, '--clobber')
         workflows.github('release', 'edit', it.tag, '--draft=false', *about)
     lines.append(f'{changelog.PLACE}/releases/tag/{it.tag} is there')
+    website()
     trial = trials.Trials(it, out)
     results = [f'{trials.SITE} as a visitor finds it: {trial.one("visit")}', f'{it.plan["before"]} finds {it.version} and becomes it: {trial.one("find")}']
     if any('WRONG' in result for result in results):
         raise Problem('\n'.join([*lines, *results]))
     return [*lines, *results, 'Look at the release and at the website yourself, and start the file for this PC once.']
+
+
+def mac(it):
+    """Complete an existing release. Only the list of checksums can replace an uploaded file."""
+    has_files(it)
+    if check_packages(it.files):
+        return ['The Mac disk image and ZIP were already included.']
+    run = tag_run(it)
+    jobs = json.loads(workflows.github('run', 'view', run['databaseId'], '--json', 'jobs'))['jobs']
+    if not any(job['name'] == 'mac' and job['conclusion'] == 'success' for job in jobs):
+        raise Problem(f'Wait for the Mac job to pass in {run["url"]}, then repeat this step.')
+    folder = workflows.fetched(it.place / 'mac', 'run', 'download', run['databaseId'], '--name', 'macos')
+    packages = sorted(folder.iterdir())
+    if {f.name for f in packages} != MAC or any(not f.is_file() or not f.stat().st_size for f in packages):
+        raise Problem('The Mac artifact is incomplete or contains unexpected files.')
+    trials.check_mac_zip(folder / trials.MAC_ZIP, it.version)
+    sums = folder / SUMS
+    lines = text(it.files / SUMS).splitlines() + [f'{shared.digest(f)}  {f.name}' for f in packages]
+    sums.write_text(''.join(f'{line}\n' for line in sorted(lines, key=lambda line: line[66:].casefold())), encoding='utf-8')
+    data = json.loads(workflows.github('release', 'view', it.tag, '--json', 'assets,isDraft'))
+    there = {item['name']: item['digest'] for item in data['assets'] if item['state'] == 'uploaded'}
+    if data['isDraft'] or not there:
+        raise Problem(f'Publish {it.tag} first.')
+    if set(there) - {f.name for f in it.files.iterdir()} - {f.name for f in packages}:
+        raise Problem('The public release has other files. Check its list before replacing any checksums.')
+    for file in [*it.files.iterdir(), *packages]:
+        if file in packages and file.name not in there:
+            continue
+        if file.name == SUMS and there.get(SUMS) in (None, 'sha256:' + shared.digest(sums)):
+            continue  # interrupted after the upload, or while replacing the list
+        if there.get(file.name) != 'sha256:' + shared.digest(file):
+            raise Problem(f'{file.name} differs from the public release.')
+    git('fetch', '-q', 'origin', 'main')
+    notes = it.place / 'mac-words.md'
+    notes.write_text(as_published(it, 'origin/main')[1], encoding='utf-8')
+    if not it.given.publish:
+        it.next = 'mac --publish'
+        return [f'would complete {it.tag} with {", ".join(f.name for f in packages)}, {SUMS}, the notes and the website']
+    if missing := [file for file in packages if file.name not in there]:
+        workflows.github('release', 'upload', it.tag, *missing)
+    if there.get(SUMS) != 'sha256:' + shared.digest(sums):
+        workflows.github('release', 'upload', it.tag, sums, '--clobber')
+    workflows.github('release', 'edit', it.tag, '--notes-file', notes)
+    website()
+    result = trials.Trials(it, it.place / 'published').one('visit')
+    if result.startswith('WRONG'):
+        raise Problem(result)
+    return [f'{it.tag} now includes the Mac disk image and ZIP. Website: {result}']
 
 
 def back(it):
@@ -427,7 +582,7 @@ def keep_adventures(it):
     return [f'{folder} has adventures of this version, with which every later one has to go on (`tour`)']
 
 
-STEPS = {'plan': plan, 'check': check, 'pictures': pictures, 'cut': cut, 'tag': tag, 'files': files, 'try': try_files, 'publish': publish, 'back': back}
+STEPS = {'ahead': ahead, 'plan': plan, 'check': check, 'pictures': pictures, 'cut': cut, 'tag': tag, 'files': files, 'try': try_files, 'publish': publish, 'mac': mac, 'back': back}
 
 
 def short(it, step, lines, most=8):

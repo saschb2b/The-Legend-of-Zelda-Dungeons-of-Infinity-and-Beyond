@@ -2,9 +2,10 @@
 
 #include <algorithm>
 #include <iterator>
-#include <string_view>
 
+#include "script/instance.h"
 #include "view/props.h"
+#include "view/read.h"
 
 namespace beyond {
 
@@ -28,10 +29,6 @@ static_assert(std::size(kCast) == ArcadeScenes::kActors);
 constexpr const char* kScreens[] = {"sArcadeScreen0", "sArcadeScreen1", "sArcadeScreen2", "sArcadeScreen3", "sArcade_Screen_Pitfall", "sArcade_Screen_Zerberk", "sArcade_Screen_Poker", "sArcade_Screen_Mothula"};
 static_assert(std::size(kScreens) == ArcadeScenes::kNamed);
 
-int find_sprite(const Game& game, std::string_view name) {
-    const auto found = std::find_if(game.sprites.begin(), game.sprites.end(), [&](const Game::Sprite& sprite) { return sprite.name == name; });
-    return found == game.sprites.end() ? -1 : static_cast<int>(found - game.sprites.begin());
-}
 
 // Three rows on the canvas: the screens that are alike with the race, then the glass, and then those that are larger. What the moth shows lies at the end of
 // the last one.
@@ -86,7 +83,7 @@ Modeller::Picture ArcadeScenes::picture(Scene scene) { return inside(place(scene
 Modeller::Picture ArcadeScenes::sign(int look) { return inside(glass(look, false)); }
 Modeller::Picture ArcadeScenes::strip(int look) { return inside(glass(look, true)); }
 
-void ArcadeScenes::lay(Drawing& drawing, uint32_t scenes, double time, double beats) {
+void ArcadeScenes::lay(Drawing& drawing, uint32_t scenes, double time, double beats, Instance* game) {
     const int colour = drawing.colour();
     const double alpha = drawing.alpha();
     drawing.set_alpha(1);
@@ -94,7 +91,18 @@ void ArcadeScenes::lay(Drawing& drawing, uint32_t scenes, double time, double be
         if (!(scenes >> number & 1)) continue;
         const Scene scene = static_cast<Scene>(number);
         pieces_.clear();
-        play(scene, scene == kDance ? beats : time, pieces_);
+        Dance dance;
+        const bool active = scene == kDance && game && read_length(game->find("Players")) > 0;
+        if (active) {
+            dance.round = static_cast<int>(beats / (32 * kBeat)) - read_whole(game->find("First"), 0);
+            dance.pulse = read_number(game->find("Flashes"), 10) / 10;
+            for (int pad = 0; pad < 2; pad++) {
+                const int tint = read_whole(read_item(game->find("Colours"), pad), 0xFFFFFF);
+                dance.colour[pad] = (tint & 255) << 16 | (tint & 0xFF00) | (tint >> 16 & 255);
+                for (int n = 0; n < 6; n++) dance.plate[pad][n] = read_whole(read_item(game->find("Charts"), pad * 6 + n), 4);
+            }
+        }
+        play(scene, scene == kDance ? beats : time, pieces_, active ? &dance : nullptr);
         draw(drawing, scene);
     }
     drawing.set_colour(colour);
