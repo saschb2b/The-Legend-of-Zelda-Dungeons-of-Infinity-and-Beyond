@@ -64,7 +64,8 @@ function NovaThing_Stand(thing) {
         foot = oLink.y + 2;
         high = 26;
     }
-    return {x: x, foot: foot, wide: wide, high: high, looks: NovaThird_Seen(oLink.Facing), carried: carried, at_feet: at_feet};
+    var ware = variable_instance_exists(thing, "ShopItem") && thing.ShopItem;
+    return {x: x, foot: foot, wide: wide, high: high, looks: NovaThird_Seen(oLink.Facing), carried: carried, at_feet: at_feet, ware: ware};
 }
 
 // [x, y, width, height] of that in the units of the layer. What stands upright has the size in the picture that it has in the flat one, times how near it is
@@ -88,6 +89,19 @@ function NovaThing_Places(stand, size, layout, scale) {
     var right = [box[0] + box[2] + NovaThingApart * across, beside, wide, high], left = [box[0] - NovaThingApart * across - wide, beside, wide, high];
     if (stand.carried) return [under, over]; // over a pot above his head it would go away at every door that he passes
     if (stand.at_feet) return [under, over, right, left];
+    if (stand[$ "ware"] ?? false) {
+        // A whole row of goods can leave only the place above free. Even there the words must stop short of the merchant.
+        with (oShopKeeper) {
+            var body = NovaThing_Body(across, down);
+            if (NovaUI_Apart(over, body) >= 0) continue;
+            // The button leads the words. Keep it next to the middle ware. As on a page, a long name fits the space up to the edge.
+            var before = box[0] + box[2] / 2 < body[0] + body[2] / 2 - 2 * across;
+            var edge = before ? body[0] - 2 * across : body[0] + body[2] + 2 * across;
+            over[2] = min(wide, max(1, (before ? edge : layout.world_width / scale - edge) - 4));
+            over[0] = before ? edge - over[2] : edge;
+        }
+        return [over, [over[0], box[1] - high, over[2], high], under, right, left];
+    }
     switch (stand.looks) {
         case DOWN: return [under, over, right, left];
         case LEFT: return [over, under, left, over];
