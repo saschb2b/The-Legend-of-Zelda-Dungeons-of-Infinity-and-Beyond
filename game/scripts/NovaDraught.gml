@@ -462,9 +462,10 @@ function NovaDraught_Lantern() {
 
 // Draws him as he stands, for his Draw event. The tip of his cap, her hair or a tail goes with the air, and half as far where it is held
 function NovaDraught_DrawHero() {
+    if (NovaOwn_DrawFlat(x, y)) return;
     // Of each character what is loose when he looks to the right, where it is held on the right, and from behind, where it is held above: x, y, wide, high
-    static side = [[0, 3, 6, 8], [0, 2, 5, 11], [2, 16, 5, 5], [], [1, 12, 4, 6], [0, 3, 5, 9], [2, 3, 6, 6], [1, 12, 4, 6], [1, 18, 5, 5]];
-    static back = [[7, 7, 5, 6], [6, 6, 5, 6], [], [], [8, 14, 4, 4], [8, 6, 4, 6], [], [], [7, 20, 4, 3]];
+    static side = [[0, 3, 6, 8], [0, 2, 5, 11], [2, 16, 5, 5], [], [1, 12, 4, 6], [0, 3, 5, 9], [2, 3, 6, 6], [1, 12, 4, 6], [1, 18, 5, 5], []];
+    static back = [[7, 7, 5, 6], [6, 6, 5, 6], [], [], [8, 14, 4, 4], [8, 6, 4, 6], [], [], [7, 20, 4, 3], []];
     var box = [], is_back = sprite_index == global.LinkSpr_Stand_Up, is_left = sprite_index == global.LinkSpr_Stand_Left;
     if (instance_exists(oNovaDraught) && NovaDraught_Own() != noone && floor(image_index) == 0) {
         if (is_back) box = back[global.LinkCharacterIndex];

@@ -1,0 +1,122 @@
+{
+  "id": 11200,
+  "x": 1280,
+  "y": 0,
+  "width": 256,
+  "height": 256,
+  "properties": {
+    "NoFlyingEnemies": "",
+    "NoJumpingEnemies": "",
+    "Symetry": 0
+  },
+  "RoomTransformationsAllowed": [true, true, true, true, false, false, false, false],
+  "Water": [
+    {"id":38442, "gid":93, "x":80, "y":168, "width":56, "height":40},
+    {"id":38443, "gid":93, "x":152, "y":72, "width":32, "height":40},
+    {"id":38444, "gid":93, "x":152, "y":112, "width":32, "height":40},
+    {"id":38445, "gid":93, "x":72, "y":72, "width":32, "height":48}
+  ],
+  "Spikes": [
+    {"id":42658, "gid":45, "x":80, "y":184, "width":32, "height":24},
+    {"id":42662, "gid":45, "x":112, "y":184, "width":24, "height":24}
+  ],
+  "WallsUpper": [
+    {"id":7129, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":7130, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":7131, "gid":9, "x":16, "y":160, "width":24, "height":24},
+    {"id":7132, "gid":9, "x":48, "y":216, "width":24, "height":24},
+    {"id":7133, "gid":10, "x":216, "y":184, "width":24, "height":24},
+    {"id":7134, "gid":31, "x":216, "y":40, "width":24, "height":144},
+    {"id":7135, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":7136, "gid":30, "x":16, "y":40, "width":24, "height":120},
+    {"id":7137, "gid":13, "x":48, "y":160, "width":24, "height":24},
+    {"id":7138, "gid":30, "x":48, "y":184, "width":24, "height":32},
+    {"id":7139, "gid":29, "x":40, "y":160, "width":8, "height":24},
+    {"id":7140, "gid":29, "x":72, "y":216, "width":72, "height":24},
+    {"id":7141, "gid":10, "x":144, "y":216, "width":24, "height":24},
+    {"id":7142, "gid":14, "x":144, "y":184, "width":24, "height":24},
+    {"id":7143, "gid":31, "x":144, "y":208, "width":24, "height":8},
+    {"id":7144, "gid":29, "x":168, "y":184, "width":48, "height":24}
+  ],
+  "OutOfBounds": [
+    {"id":40368, "x":168, "y":208, "width":72, "height":32},
+    {"id":40369, "x":16, "y":184, "width":32, "height":56}
+  ],
+  "Doors": [
+    {"id":7159, "gid":1, "x":112, "y":216, "width":32, "height":24, "Position":6, "Location":"Bottom"},
+    {"id":7160, "gid":4, "x":112, "y":16, "width":32, "height":24, "Position":12, "Location":"Top"},
+    {"id":7161, "gid":3, "x":192, "y":112, "width":24, "height":32, "Position":15, "Location":"Right"},
+    {"id":7162, "gid":2, "x":40, "y":72, "width":24, "height":32, "Position":22, "Location":"Left"},
+    {"id":8646, "gid":3, "x":192, "y":72, "width":24, "height":32, "Position":14, "Location":"Right"},
+    {"id":40387, "gid":4, "x":72, "y":40, "width":32, "height":24, "Position":23, "Location":"Top"},
+    {"id":40388, "gid":4, "x":152, "y":40, "width":32, "height":24, "Position":13, "Location":"Top"}
+  ],
+  "WallsLower": [
+    {"id":7145, "gid":19, "x":40, "y":40, "width":24, "height":24},
+    {"id":7146, "gid":20, "x":192, "y":40, "width":24, "height":24},
+    {"id":7147, "gid":18, "x":192, "y":160, "width":24, "height":24},
+    {"id":7148, "gid":17, "x":40, "y":136, "width":24, "height":24},
+    {"id":7149, "gid":25, "x":64, "y":136, "width":8, "height":24},
+    {"id":7153, "gid":26, "x":40, "y":64, "width":24, "height":72},
+    {"id":7154, "gid":28, "x":64, "y":40, "width":128, "height":24},
+    {"id":7155, "gid":27, "x":192, "y":64, "width":24, "height":96},
+    {"id":7156, "gid":25, "x":152, "y":160, "width":40, "height":24}
+  ],
+  "LowerFloor": [
+    {"id":33745, "x":152, "y":40, "width":64, "height":144},
+    {"id":33746, "x":40, "y":40, "width":64, "height":120}
+  ],
+  "WallsCommon": [
+    {"id":7157, "gid":33, "x":104, "y":40, "width":8, "height":120},
+    {"id":7158, "gid":33, "x":144, "y":40, "width":8, "height":144},
+    {"id":42820, "x":72, "y":160, "width":80, "height":24, "properties":{"FloorLevel":0}}
+  ],
+  "Stairs": [
+    {"id":7150, "gid":5, "x":72, "y":128, "width":32, "height":32}
+  ],
+  "Sections": {
+    "0": {
+      "Enemies": [
+        {"id":42786, "x":152, "y":88, "width":16, "height":56},
+        {"id":42787, "x":88, "y":88, "width":16, "height":24}
+      ],
+      "Zones": [
+        {"id":33712, "type":"NoObjects", "x":112, "y":16, "width":32, "height":24},
+        {"id":33713, "type":"NoObjects", "x":192, "y":72, "width":24, "height":72}
+      ],
+      "Torches": [
+        {"id":38757, "gid":265, "x":72, "y":200, "width":16, "height":16}
+      ],
+      "Crystals": [
+        {"id":40643, "gid":36, "x":80, "y":192, "width":16, "height":16},
+        {"id":40644, "gid":36, "x":72, "y":72, "width":16, "height":16},
+        {"id":40645, "gid":36, "x":168, "y":72, "width":16, "height":16},
+        {"id":40646, "gid":36, "x":168, "y":136, "width":16, "height":16},
+        {"id":42874, "gid":36, "x":120, "y":192, "width":16, "height":16}
+      ],
+      "PotTreasures": [
+        {"id":34065, "gid":37, "x":64, "y":64, "width":32, "height":16},
+        {"id":34066, "gid":37, "x":160, "y":64, "width":32, "height":16},
+        {"id":34067, "gid":37, "x":160, "y":144, "width":32, "height":16, "rotation":180},
+        {"id":34068, "gid":37, "x":80, "y":200, "width":32, "height":16, "rotation":180},
+        {"id":34069, "gid":37, "x":80, "y":200, "width":64, "height":16, "rotation":180}
+      ],
+      "Treasures": [
+        {"id":42054, "gid":35, "x":168, "y":72, "width":16, "height":16},
+        {"id":42055, "gid":35, "x":168, "y":136, "width":16, "height":16},
+        {"id":42056, "gid":35, "x":168, "y":120, "width":16, "height":16},
+        {"id":42057, "gid":35, "x":72, "y":72, "width":16, "height":16},
+        {"id":42058, "gid":35, "x":80, "y":192, "width":16, "height":16},
+        {"id":42059, "gid":35, "x":120, "y":192, "width":16, "height":16},
+        {"id":42060, "gid":35, "x":168, "y":96, "width":16, "height":16}
+      ],
+      "Pots": [
+        {"id":40402, "gid":34, "x":176, "y":64, "width":16, "height":48, "properties":{"SpawnDir":"D"}},
+        {"id":40426, "gid":34, "x":72, "y":200, "width":32, "height":16, "properties":{"SpawnDir":"R"}},
+        {"id":40453, "gid":34, "x":160, "y":144, "width":32, "height":16, "properties":{"SpawnDir":"L"}},
+        {"id":41538, "gid":34, "x":64, "y":64, "width":32, "height":16, "properties":{"SpawnDir":"R"}},
+        {"id":41556, "gid":34, "x":160, "y":64, "width":32, "height":16, "properties":{"SpawnDir":"L"}}
+      ]
+    }
+  }
+}

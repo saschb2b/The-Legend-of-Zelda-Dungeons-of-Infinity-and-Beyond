@@ -1,0 +1,41 @@
+{
+  "id": 40037,
+  "type": "TreasureLarge",
+  "x": 1280,
+  "y": 768,
+  "width": 256,
+  "height": 256,
+  "Objs": [
+    {"id":40060, "gid":42, "x":88, "y":40, "width":80, "height":72},
+    {"id":40061, "gid":89, "x":112, "y":48, "width":32, "height":24},
+    {"id":40067, "gid":60, "x":48, "y":176, "width":16, "height":32},
+    {"id":40068, "gid":60, "x":192, "y":176, "width":16, "height":32}
+  ],
+  "WallsUpper": [
+    {"id":40044, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":40045, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":40046, "gid":11, "x":16, "y":80, "width":24, "height":24},
+    {"id":40047, "gid":12, "x":216, "y":80, "width":24, "height":24},
+    {"id":40048, "gid":32, "x":40, "y":80, "width":24, "height":24},
+    {"id":40049, "gid":31, "x":216, "y":104, "width":24, "height":112},
+    {"id":40050, "gid":30, "x":16, "y":104, "width":24, "height":112},
+    {"id":40051, "gid":29, "x":40, "y":216, "width":176, "height":24},
+    {"id":40052, "gid":32, "x":192, "y":80, "width":24, "height":24},
+    {"id":40053, "gid":12, "x":168, "y":16, "width":24, "height":24},
+    {"id":40054, "gid":32, "x":88, "y":16, "width":80, "height":24},
+    {"id":40055, "gid":11, "x":64, "y":16, "width":24, "height":24},
+    {"id":40056, "gid":15, "x":64, "y":80, "width":24, "height":24},
+    {"id":40057, "gid":16, "x":168, "y":80, "width":24, "height":24},
+    {"id":40058, "gid":31, "x":168, "y":40, "width":24, "height":40},
+    {"id":40059, "gid":30, "x":64, "y":40, "width":24, "height":40}
+  ],
+  "OutOfBounds": [
+    {"id":40062, "x":16, "y":16, "width":48, "height":64},
+    {"id":40063, "x":192, "y":16, "width":48, "height":64}
+  ],
+  "Doors": [
+    {"id":40064, "gid":1, "x":112, "y":216, "width":32, "height":24, "Position":6, "Location":"Bottom"},
+    {"id":40065, "gid":3, "x":216, "y":112, "width":24, "height":32, "Position":3, "Location":"Right"},
+    {"id":40066, "gid":2, "x":16, "y":112, "width":24, "height":32, "Position":9, "Location":"Left"}
+  ]
+}

@@ -166,7 +166,16 @@ Value uncover(Call& call) {
     return {};
 }
 
+// NovaOwn_Paint, for the flat view
+Value paint_hero(Call& call) {
+    Engine& engine = call.engine();
+    const int surface = call.whole(0);
+    if (view(call).on() || !graphics(call).is_surface(surface)) return Value(false);
+    return Value(engine.flat_hero.draw(surface, engine.world.party.now(), engine.hd_view.own_hero(), call.whole(1), call.real(2), call.real(3), call.real(4), call.yes(5), call.whole(6)));
+}
+
 const Function view_functions[] = {
+    {"NovaOwn_Paint", 7, 7, paint_hero},
     {"NovaHD_Native", 0, 0, native},
     {"NovaHD_On", 0, 0, on},
     {"NovaHD_Shines", 0, 0, shines},

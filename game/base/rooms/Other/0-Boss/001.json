@@ -1,0 +1,27 @@
+{
+  "id": 39537,
+  "type": "Boss",
+  "x": 360,
+  "y": 320,
+  "width": 256,
+  "height": 256,
+  "name": "Default",
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "WallsUpper": [
+    {"id":39538, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":39539, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":39540, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":39541, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":39542, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":39543, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":39544, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":39545, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ],
+  "ExtraCeilings": [
+    {"id":39886, "x":0, "y":0, "width":256, "height":16, "properties":{"Boss":""}}
+  ],
+  "Doors": [
+    {"id":39546, "gid":1, "x":112, "y":216, "width":32, "height":24},
+    {"id":39547, "gid":4, "x":112, "y":16, "width":32, "height":24}
+  ]
+}

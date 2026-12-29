@@ -65,6 +65,7 @@ public:
     HdView& operator=(const HdView&) = delete;
 
     void leave_game();  // no floor, lights or effects of the last game
+    const char* own_hero() const;  // the name of him who is played now, if he is one of ours, or ""
     // A replacement may occur in a held room, in a reflection or in the chest cache.
     void reload_models() { if (on_) { rooms_.clear(); open(quality_); } }
     bool ready() const { return things_.complete(); }  // whether this game can be shown like that
@@ -295,6 +296,7 @@ private:
     RoomSlide door_slide() const;
     TiltedCamera::Point on_stage(double x, double y, double height) const;
     TiltedCamera::Point place_of_camera() const;
+    void choose_heroes();
     bool fixed_rooms() const { return !from_behind_ && rooms_.level().floor() > 0 && global(motion_, 0) != 2; }
     void set_detail(Graphics::Detail detail);
     TiltedCamera::Point game_camera() const;
@@ -336,12 +338,13 @@ private:
     Sides sides_;                       // which shows everybody from another side
     Horizon horizon_;                   // and sees what lies around the rooms
     bool goes_around_ = false;          // whether somebody has chosen the eye behind the player,
+    std::array<bool, Heroes::kMost> has_own_{};  // which of the players is one of ours. Nothing is seen of the game's then
     bool from_behind_ = false;          // whether that is shown,
     double flown_ = 1;                  // how far the eye has come on its way there, from 0 to 1,
     bool is_fine_ = true;               // with more pixels than the largest screens have,
     double aspect_ = 16.0 / 9;          // in a picture so much wider than high
     const Name wanted_, wanted_quality_, wanted_eye_, motion_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, speed_, frame_, shown_width_, shown_height_, shown_left_, shown_top_, around_, leaves_, curtain_, width_, height_, palette_,
-        third_, third_turn_, third_down_, third_away_, third_high_, third_view_, third_flight_, third_x_, third_y_, third_through_, third_door_, third_holds_, third_side_, third_talks_, third_off_;
+        third_, third_turn_, third_down_, third_away_, third_high_, third_view_, third_flight_, third_x_, third_y_, third_through_, third_door_, character_, third_holds_, third_side_, third_talks_, third_off_;
     const int pond_;                    // the object of water that is not made of tiles, or -1
     bool on_ = false;
     bool prepares_in_forest_ = false;  // the other context is getting the rooms ready while the title and forest draw
