@@ -13,20 +13,25 @@ global.NovaAppList = true;  // the program puts the game into the list of apps, 
 // The settings of this device. A player's own are in their Prefs and under [Assist].
 function NovaOptions_Load() {
     ini_open("options.ini");
+    NovaFirst_Load();
+    // The device's first answer does not count as a choice by the player (NovaFirst_HasChosen).
+    if (global.NovaFirst) NovaFirst_Calm();
     NovaOptions_ReadDevice();
     NovaStatistics_Load();
     NovaSeasons_Start();
-    NovaFirst_Load();
     ini_close();
     NovaButtons_Apply();
 }
 
 // Those of them that no adventure ever notices: how it looks, and what one holds in one's hands. Out of the open file
 function NovaOptions_ReadDevice() {
-    global.NovaBetweenRooms = clamp(round(ini_read_real("Accessibility", "BetweenRooms", 0)), 0, 2);
+    var calm = clamp(round(ini_read_real("Accessibility", "AtFirst", 0)), 0, 3);
+    var still = (calm & 1) != 0;
+    global.NovaBetweenRooms = clamp(round(ini_read_real("Accessibility", "BetweenRooms", still ? 1 : 0)), 0, 2);
     NovaHD_Between(global.NovaBetweenRooms);
-    global.NovaShaking = clamp(round(ini_read_real("Accessibility", "Shaking", 10)), 0, 10);
-    global.NovaFlashes = clamp(round(ini_read_real("Accessibility", "Flashes", 10)), 0, 10);
+    global.NovaShaking = clamp(round(ini_read_real("Accessibility", "Shaking", still ? 0 : 10)), 0, 10);
+    global.NovaFlashes = clamp(round(ini_read_real("Accessibility", "Flashes", calm ? 0 : 10)), 0, 10);
+    global.NovaFlickeringFire = ini_read_real("Accessibility", "FlickeringFire", calm ? 0 : 1) == 1;
     global.NovaVibration = clamp(round(ini_read_real("Audio", "Vibration", 5)), 0, 10);
     global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
     global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
