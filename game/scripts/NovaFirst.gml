@@ -15,6 +15,11 @@ function NovaFirst_Load() {
     global.NovaFirst = !file_exists(USERSFILE) && !file_exists("Users_Temp") && !file_exists("nova-menu.ini") && !NovaFirst_HasChosen();
 }
 
+// Even a restart before the first adventure must keep the original answer.
+function NovaFirst_Calm(answer = undefined) {
+    if (!ini_key_exists("Accessibility", "AtFirst")) ini_write_real("Accessibility", "AtFirst", answer ?? NovaWindow_Calm());
+}
+
 // Whether options.ini, which is open, has one of these. Everything else in it may have come with the original, or the program has written it by itself
 function NovaFirst_HasChosen() {
     var chosen = {

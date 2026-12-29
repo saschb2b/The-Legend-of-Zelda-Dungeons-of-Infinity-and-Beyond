@@ -33,8 +33,9 @@ function NovaParchment_Init() {
 }
 
 function NovaParchment_Light() {
-    if (!variable_global_exists("Level")) return c_white;
-    return global.NovaParchmentLights[clamp(global.Level.Index, 0, array_length(global.NovaParchmentLights) - 1)];
+    var area = variable_global_exists("Level") ? global.Level[$ "Index"] : undefined; // before the first adventure there is none
+    if (area == undefined) return c_white;
+    return global.NovaParchmentLights[clamp(area, 0, array_length(global.NovaParchmentLights) - 1)];
 }
 
 // How worn its edge is and how far it is brown from there, how many folds it has beside and below each other, how far its shade reaches,

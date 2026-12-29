@@ -287,8 +287,8 @@ void check_four() {
     Place place;
     Party& party = place.party;
     place.begin();
-    party.most = Party::kOpen;
-    check(place.join() == 1 && party.join() == -1 && party.size() == 2, "two are let in as yet, and no third");
+    party.most = 2;
+    check(place.join() == 1 && party.join() == -1 && party.size() == 2, "where two are let in there is no third");
     party.most = Party::kMost;
     for (int i = 2; i < 4; i++) check_same(place.join(), i, "the next place");
     check(party.size() == 4 && party.join() == -1 && party.size() == 4, "four of them, and no fifth");

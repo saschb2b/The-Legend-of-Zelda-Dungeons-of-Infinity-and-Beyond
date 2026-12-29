@@ -81,6 +81,7 @@ public:
     bool save_pictures(size_t bytes);
     // Goes on preparing the shaders that the last pictures before the loss were drawn with. False if all of them are there.
     bool prepare_again();
+    void not_again(const std::vector<int>& shaders);  // The next pictures have others in place of these.
 
     // -----------------------------------------------------------------------------------------------------------------
     void set_window(int width, int height);  // its size in pixels, whenever it changes
@@ -550,6 +551,8 @@ private:
     bool prepare_settled(int shader);
     void use_settled();
     bool open(OpenGL::Find find, std::string& error);
+    std::string maker() const;
+    void keep_only_its_own();
     size_t new_place(int width, int height, bool small);
     int add_texture(int width, int height, bool small, const void* pixels);
     void make_texture(Texture& texture, const void* pixels, bool has_room = false);
@@ -632,8 +635,9 @@ private:
     void hold_passes();
     bool send_held(Held& from, double until);
     void wait_for(const Command& command);
-    bool is_held(size_t slot) const;
+    bool is_held(size_t slot, bool but_empties = false) const;
     void submit_for(size_t slot);
+    void submit_drawn(size_t slot);
 
     // What is left out or held back may still need what somebody removes now.
     bool keeps_removed() const { return watches_ || holds_back_ || !held_.empty(); }
@@ -656,6 +660,7 @@ private:
     std::vector<std::string_view> late_shaders_;
     std::deque<std::string> settled_texts_;  // the names and texts of those that settle() has added
     KeptPrograms programs_;
+    std::string version_;  // ours, for them
     std::vector<int> again_;                // shaders that have to be prepared once more after a loss
     bool keeps_ = false;                    // copies
     bool told_lost_ = false;                // since the last loss

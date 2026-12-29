@@ -2,7 +2,7 @@
 
 What this game wants to look and feel like, so that whoever works on it decides as its owner would. It is made of what the owner loved and refused while playing, in December 2026, and changes only when they say so.
 
-Nobody has to read all of it. `python3 tools/guide.py picture real world judge water` shows the sections that a task needs: always `picture`, `real`, `world` and `judge`, and the one of your topic. The three pictures in `docs/direction/` show a place as it was at first and as it was on 23 December 2026, each with the step that this document asks for. Open them. How the view works is in [VIEW.md](../engine/docs/VIEW.md) and not repeated here.
+Nobody has to read all of it. `python3 tools/guide.py picture real world judge water` shows the sections that a task needs: always `picture`, `real`, `world` and `judge`, and the one of your topic. The three pictures in `docs/direction/` show a place twice. The left side shows the first version and the right side shows the same scene on 29 December 2026. Open them. How the view works is in [VIEW.md](../engine/docs/VIEW.md) and not repeated here.
 
 ## Picture: what we want to see
 
@@ -229,7 +229,7 @@ The ground of the forest has grown as well. People have trodden the way, so its 
 
 ## Dungeons: walls, doors, floors and what is built in
 
-![Left: drawings smeared along the side walls, a blurred top, painted flames. Right: a wall with thickness and stones, cloth and shields as bodies, flames that light it](direction/castle.jpg)
+![Left: drawings smeared along the side walls, a blurred top, painted flames. Right: a stone wall with depth, cloth between the windows, firelight and two shafts of moonlight](direction/castle.jpg)
 
 On the right the bodies are there, but everything shows the squares of its drawing, and it is noon in the room. Skins (key `materials`) have since given floor and walls clean outlines. What comes next: cloth and furniture as clean, a floor that is laid and not printed, and the same night as outside, with islands of warm light.
 
@@ -344,15 +344,15 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **In the code.** `engine/view/staging.h` sees what the game does, `engine/view/stage.h` says what that does to light, lens and camera, `engine/view/staging_beginning.cpp` is a good example.
 
-## Together: two in one adventure
+## Together: up to four in one adventure
 
-**Wanted.** Two friends and one adventure, on one couch or each at home. It is the game that one knows alone and no second one beside it. Every thing in it is there once, so they talk about who takes the bow. Keys and maps belong to both, and whatever one carries or wears he can give away. They may go different ways. The stairs, the great doors and the tent wait for both, and say so.
+**Wanted.** Two, three or four friends and one adventure, on one couch or each at home. It is the game that one knows alone and no second one beside it. Every thing in it is there once, so they talk about who takes the bow. Keys and maps belong to all of them, and whatever one carries or wears he can give away. They may go different ways. The stairs, the great doors and the tent wait for everybody, and say so.
 
 **Refused.** Friends who hurt each other. A second one who only watches, or waits and does not know why. A rule that one has to read somewhere.
 
-**Finished when** somebody who has never played takes the second controller, and nobody has to explain anything.
+**Finished when** somebody who has never played takes another controller, and nobody has to explain anything.
 
-**In the code.** [PARTY.md](../engine/docs/PARTY.md) for two on one screen, [ONLINE.md](../engine/docs/ONLINE.md) for two at home.
+**In the code.** [PARTY.md](../engine/docs/PARTY.md) for one screen, [ONLINE.md](../engine/docs/ONLINE.md) for friends who are at home.
 
 ## Interface: messages, hearts, hints and menus
 

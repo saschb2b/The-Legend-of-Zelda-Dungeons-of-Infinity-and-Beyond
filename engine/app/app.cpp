@@ -292,39 +292,6 @@ void App::go_on() {
     note_picture();
 }
 
-// Phones and browsers may take the OpenGL context away. Until there is a new one, and in it everything again that the last picture was drawn with, the
-// game stands still, and so does its sound.
-bool App::waits_for_context() {
-    constexpr double kPart = 0.012;  // of a picture's time
-    constexpr double kNextTry = 1;   // seconds. A driver that has just begun anew may refuse the first one, and whoever plays would wait for ever.
-    const bool is_there = window_.has_context(), is_new = window_.context() != context_;
-    if (is_there && !is_new && renewed_ == 0) return false;
-    sound_.pause(true);
-    interrupt();
-    if (!is_there) return true;
-    const double begin = Clock::now();
-    if (is_new || (!is_whole_ && begin > renewed_ + kNextTry)) {
-        context_ = window_.context();
-        renewed_ = begin;
-        is_whole_ = renew();
-    }
-    if (!is_whole_) return Clock::sleep(0.05), true;  // Another one may come and be better.
-    while (play_.prepare_again()) {
-        if (!options_.counted() && Clock::now() - begin > kPart) return true;
-    }
-    return false;
-}
-
-// Makes everything again.
-bool App::renew() {
-    std::string error;
-    touch_picture_.forget();
-    head_start_.lose();
-    if (screen_.renew(error) && opening_.renew(error) && play_.renew(error)) return true;
-    if (is_whole_) log_line("beyond: the new OpenGL context cannot be used: %s", error.c_str());  // and not once for every try
-    return false;
-}
-
 // The page around the program in the browser loads the original game and says how far it is. The saves are only read after that, because until then
 // somebody may play in another tab. False if there is something wrong with the folders.
 bool App::wait_for_page() {
@@ -352,7 +319,10 @@ bool App::frame() {
         window_.lose_context();
     }
     // The player has just switched HDR on. The last picture says already that this takes a moment.
-    if (std::exchange(window_.hdr.needs_context, false)) window_.lose_context();
+    if (std::exchange(window_.hdr.needs_context, false)) {
+        is_for_hdr_ = true;
+        window_.lose_context();
+    }
     if (waits_for_context()) return true;
     constexpr double kPart = 0.006;  // of a picture's time, for what is loading
     if (!begun_) bring_original(kPart);
@@ -609,8 +579,10 @@ void App::show_screen() {
     }
     spent_.add(TimeSpent::kShowing, Clock::now() - begin);
     if (renewed_ == 0) return;
-    log_line("There is a new OpenGL context. The first picture in it came after %.0f ms", (Clock::now() - renewed_) * 1000);
-    renewed_ = 0;
+    note_silence();
+    log_line("There is a new OpenGL context, %s. The first picture in it came after %.0f ms, and until then the window answered at least every %.0f ms",
+             screen_.driver().c_str(), (Clock::now() - renewed_) * 1000, longest_silence_ * 1000);
+    renewed_ = longest_silence_ = asked_ = 0;
     sound_.pause(false);
 }
 

@@ -27,7 +27,9 @@ precision highp float;
 varying highp vec2 place;
 uniform sampler2D picture;
 uniform vec4 Rows[3];   // what makes red, green and blue those that the display takes
-uniform vec4 Bend;      // how bright white is, from where on brighter light is bent, and how much more there is room for. All as parts of the largest number
+// How bright white is, from where on brighter light is bent, and how much more there is room for. All as parts of what the largest number stands for, and that
+// itself in steps of 80 candelas
+uniform vec4 Bend;
 )";
 
 // In Steam's Game Mode. The curve of ordinary programs is a power of 2.2. That of the display is PQ, with the numbers of ITU-R BT.2100.
@@ -39,14 +41,23 @@ vec3 number_of(vec3 light) {
 }
 )";
 
-// On a phone. Its system takes all numbers for those of an ordinary picture (sRGB), so up to white they have to be exactly those. Above it the colours of
-// the game go on as everywhere.
-constexpr const char* kForPhones = R"(
+// Phones and Windows show the numbers of an ordinary picture by the curve of sRGB, so up to white the light has to be exactly that. Above it the colours of the
+// game go on as everywhere.
+constexpr const char* kLightOfOrdinary = R"(
 vec3 light_of(vec3 seen) {
     vec3 ordinary = mix(seen / 12.92, pow((seen + 0.055) / 1.055, vec3(2.4)), step(0.04045, seen));
     return mix(ordinary, pow(seen, vec3(2.2)), step(1.0, seen));
 }
+)";
+
+// A phone takes all numbers for those of an ordinary picture.
+constexpr const char* kForPhones = R"(
 vec3 number_of(vec3 light) { return mix(light * 12.92, 1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, light)); }
+)";
+
+// Windows takes the light itself.
+constexpr const char* kForWindows = R"(
+vec3 number_of(vec3 light) { return light * Bend.w; }
 )";
 
 constexpr const char* kFragmentEnd = R"(
@@ -62,6 +73,7 @@ void main() {
 )";
 
 constexpr float kMostOfAll = 10000;  // candelas, the largest number of PQ
+constexpr double kEvery = 1;         // seconds, for a look at the display
 
 }  // namespace
 
@@ -69,10 +81,12 @@ void HdrPicture::start(const OpenGL& gl, Window& window) {
     gl_ = &gl;
     window_ = &window;
     look_ = [&window] { return look_at_hdr_display(window.handle()); };
-    can_be_ = is_hdr_possible() && !window.takes_copies();
+    can_be_ = is_hdr_possible() && !window.takes_copies() && !window.hdr.never;
     // Shaders that expect it cost a little more. Where it is off as delivered nobody pays for it.
-    window.hdr.may_come = can_be_ && (HdrChoice::kAtFirst || window.hdr.wanted);
+    window.hdr.may_come = can_be_ && fits_hdr_context() && (HdrChoice::kAtFirst || window.hdr.wanted);
     window.hdr.needs_context = false;
+    // Whoever does not want it does not wait for that look either: Windows takes some milliseconds for the first one.
+    if (!window.hdr.wanted) next_look_ = Stopwatch::now() + kEvery;
 }
 
 void HdrPicture::stop() {
@@ -88,7 +102,8 @@ void HdrPicture::stop() {
 
 void HdrPicture::pretend(const HdrDisplay& display) {
     pretended_ = display;
-    pretends_ = window_->hdr.may_come = true;
+    pretends_ = true;
+    window_->hdr.may_come = window_->hdr.wanted || !window_->changes_for_hdr();
     next_look_ = 0;
     follow();
 }
@@ -100,10 +115,11 @@ void HdrPicture::take_way(std::unique_ptr<HdrWay> way, std::function<HdrDisplay(
 }
 
 void HdrPicture::follow() {
-    constexpr double kEvery = 1, kMoment = 0.5;  // seconds
-    constexpr float kLeast = 80, kMost = 500;    // candelas, whatever stands in the player's settings
+    constexpr double kMoment = 0.5;            // seconds
+    constexpr float kLeast = 80, kMost = 500;  // candelas, whatever stands in the player's settings
     HdrChoice& choice = window_->hdr;
-    const bool chosen = choice.wanted != chosen_.wanted || choice.white != chosen_.white;
+    if (choice.whole > 0) choice.whole--;
+    const bool chosen = choice.wanted != chosen_.wanted || choice.white != chosen_.white || choice.light != chosen_.light;
     chosen_ = choice;
     if (!can_be_ && !pretends_) return;
     const double now = Stopwatch::now();
@@ -117,7 +133,10 @@ void HdrPicture::follow() {
     if (now < next_look_ && !chosen) return;
     next_look_ = now + kEvery;
     const HdrDisplay before = std::exchange(display_, pretends_ ? pretended_ : look_());
+    choice.says_white = display_.on ? display_.white : 0;
+    choice.says_light = display_.on && display_.measured ? display_.brightest : 0;
     if (choice.white > 0) display_.white = std::clamp(choice.white, kLeast, kMost);
+    if (choice.light > 0) display_.brightest = std::min(choice.light, kMostOfAll);
     if (!display_.on || !choice.wanted) {
         if (is_on_) log_line(display_.on ? "The player wants no HDR" : "The display shows no HDR any more");
         forget_failures();
@@ -157,12 +176,14 @@ void HdrPicture::open() {
 }
 
 void HdrPicture::close(const std::string& why) {
-    constexpr double kPause = 3;  // seconds. A phone that loads something can be too busy for a moment.
+    constexpr double kPause = 3;  // seconds
     constexpr int kTries = 3;
+    // A phone that loads something can be too busy for a moment. On Windows a way that has worked ends when a chip begins anew or goes with its cable.
+    const bool may_be_back = is_phone() || (display_.takes_light && taken_ > 0);
     log_line("The display has HDR, but the picture goes there without it: %s", why.c_str());
     is_on_ = false;
     gave_up_ = true;
-    tries_again_ = is_phone() && ++failures_ < kTries ? Stopwatch::now() + kPause : 0;
+    tries_again_ = may_be_back && ++failures_ < kTries ? Stopwatch::now() + kPause : 0;
     is_bright_ = is_bright_ && tries_again_ > 0;
     window_->hdr.state = tries_again_ > 0 ? HdrChoice::kPossible : HdrChoice::kNowhere;
 }
@@ -178,15 +199,16 @@ void HdrPicture::leave() {
 }
 
 void HdrPicture::rest() {
-    if (!is_phone() || pretends_) return;
-    if (way_) way_->close();
+    if ((!is_phone() && !display_.takes_light) || pretends_) return;
+    if (way_) way_->let_go();
     forget_failures();
     next_look_ = 0;
 }
 
 bool HdrPicture::make_programs() {
     if (program_) return true;
-    program_ = make_program(*gl_, "of HDR", kVertexShader, std::string(kFragmentStart) + (is_phone() ? kForPhones : kForCandelas) + kFragmentEnd);
+    const std::string ordinary = kLightOfOrdinary, numbers = is_phone() ? ordinary + kForPhones : display_.takes_light ? ordinary + kForWindows : kForCandelas;
+    program_ = make_program(*gl_, "of HDR", kVertexShader, kFragmentStart + numbers + kFragmentEnd);
     if (!program_) return false;
     turn_place_ = gl_->GetUniformLocation(program_, "Turn");
     rows_place_ = gl_->GetUniformLocation(program_, "Rows");
@@ -203,9 +225,10 @@ bool HdrPicture::make_programs() {
 }
 
 // The brightest light in the display's own measure: candelas, above white also where it does not know them, or so many times white.
-float HdrPicture::brightest() const {
+float HdrPicture::brightest(bool whole) const {
     if (is_phone()) return pretends_ ? std::min(display_.headroom, kBrightest) : headroom_.now();
-    return std::max(std::min(display_.white * kBrightest, display_.brightest), display_.white * 1.02f);
+    const float can = whole ? kMostOfAll : display_.brightest;
+    return std::max(std::min(display_.white * kBrightest, can), display_.white * 1.02f);
 }
 
 // Says how bright the picture really becomes, and what the display said of itself. One that cannot do all of that fits it in by itself, and this tells it
@@ -269,9 +292,9 @@ void HdrPicture::draw_light(int width, int height, int turn, bool upside_down) {
     for (int i = 0; i < 9; i++) rows[i / 3 * 4 + i % 3] = change.rows[i];
     gl_->Uniform4fv(rows_place_, 3, rows);
     // Nothing is brighter than what was announced, and that is reached softly.
-    constexpr float kStraight = 0.7f, kSome = 0.001f;
-    const float most = brightest(), from = std::max(white(), most * kStraight), largest = is_phone() ? most : kMostOfAll;
-    const float bend[4] = {white() / largest, from / largest, std::max(most - from, most * kSome) / largest, 0};
+    constexpr float kStraight = 0.7f, kSome = 0.001f, kStep = 80;
+    const float most = brightest(window_->hdr.whole > 0), from = std::max(white(), most * kStraight), largest = is_phone() || display_.takes_light ? most : kMostOfAll;
+    const float bend[4] = {white() / largest, from / largest, std::max(most - from, most * kSome) / largest, largest / kStep};
     gl_->Uniform4fv(bend_place_, 1, bend);
     gl_->ActiveTexture(gl::kTexture0);
     gl_->BindTexture(gl::kTexture2D, texture_);

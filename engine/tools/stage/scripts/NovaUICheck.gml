@@ -30,6 +30,7 @@ function NovaUI_Check() {
     NovaUI_CheckTags();
     NovaUI_CheckThings();
     NovaUI_CheckNotes();
+    NovaUI_CheckMarker();
     NovaUI_CheckBeyond();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of the interface, " + string(global.NovaChecks.wrong) + " wrong");
 }
@@ -651,6 +652,24 @@ function NovaUI_CheckNotes() {
         }
         NovaUI_CheckThat("words of notes " + string(way), string_replace_all(told, " ", ""), string_replace_all(words, " ", ""));
     }
+}
+
+// Rows of Options > Display come and go with the display. The marker stays on its own, or in the list if that is the one that goes
+function NovaUI_CheckMarker() {
+    var state = NovaOptions_State("pause"), there = global.NovaSmooth.there;
+    global.NovaSmooth.there = 0;
+    state.tab = array_get_index(state.tabs, "display");
+    state.focus = array_get_index(NovaOptions_Rows(state), "frame_rate");
+    for (var i = 1; i >= 0; i--) {
+        global.NovaSmooth.there = i;
+        var rows = NovaOptions_Rows(state);
+        NovaUI_CheckThat("the marker after a row above it has " + (i == 1 ? "come" : "gone"), rows[state.focus], "frame_rate");
+    }
+    global.NovaSmooth.there = 1;
+    state.focus = array_get_index(NovaOptions_Rows(state), "smooth_motion");
+    global.NovaSmooth.there = 0;
+    NovaUI_CheckThat("the marker after its own row has gone", state.focus < array_length(NovaOptions_Rows(state)), true);
+    global.NovaSmooth.there = there;
 }
 
 // What a script draws behind the buttons of a phone, and after it, stays where its page is

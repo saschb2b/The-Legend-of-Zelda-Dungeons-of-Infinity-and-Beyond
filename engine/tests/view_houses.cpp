@@ -6,6 +6,7 @@
 #include <numeric>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "draw/tiles.h"
@@ -482,6 +483,31 @@ void test_furniture_seeds() {
           "the slats vary in colour without changing shape");
     const auto straw = draw(48, 91, 0, true), bottles = draw(48, 91, 1, true), fruit = draw(48, 91, 4, true);
     check(!straw.empty() && straw.size() != bottles.size() && bottles.size() != fruit.size() && straw.size() != fruit.size(), "the crate can still hold three different loads");
+    // A room may pull just one drawer forward a pixel. Its handle
+    // should travel with it while the frame and cornice stay put.
+    for (bool fine : {true, false}) {
+        const auto closed = draw(69, 85, 0, fine), open = draw(69, 85, 1, fine);
+        const auto* drawer = ModelFiles::get(ModelFiles::kDrawers).part("drawer 4", fine);
+        size_t moved = 0, expected = 0;
+        if (drawer) {
+            for (const auto& face : drawer->faces) if (face.surface[AllAround::is_on() ? 1 : 0] >= 0) expected += 4;
+        }
+        const bool right = std::equal(closed.begin(), closed.end(), open.begin(), open.end(), [&](const Corner& a, const Corner& b) {
+            if (same_point(a, b)) return true;
+            ++moved;
+            return a.x == b.x && a.z == b.z && std::abs(b.y - a.y - 1) < .00002;
+        });
+        check(right && moved && moved == expected, "only the bottom drawer stands out");
+    }
+    for (const auto& place : {std::pair{74, 81}, {58, 85}, {62, 80}, {68, 81}}) {
+        for (bool fine : {true, false}) {
+            const auto shelf = [&](int seed) { return draw(place.first, place.second, seed, fine); };
+            const auto first = shelf(6), second = shelf(1234), third = shelf(5), back = shelf(3);
+            const auto same = [&](const auto& a, const auto& b) { return std::equal(a.begin(), a.end(), b.begin(), b.end(), same_point); };
+            check(!first.empty() && same(first, back), "the first arrangement repeats after three");
+            check(!same(first, second) && !same(second, third) && !same(third, first), "three shelf arrangements");
+        }
+    }
 }
 
 // A room chooses one complete set in either camera and at either

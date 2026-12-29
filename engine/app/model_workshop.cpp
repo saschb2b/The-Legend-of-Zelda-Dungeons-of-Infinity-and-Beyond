@@ -27,17 +27,17 @@ bool extract(Files& files, const std::string& source, const std::string& path, s
 }
 
 // The drawing is private. It goes beside the working copy, never into it.
+const char* sprite_of(ModelFiles::Name model) {
+    if (model == kSign) return "sStoreSign";
+    if (const auto* drawing = drawing_of(model)) return drawing->sprite;
+    const auto* chest = chest_for(model);
+    return chest ? chest->sprite : nullptr;
+}
+
 Pixels drawing(const Game& game, ModelFiles::Name model) {
     int index = -1, width = 32, height = 32, x = 0, y = 0;
-    struct Drawing {
-        ModelFiles::Name name;
-        int column, row, width, height;
-    };
-    constexpr Drawing kFurniture[] = {{kPegged, 62, 76, 32, 32}, {kWaved, 50, 76, 32, 32}, {kSlabTable, 54, 76, 32, 32},
-                                      {kDarkTable, 58, 76, 32, 32}, {kRoundStool, 50, 88, 16, 16}, {kCrate, 48, 91, 16, 16},
-                                      {kBlueBed, 50, 80, 32, 48}, {kOpenBed, 54, 80, 32, 48}, {kLowBed, 58, 80, 32, 40}};
-    for (const Drawing& piece : kFurniture) {
-        if (piece.name != model) continue;
+    const TileDrawing piece = tile_drawing(model);
+    if (piece.width) {
         for (const auto& tiles : game.tilesets) {
             if (tiles.tiles != Sheet::kColumns * Sheet::kRows || tiles.tile_width != 8 || tiles.tile_height != 8) continue;
             index = tiles.picture;
@@ -47,10 +47,8 @@ Pixels drawing(const Game& game, ModelFiles::Name model) {
             height = piece.height;
             break;
         }
-    }
-    if (model < kPegged || model == kSign) {
-        const auto* drawing = drawing_of(model);
-        const int sprite = find_sprite(game, model == kSign ? "sStoreSign" : drawing ? drawing->sprite : kChestTable[model].sprite);
+    } else if (const auto* source = sprite_of(model)) {
+        const int sprite = find_sprite(game, source);
         if (sprite < 0) return {};
         const auto& picture = game.sprites[static_cast<size_t>(sprite)];
         if (picture.pictures.empty()) return {};
@@ -99,13 +97,13 @@ bool ModelWorkshop::open(const Options& options, Files& files, const Game& game,
             }
         }
         // Give these pieces the vacant place of the waved table in this preview only.
-        if (which >= kStool && which <= kLowBed) name_ = kWaved;
+        if (furniture(which) && which != kPegged && which != kWaved && which != kSign) name_ = kWaved;
         // Keep the preview independent of the last adventure. Nothing in
         // this room should write a save that changes the next visit.
         files.seal(true);
         // A stage run can bring its own camera moves and shutter times.
         if (!files.exists("nova-stage.txt")) {
-            const bool village = name_ >= kPegged, large = name_ == kLarge;
+            const bool village = furniture(name_), large = name_ == kLarge;
             const std::string room = name_ == kSpikes ? "7\n200 room 16" : (name_ == kTorch || name_ == kPot || name_ == kBlock) ? "1\n200 room 6" : large ? "10\n200 room 36" : name_ == kSign ? "6\n200 room 1" : village ? "6\n200 room 15" : "1\n200 room 7";
             const std::string position = name_ == kSpikes ? "beside oEnemy_MovingSpikeBlock 52 24" : large ? "beside oTreasureLarge 8 32" : name_ == kSign ? "near 104 212" :
                                          name_ == kBlock ? "near 128 256\n241 spawn oPushBlock -24 -20" :
@@ -114,7 +112,7 @@ bool ModelWorkshop::open(const Options& options, Files& files, const Game& game,
                                (name_ == kSpikes ? "\n220 " : "\n204 clear\n240 ") + position + "\n242 face up\n");
         }
         if (which == kGolden || which == kGreen || which == kRed || which == kRibbon)
-            sprite_ = find_sprite(game, kChestTable[which].sprite);
+            sprite_ = find_sprite(game, sprite_of(which));
         original_ = get(which);
         // Keep the room on the same mesh as the inspection view even on a
         // machine that chooses low detail for the rest of the room.

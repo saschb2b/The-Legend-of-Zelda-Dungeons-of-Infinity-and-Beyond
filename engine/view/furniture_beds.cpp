@@ -11,8 +11,7 @@ namespace {
 void make_bed(Modeller& to, ModelFiles::Name bed, int seed) {
     const int choice = 1 + static_cast<int>(3 * chance(seed, 1, 192));
     ModelFiles::put(to, bed, 0, [choice](std::string_view part) {
-        if (part.substr(0, 6) == "quilt " || part.substr(0, 7) == "pillow ") return part.back() - '0' == choice;
-        return true;
+        return ModelFiles::furniture_set(part, choice);
     });
 }
 

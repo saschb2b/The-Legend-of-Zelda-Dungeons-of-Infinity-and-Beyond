@@ -26,6 +26,14 @@ msgid "On one screen"
 msgctxt "together.couch_detail"
 msgid "While you play, press {@join} on another controller."
 
+#. After that on the same page. {number} is 3 or 4
+msgctxt "together.couch_places"
+msgid "Up to {number} of you can play."
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. {all} is 4
+msgctxt "together.couch_flat"
+msgid "Up to {number} of you can play, and {all} in the flat view."
+
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"
 msgid "Play over the internet?"

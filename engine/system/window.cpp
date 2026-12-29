@@ -14,6 +14,7 @@
 
 #include "core/log.h"
 #include "core/png.h"
+#include "system/hdr_way.h"
 #include "system/own_program.h"
 #include "system/platform.h"
 #include "system/real_files.h"
@@ -136,6 +137,15 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     // Nobody pulls it to a few pixels. Nothing may count on that: a window manager that lays windows side by side does not ask
     if (!settings_.hidden && !settings_.fixed) SDL_SetWindowMinimumSize(window_, 320, 240);
 #endif
+#if defined(_WIN32)
+    // Whoever has such a display and switches HDR on gets another context for it. That needs copies of all that is in this one, which nobody else shall pay for.
+    const bool is_ready = hdr.wanted && fits_hdr_context(), can = is_hdr_possible(), is_there = has_hdr_display();
+    may_change_ = !hdr.never && !is_ready && can && is_there;
+    hdr.never = hdr.never || (!is_ready && !may_change_);
+    log_line("HDR: %s", !can ? "this driver shares no pictures with Direct3D, so there is none" : is_there ? "a display has it switched on" : "no display has it switched on");
+#else
+    may_change_ = is_wanted("hdr") && !hdr.wanted;
+#endif
     set_waiting(true);
     watch_context(true);
     measure();
@@ -174,7 +184,8 @@ bool Window::open_with(int kind, unsigned flags, bool may_bend) {
     }
     window_ = SDL_CreateWindow(settings_.title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, across, down, flags);
     if (!window_) return false;
-    context_ = SDL_GL_CreateContext(window_);
+    kind_ = kind;
+    context_ = make_context();
     // A normal OpenGL may be too old to draw on surfaces.
     if (context_ && find_function("glGenFramebuffers")) {
         straighten();
@@ -185,6 +196,28 @@ bool Window::open_with(int kind, unsigned flags, bool may_bend) {
     context_ = nullptr;
     window_ = nullptr;
     return false;
+}
+
+// Of the kind that the window was opened for. On Windows an OpenGL ES can bring no light to a display that is brighter than white (hdr_windows.h), so whoever wants
+// that and has such a display gets an ordinary one. Nothing changes for all others.
+void* Window::make_context() {
+    if (needs_normal_one()) {
+        ask_for(kNormal, settings_.has_alpha);
+        if (void* const context = SDL_GL_CreateContext(window_)) return context;
+        log_line("HDR: there is no ordinary OpenGL for it (%s)", SDL_GetError());
+        hdr.never = true;
+    }
+    ask_for(kind_, settings_.has_alpha);
+    return SDL_GL_CreateContext(window_);
+}
+
+bool Window::needs_normal_one() const {
+    if (!hdr.wanted || hdr.never || kind_ == kNormal) return false;
+#if defined(_WIN32)
+    return look_at_hdr_display(window_).on;
+#else
+    return is_wanted("hdr");
+#endif
 }
 
 // Each new context begins by bending what is drawn, if its window is one that does.
@@ -225,10 +258,11 @@ void Window::swap() { SDL_GL_SwapWindow(window_); }
 
 bool Window::can_lose_context() const {
 #if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
-    return true;
+    constexpr bool kTakesAny = true;  // the system does, at any time
 #else
-    return settings_.loses;
+    constexpr bool kTakesAny = false;
 #endif
+    return kTakesAny || settings_.loses || may_change_;
 }
 
 void Window::lose_context() {
@@ -237,8 +271,9 @@ void Window::lose_context() {
     has_context_ = false;
     lose_for_a_moment();
 #else
+    if (is_wanted("changes")) kind_ = kind_ == kNormal ? kEmbedded : kNormal;  // as on Windows, when HDR is switched on
     SDL_GL_DeleteContext(context_);
-    context_ = SDL_GL_CreateContext(window_);
+    context_ = make_context();
     take_context();
 #endif
 }
