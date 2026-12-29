@@ -34,6 +34,20 @@ public:
     explicit Life(const RoomModels& rooms)
         : rooms_(rooms), threads_(rooms), glimmers_(rooms), wings_(rooms), village_(rooms), season_(rooms), guests_(rooms) {}
 
+    // What reaches the room from the air above it. Keep rolling for pollen and petals before deciding whether
+    // to let them in: the same dice choose the sparks at the next hearth.
+    struct Air {
+        bool sheltered = false;
+        static Air of(const RoomModel& room) { return {room.relief.indoors && (room.floor == 0 || room.floor == 6)}; }
+        Wings::Kinds wings(Wings::Kinds kinds) const {
+            if (sheltered) kinds.butterflies = kinds.birds = 0;
+            return kinds;
+        }
+        void drift(Particles& particles, const Particle& one) const {
+            if (!sheltered) particles.add(one);
+        }
+    };
+
     void open(Quality quality);
     void clear();
 
@@ -98,6 +112,7 @@ private:
     Particles particles_{160};
     std::vector<Particle> shown_;
     std::vector<ParticleDrawing::Piece> pieces_;
+    Air air_;
     Wings wings_;
     VillageLife village_;
     SeasonAir season_;
