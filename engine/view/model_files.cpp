@@ -21,7 +21,8 @@ namespace {
 constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest", "everywhere/large-chest", "everywhere/green-present",
                                   "everywhere/red-present", "everywhere/ribbon-chest", "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
                                   "village/slab-table", "village/dark-table", "village/round-stool", "village/crate",
-                                  "village/blue-bed", "village/open-bed", "village/low-bed"};
+                                  "village/blue-bed", "village/open-bed", "village/low-bed",
+                                  "village/wardrobe", "village/cabinet", "village/drawers", "village/long-drawers", "village/short-drawers", "village/till"};
 static_assert(std::size(kFiles) == kNames);
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
