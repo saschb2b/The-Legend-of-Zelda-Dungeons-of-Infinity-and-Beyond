@@ -1,0 +1,1 @@
+- **Switching HDR on says what goes on.** The first time a graphics driver needs some seconds to get ready for that light. Meanwhile a window says "Preparing HDR", and after a moment a small light with a line that grows. The light before the title no longer stands still for seconds at a start with HDR either.

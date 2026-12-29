@@ -317,6 +317,8 @@ void Play::resume() {
 bool Play::renew(std::string& error) {
     if (programs_) engine_->hd_view.prepare_in_forest(false);
     programs_.reset();
+    changes_light_ = false;
+    aside_ = 0;
     if (drawing_.graphics.largest_texture() == 0) return true;
     if (program_->window.hdr.may_come) drawing_.graphics.expect_bright();
     const bool is_there = drawing_.renew(Window::find_function, error);
@@ -324,13 +326,6 @@ bool Play::renew(std::string& error) {
     if (is_there) suspend();
     resume();
     return is_there;
-}
-
-bool Play::prepare_again() {
-    resume();
-    const bool goes_on = drawing_.graphics.prepare_again();
-    suspend();
-    return goes_on;
 }
 
 void Play::leave() {
@@ -502,7 +497,7 @@ bool Play::draw(const ShownPart& part) {
     engine_->passage.before();
     if (engine_->passage.is_drawn()) draw_rooms();
     engine_->passage.over(window.width(), window.height());
-    if (holds || window.hdr.needs_context) draw_sign();
+    if (holds || window.hdr.needs_context) draw_sign(holds ? "NovaLoading_Over" : "NovaHDR_Over");
     engine_->overlay.draw(window.width(), window.height());
     if (workshop_.active()) {
         drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());
@@ -528,7 +523,7 @@ bool Play::draw(const ShownPart& part) {
     else if (waits && keeping_ != Graphics::Keeping::kHere) drawing_.graphics.forget_programs();  // The quality is found, and nobody wants another one now.
     // One of them from time to time, if there is a new one: a context can also be lost in front of the player.
     constexpr int kEvery = 30;
-    if (++pictures_ % kEvery == 0) drawing_.graphics.save_pictures(1);
+    if (++pictures_ % kEvery == 0 && !aside_) drawing_.graphics.save_pictures(1);
     drawing_.graphics.end_rest();
     if (split_->is_on()) split_->get_ready();
     drawing_.graphics.suspend();
@@ -627,8 +622,8 @@ void Play::linger(int steps, double seconds, bool sample) {
 }
 
 // Over the picture of a game that stands still
-void Play::draw_sign() {
-    const int script = engine_->scripts.find_function("NovaLoading_Over");
+void Play::draw_sign(const char* name) {
+    const int script = engine_->scripts.find_function(name);
     if (script >= 0) engine_->passage.cover(Value::reference(Thing::kScript, script), program_->window.width(), program_->window.height());
 }
 
