@@ -181,6 +181,7 @@ void Vista::clear() {
         only_sky_ = false;
     }
 #endif
+    forest_.stop();
     rooms_.clear();
     lighting_.clear();
     staging_.clear();
@@ -379,12 +380,15 @@ bool Vista::try_out() {
         graphics_.remove_texture(canvas);
         first_.drawings = graphics_.count_held();
     }
-    const bool goes_on = graphics_.send_portion(kPortion);
+    bool goes_on = graphics_.send_portion(kPortion);
+    // The first step outside has its own lens, shadows and status display. Let the driver see those here too.
+    if (!goes_on) goes_on = forest_.work(quality_, FirstUses::kForest, shaders_.all_asked_for(), kPortion, shaders_.are_bright());
     const double seconds = Stopwatch::now() - begun;
     first_.portions++;
     first_.seconds += seconds;
     first_.longest = std::max(first_.longest, seconds);
     if (goes_on) return true;
+    forest_.stop();
     first_.is_through = true;
     time_.add(first_.seconds);
     char text[120];

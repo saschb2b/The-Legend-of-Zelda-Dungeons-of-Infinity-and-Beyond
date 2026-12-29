@@ -12,6 +12,7 @@
 
 #include "draw/drawing.h"
 #include "view/effects.h"
+#include "view/first_uses.h"
 #include "view/fitting.h"
 #include "view/grove.h"
 #include "view/heights.h"
@@ -162,6 +163,7 @@ private:
         int portions = 0;                 // of which so many have gone out so far,
         double seconds = 0, longest = 0;  // and all of them took so long, and one of them
     } first_;
+    FirstUses forest_{graphics_};
     Quality wanted_ = Quality::kSmallest;    // for the next picture. Its shaders may still be missing
     double loaded_ = 0, loaded_before_ = 0;  // of all that is waited for, and what of that was for another quality
     Quality quality_ = Quality::kSmallest;

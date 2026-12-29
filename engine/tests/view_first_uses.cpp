@@ -50,6 +50,8 @@ void test_names(Drawing& drawing) {
         }
         printf("quality %d: %d of %d shaders are not in the list:%s\n", quality + 1, count, all, missing.c_str());
     }
+    shaders.set.want_bright(true);
+    for (const int shader : shaders.of(Quality::kBest)) known.insert(drawing.graphics.shader_name(shader));
     // Those of our pages lie in the pack, and are not here.
     for (const std::string_view name : listed) {
         check(known.count(name) || name.substr(0, 4) == "shd_", "there is no shader \"" + std::string(name) + "\" any more");
@@ -102,7 +104,7 @@ void test_drawing(Drawing& drawing, Quality quality) {
     const bool blends = graphics.blending();
     FirstUses uses(graphics);
     int seen = 0;
-    for (const FirstUses::Place place : {FirstUses::kTitle, FirstUses::kRooms}) {
+    for (const FirstUses::Place place : {FirstUses::kTitle, FirstUses::kForest, FirstUses::kRooms}) {
         int portions = 0;
         const int before = uses.done().count;
         test::forget_calls();

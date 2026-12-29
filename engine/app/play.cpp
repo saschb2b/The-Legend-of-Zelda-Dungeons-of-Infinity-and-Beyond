@@ -396,7 +396,7 @@ void Play::draw_for_rooms() {
     const ShaderSet& shaders = engine_->hd_view.shaders();
     constexpr double kPortion = 0.025;
     const double began = Clock::now();
-    const bool more = room_drawings_.work(shaders.requested(), FirstUses::kRooms, shaders.all_asked_for(), kPortion);
+    const bool more = room_drawings_.work(shaders.requested(), FirstUses::kRooms, shaders.all_asked_for(), kPortion, shaders.wants_bright());
     program_->spent.add(TimeSpent::kDrawing, "first drawings", Clock::now() - began);
     if (more) return;
     drawn_rooms_ = static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright();

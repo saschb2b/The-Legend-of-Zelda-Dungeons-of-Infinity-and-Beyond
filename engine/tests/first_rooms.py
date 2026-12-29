@@ -9,8 +9,12 @@ import argparse
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
 
 WALK = """1 day 5 10
 1 safe
@@ -69,6 +73,7 @@ def walk(args, folder):
 
 
 if __name__ == '__main__':
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('program')
     parser.add_argument('port')
