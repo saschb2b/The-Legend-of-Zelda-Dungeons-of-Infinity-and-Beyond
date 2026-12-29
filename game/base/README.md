@@ -3,9 +3,14 @@
 Rooms, objects and sizes by Justin Bohemier, from version 1.1.6, with his permission.
 
 These tables describe the game before [our additions](../../engine/docs/ADDITIONS.md).
-For now only the comparison test reads them. The program still reads the original.
-The four starting rooms are here. The templates that fill a dungeon and the plans
-that connect its rooms still come from the download.
+The build packs them with the [room templates](rooms) and [floor plans](plans).
+The program takes the scripts from the compiled game. The two PortMaster
+packages supply the same sheets, masks, sounds and controller lists.
+
+[The media reader](../../engine/data/media.cpp) lists the byte positions in
+each package. Sheet sizes stop after the last PNG chunk. The checksums here
+cover exactly the bytes the game uses. A different script or extra picture
+in the download has no effect on the game.
 
 ## Following an entry
 

@@ -34,7 +34,7 @@ def run(given, folder, quality, commands, steps, *more, joins=JOINS, **how):
     (folder / 'options.ini').write_text(f'[Display]\r\nHD2D="1"\r\nHD2DQuality="{quality}"\r\n')
     # The first one has to press something before, otherwise the second one's button makes that controller his
     call = [given.program, '--additions', given.pack, '--saves', str(folder), '--hidden', '--fast', '--strict', '--every-picture', '--seed', '1', '--screen', given.size,
-            '--steps', str(steps), '--input', '240:12:244', *more, given.original]
+            '--steps', str(steps), '--room-memory', str(16 * given.heroes), '--input', '240:12:244', *more, given.original]  # as much for each of them as one alone has in a test, whatever they share
     for number, who in enumerate(('--second', '--third', '--fourth')[:given.heroes - 1]):
         call[-1:-1] = [who, f'{joins + number * NEXT}:1:{joins + number * NEXT + 6}']
     return subprocess.run(call, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=600, **how)
