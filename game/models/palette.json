@@ -21,5 +21,7 @@
   "umber": {"matter": "wood", "gloss": 0.14, "colours": ["51402F"], "swatch": 34},
   "ochre": {"matter": "wood", "gloss": 0.14, "colours": ["996633"], "swatch": 35},
   "spice": {"matter": "wood", "gloss": 0.14, "colours": ["986840"], "swatch": 49},
-  "cream": {"matter": "sand", "gloss": 0.14, "colours": ["D0C8A0"], "swatch": 90}
+  "cream": {"matter": "sand", "gloss": 0.14, "colours": ["D0C8A0"], "swatch": 90},
+  "olive": {"matter": "wood", "gloss": 0.14, "colours": ["887040"], "swatch": 11},
+  "pine-cloth": {"matter": "cloth", "gloss": 0.12, "colours": ["F0D0AE"], "swatch": 32}
 }
