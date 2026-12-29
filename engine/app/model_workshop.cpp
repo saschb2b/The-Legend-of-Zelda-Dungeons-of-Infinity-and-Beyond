@@ -31,10 +31,11 @@ Pixels drawing(const Game& game, ModelFiles::Name model) {
     int index = -1, width = 32, height = 32, x = 0, y = 0;
     struct Drawing {
         ModelFiles::Name name;
-        int column, row, size;
+        int column, row, width, height;
     };
-    constexpr Drawing kFurniture[] = {{kPegged, 62, 76, 32}, {kWaved, 50, 76, 32}, {kSlabTable, 54, 76, 32},
-                                      {kDarkTable, 58, 76, 32}, {kRoundStool, 50, 88, 16}, {kCrate, 48, 91, 16}};
+    constexpr Drawing kFurniture[] = {{kPegged, 62, 76, 32, 32}, {kWaved, 50, 76, 32, 32}, {kSlabTable, 54, 76, 32, 32},
+                                      {kDarkTable, 58, 76, 32, 32}, {kRoundStool, 50, 88, 16, 16}, {kCrate, 48, 91, 16, 16},
+                                      {kBlueBed, 50, 80, 32, 48}, {kOpenBed, 54, 80, 32, 48}, {kLowBed, 58, 80, 32, 40}};
     for (const Drawing& piece : kFurniture) {
         if (piece.name != model) continue;
         for (const auto& tiles : game.tilesets) {
@@ -42,7 +43,8 @@ Pixels drawing(const Game& game, ModelFiles::Name model) {
             index = tiles.picture;
             x = piece.column * 8;
             y = piece.row * 8;
-            width = height = piece.size;
+            width = piece.width;
+            height = piece.height;
             break;
         }
     }
@@ -97,7 +99,7 @@ bool ModelWorkshop::open(const Options& options, Files& files, const Game& game,
             }
         }
         // Give these pieces the vacant place of the waved table in this preview only.
-        if (which >= kStool && which <= kCrate) name_ = kWaved;
+        if (which >= kStool && which <= kLowBed) name_ = kWaved;
         // Keep the preview independent of the last adventure. Nothing in
         // this room should write a save that changes the next visit.
         files.seal(true);
