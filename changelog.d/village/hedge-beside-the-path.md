@@ -1,0 +1,1 @@
+- **The winter hedge looks full even up close.** Leaves fill the gaps beneath the red berries by the stable and the graveyard.

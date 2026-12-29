@@ -261,6 +261,21 @@ void test_roots() {
                        "the yellow bush spreads over its stems and still draws in under its widest part");
         }
     }
+    // Between the winter berries one sees through to the snow if the lower branches taper too soon.
+    for (Tree tree : all_trees(6)) {
+        if (tree.picture != kPinkBush) continue;
+        tree.snows = true;
+        for (int i = 0; i < kTreeVariants; i++) {
+            const Plant plant = grow_tree(tree, i);
+            double left = tree.middle, right = tree.middle;
+            for (const Corner& c : plant.crown) {
+                if (unpack(c).shape != static_cast<int>(PlantShape::kHollow) || c.z < 0 || c.z > 5) continue;
+                left = std::min<double>(left, c.x);
+                right = std::max<double>(right, c.x);
+            }
+            check(tree.middle - left > 0.6 * tree.radius && right - tree.middle > 0.6 * tree.radius, "the lower branches fill both sides of the berry hedge");
+        }
+    }
     std::vector<Corner> post;
     add_stake(post, {}, {0, 0, 9}, 1.5, 1);
     int bark = 0;
