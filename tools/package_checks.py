@@ -13,20 +13,26 @@ from clang import readers
 LAST_START, STOP = 100, 113  # seconds from the start, including downloads
 DOCKER = Path('platforms/docker')
 FLAGS = '-std=gnu++17 -O3 -DNDEBUG -ffp-contract=off -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror'
-# Keep the package images and their Debian snapshots. Only the compilers and SDL headers are needed here.
+# Keep the package images and their Debian snapshots. Only the compilers and SDL headers are needed here. The browser's compiler is Clang and none of the
+# other two systems, so it also speaks for Android and Apple: what only Linux and Windows use has to be left out there.
 INSTALL = r"""
 if [ "$1" = linux ]; then
     sed -i -e 's/^deb /# deb /' -e 's/^# deb \(http:\/\/snapshot\)/deb [check-valid-until=no] \1/' /etc/apt/sources.list
     package=g++
     compiler=g++
+elif [ "$1" = web ]; then
+    package=
+    compiler=em++
 else
     sed -i -E '/^# (http:.*)/{s//Check-Valid-Until: no\nURIs: \1/;n;d}' /etc/apt/sources.list.d/debian.sources
     package=g++-mingw-w64-x86-64-win32
     compiler=x86_64-w64-mingw32-g++-win32
 fi
 shift
-apt-get update -qq >&2
-DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$package" > /tmp/install || { tail /tmp/install >&2; exit 1; }
+if [ "$package" ]; then
+    apt-get update -qq >&2
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$package" > /tmp/install || { tail /tmp/install >&2; exit 1; }
+fi
 command -v "$compiler" >/dev/null
 "$compiler" --version | head -1 >&2
 # The only records on stdout are compiler exit codes paired with filenames.
@@ -96,14 +102,14 @@ def main(base, scripts):
     if not files:
         print('No changed package sources.')
         return 0
-    print(f'GCC and MinGW, {len(files)} files:', *files, flush=True)
-    with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(2) as pool:
+    print(f'GCC, MinGW and Emscripten, {len(files)} files:', *files, flush=True)
+    with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(3) as pool:
         try:
             headers(folder)
         except subprocess.CalledProcessError as error:
             print(f'::warning::SDL header setup failed ({error.cmd[0]}, exit {error.returncode}). Skipped: {", ".join(files)}')
             return 0
-        jobs = {system: pool.submit(check, system, files, folder, scripts, start) for system in ('linux', 'windows')}
+        jobs = {system: pool.submit(check, system, files, folder, scripts, start) for system in ('linux', 'windows', 'web')}
         warnings, failed = [], False
         for system, job in jobs.items():
             results, reason = job.result()
