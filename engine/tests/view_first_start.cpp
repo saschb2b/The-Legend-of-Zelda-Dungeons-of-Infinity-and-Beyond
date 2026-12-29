@@ -140,17 +140,17 @@ void test_computers() {
 }
 
 void test_driver() {
-    const std::string on = "1", off = "0", measured = "1 2 0 0 0 2", mark = "1";
-    const auto start = [](const std::string* view, const std::string* quality, const std::string* slow, double third) {
+    const std::string on = "1", off = "0", mark = "2.000000";
+    const auto start = [](const std::string* view, const std::string* slow, double third) {
         DriverTrial trial;
-        trial.read(view, quality, slow);
+        trial.read(view, slow);
         for (double seconds : {0.125, 0.125, third, 0.25, 60.0}) {
             if (trial.needs_picture()) trial.took(seconds, seconds);
         }
         return trial;
     };
     for (double third : {0.01, 1.999}) {
-        const auto quick = start(nullptr, nullptr, nullptr, third);
+        const auto quick = start(nullptr, nullptr, third);
         check(quick.count() == 4 && !quick.slow() && !quick.flat(), "even at 2.499 seconds the usual title follows");
     }
     DriverTrial busy;
@@ -159,15 +159,18 @@ void test_driver() {
     DriverTrial failed;
     failed.took(0.25, 0.5, false);
     check(failed.slow() && failed.flat() && !failed.needs_picture() && failed.work() == 0.25, "a failed drawing ends the test with its real time");
-    const auto exact = start(nullptr, nullptr, nullptr, 2.0);
+    const auto exact = start(nullptr, nullptr, 2.0);
     check(exact.count() == 4 && exact.slow() && exact.flat(), "2.5 seconds are enough");
-    const auto above = start(nullptr, nullptr, nullptr, 2.001);
+    const auto above = start(nullptr, nullptr, 2.001);
     check(above.count() == 4 && above.slow() && above.flat(), "2.501 seconds give the flat view");
     for (const std::string* view : {&on, &off}) {
-        const auto old = start(view, nullptr, nullptr, 2.251);
-        check(old.count() == 3 && old.flat() && old.slow(), "the old view setting alone proves nothing and the fourth can wait");
-        const auto known = start(view, &measured, nullptr, 3.0), chosen = start(view, nullptr, &mark, 3.0);
-        check(!known.count() && !known.slow() && known.flat() == (view == &off), "a computer that has shown the title is past the test");
+        const auto quick = start(view, nullptr, 0.1), slow = start(view, nullptr, 3.0);
+        check(quick.count() == 4 && !quick.slow() && quick.flat() == (view == &off), "a quick driver keeps the earlier choice");
+        check(slow.count() == 3 && slow.slow() && slow.flat(), "a slow driver switches to flat, even with an earlier choice");
+        const auto first = start(view, &on, 3.0);
+        check(!first.count() && first.slow() && first.flat() == (view == &off), "a slow driver is tried only once");
+        const auto known = start(view, &off, 3.0), chosen = start(view, &mark, 3.0);
+        check(!known.count() && !known.slow() && known.flat() == (view == &off), "a quick driver is tried only once");
         check(!chosen.count() && chosen.slow() && chosen.flat() == (view == &off), "who turns it back on keeps that choice");
     }
 }
