@@ -16,6 +16,8 @@
 - Realistic clothes on simple bodies work well; plain faces and rich cloth is an old way of small figures. Yoshida looks through old fashion magazines ([Creative Uncut](https://www.creativeuncut.com/artist-profile-akihiko-yoshida.html)).
 - Not the same on both sides: one sleeve, one glove, one open button. A mirrored figure looks made by a machine ([SIGGRAPH, appeal](https://education.siggraph.hosting.acm.org/static/HyperGraph/animation/character_animation/principles/appeal.htm)).
 - Something that is loose (a coat tail, a cloth, a plait) shows movement and direction from above.
+- **A new one joins a family.** Put all who are there already beside each other and write down what *every* one of them wears: which garment, cut how, in which colour, with what belt. The new one gets the same, cut for their own trade. Hat, hair, hands and tools tell them apart. Clothes that change colour with what is earned have to change into the same colours as everybody's.
+- What is laid over in front goes left over right, seen from who wears it. The other way round is how the dead are dressed in Japan. Look at it after the figure has been mirrored.
 
 ## Checks
 

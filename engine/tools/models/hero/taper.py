@@ -23,19 +23,25 @@ MATTERS = {
     **taper_gear.MATTERS,
     'lip line': (104, 40, 40), 'teeth': (250, 240, 224), 'mouth': (96, 26, 34), 'tongue in mouth': (216, 94, 84),
     'skin': (184, 118, 80), 'shade': (130, 74, 56), 'shade2': (142, 84, 60), 'blush': (196, 112, 82), 'lip': (188, 88, 74), 'white': (250, 244, 230), 'iris': (246, 178, 44), 'iris dark': (164, 84, 22), 'iris light': (255, 216, 112), 'sheen': (226, 164, 122), 'pupil': (22, 16, 20), 'glint': (255, 255, 250, 0, 1), 'spark': (255, 178, 70, 0, 1), 'scar': (216, 152, 118), 'brow': (36, 26, 32), 'line': (24, 16, 20),
-    'hair': (46, 38, 56), 'hair2': (60, 50, 74), 'hair3': (36, 29, 44), 'hair light': (92, 79, 114), 'streak': (232, 226, 218), 'hat': (232, 219, 186), 'pan': (186, 164, 124), 'under': (120, 82, 76), 'under2': (158, 110, 86), 'char': (50, 38, 38), 'scorch': (166, 128, 88), 'seam': (204, 188, 152), 'wax2': (188, 132, 70), 'binding': (122, 88, 62), 'hole': (26, 20, 24), 'dull': (134, 144, 160, 0.8), 'warm': (255, 208, 120, 0, 1), 'deep': (92, 100, 116, 0.8), 'straw': (190, 172, 146, 0.8), 'burnt': (116, 122, 158, 0.8), 'gold': (250, 206, 126, 0.6), 'gold2': (214, 188, 150, 0.8), 'tin': (150, 156, 160, 0.7), 'ember': (255, 128, 38, 0, 1), 'band': (214, 98, 34),
-    'wax': (238, 194, 112), 'coat': (70, 82, 122), 'coat2': (52, 60, 94), 'coat3': (92, 106, 150), 'mended': (98, 104, 128), 'stitch2': (122, 138, 184), 'lining': (232, 104, 30), 'lining2': (178, 72, 24), 'trousers': (80, 67, 90), 'trousers2': (48, 38, 56), 'boots': (104, 66, 46), 'cuff': (154, 106, 66), 'sole': (50, 38, 38), 'welt': (206, 166, 110), 'tongue': (62, 40, 34), 'lace': (240, 208, 142), 'stitch': (214, 180, 128),
-    'glove': (170, 118, 70), 'glove2': (112, 72, 44), 'brass2': (166, 114, 52), 'belt': (92, 58, 40), 'brass': (214, 164, 76, 0.7), 'iron': (84, 86, 96, 0.5), 'steel': (176, 186, 198, 0.9), 'edge': (232, 238, 244, 0.9), 'grip': (196, 178, 140),
+    'hair': (46, 38, 56), 'hair2': (60, 50, 74), 'hair3': (36, 29, 44), 'hair light': (92, 79, 114), 'streak': (232, 226, 218), 'hat': (243, 230, 192), 'pan': (208, 182, 134), 'under': (120, 82, 76), 'under2': (158, 110, 86), 'char': (50, 38, 38), 'scorch': (166, 128, 88), 'seam': (204, 188, 152), 'wax2': (188, 132, 70), 'binding': (224, 88, 20), 'hole': (26, 20, 24), 'dull': (134, 144, 160, 0.8), 'warm': (255, 208, 120, 0, 1), 'deep': (92, 100, 116, 0.8), 'straw': (190, 172, 146, 0.8), 'burnt': (116, 122, 158, 0.8), 'gold': (250, 206, 126, 0.6), 'gold2': (214, 188, 150, 0.8), 'tin': (150, 156, 160, 0.7), 'ember': (255, 128, 38, 0, 1), 'band': (240, 98, 18),
+    'wax': (238, 194, 112), 'coat': (40, 132, 104), 'coat2': (20, 82, 74), 'coat3': (76, 194, 136), 'mended': (108, 154, 112), 'stitch2': (156, 214, 156), 'enamel': (34, 58, 126), 'sash': (212, 150, 70), 'sash2': (116, 70, 42), 'lining': (246, 106, 18), 'lining2': (194, 72, 18), 'trousers': (68, 52, 94), 'trousers2': (42, 32, 60), 'boots': (76, 44, 32), 'cuff': (100, 60, 40), 'sole': (50, 38, 38), 'welt': (156, 114, 72), 'tongue': (62, 40, 34), 'lace': (240, 208, 142), 'stitch': (214, 180, 128),
+    'glove': (166, 58, 34), 'glove2': (108, 38, 28), 'brass2': (166, 114, 52), 'belt': (92, 58, 40), 'brass': (214, 164, 76, 0.7), 'iron': (84, 86, 96, 0.5), 'steel': (176, 186, 198, 0.9), 'edge': (232, 238, 244, 0.9), 'grip': (196, 178, 140),
     'mirror': (188, 158, 116, 0.6), 'glow': (244, 186, 98, 0.5), 'solder': (128, 98, 72), 'soot': (92, 74, 66), 'recess': (56, 38, 38),
-    'flame': (255, 226, 120, 0, 1), 'glass': (255, 176, 66, 0, 1), 'pouch': (124, 82, 52), 'shirt': (222, 208, 182), 'shirt2': (238, 228, 206), 'linen': (206, 192, 166)}
+    'flame': (255, 226, 120, 0, 1), 'glass': (255, 176, 66, 0, 1), 'pouch': (124, 82, 52), 'shirt': (238, 228, 206), 'shirt2': (248, 240, 222), 'linen': (206, 192, 166)}
 
-STANDS = dict(hips=(-1.0, .1, -.70), below=(14, -3, -14), above=(-12, -7, 13), head=(8, -13, -8), feet=((2.6, -2.1, 0), (-2.2, .9, 0)), toes=((.50, -1, 0), (-.62, -1, 0)), knees=((.45, -1, 0), (-.35, -1, 0)),
+# How she stands is who she is: upright on one straight leg, the feet close together, one hand on her tool and a fist on her hip, her head a little to one side as if she looked something over. Bent knees belong
+# to danger (`wary`).
+STANDS = dict(hips=(-1.05, .1, -.16), below=(8, -2, -12), above=(-9, -9, 11), head=(10, -11, -10), feet=((1.75, -1.25, 0), (-1.15, .35, 0)), toes=((.62, -1, 0), (-.22, -1, 0)), knees=((.40, -1, 0), (-.10, -1, 0)),
               wind=(1.6, 1.7, .9), plait=((.4, 3.0, 14.4), (-.6, 4.4, 11.8), (-1.2, 4.6, 8.8), (-1.0, 5.4, 6.2), (-2.6, 6.8, 4.6), (-4.2, 8.0, 5.0)), shield=(.66, -.74, .12), locks=(0, 0, 0),
               shrug={-1: (0, 0), 1: (0, 0)}, loose=dict(right=.7, left=0.0))
-HANGS = (3.0, -.75, 15.25), (.20, .78, -.59), (-.86, -.2, -.44)  # her sheath: its mouth as the body has it, where it goes, and where the back of the blade looks
+FIST = (-2.25, -.37, 14.97), (.78, -.61, .16), (-.68, .20, -.71), (-.64, .19, .74)  # on her hip, as the body has it: where, what it would hold, its back, its elbow
+OPENS, CLOSED, SKIRT = .50, 1.75, 3.7  # her tunic: how wide its neckline goes for each unit of height, how far above the belt it begins, and how long it is in front
+# Her sheath lies along her hip and thigh, its broad side to her, edge up, over the cloth and in two straps: its mouth as the body has it, where it goes, and where the back of the blade looks. In there the
+# blade is so much smaller than in her hand, or it would stand out behind her like an oar.
+HANGS, STOWED = ((3.10, -.80, 15.2), (.10, .50, -.86), (.05, -.86, -.50)), .80
 POSES = {
-    # Nothing in her hands: how the game shows her nearly always. One hand lies on the grip
-    'rest': dict(STANDS, right=((-5.0, -.6, 6.75), (.10, -1, -.10), (-.24, .02, -1), (-1, .9, -.1)), left='grip', knife='hip', fingers={-1: .42}),
+    # Nothing in her hands: how the game shows her nearly always
+    'rest': dict(STANDS, right='waist', left='grip', knife='hip', fingers={-1: .75}),
     # The blade held out while she walks on
     'stand': dict(STANDS, right=((-5.8, -2.6, 7.15), (-.66, -.56, -.35), (-.35, .1, -1), (-1, .8, -.1)), left=((4.9, .5, 7.2), (.1, -1, -.1), (.24, .02, -1), (1, .9, -.1)), back=(0, 0, 1), knife='hand', fingers={1: .42}),
     # The blow, which is also how she draws: the other hand pulls the sheath back
@@ -55,16 +61,33 @@ for of in POSES.values():
 
 # Lean and long-legged, the shoulders of somebody who pulls herself up on posts
 BUILD = dict(HERS, hand_left=1.04, hand_right=1.46)
+# Seen from the side her eyes lie so much deeper, in heights of her head, and her line from chin to brow comes ahead: (height, how far, how far to each side, how square). A nose alone that came ahead was a peg:
+# what makes it one is the way back to the lips. So the lips come most, up to the line from tip to chin, the chin a little, and the ridge rises evenly from between her eyes, 27 degrees off the face.
+ASIDE = .060, ((.02, 0, .11, 4), (.05, .020, .11, 4), (.07, .030, .11, 4), (.09, .033, .11, 4), (.13, .034, .10, 4), (.15, .036, .095, 4), (.17, .040, .09, 4), (.19, .042, .085, 4), (.205, .038, .08, 3.6),
+               (.225, .032, .07, 3), (.245, .029, .062, 2.4), (.265, .028, .06, 2.4), (.285, .026, .056, 2.4), (.31, .023, .05, 2.3), (.34, .017, .046, 2.3), (.38, .012, .044, 2.2), (.42, .008, .042, 2.2),
+               (.46, .004, .04, 2.1), (.50, .002, .04, 2), (.54, 0, .04, 2))
+
+# When one sees her from the side and from above, she turns her face so much of the way to who plays: (standing, going somewhere), from her right and from her left. Half the way was "too much into my camera":
+# who runs looks where they run. On her left the brim and the long lock hang lower, so there it is a little more.
+SHARES = (.30, .22), (.38, .32)
 
 
 def hat_at(w):
-    return w.head_at + w.head_ways @ vec(0, .062, .700) * w.b['head'], w.head_ways @ angles(0, -17, -7)
+    """Where the rim of its crown goes round her bald skull: in front at the hairline, above the ears, and behind below the widest part of the head, so that it holds and her face stays free. It lay
+    an eighth of a head higher once, and looked as if one could still pat it down."""
+    return w.head_at + w.head_ways @ vec(0, .066, .580) * w.b['head'], w.head_ways @ angles(0, -25, -7)
 
 
-WICK_END = np.array((.365, 7.46, 13.75))  # as it hangs in the neutral pose, where a flame can burn
+def drum(z):
+    """How wide the crown is so far above its rim: the skull with a finger of hair, narrower towards the top."""
+    return 3.52 - .035 * z - .038 * z * z
+
+
+OVAL, HIGH, CREASE = 1.05, 3.48, 2.16  # her hat: so much longer than wide, how high its crown is, and how far from the middle of its top the crease runs
+WICK_END = np.array((.365, 6.68, 11.86))  # as it hangs in the neutral pose, where a flame can burn
 BITE = 11.0  # where the lamp flared up, in degrees from the front to her left
-SCALLOPS = ((3.9, -2.75, 1.30), (5.2, -3.15, 1.40), (6.7, -3.05, 1.28), (8.2, -2.60, 1.40), (3.6, -1.3, 1.25), (3.6, .9, 1.35), (4.5, 2.45, 1.50), (6.0, 2.50, 1.32), (7.3, 2.15, 1.38), (8.7, 1.80, 1.45), (5.6, 0, 2.9), (5.6, -1.4, 2.0), (7.6, -.5, 2.6))
-SPARKS = ((66, 6.7, .24), (80, 5.5, .13), (-50, 6.5, .17))  # what flew out of it: near the bite, smaller further away
+BURNT = 3.0, .08  # what is gone in front: from here on, and so much further ahead for each unit to the side. A bite with two points beside it looked like horns from behind, where the player sees her most
+SPARKS = ((84, 6.4, .24), (97, 5.3, .13), (112, 6.8, .16))  # what flew out of it: near the burnt edge, smaller further away
 
 
 def uneven(x, y, k=1.0):
@@ -78,10 +101,15 @@ def brim(x, y):
     t = np.clip((r - 3.3) / 4.95, 0, 1.25)
     b = math.radians(BITE)
     u, v = math.sin(b) * x - math.cos(b) * y, math.cos(b) * x + math.sin(b) * y
-    burnt = np.min([np.hypot(u - p, v - q) - s for p, q, s in SCALLOPS], axis=0)
+    inner = 8.25 + .14 * np.sin(7 * a + 1) + .10 * np.sin(4 * a) - r
+    burnt = (BURNT[0] + BURNT[1] * (np.abs(v) - 4) + .19 * np.sin(2.3 * v + .8) + .09 * np.sin(5.3 * v) - u) / math.hypot(1, BURNT[1])
+    # Where the burnt edge meets the rim its corner has gone too
+    h = np.maximum(2.0 - np.abs(burnt - inner), 0) / 2.0
+    near = np.clip((2.4 - burnt) / 1.2, 0, 1)
+    burnt = burnt * (1 - near) + (np.minimum(burnt, inner) - h * h * .5) * near
     sparks = np.min([np.hypot(x - math.sin(math.radians(c)) * q, y + math.cos(math.radians(c)) * q * 1.03) - s for c, q, s in SPARKS], axis=0)
-    high = t ** 1.8 * (-.30 + .58 * np.cos(2 * (a - 1.45)) + .42 * np.exp(-((a + .55) / .7) ** 2) + .16 * np.sin(3 * a + .6) + .10 * np.sin(5 * a + 2.0)) + (.34 + .28 * smooth(-1, 1, v)) * t * np.exp(-np.maximum(burnt, 0) / .55)
-    return high, burnt, sparks, 8.25 + .14 * np.sin(7 * a + 1) + .10 * np.sin(4 * a) - r
+    high = t ** 1.8 * (-.30 + .58 * np.cos(2 * (a - 1.45)) + .42 * np.exp(-((a + .55) / .7) ** 2) + .50 * np.exp(-((math.pi - np.abs(a)) / .7) ** 2) + .16 * np.sin(3 * a + .6) + .10 * np.sin(5 * a + 2.0)) + (.34 + .28 * smooth(-1, 1, v)) * t * np.exp(-np.maximum(burnt, 0) / .55)
+    return high, burnt, sparks, inner
 
 
 def hat(cut, w, wind=(0, 0, 0)):
@@ -89,7 +117,7 @@ def hat(cut, w, wind=(0, 0, 0)):
     still glows. It is also where she keeps all she works with: the band is her wick, wound round the crown, and behind it stick her tapers."""
     at, ways = hat_at(w)
     k = w.b['head'] / 7.7
-    there = lambda angle, r, z: at + ways @ vec(math.sin(math.radians(angle)) * r, -math.cos(math.radians(angle)) * r * 1.03, z) * k
+    there = lambda angle, r, z: at + ways @ vec(math.sin(math.radians(angle)) * r, -math.cos(math.radians(angle)) * r * OVAL, z) * k
 
     def sheet(q):
         x, y, z = q.T
@@ -123,16 +151,16 @@ def hat(cut, w, wind=(0, 0, 0)):
     def pressed_in(q):
         x, y, z = q.T
         x = x - .07 * np.maximum(z - 1.5, 0)  # it leans a little
-        r, a = np.hypot(x, y / 1.03), np.arctan2(x, -y)
+        r, a = np.hypot(x, y / OVAL), np.arctan2(x, -y)
         return x, y, z, r, a, np.exp(-((a + .62) / .40) ** 2) * smooth(.8, 2.0, r)
 
     def crown(q):
         """Not a round one: a drum that narrows, higher behind than in front, its flat top set in with a crease all round, as hats for work are pressed. Where her hand takes it off, it is pressed in."""
         x, y, z, r, a, dent = pressed_in(q)
-        edge = 3.02 + .26 * y / 3 + .12 * x / 3 - .42 * dent
+        edge = HIGH + .24 * y / 3 + .12 * x / 3 - .42 * dent
         pressed = .13 * np.exp(-((z - 1.92) / .20) ** 2) - .14 * np.exp(-((z - 1.52) / .14) ** 2)
-        wall = (r - (3.46 + pressed - .20 * np.maximum(z - 1.7, 0) + .10 * np.exp(-((z - edge) / .22) ** 2)) + .50 * dent * smooth(1.5, 2.8, z)) * .92
-        top = (z - edge + .25 * np.exp(-((r + .4 * dent - 2.42) / .29) ** 2) + .12 * smooth(2.5, 2.1, r) - .10 * np.maximum(1 - (r / 2.2) ** 2, 0)) * .60
+        wall = (r - (drum(z) + pressed + .10 * np.exp(-((z - edge) / .22) ** 2)) + .50 * dent * smooth(2.0, 3.4, z)) * .90
+        top = (z - edge + .23 * np.exp(-((r + .4 * dent - CREASE) / .26) ** 2) + .12 * smooth(CREASE + .08, CREASE - .28, r) - .10 * np.maximum(1 - (r / (CREASE - .2)) ** 2, 0)) * .60
         h = np.maximum(.17 - np.abs(wall - top), 0)
         return np.maximum(np.maximum(wall, top) + h * h / .68, .2 - z)
 
@@ -140,17 +168,17 @@ def hat(cut, w, wind=(0, 0, 0)):
         def colours(q, way):  # dust lies in the crease
             x, y, z, r, a, dent = pressed_in(q)
             name = np.full(len(q), 'hat', '<U10')
-            name[(np.abs(r + .4 * dent - 2.42) < .15) & (z > 1.9)] = 'pan'
+            name[(np.abs(r + .4 * dent - CREASE) < .14) & (z > 2.5)] = 'pan'
             return name
-        places, triangles, normals = skin(crown, (-3.9, -4.0, .1), (3.9, 4.0, 4.3), .08)
+        places, triangles, normals = skin(crown, (-3.9, -4.0, .1), (3.9, 4.0, 4.9), .08)
         places, triangles, normals, names = painted(places, triangles, normals, colours, 2)
         return [(at + places * k @ ways.T, triangles, normals @ ways.T, names)]
     cut.begin('crown')
     cut.later.append((cut.part, made_crown))
     # Her wick is the band. What is left over hangs down behind and glows.
     cut.begin('wick')
-    winds = 4.45
-    line = [there(172 + 360 * k, 3.63, 1.28 - .36 * k) for k in np.linspace(0, winds, 200)]
+    winds = 6.0
+    line = [there(172 + 360 * k, drum(max(1.90 - .36 * k, 0)) + .17, 1.90 - .36 * k) for k in np.linspace(0, winds, 260)]
     cut.tube(line, .215, 'band', 8)
     cut.begin('wick end')
     blow = ways.T @ np.asarray(wind, float)
@@ -178,7 +206,7 @@ def hat(cut, w, wind=(0, 0, 0)):
     face_ = frame(out, ways[:, 2])
     cut.begin('badge')
     disc = lambda r, d: [q + face_ @ vec(math.cos(a) * r, math.sin(a) * r * 1.08, d) for a in np.linspace(0, 2 * math.pi, 25)[:-1]]
-    cut.lathe([disc(.80, -.12), disc(.86, .0), disc(.80, .16), disc(.64, .20), disc(.60, .10), disc(.01, .10)], lambda i, j: 'brass' if i < 3 else 'coat2')
+    cut.lathe([disc(.80, -.12), disc(.86, .0), disc(.80, .16), disc(.64, .20), disc(.60, .10), disc(.01, .10)], lambda i, j: 'brass' if i < 3 else 'enamel')
     cut.plane([q + face_ @ vec(x * 1.7, y * 1.7, .15) for x, y in bent([(.02, .32), (.02, .32), (.13, .10), (.17, -.08), (.11, -.23), (0, -.28), (-.11, -.23), (-.17, -.08), (-.10, .06), (-.05, .16)], 26)], 'ember')
 
 
@@ -197,7 +225,9 @@ def tail(cut, w, turned, wind, long=8.8):
             t = t_ * (1 - bite[j])
             angle = 56 + 116 * u[j]
             a, back = math.radians(angle), angle / 170
-            r = 1.74 + (2.3 + 1.0 * back) * t ** .80 + (.62 * v[j] ** 1.4 - .22) * t ** .7
+            beside = angle - 80 - 42 * t  # Her sheath holds it down there, and before it, or a corner stands out like a wing.
+            pressed = (turned > 0) * .64 * math.exp(-(beside / (27 if beside > 0 else 70)) ** 2)
+            r = 1.74 + ((2.3 + 1.0 * back) * t ** .80 + (.62 * v[j] ** 1.4 - .22) * t ** .7) * (1 - pressed)
             p = vec(turned * math.sin(a) * r * 1.10, -math.cos(a) * r * .92 + .05, 15.5 - long * (.72 + .42 * back ** 2) * t)
             push = wind * t ** 1.5 * (.35 + .75 * back)
             grid[i, j] = w.wear(p) + (push * (.55, 1, .8) if turned * wind[0] < 0 else push)
@@ -221,16 +251,16 @@ def tail(cut, w, turned, wind, long=8.8):
 
 
 def lapel(cut, w, turned, form, half):
-    """What is turned back of the coat: its loud lining, wide at the chest, with a point and a notch, standing off a little. `half`: how much the coat opens for each unit of height."""
+    """What is turned back of the coat, wide at the chest, with a point and a notch, standing off a little, bound in its loud lining. All of it in that colour made her chest one with her skin from far away. `half`: how much the coat opens for each unit of height."""
     chest, place = w.ways(18.0), lambda x, z: w.wear(vec(0, -1.0, 16.2)) + w.ways(18.0) @ vec(x, 0, z)
     into = chest @ unit(vec(-turned * .34, 1, -.10))
-    high = np.concatenate([np.linspace(.0, 2.62, 17), np.linspace(2.70, 4.0, 8)])
-    wide = np.interp(high, (0, .7, 1.7, 2.62, 2.70, 3.1, 4.0), (.05, .32, .74, 1.16, .60, .64, .46))
+    high = np.linspace(CLOSED, 4.0, 22)
+    wide = np.interp(high - CLOSED, (0, .35, .95, 1.45, 2.3), (.06, .42, .86, .92, .50))
     lift = np.interp(np.linspace(0, 1, 10), (0, .15, .6, 1), (.05, .17, .15, .06))
     grid = np.empty((len(high), 10, 3))
     for i, (z, much) in enumerate(zip(high, wide)):
-        rise = .20 * min(z / 2.6, 1) * (z <= 2.62)
-        x = turned * (z * half + .02 + much * np.linspace(0, 1, 10))
+        rise = .16 * min((z - CLOSED) / .9, 1)
+        x = turned * ((z - CLOSED) * half + .02 + much * np.linspace(0, 1, 10))
         starts = np.array([place(x_, z + rise * k) for x_, k in zip(x, np.linspace(0, 1, 10))]) - into * 3
         on = first(form, starts, into, 9, 120)
         good = np.flatnonzero(np.abs(form(on)) < .12)
@@ -240,9 +270,50 @@ def lapel(cut, w, turned, form, half):
         grid[i] = on[good[np.abs(np.arange(10)[:, None] - good).argmin(axis=1)]] - into * lift[:, None]
     grid = grid[::-1] if turned > 0 else grid[::-1, ::-1]  # from above, to the right
     cut.begin('lapels')
-    cut.cloth(grid, .15, lambda i, j: 'lining2' if j == (7 if turned > 0 else 1) else 'lining', 'lining', 'lining')
-    edge = [place(turned * (z * half + .10 + much), z + .1 * min(z / 2.6, 1)) for z, much in zip(high[1:17:2], wide[1:17:2])]
+    cut.cloth(grid, .15, lambda i, j: 'lining' if (j if turned > 0 else 8 - j) >= 7 else 'coat3', 'lining', 'lining')
+    edge = [place(turned * ((z - CLOSED) * half + .10 + much), z + .08) for z, much in zip(high[1:17:2], wide[1:17:2])]
     stroke(cut, 'lapel shade', form, edge, into, (.02, .10, .13, .10), 'coat2', .02, 16, reach=9)
+
+
+def wrapped(cut, w, form):
+    """Her tunic is laid over in front, so that two layers are between her and a flame: her left side over the right one once she is turned over, the other way round is for the dead. The edge goes
+    from the point of the neckline to the belt."""
+    chest, place = w.ways(18.0), lambda x, z: w.wear(vec(0, -1.0, 16.2)) + w.ways(18.0) @ vec(x, 0, z)
+    into = chest @ unit(vec(-.18, 1, -.10))
+    high, across = np.linspace(CLOSED + .06, .22, 14), np.linspace(-.34, 0, 5)
+    starts = np.array([[place((CLOSED - z) * .60 + .04 + x, z) for x in across] for z in high])
+    on = first(form, starts.reshape(-1, 3) - into * 3, into, 9, 120).reshape(starts.shape)
+    cut.begin('wrap')
+    cut.cloth(on - into * np.array([.03, .11, .13, .11, .03])[None, :, None], .10, lambda i, j: 'lining', 'lining', 'lining')
+
+
+def skirt(cut, w, turned):
+    """The tunic below the belt in front: short, so that she can climb, and laid over like the rest of it. It goes with her thighs."""
+    over = turned < 0  # the upper one of both
+    first_, last = (-34, 70) if over else (24, 70)
+    rows, u = 22, np.linspace(0, 1, 27 if over else 13)
+    grid = np.empty((rows, len(u), 3))
+    for i, t in enumerate(np.linspace(0, 1, rows)):
+        for j, k in enumerate(u):
+            angle = first_ + (last - first_) * k
+            a = math.radians(angle)
+            r = 1.80 + .62 * t ** .8 + .10 * t * math.cos(a * 5.2 + .6) - .10 * (not over)
+            grid[i, j] = w.wear(vec(turned * math.sin(a) * r * 1.08, -math.cos(a) * r * .94 + .05, 15.5 - (SKIRT + .9 * (abs(angle) / 70) ** 2 - .35 * (not over)) * t))
+
+    legs, flat = thicker(both(.2, w.leg(1), w.leg(-1)), .26 - .06 * (not over)), grid[1:].reshape(-1, 3).copy()
+    for _ in range(6):  # where a thigh comes forward, it takes the cloth along
+        flat += slopes(legs, flat) * np.clip(-legs(flat), 0, .4)[:, None]
+    grid[1:] = flat.reshape(rows - 1, -1, 3)
+    for _ in range(3):
+        grid[1:, 1:-1] = grid[1:, 1:-1] * .5 + (grid[1:, :-2] + grid[1:, 2:]) * .25
+
+    def cloth(i, j):
+        k = j if turned > 0 else len(u) - 2 - j
+        if i >= rows - 2 or over and k == 0:
+            return 'lining'
+        return 'stitch2' if i == rows - 4 and k % 3 else 'coat2' if over and i > 3 and k in (6, 11) or not over and i > 4 and k == 4 else 'coat'
+    cut.begin(f'skirt{turned}')
+    cut.cloth(grid if turned > 0 else grid[:, ::-1], .20, cloth, 'lining', 'lining')
 
 
 def creases(shape, a, b, front, folds, count=12):
@@ -400,8 +471,20 @@ def sheath_of(p):
     held = {side_: ((side__ * 5, 0, 8), (0, -1, 0), (0, 0, -1), (side__, 1, 0)) for side_, side__ in (('right', -1), ('left', 1))}
     w = Person(dict(p, **held), BUILD)
     hips = w.ways(15.2)
-    mouth, way, back = HANGS
-    return w.wear(vec(*mouth)), hips @ unit(vec(*way)), hips @ unit(vec(*back))
+    # Its weight keeps it upright while her hips tilt a little, and its mouth goes with them. If she lies down, so does all of it.
+    turned = math.atan2(hips[1, 0], hips[0, 0])
+    level = np.array(((math.cos(turned), -math.sin(turned), 0), (math.sin(turned), math.cos(turned), 0), (0, 0, 1)))
+    heavy = .55 * (1 - smooth(18, 50, math.degrees(math.acos(min(hips[2, 2], 1)))))
+    mouth, way, back = (vec(*v) for v in HANGS)
+    ways = [unit(hips @ unit(v) * (1 - heavy) + level @ unit(v) * heavy) for v in (way, back)]
+    return w.wear(mouth), *ways
+
+
+def on_hip(p):
+    """Her fist there, wherever her hips are."""
+    held = {side_: ((side__ * 5, 0, 8), (0, -1, 0), (0, 0, -1), (side__, 1, 0)) for side_, side__ in (('right', -1), ('left', 1))}
+    w = Person(dict(p, **held), BUILD)
+    return w.wear(vec(*FIST[0])), *(w.ways(15.0) @ unit(vec(*way)) for way in FIST[1:])
 
 
 def build(pose='rest'):
@@ -412,6 +495,8 @@ def build(pose='rest'):
     mouth, along, spine_way = sheath_of(p)
     if pose == 'swing':  # pulled out of the way, so that it is seen beside the hat and not above it. It lies as the blade has left it: broad side up, the back behind
         along, spine_way = unit(vec(.74, .56, -.37)), unit(vec(-.56, .74, 0))
+    if p['right'] == 'waist':
+        p['right'] = on_hip(p)
     if p['left'] == 'grip':
         p['left'] = (mouth - along * 1.35, -along, vec(-.5, -.9, .1), (1, .75, -.35))
     if p['left'] == 'sheath':
@@ -420,7 +505,7 @@ def build(pose='rest'):
     chest = w.frames[-1]
     spine = np.array(w.places)
     head_and_hat(cut, w, p, pose)
-    # Neck and shoulders are free. A shirt, and over it a coat whose sleeves she has torn off, because they caught fire once too often. Its lapels show the lining.
+    # Neck and shoulders are free. A shirt, and over it a coat whose sleeves she has torn off, because they caught fire once too often. Its lapels are bound in the lining.
     trunk, two = w.trunk(), (1, -1)
     place = lambda x, y, z: w.wear(vec(x, y, z))
     arms = {s: w.arm(s) for s in two}
@@ -433,17 +518,17 @@ def build(pose='rest'):
     linen = both(.30, thicker(trunk, .10), limb(place(-.70, -.94, 18.28), place(.70, -.94, 18.28), .86))
     put(cut, 'shirt', within(.06, beyond(linen, *waist), neckline), spine, 2.6, 'shirt', .11)
     put(cut, 'shirt hem', within(.05, beyond(thicker(linen, .07), *waist), neckline, lambda q: -neckline(q) - .26), spine[8:], 2.6, 'shirt2', .10)
-    at_v, ways_v = place(0, -1.0, 16.2), w.ways(18.0)
+    at_v, ways_v = place(0, -1.0, 16.2) + w.ways(18.0) @ vec(0, 0, CLOSED), w.ways(18.0)
     opening = lambda half, low_: (lambda q: wedge((q - at_v) @ ways_v, half, low_, 9))
     holes = [side(place(s * sh * .82, .1, 20.0), -(chest @ unit(vec(s, .06, .30)))) for s in two]  # where the sleeves were
     around_neck = thicker(w.neck_shape(), .34)
-    coat = without(.06, beyond(thicker(trunk, .24), *waist), opening(.33, -.05), around_neck, *holes)
+    coat = without(.06, beyond(thicker(trunk, .24), *waist), opening(OPENS, -.05), around_neck, *holes)
     put(cut, 'coat', coat, spine, 2.8, 'coat', .11)
     torn = [lambda q, h=h: np.abs(h(q) - .02) - .13 for h in holes]
-    put(cut, 'torn', within(.05, without(.05, beyond(thicker(trunk, .33), *waist), opening(.33, -.05), around_neck), both(.01, *torn)), spine[6:], 2.8, 'lining', .10)
+    put(cut, 'torn', within(.05, without(.05, beyond(thicker(trunk, .33), *waist), opening(OPENS, -.05), around_neck), both(.01, *torn)), spine[6:], 2.8, 'lining', .10)
 
     for s_ in two:
-        lapel(cut, w, s_, thicker(trunk, .26), .33)
+        lapel(cut, w, s_, thicker(trunk, .26), OPENS)
         # Cut to her form: a seam from the arm over the breast to the belt, and two folds where the belt draws the cloth in
         cloth = thicker(trunk, .24)
         ahead = chest @ vec(0, 1, -.05)
@@ -463,24 +548,29 @@ def build(pose='rest'):
         face_ = frame(out, w.ways(z)[:, 2])
         cut.begin(f'button{i}')
         cut.lathe([[on + face_ @ vec(math.cos(a) * r_, math.sin(a) * r_, d) for a in np.linspace(0, 2 * math.pi, 15)[:-1]] for r_, d in ((.23, .0), (.23, .10), (.14, .17), (.01, .18))], 'brass')
-    around = [place(math.sin(math.radians(a)) * 1.42, -math.cos(math.radians(a)) * 1.06 + .20, 24.5) for a in np.linspace(50, 310, 27)]  # the collar lies low, so that her neck stays free
-    down = np.vstack([first(trunk, q, -chest[:, 2], 6, 80)[0] for q in around])
-    for _ in range(4):
-        down[1:-1] = down[1:-1] * .5 + (down[:-2] + down[2:]) * .25
-    roll = chain(between([q + chest[:, 2] * .16 for q in down[::2]], 40), np.interp(np.linspace(0, 1, 40), (0, .10, .5, .90, 1), (.06, .24, .32, .24, .06)), .04)
-    put(cut, 'collar', roll, down, .8, 'lining', .09)
+    # The band of the neckline goes on around her neck, as a kimono has it: low beside the throat, high behind, and it stands off so that her nape is free. In the colour of the lining it was taken for her neck.
+    round_ = np.linspace(50, 310, 41)
+    foot = np.array([place(math.sin(math.radians(a)) * 1.40, -math.cos(math.radians(a)) * 1.22 + .42, 24.5) for a in round_])
+    foot = np.vstack([first(trunk, q, -chest[:, 2], 7, 90)[0] for q in foot])
+    for _ in range(5):
+        foot[1:-1] = foot[1:-1] * .5 + (foot[:-2] + foot[2:]) * .25
+    behind = np.sin(np.radians(round_ - 50) * 180 / 260)[:, None]
+    out = np.array([chest @ vec(math.sin(math.radians(a)), -math.cos(math.radians(a)), 0) for a in round_])
+    stands = [foot + chest[:, 2] * (up * (.26 + .30 * behind) - .10) + out * off for up, off in ((1.25, .13), (.85, .15), (.45, .12), (0, .05))]
+    cut.begin('collar')
+    cut.cloth(np.array(stands), .15, 'coat3', 'lining', 'lining')
     trousers_and_boots(cut, w, trunk)
     # The wide belt in which she hangs when she works on a post, with an iron ring on each side. Nothing else is on it: all she needs is in her hat.
     girth = lambda q: ((q - place(0, 0, 15.75)) @ w.ways(15.75))
     wide_belt = lambda more, half: (lambda q: np.maximum(trunk(q) - more, np.abs(girth(q)[:, 2] - .10 * girth(q)[:, 1]) - half - .10 * np.clip(girth(q)[:, 1], -1, 1.2)))
-    put(cut, 'belt', within(.08, wide_belt(.36, .56)), spine[:12], 2.6, 'belt', .10)
-    put(cut, 'belt edge', within(.04, without(.03, wide_belt(.41, .62), wide_belt(.9, .44))), spine[:12], 2.6, 'cuff', .10)
+    put(cut, 'belt', within(.08, wide_belt(.36, .64)), spine[:12], 2.6, 'sash', .10)
+    put(cut, 'belt edge', within(.04, without(.03, wide_belt(.41, .70), wide_belt(.9, .54))), spine[:12], 2.6, 'sash2', .10)
     front = first(thicker(trunk, .40), place(.12, -4, 15.7), w.ways(15.7) @ vec(0, 1, 0), 4)[0]
     face_ = frame(w.ways(15.7) @ vec(.06, -1, .06), w.ways(15.7)[:, 2])
     cut.begin('buckle')
     corner = lambda half, high, d: [front + face_ @ vec(x * half, y * high, d) for x, y in ((-1, -.8), (-.8, -1), (.8, -1), (1, -.8), (1, .8), (.8, 1), (-.8, 1), (-1, .8))]
-    cut.lathe([corner(.36, .30, -.05), corner(.36, .30, .14), corner(.62, .54, .16), corner(.66, .58, .06), corner(.66, .58, -.05)], 'brass')
-    cut.tube([front + face_ @ vec(-.52, 0, .20), front + face_ @ vec(.10, 0, .25), front + face_ @ vec(.52, 0, .20)], .09, 'brass', 7)
+    cut.lathe([corner(.28, .26, -.05), corner(.28, .26, .14), corner(.46, .44, .16), corner(.50, .48, .06), corner(.50, .48, -.05)], 'iron')
+    cut.tube([front + face_ @ vec(-.38, 0, .20), front + face_ @ vec(.10, 0, .25), front + face_ @ vec(.40, 0, .20)], .08, 'brass', 7)
     for s_ in two:
         on = first(thicker(trunk, .36), place(s_ * 4, -.45, 15.7), w.ways(15.7) @ vec(-s_, 0, 0), 4)[0]
         out = w.ways(15.7) @ unit(vec(s_, -.35, 0))
@@ -488,8 +578,10 @@ def build(pose='rest'):
         cut.begin(f'ring{s_}')
         cut.tube([on + ring_ @ vec(math.cos(a) * .42, math.sin(a) * .50 - .30, .14 + .10 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 21)], .10, 'iron', 8, ends=False)
         cut.box(on + ring_ @ vec(0, .18, .06), (.24, .16, .14), ring_, 'belt', cut=.3)
+    wrapped(cut, w, thicker(trunk, .26))
     for turned in (1, -1):
         tail(cut, w, turned, p['wind'])
+        skirt(cut, w, turned)
     # Her left arm is bare, linen wound round the lower half. The right one is in a glove for hot glass, made for somebody much larger.
     for turned, name in ((-1, 'right'), (1, 'left')):
         a = w.arms[turned]
@@ -507,13 +599,19 @@ def build(pose='rest'):
             glove(cut, w, a, lower)
             if p['knife'] == 'hand':
                 taper_gear.knife(cut, a['at'], p[name][1], p['back'], wind=p['wind'], size=p.get('large', 1.0))
-    taper_gear.saya(cut, mouth, along, spine_way)
+    there = taper_gear.saya(cut, mouth, along, spine_way, STOWED)
     if p['knife'] == 'hip':
-        taper_gear.knife(cut, mouth - along * 2.9, along, spine_way, drawn=False, wind=np.asarray(p['wind']) * .2)
-    on = first(thicker(trunk, .36), place(4, -.6, 15.75), w.ways(15.7) @ vec(-1, 0, 0), 4)[0]
-    cut.begin('hanger')  # one strap of leather around it, sewn to the belt
-    over = mouth + along * 1.0
-    cut.cloth([[on + vec(0, y, .55), (on + over) / 2 + vec(.1, y, .75), over + vec(.15, y, .62), over + vec(1.0, y, .1), over + vec(.9, y, -.55)] for y in (-.42, 0, .42)], .16, 'belt', 'cuff', 'cuff')
+        taper_gear.knife(cut, mouth - along * 2.9 * STOWED, along, spine_way, drawn=False, wind=np.asarray(p['wind']) * .2, size=STOWED)
+    # Two straps from her belt hold it, one at its mouth and one lower down behind. With one alone a sheath swings at every step.
+    for y, at, wide in ((3.95, -.75, .50), (7.4, 1.35, .36)):
+        cut.begin('hanger')
+        low, high = taper_gear.sides(y)
+        ring = lambda y, more=.13: [there((low + high) / 2 + math.copysign(abs(math.cos(a)) ** .35, math.cos(a)) * ((high - low) / 2 + more), y, math.copysign(abs(math.sin(a)) ** .35, math.sin(a)) * (.46 + more)) for a in np.linspace(0, 2 * math.pi, 25)]
+        cut.cloth([ring(y - wide), ring(y), ring(y + wide)], .14, 'belt', 'cuff', 'cuff')
+        on = first(thicker(trunk, .36), place(4, at, 15.75), w.ways(15.7) @ vec(-1, 0, 0), 4)[0]
+        near = min(ring(y), key=lambda q: np.linalg.norm(q - on))
+        side_ = unit(np.cross(near - on, w.ways(15.7) @ vec(1, 0, 0))) * wide * .8
+        cut.cloth([[on + k * side_ + vec(-.1, 0, .35), on + k * side_ + vec(.16, 0, .1), (on + near) / 2 + k * side_ + vec(.26, 0, 0), near + k * side_ + vec(.10, 0, 0)] for k in (-1, 0, 1)], .14, 'belt', 'cuff', 'cuff')
     if earned is not None:
         a = w.arms[1]
         behind, out = w.on_arm(1, .62)[0], unit(p['shield'])  # nothing of her arm comes through it
