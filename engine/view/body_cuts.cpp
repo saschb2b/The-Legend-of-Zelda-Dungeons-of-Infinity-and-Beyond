@@ -17,7 +17,7 @@ Vector turning_point(Breaks what, int which) {
     if (what == Breaks::kPumpkin) return {PumpkinForm::kX, PumpkinForm::kY, PumpkinForm::of(which).middle()};
     // Glass does not count for whoever throws it: it turns around what stands in it (BodyCuts::globe_of).
     if (what == Breaks::kGlobe) return {kGlobeMiddle.x, kGlobeMiddle.y - 0.1, std::array{6.0, 4.7, 5.2, 3.9}[static_cast<size_t>(which % BodyCuts::kGlobes)]};
-    return what == Breaks::kSkull ? Vector{kSkullX, kSkullY, kSkullMiddle} : Vector{kPotX, kPotY, kPotMiddle};
+    return what == Breaks::kSkull ? Vector{kSkullX, kSkullY, kSkullMiddle} : Vector{kPotX, kPotY, PotLine::profile().middle};
 }
 
 Shell wall_of(Breaks what, int which) { return what == Breaks::kPumpkin ? pumpkin_rind(which) : what == Breaks::kGlobe ? globe_glass() : skull_wall(); }
