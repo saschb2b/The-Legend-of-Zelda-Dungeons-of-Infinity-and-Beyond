@@ -138,6 +138,7 @@ WindowSettings App::window_settings() {
     window.fixed = options_.width > 0;
     window.hdr = options_.hdr;
     window.hdr.is_away = is_hdr_away();
+    window.hdr.is_black = options_.hidden && environment("BEYOND_TEST_HDR_BLACK") == "1";
     window.before_hdr = [this] { hdr_trial_.begin(); };
     window.pretends = options_.touched;
     window.touch = options_.touch;

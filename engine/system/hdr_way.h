@@ -41,6 +41,8 @@ public:
     virtual bool show() = 0;
     // The same picture once more, for a display that is faster than the game.
     virtual bool show_again() = 0;
+    // A number for what the display got last, another one for every other picture. 0 for a black one, and where nobody can look. It takes some milliseconds.
+    virtual uint32_t look_back() { return 0; }
 
     // How bright the brightest spot of the pictures is from now on, and all of one at most, both in the measure of the display (HdrDisplay).
     virtual void announce(const HdrDisplay& display, float brightest, float whole) = 0;

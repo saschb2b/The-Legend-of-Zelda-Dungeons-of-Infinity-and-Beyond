@@ -51,6 +51,8 @@ public:
     bool show() override;
     // It costs a copy, but nothing is drawn.
     bool show_again() override;
+    // At a strip across the middle, as Direct3D has it.
+    uint32_t look_back() override;
 
     void announce(const HdrDisplay&, float, float) override {}  // Windows wants to hear nothing of that, nobody would do anything with it
     const std::string& reason() const override { return reason_; }
@@ -62,6 +64,7 @@ public:
 private:
     struct Parts;
     bool finish(bool good);
+    std::vector<uint16_t> read(int from, int rows);
 
     std::unique_ptr<Parts> parts_;
     std::string reason_;
