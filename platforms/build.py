@@ -335,7 +335,7 @@ def metainfo(version, entry, online):
     rating = ET.SubElement(component, 'content_rating', type='oars-1.1')
     answers = {'violence-cartoon': 'moderate', 'violence-fantasy': 'moderate', 'violence-bloodshed': 'mild', 'violence-desecration': 'mild',
                'drugs-alcohol': 'moderate', 'language-profanity': 'mild', 'language-humor': 'mild', 'money-gambling': 'moderate',
-               'social-info': 'mild'}  # checks for updates
+               'social-info': 'moderate'}  # optional anonymous statistics
     if online:
         answers.update({'social-chat': 'mild', 'social-info': 'intense'})
     for key, value in answers.items():

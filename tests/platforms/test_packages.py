@@ -120,6 +120,7 @@ class ComputerTests(Case):
         for picture in pictures:
             image = picture.find('image')
             self.assertTrue(image.text.startswith(build.HOME + 'media/linux/'))
+            self.assertEqual((image.get('width'), image.get('height')), ('1280', '720'))
             file = build.ROOT / 'web' / image.text.removeprefix(build.HOME)
             with file.open('rb') as stream:
                 self.assertEqual(stream.read(8), b'\x89PNG\r\n\x1a\n')
