@@ -12,6 +12,7 @@
 #include "view/in_depth.h"
 #include "view/kinds.h"
 #include "view/lamp_shade.h"
+#include "view/thing_shapes.h"
 #include "view/openings.h"
 #include "view/rows.h"
 #include "view/shade_maps.h"
@@ -1059,9 +1060,10 @@ void Standing::draw_flame(const Frame& frame, const Stand& stand, float left) {
     use(frame, kNothing);
     one.kind = Burning::kBowl;
     one.own = frame.lighting.own_of_flame(stand.middle, stand.spot.y);
-    one.x = stand.middle;
-    one.y = stand.spot.y - 6;
-    one.z = stand.spot.z + 8;
+    const auto mark = torch_flame();
+    one.x = stand.middle + mark.x;
+    one.y = stand.spot.y + mark.y;
+    one.z = stand.spot.z + mark.z;
     one.now = frame.lighting.burning().at(one.kind, one.own, frame.time);
     one.tall = 16.5f;
     one.gone = 1 - left;

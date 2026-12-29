@@ -147,6 +147,7 @@ class SiteTest(unittest.TestCase):
     def test_everything_in_media_is_shown(self):
         text = ''.join((site.ROOT / name).read_text() for name in ('web/index.html', 'web/home.js', 'web/world.js', 'README.md'))
         shown = [re.escape(name) for name in re.findall(r'media/([^"\'`\s]+)', text)] + [f'{shot}\\.webp' for shot in site.SHOTS]
+        shown.extend(re.escape(f'linux/{name}.png') for name in build.LINUX_SHOTS)
         shown = [re.compile(re.sub(r'\\\$\\\{\w+\\\}', r'[\\w-]*', name)) for name in shown]
         media = site.ROOT / 'web/media'
         for file in (str(file.relative_to(media)) for file in media.rglob('*') if file.is_file()):

@@ -207,6 +207,7 @@ function NovaPicture_Draw() {
         NovaContextDraw(layout, status_left);
         draw_set_alpha(1);
     }
+    if (prompts) NovaPartyLight_Invite(layout);
     NovaArcade_Prompts(layout);
     if (!common) {
         if (NovaParty_IsOn() && !modal) NovaPartyCrystal_DrawHere(layout);
@@ -222,6 +223,8 @@ function NovaPicture_Draw() {
     if (!night) with (oSave) NovaSaved_DrawOver();
     NovaMenu_DrawLast(0, 0, screen_w, screen_h);
     if (!is_page && !plays) NovaDevice_ShowPlace();
+
+    if (!asks && !is_page && !modal && !ends && beyond_net_host() && beyond_party_most() > 2) NovaTogether_DrawKnock();
 
     // The guest already sees the room, but may have to wait for the host to leave a doorway.
     if (!asks && beyond_party_apart() && !NovaParty_IsOn() && !beyond_net_host()) {

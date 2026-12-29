@@ -7113,8 +7113,8 @@ msgstr "Na mesma tela"
 
 #. The whole page for two players with two controllers
 msgctxt "together.couch_detail"
-msgid "While you play, press a button on a second controller."
-msgstr "Durante o jogo, aperte um botão em um segundo controle."
+msgid "While you play, press {@join} on another controller."
+msgstr "Durante o jogo, aperte {@join} em outro controle."
 
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"
@@ -7175,6 +7175,36 @@ msgstr "Esperando a conexão"
 msgctxt "together.friend"
 msgid "Friend: {name}"
 msgstr "Em dupla com {name}"
+
+#. Host's pause menu and page heading, one word for the four pictures friends enter
+msgctxt "together.code"
+msgid "Code"
+msgstr "Código"
+
+#. Host's first pause row, one short line. A visitor's name can have twelve letters
+msgctxt "together.let_in"
+msgid "Let {name} in"
+msgstr "Aceitar {name}"
+
+#. Host's question about a visitor, one line above No and Yes
+msgctxt "together.let_question"
+msgid "Let {name} in?"
+msgstr "Deixar {name} entrar?"
+
+#. Last row under Say goodbye, for all friends at once
+msgctxt "together.all"
+msgid "Everyone"
+msgstr "Todos"
+
+#. Host's question about ending the game for all guests, one line
+msgctxt "together.all_question"
+msgid "Say goodbye to everyone?"
+msgstr "Despedir-se de todos?"
+
+#. Below the question about one guest leaving, two lines
+msgctxt "together.others"
+msgid "The others can play on."
+msgstr "Os outros podem continuar."
 
 #. Guest's pause menu, one row
 msgctxt "together.leave"

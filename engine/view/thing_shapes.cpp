@@ -13,6 +13,7 @@
 #include "view/built_shapes.h"
 #include "view/camp.h"
 #include "view/mine_carts.h"
+#include "view/model_files.h"
 #include "view/pots.h"
 #include "view/skull.h"
 #include "view/snow_globes.h"
@@ -314,53 +315,32 @@ void add_spikes(ShapeMaker& make) {
     make.add_foot(kX, kY, 8, 8, true);
 }
 
-// A tray of iron with a round rim, and in a hole of its floor a cup that holds the fire. It stands on four feet that spread, and what is between them is dark. It has
-// the colour of the tray's side: what is black in the drawing is too deep for the light, and the tray's floor is drawn red as long as it burns. Only its rim, the slope
-// inside that and the rim of the cup are paler, as they are drawn: hands and pokers have rubbed them bare.
+// Feet, bowl and cup share one drawing. Only the room knows where the
+// drawing lies on the canvas and how much of its fire is still burning.
 void add_torch(ShapeMaker& make) {
-    constexpr double kX = 8, kY = -6.9;
-    constexpr Matter::Kind kMetal = Matter::kIron, kRubbed = Matter::kSteel;  // where hands and pokers have rubbed it bright
-    // The game darkens its drawing pixel by pixel, so in a dark room each side shows a pixel near it. All of a row or a column have one colour, whether it burns or not.
-    constexpr double kPlain = Modeller::kPlain;
-    constexpr Window kAlways = {2.5, 11.5 + kPlain, 13.5, 11.5 + kPlain}, kBare = {1.5, 1.5 + kPlain, 1.5, 9.5 + kPlain}, kLip = {1.5, 5.5 + kPlain, 1.5, 5.5 + kPlain};
-    constexpr ShapeMaker::Spot kSame = {5.5, 11.5 + kPlain};
-    constexpr double kUnder = 3.2;  // its lower side above the floor
-    for (const double back : {-1.0, 1.0}) {
-        for (const double side : {-1.0, 1.0}) {
-            const double x = kX + side * 6.6, y = kY + back * 5.2;
-            const ShapeMaker::Ring foot[] = {{1.45, 1.4, ShapeMaker::kAll, 0, 0.72, kMetal, kSoft, kAlways},
-                                             {1.45, 1.4, ShapeMaker::kAll, 0.9, 0.94, kMetal, kRounded, kAlways},
-                                             {0, 0, ShapeMaker::kAll, 1.5, 1, kMetal, kSoft, kAlways}};
-            make.turn(foot, x, y);
-            make.add_spike({{x, y, 1}, {kX + side * 4.2, kY + back * 3.2, kUnder + 1.4}, 1.05, kSame, kSame, 1.3}, kMetal);
+    const auto& file = ModelFiles::get(ModelFiles::kTorch);
+    const bool fine = file.workshop_detail.value_or(make.detail() >= kFineShapes);
+    for (const auto* name : {"back left", "back right", "front left", "front right", "base", "body", "rim", "well", "cup"}) {
+        const auto* part = file.part(name, fine);
+        if (!part) continue;
+        if (part->name == "body" || part->name == "body.light") make.begin_layer();
+        for (const auto& face : part->faces) {
+            ShapeMaker::Point corners[4];
+            for (int i = 0; i < 4; i++) {
+                const auto& p = face.points[i];
+                // Keep equal depths equal when a part has its own origin.
+                // Ordinary Blender exports have zero remainder.
+                const auto at = p.place() + part->pivot + Vector{p.worn, p.along, p.across};
+                const auto pixel = [](double x) { return std::clamp(x * 16, .5, 15.5); };
+                // Where two rings meet without rising, the old rim is
+                // lit straight on from both above and below.
+                const bool flat = !file.ordinary && face.surface[4 + i] == 1;
+                corners[i] = {{at.x, at.y, at.z}, {p.nx, p.ny, flat ? 0.0 : p.nz}, p.wear, pixel(p.u), Modeller::kPlain + pixel(p.v)};
+            }
+            make.add(corners[0], corners[1], corners[2], corners[3], ModelFiles::paint(face.paint).matter);
         }
     }
-    constexpr ShapeMaker::Ring kBetween[] = {{5.2, 3.6, 1.6, 0, 0.14, kMetal, kSoft, kAlways}, {5.0, 3.6, 1.6, kUnder + 0.2, 0.26, kMetal, kSoft, kAlways}};
-    make.turn(kBetween, kX, kY);
-    make.begin_layer();
-    constexpr ShapeMaker::Ring kRings[] = {
-        {4.2, 3.6, 1.6, kUnder, 0.26, kMetal, kSoft, kAlways},
-        {5.4, 4.6, 2.0, kUnder + 0.6, 0.46, kMetal, kSoft, kAlways},
-        {6.6, 5.4, 2.4, 5.6, 0.74, kMetal, kSoft, kAlways},
-        {6.9, 5.7, 2.5, 7.2, 0.84, kMetal, kRounded, kAlways},
-        {7.4, 6.2, 2.8, 7.7, 0.92, kMetal, kSoft, kAlways},
-        {7.4, 6.2, 2.8, 7.7, 0.74, kRubbed, kSoft, kBare},
-        {7.4, 6.2, 2.8, 8.7, 0.90, kRubbed, kRounded, kBare},
-        {7.0, 5.8, 2.6, 9.1, 0.90, kRubbed, kSoft, kBare},
-        {6.5, 5.2, 2.2, 9.1, 0.90, kRubbed, kRounded, kBare},
-        {6.2, 4.9, 2.0, 8.7, 0.70, kMetal, kSoft, kBare},
-        {5.6, 4.3, 1.8, 7.9, 0.64, kMetal, kSharp, kBare},
-        {5.6, 4.3, 1.8, 7.9, 0.92, kMetal, kSharp, kAlways},
-        {3.9, 3.4, ShapeMaker::kAll, 7.8, 0.86, kMetal, kSharp, kAlways},
-        {3.8, 3.3, ShapeMaker::kAll, 6.8, 0.22, kMetal, kSharp, kAlways},
-        {3.1, 2.7, ShapeMaker::kAll, 6.8, 0.22, kMetal, kSharp, kAlways},
-        {3.0, 2.6, ShapeMaker::kAll, 8.4, 0.90, kRubbed, kRounded, kLip},
-        {2.3, 2.0, ShapeMaker::kAll, 8.4, 0.90, kMetal, kRounded, kLip},
-        {2.0, 1.7, ShapeMaker::kAll, 7.2, 0.26, kMetal, kSharp, kAlways},
-        {0, 0, ShapeMaker::kAll, 7.1, 0.20, kMetal, kSoft, kAlways},
-    };
-    make.turn(kRings, kX, kY);
-    make.add_foot(kX, kY, 10, 8.4, false);
+    if (const auto* foot = file.part("foot", fine)) make.add_foot(foot->pivot.x, foot->pivot.y, 10, 8.4, false);
 }
 
 // --- What miners look for --------------------------------------------------------------------------------------------
@@ -570,6 +550,13 @@ void add_roller(double wide, double deep, double turned, int frame, const SolidP
     make.lay_down(across, across ? ShapeMaker::Vector{0, -kBand, kBand} : ShapeMaker::Vector{kBand, -length, kBand});
     make.add_foot(across ? length / 2 : kBand, across ? -kBand : -length / 2, across ? length / 2 + 1 : kBand, across ? kBand : length / 2 + 1, false);
     make.finish();
+}
+
+ShapeMaker::Vector torch_flame() {
+    const auto& file = ModelFiles::get(ModelFiles::kTorch);
+    const auto* mark = file.part("flame", file.workshop_detail.value_or(true));
+    if (!mark) return {};
+    return {mark->pivot.x - 8, mark->pivot.y, mark->pivot.z};
 }
 
 void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces& to, int frame) {

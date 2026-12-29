@@ -1,0 +1,109 @@
+{
+  "en": {
+    "gpl": "The source code and this package are available under the GPL-3.0 license.",
+    "terms": "The source code is available under the GPL-3.0 license, and the project's terms apply to the downloaded package.",
+    "temple": "A rolling trap in the underwater temple",
+    "battle": "Six knights guard the door",
+    "arcade": "The dance floor in the village arcade"
+  },
+  "de": {
+    "gpl": "Der Quellcode und dieses Paket stehen unter der GPL-3.0.",
+    "terms": "Der Quellcode steht unter der GPL-3.0, für das heruntergeladene Paket gelten die Nutzungsbedingungen des Projekts.",
+    "temple": "Eine rollende Falle im Unterwassertempel",
+    "battle": "Sechs Ritter bewachen die Tür",
+    "arcade": "Die Tanzfläche in der Spielhalle des Dorfes"
+  },
+  "es": {
+    "gpl": "El código fuente y este paquete se distribuyen bajo la licencia GPL-3.0.",
+    "terms": "El código fuente se distribuye bajo la licencia GPL-3.0 y el paquete descargado se rige por las condiciones del proyecto.",
+    "temple": "Una trampa rodante en el templo submarino",
+    "battle": "Seis caballeros custodian la puerta",
+    "arcade": "La pista de baile del salón recreativo de la aldea"
+  },
+  "fr": {
+    "gpl": "Le code source et ce paquet sont disponibles sous licence GPL-3.0.",
+    "terms": "Le code source est disponible sous licence GPL-3.0 et le paquet téléchargé est soumis aux conditions du projet.",
+    "temple": "Un piège roulant dans le temple sous-marin",
+    "battle": "Six chevaliers gardent la porte",
+    "arcade": "La piste de danse de la salle d’arcade du village"
+  },
+  "it": {
+    "gpl": "Il codice sorgente e questo pacchetto sono disponibili con licenza GPL-3.0.",
+    "summary": "Un’avventura d’azione con sotterranei sempre diversi",
+    "terms": "Il codice sorgente è disponibile con licenza GPL-3.0 e al pacchetto scaricato si applicano le condizioni del progetto.",
+    "temple": "Una trappola rotolante nel tempio sommerso",
+    "battle": "Sei cavalieri sorvegliano la porta",
+    "arcade": "La pista da ballo nella sala giochi del villaggio"
+  },
+  "ja": {
+    "gpl": "ソースコードとこのパッケージは GPL-3.0 で公開されています。",
+    "summary": "遊ぶたびにダンジョンが変わるアクションアドベンチャー",
+    "terms": "ソースコードは GPL-3.0 で公開されており、ダウンロードしたパッケージにはプロジェクトの利用規約が適用されます。",
+    "temple": "水中神殿を転がるトゲの罠",
+    "battle": "扉を守る6体の騎士",
+    "arcade": "村のゲームセンターにあるダンスフロア"
+  },
+  "ko": {
+    "gpl": "소스 코드와 이 패키지는 GPL-3.0 라이선스로 공개됩니다.",
+    "summary": "플레이할 때마다 던전이 달라지는 액션 어드벤처",
+    "terms": "소스 코드는 GPL-3.0 라이선스로 공개되며 다운로드한 패키지에는 프로젝트 이용 약관이 적용됩니다.",
+    "temple": "수중 신전에서 굴러오는 함정",
+    "battle": "문을 지키는 여섯 기사",
+    "arcade": "마을 오락실의 댄스 플로어"
+  },
+  "nl": {
+    "gpl": "De broncode en dit pakket zijn beschikbaar onder de GPL-3.0-licentie.",
+    "summary": "Een actieavontuur met telkens nieuwe kerkers",
+    "terms": "De broncode is beschikbaar onder de GPL-3.0-licentie en voor het gedownloade pakket gelden de voorwaarden van het project.",
+    "temple": "Een rollende val in de onderwatertempel",
+    "battle": "Zes ridders bewaken de deur",
+    "arcade": "De dansvloer in de speelhal van het dorp"
+  },
+  "pl": {
+    "gpl": "Kod źródłowy i ten pakiet są dostępne na licencji GPL-3.0.",
+    "summary": "Przygodowa gra akcji z nowymi lochami w każdej rozgrywce",
+    "terms": "Kod źródłowy jest dostępny na licencji GPL-3.0, a pobrany pakiet podlega warunkom użytkowania projektu.",
+    "temple": "Tocząca się pułapka w podwodnej świątyni",
+    "battle": "Sześciu rycerzy strzeże drzwi",
+    "arcade": "Parkiet w wiejskim salonie gier"
+  },
+  "pt-BR": {
+    "gpl": "O código-fonte e este pacote estão disponíveis sob a licença GPL-3.0.",
+    "terms": "O código-fonte está disponível sob a licença GPL-3.0 e o pacote baixado está sujeito aos termos do projeto.",
+    "temple": "Uma armadilha que rola pelo templo submerso",
+    "battle": "Seis cavaleiros guardam a porta",
+    "arcade": "A pista de dança no fliperama da vila"
+  },
+  "ru": {
+    "gpl": "Исходный код и этот пакет доступны по лицензии GPL-3.0.",
+    "summary": "Приключенческий боевик с новыми подземельями в каждой игре",
+    "terms": "Исходный код доступен по лицензии GPL-3.0, а на скачанный пакет распространяются условия использования проекта.",
+    "temple": "Катящаяся ловушка в подводном храме",
+    "battle": "Шесть рыцарей охраняют дверь",
+    "arcade": "Танцпол в деревенском зале игровых автоматов"
+  },
+  "tr": {
+    "gpl": "Kaynak kodu ve bu paket GPL-3.0 lisansıyla sunulur.",
+    "summary": "Her oyunda yeni zindanlar sunan bir aksiyon macerası",
+    "terms": "Kaynak kodu GPL-3.0 lisansıyla sunulur ve indirilen paket için projenin kullanım koşulları geçerlidir.",
+    "temple": "Su altı tapınağında yuvarlanan bir tuzak",
+    "battle": "Kapıyı koruyan altı şövalye",
+    "arcade": "Köyün oyun salonundaki dans pisti"
+  },
+  "zh-Hans": {
+    "gpl": "源代码和本软件包均以 GPL-3.0 许可证发布。",
+    "summary": "每次游玩都有全新迷宫的动作冒险游戏",
+    "terms": "源代码以 GPL-3.0 许可证发布，下载的软件包适用本项目的使用条款。",
+    "temple": "水下神殿中滚动的陷阱",
+    "battle": "守门的六名骑士",
+    "arcade": "村里游戏厅的舞池"
+  },
+  "zh-Hant": {
+    "gpl": "原始碼與本軟體套件皆採用 GPL-3.0 授權條款。",
+    "summary": "每次遊玩都有全新迷宮的動作冒險遊戲",
+    "terms": "原始碼採用 GPL-3.0 授權條款，下載的軟體套件則適用本專案的使用條款。",
+    "temple": "水下神殿中滾動的陷阱",
+    "battle": "守門的六名騎士",
+    "arcade": "村裡遊戲中心的舞池"
+  }
+}

@@ -60,7 +60,11 @@ Another controller is always somebody else as long as there is room for one more
 | in the last ten seconds | somebody else | he goes on with it |
 | before that, or only in a menu | he goes on with it | he goes on with it |
 
-If it was somebody else who went on, the first one soon touches what he had. If that is within four seconds the other one steps out of him, and he has his hero back. While he has the pause page open somebody alone may take up anything. On every other page his own goes on, and whoever has pressed something else comes in if it closes within four seconds.
+If it was somebody else who went on, the first one soon touches what he had. If that is within four seconds the other one steps out of him, and he has his hero back. While he has the pause page open somebody alone may take up anything. On every other page his own goes on, and whoever has pressed something else comes in if it closes within thirty seconds. A short pulse answers the press straight away.
+
+When there is a spare controller, a light invites its player for twelve seconds. Two presses while the other controller lay still distinguish two devices from one that the system shows twice. The keyboard alone never calls up a light. After a change between a controller and the keys or the touch screen the invitation is for eight seconds on what was just taken up. Start there, or Enter on the keys, gives the first hero back and steps the second one out. Otherwise one player simply goes on.
+
+The scripts ask for the invitation only in a quiet room, away from pages, films and the network. The number of adventures in which it was seen stays on this device. After three, or once a friend has joined, it stays away.
 
 Once several play, the first one keeps what he has in his hands. As soon as there is no room for one more, nobody feels a further controller: it may be somebody's in another slot, or a child's. If the first one's own goes, or he plays with keys, he takes up another one with a button that nobody else presses at the same time. So does any other one who plays with keys, as long as nobody could come in with it (`NovaPartyPads_FindEmpty`). Only a key takes the first one's controller out of his hands, not a click: Steam makes a mouse of the pads that some controllers have, and such a one may be somebody else's.
 

@@ -125,7 +125,7 @@ menus.updates.says.* = 270 3
 menus.updates.restarts, menus.updates.saves = 185
 menus.updates.title = 340 serif
 
-# Two friends over the internet: NovaTogetherDraw.gml, and its rows in the main menu and on the pause page. A name has up to twelve letters
+# Friends over the internet: NovaTogetherDraw.gml, and its rows in the main menu and on the pause page. A name has up to twelve letters
 together.title = 102
 together.invite, together.join, together.couch, together.leave, together.goodbye = 139
 together.couch_detail = 310
@@ -135,8 +135,9 @@ together.privacy = 332 3
 together.terms = 332 2
 together.hint.* = 92
 together.friend = 170
-together.leave_question, together.goodbye_question = 232
-together.leave_detail, together.goodbye_detail = 253 3, 159 4
+together.code, together.let_in, together.all = 139
+together.leave_question, together.goodbye_question, together.let_question, together.all_question = 232
+together.leave_detail, together.goodbye_detail, together.others = 253 3, 159 4
 together.error.* = 310
 together.things.* = 85
 together.* = 282

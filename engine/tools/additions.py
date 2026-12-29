@@ -208,6 +208,8 @@ def pack(checker, out):
             info.compress_type, info.external_attr, info.create_system = method, 0o644 << 16, 3
             archive.writestr(info, data)
         add('additions.txt', checker.path.read_bytes(), zipfile.ZIP_DEFLATED)
+        for table in sorted((checker.folder / 'base').glob('*.txt')):
+            add('base/' + table.name, table.read_bytes(), zipfile.ZIP_DEFLATED)
         for name, data in sorted(checker.files.items()):
             add(name, data, zipfile.ZIP_DEFLATED if name.endswith(('sh', '.glb', 'palette.json')) else zipfile.ZIP_STORED)
         base = checker.folder / 'base'
