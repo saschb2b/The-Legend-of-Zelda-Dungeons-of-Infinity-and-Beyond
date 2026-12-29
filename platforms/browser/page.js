@@ -412,7 +412,9 @@ async function play(take = false) {
     const {FS, callMain} = await program;
     await bringSaves().catch(console.error);  // the game starts without them, too
     if (!early) await giveUpFloor();
-    for (const [name, file] of Object.entries(files)) {
+    // A previous visit may have kept the two large level files. The pack now supplies them.
+    for (const name of Object.keys(ORIGINAL.files)) {
+      const file = files[name];
       const path = '/game/' + name;
       FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
       FS.writeFile(path, new Uint8Array(await file.arrayBuffer()), {canOwn: true});

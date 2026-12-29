@@ -60,6 +60,7 @@ if(Facing == UP){
 	switch(State){
 
 		case LinkState.Bow:
+			if(NovaOwn_IsFlat()) break;
 			draw_sprite_ext(BowSprite, 2, x - 12, y - 8, 1, -1, 0, c_white, 1.0);
 			break;
 
@@ -72,9 +73,9 @@ if(Facing == UP){
 }
 
 draw_set_alpha(0.5);
-if(State == LinkState.Descending)
-	draw_sprite(sprite_index, image_index, sprite_xoffset, sprite_yoffset);
-else{
+if(State == LinkState.Descending){
+	if(!NovaOwn_DrawOnStairs(sprite_xoffset, sprite_yoffset)) draw_sprite(sprite_index, image_index, sprite_xoffset, sprite_yoffset);
+}else{
 
 	if(!Cape) NovaDraught_DrawHero();
 
@@ -101,6 +102,7 @@ if(Facing != UP){
 	switch(State){
 
 		case LinkState.Bow:
+			if(NovaOwn_IsFlat()) break;
 
 			switch(image_index){
 				case 0:

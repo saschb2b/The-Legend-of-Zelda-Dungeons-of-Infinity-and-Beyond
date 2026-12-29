@@ -1,0 +1,79 @@
+{
+  "id": 40488,
+  "type": "Main",
+  "x": 1280,
+  "y": 1024,
+  "width": 512,
+  "height": 256,
+  "name": "6",
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Pit": [
+    {"id":42043, "gid":302, "x":144, "y":176, "width":216, "height":15},
+    {"id":42045, "gid":305, "x":184, "y":64, "width":96, "height":15}
+  ],
+  "Holes": [
+    {"id":42042, "gid":46, "x":144, "y":160, "width":216, "height":40},
+    {"id":42044, "gid":46, "x":184, "y":56, "width":96, "height":40}
+  ],
+  "Objs": [
+    {"id":40727, "gid":226, "type":"Light", "x":112, "y":16, "width":32, "height":24},
+    {"id":40728, "gid":226, "type":"Light", "x":304, "y":16, "width":32, "height":24},
+    {"id":40774, "gid":215, "x":416, "y":192, "width":32, "height":16},
+    {"id":40778, "gid":97, "x":288, "y":0, "width":64, "height":96},
+    {"id":40854, "gid":299, "x":248, "y":112, "width":16, "height":16, "properties":{"Index":3}},
+    {"id":40856, "gid":299, "x":256, "y":96, "width":16, "height":16, "properties":{"Index":3}},
+    {"id":40857, "gid":299, "x":384, "y":128, "width":16, "height":16, "properties":{"Index":3}},
+    {"id":40858, "gid":299, "x":368, "y":112, "width":16, "height":16, "properties":{"Index":3}},
+    {"id":40859, "gid":299, "x":392, "y":112, "width":16, "height":16, "properties":{"Index":3}},
+    {"id":40861, "gid":299, "x":368, "y":64, "width":16, "height":16, "properties":{"Index":3}},
+    {"id":40862, "gid":299, "x":360, "y":80, "width":16, "height":16, "properties":{"Index":3}},
+    {"id":40863, "gid":299, "x":352, "y":64, "width":16, "height":16, "properties":{"Index":3}},
+    {"id":40864, "gid":299, "x":424, "y":72, "width":16, "height":16, "properties":{"Index":3}},
+    {"id":40865, "gid":299, "x":312, "y":112, "width":16, "height":16, "properties":{"Index":3}},
+    {"id":40866, "gid":299, "x":296, "y":112, "width":16, "height":16, "properties":{"Index":3}},
+    {"id":40878, "gid":223, "type":"Light", "x":112, "y":216, "width":32, "height":24},
+    {"id":42011, "gid":272, "x":80, "y":40, "width":16, "height":32},
+    {"id":42012, "gid":272, "x":160, "y":40, "width":16, "height":32},
+    {"id":42037, "gid":223, "type":"Light", "x":368, "y":216, "width":32, "height":24},
+    {"id":42041, "gid":225, "type":"Light", "x":472, "y":104, "width":24, "height":32},
+    {"id":42046, "gid":216, "x":224, "y":96, "width":16, "height":16, "properties":{"Text":"-BEWARE-\nMoldorm's Lair->\nTurn back now!"}},
+    {"id":42257, "gid":83, "x":72, "y":88, "width":32, "height":32, "properties":{"Color":"Y", "NoCharger":""}}
+  ],
+  "Water": [
+    {"id":40604, "gid":93, "x":272, "y":56, "width":184, "height":56},
+    {"id":40777, "gid":93, "x":408, "y":112, "width":48, "height":88}
+  ],
+  "WallsUpper": [
+    {"id":40489, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":40490, "gid":10, "x":472, "y":216, "width":24, "height":24},
+    {"id":40491, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":40492, "gid":12, "x":472, "y":16, "width":24, "height":24},
+    {"id":40493, "gid":32, "x":40, "y":16, "width":432, "height":24},
+    {"id":40494, "gid":31, "x":472, "y":40, "width":24, "height":176},
+    {"id":40495, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":40496, "gid":29, "x":40, "y":216, "width":432, "height":24}
+  ],
+  "Doors": [
+    {"id":40506, "gid":4, "x":112, "y":40, "width":32, "height":24},
+    {"id":40507, "gid":1, "x":368, "y":192, "width":32, "height":24},
+    {"id":42196, "gid":2, "x":40, "y":144, "width":24, "height":32}
+  ],
+  "WallsLower": [
+    {"id":40497, "gid":27, "x":448, "y":64, "width":24, "height":128},
+    {"id":40498, "gid":20, "x":448, "y":40, "width":24, "height":24},
+    {"id":40499, "gid":28, "x":64, "y":40, "width":384, "height":24},
+    {"id":40500, "gid":18, "x":448, "y":192, "width":24, "height":24},
+    {"id":40501, "gid":17, "x":40, "y":192, "width":24, "height":24},
+    {"id":40502, "gid":25, "x":64, "y":192, "width":384, "height":24},
+    {"id":40503, "gid":26, "x":40, "y":64, "width":24, "height":128},
+    {"id":40504, "gid":19, "x":40, "y":40, "width":24, "height":24}
+  ],
+  "LowerFloor": [
+    {"id":40655, "x":40, "y":40, "width":432, "height":176}
+  ],
+  "WallsCommon": [
+    {"id":40781, "gid":33, "x":272, "y":64, "width":8, "height":48},
+    {"id":40782, "gid":33, "x":272, "y":104, "width":144, "height":8},
+    {"id":40783, "gid":33, "x":408, "y":104, "width":8, "height":88}
+  ]
+}

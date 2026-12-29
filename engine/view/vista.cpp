@@ -211,9 +211,19 @@ void Vista::turn_to(int sprite) {
     piece_ = piece;
 }
 
+void Vista::set_hero(int character, bool walks, bool is_lit) {
+    shown_ = {};
+    if (!scene_.choose_hero(0, HeroFigure::file_of(character))) return;
+    shown_.act = walks ? HeroMoment::kWalk : HeroMoment::kStand;
+    shown_.way = HeroMoment::kUp;
+    shown_.gear = things_.gear();
+    shown_.gear.is_lit = is_lit;
+}
+
 void Vista::end_hero(double x, double y, const Value& light) {
     hero_.push_back({graphics_.end_recording(), piece_});
     drawing_.filter = {};
+    shown_.x = x, shown_.y = y;
     kept_.put_hero(x, y, light);
 }
 
@@ -247,8 +257,10 @@ void Vista::set_things() {
         for (const Drawn& drawn : hero_) {
             if (drawn.drawing.count == 0) continue;
             stand.drawing = drawn.drawing;
+            stand.shown = shown_;
+            const bool is_own = shown_.act != HeroMoment::kNone;  // He has his own lantern.
             if (drawn.piece == Things::kItself) things_.add(*hero, stand, stands_);
-            else things_.add_gear(stand, drawn.piece, stands_);
+            else if (!is_own) things_.add_gear(stand, drawn.piece, stands_);
         }
     }
     std::stable_sort(stands_.begin(), stands_.end(), [](const Stand& a, const Stand& b) { return a.level != b.level ? a.level < b.level : a.spot.order < b.spot.order; });

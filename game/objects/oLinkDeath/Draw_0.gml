@@ -40,12 +40,12 @@ if(!ShowMenu || _HD){
 
 	if(ReviveLink){
 		PixelRender(false, false, oLink.PaletteSpr != noone, oLink.PaletteSpr, _TunicIndex, true, oLink.StarColors[oLink.StarColorIndex]);
-		draw_sprite(oLink.sprite_index, oLink.image_index, oLink.x, oLink.y);
+		if(!NovaOwn_DrawDead()) draw_sprite(oLink.sprite_index, oLink.image_index, oLink.x, oLink.y);
 		shader_reset();
 	}else{
 		if(!FadeToGame){
 			PixelRender(false, false, oLink.PaletteSpr != noone, oLink.PaletteSpr, _TunicIndex, false, 0);
-			draw_sprite(oLink.sprite_index, oLink.image_index, oLink.x, oLink.y);
+			if(!NovaOwn_DrawDead()) draw_sprite(oLink.sprite_index, oLink.image_index, oLink.x, oLink.y);
 			shader_reset();
 		}
 	}
