@@ -1,0 +1,1 @@
+- **Whoever plays alone with a keyboard and a controller no longer gets a second hero by mistake.** You may change between the two, or from the touch screen to a controller, whenever you like. A friend comes in as before: with one press while you play, or with Start where the light is.
