@@ -259,7 +259,7 @@ private:
         const auto at = [&](size_t k) { return shard_.points[points[k]]; };
         const Vector own = unit(cross(at(2) - at(0), at(3) - at(1)));
         Shard::Face& made = shard_.faces.emplace_back();
-        made.is_inner = true;
+        made.is_raw = true;
         made.matter = static_cast<int16_t>(cut_.inner_matter);
         for (size_t k = 0; k < 4; k++) {
             put(made, k, points[k], unit(faces[k] + own * std::max(kLeast - dot(faces[k], own), 0.0)), cut_.inner_light, cut_.inner_u, cut_.inner_v);
@@ -282,6 +282,7 @@ private:
         const size_t around[] = {next, here, below, below_next};
         const Vector way = unit(cross(at(around[2]) - at(around[0]), at(around[3]) - at(around[1])));
         Shard::Face& made = shard_.faces.emplace_back();
+        made.is_raw = true;
         made.matter = static_cast<int16_t>(cut_.edge_matter);
         for (size_t k = 0; k < 4; k++) put(made, k, around[k], way, cut_.edge_light, cut_.edge_u, cut_.edge_v);
     }

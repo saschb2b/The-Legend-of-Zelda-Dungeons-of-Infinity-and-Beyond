@@ -1,4 +1,4 @@
-if(global.NovaPartyWire.copied) NovaPartyWire_Falls();
+NovaPartyWire_Falls();
 
 if(SoundPaused){
 

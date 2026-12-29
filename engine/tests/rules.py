@@ -517,7 +517,7 @@ def together(lab):
 
     wear = 'bag.Sword bag.Tunic bag.Gloves bag.Lamp friend:bag.Sword friend:bag.Tunic friend:bag.Gloves friend:bag.Lamp'
     worn = goes(80, '0 give Sword 2', '0 give Tunic 1', '0 give Gloves 1', '0 give Lamp 0', beside, *(f'{step} rules gives {thing}' for step, thing in enumerate(('Sword', 'Tunic', 'Gloves', 'Lamp', 'Sword'), 5)),
-                f'20 rules read {wear}', '25 as 1 rules gives Sword', f'30 rules read {wear}', '40 call NovaParty_Part', '60 rules read bag.Sword bag.Tunic bag.Gloves bag.Lamp')
+                f'20 rules read {wear}', '25 as 1 rules gives Sword', f'30 rules read {wear}', '40 call NovaParty_TakeBack 1', '60 rules read bag.Sword bag.Tunic bag.Gloves bag.Lamp')
     bags = goes(40, '0 give BombBag 0', '0 give Bombs 0 12', beside, '1 as 1 give Bombs 0 3', '5 rules gives BombBag', '20 rules read bag.Bombs friend:bag.Bombs')
     hurt = beside, '1 call HealthAdd -6', '1 as 1 call HealthAdd -16'
     apart = '10 as 1 rules hold right', '34 as 1 rules hold none'
@@ -546,7 +546,7 @@ def together(lab):
 
     shuts = {steps: late(steps) for steps in range(60, 91, 5)}
     hall()
-    parts = lab.trial(200, '0 rules through 40 none 0 30', '1 as 1 rules hold none', '95 rules hold none', '150 rules read #oDoor', '151 call NovaParty_Part', '153 rules read #oDoor', sees=see)
+    parts = lab.trial(200, '0 rules through 40 none 0 30', '1 as 1 rules hold none', '95 rules hold none', '150 rules read #oDoor', '151 call NovaParty_TakeBack 1', '153 rules read #oDoor', sees=see)
     hall()
     leaves = lab.trial(260, '0 rules through 40 none 0 30', '1 as 1 rules hold none', '95 rules hold none', '150 as 1 call HealthAdd -16', sees=see)
     hall()
@@ -562,10 +562,10 @@ def together(lab):
                        *(f'{150 + 6 * n} rules falls {-90 + 45 * (n % 5)} {-60 - 30 * (n // 5)}' for n in range(15)), '215 as 1 rules hold none', '290 rules read #oItem_Key bag.Key', sees=see)
     hall()
     caught = goes(60, '0 rules friend 30 0 left', '10 rules wall -4 -1 2 2')
-    alone = [lab.trial(60, '0 rules friend 48 0 left', *walls, '20 call NovaParty_Part', way='right', at=(-60, 0), sees='oLink.x oLink.y oLink.FallSpawnX oLink.FallSpawnY')
+    alone = [lab.trial(60, '0 rules friend 48 0 left', *walls, '20 call NovaParty_TakeBack 1', way='right', at=(-60, 0), sees='oLink.x oLink.y oLink.FallSpawnX oLink.FallSpawnY')
              for walls in ((), [f'0 rules wall {wall}' for wall in ('-12 -5 2 10', '-5 -5 2 10', '-10 -5 5 2', '-10 3 5 2')])]
-    carried = goes(100, beside, '1 as 1 rules hold A', '3 as 1 rules hold none', '60 call NovaParty_Part', '70 rules hold left')
-    helped = goes(100, beside, '1 call HealthAdd -16', '40 call NovaParty_Part', '70 rules hold left')
+    carried = goes(100, beside, '1 as 1 rules hold A', '3 as 1 rules hold none', '60 call NovaParty_TakeBack 1', '70 rules hold left')
+    helped = goes(100, beside, '1 call HealthAdd -16', '40 call NovaParty_TakeBack 1', '70 rules hold left')
     home = goes(110, '0 rules friend 48 0 left', '20 call NovaMinds_Parts')
     both = goes(100, beside, '1 as 1 call HealthAdd -16', '40 call HealthAdd -16', '30 rules read #oLinkDeath', '99 rules read #oLinkDeath')  # nobody comes in after that
     yield

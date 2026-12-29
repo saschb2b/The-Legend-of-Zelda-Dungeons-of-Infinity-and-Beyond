@@ -1,0 +1,1 @@
+- **Behind Link, footprints have clean edges.** In snow and sand they are round dents with a soft rim now. From near one saw them as little steps. (HD-2D view, High and Best)
