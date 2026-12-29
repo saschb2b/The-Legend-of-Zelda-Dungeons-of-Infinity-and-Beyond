@@ -231,7 +231,7 @@ function NovaPicture_Draw() {
     if (!asks && !is_page && !modal && !ends && beyond_net_host() && beyond_party_most_apart() > 2) NovaTogether_DrawKnock();
 
     // The guest already sees the room, but may have to wait for the host to leave a doorway.
-    if (!asks && beyond_party_apart() && !NovaParty_IsOn() && !beyond_net_host()) {
+    if (!asks && beyond_party_apart() && !beyond_net_host() && !NovaParty_Has(beyond_net_place())) {
         NovaUI_BeginOver();
         var joining = Say("together.joining"), wide = clamp(NovaUI_TextWidth(joining, 1.1) + 24, 132, 334);
         NovaUI_Panel(200 - wide / 2, 165, wide, 51);

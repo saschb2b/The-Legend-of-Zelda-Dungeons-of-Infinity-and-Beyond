@@ -29,9 +29,9 @@ class Floors(Adventure):
     def stage(self, i):
         """The host steps out of the door before anybody is there: beside whoever stands in it nobody has room."""
         if i:
-            return ['1 most 4', '1 day 5 10', '2 menu']
-        return ['1 most 4', '1 day 5 10', '2 play 0', f'60 floor {self.args.floor}', '120 safe', f'121 dice {self.args.seed}', '200 set global NovaNetLets 1', '210 auto press up 40', '400 auto minds',
-                f'401 auto party {self.args.players}', *[f'402 auto play {self.args.steps}'] * self.args.floors]
+            return ['1 day 5 10', '2 menu']
+        return ['1 day 5 10', '2 play 0', f'60 floor {self.args.floor}', '120 safe', f'121 dice {self.args.seed}', '200 set global NovaNetLets 1', '210 auto press up 40', '400 auto minds',
+                f'401 auto party {self.args.players}', *[f'402 auto play {self.args.steps}'] * self.args.floors, *['3000 net direct'] * self.args.direct]
 
     def buttons(self, i):
         return '9:12:10'
@@ -50,6 +50,8 @@ class Floors(Adventure):
             for line in text[:end].decode(errors='replace').splitlines():
                 if (match := PLAYED.search(line)) and int(match[1]) == i:
                     self.ways.setdefault(i, []).append(f'floor {match[2]} {match[4]} after {match[5]} steps, {match[6]} of {match[7]} rooms')
+                    if match[4] not in ('leaves', 'WINS'):
+                        self.wrong.append(f'{i}: {line[:300]}')
                 if line.startswith('[wrong]') or 'script error' in line or line.startswith('error'):
                     self.wrong.append(f'{i}: {line[:300]}')
 
@@ -75,8 +77,7 @@ class Floors(Adventure):
             print(*(f'  {line}' for line in self.wrong[:12]), sep='\n', end='\n' if self.wrong else '')
             print(f'{len(self.players)} programs, {self.args.delay} ms, {self.args.loss}% loss, floors from {self.args.floor}: {len(alike)} matching sums, {steps} steps, {steps / max(seconds, 1):.0f} in a second, '
                   f'{len(self.wrong)} wrong', flush=True)
-        lost = [way for ways in self.ways.values() for way in ways if 'stairs' not in way and 'WINS' not in way]
-        return not self.wrong and not lost
+        return not self.wrong
 
 
 if __name__ == '__main__':
@@ -85,6 +86,8 @@ if __name__ == '__main__':
     parser.add_argument('--build', type=Path, default=ROOT / 'build')
     parser.add_argument('--game', type=Path, default=os.environ.get('BEYOND_ORIGINAL', ROOT.parent / 'data'))
     parser.add_argument('--players', type=int, default=4, choices=[2, 3, 4])
+    parser.add_argument('--direct', action='store_true', help='after joining, let each program press the bots’ buttons itself from step 3000')
+    parser.add_argument('--hd', action='store_true', help='play in HD-2D')
     parser.add_argument('--floor', type=int, default=1)
     parser.add_argument('--floors', type=int, default=3)
     parser.add_argument('--seed', type=int, default=2)

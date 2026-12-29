@@ -2,7 +2,7 @@
 
 Whoever picks up another controller while somebody plays, or takes the keyboard beside a controller, and presses something steps out of Link beside him and plays along. The dungeon stays the one that it is, and somebody who plays alone notices nothing: then none of this runs.
 
-**There is a place for four.** How many may play on one screen is `Party::most`, and over the internet `Party::most_apart`. There two are let in as yet, and a third and a fourth only come in tests. Scripts and pages ask with `beyond_party_most()`, which means the way they play now, and the pages of an invitation with `beyond_party_most_apart()`. No player can change it, only the stage does ([Trying it](#trying-it)).
+**There is a place for four.** How many may play on one screen is `Party::most`, and over the internet `Party::most_apart`. Both allow four. Scripts and pages ask with `beyond_party_most()`, which means the way they play now, and the pages of an invitation with `beyond_party_most_apart()`. No player can change it, only the stage does ([Trying it](#trying-it)).
 
 **A slow device has fewer places in HD-2D.** Four who are in four rooms need four pictures at once. So on one screen only as many may play as there can be thirty times a second (`NovaParty_Places`, `beyond_party_fits`, `QualityChoice::pictures`). It is told from what the first page has measured, two always can, and in the flat view all of them. Whoever presses a button and finds no place for that reason reads that the flat view has one. The friends of a saved adventure all come, or their things would be lost.
 
@@ -162,6 +162,6 @@ python3 tools/beyond.py shot two --at 1:start --input 240:12:244 --shots 296,310
 
 `--input` is the controller in the first slot, `--second` behind `--` that in the second one, a PlayStation's. `--third` and `--fourth` are two more. The first one has to press something before, otherwise the second one's button makes that controller his. Commands of the stage run in the moment of the first one, `as 1 COMMAND …` in that of the second one, up to `as 3`: `--do "400 as 1 give Bow"`. `auto party` lets two bots play the adventure from here on, and `as 1 auto …` gives orders to the second one. `tests/whole_game.py … --heroes 2` lets them win the whole of it, and 3 or 4 as well.
 
-Three and four over the internet need the word of the stage: `most 4` before anybody comes (`--do "2 most 4"`). With `most 2` only two are let in on one screen as well.
+To test a smaller party, use `--do "2 most 2"` before anybody comes. It limits both the number on one screen and the number over the internet.
 
 `tests/system_seats.cpp` and `tests/world_party.cpp` hold the rules of places, moments and controllers, `tests/library_window_parts.cpp` those of the parts of a window, `tests/rules/together.txt` what the two do with each other in steps, pixels and hearts ([TESTS.md](TESTS.md)). What a script did wrong stands in the log with the hero in whose moment it ran.

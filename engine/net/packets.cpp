@@ -158,6 +158,15 @@ void Packets::step(double now) {
         for (int n = 0; n < 128 && line.wire->take(packet); ++n) {
             good = read(i, {packet.data(), packet.size()});
             if (!good) break;
+            // The guest can still send, but no longer hears us. Only his next buttons mean he is back.
+            if (host_ && line.playing && packet[0] == kHello) {
+                if (line.sleeping && now - line.sent >= 0.1) {
+                    auto reply = header(kHello, 0);
+                    send(line, reply);
+                    line.sent = now;
+                }
+                continue;
+            }
             if (line.sleeping) {
                 line.sleeping = false;
                 line.needs = true;
@@ -184,9 +193,13 @@ void Packets::step(double now) {
         auto& line = lines_[i];
         if (!line.wire || line.needs || line.sleeping) continue;
         if (host_ && line.game) send_game(i);
-        if (line.sent >= 0 && now - line.sent < 0.008) continue;
+        if (now < line.next || (line.sent >= 0 && now - line.sent < 0.008)) continue;
+        line.next = now + line.wire->interval();
         line.sent = now;
-        if (line.playing) send_buttons(i);
+        if (!host_ && line.playing && now - line.heard >= 0.5) {
+            auto hello = header(kHello, 0);
+            send(line, hello);
+        } else if (line.playing) send_buttons(i);
         else if (!host_) {
             auto receipt = header(line.round ? kReceived : kHello, line.round);
             if (line.round) {
@@ -309,7 +322,7 @@ bool Packets::read(int index, Bytes packet) {
     }
     const auto kind = packet.u8(0);
     const uint32_t round = packet.u32(2);
-    if (kind == kHello) return host_ && !round && packet.size == kHead;
+    if (kind == kHello) return (host_ || line.playing) && !round && packet.size == kHead;
     if (!round || round > line.round + 1) return false;
     if (round < line.round) return true;
     if (kind == kPackedState) {

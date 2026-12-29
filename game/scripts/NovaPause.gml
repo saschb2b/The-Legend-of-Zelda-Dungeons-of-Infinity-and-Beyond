@@ -57,7 +57,7 @@ function NovaPause_Name(row) {
     if (row >= NovaPauseRow.LetFirst) return Say("together.let_in", {name: NovaTogether_PlaceName(row - NovaPauseRow.LetFirst + 1)});
     switch (row) {
         case NovaPauseRow.Invite: return Say("together.invite");
-        case NovaPauseRow.Code: return Say("together.code");
+        case NovaPauseRow.Code: return Say("together.invite");
         case NovaPauseRow.Leave: return Say("together.leave");
         case NovaPauseRow.Goodbye: return NovaTogether_Count(Together.places) > 2 ? Say("together.all") : Say("together.goodbye");
     }
@@ -248,7 +248,7 @@ function NovaPause_Layout() {
 
 // `place`: the how manyth of the rows
 function NovaPause_RowY(layout, place) {
-    var ends = Together.places != 0 ? array_get_index(Rows, NovaPauseRow.Code) + 1 : array_get_index(Rows, NovaPauseRow.StartOver);
+    var ends = Together.places != 0 ? max(1, array_get_index(Rows, NovaPauseRow.Code) + 1) : array_get_index(Rows, NovaPauseRow.StartOver);
     return place * layout.step + (ends < 0 || place < ends ? 0 : layout.apart);
 }
 
@@ -386,7 +386,7 @@ function NovaPause_Draw() {
         var label = Say("together.friend", {name: beyond_net_friend()});
         NovaUI_Text(112.5, layout.rows_y - 34, label, NovaUI_Fitting(label, 150, 1.15), NovaGold, 0.5);
         NovaUI_Line(50, layout.rows_y - 9, 125, 0.55, NovaGold);
-    } else if (beyond_net_host() && (Together.places == 0 || !NovaMenu_Layout().crowded)) {
+    } else if (beyond_net_host() && (Together.places == 0 || (array_get_index(Rows, NovaPauseRow.Code) >= 0 && !NovaMenu_Layout().crowded))) {
         for (var i = 0; i < 4; i++) NovaTogether_Icon(beyond_net_code(i), 282 + i * 25, -13, 19);
     }
     NovaPause_DrawRows(layout);
@@ -400,7 +400,7 @@ function NovaPause_DrawRows(layout) {
     var ui = global.NovaUI, before = ui.alpha, list = PauseList, step = layout.step, count = array_length(Rows), chosen = NovaPause_RowY(layout, array_get_index(Rows, Focus));
     NovaList_Move(list, layout.rows_x, layout.rows_y, layout.rows_w, layout.rows_h, NovaPause_RowY(layout, count), chosen, step);
     if (Together.places != 0 && layout.apart > 0) {
-        var top = list.y + (array_get_index(Rows, NovaPauseRow.Code) + 1) * step - list.shown;
+        var top = list.y + (max(1, array_get_index(Rows, NovaPauseRow.Code) + 1)) * step - list.shown;
         var title = Say("together.goodbye");
         NovaUI_Text(layout.rows_x + 9, top + 5, title, NovaUI_Fitting(title, layout.rows_w - 16), NovaGold, 0, NovaList_Seen(list, top, layout.apart));
     }

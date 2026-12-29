@@ -1,4 +1,4 @@
-if (beyond_net_host() && beyond_party_now() == 0 && beyond_party_most() > 2) beyond_net_tell(NovaTogether_Word());
+if (beyond_net_host() && beyond_party_now() == 0 && beyond_party_most_apart() > 2) beyond_net_tell(NovaTogether_Word());
 NovaParty_Step();
 // A guest who has left steps back into the host. Do not stop that with a connection notice.
 if (NovaParty_Parts() && beyond_net_state() == "failed" && beyond_net_why() == "gone") beyond_net_leave();

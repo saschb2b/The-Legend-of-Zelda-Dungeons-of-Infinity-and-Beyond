@@ -3739,35 +3739,35 @@ msgctxt "menus.pause.rows.5"
 msgid "Quit to title"
 msgstr "Retour au titre"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part"
 msgid "Step back"
 msgstr "Se retirer"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part.ask"
 msgid "Step back?"
 msgstr "Se retirer ?"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part.detail"
-msgid "You leave the adventure, and what you carry goes to your friend."
-msgstr "Vous quittez l'aventure, et ce que vous portez revient à votre partenaire."
+msgid "You leave the adventure. The first player gets what you carry."
+msgstr "Vous quittez l’aventure. Le premier joueur récupère vos affaires."
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone"
-msgid "Go on alone"
-msgstr "Continuer en solo"
+msgid "Send players home"
+msgstr "Renvoyer des joueurs"
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone.ask"
-msgid "Go on alone?"
-msgstr "Continuer en solo ?"
+msgid "Send absent players home?"
+msgstr "Renvoyer les joueurs absents ?"
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone.detail"
-msgid "The light at your side goes out, and what it carried is yours."
-msgstr "La lumière à vos côtés s'éteint, et ce qu'elle portait est à vous."
+msgid "You keep what the absent players carried."
+msgstr "Vous gardez les affaires des joueurs absents."
 
 #. Below the picture of the hero stands what the row does.
 msgctxt "menus.pause.help.resume"
@@ -3893,10 +3893,10 @@ msgctxt "menus.saved.if_you_die"
 msgid "If you die, this save is lost."
 msgstr "Si vous mourez, elle sera perdue."
 
-#. The same page on the device of the second one of two who play over the internet, where the answers would be: the first one gives them. One line
+#. A guest waits on the save page for the first player to answer. One line
 msgctxt "menus.saved.waits"
-msgid "Waiting for your friend"
-msgstr "En attente de votre partenaire"
+msgid "Waiting for the first player"
+msgstr "En attente du premier joueur"
 
 #. The page in a Save Tent, after the game has been saved, or could not be.
 msgctxt "menus.saved.full"
@@ -7160,7 +7160,7 @@ msgstr "{number} %"
 #. Main menu row and page heading
 msgctxt "together.title"
 msgid "Together"
-msgstr "À deux"
+msgstr "Ensemble"
 
 #. Together and Pause, one row
 msgctxt "together.invite"
@@ -7177,7 +7177,7 @@ msgctxt "together.couch"
 msgid "On one screen"
 msgstr "Sur le même écran"
 
-#. The whole page for two players with two controllers
+#. How to join on one screen with another controller
 msgctxt "together.couch_detail"
 msgid "While you play, press {@join} on another controller."
 msgstr "Pendant la partie, appuyez sur {@join} sur une autre manette."
@@ -7227,15 +7227,15 @@ msgctxt "together.connecting"
 msgid "Connecting"
 msgstr "Connexion en cours"
 
-#. Below the invitation code, one line
-msgctxt "together.waiting"
-msgid "Waiting for your friend"
-msgstr "En attente de votre partenaire"
+#. An unoccupied place on the invitation and pause pages, one short word
+msgctxt "together.empty"
+msgid "Open"
+msgstr "Libre"
 
 #. Looking up a code, one line
 msgctxt "together.looking"
-msgid "Looking for your friend"
-msgstr "Recherche de votre partenaire"
+msgid "Looking for the adventure"
+msgstr "Recherche de la partie"
 
 #. The adventure is being sent, one line
 msgctxt "together.joining"
@@ -7250,7 +7250,7 @@ msgstr "En attente de connexion"
 #. Pause heading, one line. Your friend's name has up to twelve letters
 msgctxt "together.friend"
 msgid "Friend: {name}"
-msgstr "À deux avec {name}"
+msgstr "Avec {name}"
 
 #. Host's pause menu and page heading, one word for the four pictures friends enter
 msgctxt "together.code"
@@ -7334,13 +7334,13 @@ msgstr "Aucune partie avec ce code."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.other_version"
-msgid "Your friend has another version."
-msgstr "Vos deux jeux doivent avoir la même version."
+msgid "You need the same version."
+msgstr "Il faut la même version du jeu."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.full"
-msgid "This game is full."
-msgstr "Cette partie est déjà complète."
+msgid "This adventure is full."
+msgstr "Cette aventure est complète."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.refused"
@@ -7350,7 +7350,7 @@ msgstr "Votre partenaire a dit non."
 #. Together, one line when a connection fails
 msgctxt "together.error.gone"
 msgid "You are no longer connected."
-msgstr "Votre partenaire n'est plus là."
+msgstr "Vous n’êtes plus connecté."
 
 #. Windows needs this package to start Epic Online Services
 msgctxt "together.error.runtime"
