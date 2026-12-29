@@ -332,13 +332,7 @@ msgstr "家に息子が13人いるんだよ。みんな元気でいるかねえ�
 #. Somebody in a prison cell, who says one of these sentences after the other
 msgctxt "dungeon.prisoner.mother.2"
 msgid "Their names are Marky, Ricky, Danny, Terry, Mikey, Davey, Timmy, Tommy, Joey, Robby, Johnny, Brian, and Will."
-msgstr ""
-"マーキー、リッキー、ダニー、\n"
-"テリー、マイキー、デイビー、\n"
-"ティミー、トミー、\n"
-"\n"
-"ジョーイ、ロビー、ジョニー、\n"
-"ブライアン、それからウィル。"
+msgstr "マーキー、リッキー、ダニー、テリー、マイキー、デイビー、ティミー。トミー、ジョーイ、ロビー、ジョニー、ブライアン、それからウィル。"
 
 #. The man who lived under the bridge in A Link to the Past and gave Link a bottle there
 msgctxt "dungeon.prisoner.bottle.1"
@@ -618,7 +612,7 @@ msgstr "おれはアイロンで顔をぺちゃんこにして、足の裏にク
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
 msgctxt "dungeon.pezo.asks"
 msgid "Hello young lad, my name is Pezo, could I ask you for a favor?"
-msgstr "やあ、若いの。わしはペゾというんだが、ひとつ頼みを聞いてくれんかね？"
+msgstr "やあ、若いの。わしはペゾというんだ。頼みを聞いてくれんかね？"
 
 #. Pezo, an old prisoner, asks Link to bring a letter to his friend Doris
 msgctxt "dungeon.pezo.refused"
@@ -963,7 +957,7 @@ msgid "This is my new mutagen phase-disruptor. It aligns our cells to fix any cr
 msgstr ""
 "これ、ぼくの新作、ミュータジェン位相かく乱器。\n"
 "\n"
-"次元Xに移動するとき、位相のずれで不具合が起きないように細胞をそろえるんだ。\n"
+"次元Xに移動するとき、位相がずれないように細胞をそろえるんだ。\n"
 "\n"
 "まだクセはあるけど、いけそうだよ。"
 
@@ -1408,7 +1402,7 @@ msgstr "パワフルグラブ"
 #. What the thing does or is for: below its name in the bag, in a shop and in the message about a find
 msgctxt "items.kinstone.info"
 msgid "Find the other half of this *kinstone* and fuse them together."
-msgstr "もう片方の*しあわせのカケラ*を見つけて、カケラあわせをしよう。"
+msgstr "もう片方の*しあわせのカケラ*を探して、カケラあわせをしよう。"
 
 msgctxt "items.kinstone.green"
 msgid "Green Kinstone Piece"
@@ -7168,7 +7162,7 @@ msgstr ""
 "\n"
 "顔を見合わせては、声をあげて笑うんだ。あのころみたいに。\n"
 "\n"
-"今はこんなに遠く離れていても、ぼくの心のいちばん奥に、きみがいる。\n"
+"今は遠く離れていても、ぼくの心のいちばん奥に、きみがいる。\n"
 "\n"
 "いつまでも愛してる。\n"
 "ペゾより」"
@@ -7507,7 +7501,7 @@ msgstr "トイレはお金を使ったお客様だけ！"
 #. The manager of the arcade, who calls out the rules of the house
 msgctxt "village.manager.6"
 msgid "Hyrule Arcade will not be responsible if you become possessed while playing Polybius!"
-msgstr "Polybiusで遊んで何かにとりつかれても、当ハイラルゲームセンターは責任を負いません！"
+msgstr "Polybiusで遊んで何かにとりつかれても、当店は責任を負いません！"
 
 #. Two kids in the arcade. Polybius is an arcade machine from a legend: it is said to have made people addicted
 msgctxt "village.kid.pitfall"
@@ -7651,7 +7645,7 @@ msgid "What do you think of my pick-up line? \"You must be made of cheese, becau
 msgstr ""
 "オレの決めゼリフ、聞いてくれる？\n"
 "\n"
-"「きみってチーズみたいだね。見てるだけで、とろけちゃうよ」\n"
+"「きみってチーズみたいだね。見てるだけで、とろけちゃうよ！」\n"
 "\n"
 "どう？　うまいだろ？　やっぱりオレって罪な男だよなあ！"
 
@@ -7830,7 +7824,7 @@ msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? 
 msgstr ""
 "おお、リンク。また会えてうれしいぞ。なに？　アグニムを倒しに行くとな？　そいつは頼もしい！\n"
 "\n"
-"まったく困ったやつじゃ。おまえなら何とかしてくれると思うが、\n"
+"まったく困ったやつじゃ。おまえなら何とかしてくれると思うがのう。\n"
 "\n"
 "前に会ったときより力をつけておる。装備はしっかり整えておくんじゃぞ。\n"
 "\n"
