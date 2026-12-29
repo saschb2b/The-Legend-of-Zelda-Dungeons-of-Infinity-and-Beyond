@@ -19,17 +19,28 @@
 
 namespace beyond {
 
-// The game has its own settings for that (NovaOptions_Load), but reads them later, and then the window would change before the player's eyes. `leaves_hdr`: it
-// is switched off there, as if the player had done it.
-static void read_choices(Options& options, bool leaves_hdr) {
-    const std::string path = options.saves + "/options.ini";
+static bool read_settings(Options& options, Ini& settings) {
     std::vector<uint8_t> file;
-    if (!read_file(path, file) && !leaves_hdr) return;
-    Ini settings;
+    if (!read_file(options.saves + "/options.ini", file)) return false;
     settings.read({reinterpret_cast<const char*>(file.data()), file.size()});
 #ifdef __APPLE__
     options.driver.read(settings.find("Display", "HD2D"), settings.find("Display", "HD2DMeasured"), settings.find("Display", "HD2DSlow"));
 #endif
+    return true;
+}
+
+#ifdef __APPLE__
+void Home::read_driver(Options& options) {
+    Ini settings;
+    read_settings(options, settings);
+}
+#endif
+
+// The game has its own settings for that (NovaOptions_Load), but reads them later, and then the window would change before the player's eyes. `leaves_hdr`: it
+// is switched off there, as if the player had done it.
+static void read_choices(Options& options, bool leaves_hdr) {
+    Ini settings;
+    if (!read_settings(options, settings) && !leaves_hdr) return;
     // Up to beta.7 Windows had no such row, but "Defaults" wrote an Off for it all the same, which nobody had chosen. What a player chooses has HDRLight
     // beside it since then.
     const bool is_old = options.tries_hdr && !settings.find("Display", "HDRLight");
@@ -37,6 +48,7 @@ static void read_choices(Options& options, bool leaves_hdr) {
     if (leaves_hdr) settings.set("Display", "HDR", "0.000000");
     if (leaves_hdr && is_old) settings.set("Display", "HDRLight", "0.000000");
     if (settings.changed()) {
+        const std::string path = options.saves + "/options.ini";
         const std::string text = settings.text();
         std::string error;
         const bool is_kept = write_file(path, {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error);

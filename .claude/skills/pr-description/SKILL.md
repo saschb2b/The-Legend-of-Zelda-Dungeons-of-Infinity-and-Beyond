@@ -11,7 +11,7 @@ description: Write, check or shorten the title and the text of a pull request, f
 2. **Proof first, words afterwards.** Whatever one sees needs pictures of the same moment before and after: `shot … --before`, or `film … --before` for what moves. Open them at full size and look at them yourself before you show them to somebody. Speed needs numbers from both states on the same PC. The rest needs three to five lines of a test that failed before.
 3. **Write the draft** into `build/request.md`, with the headings of the template. Only what really ran is ticked under **Checked**. What could not run, a real handheld above all, stands under **Open**.
 4. **Leave out** paths, names of functions, the story of how you found it and every sentence that praises the work. Whoever wants to know how it works follows a link to the document or reads the commits.
-5. **Ask about rules, balance and controls** under `## Decision for the owner`: one question, what you propose, what the other way would be. Such a request is not armed.
+5. **Ask about rules, balance and controls** under `## Decision for the owner`: one question, what you propose, what the other way would be. Leave auto-merge off until the owner decides.
 6. **The two last lines are promises:** whose work it is, and under which terms it may be published. Leave their words as they are, and tick them only if they are true for everything in the request. In a fork the person you work for has read both.
 7. **Let the script read it.** It knows from git what has changed, and says what is missing with lines to copy:
 
