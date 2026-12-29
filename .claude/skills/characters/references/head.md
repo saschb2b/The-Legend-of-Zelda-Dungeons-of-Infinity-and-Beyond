@@ -1,0 +1,73 @@
+# Head, face, hair
+
+This page builds the head. What makes its face warm and alive is in [a living face](face-life.md): read both before you touch eyes, brows or mouth.
+
+Numbers are parts of the head's height, from the chin (0) to the crown (1). "Here" means learned in this game, at our own cost.
+
+## Build
+
+1. **Masses first:** a skull that is as deep as it is high, the face as a mask in front of it, the jaw as a wedge that hangs between the ears. The skull needs room behind the ears; most first heads are too flat at the back.
+2. **Sections, not only an outline.** Think of the face as slices from above. Each slice is a bow, never a point. Going down, a slice may get narrower **only if it also gets shorter**: mouth and chin step back. If only the width shrinks, the face is a wedge from above (here).
+3. **Planes:** front, side and underside of the face, meeting at brow, cheekbone and jaw. The edge of the jaw is one clear line up to the ear; in a woman it is rounded, without a corner.
+4. **Eyes are balls** in sockets, with an upper lid that has thickness and a thinner lower one. Only iris and pupil are painted. Each eye turns a little outwards with the round of the face: about 16 degrees if one sees it from the front, half of that under a camera from above, or it scowls.
+5. **Nose:** a wedge with a bridge, a tip and an underside in shade. Small is fine, absent is a choice. Anime reduces it to a dot or a shade ([Clip Studio](https://tips.clip-studio.com/en-us/articles/4863)), but a head near the camera needs the form.
+6. **Mouth:** two lips with volume laid on the round of the face, corners further back than the middle.
+7. **Ears** between brow and base of the nose, behind the middle of the head, leaning back, on a page of their own: [ears](ears.md).
+8. **Make eyes and mouth rings of faces** from the start, so that lids and lips can move later.
+
+## Numbers that worked here (adult, three heads high)
+
+| What | Where |
+| --- | --- |
+| Widest place of the face | .45 to .52, half as wide .33 |
+| Middle of the eyes | height .43, side .166 |
+| Between the eyes | half an eye's width with large eyes; one whole width for a calmer, more grown-up face |
+| The open eye | .26 wide, .13 high; the iris two thirds of its width and touched by both lids |
+| Brows | inner end .57, highest .60 above the outer third of the iris, outer end .56 |
+| Tip of the nose | .26 |
+| Between the lips | .17, a third of the way from nose to chin |
+| Width of the mouth | up to the middle of each eye at most |
+| Lower face, slice at .10 | half as wide .18, its front .06 further back than the brow |
+| Chin | small, rounded, never the foremost point below the lips |
+
+Eyes in the middle of the skull or lower, large, but not too far apart, ears lower than the brows: [Clip Studio on chibis](https://tips.clip-studio.com/en-us/articles/4863).
+
+## From above
+
+- Looking down makes the head narrower towards its bottom, the more the steeper the view ([Barton](https://www.skillshare.com/en/classes/how-to-draw-dynamic-heads-and-faces-in-perspective-drawing-downward-and-upward-angles/666038980), excerpt; seen here too). So broaden the lower face, set mouth and chin back, tilt the face up (here 17 degrees).
+- The tip of the nose must not cover the lips: shorter nose, higher mouth.
+- Upper lids cover more of the eye from there ([Anime Outline](https://animeoutline.com/how-to-draw-anime-eyes-from-different-angles)): open the eyes a little more than looks right from the front.
+- What hangs over the brow (brim, fringe, hood) hides both eyes sooner than one thinks. Cut it open where the eyes are.
+- **It makes every face scowl**, because temples lie further back than the nose and rise in the picture. Eyes and brows that are level from the front are a V from above ([why, and what to do](face-life.md)).
+
+## Light and lines on a face
+
+- Arc System Works gives each character a light of its own to keep the face clear, and sets the shades on a face by hand like drawn ones, not as the scene's light falls ([Game Watch](https://game.watch.impress.co.jp/docs/news/20150307_691725.html), [Famitsu](https://www.famitsu.com/news/201503/08073525.html)). Here: one clean shade under the hat that ends above the brows, no computed patches.
+- No outlines at lids and lashes; the line of the nose is steered on purpose ([Arc System Works Academy](https://docswell.com/s/ASW_Academy/5LVY67-GG-Toonline-Eng)). Here: lines inside a face are a deeper tone of the skin, only the outline is dark.
+- When bones move a face, its shading breaks at brows and folds; Square Enix computes the normals anew there ([CGWORLD](https://cgworld.jp/feature/202012-ffvll-01.html)). In the same game half of the hero's materials are on the head: that is where the work belongs.
+
+## Man, woman, age, temper
+
+- Softer: higher and rounder forehead, larger eyes, short nose, full lips, narrow jaw without corners, thin high brows. Harder: lower brow with a ridge, longer nose, thinner lips, broad jaw and chin, thick neck.
+- **Cute and strong together:** the *masses* are soft and round, the *lines* are sharp. Large open eyes with sharp lashes, brows with raised inner ends and one of them higher, a smile with one corner higher. This page once said "heavy flat lids, thin stern brows": that was only cold.
+- Age: thinner lips, hollows under the cheekbone, heavier lids, longer ears and nose. Nobody gets old by wrinkles alone.
+- Not the same face twice: change jaw, nose, distance of the eyes, brows and lids before you change hair and colour.
+
+## Hair
+
+- Three to five large locks first, then smaller ones on them, single hairs last or never ([CG Cookie](https://cgcookie.com/posts/how-to-model-hair-in-blender), excerpt). They lie on each other, differ in width, thickness and flow ([Blender Studio](https://studio.blender.org/training/stylized-character-workflow/5d3a1c874980f083715e40f4), excerpt), and end in a point.
+- Hair has a thickness on the skull. Everything that sits on the head sits on hair **and** goes around the skull.
+- Leave gaps where ear, neck and forehead show.
+- Every character their own hairstyle, bent towards what a game can show: [Nomura](https://www.nbcnews.com/tech/tech-news/final-fantasy-xvs-director-art-modern-setting-crazy-hair-flna6c10312260). For Final Fantasy XV wigs on dummies were photographed to understand how hair is built ([Inside Games](https://www.inside-games.jp/article/2016/09/05/101560.html)).
+- Two or three tones by lock, shine as a shape with an edge.
+
+## Checks
+
+| View | Question |
+| --- | --- |
+| The game's camera | Is the lower face a bow? Are both eyes, the mouth and some chin free? |
+| Front | Are the eyes level, the jaw even, the mouth no wider than it should be? |
+| Profile | Forehead, nose, lips, chin: does the line step back below the nose? Is there a skull behind the ear? |
+| Three quarters | Does the far cheek make one clean line from brow to chin? Does the far eye sit on the round? |
+| From below | One edge of the jaw from ear to ear, a neck that starts behind it |
+| Bald, in clay | Is it a good head without hair, hat and colour? |
