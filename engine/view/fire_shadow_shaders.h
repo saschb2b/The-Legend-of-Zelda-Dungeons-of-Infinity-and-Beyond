@@ -64,9 +64,14 @@ const float kFlame = 2.5;          // half of its size (ThrownShadow)
 uniform vec2 Plain;                // where the day comes in something of a shadow is to be seen from here on, and here all of it (FireShadows::limits)
 // It takes only the light of its lamp, and beside that of a window this is a small part of all. Where it is too little nobody sees it (light_up in shaders.h).
 float taken_there(vec2 at) {
+#ifdef WINDOWS
     const float kDaylight = 5.0;
     float others = max(whose.b * 4.0, 0.02), part = others / (others + kDaylight * by_pictures(at).x), much = (whose.r + way.z * whose.g * (1.0 - whose.g)) * part;
     return much * mix(smoothstep(Plain.x, Plain.y, much), 1.0, whose.a * part);
+#else
+    float much = whose.r + way.z * whose.g * (1.0 - whose.g);
+    return much * mix(smoothstep(Plain.x, Plain.y, much), 1.0, whose.a);
+#endif
 }
 #endif
 // So high the shadow of something with this height reaches so far behind it.
@@ -75,56 +80,57 @@ void main() {
     float far = max(dot(on.xy, way.xy), 0.5), turned = dot(on.xy, vec2(-way.y, way.x)) / far, covered = 0.0, until = 0.0, gone = 0.0;
     // Below who is in the air light gets through and arrives on the floor behind him, but not on a wall that his shadow climbs.
 #ifdef FULL
-    float climbs = clamp((fract(edges.w) - 0.1) / 0.3, 0.0, 1.0), top = heights.w + on.z, foot = on.z * (1.0 - climbs * smoothstep(way.z - 6.0, way.z, far));
+    float climbs = clamp((fract(edges.w) - 0.1) / 0.3, 0.0, 1.0), foot = on.z * (1.0 - climbs * smoothstep(way.z - 6.0, way.z, far));
 #else
     const float climbs = 0.0;
-    float top = heights.w + on.z, foot = on.z;
+    float foot = on.z;
 #endif
     float away = heights.z / (heights.z - foot);
-    if (edges.w < 1.5) {
-        vec2 near = edges.yz / far, soft = max(kFlame * (1.0 - near), 1.5 * near);
-        vec2 sides = clamp(vec2(edges.x + turned, edges.x - turned) * edges.yz / (2.0 * soft) + 0.5, 0.0, 1.0);
-        covered = max(sides.x + sides.y - 1.0, 0.0);
-        // The ray from the lamp to this place enters the body and leaves it again. One that only comes close to it is taken for one that does.
-        vec2 ray = way.xy + clamp(turned, -0.97 * edges.x, 0.97 * edges.x) * vec2(-way.y, way.x);
-        float enters, leaves;
-        if (edges.w < 0.5) {
-            ray = mix(ray, vec2(0.001), step(abs(ray), vec2(0.001)));
-            vec2 one = (body.xy - body.zw) / ray, other = (body.xy + body.zw) / ray, first = min(one, other), last = max(one, other);
-            enters = max(first.x, first.y);
-            leaves = min(last.x, last.y);
-        } else {
-            vec2 middle = body.xy / body.zw, through = ray / body.zw;
-            float steep = dot(through, through), along = dot(middle, through), root = sqrt(max(along * along - steep * (dot(middle, middle) - 1.0), 0.0));
-            enters = (along - root) / steep;
-            leaves = (along + root) / steep;
-        }
-        until = reaches(vec2(top), far / (heights.z > top ? min(far, leaves) : max(enters, 1.0))).x;
-        covered *= smoothstep(1.0, 3.0, far - enters) * clamp(1.5 - reaches(vec2(foot), far / max(enters, 1.0)).x * 0.5, 0.0, 1.0);
-        gone = far - leaves * away;
-    } else {
-        float near = edges.y / far, soft = max(kFlame * (1.0 - near), 1.5 * near);
-#ifdef FULL
-        // So it does below what is held out.
-        for (int i = 0; i < TAPS; i++) {
-            float aside = (turned * edges.y + soft * (float(i) * 2.0 / float(TAPS - 1) - 1.0)) * body.y;
-            vec4 ends = vec4(texture2D(gm_BaseTexture, vec2(0.5 + aside, body.x)).rg, texture2D(gm_BaseTexture, vec2(0.5 - aside, body.x)).rg) * 64.0;
-            vec2 above = max(reaches(ends.xz + on.z, far / edges.y), 0.0) * step(0.5, ends.xz) * clamp(1.5 - reaches(ends.yw + foot, far / edges.y) * 0.5, 0.0, 1.0);
-            float one = mix(above.y, above.x, body.z), there = min(one * 0.2, 1.0);
-            covered += there;
-            until += one * there;
-        }
-        until /= max(covered, 0.01);
-        covered *= smoothstep(-1.5, 1.0, far - edges.y) / float(TAPS);
+#ifdef SHADOW_SOLID
+    float top = heights.w + on.z;
+    vec2 near = edges.yz / far, soft = max(kFlame * (1.0 - near), 1.5 * near);
+    vec2 sides = clamp(vec2(edges.x + turned, edges.x - turned) * edges.yz / (2.0 * soft) + 0.5, 0.0, 1.0);
+    covered = max(sides.x + sides.y - 1.0, 0.0);
+    // The ray from the lamp to this place enters the body and leaves it again. One that only comes close to it is taken for one that does.
+    vec2 ray = way.xy + clamp(turned, -0.97 * edges.x, 0.97 * edges.x) * vec2(-way.y, way.x);
+    float enters, leaves;
+#ifdef SHADOW_BOX
+    ray = mix(ray, vec2(0.001), step(abs(ray), vec2(0.001)));
+    vec2 one = (body.xy - body.zw) / ray, other = (body.xy + body.zw) / ray, first = min(one, other), last = max(one, other);
+    enters = max(first.x, first.y);
+    leaves = min(last.x, last.y);
 #else
-        // Somebody is as high in his middle as his picture, and round at the top.
-        float beside = abs(turned * edges.y), side = min(beside / body.w, 1.0);
-        covered = clamp((body.w - beside) / (2.0 * soft) + 0.5, 0.0, 1.0) * smoothstep(-1.5, 1.0, far - edges.y);
-        until = reaches(heights.ww * sqrt(1.0 - 0.75 * side * side) + on.z, far / edges.y).x;
-        if (on.z > 0.0) covered *= clamp(1.5 - reaches(vec2(foot), far / edges.y).x * 0.5, 0.0, 1.0);
+    vec2 middle = body.xy / body.zw, through = ray / body.zw;
+    float steep = dot(through, through), along = dot(middle, through), root = sqrt(max(along * along - steep * (dot(middle, middle) - 1.0), 0.0));
+    enters = (along - root) / steep;
+    leaves = (along + root) / steep;
 #endif
-        gone = far - edges.y * away;
+    until = reaches(vec2(top), far / (heights.z > top ? min(far, leaves) : max(enters, 1.0))).x;
+    covered *= smoothstep(1.0, 3.0, far - enters) * clamp(1.5 - reaches(vec2(foot), far / max(enters, 1.0)).x * 0.5, 0.0, 1.0);
+    gone = far - leaves * away;
+#else
+    float near = edges.y / far, soft = max(kFlame * (1.0 - near), 1.5 * near);
+#ifdef FULL
+    // So it does below what is held out.
+    for (int i = 0; i < TAPS; i++) {
+        float aside = (turned * edges.y + soft * (float(i) * 2.0 / float(TAPS - 1) - 1.0)) * body.y;
+        vec4 ends = vec4(texture2D(gm_BaseTexture, vec2(0.5 + aside, body.x)).rg, texture2D(gm_BaseTexture, vec2(0.5 - aside, body.x)).rg) * 64.0;
+        vec2 above = max(reaches(ends.xz + on.z, far / edges.y), 0.0) * step(0.5, ends.xz) * clamp(1.5 - reaches(ends.yw + foot, far / edges.y) * 0.5, 0.0, 1.0);
+        float one = mix(above.y, above.x, body.z), there = min(one * 0.2, 1.0);
+        covered += there;
+        until += one * there;
     }
+    until /= max(covered, 0.01);
+    covered *= smoothstep(-1.5, 1.0, far - edges.y) / float(TAPS);
+#else
+    // Somebody is as high in his middle as his picture, and round at the top.
+    float beside = abs(turned * edges.y), side = min(beside / body.w, 1.0);
+    covered = clamp((body.w - beside) / (2.0 * soft) + 0.5, 0.0, 1.0) * smoothstep(-1.5, 1.0, far - edges.y);
+    until = reaches(heights.ww * sqrt(1.0 - 0.75 * side * side) + on.z, far / edges.y).x;
+    if (on.z > 0.0) covered *= clamp(1.5 - reaches(vec2(foot), far / edges.y).x * 0.5, 0.0, 1.0);
+#endif
+    gone = far - edges.y * away;
+#endif
     float fades = clamp((2.5 - gone / heights.w) / (2.5 - mix(0.9, 1.5, climbs)), 0.0, 1.0);
     covered *= way.w * fades * mix(0.7 + 0.3 * fades, 1.0, climbs);
     until = clamp(until, 0.0, mix(5.0, 64.0, climbs));

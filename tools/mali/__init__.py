@@ -57,17 +57,25 @@ def draw(place, quality, two):
         raise Problem(f'No complete measurement for {place}. See {log}.')
     with slot():
         pictures = steps.pictures(file)
+        target_passes = steps.passes(file)
     if not pictures:
         raise Problem(f'No picture for {place}. See {log}.')
     file.unlink()
-    return pictures
+    return pictures, target_passes
 
 
-def report(place, pictures, before, shaders):
+def report(place, pictures, before, shaders, target_passes=None):
     totals = [sum(steps.steps(draws)) for draws in pictures.values()]
     mean, most = sum(totals) / len(totals), max(totals)
     change = f', before {before["mean"]:.1f} and {before["most"]:.1f}' if before else ''
-    print(f'{place}: mean {mean:.1f}, most {most:.1f}{change} million steps' + (' (over 130)' if most > LIMIT else ''), flush=True)
+    loaded_text = ''
+    loaded_mean = None
+    if target_passes is not None:
+        loaded_each = [steps.loaded(target_passes.get(step, [])) for step in pictures]
+        loaded_mean = int(round(sum(loaded_each) / len(loaded_each))) if loaded_each else 0
+        loaded_old = f' (before {before["loaded"]})' if before and 'loaded' in before else ''
+        loaded_text = f', loaded: {loaded_mean} pixels{loaded_old}'
+    print(f'{place}: mean {mean:.1f}, most {most:.1f}{change} million steps{loaded_text}' + (' (over 130)' if most > LIMIT else ''), flush=True)
     parts = collections.Counter()
     for draws in pictures.values():
         for name, _, pixels, corners, one, corner in draws:
@@ -76,7 +84,19 @@ def report(place, pictures, before, shaders):
         for name, amount in parts.most_common():
             old = f' (before {before["parts"].get(name, 0):.1f})' if before else ''
             print(f'  {name:28} {amount:.1f}{old}')
-    return dict(mean=mean, most=most, parts=parts)
+        if target_passes is not None:
+            sample = target_passes.get(next(iter(pictures)), [])
+            if sample:
+                print('  passes (first counted picture):')
+                for one in sample:
+                    px = steps.pass_loaded(one)
+                    box = one['box']
+                    names = ', '.join(one['shaders'][:4]) + (' ...' if len(one['shaders']) > 4 else '')
+                    print(f'    target {one["target"]:2d} {one["width"]:4d}x{one["height"]:<4d} {one["first"]:11s} box={box[0]},{box[1]}..{box[2]},{box[3]} loaded={px:7d}  [{names}]')
+    result = dict(mean=mean, most=most, parts=parts)
+    if loaded_mean is not None:
+        result['loaded'] = loaded_mean
+    return result
 
 
 def main(given):
@@ -95,8 +115,10 @@ def main(given):
             raise Problem(f'No measurement at {kept}. Use --keep first.')
         before = json.loads(kept.read_text())
     make()
-    now = {place: report(place, draw(place, given.quality, given.two), before.get(place), given.shaders)
-           for place in given.places or ['1', '6', '10']}
+    now = {}
+    for place in given.places or ['1', '6', '10']:
+        pictures, target_passes = draw(place, given.quality, given.two)
+        now[place] = report(place, pictures, before.get(place), given.shaders, target_passes)
     if given.keep:
         (OUT / f'kept-{given.keep}.json').write_text(json.dumps(now))
     return 0

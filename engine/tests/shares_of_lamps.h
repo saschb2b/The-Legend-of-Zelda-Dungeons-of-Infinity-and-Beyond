@@ -300,7 +300,7 @@ inline void test_taken(Graphics& graphics, Quality quality) {
             graphics.clear(0);
             graphics.set_blending(false);  // It has no alpha.
             graphics.set_view(far, -kHigh / 2, kWide, kHigh, {0, 0, kWide, kHigh});
-            graphics.set_shader(shaders[ShaderSet::kFireShadow]);
+            graphics.set_shader(shaders[ShaderSet::kFireShadowBox]);
             float numbers[16 * ThrownShadow::kNumbers] = {};
             shadow.numbers[ThrownShadow::kBends] = taken.bends / FireShadows::kOfRed;
             std::copy(std::begin(shadow.numbers), std::end(shadow.numbers), numbers);
@@ -393,7 +393,7 @@ inline void test_between_windows(Graphics& graphics, Quality quality) {
         graphics.clear(0);
         graphics.set_blending(false);
         graphics.set_view(-kWide / 2, far, kWide, kHigh, {0, 0, kWide, kHigh});
-        graphics.set_shader(shaders[ShaderSet::kFireShadow]);
+        graphics.set_shader(shaders[ShaderSet::kFireShadowBoxWindow]);
         float numbers[16 * ThrownShadow::kNumbers] = {}, at[4 * Sunlight::kMost] = {}, turn[4 * Sunlight::kMost] = {};
         for (int i = 0; i < 2; i++) {
             const SunPicture& picture = room.sun.pictures[i];
@@ -468,7 +468,7 @@ inline void test_end_in_light(Graphics& graphics, Quality quality) {
         graphics.clear(0);
         graphics.set_blending(false);
         graphics.set_view(kFar, -kHigh / 2, kWide, kHigh, {0, 0, kWide, kHigh});
-        graphics.set_shader(shaders[ShaderSet::kFireShadow]);
+        graphics.set_shader(shaders[ShaderSet::kFireShadowBoxWindow]);
         float numbers[16 * ThrownShadow::kNumbers] = {}, at[4 * Sunlight::kMost] = {kFar + kBegins + 40, 0, 40, 40}, turn[4 * Sunlight::kMost] = {1, 0, 0, 1}, light[Sunlight::kMost] = {bright};
         shadow.numbers[ThrownShadow::kBends] = 0;
         std::copy(std::begin(shadow.numbers), std::end(shadow.numbers), numbers);
