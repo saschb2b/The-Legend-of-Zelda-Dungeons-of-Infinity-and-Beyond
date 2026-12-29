@@ -178,7 +178,8 @@ function NovaTogether_Draw() {
     switch (Together.page) {
         case "choose": NovaTogether_DrawChoice(); break;
         case "couch":
-            var detail = Say("together.couch_detail");
+            var places = NovaParty_Places(), most = beyond_party_most();
+            var detail = Say("together.couch_detail") + " " + (places < most ? Say("together.couch_flat", {number: places, all: most}) : Say("together.couch_places", {number: places}));
             var high = array_length(NovaUI_Lines(detail, 290, 1.05)) * 16 * 1.05;
             var top = 112 - (high + 66) / 2;
             NovaUI_Panel(38, top, 324, high + 66);
