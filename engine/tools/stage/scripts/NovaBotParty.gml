@@ -3,18 +3,36 @@
 
 global.NovaBots = 0;       // which of them have one, a bit for each. The first one always has
 global.NovaBotReturns = 0; // so many there were before one of them stepped back into his friend. He comes in again beside him
+global.NovaBotVisits = {every: 0, most: 0, went: 0}; // each time after so many steps one of them goes home, and comes in again after half as many
 
 function NovaBot_HasHead(who) { return who == 0 || ((global.NovaBots >> who) & 1) != 0; }
 
 function NovaBot_StepAll(frame) {
     NovaMinds_Step(frame);
     for (var who = 1; who < NovaPartyMost; who++) if (!NovaParty_Has(who)) global.NovaBots &= ~(1 << who);
+    if (global.NovaBotVisits.every > 0) NovaBot_Visits(frame);
     if (global.NovaBotReturns > beyond_party_size() && NovaBot_Party(global.NovaBot, global.NovaBotReturns)) global.NovaBotReturns = 0;
     if (global.NovaBots == 0) return NovaBot_Step(frame);
     var before = beyond_party_now();
     for (var who = 0; who >= 0; who = beyond_party_next(who)) if (NovaBot_HasHead(who)) {
         beyond_party_turn(who);
         NovaBot_Step(frame);
+    }
+    beyond_party_turn(before);
+}
+
+// People come and go: in whatever the others do just then, one after the other of them goes, never the first one. Dice of the game are left alone
+function NovaBot_Visits(frame) {
+    var visits = global.NovaBotVisits;
+    visits.most = max(visits.most, beyond_party_size());
+    if (frame mod visits.every == visits.every div 2 && beyond_party_size() < visits.most) global.NovaBotReturns = visits.most;
+    if (frame mod visits.every != 0 || !NovaParty_IsOn() || NovaBot_IsApart()) return;
+    var who = 0;
+    repeat (1 + visits.went++ mod (beyond_party_size() - 1)) who = beyond_party_next(who);
+    var before = beyond_party_turn(who);
+    if (!oLink.NovaParts) {
+        NovaBot_Say("goes home, " + NovaBot_Where());
+        NovaParty_Part(who);
     }
     beyond_party_turn(before);
 }
