@@ -20,7 +20,7 @@ free R: make_color_rgb/3 make_color_hsv/3 color_get_red/1 color_get_green/1 colo
 free T: date_datetime_string/1 date_date_string/1 date_time_string/1 filename_name/1 filename_path/1 filename_dir/1 filename_ext/1
     filename_change_ext/2 typeof/1 string_char_at/2 chr/1 string_copy/3 string_delete/3 string_insert/3 string_repeat/2 string_trim/1 string_digits/1
     string_letters/1 string_lettersdigits/1 string_lower/1 string_upper/1 string_replace/3 string_replace_all/3 string_concat/0- string_join/1-
-    string_format/3 beyond_capitals/1 beyond_plain/1 beyond_key/1 beyond_in_english/1 base64_encode/1 md5_string_utf8/1 sha1_string_utf8/1
+    string_format/3 beyond_capitals/1 beyond_unshifted/1 beyond_plain/1 beyond_key/1 beyond_in_english/1 base64_encode/1 md5_string_utf8/1 sha1_string_utf8/1
 free B: is_array/1 is_bool/1 is_callable/1 is_infinity/1 is_instanceof/2 is_int64/1 is_method/1 is_nan/1 is_numeric/1 is_real/1 is_string/1
     is_struct/1 is_undefined/1 bool/1 string_starts_with/2 string_ends_with/2
 free A: matrix_build/9 matrix_build_identity/0

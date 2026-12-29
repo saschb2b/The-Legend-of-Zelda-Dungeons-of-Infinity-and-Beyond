@@ -818,7 +818,7 @@ void FrontMaker::add_slabs() {
     for (int row = 0; row < 2; row++) {
         for (int at = -row; at < across; at++) {
             const double left = wide_ * (at + 0.5 * row) / across, right = wide_ * (at + 1 + 0.5 * row) / across, top = line_ + kDeep * row, tone = 0.62 + 0.16 * chance(house_.seed + at, row, 71);
-            to_.block({std::max(left, 0.0) + kGap, top + kGap, 0}, {std::min(right, wide_) - kGap, top + kDeep - kGap, kThick}, 0.15, painted(Box::kDarkStone, Matter::kStone, tone, 1));
+            to_.block({std::max(left, 0.0) + kGap, top + kGap, 0}, {std::min(right, wide_) - kGap, top + kDeep - kGap, kThick}, 0.15, painted(Box::kDarkStone, Matter::kStone, tone, 1, kLies));
         }
     }
 }

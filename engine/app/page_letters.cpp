@@ -79,7 +79,7 @@ bool PageLetters::start(Graphics& graphics, const Archive& pack, std::string& er
         for (size_t i = 0; i < extra.signs.size(); i++) {
             const int cell = count + static_cast<int>(i);
             extra.paint(pixels, cell % columns_ * kCell, cell / columns_ * kCell, i, "sNovaLetters");
-            letters_.push_back({extra.signs[i], cell, (extra.signs[i] == 0x3000 ? 6 : 12) + kOverlap});
+            letters_.push_back({extra.signs[i], cell, extra.advance(i, "sNovaLetters") + kOverlap});
         }
     }
     std::stable_sort(letters_.begin(), letters_.end(), [](const Letter& a, const Letter& b) { return a.character < b.character; });
