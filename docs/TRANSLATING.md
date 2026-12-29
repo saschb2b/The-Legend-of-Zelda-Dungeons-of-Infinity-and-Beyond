@@ -29,7 +29,7 @@ msgstr "Bienvenue au village rebelle ! Pas d'entourloupe, ou c'est la fosse du S
 | `*magic mushroom*` | Stands out in gold. Mark the same thing |
 | `{@action}` `{@sword}` | The picture of a button, or "action button" in the flat view. An article stands in front of the @, as in `{the @action}`: only the words have it, and in the case that your language needs there, `{dem @action}` |
 | `\n` | The line ends here. All other lines break by themselves |
-| `\n\n` | Here begins the next page of a message. A page has three lines. Put one in where a joke would be cut |
+| `\n\n` | Here begins the next page of a message. A page holds three lines of whole sentences. Keep the final question to two lines to leave room for the answers |
 | `\|` | People say what stands before it as Link walks by, so put it behind a sentence or a comma. It is never seen |
 | `(Zelda) ` | At the beginning of a page: who says it. The names are in `play.names` |
 | `^` | Ends a title |

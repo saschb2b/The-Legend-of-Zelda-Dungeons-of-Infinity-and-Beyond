@@ -13,6 +13,7 @@
 #include "view/built_shapes.h"
 #include "view/camp.h"
 #include "view/mine_carts.h"
+#include "view/model_files.h"
 #include "view/pots.h"
 #include "view/skull.h"
 #include "view/snow_globes.h"
@@ -267,100 +268,38 @@ void add_knob(ShapeMaker& make, int frame) {
     make.add_foot(kX, kY, kSlot + 0.4, kSlot + 0.4, true);
 }
 
-// A heavy block of dark steel with a groove around it, whose upper edge is worn bright. On it lies a smaller one, and twelve white points stick out of that:
-// two to each side and one to each corner. On top is a white frame around a grey field. Each part has the colour of one of its pixels. What is dark takes
-// that of its body: a pixel of a black line has another colour by then (outlines.h).
-void add_spikes(ShapeMaker& make) {
-    constexpr double kX = 8, kY = -7.6, kTop = 5.2, kStep = kTop + 0.8, kPlateTop = kStep + 0.7;
-    constexpr Matter::Kind kBlade = Matter::kBlade;
-    constexpr Window kDark = {4.4, 4.4, 4.6, 4.6}, kSilver = {0.4, 0.4, 0.6, 0.6}, kWhite = {5.4, 5.4, 5.6, 5.6}, kFace = {7.4, 7.4, 7.6, 7.6};
-    constexpr ShapeMaker::Ring kBlock[] = {
-        {5.8, 5.2, 0.9, 0, 0, kBlade, kSoft, kDark},           {5.8, 5.2, 0.9, 0.5, 0.10, kBlade, kSharp, kDark},
-        {6.2, 5.6, 1.1, 0.5, 0, kBlade, kSoft, kSilver},       {6.2, 5.6, 1.1, 2.0, 0.08, kBlade, kSharp, kSilver},
-        {5.7, 5.1, 0.9, 2.3, 0, kBlade, kSoft, kDark},         {5.7, 5.1, 0.9, 3.4, 0, kBlade, kSharp, kDark},
-        {6.2, 5.6, 1.1, 3.6, 0.10, kBlade, kSoft, kSilver},    {6.2, 5.6, 1.1, kTop - 0.4, 0.25, kBlade, kSharp, kSilver},
-        {6.2, 5.6, 1.1, kTop - 0.4, 0.85, kBlade, kSoft, kSilver}, {5.8, 5.2, 0.8, kTop, 0.85, kBlade, kSharp, kSilver},
-        {5.8, 5.2, 0.8, kTop, 0.20, kBlade, kSoft, kDark},     {4.4, 3.9, 0.5, kTop, 0, kBlade, kSharp, kDark},
-    };
-    constexpr ShapeMaker::Ring kUpper[] = {
-        {4.5, 4.0, 0.7, kTop - 0.1, 0, kBlade, kSoft, kDark},  {4.5, 4.0, 0.7, kStep - 0.3, 0.20, kBlade, kSharp, kDark},
-        {4.2, 3.7, 0.6, kStep, 0.95, kBlade, kSharp, kDark},   {4.2, 3.7, 0.6, kStep, 0.70, kBlade, kSoft, kDark},
-        {3.0, 2.5, 0.4, kStep, 0.35, kBlade, kSharp, kDark},
-    };
-    constexpr ShapeMaker::Ring kPlate[] = {
-        {3.1, 2.6, 0.4, kStep - 0.1, 0.10, kBlade, kSoft, kFace},    {3.1, 2.6, 0.4, kPlateTop - 0.3, 0.70, kBlade, kSharp, kFace},
-        {2.8, 2.3, 0.3, kPlateTop, 1, kBlade, kSharp, kWhite},       {1.9, 1.4, 0.2, kPlateTop, 1, kBlade, kSharp, kWhite},
-        {1.9, 1.4, 0.2, kPlateTop, 0.30, kBlade, kSharp, kFace},     {1.5, 1.0, 0.2, kPlateTop, 0.70, kBlade, kSharp, kFace},
-        {0, 0, 0.2, kPlateTop, 0.80, kBlade, kSharp, kFace},
-    };
-    make.turn(kBlock, kX, kY);
-    make.begin_layer();
-    make.turn(kUpper, kX, kY);
-    make.turn(kPlate, kX, kY);
-    constexpr double kAside = 1.6, kFoot = kTop + 0.1, kRadius = 0.92, kPoint = 0.20, kFar = 8.4;
-    constexpr ShapeMaker::Spot kSides[] = {{5.5, 5.5}, {5.5, 5.5}, {5.5, 5.5}};
-    const auto add = [&](double x, double y, double to_x, double to_y, double rises) {
-        make.add_spike({{kX + x, kY + y, kFoot}, {kX + to_x, kY + to_y, kTop + rises}, kRadius, {}, {}, kPoint, kSides}, kBlade);
-    };
-    for (const double side : {-1.0, 1.0}) {
-        // Those that point at us rise less, or one would see nothing but their points.
-        const bool is_near = side > 0;
-        for (const double other : {-1.0, 1.0}) {
-            add(side * 3.7, other * kAside, side * kFar, other * kAside, 2.4);
-            add(other * kAside, side * 3.2, other * kAside, side * kFar, is_near ? 0.8 : 3.0);
-            add(other * 3.6, side * 3.1, other * 7.5, side * 7.3, is_near ? 1.0 : 2.6);
+// The drawing travels with its object. A moving block and one built into
+// a wall have different sprites, but stand on the same base and blades.
+void add_drawn(ShapeMaker& make, ModelFiles::Name model) {
+    const auto& file = ModelFiles::get(model);
+    const auto* drawing = ModelFiles::drawing_of(model);
+    if (!drawing) return;
+    const bool torch = model == ModelFiles::kTorch;
+    const bool fine = file.workshop_detail.value_or(make.detail() >= kFineShapes);
+    for (const auto& name : drawing->parts) {
+        if (name == drawing->upper) make.begin_layer();
+        const auto* part = file.part(name, fine);
+        if (!part) continue;
+        for (const auto& face : part->faces) {
+            ShapeMaker::Point corners[4];
+            for (int i = 0; i < 4; i++) {
+                const auto& p = face.points[i];
+                // Keep equal depths equal when a part has its own origin.
+                // Ordinary Blender exports have zero remainder.
+                const auto at = p.place() + part->pivot + Vector{p.worn, p.along, p.across};
+                const auto pixel = [](double x) { return std::clamp(x * 16, .01, 15.99); };
+                // Where two rings meet without rising, the old rim is
+                // lit straight on from both above and below.
+                const bool flat = !file.ordinary && face.surface[4 + i] == 1;
+                corners[i] = {{at.x, at.y, at.z}, {p.nx, p.ny, flat ? 0.0 : p.nz}, p.wear, pixel(p.u), (torch ? Modeller::kPlain : 0) + pixel(p.v)};
+            }
+            make.add(corners[0], corners[1], corners[2], corners[3], ModelFiles::paint(face.paint).matter);
         }
     }
-    make.add_foot(kX, kY, 8, 8, true);
-}
-
-// A tray of iron with a round rim, and in a hole of its floor a cup that holds the fire. It stands on four feet that spread, and what is between them is dark. It has
-// the colour of the tray's side: what is black in the drawing is too deep for the light, and the tray's floor is drawn red as long as it burns. Only its rim, the slope
-// inside that and the rim of the cup are paler, as they are drawn: hands and pokers have rubbed them bare.
-void add_torch(ShapeMaker& make) {
-    constexpr double kX = 8, kY = -6.9;
-    constexpr Matter::Kind kMetal = Matter::kIron, kRubbed = Matter::kSteel;  // where hands and pokers have rubbed it bright
-    // The game darkens its drawing pixel by pixel, so in a dark room each side shows a pixel near it. All of a row or a column have one colour, whether it burns or not.
-    constexpr double kPlain = Modeller::kPlain;
-    constexpr Window kAlways = {2.5, 11.5 + kPlain, 13.5, 11.5 + kPlain}, kBare = {1.5, 1.5 + kPlain, 1.5, 9.5 + kPlain}, kLip = {1.5, 5.5 + kPlain, 1.5, 5.5 + kPlain};
-    constexpr ShapeMaker::Spot kSame = {5.5, 11.5 + kPlain};
-    constexpr double kUnder = 3.2;  // its lower side above the floor
-    for (const double back : {-1.0, 1.0}) {
-        for (const double side : {-1.0, 1.0}) {
-            const double x = kX + side * 6.6, y = kY + back * 5.2;
-            const ShapeMaker::Ring foot[] = {{1.45, 1.4, ShapeMaker::kAll, 0, 0.72, kMetal, kSoft, kAlways},
-                                             {1.45, 1.4, ShapeMaker::kAll, 0.9, 0.94, kMetal, kRounded, kAlways},
-                                             {0, 0, ShapeMaker::kAll, 1.5, 1, kMetal, kSoft, kAlways}};
-            make.turn(foot, x, y);
-            make.add_spike({{x, y, 1}, {kX + side * 4.2, kY + back * 3.2, kUnder + 1.4}, 1.05, kSame, kSame, 1.3}, kMetal);
-        }
+    if (const auto* foot = file.part("foot", fine)) {
+        if (torch) make.add_foot(foot->pivot.x, foot->pivot.y, 10, 8.4, false);
+        else make.add_foot(foot->pivot.x, foot->pivot.y, 8, 8, true);
     }
-    constexpr ShapeMaker::Ring kBetween[] = {{5.2, 3.6, 1.6, 0, 0.14, kMetal, kSoft, kAlways}, {5.0, 3.6, 1.6, kUnder + 0.2, 0.26, kMetal, kSoft, kAlways}};
-    make.turn(kBetween, kX, kY);
-    make.begin_layer();
-    constexpr ShapeMaker::Ring kRings[] = {
-        {4.2, 3.6, 1.6, kUnder, 0.26, kMetal, kSoft, kAlways},
-        {5.4, 4.6, 2.0, kUnder + 0.6, 0.46, kMetal, kSoft, kAlways},
-        {6.6, 5.4, 2.4, 5.6, 0.74, kMetal, kSoft, kAlways},
-        {6.9, 5.7, 2.5, 7.2, 0.84, kMetal, kRounded, kAlways},
-        {7.4, 6.2, 2.8, 7.7, 0.92, kMetal, kSoft, kAlways},
-        {7.4, 6.2, 2.8, 7.7, 0.74, kRubbed, kSoft, kBare},
-        {7.4, 6.2, 2.8, 8.7, 0.90, kRubbed, kRounded, kBare},
-        {7.0, 5.8, 2.6, 9.1, 0.90, kRubbed, kSoft, kBare},
-        {6.5, 5.2, 2.2, 9.1, 0.90, kRubbed, kRounded, kBare},
-        {6.2, 4.9, 2.0, 8.7, 0.70, kMetal, kSoft, kBare},
-        {5.6, 4.3, 1.8, 7.9, 0.64, kMetal, kSharp, kBare},
-        {5.6, 4.3, 1.8, 7.9, 0.92, kMetal, kSharp, kAlways},
-        {3.9, 3.4, ShapeMaker::kAll, 7.8, 0.86, kMetal, kSharp, kAlways},
-        {3.8, 3.3, ShapeMaker::kAll, 6.8, 0.22, kMetal, kSharp, kAlways},
-        {3.1, 2.7, ShapeMaker::kAll, 6.8, 0.22, kMetal, kSharp, kAlways},
-        {3.0, 2.6, ShapeMaker::kAll, 8.4, 0.90, kRubbed, kRounded, kLip},
-        {2.3, 2.0, ShapeMaker::kAll, 8.4, 0.90, kMetal, kRounded, kLip},
-        {2.0, 1.7, ShapeMaker::kAll, 7.2, 0.26, kMetal, kSharp, kAlways},
-        {0, 0, ShapeMaker::kAll, 7.1, 0.20, kMetal, kSoft, kAlways},
-    };
-    make.turn(kRings, kX, kY);
-    make.add_foot(kX, kY, 10, 8.4, false);
 }
 
 // --- What miners look for --------------------------------------------------------------------------------------------
@@ -572,6 +511,13 @@ void add_roller(double wide, double deep, double turned, int frame, const SolidP
     make.finish();
 }
 
+ShapeMaker::Vector torch_flame() {
+    const auto& file = ModelFiles::get(ModelFiles::kTorch);
+    const auto* mark = file.part("flame", file.workshop_detail.value_or(true));
+    if (!mark) return {};
+    return {mark->pivot.x - 8, mark->pivot.y, mark->pivot.z};
+}
+
 void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces& to, int frame) {
     const bool is_fine = detail >= kFineShapes;
     if (is_arcade_machine(shape)) return add_arcade_machine(shape, place, is_fine, to);
@@ -596,8 +542,8 @@ void add_shape(ThingShape shape, const SolidPlace& place, int detail, ShapeFaces
         case ThingShape::kBlock: add_block(make); break;
         case ThingShape::kPlate: add_plate(make); break;
         case ThingShape::kKnob: add_knob(make, frame); break;
-        case ThingShape::kSpikes: add_spikes(make); break;
-        case ThingShape::kTorch: add_torch(make); break;
+        case ThingShape::kSpikes: add_drawn(make, ModelFiles::kSpikes); break;
+        case ThingShape::kTorch: add_drawn(make, ModelFiles::kTorch); break;
         case ThingShape::kOrb: add_orb(make); break;
         case ThingShape::kEye: add_eye(make); break;
         case ThingShape::kTent: add_tent(make); break;
