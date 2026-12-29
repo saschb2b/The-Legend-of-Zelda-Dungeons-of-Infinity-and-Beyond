@@ -2280,8 +2280,6 @@ function CheckItems(){
 		StandingOnMap = (ItemInst.Class == ItemClass.Map);
 		StandingOnCompass = (ItemInst.Class == ItemClass.Compass);
 
-		if(ItemInst.Class == ItemClass.Star && State == LinkState.AutoMove) continue; //it would end his walk in through a door, and then the room would wait for him for good
-
 		if((!ItemInst.Spawning || ItemInst.Get_Allowed) && !ItemInst.ShopItem && ItemInst.Get_WhenLinkCollides && !(NovaPartyBags_KeepsAll() && NovaPartyBags_LetsLie(ItemInst))){
 
 			switch(ItemInst.object_index){

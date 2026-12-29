@@ -105,11 +105,11 @@ function NovaPartyDoors_LeaveLine() {
 
 // ---- The hole in the castle's wall
 
-// So much earlier than somebody who is alone he is there, as long as he walks towards it. Whoever has come from the side may be nearer already than those who wait
+// So much earlier than somebody who is alone he is there, as long as he walks towards it
 function NovaPartyDoors_BeforeWall() {
     if (vy >= 0 || !NovaParty_PlaysOn()) return 0;
     var hole = instance_find(oCastleWallDoor, 0);
-    return hole == noone || hole.Closed || abs(x - hole.x - 16) > 10 ? 0 : clamp(y - hole.y - 3, 0, NovaPartyMouth + NovaPartyDoors_Queue(hole));
+    return hole == noone || hole.Closed || abs(x - hole.x - 16) > 10 ? 0 : NovaPartyMouth + NovaPartyDoors_Queue(hole);
 }
 
 // Called by whoever came last, as he begins to walk in. The others go before him, and the circle closes around all of them

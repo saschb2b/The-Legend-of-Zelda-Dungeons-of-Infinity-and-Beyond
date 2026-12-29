@@ -255,14 +255,11 @@ void Staging::go_down() {
     Instance* link = find(kLink);
     int phase = 0, first = 0;
     bool walks = false;
-    std::vector<std::pair<double, int>> row;  // of those who are on their way: the smaller the number the earlier he goes
-    // Of several who go down together it is about the one who goes first.
+    // Of two who go down together it is about the one who goes first.
     world_.party.each_shown([&](int hero) {
         Instance* const one = find(kLink);
         const int does = state(), his = does == kDescending ? static_cast<int>(read(one, "DescendingPhase")) : 0;
-        const double waits = read(one, "NovaFollows") + read(one, "NovaLate");
         walks = walks || does == kWalksByItself;
-        if (his != 0 || waits > 0) row.emplace_back(his != 0 ? -one->image_index : waits, hero);
         if (his == 0 || (phase != 0 && one->image_index <= link->image_index)) return;
         link = one, phase = his, first = hero;
     });
@@ -320,11 +317,7 @@ void Staging::go_down() {
         }
         stair.next = way.next;
         stair.walked = walked_;
-        // Two are a little further from each other than three or four, who still have to be on the same turn of the stair.
-        constexpr float kTwo = 32, kMore = 18;
-        std::sort(row.begin(), row.end());
-        for (int hero = 0; hero < Party::kMost; hero++) stair.behind[static_cast<size_t>(hero)] = hero == first ? 0 : kTwo;
-        for (size_t n = 1; row.size() > 2 && n < row.size(); n++) stair.behind[static_cast<size_t>(row[n].second)] = kMore * static_cast<float>(n);
+        stair.first = first;
         stair.side = static_cast<int>(read(link, "DescendingLocation")) == kNorth ? -1.0f : 1.0f;
         stair.from = here;
         stair.to = into_camp ? here : here + 1;

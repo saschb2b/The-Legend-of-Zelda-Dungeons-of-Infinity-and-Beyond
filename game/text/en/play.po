@@ -576,10 +576,6 @@ msgid "Inventory full"
 msgctxt "play.alert.waits"
 msgid "Waiting for your friend"
 
-#. The same when three or four play together. One line
-msgctxt "play.alert.waits_all"
-msgid "Waiting for your friends"
-
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
 msgid "A secret door is near!"
@@ -610,12 +606,6 @@ msgid ""
 msgctxt "play.end.thanks_both"
 msgid ""
 "Thanks to both of you,\n"
-"the heroes of Hyrule."
-
-#. After the last fight, when three or four have played together
-msgctxt "play.end.thanks_all"
-msgid ""
-"Thanks to all of you,\n"
 "the heroes of Hyrule."
 
 #. After the last fight

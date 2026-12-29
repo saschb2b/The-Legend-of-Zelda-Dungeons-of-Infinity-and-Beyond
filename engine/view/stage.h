@@ -5,7 +5,6 @@
 #pragma once
 
 #include <algorithm>
-#include <array>
 #include <vector>
 
 #include "view/draught.h"
@@ -158,7 +157,7 @@ struct Stage {
         float walked = 0;        // how far he has come on it, in pixels of the game
         float side = 1;          // 1 if it leads down to the right, -1 to the left
         float next = 0;          // how far he has come, from 0 to 1
-        std::array<float, 4> behind = {};  // so far each hero is behind the first one of them, in pixels too (world/party.h)
+        int first = 0;           // which hero goes first (world/party.h). The other one is right behind him
         int from = 1, to = 2;    // the game's numbers of both
         Colour above, below;     // and the light that comes from there
     } stair;

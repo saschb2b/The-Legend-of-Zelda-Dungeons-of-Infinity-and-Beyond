@@ -1,1 +1,0 @@
-- **A star right behind a door no longer stops the room.** Whoever stepped on it while still coming in met enemies that stood still and that no sword could hit, until they left again. Now you take it as soon as you stand.

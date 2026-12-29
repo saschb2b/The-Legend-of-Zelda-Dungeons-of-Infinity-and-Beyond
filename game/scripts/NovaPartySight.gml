@@ -742,7 +742,7 @@ function NovaPartySight_DrawWaits(layout, sight, shown) {
     var part = NovaUI_Move(sight.waits, current_time - sight.since > 500, 12) * shown, scale = NovaStatus_Scale(layout);
     if (part <= 0) return;
     NovaUI_BeginWorld(layout.world_left, layout.world_top, scale);
-    NovaAlert_DrawBeside(beyond_party_size() > 2 ? Say("play.alert.waits_all") : Say("play.alert.waits"), sight.spot, 3, layout, scale, part);
+    NovaAlert_DrawBeside(Say("play.alert.waits"), sight.spot, 3, layout, scale, part);
     NovaUI_End();
 }
 

@@ -21,7 +21,7 @@ if(EndGraphics){
 	draw_set_halign(fa_center);
 	var _x = oCamera.X + 128;
 	var _y = oCamera.Y + 24;
-	var _Thanks = string_split(NovaEnd_Thanks(), "\n"), _Peace = string_split(Say("play.end.peace"), "\n");
+	var _Thanks = string_split(_Aside > 0 ? Say("play.end.thanks_both") : Say("play.end.thanks"), "\n"), _Peace = string_split(Say("play.end.peace"), "\n");
 	for(var i = 0; i < array_length(_Thanks); i++) draw_text(_x, _y + i * 16, _Thanks[i]);
 	_y += 96;
 	for(var i = 0; i < array_length(_Peace); i++) draw_text(_x, _y + i * 16, _Peace[i]);
