@@ -32,6 +32,24 @@ addEventListener('load', async () => {
   click('to GitHub', 'nav a[href*="github.com"]', 'outbound', {from: 'nav', to: 'github'});
   click('what has changed', 'footer a[href$="CHANGELOG.md"]', 'outbound', {from: 'footer', to: 'changelog'});
   click('a picture', '#world a[href*="rain"]', 'screenshot', {from: 'world', file: 'rain.webp'});
+  const cinema = page.document.querySelector('.cinema');
+  const frames = () => Array.from(page.document.querySelectorAll('iframe'), frame => frame.closest('dialog, section').classList[0] + ' ' + new URL(frame.src).pathname);
+  const closed = action => new Promise(done => {
+    cinema.addEventListener('close', done, {once: true});
+    action();
+  });
+  const asked = () => page.performance.getEntriesByType('resource').filter(({name}) => name.includes('/embed/') || !name.startsWith(location.origin)).length;
+  results['nobody else is asked before the trailer is wanted'] = [[frames(), asked()], [[], 0]];
+  click('the trailer over the page', '.hero .trailer', 'outbound', {from: 'hero', to: 'youtu.be'});
+  results['it plays there'] = [[cinema.open, frames()], [true, ['cinema /nobody/embed/a_jgM2LNEBA']]];
+  await closed(() => cinema.querySelector('.close').click());
+  results['its cross ends it'] = [[cinema.open, frames()], [false, []]];
+  click('the trailer in its place', '#trailer a', 'outbound', {from: 'trailer', to: 'youtu.be'});
+  results['it plays there, too'] = [[cinema.open, frames()], [false, ['wrap /nobody/embed/a_jgM2LNEBA']]];
+  page.document.querySelector('.hero .trailer').click();
+  results['it never plays twice'] = [frames(), ['cinema /nobody/embed/a_jgM2LNEBA']];
+  await closed(() => cinema.click());
+  results['a click beside it ends it'] = [[cinema.open, frames(), page.document.querySelector('.poster').inert], [false, [], false]];
   results['no script of the page stops'] = [page.umami.errors, []];
   const files = {portmaster: 'PortMaster.zip', android: 'Android.apk', windows: 'Windows-Setup.exe', macos: 'macOS.dmg', linux: 'Linux.AppImage', deck: 'Linux.AppImage',
     switch: 'Switch.nro'};

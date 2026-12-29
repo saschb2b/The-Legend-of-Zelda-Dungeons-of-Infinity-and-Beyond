@@ -289,6 +289,35 @@ void check_four(Program& program) {
     }
     check_own("all four");
 
+    // While there is room for one more, the first one may touch the keys and go on with his controller, however long that takes him.
+    const int kept = seats.slot_of(3);
+    input.seats.give(3, kNone);
+    const auto type = [&](SDL_Scancode key) {
+        send_key(key, true);
+        const int came = step_open(program, 2);
+        send_key(key, false);
+        return std::max(came, step_open(program, 8));
+    };
+    for (const SDL_Scancode key : {SDL_SCANCODE_ESCAPE, SDL_SCANCODE_M, SDL_SCANCODE_DOWN}) {
+        for (const int pause : {10, 300}) {
+            step_open(program, 601);
+            check_same(type(key), kNone, "a key beside two friends");
+            check(!input.shows_controller(), "the first one has the keys now");
+            step_open(program, pause);
+            check_same(press_open(program, *pads[0], 0), kNone, "his controller brings nobody");
+            check(input.controller_in_hand() == slots[0], "and is his again");
+        }
+    }
+    type(SDL_SCANCODE_ESCAPE);
+    check_same(press_open(program, *pads[3], 0), kept, "but one that he never had is somebody else's");
+    press_open(program, *pads[0], 0);
+    step_open(program, 30);
+    check_same(type(SDL_SCANCODE_K), Seats::kKeys, "and so are keys while he plays with it");
+    input.seats.give(3, kept);
+    step_open(program, 700);
+    press_open(program, *pads[0], 0);
+    check_own("all four again");
+
     auto fifth = make_controller(7, "Fifth");
     settle(program);
     const int five = program.find("Fifth");
@@ -541,6 +570,141 @@ void check_keys(Program& program, Device& first, int one) {
     step_open(program, 3);
 }
 
+// In a quiet room, where a light may ask for a friend.
+struct Quiet {
+    Program& program;
+    int step(int steps) {
+        int came = kNone;
+        for (int i = 0; i < steps; i++) {
+            program.input.seats.open(false, true);
+            program.step();
+            came = std::max(came, program.input.seats.newcomer());
+        }
+        return came;
+    }
+    int type(SDL_Scancode key) {
+        send_key(key, true);
+        const int came = step(4);
+        send_key(key, false);
+        return std::max(came, step(8));
+    }
+    int press(Device& pad, int button) {
+        pad.button(button, true);
+        const int came = step(4);
+        pad.button(button, false);
+        return std::max(came, step(8));
+    }
+};
+
+// Somebody alone goes back and forth between a controller and the keys, soon and after a while. Nobody comes, and no light asks.
+void check_back_and_forth(Program& program) {
+    Input& input = program.input;
+    const auto pad = make_controller(1, "First");
+    settle(program);
+    take_in_hand(program, *pad);
+    const int one = program.find("First");
+    Quiet quiet{program};
+    quiet.step(30);
+    quiet.press(*pad, 0);
+    for (const SDL_Scancode key : {SDL_SCANCODE_ESCAPE, SDL_SCANCODE_M, SDL_SCANCODE_RETURN}) {
+        for (const int pause : {70, 240, 900}) {
+            const std::string when = " " + std::to_string(pause) + " steps later, key " + std::to_string(key);
+            quiet.step(pause);
+            check_same(quiet.type(key), kNone, "he takes the keys" + when);
+            check(!input.shows_controller() && input.seats.invitation() == kNone, "and no light asks who has them" + when);
+            check_same(quiet.type(SDL_SCANCODE_RETURN), kNone, "nor is Enter an answer" + when);
+            quiet.step(pause);
+            for (int i = 0; i < 3; i++) check_same(quiet.press(*pad, SDL_CONTROLLER_BUTTON_START), kNone, "Start on his controller brings nobody" + when);
+            check(input.controller_in_hand() == one && input.seats.invitation() == kNone, "and it is his" + when);
+        }
+    }
+}
+
+// Two people with the keys and one controller. She presses once while he walks, or while he stands still and then goes on.
+void check_couple(Program& program, int rest, int answer) {
+    Input& input = program.input;
+    const auto pad = make_controller(1, "First");
+    settle(program);
+    const int one = program.find("First");
+    const std::string when = " after " + std::to_string(rest) + " steps";
+    Quiet quiet{program};
+    quiet.step(70);
+    quiet.type(SDL_SCANCODE_W);
+    check(!input.shows_controller(), "he plays with the keys");
+    quiet.step(rest);
+    int came = quiet.press(*pad, 0);
+    if (answer) {
+        check(came == kNone && input.controller_in_hand() == one, "she presses once, and nobody knows yet who it is" + when);
+        quiet.step(answer);
+        came = quiet.type(SDL_SCANCODE_W);
+    }
+    check_same(came, one, "she is in" + when);
+    check(!input.shows_controller() && input.seats.feels(0, Seats::kKeys), "and he has his hero" + when);
+}
+
+// The light asks on a controller that nobody has touched, and Start there is the answer.
+void check_answer(Program& program) {
+    const auto pad = make_controller(1, "First");
+    settle(program);
+    const int one = program.find("First");
+    Quiet quiet{program};
+    quiet.step(70);
+    quiet.type(SDL_SCANCODE_W);
+    quiet.step(300);
+    check_same(program.input.seats.invitation(), one, "a light asks on a controller that nobody has touched");
+    check_same(quiet.press(*pad, SDL_CONTROLLER_BUTTON_START), one, "and Start there is the answer");
+    check(!program.input.shows_controller(), "he keeps the keys");
+}
+
+// Whether the buttons on the glass are there after a finger. In each step there are as many pictures as heroes who are apart, and each of them says what it is.
+bool brings(Program& program, std::initializer_list<TouchControls::Use> pictures) {
+    const auto play = [&](int steps) {
+        for (int i = 0; i < steps; i++) {
+            step_open(program);
+            for (const TouchControls::Use use : pictures) program.input.touch.set_use(use);
+        }
+    };
+    const auto send = [](Uint32 type) {
+        SDL_Event event = make_event(type);
+        event.tfinger.fingerId = 5;
+        event.tfinger.x = event.tfinger.y = 0.5f;
+        SDL_PushEvent(&event);
+    };
+    play(3);
+    send(SDL_FINGERDOWN);
+    play(2);
+    send(SDL_FINGERUP);
+    play(2);
+    return program.input.touch.shown();
+}
+
+// A finger beside a real controller brings up no buttons on a page, a question or a message. They are there to be touched.
+void check_finger(Program& program) {
+    using Touch = TouchControls;
+    const auto first = make_controller(1, "First"), second = make_controller(2, "Second");
+    settle(program);
+    take_in_hand(program, *first);
+    const int one = program.find("First"), two = program.find("Second");
+    step_open(program, 3);
+    check(!program.input.touch.shown(), "beside a controller there are no buttons on the glass");
+    check(!brings(program, {Touch::kPage}), "a finger on a page brings up none");
+    check(!brings(program, {Touch::kMessage}) && !brings(program, {Touch::kShow}), "nor does one on a message");
+    check(!brings(program, {Touch::kPage, Touch::kPlay}) && !brings(program, {Touch::kPlay, Touch::kPage}), "nor does one while one of two has a page open");
+    check(program.input.controller_in_hand() == one, "he keeps his controller");
+    check_same(press_open(program, *second, 0), two, "and somebody may come in with another one, whatever is open");
+    check(brings(program, {Touch::kPlay}), "a finger on the game brings them up");
+    check(brings(program, {Touch::kPage}), "and they stay when a page opens");
+}
+
+// Before the first adventure nobody says what a picture is, and whoever touches the title plays on the glass.
+void check_finger_on_title(Program& program) {
+    const auto first = make_controller(1, "First");
+    settle(program);
+    take_in_hand(program, *first);
+    step_open(program, 3);
+    check(!program.input.touch.shown() && brings(program, {}), "a finger on the title brings up the buttons");
+}
+
 }  // namespace
 
 int main() {
@@ -576,6 +740,26 @@ int main() {
         program.input.controllers.tell_apart_by([](SDL_GameController* device) { return own_name(device); });
         settle(program);
         check_four(program);
+    }
+    {
+        Program program(true);
+        check_back_and_forth(program);
+    }
+    {
+        Program program(true);
+        check_answer(program);
+    }
+    for (const auto& [rest, answer] : {std::pair{0, 0}, {30, 0}, {300, 60}, {300, 200}}) {
+        Program program(true);
+        check_couple(program, rest, answer);
+    }
+    {
+        Program program(true);
+        check_finger(program);
+    }
+    {
+        Program program(true);
+        check_finger_on_title(program);
     }
 #if SDL_VERSION_ATLEAST(2, 30, 0)
     {

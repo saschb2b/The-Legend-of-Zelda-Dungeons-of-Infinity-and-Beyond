@@ -1,1 +1,0 @@
-- **When you join a friend online in HD-2D, you see what you can do again.** A pot says “Lift” and a fallen friend says “Help up”. The map and bag also open in the view you chose.

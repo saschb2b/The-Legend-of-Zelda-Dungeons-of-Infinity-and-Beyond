@@ -1,1 +1,0 @@
-- **The Linux download brings its own page for app catalogues.** It shows four pictures of the game and explains why the first start needs an internet connection.

@@ -59,8 +59,9 @@
       <div class="actions">
         <a class="button gold" href="@@ROOT@@play/">@@play@@</a>
         <a class="button" href="#downloads">@@download@@</a>
+        <a class="trailer" href="https://youtu.be/a_jgM2LNEBA" rel="noreferrer">@@trailer@@</a>
       </div>
-      <p class="note">@@beta@@</p>
+      <p class="note">@@version@@</p>
     </div>
     <div class="scenes" hidden>
       <button type="button" value="8"><span>@@forest@@</span></button>
@@ -93,6 +94,13 @@
       <a class="hearth" href="@@ROOT@@media/world/hearth.webp" data-light="ffb765 63,30" data-lies="1 0"><img src="@@ROOT@@media/world/hearth-small.webp" srcset="@@ROOT@@media/world/hearth-small.webp 960w, @@ROOT@@media/world/hearth.webp 1928w" sizes="(max-width:700px) 50vw, 34vw" alt="@@world.hearth@@" width="960" height="714" loading="lazy"></a>
       <a class="night" href="@@ROOT@@media/world/night.webp" data-light="dfe8ff 60,12 3,76 37,44 56,43 74,47 94,48" data-light-phone="71,20 24,45 62,45 85,44" data-lies="behind 128.1 133.7 76.9 8.7 108 53" data-stands="120 114 16 21" data-moves><picture><source media="(max-width:700px)" srcset="@@ROOT@@media/world/night-phone.webp" width="1080" height="1350"><img src="@@ROOT@@media/world/night-small.webp" srcset="@@ROOT@@media/world/night-small.webp 1600w, @@ROOT@@media/world/night.webp 2548w" sizes="100vw" alt="@@world.night@@" width="1600" height="794" loading="lazy"></picture></a>
     </div>
+  </section>
+
+  <section class="wrap" id="trailer" aria-label="@@trailer@@">
+    <div class="screen">
+      <a class="poster" href="https://youtu.be/a_jgM2LNEBA" rel="noreferrer" aria-label="@@trailer@@"><img src="@@ROOT@@media/trailer-small.webp" srcset="@@ROOT@@media/trailer-small.webp 960w, @@ROOT@@media/trailer.webp 1920w" sizes="min(100vw, 1720px)" alt="" width="1920" height="1080" loading="lazy"></a>
+    </div>
+    <p class="note">@@trailer.youtube@@</p>
   </section>
 
   <section class="view wrap" id="view">
@@ -204,6 +212,10 @@
   <button type="button" class="prev" aria-label="@@previous@@">‹</button>
   <button type="button" class="next" aria-label="@@next@@">›</button>
   <button type="button" class="close" aria-label="@@close@@">×</button>
+</dialog>
+<dialog class="cinema" aria-label="@@trailer@@">
+  <div class="screen"></div>
+  <button type="button" class="close" aria-label="@@close@@" autofocus>×</button>
 </dialog>
   <script type="application/json" id="words">@@CONTROLS@@</script>
 </body>

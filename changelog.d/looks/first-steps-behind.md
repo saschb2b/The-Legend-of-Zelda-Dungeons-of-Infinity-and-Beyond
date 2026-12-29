@@ -1,1 +1,0 @@
-- **The view changes gently when the camera flies behind the player or back up.** Light and reflections fade between views. On wide screens the forest fills the window all the way back and the rain keeps falling in the same places.

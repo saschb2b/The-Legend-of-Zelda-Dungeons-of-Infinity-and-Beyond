@@ -1,1 +1,0 @@
-- **Keep firelight steady and brighten shadows in dark rooms** in Options > Accessibility. The two settings work independently and stay on this device.

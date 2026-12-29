@@ -1,1 +1,0 @@
-- **Hot rooms have no black line any more.** In windows of some heights, 900 pixels for example, a thin black line stood from top to bottom in the left part of the picture wherever the air shimmers above lava.

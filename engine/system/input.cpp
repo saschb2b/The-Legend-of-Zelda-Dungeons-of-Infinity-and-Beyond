@@ -59,7 +59,8 @@ void Input::begin_step(int64_t step) {
     // While the pointer was hidden nobody saw what lies below it. Such a click only shows it.
     if (is_blind_click_) pointers.forget_tap();
     is_blind_click_ = false;
-    if (tapped_ && seats.accepts_touch(false)) touch.set_controller(false);
+    // On a page, a question or a message a finger only means what it touches there. Beside a real controller it brings up no buttons.
+    if (tapped_ && seats.accepts_touch() && !touch.has_page()) touch.set_controller(false);
     const TouchControls::Held held = touch.take();
     tapped_beside_ = held.beside || pointers.pressed(0, Pointers::kLeft);
     controllers.set_touch(touch.shown(), held);
@@ -160,7 +161,7 @@ void Input::follow_hand(int64_t step) {
         take(seats.taken_up() == Seats::kKeys ? kKeys : seats.taken_up());
         return;
     }
-    const auto begun = [&](int hand) { return hand == kKeys ? typed : controllers.begun(hand) || (hand_ == kNobody && tapped_ && seats.accepts_touch(true) && controllers.is_touch(hand)); };
+    const auto begun = [&](int hand) { return hand == kKeys ? typed : controllers.begun(hand) || (hand_ == kNobody && tapped_ && seats.accepts_touch() && controllers.is_touch(hand)); };
     if (hand_ != kNobody && begun(hand_)) return;
     for (int hand = Controllers::kSlots - 1; hand >= kKeys; hand--) {  // it looks in this order, too
         if (!begun(hand) || (hand != kKeys && !seats.feels(0, hand))) continue;
@@ -234,7 +235,7 @@ bool Input::back_pressed() const {
 
 void Input::arrange(Window& window) {
     // A finger can take the first hero again when somebody beside him takes up a controller.
-    touch.set_controller(controllers.any() && !(seats.accepts_touch(true) && touch.shown()));
+    touch.set_controller(controllers.any() && !(seats.accepts_touch() && touch.shown()));
     touch.set_screen(window.touch_screen());
     if (editor.is_on()) editor.follow_window();
     window.show_game_in(touch.game());

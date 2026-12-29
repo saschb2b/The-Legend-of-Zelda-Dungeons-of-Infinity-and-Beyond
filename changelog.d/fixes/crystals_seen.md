@@ -1,1 +1,0 @@
-- **You both see the crystals break the gate.** If one of you was already at the gate while the other stood far away, you both looked at an empty path until it was over.
