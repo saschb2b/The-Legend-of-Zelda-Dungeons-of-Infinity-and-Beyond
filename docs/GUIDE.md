@@ -251,7 +251,7 @@ GitHub builds with GCC 13 and Clang 18 and runs `tests` without the game. It see
 
 ## Pull: the request that brings work to main
 
-[PULL-REQUESTS.md](PULL-REQUESTS.md) has all of it: the one shape of every request with an example, how its pictures are made and where they lie, commit messages, and what happens until it is merged. The skill `pr-description` leads through it, and its script says what is still missing in a text. When one has to be asked first and how it is armed is in [AGENTS.md](../AGENTS.md#pull-requests-and-merging).
+[PULL-REQUESTS.md](PULL-REQUESTS.md) has all of it: the one shape of every request with an example, how its pictures are made and where they lie, commit messages, and what happens until it is merged. The skill `pr-description` leads through it, and its script says what is still missing in a text. See [AGENTS.md](../AGENTS.md#pull-requests-and-merging) for when to ask first and how to enable auto-merge.
 
 ## Decisions: what the owner has settled about controls and pages
 

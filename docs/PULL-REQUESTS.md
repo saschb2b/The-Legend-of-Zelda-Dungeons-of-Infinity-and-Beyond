@@ -1,8 +1,8 @@
 # Pull requests
 
-Every pull request here has the same shape, whether the owner writes it, an agent or somebody who has never been here before. Whoever reads it sees within a minute what a player gets from it and what shows that it works.
+Use the same format for every pull request. A reader should see in a minute what a player gains and how you checked it.
 
-On GitHub [the template](../.github/PULL_REQUEST_TEMPLATE.md) is there as soon as you open one. Before that a small program can read your text. It says what is still missing, with lines to copy, and tells nobody but you:
+GitHub supplies [the template](../.github/PULL_REQUEST_TEMPLATE.md). To check a draft privately and get examples for missing sections, run
 
 ```sh
 python3 .claude/skills/pr-description/scripts/check_pr_description.py DRAFT.md --title "What a player notices"
@@ -23,7 +23,7 @@ python3 .claude/skills/pr-description/scripts/check_pr_description.py DRAFT.md -
    | Something that moves | A film |
    | Speed or memory | A table with the numbers before and after, on which device or PC, and the command that measures them |
    | Everything else | Three to five lines of what a test says |
-   | A file of the view, but nothing looks different | `**Looks the same:**` and why, with numbers or the lines of a test |
+   | You changed drawing code but the game looks the same | `**Looks the same:**` and why, with numbers or the lines of a test |
    | Only words in documents, or a translation | The heading can go |
 
 5. **`## Checked`** has a ticked line for everything that really ran, with what came out.
@@ -35,19 +35,19 @@ python3 .claude/skills/pr-description/scripts/check_pr_description.py DRAFT.md -
 
 ## From the first commit to the merge
 
-**A request is there as soon as the work has begun, not when it is done.** So [the list](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/pulls) says at any moment what is worked on, what waits for whom, and what has a problem.
+**Open a draft with your first commit.** See [open pull requests](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/pulls) or run `python3 tools/beyond.py requests` for drafts, running checks and blockers. A `!` marks anything that needs attention.
 
 | What the list shows | What it means |
 | --- | --- |
-| Draft | Somebody works on it. The title and the first sentences say what a player will notice, `**Open:**` what is still missing. GitHub only runs quick checks |
-| Ready for review | It is finished: the pictures are there, and what ran is ticked. The checks run, for about ten minutes |
-| Armed | It merges by itself as soon as `CI gate` is green. Whoever opened it mends a red check |
+| Draft | Work continues. Say what players will notice and list remaining work under `**Open:**`. Only quick checks run |
+| Ready for review | The pictures and test results are in. Checks usually take about ten minutes |
+| Auto-merge enabled | GitHub merges when required checks pass. The author fixes failures |
 | Label `owner` | It waits for a word of the owner. The question stands under `## Decision for the owner` |
 | Label `stuck` | It cannot go on. `**Open:**` begins with the reason |
 
-One branch for one topic, called `AREA/topic`, from the newest `main`. Push after every step. A day is a good length: what takes longer goes in piece by piece, and what is not whole yet stays switched off. What nobody wants any more is closed with one sentence why, and its branch is deleted.
+Start one branch per topic from the latest `main`, named `AREA/topic`. Push after each step. Split work longer than a day into smaller changes. Keep unfinished features off. If you drop a change, close the request with a reason and delete its branch.
 
-**From a branch of this repository**, write the description in `build/request.md` and the title in `build/request-title.txt` (otherwise the latest commit title). Read the diff and run `python3 tools/beyond.py pr look` to catch obvious personal details. Then `python3 tools/beyond.py pr push` sends the commits and description and opens a draft if needed. After the checks have started and your proof is complete, `python3 tools/beyond.py pr ready` checks the description, marks the request ready and arms that commit. It never pushes.
+**From a branch of this repository**, write the description in `build/request.md` and the title in `build/request-title.txt` (otherwise the latest commit title). Read the diff and run `python3 tools/beyond.py pr look` to catch obvious personal details. Then `python3 tools/beyond.py pr push` sends the commits and description and opens a draft if needed. Once checks start and your proof is complete, `python3 tools/beyond.py pr ready` checks the description, marks the request ready and enables auto-merge for the commit you pushed. It never pushes. **From a fork**, leave auto-merge to a maintainer.
 
 ## An example
 
@@ -86,7 +86,7 @@ Floor 4, from room 3 to room 4, 1280x960. Look at the floor around Link.
 
 - **Before and after in one go:** `python3 tools/beyond.py shot village --at 6:2 --before` plays the same moment twice, with the program as it was before your changes and with yours. `build/pairs/village.png` shows both, the older one on the left. `film` makes a film in the same way, `build/pairs/NAME.mp4`. How one gets to any other moment of the game is in the key `stage` of [the guide](GUIDE.md).
 - **Whole pictures as a player sees them:** 1280x960, also 1920x1080 where that differs, and 640x480 where it is about reading. Two or three that say it, with the command that makes them. A piece of a picture only below the whole one.
-- **What more than one area has** needs the sheet of `python3 tools/beyond.py world --before` as well.
+- **If several areas change**, include the comparison sheet from `python3 tools/beyond.py world --before`. Release pages use individual whole frames.
 - **Where they go:** open the text on GitHub and drag the file into it. GitHub keeps pictures and films and writes their address for you. An address in a branch of your fork is fine, too, if it has the whole number of the commit in it and not the name of the branch.
 - **Never** a picture of somebody else's game, a map of the tile sheet or a file of the original.
 
@@ -100,7 +100,7 @@ git -C .build/pr-media rev-parse HEAD   # for ![What one sees](https://raw.githu
 git worktree remove .build/pr-media
 ```
 
-A film goes there as a GIF of at most 5 MB or as its strip.
+For motion, use a short GIF up to 5 MB or a row of frames from the clip.
 
 ## Commits
 
@@ -109,7 +109,7 @@ One line of plain English says what is better now, and below it, if needed, why.
 ## Merging
 
 - **A person reads every request, and that can take a few days.** No program answers you here. The owner looks at all of it, or has it looked at (skill `review-pr`): the text, the pictures, the code and the game itself. You hear what is good, what is still missing and why.
-- **`CI gate` builds and tests,** and nothing gets into `main` without it. A draft has only the quick checks, the others begin when you mark it as ready. The packages of all systems are made at night and for a release, not for every request. For your first pull request here it only begins when we have looked at your changes and started it.
+- **`CI gate` must pass before merge.** Green can include skipped jobs. It does not guarantee every package was built or that any Apple job ran. See [what GitHub checks](TESTING.md#what-github-checks). For a first contribution, we review the changes before starting checks.
 - **You do not have to keep up with `main`.** Only if GitHub names a conflict, merge `main` into your branch once and solve it there. Never rebase and never force: whoever has read your commits finds them again.
 - **It goes in with a merge commit,** so your commits keep your name. Players get it with the next release or pre-release, and what they notice is in its list ([changelog.d/](../changelog.d/README.md)).
-- **Who can write to this repository** arms the request when everything is there: [AGENTS.md](../AGENTS.md#pull-requests-and-merging). From a fork that is not possible, and you do not need it. We do it.
+- With write access, [enable auto-merge](../AGENTS.md#pull-requests-and-merging) once the request is complete.
