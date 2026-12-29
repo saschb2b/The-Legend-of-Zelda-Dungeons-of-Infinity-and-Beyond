@@ -150,19 +150,21 @@ struct HomePort {
     }
 
     uint8_t received[kHeader + kMost + 1]{};
-    bool take(sockaddr_in& from, Bytes& message) {
-        Length length = sizeof from;
-        const auto size = recvfrom(socket, reinterpret_cast<char*>(received), sizeof received, 0, reinterpret_cast<sockaddr*>(&from), &length);
-        if (size < 0) return false;
-        message = {received, static_cast<size_t>(size)};
-        return true;
-    }
-
     // Every wire reads from this socket. Leave packets for the other guests in their own queues.
     void receive() {
         sockaddr_in from{};
-        Bytes message;
-        for (int n = 0; n < 128 && take(from, message); n++) {
+        for (int n = 0; n < 128; n++) {
+            Length length = sizeof from;
+            const auto size = recvfrom(socket, reinterpret_cast<char*>(received), sizeof received, 0, reinterpret_cast<sockaddr*>(&from), &length);
+            if (size < 0) {
+#ifdef _WIN32
+                // One guest has closed the port, or one packet was too long. Others can still be waiting.
+                const int error = WSAGetLastError();
+                if (error == WSAECONNRESET || error == WSAEMSGSIZE) continue;
+#endif
+                break;
+            }
+            const Bytes message{received, static_cast<size_t>(size)};
             if (message.size < kHeader || message.u32(0) != kMagic || std::memcmp(message.data + 6, header.data() + 6, 4)) continue;
             const auto kind = message.u8(5);
             if (kind != kGame && message.size > kHeader + kName) continue;
