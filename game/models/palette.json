@@ -40,5 +40,6 @@
   "sea": {"matter": "cloth", "gloss": 0.12, "colours": ["31739C"], "swatch": 39},
   "dark-rosy": {"matter": "cloth", "gloss": 0.12, "colours": ["BD9C94"], "swatch": 41},
   "rosy": {"matter": "cloth", "gloss": 0.12, "colours": ["CEB5AD"], "swatch": 40},
-  "sheepskin": {"matter": "cloth", "gloss": 0.12, "colours": ["F1F1F1"], "swatch": 36}
+  "sheepskin": {"matter": "cloth", "gloss": 0.12, "colours": ["F1F1F1"], "swatch": 36},
+  "stone-drawing": {"matter": "stone", "gloss": 0, "colours": ["929292"], "drawing": "tile"}
 }

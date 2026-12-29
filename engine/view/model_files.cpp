@@ -23,7 +23,7 @@ constexpr const char* kFiles[] = {"everywhere/chest", "everywhere/golden-chest",
                                   "everywhere/red-present", "everywhere/ribbon-chest", "everywhere/pot", "everywhere/torch", "everywhere/spiked-block", "everywhere/block",
                                   "village/pegged-table", "village/waved-table", "village/shop-sign", "village/three-legged-stool",
                                   "village/slab-table", "village/dark-table", "village/round-stool", "village/crate",
-                                  "village/blue-bed", "village/open-bed", "village/low-bed"};
+                                  "village/blue-bed", "village/open-bed", "village/low-bed", "catacombs/gravestone"};
 static_assert(std::size(kFiles) == kNames);
 constexpr const char* kSigns[] = {"fruit", "smith", "treasure", "potion", "pub", "arcade", "book", "bombs", "jewels", "crystal"};
 constexpr size_t kMostFaces = 24000, kMostJson = 256 * 1024;
@@ -63,7 +63,7 @@ bool palette(Bytes bytes, std::vector<Paint>& paints, std::string& error) {
     Value doc;
     if (!json(bytes, memory, doc, error) || doc.structure()->size() > 128) return false;
     const std::pair<const char*, Matter::Kind> kinds[] = {
-        {"clay", Matter::kClay}, {"blade", Matter::kBlade}, {"wood", Matter::kWood}, {"gold", Matter::kGold}, {"iron", Matter::kIron}, {"steel", Matter::kSteel}, {"cloth", Matter::kCloth},
+        {"stone", Matter::kStone}, {"clay", Matter::kClay}, {"blade", Matter::kBlade}, {"wood", Matter::kWood}, {"gold", Matter::kGold}, {"iron", Matter::kIron}, {"steel", Matter::kSteel}, {"cloth", Matter::kCloth},
         {"lacquer", Matter::kLacquer}, {"glass", Matter::kGlass}, {"glaze", Matter::kGlaze}, {"sand", Matter::kSand}};
     std::array<bool, 9> found{};
     for (size_t i = 0; i < doc.structure()->size(); i++) {
@@ -171,7 +171,7 @@ bool light_part(const std::string& name) {
 
 // Sorting hints for the two camera directions, in the same units as the
 // modeller. Use the actual height of the cut and depth of the relief.
-void finish(Part& part, bool village, bool drawing) {
+void finish(Part& part, bool village, bool drawing, const std::vector<Paint>& paints) {
     const auto name = part.name.substr(0, part.name.find('.'));
     const bool lid = name == "lid", lock = name == "lock", inside = name == "lining";
     Vector low{512,512,512}, high{-512,-512,-512};
@@ -204,6 +204,7 @@ void finish(Part& part, bool village, bool drawing) {
         const auto dx = span(p[0].x,p[1].x,p[2].x), dy = span(p[0].y,p[1].y,p[2].y);
         const auto dz = span(p[0].z,p[1].z,p[2].z);
         const bool side = std::abs(n.z) < .6, vertical = side && dz > .8 * std::max(dx,dy);
+        const bool tile = f.paint >= 0 && static_cast<size_t>(f.paint) < paints.size() && paints[static_cast<size_t>(f.paint)].drawing == "tile";
         for (auto& v : f.points) {
             const Vector at = v.place();
             const auto up = std::clamp((at.z - low.z) / std::max(.1, extent.z), 0.0, 1.0);
@@ -212,8 +213,12 @@ void finish(Part& part, bool village, bool drawing) {
                 v.wear = static_cast<float>(exposure);
             } else if (village) {
                 v.wear = v.worn = static_cast<float>(.3 + .7 * exposure);
-                v.u = v.along = vertical ? v.z : side && dy > dx ? v.y : v.x;
-                v.v = v.across = vertical ? (dy > dx ? v.y : v.x) : side ? v.z : v.y;
+                v.along = vertical ? v.z : side && dy > dx ? v.y : v.x;
+                v.across = vertical ? (dy > dx ? v.y : v.x) : side ? v.z : v.y;
+                if (!tile) {
+                    v.u = v.along;
+                    v.v = v.across;
+                }
             } else {
                 v.u = v.v = static_cast<float>(std::clamp(.42 + .85 * (.89 - exposure) - .11 * n.z, .08, .9));
             }
@@ -235,7 +240,7 @@ struct Reader {
     bool accepts(const Paint& p) const {
         if (clay) return p.drawing == "pot";
         if (drawing) return p.patch >= 0 || p.drawing == drawing->sprite;
-        return village ? p.swatch >= 0 : p.patch >= 0;
+        return village ? p.swatch >= 0 || p.drawing == "tile" : p.patch >= 0;
     }
 
     bool triangles(const Value& p, Part& part, const Basis& basis) {
@@ -246,7 +251,8 @@ struct Reader {
             return reason = "Choose a palette material for " + part.name + ".", false;
         const Value attrs = field(p, "attributes");
         Column pos, normals, indices, uv;
-        const bool mapped = drawing && has(attrs, "TEXCOORD_0");
+        const bool tile = match->drawing == "tile";
+        const bool mapped = (drawing || tile) && has(attrs, "TEXCOORD_0");
         const bool indexed = has(p, "indices"), smooth = has(attrs, "NORMAL");
         if (whole(p, "mode", 4) != 4 || !pos.open(doc, bin, whole(attrs, "POSITION"), 3) ||
             (mapped && (!uv.open(doc, bin, whole(attrs, "TEXCOORD_0"), 2) || uv.count != pos.count)) ||
@@ -273,7 +279,7 @@ struct Reader {
                 }
                 face.points[j] = {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z),
                                   static_cast<float>(n.x), static_cast<float>(n.y), static_cast<float>(n.z), 0,0,0,0,0,0};
-                if (drawing) {
+                if (drawing || tile) {
                     const float u = mapped ? uv.at(2*k) : .5f, row = mapped ? uv.at(2*k+1) : .5f;
                     if (!(std::abs(u) <= 4096 && std::abs(row) <= 4096)) return false;
                     face.points[j].u = u;
@@ -357,7 +363,7 @@ struct Reader {
             for (const auto& p : primitives.array()->values) if (!triangles(p,part,transforms[k])) return false;
         }
         for (auto& part : model.parts) {
-            finish(part, village, drawing != nullptr);
+            finish(part, village, drawing != nullptr, paints);
             std::stable_sort(part.faces.begin(),part.faces.end(),[](const Face& a,const Face& b){return a.surface[0]<b.surface[0];});
         }
         return true;
@@ -666,9 +672,10 @@ void put(const Modeller& maker, Name name, int frame, const Selection& select) {
     const auto show = [&](const Part& part, const Face& face, double shade) {
         const auto& ink = paint(face.paint);
         const int flags = static_cast<int>(face.surface[2]);
-        auto tint = painted(static_cast<PaintBox::Colour>(ink.swatch), ink.matter);
+        const bool tile = ink.drawing == "tile";
+        auto tint = tile ? Modeller::Paint{} : painted(static_cast<PaintBox::Colour>(ink.swatch), ink.matter);
         // The cloth shader distinguishes the nap of a fleece from linen.
-        if (ink.name == "sheepskin") tint.row -= .25;
+        if (!tile && ink.name == "sheepskin") tint.row -= .25;
         Vector normals[4], lit[4], sum, before;
         for (size_t i = 0; i < 4; i++) {
             const Vector n = face.points[i].normal();
@@ -693,14 +700,18 @@ void put(const Modeller& maker, Name name, int frame, const Selection& select) {
                 light *= 1 + 0.55 * normal.z;
                 if (!space.relit) normal = unit({normal.x, normal.y, 0});
             }
+            light *= 1 - space.aside * (0.5 - 0.5 * normal.z);
             if (relit) normal = lit[i];
-            const uint32_t colour = body_colour(normal.x * slope, normal.y * slope, 255 * light, ink.matter | (flags & kGrownUp));
+            const uint32_t colour = body_colour(normal.x * slope, normal.y * slope, 255 * light, ink.matter | (flags & (kLies | kGrownUp)));
+            const double column = tile ? v.u * 32.0 : tint.column, row = tile ? v.v * 32.0 : tint.row;
+            const double u = tile ? space.u + space.right_u * column + space.down_u * row : column;
+            const double view_v = tile ? space.v + space.right_v * column + space.down_v * row : row;
             out.push_back({static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z), colour,
-                           static_cast<float>(tint.column), static_cast<float>(tint.row + Modeller::kPlain + space.moves)});
-            wood[i] = around || !sign ? WoodPlace{v.u, v.v} : WoodPlace{v.along, v.across};
+                           static_cast<float>(u), static_cast<float>(view_v + Modeller::kPlain + space.moves)});
+            wood[i] = tile ? WoodPlace{v.along, v.across} : (around || !sign ? WoodPlace{v.u, v.v} : WoodPlace{v.along, v.across});
         }
         Corner* corners = &out[out.size() - 4];
-        find_small_light(corners, (flags & 2) != 0);
+        if (ink.matter != Matter::kBone) find_small_light(corners, (flags & 2) != 0);
         if (fine && has_fibres(ink.matter)) {
             bool cut = (flags & (around ? 1 : 4)) != 0;
             if (!sign) cut = lay_wood(space, face, flags, wood, cut);

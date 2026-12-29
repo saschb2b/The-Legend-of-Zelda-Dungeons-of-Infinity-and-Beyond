@@ -114,6 +114,27 @@ int main() {
             check(visible == made.size() && visible && placed, "every visible cut keeps its place and order across parts");
         }
     }
+    {
+        const auto& grave = get(kGravestone);
+        for (const bool fine : {true, false}) {
+            for (const char* piece : {"body", "recess", "left pillar", "right pillar", "lintel", "seal"}) {
+                const auto* part = grave.part(piece, fine);
+                check(part && !part->faces.empty(), std::string("gravestone has ") + piece);
+            }
+            for (const bool around : {false, true}) {
+                AllAround::set(around);
+                ModelSpace space = space_on_floor(0, 0, 0, 128, 64);
+                space.aside = 0.45;
+                std::vector<Corner> made;
+                Modeller builder(space, fine, made);
+                put(builder, kGravestone);
+                const bool drawn = !made.empty() && std::all_of(made.begin(), made.end(), [](const Corner& c) {
+                    return c.u >= 128.f && c.u < 160.f && c.v >= static_cast<float>(Modeller::kPlain) + 64.f && c.v < static_cast<float>(Modeller::kPlain) + 96.f;
+                });
+                check(drawn, "gravestone samples its own tile drawing in both views");
+            }
+        }
+    }
     const auto chest = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kChest));
     if (chest.empty()) return 1;
     {

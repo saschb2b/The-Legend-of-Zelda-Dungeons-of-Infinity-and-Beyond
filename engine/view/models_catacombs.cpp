@@ -1,6 +1,7 @@
 // The catacombs: tombs, a skull between ribs, a prisoner's bones, and a skull in a niche.
 #include <cmath>
 
+#include "view/model_files.h"
 #include "view/models.h"
 #include "view/models_parts.h"
 #include "view/sculpted.h"
@@ -12,39 +13,7 @@ namespace {
 using Paint = Modeller::Paint;
 
 // A small house for the dead. Two pillars stand beside its dark door, a slab with a round sign lies over it, and steps lead up to it.
-void add_vault(Modeller& to) {
-    const Paint light{2, 0, Matter::kStone, 0.86}, mid{9, 0, Matter::kStone, 0.94}, shade{1, 0, Matter::kStone}, lintel{8, 10, Matter::kStone}, dark{8, 13, Matter::kStone, 0.8}, black{8, 24, Matter::kStone, 0.6};
-    constexpr double kRoof = 20, kFloor = 5;
-    // Steps, from the lowest up
-    to.block({3, 24, 0}, {29, 31, 1.7}, 0.6, shade);
-    to.rod({{{3.6, 30.4, 1.5}, 0.45}, {{28.4, 30.4, 1.5}, 0.45}}, mid);
-    to.block({7.2, 8, 0}, {24.8, 26.4, kFloor}, 0.6, shade);
-    to.rod({{{7.8, 25.9, kFloor - 0.3}, 0.5}, {{24.2, 25.9, kFloor - 0.3}, 0.5}}, mid);
-    to.block({7.8, 8, kFloor - 1}, {24.2, 25, kFloor + 0.1}, 0.2, black);
-    to.block({7.4, 7.6, 4}, {24.6, 9.6, 18}, 0.4, dark);
-    for (const double x : {4.0, 28.0}) {
-        const auto add_block = [&](double wide, double north, double south, double low, double high, const Paint& paint) { to.block({x - wide, north, low}, {x + wide, south, high}, 0.7, paint); };
-        add_block(3, 9, 26.2, 0, 4.4, shade);
-        to.rod({{{x - 2.5, 25.7, 4.1}, 0.5}, {{x + 2.5, 25.7, 4.1}, 0.5}}, mid);
-        add_block(2.8, 9, 22.6, 4, 7.6, shade);
-        to.rod({{{x - 2.3, 22.1, 7.3}, 0.5}, {{x + 2.3, 22.1, 7.3}, 0.5}}, mid);
-        // The pillar: its foot is darker than the rest, and both have a panel in a pale frame.
-        add_block(3.4, 7.6, 19.4, 4, 20.8, mid);
-        Modeller front = to.upright({x, 19.4, 20.8});
-        front.block({-3.3, 10.4, -0.6}, {3.3, 17.4, 0.5}, 0.5, shade);
-        front.cord(rounded(-2.5, 11.4, 2.5, 16.4, 0.5), 0.5, 0.3, mid);
-        front.cord(rounded(-2.6, 1, 2.6, 9.6, 0.8), 0.1, 0.42, light);
-        const Outline top = softened({{x - 2.7, 17.2}, {x - 2.7, 8.6}, {x + 2.7, 8.6}, {x + 2.7, 17.2}, {x, 18.6}});
-        to.cord(top, 20.8, 0.5, light);
-    }
-    // The slab: its corners are pale around the sign.
-    to.block({7.3, 7.8, 15.8}, {24.7, 19.6, kRoof - 0.8}, 0.5, lintel);
-    to.block({7.3, 7.8, 17.6}, {24.7, 19.2, kRoof}, 0.6, light);
-    const Dot middle{16, drawn_line(5.4, kRoof)};
-    to.plate(oval(middle, 8, 5.2, 24), middle, kRoof - 0.2, kRoof + 0.7, 0.5, mid);
-    to.plate(oval(middle, 6.4, 3.9, 22), middle, kRoof + 0.6, kRoof + 0.8, 0.1, shade);
-    to.plate(oval(middle, 5.8, 3.4, 22), middle, kRoof + 0.6, kRoof + 1.3, 0.5, mid, 0.5);
-}
+void add_vault(Modeller& to) { ModelFiles::put(to, ModelFiles::kGravestone); }
 
 // A tomb. A frame of stone goes around it, and an arch lies on it around the field for what the dead shall have.
 void add_tomb(Modeller& to) {

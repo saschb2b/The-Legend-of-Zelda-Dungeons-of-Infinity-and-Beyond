@@ -5,6 +5,7 @@ For a quick look, open **Blender 4.2 or newer**, choose **File → Import → gl
 | Folder | Files |
 | --- | --- |
 | [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb`, `torch.glb`, `spiked-block.glb`, `pot.glb`, `block.glb`, `fairy.glb`, `watcher.glb` |
+| [catacombs/](../game/models/catacombs/) | `gravestone.glb` |
 | [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb`, `slab-table.glb`, `dark-table.glb`, `round-stool.glb`, `crate.glb`, `blue-bed.glb`, `open-bed.glb` and `low-bed.glb` (take the waved table's place in the preview) |
 | [fortress/](../game/models/fortress/) | `boar.glb`, `demon.glb`, `horned.glb`, `knight.glb`, `tusked.glb`, `wizard.glb` |
 | [lanmola/](../game/models/lanmola/) | `tortoise.glb` also supplies the other shell finishes |
