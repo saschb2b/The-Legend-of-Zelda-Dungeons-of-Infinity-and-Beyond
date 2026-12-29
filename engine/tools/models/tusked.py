@@ -301,5 +301,5 @@ if __name__ == '__main__':
     mask, far = Figure('tusked', on_wall=True), face_cage().begin()
     mask.build([far.divided(), frame_cage(True).begin()], tone, same={SMOOTH: STONE}, lit={EYE: light_on_eye})
     mask.build([far, frame_cage(False).begin()], tone, same={SMOOTH: STONE}, lit={EYE: light_on_eye})
-    size = write(out / 'tusked.model', mask.grades, mask.views, __file__)
+    size = write(out / 'fortress/tusked.glb', mask.grades, mask.views, __file__)
     mask.say(f'{size} bytes')
