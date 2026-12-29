@@ -80,23 +80,26 @@ class Adventure:
         self.left = False
         self.bad_sum = False
 
+    steps = 90000
+
+    def stage(self, i):
+        lines = ['1 most 4', '1 day 5 10', *(['2 menu'] if i else ['2 play 0', '16 floor 1', '205 safe'])]
+        return lines + ['2100 net leave 2'] * (not i and self.args.fault == 'leave')
+
+    def buttons(self, i):
+        return '206:12:210,' + ','.join(f'{at}:{12 + (n + i) % 4}:{at + 16},{at + 25}:0:{at + 28}' for n, at in enumerate(range(480, 15000, 103)))
+
     def start(self, i):
         folder = self.folder / str(i)
         folder.mkdir()
         (folder / 'options.ini').write_text('[Display]\nHD2D="0"\n')
-        stage = '1 day 5 10\n2 play 0\n16 floor 1\n205 safe\n' if not i else '1 day 5 10\n2 menu\n'
-        stage = '1 most 4\n' + stage
-        if not i and self.args.fault == 'leave':
-            stage += '2100 net leave 2\n'
-        (folder / 'nova-stage.txt').write_text(stage)
+        (folder / 'nova-stage.txt').write_text('\n'.join(self.stage(i)) + '\n')
         if i:
             self.lines[i] = Link(self.host, self.args.delay, self.args.loss, i)
         through = f'home:{self.lines[i].port if i else self.host}'
-        buttons = '206:12:210,' + ','.join(f'{at}:{12 + (n + i) % 4}:{at + 16},{at + 25}:0:{at + 28}'
-                                         for n, at in enumerate(range(480, 15000, 103)))
         command = [self.args.build / 'beyond', '--hidden', '--fast', '--strict', '--screen', '320x240', '--seed', str(2 + i),
-                   '--saves', folder, '--additions', self.args.build / 'stage/beyond.pack', '--input', buttons,
-                   '--through', through, '--steps', '90000', '--together', 'invite' if not i else 'join:' + self.code, self.args.game]
+                   '--saves', folder, '--additions', self.args.build / 'stage/beyond.pack', '--input', self.buttons(i),
+                   '--through', through, '--steps', str(self.steps), '--together', 'invite' if not i else 'join:' + self.code, self.args.game]
         if self.args.fault == 'resync' and i == self.args.players - 1:
             command[-1:-1] = ['--set', 'oLink.x=12345@359']
         env = dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='1')

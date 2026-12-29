@@ -5335,7 +5335,7 @@ msgstr "Rétablir le son par défaut ?"
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.accessibility"
 msgid "Reset accessibility settings?"
-msgstr "Réinitialiser l’accessibilité ?"
+msgstr "Réinitialiser l’accessibilité ?"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.others_stay"
@@ -6569,6 +6569,21 @@ msgstr "En attente de votre partenaire"
 msgctxt "play.alert.waits_all"
 msgid "Waiting for your friends"
 msgstr "En attente de vos partenaires"
+
+#. Two play at this screen, and somebody presses a button on a third controller. There is no place for him. One line
+msgctxt "play.alert.places_both"
+msgid "Both places are taken"
+msgstr "Les deux places sont prises"
+
+#. The same with three or four. {number} is 3 or 4
+msgctxt "play.alert.places"
+msgid "All {number} places are taken"
+msgstr "Les {number} places sont prises"
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. In the flat view there would be a place. One line
+msgctxt "play.alert.places_here"
+msgid "More than {number}? Switch to the flat view"
+msgstr "Plus de {number} ? Passez à la vue classique"
 
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
