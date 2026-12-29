@@ -49,7 +49,10 @@ class Player:
         call = [str(PROGRAM), '--data', str(self.folder), '--additions', str(PACK), '--hidden', '--fast', '--screen', '640x360']
         call += ['--close', ','.join(map(str, closed))] + (['--hdr', '260:410'] if hdr else [])
         call += ['--input', ','.join(f'{first}:{button}:{end}' for first, button, end in presses)] if presses else []
-        subprocess.run(call, env=settings, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, timeout=300, check=False)
+        try:
+            subprocess.run(call, env=settings, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, timeout=300, check=False)
+        except subprocess.TimeoutExpired:
+            check(False, f'{self.name}: the game has not ended by itself')
         self.said = self.read('log.txt')
         check('Error' not in self.said, f'{self.name}: a mistake in the scripts:\n{self.said}')
 
@@ -99,8 +102,8 @@ def finds_nothing(place):
 
 def plays_on(place):
     player = Player(place, 'who plays on')
-    steps = range(200, 2600, 80)
-    player.play(3000, presses=[press for step in steps for press in ((step, LEFT, step + 40), (step + 40, RIGHT, step + 80))], plan='2 play 0\n16 floor 0\n')
+    walks = [press for step in range(200, 2600, 80) for press in ((step, LEFT, step + 40), (step + 40, RIGHT, step + 80))]
+    player.play(3000, 3100, presses=walks, plan='2 play 0\n16 floor 0\n')
     player.check(True, GOOD, '')
     player.play(300)
     player.check(True, GOOD, '')
