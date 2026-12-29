@@ -29,6 +29,38 @@ int main() {
             }
         }
     }
+    // A named part is positioned relative to its own pivot. The two
+    // cameras can omit different faces and interleave parts differently.
+    const auto& slab = get(kSlabTable);
+    for (bool fine : {true, false}) {
+        const auto* foot = slab.part("left foot", fine);
+        check(foot && foot->pivot.z == 0 && !foot->faces.empty(), "the table foot turns at the floor");
+        for (bool around : {true, false}) {
+            AllAround::set(around);
+            std::vector<Corner> made;
+            Modeller builder(space_on_floor(96, 64, 0, 0, 0), fine, made);
+            put(builder, kSlabTable);
+            size_t visible = 0;
+            bool placed = true;
+            for (const auto& part : slab.parts) {
+                if ((part.name.find(".light") == std::string::npos) != fine) continue;
+                for (const auto& face : part.faces) {
+                    const float rank = face.surface[around ? 1 : 0];
+                    if (rank < 0) continue;
+                    visible += 4;
+                    const size_t first = static_cast<size_t>(rank) * 4;
+                    if (first >= made.size()) {
+                        placed = false;
+                        continue;
+                    }
+                    const auto p = builder.space().place(part.pivot + face.points[0].place());
+                    const auto& at = made[first];
+                    placed &= length(p - Vector{at.x, at.y, at.z}) < .0001;
+                }
+            }
+            check(visible == made.size() && visible && placed, "every visible cut keeps its place and order across parts");
+        }
+    }
     const auto chest = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kChest));
     if (chest.empty()) return 1;
     {

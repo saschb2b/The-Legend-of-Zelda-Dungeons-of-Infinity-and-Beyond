@@ -62,6 +62,13 @@ Feeling feeling_of(HeroMoment::Act act, int since, bool is_stuck) {
         default: return {};
     }
 }
+
+template <typename Kind> Kind named(const std::string& name, int count) {
+    for (int i = 0; i < count; i++) {
+        if (name == HeroFace::name_of(static_cast<Kind>(i))) return static_cast<Kind>(i);
+    }
+    return Kind{};
+}
 }  // namespace
 
 const char* HeroFace::name_of(Eye eye) {
@@ -84,7 +91,7 @@ int HeroFace::between(int least, int most) {
     return least + static_cast<int>((chance_ >> 16) % static_cast<uint32_t>(most - least + 1));
 }
 
-void HeroFace::step(const HeroMoment& moment, double aside, int passed) {
+void HeroFace::step(const HeroMoment& moment, double aside, int passed, const HeroMotion* motion) {
     if (moment.act == HeroMoment::kNone || (passed == 0 && has_begun_)) return;
     const bool is_blow = moment.act == HeroMoment::kSword || moment.act == HeroMoment::kSwordPoke;
     const bool is_other = !has_begun_ || moment.act != last_.act || (is_blow && moment.picture < last_.picture - 1);  // or the next one
@@ -101,7 +108,7 @@ void HeroFace::step(const HeroMoment& moment, double aside, int passed) {
 
     const Look before = look_;
     wants_turn_ = wants_tilt_ = 0;
-    feel(moment, aside, passed);
+    feel(moment, aside, passed, motion);
     const Eye was[kSides] = {before.right, before.left}, now[kSides] = {look_.right, look_.left};
     for (int i = 0; i < kSides; i++) {
         const bool flinches = now[i] == kHurt;
@@ -138,7 +145,7 @@ void HeroFace::die(const HeroMoment& moment, int passed) {
     look_ = holds_ < kFalls ? both(kHurt, kPain) : holds_ < kStruggles ? Look{kHurt, kSquint, kPain} : holds_ < kSees ? Look{kShut, kHalf, kSmall} : both(kShut, kSmall);
 }
 
-void HeroFace::feel(const HeroMoment& moment, double aside, int passed) {
+void HeroFace::feel(const HeroMoment& moment, double aside, int passed, const HeroMotion* motion) {
     if (moment.dies || moment.act == HeroMoment::kDead) return die(moment, passed);
     constexpr int kStuck = 50;
     const bool is_stuck = since_ > kStuck && std::hypot(moment.x - from_x_, moment.y - from_y_) < 2;
@@ -157,7 +164,13 @@ void HeroFace::feel(const HeroMoment& moment, double aside, int passed) {
         return;
     }
     lasts_ = 0;
-    const Look calm = moment.is_weak ? Look{kHalf, kWorried, kSmall} : Look{};
+    Look calm = moment.is_weak ? Look{kHalf, kWorried, kSmall} : Look{};
+    if (motion && stands && motion->gasps()) calm.mouth = kOh;
+    if (const HeroBody::Movement::Shown* const shown = motion && stands ? motion->shows() : nullptr) {
+        look_ = {named<Eye>(shown->right, kEyes), named<Eye>(shown->left, kEyes), named<Mouth>(shown->mouth, kMouths)};
+        mood_ = kCalm, holds_ = 0;
+        return;
+    }
     if (moment.sits) {
         constexpr Look kRide[] = {{kOpen, kOpen, kGrin}, {kGlad, kGlad, kGrin}, {kWide, kWide, kShout}, {kGlad, kOpen, kGrin}};
         look_ = kRide[since_ / 70 % 4];

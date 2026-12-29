@@ -44,7 +44,7 @@ function NovaUI_Pages() {
     var texts = NovaUI_AllTexts();
     for (var i = 0; i < array_length(texts); i++) {
         if (string_count("\n", texts[i]) > 0) continue;
-        var lines = NovaMessage_BreakLines(string_replace(texts[i], "^", " "), global.Font_Blue, 186), said = "";
+        var lines = NovaWords_Lines(string_replace(texts[i], "^", " "), global.Font_Blue, 186), said = "";
         if (array_length(lines) <= 3) continue;
         for (var j = 0; j < array_length(lines); j++) said += (j == 0 ? "" : (j mod 3 == 0 ? " || " : " | ")) + lines[j];
         show_debug_message("[pages] " + said);
