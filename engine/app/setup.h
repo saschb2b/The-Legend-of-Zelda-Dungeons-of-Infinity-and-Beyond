@@ -8,7 +8,8 @@
 //   while (good && more bytes come) good = setup.put(bytes, error);
 //   good = good && setup.finish(error);
 //
-// It takes 0.7 MB of memory. Nothing in it waits for the network: a put() takes as long as unpacking and writing its bytes, so give
+// The newer package wraps its ZIP in gzip. Keep only five files from it.
+// Nothing in it waits for the network: a put() takes as long as unpacking and writing its bytes, so give
 // it as many in each frame as the device can do in that time. A false comes with a reason for the player, and then only a new Setup
 // can try again. Until finish() was right the file has another name, and it disappears with the Setup.
 #pragma once
@@ -32,6 +33,9 @@ struct OriginalGame {
     std::string_view checksum = "df37214a5b1dd7e91050a4df686103ade56b53c935792ada0f96766c4413cade";  // SHA-256 of zeldadoi.port
 };
 
+// Five files in a stored ZIP, made from the package of 12 December 2026.
+inline constexpr OriginalGame kNewer{19333274, 44244370, "340dce8ce405fd5b0d8c9648e7eb76242e30db386de7719b6ea068d1ac4c0957"};
+
 class Setup {
 public:
     explicit Setup(const OriginalGame& original = {}) : original_(original) {}
@@ -53,6 +57,8 @@ public:
 
 private:
     bool write(Bytes bytes, std::string& error);
+    bool unpack(Bytes bytes, std::string& error);
+    bool keep(Bytes bytes, std::string& error);
     bool not_written(std::string& error);
 
     enum class Source { kUnknown, kZip, kFile };
@@ -61,6 +67,9 @@ private:
     Source source_ = Source::kUnknown;
     std::vector<uint8_t> beginning_;  // while the source is unknown
     ArchiveStream archive_;
+    std::unique_ptr<UnzipStream> gzip_;
+    size_t skip_ = 10, expanded_ = 0, index_ = 0;
+    std::vector<uint8_t> list_;
     Sha256 checksum_;
     FileWriter file_;
     uint64_t received_ = 0, written_ = 0;
