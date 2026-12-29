@@ -68,5 +68,13 @@
   "rose-clay": {"matter": "clay", "gloss": 0.12, "colours": ["996666"], "swatch": 28},
   "rosy-glaze": {"matter": "glaze", "gloss": 0.8, "colours": ["CEB5AD"], "swatch": 40},
   "spice-glaze": {"matter": "glaze", "gloss": 0.8, "colours": ["986840"], "swatch": 49},
-  "amber": {"matter": "bone", "gloss": 0.12, "colours": ["D89800"], "swatch": 51}
+  "amber": {"matter": "bone", "gloss": 0.12, "colours": ["D89800"], "swatch": 51},
+  "dark-red": {"matter": "wood", "gloss": 0.14, "colours": ["683838"], "swatch": 15},
+  "dark-iron": {"matter": "iron", "gloss": 0.62, "colours": ["405050"], "swatch": 23},
+  "red": {"matter": "wood", "gloss": 0.14, "colours": ["905050"], "swatch": 14},
+  "mossy-stone": {"matter": "wood", "gloss": 0.14, "colours": ["3F5532"], "swatch": 87},
+  "hollow": {"matter": "wood", "gloss": 0.14, "colours": ["283028"], "swatch": 4},
+  "black": {"matter": "rough", "gloss": 0.12, "colours": ["2A2424"], "swatch": 57},
+  "pale-glass-glaze": {"matter": "glaze", "gloss": 0.8, "colours": ["6989E3"], "swatch": 45},
+  "linen-clay": {"matter": "clay", "gloss": 0.12, "colours": ["F1F1F1"], "swatch": 36}
 }
