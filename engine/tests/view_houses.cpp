@@ -460,6 +460,30 @@ void test_pub() {
     }
 }
 
+// A stool has one cut that turns on the seat. A crate keeps its six
+// boards while the wood darkens and the shopkeeper changes the contents.
+void test_furniture_seeds() {
+    const auto draw = [](int column, int row, int seed, bool fine) {
+        std::vector<Corner> made;
+        Modeller to(space_on_floor(96, 64, 0, 0, 0), fine, made);
+        if (const auto* body = find_village_body(column, row)) body->model(to, seed);
+        return made;
+    };
+    const auto same_point = [](const Corner& a, const Corner& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
+    for (bool fine : {true, false}) {
+        const auto first = draw(50, 88, 1, fine), other = draw(50, 88, 4, fine);
+        const auto ends = std::mismatch(first.begin(), first.end(), other.begin(), other.end(), same_point);
+        check(!first.empty() && first.size() == other.size() &&
+              (fine ? ends.first != first.end() && ends.first->z > 8.3 : ends.first == first.end()), "only the split on the seat turns");
+    }
+    const auto plain = draw(48, 91, 1, false), shaded = draw(48, 91, 4, false);
+    check(std::equal(plain.begin(), plain.end(), shaded.begin(), shaded.end(), same_point) &&
+          !std::equal(plain.begin(), plain.end(), shaded.begin(), shaded.end(), [](const Corner& a, const Corner& b) { return a.colour == b.colour; }),
+          "the slats vary in colour without changing shape");
+    const auto straw = draw(48, 91, 0, true), bottles = draw(48, 91, 1, true), fruit = draw(48, 91, 4, true);
+    check(!straw.empty() && straw.size() != bottles.size() && bottles.size() != fruit.size() && straw.size() != fruit.size(), "the crate can still hold three different loads");
+}
+
 void test_bodies() {
     int found = 0;
     for (const Piece& piece : kPieceTable) {
@@ -1161,6 +1185,7 @@ int main() {
     test_hut();
     test_fallen();
     test_bodies();
+    test_furniture_seeds();
     test_pub();
     test_bones();
     test_weathercock();
