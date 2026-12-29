@@ -58,6 +58,12 @@ function NovaPool_Plays() {
     with (oNovaPool) return NovaPool_Find(place) >= 0;
 }
 
+// For how many steps he has done so, or -1. Only pictures ask this
+function NovaPool_PlaysFor() {
+    if (!NovaPool_Plays()) return -1;
+    with (oNovaPool) return Players[NovaPool_Find(NovaParty_IsOn() ? beyond_party_now() : 0)].Since;
+}
+
 function NovaPool_Find(place) {
     for (var i = 0; i < array_length(Players); i++) if (Players[i].Place == place) return i;
     return -1;
@@ -96,6 +102,7 @@ function NovaPool_Step() {
     Time++;
     for (var i = array_length(Players) - 1; i >= 0; i--) {
         var player = Players[i];
+        player.Since++;
         if (NovaPool_In(player, NovaPool_IsGone)) NovaPool_Leave(player, true);
         else if (NovaPool_In(player, NovaPool_Listen)) NovaPool_Leave(player);
     }
@@ -126,7 +133,7 @@ function NovaPool_SetState(state) {
 
 // Somebody whom no controller moves any more, who has gone home, or whom something else has taken away. In his moment
 function NovaPool_IsGone(player) {
-    if (!instance_exists(player.Hero)) return true;
+    if (!instance_exists(player.Hero) || !NovaPool_IsHere(player)) return true;
     if (!NovaParty_IsOn()) return !global.Paused;
     with (player.Hero) return NovaParts || NovaDoes != NovaPartyDoes.Himself || NovaPartyLight_IsAway() || !global.Paused;
 }

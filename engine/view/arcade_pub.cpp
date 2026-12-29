@@ -321,7 +321,7 @@ void add_hole(Modeller& to, double east, double south) {
 }
 
 // And around it a plate of steel up to the edge of the table
-void add_plate(Modeller& to, double east, double south) {
+void add_plate(Modeller& to, double east, double south, double bright = 1.1) {
     constexpr double kWide = kHoleWide, kPlate = Pool::kHigh + 0.3, kEdge = 0.35;
     const bool fine = to.is_fine();
     const Dot hole = hole_of(east, south);
@@ -333,7 +333,7 @@ void add_plate(Modeller& to, double east, double south) {
     const int pieces = static_cast<int>(outer.size()) - 1;
     const double first = south == 0 ? -kPi / 2 : 0;
     const bool turned = (east < 0) == (south <= 0);  // the other way round
-    to.surface(pieces, fine ? 2 : 1, pixel(1, 1, kSteel, 1.1), [&](double across, double below) {
+    to.surface(pieces, fine ? 2 : 1, pixel(1, 1, kSteel, bright), [&](double across, double below) {
         const size_t i = static_cast<size_t>(std::lround((turned ? across : 1 - across) * pieces));
         const double angle = first - static_cast<double>(i) * kPi / 4;
         Dot at = outer[i];
@@ -451,7 +451,8 @@ void add_cushions(Modeller& to, const Paint& paint) {
 }
 
 void build_played_table(Joinery make) {
-    const Paint wood = pixel(1, 9, kOak, 1.05, 0.8), dark = pixel(5, 40, kOak, 1, 0.8), leg = pixel(2, 40, kOak, 1, 0.7), cloth = pixel(14, 24, Matter::kCloth, 1.12);
+    // The tops of its wood and of its steel are painted over (pool_drawing.cpp). What one sees of them here is their sides.
+    const Paint wood = pixel(1, 9, kOak, 0.7, 0.4), dark = pixel(5, 40, kOak, 1, 0.8), leg = pixel(2, 40, kOak, 1, 0.7), cloth = pixel(14, 24, Matter::kCloth, 1.12);
     Modeller& room = make.room();
     // Its cloth comes before all of this. So nothing may be here that this would hide: neither the legs at its back, which only throw their shadows, nor the cloth itself.
     for (const double x : {3.0, 25.0}) add_turned(room, x, Pool::kNear - 2.6, 1, {{1.75, 5}, {1.2, 3.9}, {1.5, 2.6}, {1.05, 0}}, 8, leg);
@@ -460,7 +461,7 @@ void build_played_table(Joinery make) {
     add_cushions(room, cloth);
     add_rails(room, {{1.5, 10.9}, {1.62, 11}, {3.35, 11}, {3.62, 10.9}, {3.82, 10.64}, {Pool::kRail, 10.25}, {Pool::kRail, 8.2}}, wood);
     for (const double south : {-1.0, 0.0, 1.0}) {
-        for (const double east : {-1.0, 1.0}) add_plate(room, east, south);
+        for (const double east : {-1.0, 1.0}) add_plate(room, east, south, 0.7);
     }
     make.foot(14, -20.2, 14.9, 19.9);
 }

@@ -47,8 +47,9 @@ function NovaPartyStatus_Draw(layout, who, there, corner) {
 
 // At the pool table nobody asks for hearts, and the picture is the table's alone
 function NovaPartyStatus_AtTable(status, who) {
-    static away = [0, 0, 0, 0];
-    away[@ who] = clamp(away[who] + (NovaPool_Plays() ? 1 : -1) * status.passed / 18, 0, 1);
+    static away = [0, 0, 0, 0], goes = 18; // steps
+    var plays = NovaPool_PlaysFor();
+    away[@ who] = plays >= 0 ? clamp(plays / goes, away[who], 1) : max(away[who] - status.passed / goes, 0); // before that he may have had a picture of his own
     return 1 - away[who];
 }
 

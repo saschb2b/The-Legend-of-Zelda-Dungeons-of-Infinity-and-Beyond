@@ -25,7 +25,7 @@ bool Staging::has_cue(Instance& game) const {
 }
 
 void Staging::play_pool() {
-    constexpr float kIn = 42, kOut = 36, kCheers = 56, kTimes = 3.4f, kLess = 2.7f;
+    constexpr float kIn = 42, kOut = 36, kCheers = 56, kTimes = 3.15f, kLess = 2.7f;
     Instance* const game = find(kPoolGame);
     // Of two in one picture both have to play there.
     bool plays = game != nullptr;
@@ -51,7 +51,7 @@ void Staging::play_pool() {
     stage_.lamps *= 1 - 0.62f * there;
     Spotlight spot;
     spot.at = at;
-    spot.reach = mix(430, mix(72, 92, cheers_.soft()), there);
+    spot.reach = mix(430, mix(84, 96, cheers_.soft()), there);
     spot.high = 0.92f;
     spot.edge = 0.75f;
     spot.outside = mix(kWhite, {0.38f, 0.32f, 0.33f}, there);

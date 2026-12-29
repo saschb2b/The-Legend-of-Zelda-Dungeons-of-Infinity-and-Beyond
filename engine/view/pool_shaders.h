@@ -8,7 +8,7 @@ namespace beyond {
 
 // What a corner is of: four times this number, and which corner. The first ones lie flat.
 struct PoolPart {
-    enum Flat : int { kCloth, kShade, kLongShade, kGlowBelow, kAim, kAimRing, kHole, kHollow, kInlay, kChalk, kRack, kRackShade };
+    enum Flat : int { kCloth, kShade, kLongShade, kGlowBelow, kAim, kAimRing, kHole, kHollow, kInlay, kChalk, kRack, kRackShade, kBoard, kPlate };
     enum Round : int { kBall, kCueStick = 6 };  // six kinds of balls (PoolGame::Ball::looks), and four of cues
 };
 
@@ -95,9 +95,9 @@ void main() {
         colour = vec3(0.0);
         there *= (1.0 - smoothstep(0.55 - 0.5 * soft, 0.55 + 0.45 * soft, across)) * (1.0 - 0.65 * on.z) * smoothstep(-0.02, 0.03, on.z) * (1.0 - smoothstep(0.85, 1.0, on.z));
     } else if (kind < 3.5) {
-        // It only adds light, so the cloth shows through.
-        float ring = 1.0 - smoothstep(0.0, 0.34, abs(far - 0.60)), glow = 1.0 - smoothstep(0.35, 1.0, far);
-        gl_FragColor = vec4(colour * (there * (0.17 * ring * ring + 0.15 * glow)), 0.0);
+        // It adds light, so the cloth shows through.
+        float ring = 1.0 - smoothstep(0.0, 0.34, abs(far - 0.60)), glow = 1.0 - smoothstep(0.35, 1.0, far), much = there * (0.17 * ring * ring + 0.15 * glow);
+        gl_FragColor = vec4(colour * (much * (1.0 + 0.7 * on.z)), 2.4 * much * on.z);  // what is not green takes some of that away
         return;
     } else if (kind < 4.5) {
         there *= (1.0 - smoothstep(0.35, 1.0, abs(on.y))) * (0.45 + 0.55 * step(0.42, fract(on.z * 0.55)));
@@ -132,6 +132,37 @@ void main() {
         float far_off = abs(on.x) * 1.5 + abs(on.y);
         colour = mix(colour, vec3(0.62, 0.86, 0.80), 0.35 * smoothstep(-0.8, 0.9, on.x + on.y));
         there *= edge((0.95 - far_off) * 0.55, Seen);
+    } else if (kind > 12.5) {
+        // Steel around a hole up to the edge of the table, brushed, with a rivet in each corner. `paint` has the way to the cloth, and `at` is below 0 towards the edge.
+        const float kEdge = 0.32, kRivet = 0.38;
+        vec2 from = on.xy * 3.9, way = sign(floor(paint.rg * 4.0 - 1.5));
+        bool is_middle = way.y == 0.0;
+        if (is_middle) way.y = sign(from.y);
+        vec2 at = from * way, first = at + (is_middle ? vec2(3.15, 9.0) : vec2(3.65)), last = (is_middle ? vec2(0.0, 3.3) : vec2(2.4)) - at;
+        float inside = min(min(first.x, last.x), min(first.y, last.y));
+        if (!is_middle) inside = min(inside, max(-at.x, -at.y));
+        vec2 lean = smoothstep(vec2(0.0), vec2(kEdge), first) - smoothstep(vec2(0.0), vec2(kEdge), last);
+        vec2 along = is_middle ? vec2(0.0, 1.0) : vec2(way.x, -way.y) * 0.7071;
+        float streaks = noise(vec2(dot(from, along) * 0.024, dot(from, vec2(along.y, -along.x)) * 0.62) + way * 0.29).r - 0.5;
+        vec2 off = (at - (is_middle ? vec2(-2.52, 2.68) : at.x + at.y < -2.2 ? vec2(-2.98) : at.x > at.y ? vec2(1.74, -2.98) : vec2(-2.98, 1.74))) / kRivet;
+        float rivet = length(off), is_rivet = edge((1.0 - rivet) * kRivet, Seen);
+        vec3 normal = normalize(vec3(mix(lean, off * 1.1, is_rivet) * way, 1.0)), light = Lamp * falls;
+        colour = vec3(0.50, 0.50, 0.53) * (1.0 + 0.42 * streaks * (1.0 - is_rivet)) * (1.0 - 0.5 * (1.0 - is_rivet) * (1.0 - smoothstep(1.0, 1.6, rivet)));
+        colour = colour * (room * (0.40 + 0.35 * normal.z) + light * (0.22 + 0.66 * max(dot(normal, to_lamp), 0.0))) + light * (0.20 * smoothstep(0.45, 1.0, lamp_in(normal, to_lamp) + 0.35 * streaks));
+        lit = vec3(1.0);
+        there *= edge(inside, Seen);
+    } else if (kind > 11.5) {
+        // The wood around the cloth, planed, stained and polished. Its outer edge is rounded, so that shows the lamp somewhere else. `on.z` is 1 for what runs from north to south.
+        bool is_side = on.z > 0.5;
+        float outwards = is_side ? sign(place.x) : sign(place.y), across = (is_side ? on.x : on.y) * outwards, bow = 1.1 * smoothstep(0.55, 1.0, across) - 0.45 * (1.0 - smoothstep(-1.0, -0.84, across));
+        vec3 normal = normalize(vec3((is_side ? vec2(outwards, 0.0) : vec2(0.0, outwards)) * bow, 1.0)), light = Lamp * falls;
+#ifndef SMALL
+        vec2 at = is_side ? place.yx : place;
+        colour *= 1.0 + 1.7 * (grain_at(at / 30.0).g - 0.5) + 0.5 * (noise(at * vec2(0.022, 0.55)).r - 0.5);
+#endif
+        float shows = lamp_in(normal, to_lamp);
+        colour = colour * (room * (0.50 + 0.40 * normal.z) + light * (0.16 + 0.84 * max(dot(normal, to_lamp), 0.0))) + light * (0.05 * smoothstep(0.50, 0.95, shows) + 0.13 * smoothstep(0.93, 0.99, shows));
+        lit = vec3(1.0);
     } else if (kind > 9.5) {
         // The rack: three sides with their corners cut round, half as thick as `kThick` (PoolDrawing::add_rack). `on.z` is how far its sides are from its middle.
         const float kThick = 0.40;
@@ -200,11 +231,12 @@ const vec3 kIvory = vec3(0.84, 0.77, 0.63), kFelt = vec3(0.052, 0.21, 0.145), kG
 // The stone of each place, as NovaPartyLook_Colour has it
 vec3 stone_of(float place) { return place < 0.5 ? vec3(0.055, 0.40, 0.14) : place < 1.5 ? vec3(0.66, 0.060, 0.055) : place < 2.5 ? vec3(0.075, 0.19, 0.68) : vec3(0.42, 0.11, 0.58); }
 // How far it is to the middle of the nearest of so many small stones
+float to_middle(vec2 at) { return 0.80 * (abs(at.x) + abs(at.y)); }  // They are cut as those over the heads of the heroes.
 float to_stone(vec2 at, float many) {
-    if (many < 1.5) return length(at);
-    if (many < 2.5) return length(vec2(abs(at.x) - 0.21, at.y));
-    if (many > 3.5) return length(abs(at) - 0.18);
-    return min(length(at - vec2(0.0, 0.24)), length(vec2(abs(at.x) - 0.21, at.y + 0.12)));
+    if (many < 1.5) return to_middle(at);
+    if (many < 2.5) return to_middle(vec2(at.x, abs(at.y) - 0.22));
+    if (many > 3.5) return to_middle(abs(at) - 0.19);
+    return min(to_middle(at + vec2(0.0, 0.25)), to_middle(vec2(abs(at.x) - 0.22, at.y - 0.13)));
 }
 // How far inside a star with five points
 float in_star(vec2 at, float wide) {

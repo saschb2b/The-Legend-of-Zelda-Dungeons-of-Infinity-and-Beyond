@@ -17,7 +17,7 @@
 function NovaPool_NewPlayer(hero, place) {
     var across = hero.x - x - NovaPoolClothX, down = hero.y - y - NovaPoolClothY;
     var player = {Place: place, Hero: hero, FromX: across, FromY: down, At: NovaPool_NearestOnTrack(across, down), AsideX: 0, AsideY: 0, GoalAt: 0, GoalX: 0, GoalY: 0, Spot: -1,
-        IsThere: false, Walked: 0, Pace: 0, Knock: 0, Cue: 0, Leaves: 0, Waits: Struck > 0};
+        IsThere: false, Walked: 0, Pace: 0, Knock: 0, Cue: 0, Leaves: 0, Waits: Struck > 0, Since: 0, ShownX: hero.x, ShownY: hero.y};
     var stands = NovaPool_OnTrack(player.At);
     player.AsideX = across - stands[0];
     player.AsideY = down - stands[1];
@@ -114,16 +114,22 @@ function NovaPool_StepHeroes() {
 // He is back where he came from, and does what he likes. In his moment
 function NovaPool_Release(player) {
     if (!instance_exists(player.Hero)) return;
+    var is_here = NovaPool_IsHere(player);
     with (player.Hero) {
         if (!global.Paused) return; // something else has him already
-        x = other.x + NovaPoolClothX + player.FromX;
-        y = other.y + NovaPoolClothY + player.FromY;
+        if (is_here) {
+            x = other.x + NovaPoolClothX + player.FromX;
+            y = other.y + NovaPoolClothY + player.FromY;
+        }
         UpdateState(LinkState.Standing);
         image_index = 0; // that of his walk is not one of his shield's
     }
     global.Paused = false;
     input_clear_momentary(true);
 }
+
+// Whether he still stands where this has put him, or something has taken him elsewhere
+function NovaPool_IsHere(player) { return abs(player.Hero.x - player.ShownX) + abs(player.Hero.y - player.ShownY) < 8; }
 
 function NovaPool_StandWhereHeWas(player) {
     player.GoalAt = NovaPool_NearestOnTrack(player.FromX, player.FromY);
@@ -237,6 +243,8 @@ function NovaPool_ShowPlayer(player) {
     var stands = NovaPool_OnTrack(player.At), hero = player.Hero, new_x = x + NovaPoolClothX + stands[0] + player.AsideX, new_y = y + NovaPoolClothY + stands[1] + player.AsideY;
     if (!instance_exists(hero)) return;
     var dx = new_x - hero.x, dy = new_y - hero.y, pace = sqrt(dx * dx + dy * dy), plays = player.Cue > 0.5, wins = State == NovaPoolState.Won && player.Place == Winner && player.IsThere;
+    player.ShownX = new_x;
+    player.ShownY = new_y;
     player.Pace += (pace - player.Pace) * 0.3;
     player.Walked += pace;
     var looks = NovaPool_LooksFrom(player.At), leans = !plays ? 0 : State == NovaPoolState.Aims ? 0 : 2;
@@ -249,7 +257,7 @@ function NovaPool_ShowPlayer(player) {
             image_index = floor(player.Walked / 4.2) mod image_number;
         } else if (wins) {
             Facing = DOWN;
-            sprite_index = global.LinkSpr_HoldingItem2;
+            sprite_index = global.LinkSpr_HoldingItem;
             image_index = 0;
         } else {
             Facing = looks;
@@ -259,9 +267,9 @@ function NovaPool_ShowPlayer(player) {
         }
     }
     if (wins) {
-        BallX[@ NovaPoolGold] = new_x - x - NovaPoolClothX;
+        BallX[@ NovaPoolGold] = new_x + 6 - x - NovaPoolClothX; // in the hand that he raises
         BallY[@ NovaPoolGold] = new_y - y - NovaPoolClothY;
-        BallUp[@ NovaPoolGold] = 25;
+        BallUp[@ NovaPoolGold] = 16;
     }
 }
 

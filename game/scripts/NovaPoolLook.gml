@@ -131,8 +131,8 @@ function NovaPool_DrawLarge() {
             draw_sprite_ext(sNovaPool_Mark, 0, round(left + BallX[i] * large), round(top + BallY[i] * large), 1, 1, 0, last ? #FFE08A : NovaPartyLook_Colour(place), glows);
         }
         var far = sqrt((LineX - BallX[NovaPoolWhite]) * (LineX - BallX[NovaPoolWhite]) + (LineY - BallY[NovaPoolWhite]) * (LineY - BallY[NovaPoolWhite]));
-        for (var at = 2; at < far - 1; at += 1.1) draw_sprite_ext(sNovaPool_Dot, 6, round(left + (BallX[NovaPoolWhite] + AimX * at) * large), round(top + (BallY[NovaPoolWhite] + AimY * at) * large), 1, 1, 0, c_white, 0.55);
-        draw_sprite_ext(sNovaPool_Ring, 0, round(left + LineX * large), round(top + LineY * large), 1, 1, 0, c_white, 0.6);
+        for (var at = 2.4; at < far - 1.4; at += 1.6) draw_sprite_ext(sNovaPool_Dot, 6, round(left + (BallX[NovaPoolWhite] + AimX * at) * large), round(top + (BallY[NovaPoolWhite] + AimY * at) * large), 1, 1, 0, c_white, 0.7);
+        draw_sprite_ext(sNovaPool_Ring, 0, round(left + LineX * large), round(top + LineY * large), 1, 1, 0, c_white, 0.8);
     }
     for (var i = 0; i < count; i++) if (BallIs[i] != NovaPoolBall.Gone && BallIs[i] != NovaPoolBall.Falls && BallUp[i] < 50) {
         draw_sprite(sNovaPool_Shade, 0, round(left + BallX[i] * large + 1 + BallUp[i]), round(top + BallY[i] * large + 2 + BallUp[i]));

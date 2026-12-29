@@ -16,8 +16,9 @@ namespace {
 
 constexpr double kWide = PoolGame::kWide, kLong = PoolGame::kLong, kHalf = PoolGame::kHalf, kWood = PoolGame::kRail - PoolGame::kCloth;
 constexpr Vector kEye{0, 0.559, 0.829};  // the way to it (TiltedCamera)
-constexpr double kHeldAt = 25.5;         // So high somebody holds the golden ball.
+constexpr double kHeldAt = 16.4, kHeldBeside = 6;  // where somebody holds the golden ball: in the hand that he raises
 // The light of whose turn it is, brighter than his balls
+constexpr int kGreenOnes = 2;
 constexpr Colour kLights[] = {{1, 1, 1}, {1.0f, 0.80f, 0.36f}, {0.30f, 0.95f, 0.42f}, {1.0f, 0.34f, 0.28f}, {0.36f, 0.58f, 1.0f}, {0.84f, 0.42f, 1.0f}};
 
 uint32_t byte_of(double part) { return static_cast<uint32_t>(std::lround(std::clamp(part, 0.0, 1.0) * 255)); }
@@ -98,7 +99,7 @@ void PoolDrawing::begin(const Frame& frame) {
         else if (one.is_before) add_cue(now.players[i], one.line, one.hands, PoolGame::kCue);
         // Whoever has won holds the golden one up.
         for (const PoolGame::Ball& ball : now.balls) {
-            if (ball.is == PoolGame::kHeld && now.winner == now.players[i].hero) add_ball(ball, winner + lean * kHeldAt);
+            if (ball.is == PoolGame::kHeld && now.winner == now.players[i].hero) add_ball(ball, winner + Vector{kHeldBeside, 0.2, 0} + lean * kHeldAt);
         }
         end_part(now.players[i].hero, kAfter, true);
     }
@@ -139,7 +140,7 @@ void PoolDrawing::lay_cloth(const PoolGame& pool) {
     lay(PoolPart::kCloth, on_cloth(kWide / 2, kLong / 2), kWide / 2 + kUnder, kLong / 2 + kUnder, kGreen, 1);
     const float marks = static_cast<float>(softly(now.marks));
     for (const PoolGame::Ball& ball : now.balls) {
-        if (marks > 0 && ball.is_wanted) lay(PoolPart::kGlowBelow, on_cloth(ball.at.x, ball.at.y), 2.5, 2.5, kLights[now.looks], marks);
+        if (marks > 0 && ball.is_wanted) lay(PoolPart::kGlowBelow, on_cloth(ball.at.x, ball.at.y), 2.5, 2.5, kLights[now.looks], marks, now.looks == kGreenOnes ? 0.0f : 1.0f);
     }
     // The lamp hangs over the middle, so every shadow lies a little further out than what throws it, and the higher that is the softer and the further.
     for (const PoolGame::Ball& ball : now.balls) {
@@ -185,13 +186,21 @@ void PoolDrawing::lay_cloth(const PoolGame& pool) {
     lay(PoolPart::kAimRing, on_cloth(now.line_x, now.line_y), kHalf / 0.84, kHalf / 0.84, kLine, 0.62f * marks);
 }
 
-// What is let into the wood: the holes, what shows the middle of its short sides, and a hollow for each ball that somebody can sink
+// The boards around the cloth and the plates of steel at the holes lie where the body of the table has them. From so near one sees their grain and their rivets. Into the wood are let: the holes,
+// what shows the middle of its short sides, and a hollow for each ball that somebody can sink.
 void PoolDrawing::lay_wood(const PoolGame& pool) {
     constexpr double kOver = 0.36, kHole = 3.0;       // over the plates of steel, and as large as its part of the picture is
     constexpr float kCorner = 0.72f, kMiddle = 0.50f;  // how far its ring is open
     constexpr double kTray = 2.55, kFirst = 7.5, kNext = 2.5;  // NovaPool_TrayX and NovaPool_TrayY
     const Vector corner = pool.corner();
     const auto on_wood = [&](double x, double y, double over) { return corner + Vector{x, y, kWood + over}; };
+    constexpr Colour kWalnut{0.43f, 0.305f, 0.235f};
+    constexpr double kInner = 1.55, kOuter = 3.9, kFromCorner = 1.9, kFromMiddle = 3.2, kBroad = (kOuter - kInner) / 2, kOut = (kOuter + kInner) / 2;
+    constexpr double kBoard = (kLong / 2 - kFromCorner - kFromMiddle) / 2;
+    for (const int side : {-1, 1}) {
+        lay(PoolPart::kBoard, on_wood(kWide / 2, side < 0 ? -kOut : kLong + kOut, 0.02), kWide / 2 - kFromCorner, kBroad, kWalnut, 1, 0);
+        for (const int half : {-1, 1}) lay(PoolPart::kBoard, on_wood(side < 0 ? -kOut : kWide + kOut, kLong / 2 + half * (kFromMiddle + kBoard), 0.02), kBroad, kBoard, kWalnut, 1, 1);
+    }
     for (const double x : {4.75, 9.5, 14.25}) {
         for (const double y : {-2.6, kLong + 2.6}) lay(PoolPart::kInlay, on_wood(x, y, 0.03), 0.42, 0.62, {0.86f, 0.84f, 0.78f}, 1);
     }
@@ -205,6 +214,7 @@ void PoolDrawing::lay_wood(const PoolGame& pool) {
             const double out = south == 0 ? 0.9 : 0.4, x = east < 0 ? -out : kWide + out, y = south < 0 ? -0.4 : south > 0 ? kLong + 0.4 : kLong / 2;
             const float aside = south == 0 ? 1 : 0.7071f, along = south == 0 ? 0 : 0.7071f;
             const Colour opens{0.5f - 0.5f * aside * static_cast<float>(east), 0.5f - 0.5f * along * static_cast<float>(south), 0};
+            lay(PoolPart::kPlate, on_wood(x, y, kOver - 0.04), 3.9, 3.9, opens, 1);
             lay(PoolPart::kHole, on_wood(x, y, kOver), kHole, kHole, opens, 1, south == 0 ? kMiddle : kCorner);
         }
     }

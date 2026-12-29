@@ -1409,7 +1409,21 @@ A screen, a sign or a lamp is `Matter::kFire`: it shines and takes no light. Wha
 
 While somebody plays, `NovaArcadeFront.gml` puts the front of that very machine around its screen, with the black stick and the four buttons of the author, and `Staging::play` leaves the hall behind it dark and out of focus. A window that goes on above and below the game's picture shows more of the machine: its top, and under the panel the lower front with the door for the coins, on a phone behind the buttons. The author's machines have the same bodies and fronts in the pub, in the sewers and in every other room.
 
-**The two that take money** stand in the back of the pub (6:19) and in some sewers: Mothula's machine and the one with the cards. `arcade_pub` makes them from the parts that all machines share (`arcade_case`). Each is let into a table of oak, whose front ends in the author's two blocks of wood beside the stool, and a roll of leather lies around its three sides for the arms. The two screens run as in the hall (`play_moth`, `play_cards`), and `ScreenLight` does the rest: an edge on whoever stands there, light on the seat and on the boards. The sun outshines a good part of it (`kOutshone`), lamps less (`kByLamplight` in `hd_view.cpp`), so on the last evening of the year one sees more of it, and in a dark room all. Their glass is small and lies deep, so what is around it has all of its light (`Glass::over`). By day one sees a window in it. The pool table beside them has its cloth between four cushions, six pockets in plates of steel, and on it the rack, the ball and the cue of the author's picture.
+**The two that take money** stand in the back of the pub (6:19) and in some sewers: Mothula's machine and the one with the cards. `arcade_pub` makes them from the parts that all machines share (`arcade_case`). Each is let into a table of oak, whose front ends in the author's two blocks of wood beside the stool, and a roll of leather lies around its three sides for the arms. The two screens run as in the hall (`play_moth`, `play_cards`), and `ScreenLight` does the rest: an edge on whoever stands there, light on the seat and on the boards. The sun outshines a good part of it (`kOutshone`), lamps less (`kByLamplight` in `hd_view.cpp`), so on the last evening of the year one sees more of it, and in a dark room all. Their glass is small and lies deep, so what is around it has all of its light (`Glass::over`). By day one sees a window in it.
+
+**The pool table** beside them has its cloth between four cushions, six pockets in plates of steel, and on it the rack, the ball and the cue of the author's picture, as long as nobody plays. Whoever takes a cue there sees it from near ([the rules](ADDITIONS.md#pool-in-the-pub)):
+
+| What | How |
+| --- | --- |
+| The way down | `Staging::play_pool` takes the picture to the table, puts the pub around it in the dark and out of focus, and hangs a lamp over the cloth. `TiltedCamera::go_before` moves the lens, and the eye does not turn, so the table stands as straight as in the room. When somebody has won it goes to him |
+| The table | a second body, `kPoolTablePlayed` (`arcade_pub`): today's wood, cloth and plates, but cushions with a nose, holes into which one can see, and nothing on it, because rack, ball and cue are in use |
+| Where everything is | `PoolGame` reads it from `oNovaPool`. The scripts know nothing of a ball that turns, so it rolls each of them as far as it goes |
+| What lies on the cloth | `PoolDrawing` paints it right before the body of the table: the nap, the shadows, the line and the light below the balls that somebody should hit. The lamp hangs over the middle, so each shadow lies a little further out than what throws it, and the higher that is the softer it gets |
+| Balls and cues | after the body. A ball is a square towards the eye, and `pool_shaders.h` finds for each of its pixels where on the sphere it is: its stone, how many small stones are let in, the lamp that it shows, the green that the cloth throws back. So nothing of it has corners, however near the picture goes |
+| A cue in somebody's hands | in two parts, one before him and one behind him |
+| Strokes in chalk | whoever plays alone finds his on the wood and those of his best round in gold, the last one still being written |
+
+Its marks go on while the game stands still for whoever plays. Friends who only stand in the pub see the same balls on the same table from where they are.
 
 ## The year in the village
 

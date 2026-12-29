@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LARGE = 5  # pixels for one of the game, as NovaPoolLarge
 CLOTH = ['16342a', '1c4032', '234c3b', '2a5945', '316650', '3a745b']
 STEEL = ['2e2c38', '4a4854', '68666f', '8a8890', 'aeacb4', 'd4d2d8']
+WALNUT = ['261d18', '40332a', '604d3f', '826853', 'a2866c', 'c2a586']  # the wood of his table, in the light of a lamp
 RIM, WIDE, LONG = 20, 19 * LARGE, 29 * LARGE  # the wood around the cloth, and the cloth
 CUSHION = 5
 CORNER, MIDDLE = 13, 9.75  # so far from a corner, and from the middle of the long sides, the cushions end
@@ -33,9 +34,9 @@ def paint_table():
     picture = Picture(2 * RIM + WIDE, 2 * RIM + LONG + APRON)
     wide, high = picture.wide, 2 * RIM + LONG
     # The front below the frame, and what one sees of two legs
-    picture.panel(3, high - 2, wide - 6, APRON + 2, [WOOD[0], WOOD[0], WOOD[1], WOOD[1], WOOD[2], WOOD[3]])
+    picture.panel(3, high - 2, wide - 6, APRON + 2, [WALNUT[0], WALNUT[0], WALNUT[1], WALNUT[1], WALNUT[2], WALNUT[3]])
     for x in (7, wide - 21):
-        picture.panel(x, high + 1, 14, APRON - 1, WOOD)
+        picture.panel(x, high + 1, 14, APRON - 1, WALNUT)
     # The frame: boards that run along each side
     for y in range(high):
         for x in range(wide):
@@ -43,11 +44,11 @@ def paint_table():
             across = min(top, low) < min(left, right)
             along, deep = (x, min(top, low)) if across else (y, min(left, right))
             grain = noise(along // 7, deep) * 0.6 + noise(along // 23, deep // 2) * 0.4
-            shade = WOOD[3] if grain > 0.42 else WOOD[2]
+            shade = WALNUT[3] if grain > 0.42 else WALNUT[2]
             if deep in (1, 2) and (top <= 2 or left <= 2):
-                shade = WOOD[5] if deep == 1 else WOOD[4]
+                shade = WALNUT[5] if deep == 1 else WALNUT[4]
             elif deep == 13:
-                shade = WOOD[1]
+                shade = WALNUT[1]
             picture.dot(x, y, shade)
     picture.edge(0, 0, wide, high, LINE)
     # The cloth, with a lamp over its middle, and the cushions around it
@@ -98,7 +99,7 @@ def paint_table():
         for y in (7, high - 8):
             x = RIM + round(WIDE * part)
             for dx, dy in ((0, -1), (-1, 0), (0, 0), (1, 0), (0, 1)):
-                picture.dot(x + dx, y + dy, CREAM if dx + dy <= 0 else mixed(CREAM, WOOD[2], 0.4))
+                picture.dot(x + dx, y + dy, CREAM if dx + dy <= 0 else mixed(CREAM, WALNUT[2], 0.4))
     return picture
 
 
@@ -138,7 +139,7 @@ def paint_stones():
     """What goes around with a ball: a red dot on the white one, one to four stones on a pale field for whose it is, that field seen from the side, and a star on the golden one."""
     picture = Picture(5, 5, 8)
     field = [' www ', 'wwwww', 'wwwww', 'wwwww', ' www ']
-    stones = {1: [(2, 2)], 2: [(1, 2), (3, 2)], 3: [(2, 1), (1, 3), (3, 3)], 4: [(1, 1), (3, 1), (1, 3), (3, 3)]}
+    stones = {1: [(2, 2)], 2: [(2, 1), (2, 3)], 3: [(2, 1), (1, 3), (3, 3)], 4: [(1, 1), (3, 1), (1, 3), (3, 3)]}
     picture.rows(0, 0, ['     ', '  r  ', ' rrr ', '  r  ', '     '], {'r': 'd83844'})
     for count, places in stones.items():
         picture.frame = count
@@ -200,7 +201,7 @@ def paint_dots():
         for x, y in ((2, 1), (1, 2)):
             picture.dot(x, y, ramp[1])
     picture.frame = 6
-    picture.dot(1, 1, 'ffffff')
+    picture.box(1, 1, 2, 2, 'ffffff')
     return picture
 
 
