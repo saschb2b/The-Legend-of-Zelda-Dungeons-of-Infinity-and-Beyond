@@ -16,7 +16,7 @@ namespace {
 
 constexpr double kPi = 3.14159265358979323846, kWide = PoolGame::kWide, kLong = PoolGame::kLong, kHalf = PoolGame::kHalf, kWood = PoolGame::kRail - PoolGame::kCloth;
 constexpr Vector kEye{0, 0.559, 0.829};  // the way to it (TiltedCamera)
-constexpr double kHeldAt = 25.4, kHeldBeside = 6;  // where somebody holds the golden ball: over the hand that he raises
+constexpr double kHeldAt = 22.2, kHeldBeside = 6;  // where somebody holds the golden ball: over the hand that he raises
 // Where the author has put a cue and his rack: from the corner of the cloth, and how far that rack is turned
 const PoolGame::Line kLying{{17.1, 4.1, 0.45}, {17.1, 24.3, 0.55}};
 constexpr Vector kRackLies{kWide / 2, 7.9, 0.7};
