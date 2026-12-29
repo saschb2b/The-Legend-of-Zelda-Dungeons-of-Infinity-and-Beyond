@@ -85,16 +85,21 @@ struct Aside {
 };
 constexpr double kAside = 0.32, kInside = 0.001;  // So far it goes in a step, and less than that is nothing.
 
-// Out of a wall by the shortest way. A pot in front of one reaches into it as the room has it, so some of its pieces begin there. False if there is none
+// Out of a wall by the shortest way, and over its corner where no straight one leads out. A pot in front of one reaches into it as the room has it, so some of its
+// pieces begin there. False if there is none
 bool leave_wall(FlyingShard& piece, const Breakage::Ground& ground) {
     constexpr int kFar = 12;
-    constexpr double kEach = 0.8;
-    for (int far = 1; far <= kFar; far++) {
-        for (const Vector& way : {Vector{0, 1, 0}, Vector{1, 0, 0}, Vector{-1, 0, 0}, Vector{0, -1, 0}}) {
-            if (ground(piece, piece.at.x + way.x * far, piece.at.y + way.y * far).kind == Breakage::Spot::kWall) continue;
-            piece.at = piece.at + way * std::min(kEach, static_cast<double>(far));
-            piece.goes = piece.goes + way * std::max(-dot(piece.goes, way), 0.0);
-            return true;
+    constexpr double kEach = 0.8, kOver = 0.7;
+    constexpr double kWays[2][4][2] = {{{0, 1}, {1, 0}, {-1, 0}, {0, -1}}, {{-kOver, kOver}, {kOver, kOver}, {-kOver, -kOver}, {kOver, -kOver}}};
+    for (const auto& ways : kWays) {
+        for (int far = 1; far <= kFar; far++) {
+            for (const auto& one : ways) {
+                const Vector way{one[0], one[1], 0};
+                if (ground(piece, piece.at.x + way.x * far, piece.at.y + way.y * far).kind == Breakage::Spot::kWall) continue;
+                piece.at = piece.at + way * std::min(kEach, static_cast<double>(far));
+                piece.goes = piece.goes + way * std::max(-dot(piece.goes, way), 0.0);
+                return true;
+            }
         }
     }
     return false;

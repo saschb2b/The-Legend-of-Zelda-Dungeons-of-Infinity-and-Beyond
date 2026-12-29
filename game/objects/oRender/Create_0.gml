@@ -13,6 +13,7 @@ View1X2 = View1X + View1W - 1;
 View1Y2 = View1Y + View1H - 1;
 
 uMosaic_Size = shader_get_uniform(shd_mosaic,"mosaic_size");
+uMosaic_First = shader_get_uniform(shd_mosaic,"mosaic_first");
 uMosaic_Brightness = shader_get_uniform(shd_mosaic,"mosaic_brightness");
 global.MosaicDo = false;
 Mosaic_ScreenBuffer = surface_create(1024, 896);

@@ -6,6 +6,8 @@
 
 #include "view/all_around.h"
 #include "view/matter.h"
+#include "view/painted_shaders.h"
+#include "view/pot_form.h"
 #include "view/solids.h"
 
 namespace beyond {
@@ -45,6 +47,12 @@ uint32_t colour_of_glass(const Vector& way, double light, int matter) {
     return body_colour(0, 0, 255 * std::clamp(light + shines, 0.0, 1.0), matter);
 }
 
+// The corner of a painted thing: the way that it faces, or for its line the way out of it, and what of it that is (painted_shaders.h)
+uint32_t painted_colour(const Vector& way, PaintedPart::Kind kind, double light) {
+    const auto part = [](double value) { return static_cast<uint32_t>(std::lround(127.5 + 127.5 * std::clamp(value, -1.0, 1.0))); };
+    return part(way.x) | part(way.y) << 8 | part(way.z) << 16 | static_cast<uint32_t>(PaintedPart::alpha(kind, static_cast<int>(std::lround(63 * std::clamp(light, 0.0, 1.0))))) << 24;
+}
+
 // Those of its faces, from the back to the front. They come nearly in that order, and are few.
 void put(const Placed& placed, const ShardLook& look, AllSeen& seen, size_t count, std::vector<Corner>& to) {
     for (size_t i = 1; i < count; i++) {
@@ -61,10 +69,22 @@ void put(const Placed& placed, const ShardLook& look, AllSeen& seen, size_t coun
     const size_t all = std::min(placed.body.points.size(), points.size());
     for (size_t i = 0; i < all; i++) points[i] = small(placed.at(placed.body.points[i]));
     const Point a = small(placed.across), b = small(placed.down), c = small(placed.up);
-    const float light = static_cast<float>(255 * look.light), open = static_cast<float>(look.open), opened = open > 0 ? look.opened : 0;
+    const float light = static_cast<float>(255 * look.light), open = static_cast<float>(look.open);
     const size_t first = to.size();
     to.resize(first + 4 * count);
     Corner* next = to.data() + first;
+    if (look.is_painted) {
+        for (size_t i = 0; i < count; i++, next += 4) {
+            const Shard::Face& face = placed.body.faces[seen[i].face];
+            for (size_t k = 0; k < 4; k++) {
+                const Point& at = points[face.points[k]];
+                const Vector way = placed.way({static_cast<double>(face.x[k]), static_cast<double>(face.y[k]), static_cast<double>(face.z[k])});
+                const double lit = look.light * static_cast<double>(face.whole[k] + (face.light[k] - face.whole[k]) * open);
+                next[k] = {at.x, at.y, at.z, painted_colour(way, face.is_raw ? PaintedPart::kRaw : PaintedPart::kPiece, lit), face.u[k], face.v[k]};
+            }
+        }
+        return;
+    }
     const uint32_t kept = body_colour(1, 1, 255, look.matter);  // all the bits that this matter leaves to a normal and its light
     const uint32_t narrow = is_polished(kept >> 24) ? 1u << 16 : 0;
     const Vector up{placed.across.z, placed.down.z, placed.up.z};
@@ -96,10 +116,28 @@ void put(const Placed& placed, const ShardLook& look, AllSeen& seen, size_t coun
             const float lit = light * (face.whole[k] + (face.light[k] - face.whole[k]) * open);
             colour[k] = static_cast<int>(128.5f + 127 * x[k]) | static_cast<int>(128.5f + 127 * y[k]) << 8 | static_cast<int>(lit + 0.5f) << 16;
         }
-        const float down = face.is_inner ? opened : 0;
         for (size_t k = 0; k < 4; k++) {
             const Point& at = points[face.points[k]];
-            next[k] = {at.x, at.y, at.z, (own & (static_cast<uint32_t>(colour[k]) | 0xff000000u)) | shines, look.u + face.u[k], face.v[k] + down};
+            next[k] = {at.x, at.y, at.z, (own & (static_cast<uint32_t>(colour[k]) | 0xff000000u)) | shines, look.u + face.u[k], face.v[k]};
+        }
+    }
+}
+
+// The dark line around a painted piece in the air: its far side, which its shader makes a little larger. So it comes first, and one sees no more of it than its edge.
+void add_line(const Placed& placed, const Vector& eye, std::vector<Corner>& to) {
+    const Shard& body = placed.body;
+    std::array<Vector, kMostPoints> out{};  // of each corner the way that its faces go together, so a thin wall grows to its sides
+    for (const Shard::Face& face : body.faces) {
+        for (const uint16_t point : face.points) {
+            if (point < out.size()) out[point] = out[point] + unit(face.out);
+        }
+    }
+    constexpr float kLine = static_cast<float>(PotLine::kBlack) + 5;  // as black as the inside of the pot
+    for (const Shard::Face& face : body.faces) {
+        if (dot(face.out, eye) > 0) continue;
+        for (const uint16_t point : face.points) {
+            const Vector at = placed.at(body.points[point]);
+            to.push_back({static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z), painted_colour(placed.way(unit(out[std::min<size_t>(point, out.size() - 1)])), PaintedPart::kLine, 1), 0, kLine});
         }
     }
 }
@@ -109,6 +147,7 @@ void put(const Placed& placed, const ShardLook& look, AllSeen& seen, size_t coun
 void add_flying(const Shard& body, const FlyingShard::Place& place, const ShardLook& look, const Vector& eye, std::vector<Corner>& to) {
     const Placed placed(body, place);
     const Vector way = unit(eye - place.at), own{dot(way, placed.across), dot(way, placed.down), dot(way, placed.up)};  // to the eye, seen from the body
+    if (look.is_painted) add_line(placed, own, to);
     AllSeen seen;
     size_t count = 0;
     for (size_t i = 0; i < body.faces.size() && count < seen.size(); i++) {

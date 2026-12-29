@@ -5,14 +5,17 @@ on:
     tags: ['v*']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  workflow_dispatch:
+  schedule:
+    - cron: '41 3 * * *' # the packages of all systems, if main has moved since the last night
+  workflow_dispatch: # the same at once, on any branch
 permissions:
   contents: read
 concurrency:
-  group: checks-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }} # main's run goes on to its end, and only the newest of those that came since follows
-env:
-  DRAFT: ${{ github.event.pull_request.draft == true }} # whoever still works on it gets a quick answer: the units, and from a fork one compiler
+  # main's run goes on to its end, and only the newest of those that came since follows. Nothing takes the place of a night's run or one by hand.
+  group: checks-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# GitHub has twenty machines at once for us. A request takes two of them for some minutes, and main does the rest after the merge: the second Python and the second
+# compiler each time, the packages of all systems at night and for a release. What only one of them refuses is mended there.
 jobs:
   unit:
     runs-on: ubuntu-24.04
@@ -20,6 +23,8 @@ jobs:
     strategy:
       matrix:
         python: ['3.11', '3.14']
+        exclude:
+          - python: ${{ github.event_name == 'pull_request' && '3.14' || 'none' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5 # it has stood still for nine once
@@ -31,7 +36,7 @@ jobs:
       - run: python -m unittest discover -v
       - run: for file in platforms/*/*.sh tests/platforms/*.sh; do bash -n "$file" || exit 1; done
       # What every language of the game still needs, on the page of this run
-      - if: ${{ !cancelled() && matrix.python == '3.14' }}
+      - if: ${{ !cancelled() && matrix.python == '3.11' }}
         run: |
           python tools/beyond.py text > all.txt || true
           { echo '```'; cat all.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -41,15 +46,16 @@ jobs:
             { echo "## $code"; echo '```'; cat one.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
 
-  # Our own engine with the scripts of game/. On other pull requests only the two online programs run.
-  # A draft of our own is built where it is made: GitHub has twenty machines at once for us, and they are for what is finished. One from a fork gets one compiler.
+  # Our own engine with the scripts of game/. A draft is built where it is made.
   engine:
     runs-on: ubuntu-24.04
-    if: ${{ !github.event.pull_request.draft || github.event.pull_request.head.repo.full_name != github.repository }}
-    timeout-minutes: 90
+    if: ${{ !github.event.pull_request.draft }}
+    timeout-minutes: 60
     strategy:
       matrix:
         compiler: [g++, clang++]
+        exclude:
+          - compiler: ${{ github.event_name == 'pull_request' && 'clang++' || 'none' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5 # it has stood still for nine once
@@ -58,10 +64,10 @@ jobs:
           fetch-depth: 2 # the first parent of a merge is what it is merged into
       - id: engine
         run: |
-          [ "$DRAFT $COMPILER" = 'true clang++' ] || git diff --quiet HEAD^ -- engine game .github/workflows/ci.yml ':!engine/docs' ||
-            echo changed=true >> "$GITHUB_OUTPUT"
-        env:
-          COMPILER: ${{ matrix.compiler }}
+          case $GITHUB_EVENT_NAME:$GITHUB_REF in pull_request:* | push:refs/heads/*) # at night, by hand and for a release always
+            git diff --quiet HEAD^ -- engine game .github/workflows/ci.yml ':!engine/docs' && exit 0 ;;
+          esac
+          echo changed=true >> "$GITHUB_OUTPUT"
       # What main has compiled already is taken from there, so a small change is not a build of everything
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.engine.outputs.changed
@@ -70,20 +76,15 @@ jobs:
           key: ccache-${{ matrix.compiler }}-${{ github.sha }}
           restore-keys: ccache-${{ matrix.compiler }}-
       - name: Build
-        if: steps.engine.outputs.changed || (github.event_name == 'pull_request' && matrix.compiler == 'g++')
+        if: steps.engine.outputs.changed
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ccache ninja-build libsdl2-dev libegl-dev libgles-dev libgl1-mesa-dri
           cmake -S engine -B .build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$COMPILER" -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           ccache --zero-stats
-          if [ "$FULL" = true ]; then
-            cmake --build .build/engine
-          else
-            cmake --build .build/engine --target test_library_online
-          fi
+          cmake --build .build/engine
           ccache --show-stats
         env:
-          FULL: ${{ steps.engine.outputs.changed }}
           COMPILER: ${{ matrix.compiler }}
           CCACHE_MAXSIZE: 600M
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -93,52 +94,41 @@ jobs:
           key: ccache-${{ matrix.compiler }}-${{ github.sha }}
       - name: Run the tests that need no game
         if: steps.engine.outputs.changed
-        run: python3 engine/tools/small_tests.py .build/engine
-      - name: Play online in a small room
-        if: "!steps.engine.outputs.changed && github.event_name == 'pull_request' && matrix.compiler == 'g++'"
-        run: python3 engine/tools/small_tests.py .build/engine online
+        run: python3 engine/tools/small_tests.py .build/engine --jobs 4
 
-  # What the packages of all platforms (platforms/build.py) are made for: the version of a new tag, such as v3.0.0 or v3.0.0-beta.1, 0.0.0
-  # for any other change of them, otherwise nothing.
-  version:
+  # Which packages this run is for, and their version: that of a new tag, such as v3.0.0 or v3.0.0-beta.1, 0.0.0 for a trial
+  systems:
     runs-on: ubuntu-24.04
+    if: ${{ !github.event.pull_request.draft && (github.event_name != 'push' || github.event.created && github.ref_type == 'tag') }}
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
-      number: ${{ steps.version.outputs.number }}
-      apple: ${{ steps.version.outputs.apple }}
+      version: ${{ steps.systems.outputs.version }}
+      packages: ${{ steps.systems.outputs.packages }}
+      starts: ${{ steps.systems.outputs.starts }}
+      apple: ${{ steps.systems.outputs.apple }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5 # it has stood still for nine once
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - id: version
-        run: |
-          if [ "$RELEASE" = true ]; then
-            git merge-base --is-ancestor HEAD origin/main || { echo '::error::A release has to be on main'; exit 1; }
-            version=${GITHUB_REF_NAME#v}
-            grep -qF -e "## $version (" -e "## [$version](" CHANGELOG.md || { echo '::error::CHANGELOG.md does not know this version'; exit 1; }
-            echo "number=$version" >> "$GITHUB_OUTPUT"
-          elif [ "$DRAFT" != true ] && ! git diff --quiet HEAD^ -- engine game platforms tests/platforms LICENSE README.md .github/actions .github/workflows/ci.yml \
-              ':!engine/docs' ':!tests/platforms/test_site.py' ':!tests/platforms/website.mjs'; then # those are for the website, which has no package
-            echo number=0.0.0 >> "$GITHUB_OUTPUT"
-          fi
-          # A Mac takes up to an hour and GitHub gives us five at once. A request asks for them only where it changes what is Apple's, `main` and a release always do.
-          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^ -- platforms/ios platforms/macos 'platforms/*.py' '*ios*' '*.mm' '*CMakeLists.txt' .github/workflows/ci.yml; then
-            echo apple=true >> "$GITHUB_OUTPUT"
-          fi
+          fetch-depth: ${{ github.ref_type == 'tag' && '0' || '2' }}
+      - id: systems
+        run: python3 tools/systems.py
         env:
-          RELEASE: ${{ github.event.created && github.ref_type == 'tag' }}
+          GH_TOKEN: ${{ github.token }}
 
   packages:
-    needs: version
-    if: needs.version.outputs.number
+    needs: systems
+    if: needs.systems.outputs.packages
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        target: [android, handheld, linux, switch, web, windows]
+        target: ${{ fromJSON(needs.systems.outputs.packages) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5 # it has stood still for nine once
@@ -154,7 +144,7 @@ jobs:
       - run: python platforms/build.py "$TARGET" --version "$VERSION"
         env:
           TARGET: ${{ matrix.target }}
-          VERSION: ${{ needs.version.outputs.number }}
+          VERSION: ${{ needs.systems.outputs.version }}
           EOS_PRODUCT_ID: ${{ secrets.EOS_PRODUCT_ID }}
           EOS_SANDBOX_ID: ${{ secrets.EOS_SANDBOX_ID }}
           EOS_DEPLOYMENT_ID: ${{ secrets.EOS_DEPLOYMENT_ID }}
@@ -170,18 +160,14 @@ jobs:
   # Each package starts where its players have it. With an OpenGL it also loads the original from PortMaster, plays into the first field
   # and brings itself up to date. The machines with Windows have none that is new enough.
   start:
-    needs: [version, packages]
-    if: ${{ !cancelled() && needs.version.outputs.number }} # also when the package of another system could not be made
+    needs: [systems, packages]
+    if: ${{ !cancelled() && needs.systems.outputs.starts }} # also when the package of another system could not be made
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {target: handheld, machine: ubuntu-24.04-arm, play: true}
-          - {target: linux, machine: ubuntu-24.04, play: true}
-          - {target: web, machine: ubuntu-24.04}
-          - {target: windows, machine: windows-2025}
+        include: ${{ fromJSON(needs.systems.outputs.starts) }}
     defaults:
       run:
         shell: bash
@@ -211,7 +197,7 @@ jobs:
         env:
           ONLINE: ${{ secrets.EOS_SDK_DEPLOY_KEY && matrix.target != 'handheld' && 'true' || '' }}
           PLAY: ${{ matrix.play }}
-          VERSION: ${{ needs.version.outputs.number }}
+          VERSION: ${{ needs.systems.outputs.version }}
       - name: Let the version before find this one, as its players do
         if: matrix.play && github.ref_type == 'tag'
         run: |
@@ -243,12 +229,12 @@ jobs:
   # GitHub has few Macs and sometimes none for hours. So no pull request waits for this job, it does not belong to the gate, but a release
   # needs it. If there was none, it can be started again for a week.
   mac:
-    needs: version
-    if: needs.version.outputs.number && needs.version.outputs.apple
+    needs: systems
+    if: needs.systems.outputs.apple
     runs-on: macos-15-intel
     timeout-minutes: 90
     env:
-      VERSION: ${{ needs.version.outputs.number }}
+      VERSION: ${{ needs.systems.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5 # it has stood still for nine once
@@ -297,7 +283,7 @@ jobs:
   # The app of a release on a Mac with Apple's processor, which starts both halves of it. GitHub has even fewer of them, so nothing waits
   # for this one.
   mac-arm:
-    needs: [version, mac]
+    needs: [systems, mac]
     if: github.ref_type == 'tag'
     runs-on: macos-15
     timeout-minutes: 30
@@ -317,7 +303,7 @@ jobs:
       - run: python tests/platforms/start.py dist/*.dmg start --version "$VERSION" ${ONLINE:+--epic} --play
         env:
           ONLINE: ${{ secrets.EOS_SDK_DEPLOY_KEY && 'true' || '' }}
-          VERSION: ${{ needs.version.outputs.number }}
+          VERSION: ${{ needs.systems.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -331,12 +317,12 @@ jobs:
   # The app for iPhone and iPad. Like `mac` it does not belong to the gate, but a release needs it. SideStore and AltStore sign it for whoever installs it.
   # Its Xcode has to be older than 27: what that one builds only starts if it is made of Apple's scenes, which SDL2 does not know.
   iphone:
-    needs: version
-    if: needs.version.outputs.number && needs.version.outputs.apple
+    needs: systems
+    if: needs.systems.outputs.apple
     runs-on: macos-15-intel
     timeout-minutes: 60
     env:
-      VERSION: ${{ needs.version.outputs.number }}
+      VERSION: ${{ needs.systems.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5 # it has stood still for nine once
@@ -358,8 +344,8 @@ jobs:
   # as fast, but GitHub often has none, and this one needs almost an hour for each device. So nothing waits for these two either, and one run after the other
   # does this: GitHub gives us five Macs at once, and `mac` and `iphone` of a release need theirs.
   simulator:
-    needs: version
-    if: needs.version.outputs.number && needs.version.outputs.apple
+    needs: systems
+    if: needs.systems.outputs.apple
     runs-on: macos-15-intel
     timeout-minutes: 90
     concurrency:
@@ -370,7 +356,7 @@ jobs:
       matrix:
         device: [iPhone, iPad]
     env:
-      VERSION: ${{ needs.version.outputs.number }}
+      VERSION: ${{ needs.systems.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5 # it has stood still for nine once
@@ -400,7 +386,7 @@ jobs:
   gate:
     name: ${{ github.event.pull_request.draft && 'Quick checks' || 'CI gate' }}
     if: ${{ always() && !(cancelled() && github.event.pull_request.draft) }} # "CI gate" always speaks, a draft whose run was replaced leaves no red mark
-    needs: [unit, engine, version, packages, start]
+    needs: [unit, engine, systems, packages, start]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -411,7 +397,7 @@ jobs:
   # The files of a release, for the one who makes it by hand (docs/TESTING.md). It also comes when a job before it has failed, and says itself whether
   # that was only a trial.
   release:
-    needs: [unit, engine, version, packages, start, mac, iphone]
+    needs: [unit, engine, systems, packages, start, mac, iphone]
     if: ${{ !cancelled() && github.event.created && github.ref_type == 'tag' }}
     permissions:
       actions: read

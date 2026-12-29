@@ -6,7 +6,6 @@
 
 #include "view/chance.h"
 #include "view/matter.h"
-#include "view/pot_paint.h"
 #include "view/props.h"
 
 namespace beyond {
@@ -66,7 +65,6 @@ Breakage break_pot(const BrokenPot& pot, std::vector<Shard> pieces) {
         piece.was = {piece.at, turn};
         piece.matter = is_clay ? Matter::kClay : Matter::kBone;
         piece.shows = is_clay ? FlyingShard::kClay : is_skull ? FlyingShard::kBone : FlyingShard::kPaints;
-        piece.picture = is_clay ? form.number : 0;
         if (is_glass) piece.rings = 1.55;
         if (pot.what == Breaks::kPumpkin || body.is_soft) piece.springs = 0.10, piece.rings = 0;
         piece.floor = pot.floor;
@@ -111,12 +109,12 @@ Breakage break_pot(const BrokenPot& pot, std::vector<Shard> pieces) {
 }
 
 ShardLook look_of(const FlyingShard& piece) {
-    constexpr double kOpens = 7, kFirst = 0.08, kClean = 6, kDusty = 30, kDust = 0.18, kSoot = 0.72;  // steps, and how much of the light dust and soot take
+    constexpr double kOpens = 7, kFirst = 0.08, kClean = 6, kDusty = 30, kDust = 0.25, kSoot = 0.72;  // steps, and how much of the light dust and soot take
     const double part = std::clamp(piece.old / kOpens, 0.0, 1.0);
     ShardLook look;
     look.matter = piece.matter;
     look.u = piece.shows == FlyingShard::kPaints ? 0 : Props::kOnCanvas;  // Those say where they lie.
-    look.opened = piece.shows == FlyingShard::kClay ? static_cast<float>(PotPaint::kOpened) : 0;  // The inner side of all others has the same colour in its light.
+    look.is_painted = piece.shows == FlyingShard::kClay;
     look.open = piece.old > 0 ? kFirst + (1 - kFirst) * part * part * (3 - 2 * part) : 0;
     look.light = (1 - kDust * std::clamp((piece.old - kClean) / (kDusty - kClean), 0.0, 1.0)) * (1 - kSoot * piece.soot * part);
     return look;
