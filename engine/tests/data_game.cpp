@@ -19,7 +19,7 @@
 #include "core/png.h"
 #include "data/additions.h"
 #include "data/game.h"
-#include "tests/base_tables.h"
+#include "data/base_tables.h"
 #include "tests/files.h"
 #ifdef BEYOND_SCRIPTS
 #include "script/native_code.h"
@@ -396,7 +396,14 @@ bool compare_base(const char* file, const char* folder, const char* pack) {
         puts(error.c_str());
         return false;
     }
-    BaseTables(tables, folder).read();
+    const auto read = [&](const std::string& path, std::vector<uint8_t>& data) {
+        data = read_file(std::string(folder) + "/" + path);
+        return !data.empty();
+    };
+    if (!BaseTables(tables, read).read(error)) {
+        puts(error.c_str());
+        return false;
+    }
     if (!same_game("Original tables", original, tables)) return false;
     for (Game* game : {&original, &tables}) {
         if (!add_additions(read_file(pack), *game, error)) {
