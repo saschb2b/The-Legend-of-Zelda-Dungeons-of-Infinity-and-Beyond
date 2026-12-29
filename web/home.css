@@ -256,6 +256,14 @@ dialog button:focus-visible{outline-offset:-8px}
   .scenes button{padding:8px 0;font-size:.88em}
   .scenes .pause{display:grid;margin:0}
 }
+/* The four progress bars stay wide enough to tap. The playing scene has the whole line for its name. */
+@media(max-aspect-ratio:1/1) and (max-width:640px){
+  .scenes{position:relative}
+  .scenes button:not(.pause){position:static;height:44px;padding:0;display:grid;align-content:start}
+  .scenes button[aria-current]::before{display:block;position:relative}
+  .scenes button span{position:absolute;inset:10px 48px auto 0;text-align:center;pointer-events:none}
+  .scenes button:not([aria-current]) span{opacity:0}
+}
 /* Phones: two of them side by side at most, and those as wide as the page are upright. */
 @media(max-width:700px){
   .mosaic{--gap:5px;grid:auto-flow auto/1fr 1fr;justify-content:stretch}
@@ -275,8 +283,6 @@ dialog button:focus-visible{outline-offset:-8px}
 @media(max-width:640px){
   .bar{min-height:60px;--gap:18px}
   .past .bar a[href="#view"]{display:none}
-  .scenes button:not([aria-current]){color:#0000;text-shadow:none}
-  .scenes button{overflow-wrap:anywhere;hyphens:auto}
   figcaption{padding:34px 11px 8px;font-size:.86em}
   .board :is(.fall,.fire,.leaves) figcaption{font-size:.8em}
   .maps{grid-template-columns:1fr 1fr}
@@ -300,8 +306,26 @@ dialog button:focus-visible{outline-offset:-8px}
 .alone img{width:min(100%,420px);height:auto}
 .alone p{margin:0}
 
-/* The headings share the game's Japanese type. The body uses the reader's own fonts. */
+/* The extra fonts contain only the letters in each language's headings. */
 @font-face{font-family:"Zen Antique";src:url(fonts/zen-antique.woff2) format('woff2');font-display:swap}
+@font-face{font-family:"Beyond Serif";src:url(fonts/beyond-serif.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Serif KR";src:url(fonts/noto-serif-kr.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:"Noto Serif SC";src:url(fonts/noto-serif-sc.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:"Noto Serif TC";src:url(fonts/noto-serif-tc.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:"Cinzel PL";src:url(fonts/cinzel-pl.woff2) format('woff2');font-weight:400 900;font-display:swap}
+@font-face{font-family:"Cinzel TR";src:url(fonts/cinzel-tr.woff2) format('woff2');font-weight:400 900;font-display:swap}
+:root:lang(pl) :is(h2,h3){font-family:Cinzel,"Cinzel PL",serif}
+:root:lang(tr) :is(h2,h3){font-family:Cinzel,"Cinzel TR",serif}
+:root:lang(ru) :is(h2,h3){font-family:"Beyond Serif",serif;font-weight:700;line-height:1.2}
+:root:lang(ko) :is(h2,h3){font-family:"Noto Serif KR",serif}
+:root:lang(zh-Hans) :is(h2,h3){font-family:"Noto Serif SC",serif}
+:root:lang(zh-Hant) :is(h2,h3){font-family:"Noto Serif TC",serif}
+:root:is(:lang(pl),:lang(tr),:lang(ru)){font-family:system-ui,sans-serif;font-size:clamp(1rem,.94rem + .24vw,1.14rem)}
+:root:is(:lang(zh),:lang(ko)){font:400 clamp(1rem,.94rem + .24vw,1.14rem)/1.8 system-ui,sans-serif;line-break:strict;overflow-wrap:anywhere}
+:root:lang(ko){word-break:keep-all}
+:root:is(:lang(zh),:lang(ko)) :is(h2,h3){line-height:1.4}
+:root:is(:lang(zh),:lang(ko)) .name p{line-height:1.65}
+
 :root:lang(ja){font:400 clamp(1rem,.94rem + .24vw,1.14rem)/1.85 "Hiragino Sans",Meiryo,"Noto Sans CJK JP",sans-serif;line-break:strict;overflow-wrap:anywhere}
 :lang(ja) :is(h2,h3){font-family:"Zen Antique",serif;font-weight:400;line-height:1.45}
 :lang(ja) :is(h2,h3,figcaption,.button,.lead,.name p){word-break:auto-phrase}
@@ -309,7 +333,7 @@ dialog button:focus-visible{outline-offset:-8px}
 :lang(ja) .name .note{font-size:.88em;max-width:none}
 :lang(ja) .button{line-height:1.4;padding-inline:20px}
 
-@media(max-width:1120px){
+@media(max-width:1150px){
   .home span{display:none}
 }
 @media(max-width:760px){
@@ -324,4 +348,7 @@ dialog button:focus-visible{outline-offset:-8px}
 @media(max-width:450px){
   .bar a[href="#view"]{display:none}
   .bar{font-size:.92rem}
+}
+@media(max-width:360px){
+  .past .bar .now{white-space:normal;text-align:center;text-wrap:balance;line-height:1.2;max-height:calc(2.4em + 16px)}
 }

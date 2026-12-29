@@ -85,12 +85,16 @@ async function checkLanguages() {
   });
   const visit = address => loaded(() => frame.src = address);
   const cases = [['ja-JP', 'ja'], ['pt-PT', 'pt-BR'], ['es-MX', 'es'], ['xx&accept=de-AT', 'de'], ['fr-CA', 'fr'], ['xx', 'en'], ['en-AU&accept=ja', 'en']];
-  if (page.document.querySelector('a[hreflang="zh-Hans"]')) {
-    cases.push(['zh-Hant', 'zh-Hant'], ['zh-TW', 'zh-Hant'], ['zh-HK', 'zh-Hant'], ['zh-MO', 'zh-Hant'], ['zh-CN', 'zh-Hans'], ['zh', 'zh-Hans']);
-  }
+  cases.push(['zh-Hant', 'zh-Hant'], ['zh-TW', 'zh-Hant'], ['zh-HK', 'zh-Hant'], ['zh-MO', 'zh-Hant'], ['zh-CN', 'zh-Hans'], ['zh', 'zh-Hans']);
   for (const [preferences, code] of cases) {
     const query = '?accept=' + preferences + '#downloads';
     const target = await visit('/' + query);
+    if (['ja', 'zh-Hans', 'zh-Hant', 'en'].includes(code)) {
+      target.document.querySelector('[value=ios]').click();
+      const last = target.document.querySelector('#also a:last-child');
+      const rest = last.parentNode.textContent.split(last.textContent).pop();
+      results['the sentence after Safari in ' + code] = [code === 'en' ? /^\. \S/.test(rest) : /^。\S/.test(rest), true];
+    }
     results['the first supported language for ' + preferences] = [target.location.href, location.origin + (code === 'en' ? '/' : '/' + code + '/') + query];
   }
   const japanese = await visit('/ja/?accept=en');

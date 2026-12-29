@@ -56,14 +56,18 @@ def language_list(code, names):
 def homes(site, version):
     """The pages share the game and media at the root. Only the English page chooses a language."""
     pages = {file.name.split('.')[1]: json.loads(file.read_text(encoding='utf-8')) for file in sorted((ROOT / 'game/text').glob('site.*.json'))}
-    paths = {code: '' if code == 'en' else code + '/' for code in pages}
+    for code, words in pages.items():
+        if words.keys() != pages['en'].keys():
+            raise ValueError(f"site.{code}.json differs from English at {sorted(words.keys() ^ pages['en'].keys())}")
+    # Alphabetically by the name in each language, grouped by script.
+    script = {'ru': 1, 'ja': 2, 'ko': 3, 'zh-Hans': 4, 'zh-Hant': 5}
+    order = sorted(pages, key=lambda code: (script.get(code, 0), pages[code]['language'].casefold()))
+    paths = {code: '' if code == 'en' else code + '/' for code in order}
     template = (ROOT / 'web/index.html').read_text(encoding='utf-8')
     detect = (ROOT / 'web/language.js').read_text(encoding='utf-8')
     alternatives = '\n  '.join(f'<link rel="alternate" hreflang="{code}" href="{build.HOME}{path}">' for code, path in {**paths, 'x-default': ''}.items())
     game = {'en': 'English', **{language.path.stem: language.field('X-Language-Name') for language in build.translations()}}
     for code, words in pages.items():
-        if words.keys() != pages['en'].keys():
-            raise ValueError(f"site.{code}.json differs from English at {sorted(words.keys() ^ pages['en'].keys())}")
         root = '../' if paths[code] else ''
         links = []
         for other, path in paths.items():

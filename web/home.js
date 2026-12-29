@@ -182,8 +182,7 @@ const systems = {
     file: own('Linux.AppImage'), label: words.linux_label, how: 'linux-and-steam-deck'},
   deck: {details: words.deck_details,
     file: own('Linux.AppImage'), label: words.deck_label, how: 'linux-and-steam-deck'},
-  ios: {details: words.ios_details +
-      (detectPlatform() === 'ios' ? '' : words.ios_open),
+  ios: {details: words.ios_details,
     page: `sidestore://source?url=${source}`, label: words.ios_label, others: {[words.altstore]: `altstore://source?url=${source}`, [words.safari]: asset('play/')}, how: 'iphone-and-ipad'},
   switch: {details: words.switch_details,
     file: own('Switch.nro'), label: words.switch_label, how: 'nintendo-switch'},
@@ -204,7 +203,11 @@ function choose() {
   guide.hidden = get.hidden;
   guide.href = `https://github.com/${repo}/blob/main/docs/PLATFORMS.md#${how}`;
   also.hidden = !others;
-  also.replaceChildren(...Object.entries(others || {}).flatMap(([text, href], at) => [at ? words.or : words.also, Object.assign(document.createElement('a'), {textContent: text, href})]));
+  if (others) {
+    const stop = document.documentElement.matches(':lang(ja), :lang(zh)') ? '。' : '.';
+    const links = Object.entries(others).flatMap(([text, href], at) => [at ? words.or : words.also, Object.assign(document.createElement('a'), {textContent: text, href})]);
+    also.replaceChildren(...links, stop, detectPlatform() === 'ios' ? '' : words.ios_open);
+  }
 }
 pickers.find(picker => picker.value === detectPlatform()).checked = true;
 pickers.forEach(picker => picker.onchange = choose);

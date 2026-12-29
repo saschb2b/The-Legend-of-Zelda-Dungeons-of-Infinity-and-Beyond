@@ -69,4 +69,6 @@ Copy [site.en.json](../game/text/site.en.json) to `game/text/site.CODE.json`, wi
 
 Keep `@@VERSION@@` and `@@LANGUAGES@@`. The latter becomes the list of languages in the game. The note beside the downloads disappears when the game's translation is enabled. Two stars mark the gold word in each caption or the link in the note without JavaScript. Keep the spaces that join the short phrases in the installation instructions.
 
+When a heading changes, check its letters in the browser, including all eight choices in the downloads. The small fonts in [web/fonts](../web/fonts/) hold just what the headings use. Japanese uses Zen Antique, Korean and Chinese use Noto Serif CJK SemiBold for their region. Russian uses a subset of PT Serif Bold named Beyond Serif. Polish and Turkish add the letters missing from the Latin subset of Cinzel. Their licences lie beside the fonts.
+
 `python3 -m unittest tests.platforms.test_site tests.host.test_website` checks the pages and their links. The root follows the browser's languages until a visitor chooses one. Each translated address always opens in its own language.

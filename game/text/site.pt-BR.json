@@ -72,7 +72,7 @@
   "lava.picture": "Link em uma ponte de troncos sobre a lava",
   "lava": "A *lava* esfria, forma uma crosta e volta a se abrir",
   "winter": "Inverno na Vila Rebelde",
-  "winter.dates": "A neve cobre os telhados de 1º de dezembro a 6 de janeiro. Na virada do ano, lanternas ficam penduradas pela praça e fogos de artifício se abrem sobre ela.",
+  "winter.dates": "A neve cobre os telhados de 1º de dezembro a 6 de janeiro. Na virada do ano, lanternas ficam penduradas pela praça e fogos de artifício estouram sobre ela.",
   "winter.picture": "A praça da Vila Rebelde coberta de neve, com Link ao lado do cata-vento",
   "portmaster": "Portáteis com PortMaster",
   "android": "Android",
@@ -93,7 +93,7 @@
   "unofficial": "Projeto não oficial feito por fãs. The Legend of Zelda pertence à Nintendo.",
   "changes": "Novidades da versão @@VERSION@@",
   "bugs": "Relatar um erro",
-  "statistics": "O que esta página conta",
+  "statistics": "O que esta página mede",
   "terms": "Termos",
   "gallery": "Imagem do mundo em tamanho grande",
   "previous": "Imagem anterior",
@@ -109,9 +109,9 @@
   "controls.macos_label": "Baixar para macOS",
   "controls.linux_details": "O arquivo já é o jogo inteiro. Nas propriedades dele, permita a execução como programa e depois abra. Não precisa instalar nada.",
   "controls.linux_label": "Baixar para Linux",
-  "controls.deck_details": "No Modo Área de Trabalho, permita nas propriedades do arquivo a execução como programa e adicione-o ao Steam como um jogo não Steam. Assim ele também aparece no Modo Jogo.",
+  "controls.deck_details": "No Modo Área de Trabalho, permita nas propriedades do arquivo a execução como programa e adicione-o ao Steam como um jogo não-Steam. Assim ele também aparece no Modo Jogo.",
   "controls.deck_label": "Baixar para Steam Deck",
-  "controls.ios_details": "O SideStore ou o AltStore Classic instala o jogo como aplicativo e traz cada nova versão. Você configura um deles uma única vez, usando um computador.",
+  "controls.ios_details": "O SideStore ou o AltStore Classic instala o jogo como aplicativo e baixa cada nova versão. Você configura um deles uma única vez, usando um computador.",
   "controls.ios_label": "Adicionar ao SideStore",
   "controls.switch_details": "Para consoles que rodam homebrew. Copie o arquivo para a pasta switch do seu cartão SD e abra pelo Homebrew Menu. Até agora, só foi testado em emulador.",
   "controls.switch_label": "Baixar para Switch",
@@ -119,5 +119,5 @@
   "controls.altstore": "AltStore Classic",
   "controls.safari": "jogar no Safari",
   "controls.or": " ou ",
-  "controls.also": "Também: "
+  "controls.also": "Outras opções: "
 }

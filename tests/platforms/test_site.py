@@ -83,10 +83,12 @@ class SiteTest(unittest.TestCase):
         site.homes(self.site, '3.0.0')
         texts = site.ROOT / 'game/text'
         words = {file.name.split('.')[1]: json.loads(file.read_text()) for file in texts.glob('site.*.json')}
-        self.assertTrue({'en', 'de', 'es', 'fr', 'ja', 'pt-BR'} <= words.keys())
+        menu = 'de en es fr it nl pl pt-BR tr ru ja ko zh-Hans zh-Hant'.split()
+        self.assertTrue(set(menu) <= words.keys())
         paths = {code: '' if code == 'en' else code + '/' for code in words}
         english = (self.site / 'index.html').read_text()
         in_game = build.languages()
+        self.assertLess(english.index('location.replace('), english.index('intro.src'))
         self.assertLess(english.index('location.replace('), english.index('rel="preload"'))
         for code, path in paths.items():
             with self.subTest(code=code):
@@ -96,6 +98,8 @@ class SiteTest(unittest.TestCase):
                     self.assertTrue(text.strip(), key)
                     for sign in ('*', '@@VERSION@@', '@@LANGUAGES@@'):
                         self.assertEqual(text.count(sign), words['en'][key].count(sign), key)
+                choices = re.findall(r'<a lang="([^"]+)" hreflang=', page)
+                self.assertEqual([choice for choice in choices if choice in menu], menu * 2)
                 self.assertIn(f'<html lang="{code}">', page)
                 self.assertIn(f'<link rel="canonical" href="{build.HOME}{path}">', page)
                 self.assertIn(f'<meta property="og:url" content="{build.HOME}{path}">', page)

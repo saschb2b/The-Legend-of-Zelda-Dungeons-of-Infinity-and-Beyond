@@ -62,7 +62,7 @@
   "materials": "Regardez de plus près",
   "materials.light": "Chaque surface prend la lumière à sa façon.",
   "rain.picture": "Link dans une flaque où se dessine son reflet",
-  "rain": "La *pluie* remplit les creux, et les flaques reflètent qui se tient au bord",
+  "rain": "La *pluie* remplit les creux, et les flaques reflètent ceux qui se tiennent au bord",
   "water.picture": "Une cascade verte dans les mines",
   "water": "L'*eau* mousse là où elle tombe",
   "fire.picture": "Deux flammes au-dessus d'une rangée de coffres",
@@ -70,7 +70,7 @@
   "leaves.picture": "Des buissons et des fleurs le long du chemin vers la salle d'arcade",
   "leaves": "Les *feuilles* bougent dans le vent",
   "lava.picture": "Link sur un pont de rondins au-dessus de la lave",
-  "lava": "La *lave* refroidit en croûte, puis se fend à nouveau",
+  "lava": "La *lave* refroidit, forme une croûte et se fend à nouveau",
   "winter": "L'hiver au village rebelle",
   "winter.dates": "La neige couvre ses toits du 1er décembre au 6 janvier. À la fin de l'année, des lanternes sont suspendues autour de la place et des feux d'artifice éclatent au-dessus.",
   "winter.picture": "La place du village rebelle sous la neige, Link près de la girouette",
@@ -85,7 +85,7 @@
   "handhelds": "Consoles portables avec PortMaster",
   "handhelds.details": "Extrayez le ZIP dans le dossier ports de votre carte, puis actualisez votre liste de jeux. Dungeons of Infinity and Beyond apparaît alors dans Ports, à côté de vos autres jeux.",
   "handhelds.get": "Télécharger pour consoles portables",
-  "guide": "Comment installer",
+  "guide": "Comment l'installer",
   "first": "Le premier démarrage récupère tout seul le jeu original sur PortMaster. Ensuite, vous jouez sans connexion.",
   "files": "Tous les fichiers",
   "noscript": "Pour un autre appareil, prenez le fichier portant son nom dans *tous les fichiers*.",
@@ -111,7 +111,7 @@
   "controls.linux_label": "Télécharger pour Linux",
   "controls.deck_details": "En mode Bureau, autorisez l'exécution du fichier en tant que programme dans ses propriétés et ajoutez-le à Steam comme jeu non Steam. Il apparaît alors aussi en mode Jeu.",
   "controls.deck_label": "Télécharger pour Steam Deck",
-  "controls.ios_details": "SideStore ou AltStore Classic installe le jeu comme une app et apporte chaque nouvelle version. Il suffit de configurer l'un des deux une seule fois, avec un ordinateur.",
+  "controls.ios_details": "SideStore ou AltStore Classic installe le jeu comme une app et récupère chaque nouvelle version. Il suffit de configurer l'un des deux une seule fois, avec un ordinateur.",
   "controls.ios_label": "Ajouter à SideStore",
   "controls.switch_details": "Pour une console qui lance des homebrews. Copiez le fichier dans le dossier switch de votre carte SD et ouvrez-le depuis le Homebrew Menu. Jusqu'ici, le jeu n'a été testé que sur émulateur.",
   "controls.switch_label": "Télécharger pour Switch",
@@ -119,5 +119,5 @@
   "controls.altstore": "AltStore Classic",
   "controls.safari": "jouer dans Safari",
   "controls.or": " ou ",
-  "controls.also": "Aussi : "
+  "controls.also": "Sinon : "
 }
