@@ -26,17 +26,17 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(0, package_checks.main('HEAD^', Path('build/scripts')))
             setup.assert_not_called()
 
-    def test_a_failure_of_either_compiler_fails_the_pair(self):
-        for codes in ((0, 0), (1, 0), (0, 1)):
+    def test_a_failure_of_any_compiler_fails_all(self):
+        for codes in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)):
             with self.subTest(codes=codes), patch.object(package_checks.subprocess, 'check_output', return_value='engine/main.cpp\0'), \
                     patch.object(package_checks, 'headers'), patch.object(package_checks, 'check', side_effect=[({'engine/main.cpp': c}, '') for c in codes]) as check:
                 self.assertEqual(any(codes), package_checks.main('HEAD^', Path('build/scripts')))
-                self.assertCountEqual([c.args[0] for c in check.call_args_list], ['linux', 'windows'])
+                self.assertCountEqual([c.args[0] for c in check.call_args_list], ['linux', 'windows', 'web'])
 
     def test_setup_and_timeouts_warn_but_do_not_hide_an_earlier_failure(self):
         for code in (1, 0):
             output = io.StringIO()
-            results = [({'engine/main.cpp': code}, 'time limit'), ({}, 'image unavailable')]
+            results = [({'engine/main.cpp': code}, 'time limit'), ({}, 'image unavailable'), ({'engine/main.cpp': 0}, '')]
             with patch.object(package_checks.subprocess, 'check_output', return_value='engine/main.cpp\0engine/system/platform.cpp\0'), \
                     patch.object(package_checks, 'headers'), patch.object(package_checks, 'check', side_effect=results), \
                     contextlib.redirect_stdout(output):
@@ -60,7 +60,7 @@ class PackageTests(unittest.TestCase):
                 package_checks.check(system, ['engine/system/hdr_display_windows.cpp'], '.', Path('.'), 0)
                 self.assertEqual(system == 'windows', '-D_WIN32_WINNT=0x0A00' in ' '.join(run.call_args.args[0]))
 
-    def test_failed_download_skips_both(self):
+    def test_failed_download_skips_all(self):
         output = io.StringIO()
         with patch.object(package_checks.subprocess, 'check_output', return_value='engine/main.cpp\0'), \
                 patch.object(package_checks, 'headers', side_effect=subprocess.CalledProcessError(28, ['curl'])), \
