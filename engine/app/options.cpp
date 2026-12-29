@@ -58,6 +58,10 @@ const char* const kHelp =
     "  --together-test         a friend who knocks or answers the code 3-7-0-11 without a network\n"
     "  --second DOWN:BUTTON:UP,...\n"
     "                          the same on a second controller, one for the PlayStation 5\n"
+    "  --third DOWN:BUTTON:UP,...\n"
+    "                          the same on a third one, for the Switch, and\n"
+    "  --fourth DOWN:BUTTON:UP,...\n"
+    "                          on a fourth one, for the Xbox\n"
     "  --keys DOWN:KEY:UP,...  keys of a keyboard, by GameMaker's numbers: 13 Enter, 27 Escape, 65 A, 162 the left control key\n"
     "  --mouse FROM:X:Y:UNTIL,...\n"
     "                          the mouse goes so far to the right and down in each of these steps, while it turns the eye behind Link\n"
@@ -113,7 +117,7 @@ const char* const kHelp =
 namespace {
 
 // They press, draw or count something, or begin in a window that nothing changes. A start with one of them has to name its folder (Options::lacks_folder).
-constexpr std::string_view kOfTests[] = {"--steps", "--hidden", "--fast", "--seed", "--screen", "--input", "--second", "--together-test", "--together", "--through", "--online", "--keys", "--fingers", "--turn", "--pull",
+constexpr std::string_view kOfTests[] = {"--steps", "--hidden", "--fast", "--seed", "--screen", "--input", "--second", "--third", "--fourth", "--together-test", "--together", "--through", "--online", "--keys", "--fingers", "--turn", "--pull",
                                          "--close", "--lose", "--shots", "--film", "--film-sound", "--set", "--game"};
 
 template <typename Number>
@@ -336,6 +340,8 @@ bool read_options(int count, const char* const* arguments, Options& options, std
              return read_pushes(text, to.sticks);
          }},
         {"--second", "the same as --input", [](std::string_view text, Options& to) { return read_presses(text, to.second, ScriptedPress::kOff); }},
+        {"--third", "the same as --input", [](std::string_view text, Options& to) { return read_presses(text, to.third, ScriptedPress::kOff); }},
+        {"--fourth", "the same as --input", [](std::string_view text, Options& to) { return read_presses(text, to.fourth, ScriptedPress::kOff); }},
         {"--keys", "DOWN:KEY:UP with commas in between, and keys from 0 to 255",
          [](std::string_view text, Options& to) { return read_presses(text, to.keys, 255); }},
         {"--mouse", "FROM:X:Y:UNTIL or DOWN:BUTTON:UP with commas in between, and left, right or middle for a button", read_mouse},

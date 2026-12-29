@@ -78,7 +78,7 @@ function NovaStatus_Draw(layout, there) {
     var soft = NovaThird_On() ? 36 : 0; // how much farther their shade goes for the eye behind Link (NovaStatus_Shade)
     if (status.any) NovaStatus_DrawHalf(status.halves[0], layout, NovaStatus_Things(status, share), raised ? [share.first - 10, -NovaStatusAbove - 3, 234, NovaStatusAbove + 3]
         : [share.from - 54 - soft, -64 - soft, share.counters + share.wide + share.gap + 90 - share.from + 2 * soft, (share.folded ? 144 : 130) + 2 * soft], alpha, NovaStatus_PaintThings, share); // as far as its shade goes, with ten keys, too
-    NovaStatus_DrawHalf(status.halves[1], layout, [hearts_x, share.step, share.columns, share.shade[0], share.shade[1], capacity, NovaStatus_Health(capacity), oHUD.HealthLowPulse > 0, raised],
+    NovaStatus_DrawHalf(status.halves[1], layout, [hearts_x, share.step, share.columns, share.shade[0], share.shade[1], capacity, NovaStatus_Health(capacity), oHUD.HealthLowPulse > 0, raised, NovaPartyStatus_Whose()],
         raised ? [hearts_x - 10, -NovaStatusAbove - 3, width + 20 - hearts_x, NovaStatusAbove + 3]
         : [hearts_x - 34 - share.shade[0] - soft, -64 - soft, width + 98 + share.shade[0] - hearts_x + 2 * soft, 108 + 9 * tall + 2 * soft], alpha, NovaStatus_PaintHearts, [hearts_x, capacity, share]);
     NovaUI_End();
@@ -570,6 +570,7 @@ function NovaStatus_PaintHearts(status, given) {
         status.places[2] = [given[0], 0, width, 12 + high];
         NovaStatus_Shade(given[0] - share.shade[0], -30, share.shade[0] + width + share.shade[1], 40 + 9 * rows * share.grown, 0.38);
     }
+    if (NovaPartyStatus_Whose() >= 0) NovaPartyStatus_Line(given[0] + width - max(width, 43), top - 4.5, max(width, 43), NovaPartyStatus_Whose());
     return NovaStatus_Hearts(status, given[0], top, share.step, given[1], status.passed, share.columns, share.grown);
 }
 

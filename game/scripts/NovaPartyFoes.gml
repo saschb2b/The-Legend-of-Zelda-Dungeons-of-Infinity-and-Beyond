@@ -1,18 +1,40 @@
-// Two are stronger than one. So a room in which both of them are has one or two enemies more, of a kind that is there already. No enemy is any tougher than
-// for one alone. Whom an enemy goes for says the engine (engine/world/party.h): the nearest, or whoever has struck it three times in a row.
+// Two are stronger than one. So a room in which several of them are has one or two enemies more for each beyond the first, of a kind that is there already. No enemy is any
+// tougher than for one alone. Whom an enemy goes for says the engine (engine/world/party.h): the nearest, or whoever has struck it three times in a row.
 
-#macro NovaPartyGuestsFar 80  // pixels: so far from both of them they come
-#macro NovaPartyGuestsWait 30 // steps after the second one has come in
+#macro NovaPartyGuestsFar 80  // pixels: so far from each of them they come
+#macro NovaPartyGuestsWait 30 // steps after the last one has come in
+#macro NovaPartyGuestsMost 6  // of them in a room for three and for four,
+#macro NovaPartyFoesMost 12   // and only as long as it has no more enemies than that
 
-// In each step, in the moment of the first one. `NovaGuests` of a room: how many it has had
+// In each step, in the moment of the first one. Each room in which several of them are has the first of these. `NovaGuests` of a room: how many it has had
 function NovaPartyFoes_Step() {
-    var party = global.NovaParty, room_index = global.CurrentRoomIndex;
-    if (!NovaParty_IsOn() || room_index < 0 || !NovaPartyFoes_AreBothIn(room_index)) {
-        party.calm = 0;
+    var party = global.NovaParty, before = beyond_party_now(), rooms = [];
+    if (!NovaParty_IsOn()) {
+        party.calm[0] = 0;
         return;
     }
-    if (++party.calm < NovaPartyGuestsWait) return;
-    var place = global.Level.Rooms[room_index], had = place[$ "NovaGuests"] ?? 0, wanted = place.GridW * place.GridH > 1 || global.Level.Index > 6 ? 2 : 1;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
+        beyond_party_turn(i);
+        if (array_contains(rooms, global.CurrentRoomIndex)) continue;
+        array_push(rooms, global.CurrentRoomIndex);
+        NovaPartyFoes_StepIn(i, global.CurrentRoomIndex);
+    }
+    beyond_party_turn(before);
+}
+
+function NovaPartyFoes_StepIn(who, room_index) {
+    var party = global.NovaParty, count = room_index < 0 ? 0 : NovaPartyFoes_CountIn(room_index);
+    if (count < 2) {
+        party.calm[who] = 0;
+        return;
+    }
+    if (++party.calm[who] < NovaPartyGuestsWait) return;
+    var place = global.Level.Rooms[room_index], had = place[$ "NovaGuests"] ?? 0, each = place.GridW * place.GridH > 1 || global.Level.Index > 6 ? 2 : 1, wanted = each;
+    if (count > 2) {
+        var foes = 0;
+        with (oEnemy) if (RoomIndex == room_index) foes++;
+        wanted = clamp(min(each * (count - 1), NovaPartyGuestsMost), each, max(each, had + NovaPartyFoesMost - foes));
+    }
     if (had >= wanted) return;
     place.NovaGuests = wanted; // also if there is nobody of whom one more could come
     var kinds = NovaPartyFoes_Kinds(room_index);
@@ -20,14 +42,17 @@ function NovaPartyFoes_Step() {
     repeat (wanted - had) NovaPartyFoes_Come(room_index, place, kinds[irandom(array_length(kinds) - 1)]);
 }
 
-function NovaPartyFoes_AreBothIn(room_index) {
-    var before = beyond_party_now(), both = true;
-    for (var i = 0; i < beyond_party_size(); i++) {
+// How many of them are there, if nobody of these is still in the door or has a page open. Otherwise 0
+function NovaPartyFoes_CountIn(room_index) {
+    var before = beyond_party_now(), count = 0, rest = true;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
-        if (global.CurrentRoomIndex != room_index || oCamera.RoomTransition != NONE || oLink.InDoor || global.Paused) both = false;
+        if (global.CurrentRoomIndex != room_index) continue;
+        count++;
+        if (oCamera.RoomTransition != NONE || oLink.InDoor || global.Paused) rest = false;
     }
     beyond_party_turn(before);
-    return both;
+    return rest ? count : 0;
 }
 
 // Of whom there may be one more: whoever walks or flies there and can be beaten. Some kinds come alone, and some only live in water
@@ -61,7 +86,7 @@ function NovaPartyFoes_Come(room_index, place, kind) {
 
 function NovaPartyFoes_IsFar(px, py) {
     var heroes = global.NovaParty.heroes;
-    for (var i = 0; i < array_length(heroes); i++) if (point_distance(px, py, heroes[i].x, heroes[i].y) < NovaPartyGuestsFar) return false;
+    for (var i = 0; i < NovaPartyMost; i++) if (heroes[i] != noone && point_distance(px, py, heroes[i].x, heroes[i].y) < NovaPartyGuestsFar) return false;
     return true;
 }
 

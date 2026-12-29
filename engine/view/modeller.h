@@ -112,7 +112,9 @@ public:
         double radius, z;
     };
     void turned(double x, double y, std::initializer_list<Ring> rings, const Paint& paint, double flat = 1);
-    void ball(const Vector& middle, const Vector& size, const Paint& paint);
+    // A stud is set into a flat face up to its equator.
+    enum Ball : uint8_t { kWhole, kStud };
+    void ball(const Vector& middle, const Vector& size, const Paint& paint, Ball part = kWhole);
 
     // Round and bent, from its first point to its last. What is closer to the viewer has to come later.
     struct Knot {
@@ -243,7 +245,7 @@ public:
     // Keep an upright carving in the light of its old pose, in the main view only.
     Modeller lit_as(const Modeller& pose) const;
     Modeller inlaid() const;   // As mounted for the closed model. Keep the main view's tessellation.
-    Modeller mounted() const;  // A plate or block let into another surface, with no back of its own.
+    Modeller mounted() const;  // A plate, block or level cord let into another surface.
     bool is_fine() const { return fine_; }
     // For whoever brings faces of his own (sculptures.h)
     const ModelSpace& space() const { return space_; }
@@ -281,7 +283,7 @@ private:
     void put_kept(const Paint& paint, bool sorted = true, bool alone = true);
     // For an eye that goes around it (all_around.h): what stands upright or leans has its underside as its back. The places go around it as the hands of a clock do.
     void put_back(const std::vector<Vector>& around, const Vector& middle, const Paint& paint);
-    void bend_rod(const std::vector<Knot>& knots, const Paint& paint, bool joined = false);
+    void bend_rod(const std::vector<Knot>& knots, const Paint& paint, bool joined = false, bool in_surface = false);
     void light_from(double foot_z, double top_z, const Paint& paint);
     double light_of(const Edge& edge, const Paint& paint) const;
     // Only the better qualities show how wood has grown.

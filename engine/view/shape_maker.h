@@ -72,6 +72,8 @@ public:
     // `detail` is into how many pieces a quarter of a circle is cut.
     ShapeMaker(const SolidPlace& place, int detail, ShapeFaces& to) : place_(place), detail_(detail), to_(to) {}
     int detail() const { return detail_; }
+    int walls() const { return place_.walls; }
+    Spot on_canvas(double column, double row) const { return {column - place_.u, row - place_.v}; }  // for a face that shows a place of the canvas, wherever the picture of this body lies
 
     void turn(const Ring* rings, int count, double x, double y);  // where its axis stands
     template <int kCount>

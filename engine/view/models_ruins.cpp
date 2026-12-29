@@ -126,11 +126,11 @@ void add_mask(Modeller& to) {
     const Paint pale{2.5, 1.5, Matter::kStone}, light{8.5, 9.5, Matter::kStone}, mid{2.5, 15.5, Matter::kStone}, black = painted(PaintBox::kBlack, Matter::kRough, 0.6);
     const Paint eye{12.5, 9.5, Matter::kCrystal, 0.62};
     constexpr double kMiddle = 16, kLeft = 4.4, kTop = 3.3;
-    to.plate(mirrored({{kLeft, 24}, {kLeft, 9.4}, {9.2, kTop + 0.7}}, kMiddle), {kMiddle, 14}, -1.5, -0.3, 0.1, black);
+    to.inlaid().plate(mirrored({{kLeft, 24}, {kLeft, 9.4}, {9.2, kTop + 0.7}}, kMiddle), {kMiddle, 14}, -1.5, -0.3, 0.1, black);
     // The folds of the neck, from the lowest one up, for each hangs over the next
     const auto fold = [&](const Outline& left, const Dot& middle, double front, const Paint& paint) {
-        to.plate(left, middle, -0.8, front, 1.3, paint, 0.7);
-        to.plate(flipped(left, kMiddle), {2 * kMiddle - middle.x, middle.y}, -0.8, front, 1.3, paint, 0.7);
+        to.inlaid().plate(left, middle, -0.8, front, 1.3, paint, 0.7);
+        to.inlaid().plate(flipped(left, kMiddle), {2 * kMiddle - middle.x, middle.y}, -0.8, front, 1.3, paint, 0.7);
     };
     to.plate(softened({{14.7, 19.6}, {17.3, 19.6}, {17.8, 22}, {17.2, 24}, {14.8, 24}, {14.2, 22}}), {kMiddle, 22}, -0.8, 1.9, 0.9, mid, 0.4);
     fold(softened({{6.8, 19.4}, {13.4, 19.6}, {14, 21.6}, {12.9, 23.8}, {8.2, 24}, {6.4, 22}}), {10, 21.8}, 2.0, mid);
@@ -164,7 +164,7 @@ void add_mask(Modeller& to) {
         const double high = head.high(3.5, -1.7);
         Outline around;
         for (const Dot& dot : oval({0, 0}, 1.5, 1.8, to.is_fine() ? 14 : 8)) around.push_back({dot.x * std::cos(kAslant) - dot.y * std::sin(kAslant) + 3.5, dot.x * std::sin(kAslant) + dot.y * std::cos(kAslant) - 1.7});
-        face.plate(side > 0 ? around : flipped(around, 0), {side * 3.5, -1.7}, high - 0.6, high + 0.5, 0.5, eye, 0.4);
+        face.inlaid().plate(side > 0 ? around : flipped(around, 0), {side * 3.5, -1.7}, high - 0.6, high + 0.5, 0.5, eye, 0.4);
     }
 }
 
