@@ -3,6 +3,7 @@
 #if !defined(__EMSCRIPTEN__)
 #ifdef _WIN32
 #include <winsock2.h>
+#include <ws2tcpip.h>
 #else
 #include <arpa/inet.h>
 #include <fcntl.h>
