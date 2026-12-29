@@ -202,7 +202,9 @@ function NovaUI_CheckBreaks() {
         for (var j = 0; j < array_length(lines); j++) {
             if (lines[j] != "") array_push(words, lines[j]);
             if (j mod 3 == 2 && j + 1 < array_length(lines) && lines[j] != "") {
-                NovaUI_CheckThat("page in " + texts[i], NovaWords_EndsSentence(lines[j]), true);
+                // A sentence that fills the whole page has to go on over the next one.
+                var ends_above = NovaWords_EndsSentence(lines[j - 2]) || NovaWords_EndsSentence(lines[j - 1]);
+                NovaUI_CheckThat("page in " + texts[i], !ends_above || NovaWords_EndsSentence(lines[j]), true);
             }
         }
         NovaUI_CheckThat("the words of \"" + texts[i] + "\"", string_join_ext(" ", words), texts[i]);
