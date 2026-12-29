@@ -1,6 +1,7 @@
 """The files of a release as their players use them, for `release try`. What this PC cannot do is left out and says why."""
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -29,13 +30,39 @@ def sums(folder):
     return sorted(name for name in {*there, *said} if there.get(name) != said.get(name))
 
 
+def signer(app):
+    """Ask the Android build tools to verify the whole package before comparing its signing certificate."""
+    command = ['apksigner', 'verify', '--print-certs', str(app)]
+    if not shutil.which('apksigner'):
+        if not shutil.which('docker'):
+            raise Problem('Install Android build tools and put apksigner on PATH.')
+        command = ['docker', 'run', '--rm', '--network=none', '--pull=never', '-v', f'{app}:/game.apk:ro',
+                   'doi-beyond-android', '/opt/sdk/tools/apksigner', 'verify', '--print-certs', '/game.apk']
+    result = subprocess.run(command, capture_output=True, text=True)
+    found = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-f]{64})$', result.stdout, re.M)
+    if result.returncode or len(found) != 1:
+        raise Problem(f'Cannot verify {near(app)} with apksigner. {result.stderr.strip()[:200]}')
+    return found[0]
+
+
 class Trials:
     """One release. OUT gets a folder with pictures and a log of each trial."""
 
     def __init__(self, it, out):
         self.it, self.out, self.unpacks, self.begins = it, out, threading.Lock(), threading.Lock()
         out.mkdir(parents=True, exist_ok=True)
-        self.original = shared.download(shared.PACKAGE, shared.shared().parent / 'port.zip', shared.CHECKSUM)
+        self.downloads, self.port = threading.Lock(), None
+
+    @property
+    def original(self):
+        with self.downloads:
+            if self.port is None:
+                self.port = shared.download(shared.PACKAGE, shared.shared().parent / 'port.zip', shared.CHECKSUM)
+            return self.port
+
+    def before(self, end):
+        with self.downloads:
+            return self.package(end, self.it.files_before())
 
     def package(self, end, folder=None):
         file = (folder or self.it.files) / (NAME + end)
@@ -61,13 +88,17 @@ class Trials:
         """An adventure to go on with: the one that was given, or one that the version before begins here"""
         with self.begins:
             if not self.it.saves.is_dir():
-                self.start('before', self.package('-Linux.AppImage', self.it.files_before()), '--old')
+                self.start('before', self.before('-Linux.AppImage'), '--old')
                 shutil.copytree(self.out / f'before/home/.local/share/{NAME.lower()}/savedata', self.it.saves)
         return self.it.saves
 
     def try_sums(self):
         if wrong := sums(self.it.files):
             raise Problem(f'not the files of GitHub: {", ".join(wrong)}')
+
+    def try_signature(self):
+        if signer(self.package('-Android.apk')) != signer(self.before('-Android.apk')):
+            raise Problem('Android would refuse this update. The signing certificate changed.')
 
     def try_linux(self):
         self.start('linux', self.package('-Linux.AppImage'), '--version', self.it.version, '--epic')
@@ -77,7 +108,7 @@ class Trials:
 
     def try_setup(self):
         needs_docker()
-        self.play('setup', 'sh', SCRIPTS / 'setup.sh', self.package('-Windows-Setup.exe', self.it.files_before()), self.package('-Windows-Setup.exe'), self.original, self.out / 'setup')
+        self.play('setup', 'sh', SCRIPTS / 'setup.sh', self.before('-Windows-Setup.exe'), self.package('-Windows-Setup.exe'), self.original, self.out / 'setup')
 
     def try_switch(self):
         needs_docker()
@@ -93,7 +124,7 @@ class Trials:
         if missing := [name for name in ('ANDROID_HOME', 'ANDROID_AVD_HOME', 'AVD') if not os.environ.get(name)]:
             raise LeftOut(f'nobody has said where a phone is, {", ".join(missing)}: tests/platforms/emulator.sh')
         self.play('android', 'bash', SCRIPTS / 'android_update.sh', self.original, self.saves(), self.out / 'android',
-                  self.package('-Android.apk', self.it.files_before()), self.package('-Android.apk'), kind='phone')
+                  self.before('-Android.apk'), self.package('-Android.apk'), kind='phone')
 
     def visit(self):
         """The home page as it is online has the file of each system, and everything else that it names is there."""
@@ -106,7 +137,10 @@ class Trials:
         before = self.it.plan['before']
         if self.it.is_pre and '-' not in before:
             raise LeftOut(f'{before} does not tell its players of a pre-release')
-        self.start('found', self.package('-Linux.AppImage', self.it.files_before()), '--online', self.it.version)
+        self.start('found', self.before('-Linux.AppImage'), '--version', before, '--saves', self.saves(), '--online', self.it.version)
+        installed = self.out / 'found/package' / (NAME + '-Linux.AppImage')
+        if shared.digest(installed) != shared.digest(self.package('-Linux.AppImage')):
+            raise Problem('The update differs from the AppImage that was tried.')
 
     def one(self, name):
         """What comes of a trial: right, left out or WRONG"""

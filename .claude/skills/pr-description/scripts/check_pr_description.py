@@ -222,7 +222,7 @@ def check(request):
     missing, advice = [], []
     lines = read(request.text)
     first, parts = sections(lines)
-    is_release = request.branch.startswith('release-') and not request.fork
+    is_release = request.branch.startswith(('release/', 'release-')) and not request.fork
 
     if request.title is not None and not is_release:
         letters = len(request.title.strip())
