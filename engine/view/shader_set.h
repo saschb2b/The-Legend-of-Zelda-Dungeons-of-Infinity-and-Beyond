@@ -86,7 +86,7 @@ public:
     std::vector<int> for_first_picture();  // still to translate for the title
     std::vector<int> for_rooms() const;  // the ones that can be translated while the title goes on
     bool is_asked() const { return asked_ >= 0; }  // whether anybody has
-    std::vector<int> all_asked_for() const;        // the shaders themselves
+    std::vector<int> all_asked_for(bool rooms = false) const;        // the shaders themselves
     bool are_missing() const { return !are_there(); }
     double asked_for() const;  // so many seconds that quality has been wanted
     // A portion of what is missing, between two pictures. False if nothing is any more.

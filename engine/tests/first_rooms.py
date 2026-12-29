@@ -131,7 +131,7 @@ def walk(args, folder):
     route = flight() if args.flight else WALK
     buttons = whole_game.BUTTONS if args.flight else ''
     trial = os.environ.get('BEYOND_TITLE_SHADERS')
-    delay = 1200 if args.automatic or trial == 'independent' or (sys.platform == 'win32' and trial != '0') else 0
+    delay = 2400 if args.automatic or trial == 'independent' or sys.platform == 'win32' or trial == '0' else 0
     if args.resume:
         setup = folder / 'setup'
         setup.mkdir()
@@ -157,7 +157,8 @@ def walk(args, folder):
         if run.returncode or f'{520 + delay} menu home row 0 Continue' not in run.stdout or f'{1490 + delay} playing; floor {floor} room 0 ' not in run.stdout:
             raise SystemExit('Did not continue the saved adventure.\n' + run.stdout[-1200:])
         before, seen, after = log.partition(f'Now at Floor {floor},')
-        if not args.before and (not seen or 'First drawings on the stairs:' not in before or 'Shaders:' in after or 'Of those in the first room:' not in after):
+        ready = 'First drawings on the stairs:' in before or 'First drawings before the title:' in before
+        if not args.before and (not seen or not ready or 'Shaders:' in after or 'Of those in the first room:' not in after):
             raise SystemExit('The first room was not prepared in the dark.')
         return
     last = delay + (4790 if args.flight else 3059)

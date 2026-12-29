@@ -57,6 +57,7 @@ const FirstUses::Way FirstUses::kWays[] = {
     {kForest, 3, "5626", "shd_PixelRender"},
     {kForest, 2, "5656", "shd_NovaHeart|shd_NovaLetters|shd_NovaPanel|shd_NovaSerif|shd_NovaShade", 15, Way::kWindow},
     {kForest, 2, "5656", "shd_PixelRender", 15, Way::kBoth},
+    {kForest, 2, "56m6", "game figure", 15, Way::kScene},
     {kForest, 2, "9316", "prints of feet"},
     {kRooms, 3, "", "rows of the rooms", 8, Way::kScene},
     {kRooms, 3, "2412", "shaft of light", 15, Way::kScene},
@@ -79,7 +80,6 @@ const FirstUses::Way FirstUses::kWays[] = {
     {kRooms, 2, "5626", "tiles"},
     {kRooms, 2, "5626", "figure|game figure", 15, Way::kScene},
     {kRooms, 2, "5656", "shd_NovaWritten"},
-    {kRooms, 2, "56m6", "game figure", 15, Way::kScene},
     {kRooms, 2, "56m6", "figure", 0, Way::kScene},
     {kRooms, 2, "9191", "shade on the skins", 15, Way::kSmall},
     {kRooms, 2, "9212", "glow of a moment|light of a screen|light that turns", 15, Way::kScene},
@@ -123,6 +123,13 @@ void FirstUses::find(Quality quality, Place place, const std::vector<int>& shade
                 if (bright_ && (way.canvas == Way::kScene || way.canvas == Way::kBoth)) uses_.push_back({&way, shader, true});
             }
         }
+    }
+    // If the opening light has to give up on the helper, the stairs should only have the short drawings left.
+    if (place == kRooms) {
+        std::stable_partition(uses_.begin(), uses_.end(), [&](const Use& use) {
+            const std::string_view name = graphics_.shader_name(use.shader);
+            return name == "body inside" || name == "relief inside" || name == "window" || name == "tall window";
+        });
     }
 }
 

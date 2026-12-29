@@ -44,7 +44,7 @@ void QualityChoice::switch_on(const Found& found) {
     expected_ = {};
 }
 
-// More than the full one still comes with the next start.
+// When the test already suggests High, a further rise can wait for the next start.
 void QualityChoice::expect(Quality quality) {
     if (known_ || !has_chip_) return;
     expected_ = quality;

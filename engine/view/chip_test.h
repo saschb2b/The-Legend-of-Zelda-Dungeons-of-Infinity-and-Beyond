@@ -31,7 +31,7 @@ public:
     void work(double seconds, const Size& window);
     bool is_known() const { return each_ > 0; }
 
-    // The best quality that there should be time for in such a window, however a phone is turned. More than the full one nobody finds out like this.
+    // The best quality that there should be time for in such a window, however a phone is turned. Best needs a much larger margin than the others.
     Quality best_for(const Size& window) const { return best_for(each_, window); }
 
     // The same as plain numbers, for tests: `each` are the seconds for a million pixels of the picture. And what one of the title with so many pixels should

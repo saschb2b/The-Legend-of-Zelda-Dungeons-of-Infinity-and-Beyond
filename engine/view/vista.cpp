@@ -102,7 +102,7 @@ bool Vista::go_on(const Size& window, const Size& rooms, int own) {
     if (!is_ready_ || !waits_) return is_ready_;
     if (try_out()) return false;
     // A link may still be under way. Once it finishes the other context waits here for our choice, even across a second quality.
-    constexpr double kLimit = 15;  // seconds of waiting for the helper alone
+    constexpr double kLimit = 30;  // seconds of waiting for the helper alone
     if (helper_ == 0 && choice_.on()) {
         if (helper_since_ < 0) helper_since_ = Stopwatch::now();
         if (Stopwatch::now() - helper_since_ < kLimit) return false;

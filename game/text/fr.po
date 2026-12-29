@@ -6941,6 +6941,11 @@ msgctxt "setup.other_things"
 msgid "There are other things in {folder}, so the folder savedata is still there. Please delete it yourself if it belongs to this game."
 msgstr "Il y a d'autres choses dans {folder}, le dossier savedata est donc toujours là. Supprimez-le vous-même s'il appartient à ce jeu."
 
+#. One line under the opening light if the game needs more than ten seconds to prepare its pictures
+msgctxt "start.preparing"
+msgid "Getting ready. Next time will be quicker."
+msgstr "Préparation du jeu. Ce sera plus rapide la prochaine fois."
+
 #. One word in small letters under a little light, while the game opens or a floor is made
 msgctxt "start.wait"
 msgid "Loading"

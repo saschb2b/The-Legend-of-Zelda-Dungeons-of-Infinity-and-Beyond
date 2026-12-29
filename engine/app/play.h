@@ -161,7 +161,8 @@ private:
     void begin_programs(bool title);
     bool work_on_shaders();
     bool at_stairs() const;
-    void draw_for_rooms();
+    void draw_for_rooms(bool before_title = false);
+    void rooms_before_title();
     void keep_shaders();
     void draw_rooms();
     void draw_sign(const char* name);  // The game stands still, and this script says over its picture why.
@@ -205,6 +206,8 @@ private:
     std::unique_ptr<BackgroundPrograms> programs_;
     std::unique_ptr<WarmDriver> warm_;
     int title_quality_ = -1;
+    bool shared_title_ = false;
+    double rooms_since_ = -1;
     FirstUses room_drawings_{drawing_.graphics};
     double stairs_since_ = -1;  // when the second black picture began
     int drawn_rooms_ = -1;  // quality and light of the last complete set

@@ -585,11 +585,11 @@ void ShaderSet::leave_forest(bool later) {
 
 double ShaderSet::asked_for() const { return Stopwatch::now() - asked_since_; }
 
-std::vector<int> ShaderSet::all_asked_for() const {
+std::vector<int> ShaderSet::all_asked_for(bool rooms) const {
     std::vector<int> all = first_pages_;
     if (!is_asked()) return all;
     for (const std::vector<int>* const some : {&pages_, &more_}) all.insert(all.end(), some->begin(), some->end());
-    for (const int shader : wanted(requested())) if (shader >= 0) all.push_back(shader);
+    for (const int shader : rooms ? all_[set_of(requested())] : wanted(requested())) if (shader >= 0) all.push_back(shader);
     if (!title_ || forest_around_) all.insert(all.end(), more_around_.begin(), more_around_.end());
     return all;
 }

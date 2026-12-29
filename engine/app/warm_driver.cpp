@@ -1,6 +1,7 @@
 #include "app/warm_driver.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "core/log.h"
 #include "system/clock.h"
@@ -48,8 +49,15 @@ void WarmDriver::start(Graphics& window, ShaderSet& shaders, bool can_be_bright)
 
 // A long draw can delay even an unrelated window at the swap, in ordinary colours as well as with HDR.
 double WarmDriver::share() const {
-    if (!thread_ || stops_ || failed_) return 1;
-    return progress_.load() / 1000.0;
+    if (!thread_ || stops_ || failed_ || left_) return 1;
+    return linked_ ? drawing_share(ready_) : 0;
+}
+
+double WarmDriver::drawing_share(double since) {
+    // Five drawings can take two thirds of the time. Let the line grow even while one of them holds up the driver.
+    // On a Radeon the forest and rooms took about 15 seconds. Leave a little of the line for slower computers.
+    constexpr double kLinked = 0.2, kHalf = 5;  // seconds to cover half the distance still to go
+    return since < 0 ? kLinked : 1 - (1 - kLinked) * std::exp2(-(Clock::now() - since) / kHalf);
 }
 
 bool WarmDriver::matches(const ShaderSet& shaders) const {
@@ -76,7 +84,7 @@ void WarmDriver::follow(Graphics& window, ShaderSet& shaders, bool measured, boo
         log_line("Shader helper: title ready after %.3f seconds, waiting for first drawings", ready_ - started_);
         measured_ = true;
     }
-    if (ready_ >= 0 && progress_ == 1000) {
+    if (ready_ >= 0 && left_) {
         log_line("Shader helper: the title waited %.3f seconds for first drawings", Clock::now() - ready_);
         ready_ = -1;
     }
@@ -109,13 +117,7 @@ void WarmDriver::prepare(const std::vector<Text>& texts) {
 
 void WarmDriver::draw(FirstUses::Place place) {
     FirstUses uses(graphics_, true);
-    // Most of the time goes into the first drawings. There are about three times as many inside as outside.
-    const bool outside = place == FirstUses::kForest;
-    const int first = outside ? 200 : 400, share = outside ? 200 : 600;
-    while (!stops_ && uses.work(quality_, place, shaders_, 0, bright_)) {
-        context_.answer();
-        progress_ = first + share * uses.done().count / static_cast<int>(uses.count());
-    }
+    while (!stops_ && uses.work(quality_, place, shaders_, 0, bright_)) context_.answer();
     uses.stop();
 }
 
@@ -140,7 +142,7 @@ int WarmDriver::run(void* argument) {
         work.prepare(work.rooms_);
         const double linked = Clock::now();
         if (!work.stops_) log_line("Shader helper: forest linked in %.3f seconds, rooms in %.3f", outside - start, linked - outside);
-        work.progress_ = 200;
+        work.linked_ = true;
         // Draw only after the last measurement. First uses in this context made a 4 ms picture take 61 ms in the other one.
         while (!work.stops_ && !work.measured_) {
             work.context_.answer();
@@ -151,14 +153,12 @@ int WarmDriver::run(void* argument) {
         work.draw(FirstUses::kForest);
         const double forest = Clock::now();
         work.forest_ready_ = true;
-        work.progress_ = 400;
         if (!work.stops_) log_line("Shader helper: forest ready after %.3f seconds", forest - start);
         work.draw(FirstUses::kRooms);
         if (!work.stops_) log_line("Shader helper: rooms in %.3f seconds, ready after %.3f", Clock::now() - forest, Clock::now() - start);
         work.graphics_.stop();
     }
     work.context_.leave();
-    work.progress_ = 1000;
     work.left_ = true;
     return 0;
 }

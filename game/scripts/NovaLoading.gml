@@ -38,7 +38,7 @@ function NovaLoading_Over() {
 }
 
 // How long the line is, from 0 to 1, how much of it and its track is there, and when it was last seen
-global.NovaLoading_Line = {part: 0, there: 0, at: 0};
+global.NovaLoading_Line = {part: 0, there: 0, at: 0, began: get_timer()};
 
 // Once for every picture. The program counts in jumps (beyond_loaded), and the line follows softly, just as fast where a driver holds the pictures up. It only
 // goes back where something else is waited for. The page of the program has none, so it comes softly even if the word is there already
@@ -62,4 +62,9 @@ function NovaLoading_DrawLight(x, y, alpha, says = 0, long = 72) {
     }
     NovaUI_DrawLight(x - 3 - grown, y - 3, 6 + 2 * grown, 6, 0, grown > 0 ? 0.7 : 0, NovaGold, NovaGold, 0.6, alpha);
 }
-function NovaLoading_DrawWord(x, y, alpha) { if (alpha > 0) NovaUI_Text(x, y + 14, Say("start.wait"), 0.95, NovaQuiet, 0.5, 0.8 * alpha); }
+function NovaLoading_DrawWord(x, y, alpha) {
+    if (alpha <= 0) return;
+    var longStart = room == Room_Title && get_timer() - global.NovaLoading_Line.began >= 10000000;
+    var words = longStart ? Say("start.preparing") : Say("start.wait");
+    NovaUI_Text(x, y + 14, words, NovaUI_Fitting(words, 350, 0.95), NovaQuiet, 0.5, 0.8 * alpha);
+}
