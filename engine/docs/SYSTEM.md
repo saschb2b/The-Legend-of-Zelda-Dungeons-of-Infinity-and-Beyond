@@ -196,6 +196,10 @@ The Radeon driver on Windows reads its cache when a process first opens OpenGL. 
 
 A copy of the game with the private argument `--prepare-shaders` answers on a pipe before opening a hidden window. It skips the app, its saves and the network. The first copy measures Automatic with the chip test. Given the same quality, light and pack, every copy makes the same list of shaders for the pages, title, forest and rooms. Each takes its share, starting with the largest, and tries their drawings in the driver's own context. The first byte after the greeting gives the quality. Progress counts the length of the texts.
 
+With the original already there, the game asks DXGI about the primary display before opening OpenGL. On 64-bit Windows with a Radeon and HD-2D, it tries two to four copies, one per four processor threads. Each has a job that ends it if the parent goes away. While they work a window thread draws the opening light in memory. The first picture of the game replaces it. Closing it ends the start.
+
+Only a clean exit from every copy writes `prepared-shaders.txt` in the cache folder. Its one line identifies the build, adapter, driver, quality setting and HDR. A match skips this work. The ordinary start always follows, also if the driver's cache was cleared, a copy failed or 40 seconds have passed. A first installation still uses the time while the original comes. In January we can try preparing an update before it restarts.
+
 ### While the original comes
 
 The first start waits for the original, ten seconds or ten minutes, and it is the only one that many players see. So does the first visit with a browser. `HeadStart` uses that time, while the page stands there and its bar goes on:

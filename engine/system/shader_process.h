@@ -1,10 +1,32 @@
-// The game starts copies of itself before it opens OpenGL. The only answers are a few bytes on a private pipe (app/shader_work.h).
+// Copies of this executable with one private pipe each. Closing the job also ends an unresponsive copy.
 #pragma once
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace beyond {
 
 bool shader_answer(uintptr_t pipe, uint8_t value);
+
+class ShaderProcess {
+public:
+    ShaderProcess() = default;
+    ~ShaderProcess();
+    ShaderProcess(const ShaderProcess&) = delete;
+    ShaderProcess& operator=(const ShaderProcess&) = delete;
+
+    bool start(const std::string& program, const std::vector<std::string>& arguments);
+    enum State { kBusy, kEnded, kFailed };
+    // Never waits for a pipe or a process. Only a zero exit code is kEnded.
+    State read(std::vector<uint8_t>& answers);
+
+private:
+#if defined(_WIN64)
+    void *job_ = nullptr, *process_ = nullptr, *pipe_ = nullptr;
+#elif defined(__linux__) && !defined(__ANDROID__)
+    int process_ = -1, pipe_ = -1;
+#endif
+};
 
 }  // namespace beyond

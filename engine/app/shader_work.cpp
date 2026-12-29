@@ -65,6 +65,37 @@ std::vector<Piece> share(EarlyShaders& early, const Task& task, Quality quality)
     return mine;
 }
 
+// These parts of pages also draw directly into the game window or keep the alpha of the page beneath them.
+// Their back buffer is an ordinary window in SDR and a half-float surface in HDR.
+void draw_page(Graphics& graphics, int shader, bool bright) {
+    const std::string_view name = graphics.shader_name(shader);
+    const bool letters = name == "shd_NovaLetters";
+    const bool keeps_alpha = letters || name == "shd_NovaSerif" || name == "shd_NovaShade";
+    const bool lens = name == "far lens";
+    const bool both = name == "shd_NovaGlyph" || name == "shd_NovaSprite";
+    if (!letters && !both && !(bright ? keeps_alpha || name == "shd_NovaSoft" || name == "shd_NovaStage" : lens)) return;
+    const auto before = graphics.settings();
+    graphics.set_shader(shader);
+    graphics.set_blending(!lens);
+    graphics.set_blend_factors(5, 6, 5, 6);
+    graphics.set_colour_writes(true, true, true, !keeps_alpha);
+    const auto draw = [&](int surface) {
+        if (surface) graphics.set_target(surface);
+        std::fill_n(graphics.quads(1, graphics.plain().texture), 4, Vertex{});
+        if (surface) graphics.reset_target();
+        uint8_t pixel[4];
+        graphics.read(surface, {0, 0, 1, 1}, pixel);
+        if (surface) graphics.remove_texture(surface);
+    };
+    if (letters) draw(graphics.add_surface(16, 16));
+    if (bright) {
+        const int surface = graphics.add_surface(16, 16);
+        graphics.set_bright(surface, true);
+        draw(surface);
+    } else if (!letters) draw(0);
+    graphics.set_settings(before);
+}
+
 bool make(EarlyShaders& early, Task task) {
     Graphics& graphics = early.graphics();
     graphics.set_window(16, 16);
@@ -90,6 +121,7 @@ bool make(EarlyShaders& early, Task task) {
             // Under HDR both use a half-float surface. In SDR the helper also has the actual back buffer.
             if (!task.bright) while (window.work(quality, place, one, 0.025)) {}
         }
+        draw_page(graphics, piece.shader, task.bright != 0);
         done += piece.cost;
         if (!shader_answer(task.pipe, static_cast<uint8_t>(kFirstPercent + done * 100 / all))) return false;
     }
