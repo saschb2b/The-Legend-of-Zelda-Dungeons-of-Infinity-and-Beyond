@@ -47,6 +47,8 @@ python3 .claude/skills/pr-description/scripts/check_pr_description.py DRAFT.md -
 
 One branch for one topic, called `AREA/topic`, from the newest `main`. Push after every step. A day is a good length: what takes longer goes in piece by piece, and what is not whole yet stays switched off. What nobody wants any more is closed with one sentence why, and its branch is deleted.
 
+**From a branch of this repository**, write the description in `build/request.md` and the title in `build/request-title.txt` (otherwise the latest commit title). Read the diff and run `python3 tools/beyond.py pr look` to catch obvious personal details. Then `python3 tools/beyond.py pr push` sends the commits and description and opens a draft if needed. After the checks have started and your proof is complete, `python3 tools/beyond.py pr ready` checks the description, marks the request ready and arms that commit. It never pushes.
+
 ## An example
 
 It is made up. The program above finds nothing missing in it.
