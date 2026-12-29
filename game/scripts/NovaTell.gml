@@ -56,6 +56,7 @@ function NovaTell_Step() {
 
 // ---- Words and numbers
 
+// These are identifiers for the statistics in every language. Keep the ASCII case of the original names.
 // "FootSoldier" and "Soldier_Simple" become "foot-soldier" and "soldier-simple"
 function NovaTell_Word(name) {
     var word = "", before = "";

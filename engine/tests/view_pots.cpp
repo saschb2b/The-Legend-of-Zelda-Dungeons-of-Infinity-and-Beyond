@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "tests/model_pack.h"
 #include "view/painted_shaders.h"
 #include "view/pots.h"
 #include "view/solids.h"
@@ -172,6 +173,7 @@ void test_same() {
 }  // namespace
 
 int main() {
+    open_models();
     test_forms();
     test_wall();
     test_fields();

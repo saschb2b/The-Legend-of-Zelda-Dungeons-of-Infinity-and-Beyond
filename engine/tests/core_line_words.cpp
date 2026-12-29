@@ -9,6 +9,10 @@ using namespace beyond;
 
 int main() {
     using Parts = std::vector<std::string_view>;
+    check(to_capitals("iıIİ ışığı ölçüş", true) == "İIIİ IŞIĞI ÖLÇÜŞ", "Turkish capitals");
+    check(unshifted("iıIİ IŞIĞI ÖLÇÜŞ", true) == "iııi ışığı ölçüş", "Turkish keys");
+    check(to_capitals("ёжик") == "ЁЖИК" && unshifted("ЁЖИК", false) == "ёжик", "Russian capitals and keys");
+    check(to_capitals("i") == "I" && unshifted("I", false) == "i", "Latin outside Turkey");
     check(line_words("Été à Noël…").empty(), "a space is enough for Latin");
     check(line_words("行く。「行こう！」") == Parts{"行", "く。", "「行", "こ", "う！」"}, "punctuation and quotes");
     check(line_words("キーをギュッと") == Parts{"キー", "を", "ギュッ", "と"}, "long vowels and small kana");
@@ -25,6 +29,10 @@ int main() {
         while (at < word.size()) width += read_character(word, at) == 0x3000 ? 6 : 12;
         return width;
     };
+    check(wrap_words(line_words("一二三四五六七"), 36, pixel) == Parts{"一二三", "四", "五六七"}, "three signs on the last line of Chinese");
+    check(line_words("一、二。三！四？（五）「六」") == Parts{"一、", "二。", "三！", "四？", "（五）", "「六」"}, "Chinese punctuation");
+    check(wrap_words(line_words("이 마을에서 만나요"), 60, pixel) == Parts{"이", "마을에서", "만나요"}, "Korean waits for a space");
+    check(wrap_words(line_words("이 마을에서는"), 36, pixel) == Parts{"이", "마을에", "서는"}, "a Korean word longer than a line");
     check(wrap_words(line_words("道具を拾ったときにメッセージを表示します。"), 127, pixel) ==
               Parts{"道具を拾ったときに", "メッセージを", "表示します。"}, "help on an upright phone");
     check(wrap_words(line_words("反乱軍の村へようこそ！　悪さをしたら、サルラックの穴行きだぞ！"), 185, [](std::string_view word) {
