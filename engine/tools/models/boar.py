@@ -353,5 +353,5 @@ if __name__ == '__main__':
     lit = {IRIS: light_on_eye, WHITE: light_on_eye}
     boar.build([far.divided(), frame_cage(True).begin()], tone, crease=0.55, lit=lit)
     boar.build([far, frame_cage(False).begin()], tone, crease=0.55, lit=lit)
-    size = write(out / 'boar.model', boar.grades, boar.views, __file__)
+    size = write(out / 'fortress/boar.glb', boar.grades, boar.views, __file__)
     boar.say(f'{size} bytes')

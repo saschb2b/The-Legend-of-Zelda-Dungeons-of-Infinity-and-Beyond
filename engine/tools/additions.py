@@ -175,7 +175,7 @@ class Checker:
             name = path.relative_to(self.folder).as_posix()
             if name in {f'pictures/letters_{code}.png' for code in letter_pages.NAMES}:
                 continue  # source of the sheets chosen below for each language
-            if path.suffix in ('.png', '.ogg', '.wav', '.vsh', '.fsh', '.model', '.glb') and name not in self.files and name not in self.later:
+            if path.suffix in ('.png', '.ogg', '.wav', '.vsh', '.fsh', '.glb') and name not in self.files and name not in self.later:
                 raise Mistake(f'{path}: nothing in {self.path.name} uses this file')
 
 
@@ -212,7 +212,7 @@ def pack(checker, out):
             archive.writestr(info, data)
         add('additions.txt', checker.path.read_bytes(), zipfile.ZIP_DEFLATED)
         for name, data in sorted(checker.files.items()):
-            add(name, data, zipfile.ZIP_DEFLATED if name.endswith(('sh', '.model', '.glb', 'palette.json')) else zipfile.ZIP_STORED)
+            add(name, data, zipfile.ZIP_DEFLATED if name.endswith(('sh', '.glb', 'palette.json')) else zipfile.ZIP_STORED)
         base = checker.folder / 'base'
         if (base / 'rooms').is_dir() or (base / 'plans').is_dir():
             for name in ('data_d', 'data_r'):

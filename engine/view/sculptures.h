@@ -1,5 +1,5 @@
 // Figures that are grown or carved: beasts, faces, statues. The scripts in engine/tools/models make them with Blender, and what comes out lies in
-// game/models as files of our own format. Each stands in a room like the models of models.h: in the same materials, light and shadows. How open every
+// game/models as binary glTF. Each stands in a room like the models of models.h: in the same materials, light and shadows. How open every
 // place is to the light and how worn it is are part of the file, so nobody has to guess that here.
 //
 // A file (engine/tools/models/sculpture.py writes it) has the same figure for the better and for the lighter qualities. Its faces lie in the order in which
@@ -59,17 +59,15 @@ private:
         uint8_t open, tone;
     };
     struct Face {
-        uint16_t corners[4];
+        Point points[4];
         uint8_t paint;
     };
     struct Grade {
-        std::vector<Point> points;
         std::vector<Face> faces;
-        std::vector<std::vector<uint16_t>> orders;  // numbers of faces, those of the other half with the highest bit
+        std::vector<std::vector<uint16_t>> orders;  // numbers of faces
     };
     std::vector<Vector> views_;  // for every order the way to the viewer
     std::vector<Grade> grades_;  // from the best
-    bool has_halves_ = false;    // it has one of both, and the other one is the same as in a mirror
 };
 
 }  // namespace beyond
