@@ -786,6 +786,83 @@ void test_steady_while_running() {
     }
 }
 
+// Moving from a low near-wall pose into a wide Z-locked boss fight / overview (35..52 deg, 126..166 px) while continuously turning under lock
+// never stalls behind back_hold_: both the hero near the room corner and a high locked boss head stay inside the frame.
+void test_boss_lock_overview_framing() {
+    class BossRoom : public EyeRooms {
+    public:
+        int room_at(double, double) const override { return 1; }
+        bool is_closed(int) const override { return true; }
+        double foot_of(int) const override { return 0; }
+        bool is_free(int, double x, double y) const override { return x >= 40 && x < 216 && y >= 40 && y < 216; }
+        double top_at(double, double) const override { return 0; }
+        double floor_at(double, double) const override { return 0; }
+        const std::vector<Door>& doors() const override { return none_; }
+        Edges edges() const override { return {0, 0, 256, 256}; }
+        std::vector<Door> none_;
+    } boss;
+    const auto hero_up = [](const TiltedCamera::Follow& eye, double x, double y) {
+        const double s = std::sin(eye.turn * kDegree), c = std::cos(eye.turn * kDegree);
+        const double lo = std::sin(eye.down * kDegree), lv = std::cos(eye.down * kDegree), hf = std::tan(eye.view / 2 * kDegree);
+        const double e = x - eye.x, so = y - eye.y, al = e * s - so * c, far = al * lv + eye.z * lo + eye.away;
+        return (al * lo - eye.z * lv) / (far * hf);
+    };
+    const auto head_up = [](const TiltedCamera::Follow& eye, double x, double y, double holds, double z) {
+        const double s = std::sin(eye.turn * kDegree), c = std::cos(eye.turn * kDegree);
+        const double lo = std::sin(eye.down * kDegree), lv = std::cos(eye.down * kDegree), hf = std::tan(eye.view / 2 * kDegree);
+        const Place from = place_of(eye);
+        const double ex = (x + s * holds) - from.x, ey = (y - c * holds) - from.y, ez = z - from.z;
+        const double al = ex * s - ey * c, depth = al * lv - ez * lo;
+        return (al * lo + ez * lv) / std::max(depth * hf, 1.0);
+    };
+    // 1. Corner overview under continuous Z-lock (combined1walk/shot_930 regression)
+    {
+        Walk walk(boss);
+        walk.x = 128, walk.y = 200, walk.wish.down = 12, walk.wish.away = 88, walk.wish.turn = 0;
+        walk.stand(60);
+        double lowest_hero = 1.0, highest_head = -1.0;
+        for (int step = 0; step < 260; step++) {
+            const double tx = 200, ty = 204, dx = tx - walk.x, dy = ty - walk.y, d = std::hypot(dx, dy);
+            if (d > 0.1) walk.x += dx / d * std::min(kPace, d), walk.y += dy / d * std::min(kPace, d);
+            walk.wish.turn = std::fmod(330.0 + 25.0 * std::sin(step * 0.05) + 360.0, 360.0);
+            const double radius = std::hypot(walk.x - 128.0, walk.y - 128.0);
+            const double across = std::clamp((radius - 32.0) / 55.0, 0.0, 1.0);
+            walk.wish.down += (35.0 + 17.0 * across - walk.wish.down) * 0.08;
+            walk.wish.away += (126.0 + 40.0 * across - walk.wish.away) * 0.08;
+            walk.wish.holds = 75.0 + 55.0 * across;
+            walk.step();
+            if (step < 50) continue;
+            lowest_hero = std::min(lowest_hero, hero_up(walk.follower.eye(), walk.x, walk.y));
+            highest_head = std::max(highest_head, head_up(walk.follower.eye(), walk.x, walk.y, walk.wish.holds, 44.0));
+        }
+        check(walk.follower.eye().away > 155.0, "overview under continuous Z-lock reaches full wide distance: " + say(walk.follower.eye().away));
+        check(lowest_hero > -0.88, "hero stays inside the bottom of the frame in corner overview: " + say(lowest_hero * 100));
+        check(highest_head < 0.85, "high locked boss head stays inside the top of the frame in corner overview: " + say(highest_head * 100));
+    }
+    // 2. Mid-arena 36 deg / 128 px boss lock after wall compression while turning continuously (combined3walk/shot_660 regression)
+    {
+        Walk walk(boss);
+        walk.x = 128, walk.y = 196, walk.wish.down = 12, walk.wish.away = 88, walk.wish.turn = 0;
+        walk.stand(60);
+        double lowest_hero = 1.0, highest_head = -1.0;
+        for (int step = 0; step < 180; step++) {
+            const double tx = 128, ty = 128, dx = tx - walk.x, dy = ty - walk.y, d = std::hypot(dx, dy);
+            if (d > 0.1) walk.x += dx / d * std::min(kPace, d), walk.y += dy / d * std::min(kPace, d);
+            walk.wish.turn = std::fmod(285.0 + step * 0.4 + 360.0, 360.0);
+            walk.wish.down += (36.0 - walk.wish.down) * 0.08;
+            walk.wish.away += (128.0 - walk.wish.away) * 0.08;
+            walk.wish.holds = step % 50 < 10 ? 0.0 : 56.0;  // includes brief dive with holds=0
+            walk.step();
+            if (step < 60) continue;
+            lowest_hero = std::min(lowest_hero, hero_up(walk.follower.eye(), walk.x, walk.y));
+            if (walk.wish.holds > 0) highest_head = std::max(highest_head, head_up(walk.follower.eye(), walk.x, walk.y, walk.wish.holds, 48.0));
+        }
+        check(walk.follower.eye().away > 100.0, "mid-arena boss lock recovers wide distance under continuous turn: " + say(walk.follower.eye().away));
+        check(lowest_hero > -0.88, "hero stays framed during mid-arena boss lock: " + say(lowest_hero * 100));
+        check(highest_head < 0.85, "marked boss head stays below top edge during mid-arena lock: " + say(highest_head * 100));
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -793,6 +870,7 @@ int main() {
     test_upright_walls();
     test_steady_near_walls();
     test_steady_while_running();
+    test_boss_lock_overview_framing();
     test_room();
     test_corner();
     test_beside();

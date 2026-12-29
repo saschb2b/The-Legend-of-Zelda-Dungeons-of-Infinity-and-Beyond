@@ -141,24 +141,34 @@ bool Follower::can_see(const EyeRooms& rooms, int here, double x, double y) cons
     return true;
 }
 
-// The place of an eye that has only so much room behind him, on the floor: pitch eases in quadratically from wish.down so touching moderate
-// wall clearance never spikes vertical tilt, while distance follows `back / cos(down)` cleanly. Higher-floor ledges still climb up to `kSteep`.
+// The place of an eye that has only so much room behind him, on the floor: for ordinary low views pitch eases in quadratically up to `kWallSteep`
+// so touching moderate wall clearance never spikes vertical tilt, while wider combat/boss views (`wish.down >= 34`) and higher-floor ledges still
+// keep full distance and climb up to `kSteep` so both Link and high locked targets stay framed.
 Follower::Pose Follower::climbed(const Wish& wish, double back) {
     constexpr double kLower = 0.80, kWallLower = 0.90;
     const double level = std::max(wish.away * std::cos(wish.down * kDegree), kLeast + 1);
+    const double part_full = std::clamp((back - kLeast) / (level - kLeast), 0.0, 1.0);
+    const double away_full = mix(kClose, wish.away, part_full * part_full);
+    const double down_full = std::max(std::acos(std::clamp(back / away_full, 0.0, 1.0)) / kDegree, wish.down);
+    const Pose full{away_full, down_full, wish.high * mix(kLower, 1.0, part_full)};
+    const double wide = smooth(24, 34, wish.down);
+    if (wide >= 1.0) return full;
     const double wall_least = std::min(kWallLeast, level);
+    Pose steady = full;
     if (back >= wall_least && level > wall_least + 0.5) {
         const double part = std::clamp((back - wall_least) / (level - wall_least), 0.0, 1.0);
         const double t = 1.0 - part;
         const double down = std::max(mix(wish.down, std::max(kWallSteep, wish.down), t * t), wish.down);
         const double away = std::clamp(back / std::max(std::cos(down * kDegree), 0.1), kClose * 0.8, wish.away);
-        return {away, down, wish.high * mix(kWallLower, 1.0, part)};
+        steady = {away, down, wish.high * mix(kWallLower, 1.0, part)};
+    } else {
+        const double wall_close = std::min(wall_least / std::max(std::cos(std::max(kWallSteep, wish.down) * kDegree), 0.1), wish.away);
+        const double part = std::clamp((back - kLeast) / std::max(wall_least - kLeast, 1.0), 0.0, 1.0);
+        const double away = mix(kClose, wall_close, part * part);
+        const double down = std::acos(std::clamp(back / away, 0.0, 1.0)) / kDegree;
+        steady = {away, std::max(down, wish.down), wish.high * mix(kLower, kWallLower, part)};
     }
-    const double wall_close = std::min(wall_least / std::max(std::cos(std::max(kWallSteep, wish.down) * kDegree), 0.1), wish.away);
-    const double part = std::clamp((back - kLeast) / std::max(wall_least - kLeast, 1.0), 0.0, 1.0);
-    const double away = mix(kClose, wall_close, part * part);
-    const double down = std::acos(std::clamp(back / away, 0.0, 1.0)) / kDegree;
-    return {away, std::max(down, wish.down), wish.high * mix(kLower, kWallLower, part)};
+    return {mix(steady.away, full.away, wide), mix(steady.down, full.down, wide), mix(steady.high, full.high, wide)};
 }
 
 // So much of that there is, and less if it has to look over the edge of a higher floor. Only walls behind the eye count: side rays widen only while turning,
@@ -425,13 +435,17 @@ void Follower::follow_inside(const EyeRooms& rooms, int here, double his_x, doub
     aside_.go(least < most ? std::clamp(0.0, least, most) : (least + most) / 2, turning_now ? 0.05 : 0.08, passed, jumped);
     const double x = x_ + cosine * aside_.at, y = y_ + sine * aside_.at, above = smooth(kAbove, kFromAbove, wish.down);
     look_into_room(rooms, here, wish, above, jumped, passed);
-    // Visibility strictly behind the eye; hold height briefly after a wall behind clears and release calmly so obstacles do not bounce the view.
-    const double floor_least = mix(std::min(kWallLeast, level), level, above);
+    // Visibility strictly behind the eye; hold height briefly after a wall behind clears in ordinary low views so obstacles do not bounce the view.
+    // Wide combat, Z-lock, and overview requests bypass the hold and always honour `floor_least` so hero and high locked targets stay framed.
+    const double wide = smooth(24, 34, wish.down);
+    const double min_back = mix(std::min(kWallLeast, level), std::min(kLeast, level), wide);
+    const double floor_least = mix(min_back, level, above);
     const bool is_free = rooms.is_free(here, x, y), sees_him = can_see(rooms, here, x - sine * back_.at, y + cosine * back_.at);
     const double room = room_behind(rooms, here, is_free ? x : free_x_ + cosine * aside_.at, is_free ? y : free_y_ + sine * aside_.at, wish, floor_least, level);
     constexpr double kHoldSteps = 40, kTurnHold = 28;
     const bool walking = std::hypot(walks_x_, walks_y_) > 0.25;
-    if (jumped || door_.at > 0.5) {
+    const bool framed_wide = above > 0.05 || wide > 0.1 || wish.holds > 0;
+    if (jumped || door_.at > 0.5 || framed_wide) {
         back_hold_ = 0;
     } else if (room < back_.at - 0.5) {
         back_hold_ = kHoldSteps;
@@ -439,8 +453,9 @@ void Follower::follow_inside(const EyeRooms& rooms, int here, double his_x, doub
         if (std::fabs(turns_) > 0.15) back_hold_ = std::max(back_hold_, kTurnHold);
         else back_hold_ = std::max(back_hold_ - passed * (walking && room >= level - 1 ? 1.5 : 1.0), 0.0);
     }
-    const double target_back = jumped || room < back_.at || back_hold_ <= 0 ? room : back_.at;
-    const double release_speed = walking && room >= level - 1 ? 0.08 : 0.05;
+    const double held_back = std::max(back_.at, floor_least);
+    const double target_back = jumped || room < back_.at || back_hold_ <= 0 ? room : held_back;
+    const double release_speed = framed_wide || back_.at < floor_least - 0.5 ? 0.16 : walking && room >= level - 1 ? 0.08 : 0.05;
     const double compress_speed = !sees_him ? 0.45 : std::fabs(turns_) > 2.0 ? 0.26 : 0.095;
     const double back_speed = target_back > back_.at ? release_speed : target_back < back_.at ? compress_speed : 0.14;
     back_.go(target_back, back_speed, passed, jumped);
