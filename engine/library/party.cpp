@@ -77,14 +77,13 @@ Value most(Call& call) {
     if (call.count() > 0) party(call).most = std::clamp(call.whole(0), Party::kOpen, Party::kMost);
     return party(call).most;
 }
-// So many of them can play on this screen, each in a room of his own. Two always can, whatever the device does. With a number that is so from then on: only for the staging of tests
+// So many of them can play on this screen in the HD-2D view, each in a room of his own. Two always can, whatever the device does. With a number that is so from then on: only for the staging of tests
 Value fits(Call& call) {
     constexpr int kAlways = 2;
-    const HdView& view = call.engine().hd_view;
     Party& all = party(call);
     if (call.count() > 0) all.fits = call.whole(0);
     if (all.fits > 0) return std::clamp(all.fits, kAlways, all.most);
-    return view.on() ? std::max(view.choice.pictures(all.most), kAlways) : all.most;
+    return std::max(call.engine().hd_view.choice.pictures(all.most), kAlways);
 }
 Value now(Call& call) { return party(call).now(); }
 // Everybody has a place that stays his, so there may be empty ones between them. Who comes after this one, or -1: for (var i = 0; i >= 0; i = beyond_party_next(i))

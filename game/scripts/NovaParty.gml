@@ -280,7 +280,7 @@ function NovaParty_WayOut(hero) {
 }
 
 // So many can play here. A device that is too slow for three or four pictures at once in HD-2D has fewer places. Over the internet each of them has a screen of his own
-function NovaParty_Places() { return beyond_party_apart() ? beyond_party_most() : beyond_party_fits(); }
+function NovaParty_Places() { return beyond_party_apart() || !global.NovaHDView ? beyond_party_most() : beyond_party_fits(); }
 
 // Somebody steps out of the hero of this moment and plays with the controller in this slot. -1: nobody plays him yet, or the computer does. Whoever was there when the
 // adventure was saved comes first, to his old place. Gives his place, or -1 if it can't be now

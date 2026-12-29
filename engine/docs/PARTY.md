@@ -4,6 +4,8 @@ Whoever picks up another controller while somebody plays, or takes the keyboard 
 
 **There is a place for four, and as yet two are let in.** All that stands here is made for four, but whole adventures with three and four still have to be played, on small devices too. How many may play is one number, `Party::most`. It begins as `Party::kOpen`, and scripts and pages ask for it with `beyond_party_most()`. No player can raise it, only the stage does ([Trying it](#trying-it)).
 
+**A slow device has fewer places in HD-2D.** Four who are in four rooms need four pictures at once. So on one screen only as many may play as there can be thirty times a second (`NovaParty_Places`, `beyond_party_fits`, `QualityChoice::pictures`). It is told from what the first page has measured, two always can, and in the flat view all of them. Whoever presses a button and finds no place for that reason reads that the flat view has one. The friends of a saved adventure all come, or their things would be lost.
+
 The scripts know one hero. `oLink`, `oCamera`, `global.Inventory`, `global.CurrentRoom` stand in thousands of places, and all of them stay as they are. With several heroes every event runs *in the moment* of one of them, and these names mean him and what is his.
 
 | Part | What it does |
