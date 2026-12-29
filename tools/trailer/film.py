@@ -129,9 +129,9 @@ SHOTS = {
     'village-hearth': ('260:360', 4, f'--at 6:8 {day(5, 10, 22)} --do "203 place 128 176" --do "204 face up" --input 266:12:316'),
     'village-feast': ('260:360', 4, f'--at 6:21 {day(5, 10, 19)} --input 266:12:300'),
 
-    'arcade-hall': ('250:440', 4, '--at 6:7 --do "203 place 256 480" --do "204 face up" --input 240:12:420'),
-    'arcade-dance': ('300:460', 4, '--at 6:7 --do "203 place 275 383" --do "204 face up" --input 300:14:306,324:15:330,348:15:354,372:14:378,396:12:402,420:13:426,444:14:450'),
-    'arcade-tower': ('260:430', 4, '--at 6:7 --do "203 place 256 236" --do "205 give Rupee 0 50" --do "210 give Sword 1" --do "215 auto beside oNovaFairTower below" --input 260:1:263,297:1:300'),
+    'arcade-hall': ('435:635', 4, '--at 6:7 --do "204 place 120 420" --do "230 auto wait 60" --do "231 auto walk 100 290" --do "232 auto walk 104 120"'),
+    'arcade-dance': ('300:460', 4, '--at 6:7 --do "203 place 275 383" --do "204 face up" --input 300:14:306,323:15:329,345:15:351,368:14:374,390:12:396,413:13:419,435:14:441'),
+    'arcade-tower': ('260:450', 4, '--at 6:7 --do "203 place 256 236" --do "205 give Rupee 0 50" --do "210 give Sword 1" --do "215 auto beside oNovaFairTower below" --input 260:1:263,297:1:300'),
     'arcade-cucco': ('250:420', 4, '--at 6:7 --do "203 place 450 284" --do "204 face up" --do "205 give Rupee 0 50" --input 240:1:243'),
 
     # Four who fight by themselves in one hall of the castle, and then one after the other leaves it through a door of his own: one picture, two from step 500 on,

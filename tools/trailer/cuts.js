@@ -60,8 +60,8 @@ CUTS.trailer = {
     {from: 48, to: 51, kind: 'film', film: 'village-night', starts: 10, part: [[0, 0.02, 0.92], [0.08, 0.05, 0.92]]},
     ...after(51, [1.5, 1.5], ['village-hearth', 0, [[0.13, 0.03, 0.75], [0.17, 0.06, 0.67]]], ['village-feast', 6, [[0.14, 0.02, 0.76], [0.17, 0.04, 0.69]]]),
     // The arcade
-    ...after(54, [3, 2, 2, 2], ['arcade-hall', 0, [[0.05, 0.08, 0.9], [0.13, 0.14, 0.76]]], ['arcade-dance', 0, [[0.17, 0.16, 0.64], [0.21, 0.19, 0.57]]],
-      ['arcade-tower', 25, [[0.22, 0.2, 0.62], [0.22, 0.04, 0.62]]], ['arcade-cucco', 20, [[0.24, 0.09, 0.66], [0.29, 0.14, 0.58]]]),
+    ...after(54, [3, 1.5, 2.5, 2], ['arcade-hall', 0, [[0.055, 0.07, 0.9], [0.115, 0.02, 0.8]]], ['arcade-dance', 0, [[0.17, 0.16, 0.64], [0.21, 0.19, 0.57]]],
+      ['arcade-tower', 15, [[0.15, 0.055, 0.7], [0.16, 0.025, 0.68]]], ['arcade-cucco', 20, [[0.335, 0.09, 0.64], [0.38, 0.125, 0.58]]]),
     // Together: four on one screen until they part and the picture divides, then four programs in one adventure, each on a screen of its own shape
     {from: 63, to: 64.5, kind: 'film', film: 'together-one', starts: 36, says: {text: 'Up to four players', marks: FOUR, from: 0.3, to: 9}},
     {from: 64.5, to: 66, kind: 'film', film: 'together-one', starts: 412, says: {text: 'Up to four players', marks: FOUR, from: -1, to: 1.4}},
