@@ -78,9 +78,9 @@ function NovaPace_Cell(size) {
 }
 
 // Their right end is at x, y is the upper edge
-function NovaPace_DrawDigits(x, y, digits, cell, size = NovaPaceSize) {
+function NovaPace_DrawDigits(x, y, digits, cell, size = NovaPaceSize, colour = NovaCream) {
     var count = string_length(digits);
-    for (var i = 1; i <= count; i++) NovaUI_Text(x - (count - i + 0.5) * cell, y - 2 * size, string_char_at(digits, i), size, NovaCream, 0.5);
+    for (var i = 1; i <= count; i++) NovaUI_Text(x - (count - i + 0.5) * cell, y - 2 * size, string_char_at(digits, i), size, colour, 0.5);
 }
 
 function NovaPace_WaitWidth(cell, size = NovaPaceSize) { return 3 * cell + NovaUI_TextWidth(" ms", size); }
