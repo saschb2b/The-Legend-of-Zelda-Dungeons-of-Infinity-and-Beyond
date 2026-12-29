@@ -20,7 +20,7 @@ const {opening} = CUTS;
 CUTS['opening-glimpse'] = {...opening, shots: opening.shots.map((shot, i) => i ? shot : {...shot,
   glimpse: {film: 'glimpse', starts: 80, at: 1.5, holds: 0.28, fades: 0.4, light: 1.15, stands: [0.629, 0.49], was: [0.617, 0.549]}})};
 
-// ---- The whole trailer. Every cut is on a beat of 120 a minute. Nearly all of it is seen from above, and the view moves by a fifth of the picture at most:
+// ---- The whole trailer. Every cut is on a beat of the music (120 a minute; 80 from 15, 39 and 76.5; 160 from 54). Nearly all of it is seen from above, and the view moves by a fifth of the picture at most:
 // `part` is what one sees of the recording at the beginning and at the end, [left, top, wide]
 const HALL = [[0.5, 0.4], [0.28, 0.25], [0.72, 0.25]], POOL = [[0.19, 0.34], [0.81, 0.35], [0.41, 0.15]];
 /** Recordings one after the other, each as long as the list says: [name, first picture, part, more] */
@@ -60,7 +60,7 @@ CUTS.trailer = {
     {from: 48, to: 51, kind: 'film', film: 'village-night', starts: 10, part: [[0, 0.02, 0.92], [0.08, 0.05, 0.92]]},
     ...after(51, [1.5, 1.5], ['village-hearth', 0, [[0.13, 0.03, 0.75], [0.17, 0.06, 0.67]]], ['village-feast', 6, [[0.14, 0.02, 0.76], [0.17, 0.04, 0.69]]]),
     // The arcade
-    ...after(54, [3, 1.5, 2.5, 2], ['arcade-hall', 0, [[0.055, 0.07, 0.9], [0.115, 0.02, 0.8]]], ['arcade-dance', 0, [[0.17, 0.16, 0.64], [0.21, 0.19, 0.57]]],
+    ...after(54, [3, 1.5, 2.25, 2.25], ['arcade-hall', 0, [[0.055, 0.07, 0.9], [0.115, 0.02, 0.8]]], ['arcade-dance', 0, [[0.17, 0.16, 0.64], [0.21, 0.19, 0.57]]],
       ['arcade-tower', 15, [[0.15, 0.055, 0.7], [0.16, 0.025, 0.68]]], ['arcade-cucco', 20, [[0.335, 0.09, 0.64], [0.38, 0.125, 0.58]]]),
     // Together: four on one screen until they part and the picture divides, then four programs in one adventure, each on a screen of its own shape
     {from: 63, to: 64.5, kind: 'film', film: 'together-one', starts: 36, says: {text: 'Up to four players', marks: FOUR, from: 0.3, to: 9}},
