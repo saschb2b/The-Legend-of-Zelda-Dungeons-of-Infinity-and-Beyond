@@ -150,8 +150,13 @@ class SiteTest(unittest.TestCase):
         shown.extend(re.escape(f'linux/{name}.png') for name in build.LINUX_SHOTS)
         shown = [re.compile(re.sub(r'\\\$\\\{\w+\\\}', r'[\\w-]*', name)) for name in shown]
         media = site.ROOT / 'web/media'
-        for file in (str(file.relative_to(media)) for file in media.rglob('*') if file.is_file()):
+        files = {path.relative_to(media).as_posix() for path in media.rglob('*') if path.is_file()}
+        files.remove('filmed.json')
+        filmed = json.loads((media / 'filmed.json').read_text())
+        self.assertEqual(files, filmed.keys())
+        for file in files:
             with self.subTest(file=file):
+                self.assertRegex(filmed[file], r'^[0-9a-f]{40}$')
                 self.assertTrue(any(name.fullmatch(file) for name in shown))
 
 
