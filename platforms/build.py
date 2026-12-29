@@ -629,12 +629,12 @@ def web(version, program=None, out=DIST):
     program = program or compile('web', version, '-DCMAKE_TOOLCHAIN_FILE=/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake',
                                  "-DCMAKE_EXE_LINKER_FLAGS='-sEXPORTED_RUNTIME_METHODS=FS,callMain'", result='beyond.js')
     # The page asks for these ones with the hash of everything behind their name (offline.js). The names of the others stay as they are.
-    ours = ['beyond.js', 'beyond.wasm', 'beyond.pack', 'page.js', 'original.js', 'words.js', 'statistics.js', 'page.css', 'scene.png', 'title.png']
+    ours = ['beyond.js', 'beyond.wasm', 'beyond.pack', 'speaker.wasm', 'speaker.js', 'sound.js', 'page.js', 'original.js', 'words.js', 'statistics.js', 'page.css', 'scene.png', 'title.png']
     others = ['app.webmanifest', 'icon-192.png', 'icon-512.png', 'licenses.txt']
     page = out / 'web'
     shutil.rmtree(page, ignore_errors=True)
     shutil.copytree(HERE / 'browser', page)
-    for file in (*(program.with_name(part) for part in ours[:3]), ROOT / 'game/setup/scene.png', ROOT / 'game/setup/title.png', ROOT / 'web/statistics.js'):
+    for file in (*(program.with_name(part) for part in ours[:4]), ROOT / 'game/setup/scene.png', ROOT / 'game/setup/title.png', ROOT / 'web/statistics.js'):
         shutil.copy(file, page)
     (page / 'licenses.txt').write_text(licenses('web'))
     said = words('browser')

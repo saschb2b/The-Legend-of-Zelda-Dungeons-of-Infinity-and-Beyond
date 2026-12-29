@@ -352,6 +352,7 @@ function opened() {
 }
 
 function finished(code) {
+  window.Module.sound?.close();
   if (waits()) ended = true;
   if (!document.body.classList.contains('playing')) return;
   unsaved = false;
@@ -457,8 +458,10 @@ function offerAgain(text, action) {
 
 async function play(take = false) {
   $('start').hidden = true;
+  const sound = options.includes('--mute') ? null : openSound(ours);
   if (matchMedia('(pointer: coarse)').matches && !installed) fullScreen(true);
   if (!await haveGame(take)) {
+    (await sound)?.close();
     fullScreen(false);
     show(say('browser.open_already'));
     return offerAgain('browser.play_here', () => play(true));
@@ -501,11 +504,13 @@ async function play(take = false) {
     stayAwake();
     // The message has to be on the screen before the program begins to read.
     await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
+    window.Module.sound = await sound;
     if (early) window.Module.isLoading = false;
     else callMain([...options, ...(first ? ['--title-stood'] : []), '--saves', SAVES, '/game']);
   } catch (error) {
     console.error(error);
     fullScreen(false);
+    (await sound)?.close();
     const lost = error.name === 'NotReadableError' || error.name === 'NotFoundError';
     step('play-failed', {what: error.word || (lost ? 'storage' : 'other')});
     if (lost) {

@@ -39,6 +39,7 @@ Sound* Mixer::sound(int number) { return number >= 0 && size_t(number) < sounds_
 void Mixer::load(int number, Bytes file, double volume, int group) {
     while (sounds_.size() <= size_t(number)) sounds_.emplace_back();
     Sound& sound = sounds_[size_t(number)];
+    sound.file = file;
     sound.group = int(within(group, 0, SoundOutput::kGroups - 1));
     sound.gain = sound.heard_gain = fixed(to_gain(volume));
 
@@ -122,9 +123,6 @@ int Mixer::make_room(double priority) {
 int Mixer::play(int number, double priority, bool loops, double gain, double start, double pitch, double side) {
     Sound* sound = this->sound(number);
     if (!sound || sound->frames == 0) return -1;
-#ifdef BEYOND_SOUND_PROBE
-    if (sound_probe(number)) gain = 0;
-#endif
     const int slot = make_room(priority);
     if (slot < 0) return -1;
 
@@ -143,7 +141,11 @@ int Mixer::play(int number, double priority, bool loops, double gain, double sta
     order.slot = slot;
     order.serial = booking.serial;
     order.sound = sound;
-    if (!sound->has_samples.load(std::memory_order_acquire)) order.stream = take_stream(*sound);
+    bool stream = !sound->has_samples.load(std::memory_order_acquire);
+#if defined(__EMSCRIPTEN__)
+    if (worklet_) stream = false;  // the stream belongs to the memory where the voice plays
+#endif
+    if (stream) order.stream = take_stream(*sound);
     order.loops = loops;
     order.frame = booking.start;
     order.step = step(booking);
@@ -151,6 +153,9 @@ int Mixer::play(int number, double priority, bool loops, double gain, double sta
     order.side = static_cast<float>(within(side, -1, 1));
     send(order);
     if (order.stream) prepare_samples(*sound);
+#ifdef BEYOND_SOUND_PROBE
+    if (sound_probe(number)) set_heard(booking.number, false);
+#endif
     return booking.number;
 }
 

@@ -112,6 +112,30 @@ const tests = {
     equal(visit.told, ['seen', 'play-start', 'play-loaded', 'play-open'], 'what Umami was told');
     visit.close();
   },
+  async 'a late or failed mixer leaves the game to SDL, also on a second start'() {
+    const visit = await Visit.open();
+    const page = visit.window;
+    let closed = 0, nodes = 0, late, timeout;
+    page.AudioContext = class {
+      state = 'running';
+      audioWorklet = {addModule: () => new Promise(resolve => { late = resolve; })};
+      async close() { ++closed; }
+    };
+    page.AudioWorkletNode = class { constructor() { ++nodes; } };
+    page.WebAssembly.compile = async () => ({});
+    page.setTimeout = (action, delay) => { if (delay === 2000) timeout = action; };
+    const pending = page.openSound(page.eval('ours'));
+    timeout();
+    equal(await pending, null, 'after two seconds');
+    late();
+    await wait(50);
+    equal([nodes, closed], [0, 1], 'no late node');
+    page.AudioContext = class { constructor() { throw new Error('device missing'); } };
+    equal(await page.openSound(page.eval('ours')), null, 'refused');
+    page.AudioWorkletNode = undefined;
+    equal(await page.openSound(page.eval('ours')), null, 'unsupported');
+    visit.close();
+  },
   async 'the second visit loads nothing'() {
     const visit = await Visit.open('gone');
     equal(visit.status, 'Ready to play.', 'what the page says');
@@ -486,7 +510,7 @@ const tests = {
     const names = await caches.keys();
     equal(names.length, 1, 'stores of the page');
     const kept = (await (await caches.open(names[0])).keys()).map(request => new URL(request.url).pathname);
-    for (const name of ['', 'beyond.js', 'beyond.wasm', 'beyond.pack', 'page.js', 'scene.png', 'licenses.txt']) {
+    for (const name of ['', 'beyond.js', 'beyond.wasm', 'beyond.pack', 'speaker.wasm', 'speaker.js', 'sound.js', 'page.js', 'scene.png', 'licenses.txt']) {
       if (!kept.includes('/play/' + name)) throw new Error(name + ' is not kept');
     }
     visit.close();
