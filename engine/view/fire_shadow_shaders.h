@@ -74,7 +74,12 @@ vec2 reaches(vec2 tall, float further) { return min(heights.zz + (tall - heights
 void main() {
     float far = max(dot(on.xy, way.xy), 0.5), turned = dot(on.xy, vec2(-way.y, way.x)) / far, covered = 0.0, until = 0.0, gone = 0.0;
     // Below who is in the air light gets through and arrives on the floor behind him, but not on a wall that his shadow climbs.
+#ifdef FULL
     float climbs = clamp((fract(edges.w) - 0.1) / 0.3, 0.0, 1.0), top = heights.w + on.z, foot = on.z * (1.0 - climbs * smoothstep(way.z - 6.0, way.z, far));
+#else
+    const float climbs = 0.0;
+    float top = heights.w + on.z, foot = on.z;
+#endif
     float away = heights.z / (heights.z - foot);
     if (edges.w < 1.5) {
         vec2 near = edges.yz / far, soft = max(kFlame * (1.0 - near), 1.5 * near);

@@ -261,6 +261,10 @@ struct Props {
     std::vector<Whole> wholes;
     std::vector<Quads> quads;
     std::vector<Quads> soils;  // For the same eye: the damp ground around each trunk, which are the first quads of its wood
+    std::vector<uint32_t> crystal_quads;  // sorted quad indices that carry Matter::kCrystal
+    std::vector<uint32_t> globe_quads;    // sorted quad indices that carry a crystal globe (flags 128..191)
+    std::vector<uint32_t> window_quads;   // sorted quad indices painted with of_window()
+    std::vector<uint32_t> pool_quads;     // sorted quad indices with Matter::kWet and flags >= 128
     Range between(Group group, double from, double to, Kind kind = kBodies) const;
     // The same for all that grows there, piece by piece from north to south: the wood of a row comes before its leaves.
     template <typename Draw>

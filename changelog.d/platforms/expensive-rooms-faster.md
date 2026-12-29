@@ -1,0 +1,1 @@
+- **The heaviest dungeon rooms draw faster on weak handhelds.** Skipping unused body, relief, pool and shadow work per draw brings every targeted room below the 30 fps handheld budget with the same picture.

@@ -902,7 +902,8 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             const float way = pass == Relief::kWays ? room.ways[part.side] : 1;
             const bool is_face = part.across || part.down;
             if (way <= 0 || (pass == Relief::kWays && room.is_buried(part.side)) || (is_face && camera.is_around() && !is_before(part))) return;
-            if (is_face && &room == before && faces.count > 0 && part.first == faces.first + faces.count) {
+            if (is_face && &room == before && faces.count > 0 && part.first == faces.first + faces.count &&
+                part.has_trodden == faces.has_trodden && part.has_bricks == faces.has_bricks && part.has_hewn == faces.has_hewn) {
                 faces.count += part.count;
                 return;
             }
@@ -924,6 +925,8 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             before = &room;
             lit = light;
             put(graphics_, "Level", part.layer == Relief::kLevel ? std::max(room.relief.goes_on, 1.0f) : 0.0f);
+            put(graphics_, "HasTrodden", part.has_trodden ? 1.0f : 0.0f);
+            put(graphics_, "StoneKind", {part.has_bricks ? 1.0f : 0.0f, part.has_hewn ? 1.0f : 0.0f});
             if (is_face) {
                 faces = part;
                 return;
