@@ -222,7 +222,7 @@ class LastRoof {
     // A tower entirely on the far side of a screen edge needs no vertices.
     // The test is only valid for a straight projection, in front of the near plane.
     bool outside(const Part& part) const {
-        if (camera.leaning().much > 0) return false;
+        if (camera.leaning().most() > 0) return false;
         unsigned edges = 31;
         for (int i=0; i<8 && edges; ++i) {
             const Point p{i&1 ? part.low.x : part.high.x,i&2 ? part.low.y : part.high.y,i&4 ? part.low.z : part.high.z};

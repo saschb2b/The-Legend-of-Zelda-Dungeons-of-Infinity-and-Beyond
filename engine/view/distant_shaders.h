@@ -22,7 +22,7 @@ constexpr const char* kDarkOverWalls = R"(
 uniform vec4 Vault;       // its colour, and the height from which on the walls of a closed room are lost in it. 0: it has none
 uniform vec4 Sinks;       // what of a place says whether it is near (0) or further away than he is (1), and the height at which the near walls end
 float ends_at(vec2 place) { return mix(Sinks.w, Vault.a, clamp(dot(place, Sinks.xy) + Sinks.z, 0.0, 1.0)); }
-float lost_at(vec3 place) { return Vault.a > 0.0 ? smoothstep(29.0, ends_at(place.xy), place.z) : 0.0; }
+float lost_at(vec3 place) { return Vault.a > 0.0 ? smoothstep(35.0, ends_at(place.xy), place.z) : 0.0; }
 )";
 constexpr const char* kDarkAround = R"(
 uniform vec4 InTheDark;   // that light, and its row in the picture

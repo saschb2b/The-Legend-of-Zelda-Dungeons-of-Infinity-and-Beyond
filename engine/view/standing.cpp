@@ -42,9 +42,29 @@ void Standing::begin(const Frame& frame, const Canvases& canvases) {
     canvases_ = canvases;
     using_ = kNothing;
     std::fill(std::begin(known_), std::end(known_), kNothing);
+    std::fill(std::begin(leans_), std::end(leans_), true);
     figures_.begin(frame);
     marks_.begin(frame, rooms_);
     pool_.begin(frame);
+}
+
+bool Standing::is_on_wall(Props::Group group) {
+    return group == Props::kHungLower || group == Props::kHungUpper || group == Props::kOnWalls || group == Props::kBreach;
+}
+
+void Standing::put_lean(const Frame& frame, bool on_wall) {
+    if (!frame.camera.is_around()) return;
+    const int slot = using_ == kPlants || using_ == kGrownThings ? 1 : using_ == kMeadow ? 2 : using_ == kBodies || using_ == kScenery ? 0 : -1;
+    if (slot < 0 || leans_[slot] == on_wall) return;
+    leans_[slot] = on_wall;
+    const Leaning& w = frame.camera.leaning();
+    if (on_wall) {
+        put(graphics_, "LeanLow", {static_cast<float>(w.sides[0]), static_cast<float>(w.sides[1]), static_cast<float>(w.sides[2]), static_cast<float>(w.sides[3])});
+        put(graphics_, "LeanHigh", {static_cast<float>(w.above[0]), static_cast<float>(w.above[1]), static_cast<float>(w.above[2]), static_cast<float>(w.above[3])});
+    } else {
+        put(graphics_, "LeanLow", {0, 0, 0, 0});
+        put(graphics_, "LeanHigh", {0, 0, 0, 0});
+    }
 }
 
 void Standing::look_at(const Frame& frame, const Matrix& view) {
@@ -162,6 +182,7 @@ void Standing::draw_solid(const Frame& frame) {
             draw_scenery(frame, RoomModels::kEvery, {group, group}, -kInfinity, kInfinity);
         }
         use(frame, kScenery);
+        put_lean(frame, true);
         for (const bool on_top : {false, true}) {
             if (hung_.has(on_top)) hung_.draw(frame, on_top, thins_);
         }
@@ -208,6 +229,7 @@ void Standing::draw_thin(const Frame& frame) {
         }
         if (piece.piece < 0) {
             use(frame, kScenery);
+            put_lean(frame, true);
             put(graphics_, "Thin", piece.much);
             if (piece.piece != Thinning::kOnWall) put(graphics_, "BodyFlags", {1.0f, 0.0f, 0.0f});
             draw_less(frame, piece.much, true, [&](bool) { piece.piece == Thinning::kOnWall ? hung_.draw_only(frame, piece.instance) : doors_.draw_only(frame, piece.instance); });
@@ -301,6 +323,7 @@ void Standing::draw_shades(const Frame& frame) {
     for (const bool on_top : {false, true}) {
         if (!hung_.has(on_top)) continue;
         use(frame, kScenery);
+        put_lean(frame, true);
         hung_.draw(frame, on_top, thins_);
     }
     for (const Stand& stand : frame.stands) {
@@ -316,6 +339,7 @@ void Standing::draw_shades(const Frame& frame) {
         for (const Props::Quads& soil : room.props.soils) {
             if (!last || last->group != soil.group) {
                 put_kind(frame, room, soil.group, Props::kPlants, from, to);
+                put_lean(frame, false);
                 put(graphics_, "Soft", 2.0f);
             }
             last = &soil;
@@ -515,6 +539,7 @@ void Standing::draw_storeys(const Frame& frame, OfStoreys what) {
 // What the shader has to know of a room for its storey, but for its light
 void Standing::begin_storey(const Frame& frame, const RoomModel& room, Using with) {
     use(frame, with);
+    put_lean(frame, true);
     if (with == kScenery) put(graphics_, "BodyFlags", {2.0f, 1.0f, 1.0f});
     put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, true).numbers);
     put(graphics_, "Floor", 0);
@@ -548,6 +573,7 @@ void Standing::put_glow(const StoreyGlow::Beat* beat, const Colour& hue) const {
 void Standing::draw_leaves(const Frame& frame, Props::Group group, RoomModels::Which which) {
     if (!doors_.has_leaves(group)) return;
     use(frame, kScenery);
+    put_lean(frame, true);
     put(graphics_, "BodyFlags", {1.0f, 0.0f, 0.0f});
     doors_.draw_leaves(frame, group, which, thins_);
     put(graphics_, "BodyFlags", {0, 0, 0});
@@ -557,6 +583,7 @@ void Standing::draw_leaves(const Frame& frame, Props::Group group, RoomModels::W
 void Standing::draw_hung(const Frame& frame, bool on_top) {
     if (hung_.has(on_top)) {
         use(frame, kScenery);
+        put_lean(frame, true);
         hung_.draw(frame, on_top);
     }
     use(frame, kNothing);
@@ -828,6 +855,7 @@ void Standing::draw_meadow(const Frame& frame, RoomModels::Which which, double t
         const float light = layer_ == Meadow::kOnWalls && room.hall ? room.above : 1;  // It goes out with what it grows on.
         if (light <= 0) return;
         use(frame, kMeadow);
+        put_lean(frame, layer_ == Meadow::kOnWalls);
         graphics_.set_blend_factors(2, 6, 1, 2);  // as sharp as the floor
         const Look look(graphics_, shaders_, frame);
         look.put_room(frame.lighting.room(room.index), room.present * light);
@@ -846,6 +874,7 @@ void Standing::draw_meadow(const Frame& frame, RoomModels::Which which, double t
 // The shader for those of one group in a room, between two rows
 void Standing::put_kind(const Frame& frame, const RoomModel& room, Props::Group group, Props::Kind kind, double from, double to, float light) {
     use(frame, kind == Props::kPlants ? kPlants : kScenery);
+    put_lean(frame, is_on_wall(group));
     const Look look(graphics_, shaders_, frame);
     look.put_room(frame.lighting.room(room.index), room.present * light);
     const bool is_lower = group == Props::kOnLower || group == Props::kReachingUp || group == Props::kHungLower;
@@ -972,6 +1001,7 @@ void Standing::draw_body(const Frame& frame, const Stand& stand, SolidThings::Ho
     if (how == SolidThings::kSoft && !is_lit && !frame.bodies.has_soft(stand)) return;
     const bool grows = frame.bodies.grows(stand);
     use(frame, grows ? kGrownThings : is_painted ? kPaintedThings : kBodies);
+    put_lean(frame, false);
     const bool in_frame = stand.form && stand.form->shape == ThingShape::kHouseDoor;  // it has the light of the wall around it
     const bool in_shade = !in_frame && !stand.is_up() && !stand.twin && stand.level < kLevelAboveUpper;
     const double x = stand.middle, y = stand.spot.y - 1;
@@ -1016,6 +1046,7 @@ void Standing::draw_broken(const Frame& frame, double until, bool only_glass) {
         if (only_glass && !run->has_glass) continue;
         const bool is_painted = run->shows == FlyingShard::kClay;
         use(frame, is_painted ? kPaintedThings : kBodies);
+        put_lean(frame, false);
         const Look look(graphics_, shaders_, frame);
         const Lighting::Room& room = frame.lighting.room(run->room->index);
         look.put_scenery();

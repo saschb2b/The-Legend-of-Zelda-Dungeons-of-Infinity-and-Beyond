@@ -1,7 +1,7 @@
 // The eye behind the player: another way to play than from above. The scripts say where it wants to be (NovaThird.gml), and this finds a place for it.
 //
 // It never leaves a closed room. The less room there is behind him, the nearer it comes and the further it climbs, until it looks down as far as today's
-// view does. Only from there on it goes out over the wall, and all walls around him lean back for it (leaning.h). Through a door it goes right behind him,
+// view does. Only from there on it goes out over the wall, and only that wall leans back for it (leaning.h). Through a door it goes right behind him,
 // low and in the middle of the way. Where the scripts want it to look from above it stands wherever that is, as today's view does. Outside it keeps out of
 // cliffs and houses. Nothing of all this begins or ends with a jolt.
 #pragma once
@@ -82,7 +82,7 @@ private:
     double room_behind(const EyeRooms& rooms, int here, double x, double y, const Wish& wish, double least, double most) const;
     void look_for_door(const EyeRooms& rooms, double x, double y, const Wish& wish, double furthest);
     bool can_see(const EyeRooms& rooms, int here, double x, double y) const;
-    double lean_for_eye(const EyeRooms& rooms, int here) const;
+    void lean_for_eye(const EyeRooms& rooms, int here, double (&low)[Leaning::kSides], double (&above)[Leaning::kSides]) const;
     Reach reach_to(const EyeRooms& rooms, int here, double x, double y) const;
     void look_under_lintel(double his, double level, double much);
     void lean_walls(const EyeRooms& rooms, int here, bool jumped, int passed);
@@ -106,7 +106,8 @@ private:
     double floor_ = 0, high_ = 30, in_wall_ = 0;
     Soft way_, more_;                  // Outside: from him to the eye, and so much further down than it wants to it looks by now
     Soft aside_;                       // It goes around a place so far beside him.
-    Soft back_, door_, lean_;          // Inside: so far behind him it is, from 0 to 1 how much of a door and of leaning walls there is,
+    Soft back_, door_;                                      // Inside: so far behind him it is, from 0 to 1 how much of a door there is,
+    Soft lean_low_[Leaning::kSides], lean_above_[Leaning::kSides];  // how much each of the four walls leans, and how far its upper stones lie down,
     Soft looks_ahead_;                 // and so far before him lies what it looks at,
     Soft into_ahead_, into_beside_;    // or so far before him and to the right of him, into the room, where it looks from above
 };

@@ -54,7 +54,7 @@ void main() {
 #ifdef AROUND
     // Its wall leans back before that eye (leaning.h), and the ray goes in there as steeply as it meets that. Over it one would see the floor before the door in here.
     way = leaned(from) - EyeAt;
-    way.xy -= Out.xy * (0.72 * Leaning.x * way.z);
+    way.xy -= leaned_slope(from) * way.z;
 #endif
     vec3 foot = vec3(along * (Side.x + Side.y) * 0.5 + Out.xy * (Side.z - 6.0), Side.w);
     light = limited(dull_light(foot, vec3(0.0, 0.0, 1.0), 0.80, 0.55, 0.35));

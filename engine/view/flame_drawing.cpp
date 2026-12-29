@@ -30,7 +30,7 @@ void FlameDrawing::draw(const Frame& frame, const One& one) {
     const float half = std::max(flame.tall * (flame.shape[0] * 1.15f + kBeside + 0.4f * std::fabs(flame.bent[2]) + std::fabs(one.now.leans)), one.bed.wide + 0.5f);
     const float top = kOver * flame.tall, bottom = std::max(kBelow * flame.tall, one.bed.deep - one.bed.over + 0.5f);
     const double before = one.out > 0 ? frame.camera.clear_of_wall(static_cast<double>(half), one.out, one.out_x, one.out_y) : 0;
-    Matrix upright = frame.camera.standing({one.y, one.z, one.y}, one.x, before);
+    Matrix upright = frame.camera.standing({one.y, one.z, one.y}, one.x, before, one.out > 0);
     if (one.by_wall && !AllAround::is_on()) {
         // Keep the foot in the bowl, but let the flame come nearer as it rises past the sill.
         const float rise = static_cast<float>(frame.camera.cosine() * frame.camera.upright());

@@ -326,7 +326,10 @@ TiltedCamera TiltedCamera::between(const TiltedCamera& from, const TiltedCamera&
     camera.beyond_ = std::max(from.south(), to.south()) - camera.floor();
     camera.rim_ = to.rim_;
     camera.leaning_ = to.leaning_;
-    camera.leaning_.much = even(from.leaning_.much, to.leaning_.much);
+    for (int side = 0; side < Leaning::kSides; side++) {
+        camera.leaning_.sides[side] = even(from.leaning_.sides[side], to.leaning_.sides[side]);
+        camera.leaning_.above[side] = even(from.leaning_.above[side], to.leaning_.above[side]);
+    }
     camera.low_ = std::max(1 - part, 0.0) * from.low_;
     return camera;
 }
@@ -394,7 +397,7 @@ Matrix TiltedCamera::ground(double height) const {
 }
 
 // For an eye behind the player its depth is that of something upright, however the card leans in the picture. Else heads would be in the walls behind them.
-Matrix TiltedCamera::standing(const Spot& spot, double middle, double before) const {
+Matrix TiltedCamera::standing(const Spot& spot, double middle, double before, bool leans) const {
     if (!is_around()) {
         const double down = spot.y - axis();
         return matrix_of({1, 0, 0, 0,
@@ -402,7 +405,7 @@ Matrix TiltedCamera::standing(const Spot& spot, double middle, double before) co
                           0, 0, 0, 0,
                           spot.aside - this->middle(), down * cosine_ - spot.z * sine_ - shift_ - spot.foot * upright_, away_ - down * sine_ - spot.z * cosine_, 1});
     }
-    const Leaning::Point there = leaning_.at(middle + spot.aside, spot.y, spot.z);
+    const Leaning::Point there = leans ? leaning_.at(middle + spot.aside, spot.y, spot.z) : Leaning::Point{middle + spot.aside, spot.y, spot.z};
     const Turned at = turned(there.x, there.y);
     const double far = away_ - at.down * sine_ - there.z * cosine_, steep = upright_ * cosine_ / (std::max(sine_, 0.3) * std::max(far, 1.0));
     return matrix_of({1, 0, 0, 0,
@@ -473,12 +476,19 @@ TiltedCamera::Above TiltedCamera::above(double at_x, double at_y, double height,
 bool TiltedCamera::same_projection(const TiltedCamera& b) const {
     const auto& l = leaning_;
     const auto& r = b.leaning_;
+    const auto same_leaning = [&] {
+        if (l.west != r.west || l.north != r.north || l.east != r.east || l.south != r.south || l.foot != r.foot) return false;
+        for (int side = 0; side < Leaning::kSides; side++) {
+            if (l.sides[side] != r.sides[side] || l.above[side] != r.above[side]) return false;
+        }
+        return true;
+    };
     return x == b.x && y == b.y && width_ == b.width_ && height_ == b.height_ && away_ == b.away_ &&
            is_around() == b.is_around() && sine_ == b.sine_ && cosine_ == b.cosine_ &&
            turned_cosine_ == b.turned_cosine_ && turned_sine_ == b.turned_sine_ &&
            shift_ == b.shift_ && across_ == b.across_ && down_ == b.down_ && off_x_ == b.off_x_ && off_y_ == b.off_y_ &&
            near_ == b.near_ && near_x_ == b.near_x_ && near_y_ == b.near_y_ &&
-           (!is_around() || (l.much == r.much && l.west == r.west && l.north == r.north && l.east == r.east && l.south == r.south && l.foot == r.foot));
+           (!is_around() || same_leaning());
 }
 
 TiltedCamera::Point TiltedCamera::project(double camera_x, double camera_y, double at_x, double at_y, double height) const {
@@ -513,7 +523,7 @@ void TiltedCamera::project_corners(const Position* from, Projected* to, size_t c
         Point at;
         // Below the foot of a wall the model never leans. Keep the same rounding
         // as project() even when the centre is far from the origin of the room.
-        if (around && (leaning_.much <= 0 || p.z <= leaning_.foot)) {
+        if (around && (leaning_.most() <= 0 || p.z <= leaning_.foot)) {
             const Turned seen = turned(p.x - x + x, p.y - y + y);
             at = on_screen(seen.across, seen.down, p.z);
         } else at = project(p.x, p.y, p.z);

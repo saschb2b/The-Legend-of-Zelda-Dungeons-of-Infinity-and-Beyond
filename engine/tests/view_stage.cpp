@@ -179,7 +179,7 @@ void test_roof_corners() {
     check(!camera.same_projection(first), "even a slight turn moves the roof");
     const auto straight = camera;
     Leaning lean;
-    lean.much = 0.25;
+    lean.sides[Leaning::kWest] = lean.above[Leaning::kWest] = 0.25;
     camera.lean(lean);
     check(!camera.same_projection(straight), "a leaning wall moves the corners");
     const TiltedCamera::Position points[] = {{0, 0, 0}, {-500, 0, 0}, {500, 0, 0}, {0, 500, 0}};

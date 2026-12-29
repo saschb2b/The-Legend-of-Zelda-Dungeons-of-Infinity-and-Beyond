@@ -155,7 +155,7 @@ std::string lean_back(std::string text) {
     // Into the recess of a window one looks as steeply as its wall leans.
     constexpr std::string_view kRecess = "way = vec3(dot(ray, Along), dot(ray, Down), -dot(ray, Out));";
     if (const size_t recess = text.find(kRecess, ends); recess != text.npos) {
-        text.insert(recess + kRecess.size(), "\n    way.z += way.y * dot(world - leaned(world), Out) / max(world.z - Leaning.y, 1.0);");
+        text.insert(recess + kRecess.size(), "\n    way.z += way.y * dot(world - leaned(world), Out) / max(world.z - LeanZ.x, 1.0);");
         text.insert(recess, "ray += leaned(world) - world;\n    ");
     }
     text.replace(begins, place.size(), is_flame ? "leaned(Middle) +" + place.substr(kFlame.size()) : "leaned(" + place + ")");

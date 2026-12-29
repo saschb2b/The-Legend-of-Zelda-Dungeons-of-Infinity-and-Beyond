@@ -162,7 +162,7 @@ void test_quality(Graphics& graphics, Quality quality, bool around) {
         if (shader < 0) continue;
         test_shader(graphics, shader, "shader " + std::to_string(kind) + name, most_uniforms(quality));
         check(graphics.fragment_text(shader).find("#define HDR") == std::string_view::npos, "shader " + std::to_string(kind) + name + " is made for a display without HDR");
-        const bool knows = graphics.fragment_text(shader).find("uniform float CutAt;") != std::string_view::npos || graphics.vertex_text(shader).find("uniform vec3 Leaning;") != std::string_view::npos;
+        const bool knows = graphics.fragment_text(shader).find("uniform float CutAt;") != std::string_view::npos || graphics.vertex_text(shader).find("uniform vec4 LeanLow;") != std::string_view::npos;
         check(around || !knows, "shader " + std::to_string(kind) + name + " has nothing in it that only an eye behind him needs");
     }
     check((graphics.fragment_text(shaders[ShaderSet::kRelief]).find("uniform float CutAt;") != std::string_view::npos) == around, "the floors know depths for that eye alone" + name);

@@ -72,6 +72,8 @@ private:
     enum Using { kNothing, kScenery, kStoreys, kBodies, kPlants, kGrownThings, kMeadow, kPaintedThings };  // the shader that is ready, and for what
     ShaderSet::Kind shader_for(Using what) const;
     void use(const Frame& frame, Using what);
+    void put_lean(const Frame& frame, bool on_wall);
+    static bool is_on_wall(Props::Group group);
     enum OfStoreys { kMasses, kRising, kLyingThere };  // the last one only for an eye that goes around him: the shades and the light on what stands free up there
     void draw_storeys(const Frame& frame, OfStoreys what);
     void begin_storey(const Frame& frame, const RoomModel& room, Using with);
@@ -131,6 +133,7 @@ private:
     AirMarks marks_;
     Using using_ = kNothing;
     Using known_[5] = {kNothing, kNothing, kNothing, kNothing, kNothing};  // what the values are for that those of bodies, plants, the meadow, storeys and painted things have in this picture
+    bool leans_[3] = {true, true, true};     // whether bodies, plants and meadow shaders currently lean with walls (for an eye behind him)
     Meadow::Layer layer_ = Meadow::kLayers;  // of the meadow, that belongs to what is being drawn. kLayers for none
     double grown_ = 0;                       // and up to which row it is there already
     const Thinning* thins_ = nullptr;        // What of the scenery is on its way out comes later (draw_thin).

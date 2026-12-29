@@ -600,6 +600,9 @@ void Scene::draw_around(const Frame& frame, const Contents& contents) {
         ground_fog_.draw_around(frame);
     }
     standing_.draw_thin(frame);
+    if (has_thin_above_) {
+        draw_as_one(graphics_, false, [&] { drape(frame, Relief::kUpper, Relief::kUpper, true); });
+    }
     const InDepth seen_through(graphics_, kSeenThrough);
     sunbeams_.draw(frame);
     shafts_.draw(frame, water);
@@ -666,9 +669,17 @@ void Scene::put_cut(const Contents* contents) {
         const bool is_figure = kind == ShaderSet::kCard || kind == ShaderSet::kFigure || kind == ShaderSet::kGameFigure, burns = kind == ShaderSet::kFlame || kind == ShaderSet::kTorch || kind == ShaderSet::kEmber;
         const bool is_solid = kind != ShaderSet::kFall && kind != ShaderSet::kRill && kind != ShaderSet::kWindow && kind != ShaderSet::kTallWindow && kind != ShaderSet::kWay;
         const bool is_meadow = kind == ShaderSet::kMeadow || kind == ShaderSet::kAroundMeadow;
+        const bool is_floor_only = kind == ShaderSet::kPaintedThing || kind == ShaderSet::kEmber;
         graphics_.set_shader(shaders_[kind]);
         put(graphics_, "WallsAt", {static_cast<float>(walls.west), static_cast<float>(walls.north), static_cast<float>(walls.east), static_cast<float>(walls.south)});
-        put(graphics_, "Leaning", {contents ? static_cast<float>(walls.much) : 0.0f, static_cast<float>(walls.foot), static_cast<float>(walls.high())});
+        if (contents && !is_floor_only) {
+            put(graphics_, "LeanLow", {static_cast<float>(walls.sides[0]), static_cast<float>(walls.sides[1]), static_cast<float>(walls.sides[2]), static_cast<float>(walls.sides[3])});
+            put(graphics_, "LeanHigh", {static_cast<float>(walls.above[0]), static_cast<float>(walls.above[1]), static_cast<float>(walls.above[2]), static_cast<float>(walls.above[3])});
+        } else {
+            put(graphics_, "LeanLow", {0, 0, 0, 0});
+            put(graphics_, "LeanHigh", {0, 0, 0, 0});
+        }
+        put(graphics_, "LeanZ", {static_cast<float>(walls.foot), static_cast<float>(walls.high())});
         if (!ShaderSet::is_in_depth(kind)) continue;
         put(graphics_, "CutAt", !contents || burns || kind == ShaderSet::kDrain ? 0.0f : is_solid ? kOfSolid : kOfSoft);
         put(graphics_, "Thin", 0.0f);
@@ -842,19 +853,28 @@ void Scene::draw_storeys(const Frame& frame) {
 
 // --- Relief ----------------------------------------------------------------------------------------------------------
 
-// Whether that eye is before one face of a closed wall. Those around him lean back until it is (leaning.h).
+// Whether that eye is before one face of a closed wall. Those over which it has gone lean back until it is (leaning.h).
 bool Scene::is_before(const Relief::Part& part) const {
     constexpr double kLean = 6;  // pixels. So far behind their foot they stand high up
     const double line = static_cast<double>(part.line), way = part.across + part.down;
     const Leaning& leaning = camera.leaning();
     if ((static_cast<double>(part.down ? camera.eye().y : camera.eye().x) - line) * way > -kLean) return true;
-    if (leaning.much <= 0) return false;
-    const double behind = ((part.down > 0 ? leaning.north : part.down < 0 ? leaning.south : part.across > 0 ? leaning.west : leaning.east) - line) * way;
+    const int side = part.down > 0 ? Leaning::kNorth : part.down < 0 ? Leaning::kSouth : part.across > 0 ? Leaning::kWest : Leaning::kEast;
+    if (leaning.sides[side] <= 0 && leaning.above[side] <= 0) return false;
+    const double behind = (leaning.face(side) - line) * way;
     return behind > -Leaning::kBefore && behind < Leaning::kEnds;
 }
 
+double Scene::above_gone(const RoomModel& room) const {
+    if (!camera.is_around() || !room.relief.closed) return 0;
+    const double crown = room.relief.walls ? room.relief.walls->base() + room.relief.walls->high() : static_cast<double>(kWallHeight);
+    const double part = std::clamp((static_cast<double>(camera.eye().z) - (crown - 2)) / 12.0, 0.0, 1.0);
+    return part * part * (3 - 2 * part);
+}
+
 // Lays the flat pictures over the rooms, from one pass to another.
-void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
+void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last, bool thin_above) {
+    if (!thin_above) has_thin_above_ = false;
     const double top = camera.north() - kAbove, bottom = camera.south() + kBelow;
     const Look look(graphics_, shaders_, frame);
     constexpr ShaderSet::Kind kVariants[] = {ShaderSet::kRelief, ShaderSet::kReliefFloorDry, ShaderSet::kReliefWallDry, ShaderSet::kReliefWall};
@@ -939,12 +959,25 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
         rooms_.each_part(pass, top, bottom, [&](const RoomModel& room, const Relief::Part& part) {
             const float way = pass == Relief::kWays ? room.ways[part.side] : 1;
             const bool is_face = part.across || part.down;
+            if (thin_above != part.above) {
+                if (part.above) {
+                    const double gone = above_gone(room);
+                    if (gone > 0.001) {
+                        if (gone < 0.999) has_thin_above_ = true;
+                        return;
+                    }
+                } else {
+                    return;
+                }
+            }
+            const double fade = thin_above ? above_gone(room) : 0;
+            if (thin_above && (fade <= 0.001 || fade >= 0.999)) return;
             if (way <= 0 || (pass == Relief::kWays && room.is_buried(part.side)) || (is_face && camera.is_around() && !is_before(part))) return;
             // Walls lean a little beyond their rows.
             constexpr float kLeans = 2 * kTile;
             const bool is_near = water.reaches(upper, part.top - kLeans, part.bottom + kLeans);
             const int slot = slot_of(room, part, is_near);
-            if (is_face && &room == faces_room && slot == faces_slot && faces.count > 0 && part.first == faces.first + faces.count &&
+            if (!thin_above && is_face && &room == faces_room && slot == faces_slot && faces.count > 0 && part.first == faces.first + faces.count &&
                 part.has_trodden == faces.has_trodden && part.has_bricks == faces.has_bricks && part.has_hewn == faces.has_hewn) {
                 faces.count += part.count;
                 return;
@@ -961,7 +994,7 @@ void Scene::drape(const Frame& frame, Relief::Pass first, Relief::Pass last) {
             else if (graphics_.depth()) graphics_.set_depth(room.relief.closed ? graphics_.depth() | Graphics::kOneSided : graphics_.depth() & ~Graphics::kOneSided);
             if (is_other || is_near != b.was_near) put_wet(frame, room, pass, b.was_near = is_near);
             if (light != b.lit) look.put_room(frame.lighting.room(room.index), room.present * light);
-            if (const float goes = is_over ? 1 - way : 0; goes != b.gone) put(graphics_, "Gone", b.gone = goes);
+            if (const float goes = thin_above ? static_cast<float>(fade) : is_over ? 1 - way : 0; goes != b.gone) put(graphics_, "Gone", b.gone = goes);
             if (turns) b.is_foot = !b.is_foot, put_floor(upper && !b.is_foot);
             else if (switched && !is_full(quality_)) light_map_.put_walls(shadows_, upper && !b.is_foot);
             if (switched || is_other || turns) shades_.put(room, upper && !b.is_foot);
