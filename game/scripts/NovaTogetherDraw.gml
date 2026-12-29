@@ -96,7 +96,7 @@ function NovaTogether_DrawWait(text, y) {
 function NovaTogether_DrawPlayer(places, place, x, y, width, beside) {
     var state = NovaTogether_At(places, place);
     if (state == NovaTogetherPlace.Free || state == NovaTogetherPlace.Knocking) {
-        NovaPartyStatus_Stones(x, y + (place >= 2 ? 3.75 : 0), place, 0.75);
+        NovaPartyStatus_Stones(x, y + (place >= 2 ? 3.75 : 0) - (beside ? 3 : 0), place, 0.75);
         NovaUI_Text(beside ? x + 23 : x, beside ? y - 10 : y + 11, Say("together.empty"), 1, NovaQuiet, beside ? 0 : 0.5);
         return;
     }
@@ -109,11 +109,10 @@ function NovaTogether_DrawPlayer(places, place, x, y, width, beside) {
 }
 
 function NovaTogether_DrawPlayers(layout) {
-    var left = layout.run_x + 14, width = layout.run_w - 28, top = layout.top + 10;
+    var left = layout.run_x + 14, width = layout.run_w - 28, top = layout.top + 1;
     NovaUI_Panel(layout.run_x, layout.top, layout.run_w, layout.height);
     // Keep each place in its row, even when somebody in the middle goes home.
-    top -= 6;
-    var high = layout.help_y - 4 - top, step = min(47, high / 4);
+    var high = layout.help_y - 1 - top, step = min(47, high / 4);
     var py = top + (high - step * 4) / 2 + step / 2 + 4;
     for (var i = 0; i < 4; i++) {
         NovaTogether_DrawPlayer(Together.places, i, left + 14, py, width - 37, true);
@@ -130,7 +129,7 @@ function NovaTogether_DrawCode() {
     var wheels = Together.page == "wheels", guest = Together.page == "guest", state = beyond_net_state();
     var names = SayAll("together.things"), middle = wheels ? 112 : 87;
     var shared = Together.page == "code";
-    NovaMenu_Heading([Say("together.title"), shared ? Say("together.code") : (wheels || guest ? Say("together.join") : Say("together.invite"))]);
+    NovaMenu_Heading([Say("together.title"), wheels || guest ? Say("together.join") : Say("together.invite")]);
     if (state == "asking") {
         NovaUI_Panel(60, 75, 280, 74);
         NovaTogether_DrawWait(Say("together.connecting"), 97);
