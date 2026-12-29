@@ -70,9 +70,9 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 **The Steam Controller of 2026** needs no Steam on Linux: its buttons, its cross, its sticks and its rumble work. The two pads and the buttons on its back have no use in the game yet. We have tried that by Bluetooth. With its cable, with its receiver, and on Windows and macOS the game reads it in the same way, but only a test has done so yet, so tell us how it goes. If the game may not read it on your system, only its cross works. Then add the game to Steam and start it there. The first menu and **Options > Controls** say so, too. It may also help to hold its menu button for a second, but we have not seen that yet.
 
-## With a friend
+## With friends
 
-**On one screen**, on every system: press a button on a second controller while you play, and a second hero steps out of Link. In one room you share the picture, in two rooms each of you has half of it.
+**On one screen**, on every system, up to four can play: press a button on another controller while you play, and another hero steps out of Link, with a colour and a sign of their own. In one room you share the picture. In different rooms each room gets its part of it, and with three the map of the floor stands in the fourth. HD-2D draws all these rooms at once, so on a slow device it has fewer places, but always two. The flat view has four everywhere.
 
 **Over the internet**, on Windows, macOS and Linux: one of you chooses **Together > Invite a friend** and tells the other which four things appear. The other one picks them under **Join a friend**. Both need the same version, and nobody signs in anywhere. Before the first time the game says what Epic Online Services gets, a network address and a random number for the device, and asks whether you want that. If the line breaks, whoever invited plays on, and the friend can join again. On Windows this needs the *Microsoft Visual C++ Redistributable*, which most PCs have. The game says so if it is missing.
 

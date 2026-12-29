@@ -6530,12 +6530,7 @@ msgctxt "play.alert.waits_all"
 msgid "Waiting for your friends"
 msgstr "Aquí se sigue en grupo"
 
-#. Two play at this screen, and somebody presses a button on a third controller. There is no place for him. One line
-msgctxt "play.alert.places_both"
-msgid "Both places are taken"
-msgstr "Las dos plazas están ocupadas"
-
-#. The same with three or four. {number} is 3 or 4
+#. Four play at this screen, and somebody presses a button on a fifth controller. There is no place for him. {number} is 4. One line
 msgctxt "play.alert.places"
 msgid "All {number} places are taken"
 msgstr "Las {number} plazas están ocupadas"
@@ -7126,6 +7121,16 @@ msgstr "En la misma pantalla"
 msgctxt "together.couch_detail"
 msgid "While you play, press {@join} on another controller."
 msgstr "Mientras juegas, presiona {@join} en otro mando."
+
+#. After that on the same page. {number} is 3 or 4
+msgctxt "together.couch_places"
+msgid "Up to {number} of you can play."
+msgstr "Pueden jugar hasta {number} a la vez."
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. {all} is 4
+msgctxt "together.couch_flat"
+msgid "Up to {number} of you can play, and {all} in the flat view."
+msgstr "Pueden jugar hasta {number} a la vez, y {all} en la vista clásica."
 
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"

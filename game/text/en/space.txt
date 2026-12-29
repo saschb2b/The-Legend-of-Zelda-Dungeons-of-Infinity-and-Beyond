@@ -128,7 +128,7 @@ menus.updates.title = 340 serif
 # Friends over the internet: NovaTogetherDraw.gml, and its rows in the main menu and on the pause page. A name has up to twelve letters
 together.title = 102
 together.invite, together.join, together.couch, together.leave, together.goodbye = 139
-together.couch_detail = 310
+together.couch_detail, together.couch_places, together.couch_flat = flows
 together.internet = 326
 together.knock = 250
 together.privacy = 332 3

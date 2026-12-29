@@ -708,7 +708,7 @@ function NovaPartySight_Over() {
 function NovaPartySight_Full() {
     var places = NovaParty_Places();
     if (places < beyond_party_most()) return Say("play.alert.places_here", {number: places});
-    return places == 2 ? Say("play.alert.places_both") : Say("play.alert.places", {number: places});
+    return Say("play.alert.places", {number: places});
 }
 
 // Whoever presses a button and finds no place reads why. Below in the middle of the one picture, and of several on the line between them, where no other word stands
