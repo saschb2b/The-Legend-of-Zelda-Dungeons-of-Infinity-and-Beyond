@@ -3,12 +3,14 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+import letter_pages
+
 FIRM_SPACE, NARROW_SPACE, SOFT_HYPHEN = '\u00a0', '\u202f', '\u00ad'
 MESSAGE_FONT, MESSAGE_WIDTH = 'sFont_Blue', 186  # the box of the game: DialogueBoxW - 14
 
 
 @lru_cache(maxsize=None)
-def widths(font):
+def base_widths(font):
     found, here = {}, False
     for line in (Path(__file__).resolve().parent / 'letter_widths.txt').read_text(encoding='utf-8').splitlines():
         if line.startswith('font '):
@@ -19,6 +21,16 @@ def widths(font):
     found[FIRM_SPACE] = found[' ']
     found[NARROW_SPACE] = -(-found[' '] // 2)
     found[SOFT_HYPHEN] = 0
+    return found
+
+
+@lru_cache(maxsize=None)
+def widths(font):
+    found = base_widths(font).copy()
+    smooth = font in ('sNovaSerif', 'sNovaSans')
+    for code in letter_pages.NAMES:
+        found.update((c, letter_pages.advance(c, row, font)) for c, row in letter_pages.drawings(code).items())
+    found['　'] = 17 if smooth else 6
     return found
 
 
@@ -67,17 +79,66 @@ def line_words(text):
     yield text[start:]
 
 
+@lru_cache(maxsize=1)
+def phrases():
+    source = (Path(__file__).resolve().parents[1] / 'core/line_words.h').read_text(encoding='utf-8')
+    return {name: re.compile(f'[{signs}]') for name, signs in re.findall(r'k(\w+) = U"([^"]+)";', source)}
+
+
+def phrase(words, end):
+    """As in core/line_words.cpp, among the permitted breaks prefer the end of a phrase."""
+    left, right = words[end - 1][-1], words[end][0]
+    table = phrases()
+    if right in ' 　' or table['AfterPhrase'].match(left):
+        return True
+    if not table['Hiragana'].match(left):
+        return False
+    if not table['Kanji'].match(right):
+        return bool(table['NextPhrase'].match(right))
+    if table['Honorific'].match(left):
+        return False
+    return not (end > 1 and table['JoinKanji'].match(left) and table['Kanji'].match(words[end - 2][-1]))
+
+
+def line_end(words, first, half, past):
+    if past == len(words):
+        return past
+    kana = False
+    for word in words:
+        if phrases()['Hangul'].search(word):
+            return next((end for end in range(past, first, -1) if words[end][0] in ' 　'), past)
+        if phrases()['Kana'].search(word):
+            kana = True
+            break
+    while past > first + 1 and sum(len(word.lstrip(' 　').replace('{', '').replace('}', '')) for word in words[past:past + 3]) < 3:
+        past -= 1
+    if not kana:
+        return past
+    return next((end for end in range(past, half - 1, -1) if phrase(words, end)), past)
+
+
 def split(sentence, font, room):
     """The message box keeps one pixel free. Callers with room for an exact fit give it one more."""
     if without_spaces(sentence):
-        lines, line = [], ''
-        for word in line_words(sentence):
-            if line and width(line + word, font) >= room:
-                lines.append(line)
-                line = word.removeprefix(' ')
-            else:
+        words, lines, first = list(line_words(sentence)), [], 0
+        while first < len(words):
+            line, half, past = '', len(words), first
+            while past < len(words):
+                word = words[past]
+                if first and past == first:
+                    word = word.removeprefix(' ').removeprefix('　')
+                used = width(line + word, font)
+                if past > first and used >= room:
+                    break
                 line += word
-        return lines + [line]
+                past += 1
+                if used * 2 >= room - (font != MESSAGE_FONT):
+                    half = min(past, half)
+            end = line_end(words, first, half, past)
+            line = ''.join(words[first:end])
+            lines.append(line.removeprefix(' ').removeprefix('　') if first else line)
+            first = end
+        return lines
     lines, line = [], None
     for word in sentence.split(' '):
         longer = word if line is None else f'{line} {word}'
@@ -105,7 +166,7 @@ def thoughts(text):
             # As in NovaPassing_Ends, the stop in "B.O. and" does not begin a sentence.
             next_sign = text[at:match.end()].lstrip()[:1]
             if ((ends_sentence(word) and next_sign.upper() == next_sign)
-                    or (at == match.end() and word.endswith((':', ')')))):
+                    or (at == match.end() and word.endswith((':', ')', '：', '）')))):
                 yield text[start:at]
                 start = at
     if start < len(text):
@@ -148,5 +209,5 @@ def cut_sentences(text):
         # A book title may have a short first page to itself. A lower-case continuation still needs a warning.
         if not lines[at - 1] and not lines[at][:1].islower() and not last.endswith(','):
             continue
-        if last and not ends_sentence(last) and not last.endswith((':', ')')):
+        if last and not ends_sentence(last) and not last.endswith((':', ')', '：', '）')):
             yield at // 3, last, lines[at]

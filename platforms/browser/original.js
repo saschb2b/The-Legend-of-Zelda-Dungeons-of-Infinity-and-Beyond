@@ -6,6 +6,13 @@ const ORIGINAL = {
   address: 'https://raw.githubusercontent.com/PortsMaster-MV/PortMaster-MV-New/1ad33356c0f94a7949a4ad46eb670d3387e7078c/ports/zeldadoi/zeldadoi/zeldadoi.port.part.',
   half: 52428800,
   size: 104829399,
+  // In the second package the offsets count from the start of the uncompressed ZIP.
+  second: {
+    address: 'https://raw.githubusercontent.com/PortsMaster-MV/PortMaster-MV-New/59452226ced94e6d82e851cdff2b57543357de24/ports/zeldadoi/zeldadoi/gamedata.gz',
+    size: 39878369,
+    starts: [161, 1203177, 19906196, 19908640, 71480806],
+    game: [8779240, '0ec71167c24eda8470a00efe3719b51ae2d1786e64bb1ce15dfb95e1b12a7253']
+  },
   files: {
     'audiogroup1.dat': [89, 1202928, 'd19accb5180deb245164ae74c8f112916ea1234f7db26e16106d830fba6208f5'],
     'audiogroup2.dat': [1203069, 9336832, '06a035cd39691fc23a167ecb75b4df96e751a4cd80403a46cc588f9cec12ba72'],

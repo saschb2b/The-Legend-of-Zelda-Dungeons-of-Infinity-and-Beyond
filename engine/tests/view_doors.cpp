@@ -46,6 +46,22 @@ void test_frames() {
     check(piers.free && lintels.free, "and between them the way is free");
 }
 
+// A pair of narrow, dressed jambs under the peaks. The old rubble reached over four pixels into the room
+// and stood in front of the floor when the eye looked back over a doorway.
+void test_rock_door() {
+    constexpr int kMoldorm = 10;
+    constexpr Bounds kPassage{{5.6, -5, -1}, {26.4, 5, 24}};
+    for (const bool fine : {false, true}) {
+        const DoorFrame frame{kMoldorm, DoorLook::kFramed, false, WallFrame::kNorth};
+        const Corners piers = build(fine, [&](Modeller& to) { build_door_piers(to, frame); });
+        const auto beside = [&](double x) {
+            return std::any_of(piers.begin(), piers.end(), [&](const Corner& at) { return std::fabs(at.x - x) < 0.1; });
+        };
+        check(beside(5.5) && beside(26.5) && kPassage.are_free(piers), "the dressed edges leave the whole passage open under the peaks");
+        check(std::all_of(piers.begin(), piers.end(), [](const Corner& at) { return at.y <= 1.5f; }), "the foot of the doorway stays against the rock");
+    }
+}
+
 void test_leaves() {
     constexpr double kMiddle = 16;
     Verdict all;
@@ -239,6 +255,7 @@ void test_rims() {
 
 int main() {
     test_frames();
+    test_rock_door();
     test_leaves();
     test_lock();
     test_posts();

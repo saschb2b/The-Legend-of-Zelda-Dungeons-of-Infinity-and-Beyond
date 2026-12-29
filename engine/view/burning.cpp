@@ -149,7 +149,7 @@ Burning::Moment Burning::at(Kind kind, int own, float time, float wind, float le
     const float age = lit->age - early;
     now.caught = 0.08f + 0.92f * smooth(0, 15, age);
     const float grown = now.caught * (1 + 0.16f * (1 - smooth(15, kGrown, age)));
-    now.light *= grown;
+    now.light *= steady() ? now.caught : grown;
     now.high *= grown;
     now.restless = 1;
     return now;

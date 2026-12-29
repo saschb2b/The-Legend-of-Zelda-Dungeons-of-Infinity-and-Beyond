@@ -70,12 +70,14 @@ public:
         std::vector<Track> tracks;
     };
     struct Part {
-        std::string name;
+        std::string name;  // "small …": of the skin for small pictures
         uint32_t first = 0, quads = 0;
     };
 
     // False with a reason if it is not one that this can draw.
     bool read(Bytes file, std::string& error);
+    // Of his two skins only this one stays. That for small pictures has a quarter of the corners.
+    void keep_skin(bool small);
 
     const Movement* movement(std::string_view name) const;  // or nullptr
     std::vector<Eye> eyes;

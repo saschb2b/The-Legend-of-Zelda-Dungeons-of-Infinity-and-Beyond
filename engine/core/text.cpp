@@ -58,11 +58,15 @@ void append_character(std::string& text, uint32_t character) {
     }
 }
 
-std::string to_capitals(std::string_view text) {
+std::string to_capitals(std::string_view text, bool turkish) {
     std::string capitals;
     for (size_t at = 0; at < text.size();) {
         uint32_t letter = read_character(text, at);
-        if ((letter >= 'a' && letter <= 'z') || (letter >= 0xE0 && letter <= 0xFE && letter != 0xF7)) {
+        if (turkish && letter == 'i') {
+            letter = 0x130;
+        } else if (letter == 0x451) {
+            letter = 0x401;  // ё
+        } else if ((letter >= 0x430 && letter <= 0x44f) || (letter >= 'a' && letter <= 'z') || (letter >= 0xE0 && letter <= 0xFE && letter != 0xF7)) {
             letter -= 0x20;
         } else if (letter == 0xDF) {  // the German sharp s
             capitals += 'S', letter = 'S';
@@ -80,6 +84,21 @@ std::string to_capitals(std::string_view text) {
         append_character(capitals, letter);
     }
     return capitals;
+}
+
+std::string unshifted(std::string_view text, bool turkish) {
+    std::string typed;
+    for (size_t at = 0; at < text.size();) {
+        uint32_t letter = read_character(text, at);
+        if (turkish && letter == 'I') letter = 0x131;
+        else if (letter == 0x130) letter = 'i';
+        else if (letter == 0x401) letter = 0x451;
+        else if (letter == 0x11e || letter == 0x15e) letter++;
+        else if ((letter >= 'A' && letter <= 'Z') || (letter >= 0xc0 && letter <= 0xde && letter != 0xd7) ||
+                 (letter >= 0x410 && letter <= 0x42f)) letter += 0x20;
+        append_character(typed, letter);
+    }
+    return typed;
 }
 
 uint32_t plain_letter(uint32_t character) {

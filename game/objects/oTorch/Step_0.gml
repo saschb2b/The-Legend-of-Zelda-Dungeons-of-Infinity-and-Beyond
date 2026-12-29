@@ -10,7 +10,7 @@ if(Lit){
 		LightFlickerDir *= -1;
 	}
 
-	Lighting_UpdateLight_Radius(RoomIndex, LightIndex, LightStrength + LightFlickerDist);
+	Lighting_UpdateLight_Radius(RoomIndex, LightIndex, LightStrength + (global.NovaFlickeringFire ? LightFlickerDist : 0));
 
 	exit;
 
