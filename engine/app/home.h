@@ -11,6 +11,8 @@
 
 namespace beyond {
 
+class Files;
+
 class Home {
 public:
     Home() = default;
@@ -25,6 +27,8 @@ public:
 #ifdef __APPLE__
     // A test with its own folder skips the first page, but the title still needs to know the driver.
     static void read_driver(Options& options);
+    // After the game has opened its settings, so a download alone never changes them.
+    static void keep_driver(const DriverTrial& driver, Files& files);
 #endif
     // Another program may have the saves now.
     void leave_saves() { saves_.let_go(); }

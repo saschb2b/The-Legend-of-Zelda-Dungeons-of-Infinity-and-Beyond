@@ -13,18 +13,33 @@
 #include "system/app_folder.h"
 #include "system/clock.h"
 #include "system/device.h"
+#include "system/files.h"
 #include "system/platform.h"
 #include "system/real_files.h"
 #include "system/window.h"
 
 namespace beyond {
 
+#ifdef __APPLE__
+// NovaOptions_Load records a slow driver together with the switch to the flat view. A quick one changes no choices.
+void Home::keep_driver(const DriverTrial& driver, Files& files) {
+    if (driver.slow() || driver.count() != DriverTrial::kCount) return;
+    std::vector<uint8_t> file;
+    Ini settings;
+    if (files.read("options.ini", file)) settings.read({reinterpret_cast<const char*>(file.data()), file.size()});
+    settings.set("Display", "HD2DSlow", "0");
+    const std::string text = settings.text();
+    std::string error;
+    if (!files.write("options.ini", {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error)) log_line("%s", error.c_str());
+}
+#endif
+
 static bool read_settings(Options& options, Ini& settings) {
     std::vector<uint8_t> file;
     if (!read_file(options.saves + "/options.ini", file)) return false;
     settings.read({reinterpret_cast<const char*>(file.data()), file.size()});
 #ifdef __APPLE__
-    options.driver.read(settings.find("Display", "HD2D"), settings.find("Display", "HD2DMeasured"), settings.find("Display", "HD2DSlow"));
+    options.driver.read(settings.find("Display", "HD2D"), settings.find("Display", "HD2DSlow"));
 #endif
     return true;
 }

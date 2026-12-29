@@ -23,7 +23,7 @@ OWN = {
     'switch': ('platforms/switch/',),
     'web': ('platforms/browser/', 'tests/platforms/browser.mjs', 'tests/platforms/chrome.mjs', 'tests/platforms/original.sh'),
     'windows': ('platforms/windows/', 'platforms/recomplauncher.json'),
-    'apple': ('platforms/macos/', 'platforms/recomplauncher.json', 'platforms/ios/', 'tests/platforms/simulator.py'),
+    'apple': ('platforms/macos/', 'platforms/recomplauncher.json', 'platforms/ios/', 'tests/platforms/simulator.py', 'engine/view/driver_trial.h'),
 }
 # Where a package is started. With `play` it also loads the original, plays into the first field and brings itself up to date.
 MACHINES = {
