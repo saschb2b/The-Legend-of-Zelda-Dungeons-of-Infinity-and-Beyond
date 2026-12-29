@@ -1,0 +1,1 @@
+- **RecompLauncher can install the game on a Mac from a ZIP.** On all three desktop systems the game uses the launcher's folder even when you turn off its command line. The launcher handles updates and leaves caches out of your backups.

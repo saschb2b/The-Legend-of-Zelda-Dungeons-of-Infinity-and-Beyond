@@ -11,10 +11,12 @@ struct AppFolder {
     bool given_by_system = false;  // whether it is the place that the system has for apps, and not one that the player has chosen
 };
 
-// The first one that fits: `wanted`, if that is not empty, then the folder of the program, if there is a sign of the game in it,
-// then the system's place.
+// Either sign is enough. Players can turn the launcher's command line off.
+bool by_launcher();
+
+// In order: --data, the launcher's data folder, the folder beside the program if it has the game, then the system's place.
 AppFolder find_app_folder(const std::string& wanted);
-// The first two of them, for tests. Empty if neither fits.
+// All except the system's place. Empty if none fits.
 std::string find_chosen_folder(const std::string& wanted, const std::string& beside_program);
 
 // 3.0.0-beta.1 had other names for these places. What it has left gets the new ones, as long as nothing else has them, so that whoever has played

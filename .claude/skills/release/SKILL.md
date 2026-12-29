@@ -37,7 +37,7 @@ Read the logs under `logs/` and inspect the pictures under `tried/`. Look for a 
 python3 tools/beyond.py release publish "$version" --publish
 ```
 
-If the Mac file was missing, finish it [after the Mac job passes](../../../docs/TESTING.md#the-steps) with `python3 tools/beyond.py release mac "$version" --publish`. Leave the other downloads alone.
+If the Mac disk image and ZIP were missing, add both [after the Mac job passes](../../../docs/TESTING.md#the-steps) with `python3 tools/beyond.py release mac "$version" --publish`. Leave the other downloads alone.
 
 ## As a visitor
 

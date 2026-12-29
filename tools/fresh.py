@@ -39,7 +39,29 @@ def few(names, most=6):
     return ', '.join(names[:most]) + (f' and {len(names) - most} more' if len(names) > most else '')
 
 
-def main(what=''):
+def main(what='', until=None, reason=None):
+    hold = ROOT / 'build/fresh-hold'
+    if what == 'hold':
+        try:
+            end = time.mktime(time.strptime(time.strftime('%Y-%m-%d ') + (until or ''), '%Y-%m-%d %H:%M'))
+        except ValueError:
+            raise Problem('Use fresh hold HH:MM "what you are comparing".')
+        if not reason or end <= time.time():
+            raise Problem('Name a later time today and the reason for the hold.')
+        hold.parent.mkdir(parents=True, exist_ok=True)
+        hold.write_text(f'{end} {reason}')
+        print(f'Merges paused until {until} for {reason}.')
+        return 0
+    if until or reason:
+        raise Problem('Only fresh hold takes a time and reason.')
+    if what == 'free':
+        hold.unlink(missing_ok=True)
+        return 0
+    if what == 'merge' and hold.exists():
+        end, _, why = hold.read_text().partition(' ')
+        if float(end) > time.time():
+            raise Problem(f'Merges paused for {why}. Use fresh free after the comparison.')
+        hold.unlink()
     branch = git('branch', '--show-current')
     name, commit = common(branch)
     here, lost = f'{branch or "no branch"} {git("log", "-1", "--format=%h")}', missing(commit)

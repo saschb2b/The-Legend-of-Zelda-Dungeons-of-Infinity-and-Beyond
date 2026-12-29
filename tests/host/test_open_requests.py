@@ -32,6 +32,17 @@ class OpenRequestsTests(unittest.TestCase):
             with self.subTest(said):
                 self.assertEqual((False, [said]), open_requests.judged(given, files))
 
+    def test_running_checks_stay_visible_beside_any_problem(self):
+        running = {'name': 'engine', 'status': 'IN_PROGRESS', 'conclusion': None}
+        cases = ((request(running, draft=True, armed=False), True, ['is worked on, checks run']),
+                 (request(running, armed=False), False, ['finished and not armed', 'checks run']),
+                 (request(running, check('unit', 'FAILURE')), False, ['red: unit', 'checks run']),
+                 (request(check('unit', 'QUEUED')), True, ['merges by itself, checks run']))
+        for given, right, lines in cases:
+            with self.subTest(lines=lines):
+                self.assertEqual((right, lines), open_requests.judged(given, []))
+        self.assertEqual((False, ['meets main in file', 'checks run']), open_requests.judged(request(running), ['file']))
+
     def test_only_the_last_run_of_a_check_counts(self):
         first, again = check('engine', 'FAILURE'), check('engine', 'SUCCESS', '2026-12-29T05:00:00Z')
         self.assertEqual({'engine': 'SUCCESS'}, open_requests.newest([again, first]))

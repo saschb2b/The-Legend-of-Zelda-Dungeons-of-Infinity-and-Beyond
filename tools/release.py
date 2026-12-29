@@ -31,9 +31,9 @@ needs --publish. Without it a step only says what it would do there. `tag,files,
   cut       the commits by area and the one of the release, and the words of its pull request, which --publish opens
   tag       waits for the checks of the merged release, but not for a Mac that GitHub has yet to find, and tags it (--publish)
   files     fetches the packages of the tag. With --publish asks GitHub to assemble them while the Mac is still busy
-  try       uses them as their players do, on every system that this PC has. NAMES: only these of sums, signature, linux, old-saves, setup, switch, android
+  try       uses them as their players do, on every system that this PC has. NAMES: only these of sums, signature, mac-zip, linux, old-saves, setup, switch, android
   publish   the release on GitHub, the website as a visitor finds it, and the update from the version before (--publish)
-  mac       adds the late Mac package and updates the checksums, page and website (--publish)
+  mac       adds the late Mac disk image and ZIP and updates the checksums, page and website (--publish)
   back      merges what the release has changed into the branch that is checked out here, with adventures of this version for the tests of the next ones'''
 
 READ = ('tests.host.test_changelog', 'tests.host.test_harness', 'tests.host.test_website', 'tests.platforms.test_site')  # the tests that read what a release changes
@@ -342,8 +342,8 @@ def tag(it):
 
 
 SUMS = 'SHA256SUMS.txt'
-MAC = trials.NAME + '-macOS.dmg'
-REQUIRED = {trials.NAME + '-' + end for end in ('Android.apk', 'Linux.AppImage', 'PortMaster.zip', 'Switch.nro', 'Windows-Setup.exe', 'Windows.zip', 'iOS.ipa')}
+MAC = {trials.MAC_DMG, trials.MAC_ZIP}
+REQUIRED = MAC | {trials.NAME + '-' + end for end in ('Android.apk', 'Linux.AppImage', 'PortMaster.zip', 'Switch.nro', 'Windows-Setup.exe', 'Windows.zip', 'iOS.ipa')}
 
 
 def tag_run(it):
@@ -394,19 +394,24 @@ def files(it):
         number = int(match[1])
         workflows.ended({'databaseId': number, 'url': match[0]})
     workflows.fetched(it.files, 'run', 'download', number, '--name', name)
-    check_packages(it.files)
+    has_mac = check_packages(it.files)
     there = list(it.files.iterdir())
     return [f'{len(there)} files, {sum(file.stat().st_size for file in there) >> 20} MB, in {near(it.files)}',
-            *([f'After publication: release mac {it.version}'] if not (it.files / MAC).exists() else []),
+            *([f'After publication: release mac {it.version}'] if not has_mac else []),
             *(NOT_PLAYED.format(job) for job in idle if job.startswith('simulator'))]
 
 
 def check_packages(folder):
-    missing = (REQUIRED | {SUMS}) - {path.name for path in folder.iterdir() if path.is_file() and path.stat().st_size}
+    """The Mac can finish later. As soon as either file is there, require both and their checksums."""
+    files = list(folder.iterdir())
+    has_mac = any(path.name in MAC for path in files)
+    required = REQUIRED if has_mac else REQUIRED - MAC
+    missing = (required | {SUMS}) - {path.name for path in files if path.is_file() and path.stat().st_size}
     if missing:
         raise Problem('Missing files: ' + ', '.join(sorted(missing)))
     if wrong := trials.sums(folder):
         raise Problem(f'These are not the files of GitHub: {", ".join(wrong)}')
+    return has_mac
 
 
 def has_files(it):
@@ -444,7 +449,7 @@ def website():
 
 def publish(it):
     has_files(it)
-    check_packages(it.files)
+    has_mac = check_packages(it.files)
     tried = previous_trials(it)
     lines = [f'{name}: {tried.get(name, "nobody has tried it")}' for name in trials.NAMES if not tried.get(name, '').startswith('right')]
     if it.given.publish and any(name not in tried or tried[name].startswith('WRONG') for name in trials.NAMES):
@@ -452,8 +457,8 @@ def publish(it):
     git('fetch', '-q', 'origin', 'main')
     title, words = as_published(it, 'origin/main')
     notes, out = it.place / 'words.md', it.place / 'published'
-    if not (it.files / MAC).exists():
-        words = words.replace('</h2>', '</h2>\n\n**The file for macOS will follow.**', 1)
+    if not has_mac:
+        words = words.replace('</h2>', '</h2>\n\n**The disk image and ZIP for macOS will follow.**', 1)
         it.next = 'mac'
     else:
         it.next = 'back'
@@ -469,8 +474,8 @@ def publish(it):
     except Problem:
         workflows.github('release', 'create', it.tag, *every, '--verify-tag', *about)
     else:  # its files never change, but the last time may have ended among them
-        if MAC in there and not (it.files / MAC).exists():
-            raise Problem('The Mac package is already online. Use the mac step to finish.')
+        if MAC.intersection(there) and not has_mac:
+            raise Problem('At least one Mac file is already online. Use the mac step to finish.')
         for file in every:
             if file.name in there and there[file.name] != 'sha256:' + shared.digest(file):
                 raise Problem(f'{file.name} differs from the public release.')
@@ -489,18 +494,17 @@ def publish(it):
 def mac(it):
     """Complete an existing release. Only the list of checksums can replace an uploaded file."""
     has_files(it)
-    check_packages(it.files)
-    if (it.files / MAC).exists():
-        return ['The Mac package was already included.']
+    if check_packages(it.files):
+        return ['The Mac disk image and ZIP were already included.']
     run = tag_run(it)
     jobs = json.loads(workflows.github('run', 'view', run['databaseId'], '--json', 'jobs'))['jobs']
     if not any(job['name'] == 'mac' and job['conclusion'] == 'success' for job in jobs):
-        raise Problem(f'Wait for the Mac package to pass in {run["url"]}, then repeat this step.')
+        raise Problem(f'Wait for the Mac job to pass in {run["url"]}, then repeat this step.')
     folder = workflows.fetched(it.place / 'mac', 'run', 'download', run['databaseId'], '--name', 'macos')
     packages = sorted(folder.iterdir())
-    allowed = {MAC, trials.NAME + '-macOS.zip'}
-    if not (folder / MAC).is_file() or any(not f.is_file() or not f.stat().st_size or f.name not in allowed for f in packages):
+    if {f.name for f in packages} != MAC or any(not f.is_file() or not f.stat().st_size for f in packages):
         raise Problem('The Mac artifact is incomplete or contains unexpected files.')
+    trials.check_mac_zip(folder / trials.MAC_ZIP, it.version)
     sums = folder / SUMS
     lines = text(it.files / SUMS).splitlines() + [f'{shared.digest(f)}  {f.name}' for f in packages]
     sums.write_text(''.join(f'{line}\n' for line in sorted(lines, key=lambda line: line[66:].casefold())), encoding='utf-8')
@@ -532,7 +536,7 @@ def mac(it):
     result = trials.Trials(it, it.place / 'published').one('visit')
     if result.startswith('WRONG'):
         raise Problem(result)
-    return [f'{it.tag} now includes the Mac package. Website: {result}']
+    return [f'{it.tag} now includes the Mac disk image and ZIP. Website: {result}']
 
 
 def back(it):
