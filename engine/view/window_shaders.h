@@ -217,6 +217,7 @@ constexpr const char* kPictures = R"(
 uniform vec4 PictureAt[6], PictureTurn[6];
 uniform float PictureLight[6];
 vec2 by_pictures(vec2 at) {
+    if (ThrownAround <= 0.0) return vec2(0.0);
     vec2 most = vec2(0.0);
     for (int i = 0; i < 6; i++) {
         if (PictureLight[i] <= 0.0) break;
