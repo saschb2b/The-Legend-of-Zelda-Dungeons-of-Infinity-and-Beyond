@@ -43,7 +43,7 @@ class Light:
         return self
 
     def dye(self, hero, *levels):
-        """The colours of what he has got, as the engine makes them (HeroFigure::dye): first his coat, then his glove."""
+        """The colours of what he has got, as the engine makes them (HeroFigure::dye): first his coat, then his glove, then the colour of his place."""
         settings, inks = importlib.import_module(f'{hero}_light').DYES, importlib.import_module(hero).MATTERS
         picture = cv2.imread(str(OUT / f'{hero}-colour.png'), cv2.IMREAD_UNCHANGED)[..., [2, 1, 0, 3]].astype(np.float32)
         kind = picture[..., 3].astype(int) & 3

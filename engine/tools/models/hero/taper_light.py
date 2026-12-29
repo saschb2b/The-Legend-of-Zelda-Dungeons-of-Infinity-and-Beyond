@@ -20,9 +20,11 @@ from ways import unit, vec
 # head to each side in degrees, from which height to which, and in how many cells. Each eye has a mask of its own, up to the middle of the nose
 BAND, LIPS = (68, .315, .695, 7, 7), (35, .070, .255, 7, 4)
 AXIS = .02  # so far behind the middle of the head stands the line that the masks go around
-# What changes its colour with what she has got: her coat with each tunic after the first, her glove with each pair of gloves. `of`: these colours of the master.
-DYES = [dict(of=('coat', 'coat2', 'coat3', 'mended', 'stitch2'), base='coat', to=((112, 104, 190), (148, 36, 46), (204, 150, 52))),
-        dict(of=('glove', 'glove2'), base='glove', to=((128, 74, 46), (158, 154, 168), (214, 160, 56)))]
+# What changes its colour with what she has got: her tunic with each better one, in the colours that the game's nine heroes wear, her glove with each pair of gloves. And if several play, what is orange
+# on her has the colour of her place, as the caps of the others have (NovaPartyLook.gml). `of`: these colours of the master.
+DYES = [dict(of=('coat', 'coat2', 'coat3', 'mended', 'stitch2'), base='coat', to=((0, 99, 214), (189, 16, 33), (171, 160, 0))),
+        dict(of=('glove', 'glove2'), base='glove', to=((74, 82, 106), (176, 174, 190), (224, 168, 52))),
+        dict(of=('band', 'binding', 'lining', 'lining2'), base='lining', to=((116, 222, 82), (232, 44, 44), (74, 162, 255), (186, 112, 255)))]
 
 
 def boot(side):
@@ -114,11 +116,12 @@ GROUPS = [
     dict(name='hat', parts=['brim', 'crown', 'wick', 'hold', 'badge'], how='skin', fine=.06, faces=1500, sharp=1.25, out=.35),
     dict(name='tapers', parts=['taper*'], how='plain', closed=True, faces=150),
     dict(name='wick end', parts=['wick end'], how='plain', faces=60),
-    dict(name='body', parts=['chest', 'shirt', 'shirt hem', 'coat', 'torn', 'lapels', 'collar', 'belt', 'belt edge', 'buckle', 'ring*', 'linen*'],
+    dict(name='body', parts=['chest', 'shirt', 'shirt hem', 'coat', 'wrap', 'torn', 'lapels', 'collar', 'belt', 'belt edge', 'buckle', 'ring*', 'linen*'],
          bake=['lapel shade', 'coat seams', 'coat folds', 'button*'], how='skin', fine=.08, faces=1300, sharp=1.2, out=.3, until=[float(v) for q in wrist(1.45) for v in q]),
     dict(name='hand', parts=['chest', 'linen*'], where=lambda p: beyond_wrist(p, 1.60), how='plain', faces=680, out=.10),
     dict(name='legs', parts=['trousers', 'patch'], bake=['fold lines', 'seams', 'patch thread'], how='skin', fine=.09, faces=420),
     boot(1), boot(-1),
+    dict(name='skirt', parts=['skirt*'], how='plain', faces=200, out=.12),
     dict(name='tail1', parts=['tail1'], how='plain', faces=230, out=.12),
     dict(name='tail-1', parts=['tail-1'], how='plain', faces=230, out=.12),
     dict(name='glove', parts=['glove', 'glove plate', 'flare', 'hem', 'gloveband', 'glove buckle'], bake=['glove thread', 'glove seams'], how='plain', closed=True, faces=1000, out=.10),
@@ -144,7 +147,7 @@ def things():
     mouth, along, back = taper.sheath_of(neutral)
     for stage in range(6):
         cut = Cut(taper.MATTERS)
-        taper_gear.knife(cut, mouth - along * 2.9, along, back, stage=stage)
+        taper_gear.knife(cut, mouth - along * 2.9 * taper.STOWED, along, back, stage=stage)
         out[f'knife{stage + 1}'] = whole(cut)
     at, ways = shield_on(Person(neutral, taper.BUILD))
     for level in range(4):
