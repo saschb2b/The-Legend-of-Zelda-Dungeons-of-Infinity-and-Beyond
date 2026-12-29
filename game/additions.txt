@@ -1191,6 +1191,12 @@ sprite sNovaFair_Bulb
   speed 0
   pictures 6 pictures/sNovaFair_Bulb.png
 
+sprite sNovaDance_Glass
+  size 64 64
+  origin 32 32
+  box 0 0 63 63
+  pictures 2 pictures/sNovaDance_Glass.png
+
 sprite sNovaDance_Feather
   size 64 28
   origin 32 14

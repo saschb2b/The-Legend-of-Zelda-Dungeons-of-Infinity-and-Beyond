@@ -386,6 +386,23 @@ def ride(folder):
     hands.save(folder, 'sNovaFair_Hands')
 
 
+def glass(folder):
+    """The edges of the plate catch the light. The first picture takes the player's colour, the other is its glint."""
+    picture = Picture(64, 64, 2)
+    for x in range(64):
+        for y in range(64):
+            edge = min(x, 63 - x, y, 63 - y)
+            bright = x == edge or 63 - y == edge
+            # At the back its light is behind the dancer's boots.
+            alpha = min(1, y / 30)
+            picture.frame = 0
+            picture.dot(x, y, 'ffffff' if bright or edge > 5 else '706580', round(255 * alpha))
+            picture.frame = 1
+            if edge < 6:
+                picture.dot(x, y, 'fff7ff' if bright else '503354', round(240 * alpha * (1 - abs(edge - 3) / 4)))
+    picture.save(folder, 'sNovaDance_Glass')
+
+
 def plume(folder):
     """The white feather in the close picture of Cucco Hop. Its shaft lifts at the tip and fine barbs run away from it."""
     picture = Picture(64, 28)
@@ -407,7 +424,7 @@ def plume(folder):
 def main():
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'game/pictures'
     folder.mkdir(parents=True, exist_ok=True)
-    for paint in (striker, ride, plume):
+    for paint in (striker, ride, glass, plume):
         paint(folder)
 
 

@@ -13,6 +13,7 @@ function NovaDance_Before() {
 
 function NovaDance_Join(stage) {
     var player = NovaPlay_Join(stage, oNovaDance);
+    NovaUp = 0;
     with (oNovaDance) {
         var pad = 0;
         for (var i = 0; i < array_length(Players) - 1; i++) pad |= 1 << Players[i].Pad;
@@ -204,8 +205,12 @@ function NovaDance_Light(pad, plate, strength) {
     draw_set_alpha(strength);
     draw_set_color(merge_color(colour, c_black, 0.34));
     draw_rectangle(cx - 5, cy - 5, cx + 5, cy + 5, false);
-    draw_set_color(merge_color(colour, c_white, 0.6));
-    draw_rectangle(cx - 5, cy - 5, cx + 5, cy + 5, true);
+    draw_set_color(merge_color(colour, c_black, 0.56));
+    draw_rectangle(cx - 5, cy - 5, cx + 5, cy - 4, false);
+    draw_rectangle(cx + 4, cy - 5, cx + 5, cy + 5, false);
+    draw_set_color(merge_color(colour, c_white, 0.28));
+    draw_rectangle(cx - 5, cy - 5, cx - 4, cy + 5, false);
+    draw_rectangle(cx - 5, cy + 4, cx + 5, cy + 5, false);
     draw_set_color(c_white);
     draw_set_alpha(1);
     gpu_set_blendmode(bm_add);
@@ -238,6 +243,7 @@ function NovaDance_Feather(layout, age, seed, side, shower) {
     var at = pos[1] * layout.world_y / layout.world_x;
     if (NovaHD_Shines()) {
         var turn = side * (28 + 25 * bend);
+        scale *= 1.2;
         draw_sprite_ext(sNovaDance_Feather, 0, pos[0], at, side * scale / 8, (0.85 + 0.15 * sin(phase + age * 0.15)) * scale / 8, turn, c_white, alpha);
     } else draw_sprite_ext(sNovaFair_Feather, (age div 9 + seed) mod 4, pos[0], at, side * scale, scale, 22 * bend, c_white, alpha);
 }
@@ -254,12 +260,26 @@ function NovaDance_Rim(layout, pad) {
     var part = Floor.Timer mod NovaDanceBeat;
     var light = 1 - Flashes * part / 600;
     if (Charts[pad * 6] != NovaDance_Plate(max(0, Beat - 1), pad)) light *= 1 - (1 - Flashes / 10) * max(0, 1 - part / 6);
-    draw_sprite_ext(sNovaArcade_Plate, 2, px, py, size, high / 6, 0, colour, 0.50 * light);
+    draw_sprite_ext(sNovaDance_Glass, 0, px, py, size * 11 / 64, high * 11 / 384, 0, colour, 0.64 * light);
+    draw_sprite_ext(sNovaDance_Glass, 1, px, py, size * 11 / 64, high * 11 / 384, 0, c_white, 0.48 * light);
     gpu_set_blendmode(bm_add);
     for (var side = -1; side <= 1; side += 2) {
         draw_sprite_ext(sNovaArcade_Pool, 0, px + side * size * 5, py - high, size * 0.17, size * 0.74, 0, colour, 0.35 * light);
     }
     draw_sprite_ext(sNovaArcade_Pool, 0, px, py + high, size * 0.38, size * 0.22, 0, colour, 0.30 * light);
+    gpu_set_blendmode(bm_normal);
+}
+
+// The shadow stays on the glass. It follows his feet between two plates, shrinking and fading while he is in the air.
+function NovaDance_Shadows(layout) {
+    gpu_set_blendmode_ext_sepalpha(bm_zero, bm_inv_src_color, bm_zero, bm_one);
+    for (var i = 0; i < array_length(Players); i++) {
+        var player = Players[i];
+        if (player.Pad >= 2 || !instance_exists(player.Hero)) continue;
+        var pos = NovaHD_Point(player.ShownX, player.ShownY + 1.5), high = player.Hero.NovaUp / 4;
+        var size = pos[2] * (1 - 0.25 * high), shade = merge_color(c_black, #D0CCB0, 0.9 - 0.31 * high);
+        draw_sprite_ext(sNovaArcade_Pool, 0, pos[0], pos[1] * layout.world_y / layout.world_x, size * 0.40, size * 0.22, 0, shade, 1);
+    }
     gpu_set_blendmode(bm_normal);
 }
 
@@ -271,6 +291,7 @@ function NovaDance_Over(layout) {
         NovaDance_Rim(layout, 0);
         NovaDance_Rim(layout, 1);
     }
+    NovaDance_Shadows(layout);
     for (var i = max(0, array_length(Feathers) - pairs); i < array_length(Feathers); i++) {
         var when = Feathers[i], seed = when div NovaDanceBeat;
         NovaDance_Feather(layout, Floor.Timer - when, seed, 1, false);
