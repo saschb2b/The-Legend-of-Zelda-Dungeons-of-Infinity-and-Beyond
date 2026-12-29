@@ -83,9 +83,10 @@ public:
     // During a message each of them stays where it is then, so that a thumb finds it again, but none that lies beside the words is larger than usual.
     // What comes beside them belongs to the message. kShow is a page that shows the player how they are in the game.
     enum Use { kPage, kMessage, kPlay, kShow };
-    void set_use(Use use) { next_use_ = use, plays_ = use == kPlay && (plays_ || !is_said_), is_said_ = true; }
-    // Whether the last pictures were all of the game. Of two heroes one may have a page open while the other one plays, and each has a picture then.
-    bool plays() const { return plays_; }
+    void set_use(Use use) { next_use_ = use, has_page_ = use != kPlay || (is_said_ && has_page_), is_said_ = true; }
+    // Whether there was a page or a message in one of the last pictures. Of two heroes one may have a page open while the other one plays, and each has a picture
+    // then. The title says nothing and is none.
+    bool has_page() const { return has_page_; }
     bool is_in_game() const { return shown() && use() != kPage; }
     // L and R turn the leaves of a page, and the game itself has no use for them, unless the player has put something on them. So while it is played they are not there, PAUSE
     // and BAG have the upper corners, also on a page, and L and R come beside them. `on` until this is said again: the game needs them, too. Then they have the corners everywhere.
@@ -363,7 +364,7 @@ private:
     bool is_own_ = false, is_swapped_ = false, has_shoulders_ = true;
     Use use_ = kPage;                        // of the last picture
     int next_use_ = -1;                      // or what somebody has said about the next one
-    bool plays_ = false, is_said_ = false;   // `is_said_`: since the last step
+    bool has_page_ = false, is_said_ = false;  // `is_said_`: since the last step
     bool turns_ = false;                     // with it a page has come or gone
 
     bool wanted_ = false, controller_ = false, never_ = false, is_filled_ = false;
