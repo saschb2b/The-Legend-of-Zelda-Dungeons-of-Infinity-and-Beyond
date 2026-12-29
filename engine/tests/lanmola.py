@@ -9,8 +9,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+from title import Picture, fill_memory
 
-def check(program, pack, original, folder):
+
+def check(program, pack, original, folder, walk):
     (folder / 'options.ini').write_text('[Display]\nHD2D="1"\nHD2DQuality="2"\n[Audio]\nMusicVol="0"\nSFXVol="0"\n')
     commands = ['1 day 5 10', '1 set global NovaCamera 1', '2 play 0', '16 floor 7', '200 room boss', '201 safe', '255 set global NovaThirdHold 1']
     steps = range(450, 1001, 5)
@@ -19,6 +21,9 @@ def check(program, pack, original, folder):
     commands += ['1001 set global NovaThirdHold 0', '1010 get global NovaThirdHolds']
     (folder / 'nova-stage.txt').write_text('\n'.join(commands) + '\n')
     call = [program, '--additions', pack, '--saves', str(folder), '--hidden', '--fast', '--strict', '--seed', '1', '--screen', '960x540', '--steps', '1012', original]
+    if walk:
+        # Back into the corner. A stable angle alone can leave a distant head and its arrow above the picture.
+        call[-1:-1] = ['--input', '500:15:536,585:12:632,677:14:731,775:13:845,929:15:985', '--shots', '810,930', '--shots-to', str(folder)]
     game = subprocess.run(call, capture_output=True, text=True, timeout=120)
     log = game.stdout + game.stderr
     if game.returncode:
@@ -28,6 +33,14 @@ def check(program, pack, original, folder):
         return {int(t): float(v) for t, v in re.findall(r'\[stage\] (\d+) global NovaThird' + field + r' ([-0-9.]+)', log)}
 
     distances, turns = samples('Holds'), samples('Turn')
+    if walk:
+        for step in (810, 930):
+            picture = Picture(folder / f'shot_{step}.png')
+            gold = bytes.fromhex('f8e078') + (b'\xff' if picture.each == 4 else b'')
+            if distances[step] < 100 or not any(gold * 4 in row for row in picture.rows):
+                sys.exit(f'No marked head across the room at {step}')
+        print('Both distant heads marked from the corner')
+        return
     held = [t for t in steps if distances[t] > 0]
     if not held or min(distances[t] for t in held) >= 14 or not any(distances[t] == 0 for t in range(held[0], held[-1], 5)):
         sys.exit('Did not see both a close pass and a dive between locks')
@@ -42,5 +55,7 @@ def check(program, pack, original, folder):
 
 
 if __name__ == '__main__':
-    with tempfile.TemporaryDirectory() as where:
-        check(*sys.argv[1:], Path(where))
+    fill_memory()
+    for moving in (False, True):
+        with tempfile.TemporaryDirectory() as where:
+            check(*sys.argv[1:], Path(where), moving)
