@@ -2,6 +2,8 @@
 
 global.NovaShaking = 10;
 global.NovaFlashes = 10;
+global.NovaFlickeringFire = true;
+global.NovaDarkRooms = 0;
 global.NovaSquarePixels = false;
 global.NovaIntegerScale = false;
 global.NovaHDView = true;
@@ -24,6 +26,8 @@ function NovaOptions_Load() {
 function NovaOptions_ReadDevice() {
     global.NovaShaking = clamp(round(ini_read_real("Accessibility", "Shaking", 10)), 0, 10);
     global.NovaFlashes = clamp(round(ini_read_real("Accessibility", "Flashes", 10)), 0, 10);
+    global.NovaFlickeringFire = ini_read_real("Accessibility", "FlickeringFire", 1) == 1;
+    global.NovaDarkRooms = clamp(round(ini_read_real("Accessibility", "DarkRooms", 0)), 0, 10);
     global.NovaVibration = clamp(round(ini_read_real("Audio", "Vibration", 5)), 0, 10);
     global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
     global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
@@ -154,7 +158,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             var rows = ["gamepad", "keyboard", "button_layout", "button_pictures"];
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "look_speed", "look_invert");
             return NovaTouch_There() || complete ? array_concat(["touch_way", "touch_size", "touch_clear", "touch_layout"], rows) : rows;
-        case "accessibility": return ["shaking", "flashes", "assist_hearts", "assist_rupees"];
+        case "accessibility": return ["shaking", "flashes", "fire", "dark", "assist_hearts", "assist_rupees"];
         case "about": return ["updates", "credits"];
     }
     return [];
@@ -212,6 +216,8 @@ function NovaOption_Info(row) {
         case "look_invert": return {label: Say("options.look_invert"), kind: "toggle", fallback: 0, help: Say("options.look_invert.help")};
         case "shaking": return {label: Say("options.shaking"), kind: "volume", fallback: 10, help: Say("options.shaking.help")};
         case "flashes": return {label: Say("options.flashes"), kind: "volume", fallback: 10, help: Say("options.flashes.help")};
+        case "fire": return {label: Say("options.fire"), kind: "toggle", fallback: 1, help: Say("options.fire.help")};
+        case "dark": return {label: Say("options.dark"), kind: "volume", fallback: 0, help: Say("options.dark.help")};
         case "assist_hearts": return {label: Say("options.assist_hearts"), kind: "toggle", fallback: 0, help: Say("options.assist_hearts.help")};
         case "assist_rupees": return {label: Say("options.assist_rupees"), kind: "toggle", fallback: 0, help: Say("options.assist_rupees.help")};
         case "updates": return {label: Say("options.updates"), kind: "link", fallback: 0, help: Say("options.updates.help")};
@@ -255,6 +261,8 @@ function NovaOption_Get(row) {
         case "look_invert": return global.NovaLookInvert ? 1 : 0;
         case "shaking": return global.NovaShaking;
         case "flashes": return global.NovaFlashes;
+        case "fire": return global.NovaFlickeringFire ? 1 : 0;
+        case "dark": return global.NovaDarkRooms;
         case "assist_hearts": return NovaAssist_On(NovaAssist.Hearts) ? 1 : 0;
         case "assist_rupees": return NovaAssist_On(NovaAssist.Rupees) ? 1 : 0;
     }
@@ -366,6 +374,14 @@ function NovaOption_Set(row, value) {
         case "flashes":
             global.NovaFlashes = value;
             NovaOption_Write("Accessibility", "Flashes", value);
+            break;
+        case "fire":
+            global.NovaFlickeringFire = value == 1;
+            NovaOption_Write("Accessibility", "FlickeringFire", value);
+            break;
+        case "dark":
+            global.NovaDarkRooms = value;
+            NovaOption_Write("Accessibility", "DarkRooms", value);
             break;
         case "assist_hearts": NovaAssist_Set(NovaAssist.Hearts, value == 1); break;
         case "assist_rupees": NovaAssist_Set(NovaAssist.Rupees, value == 1); break;
@@ -526,9 +542,9 @@ function NovaOptions_Step(state, close) {
 
 // On the glass of a phone rows are as high as a finger. Fewer of them have room then, so the list gets all of the height of the page, and the help, which
 // has a panel of its own below it otherwise, stands below the picture. There it may be so high: `low`. The same in a high window, whose rows get more room
-function NovaOptions_Layout(low = 106) {
+function NovaOptions_Layout(low = 106, beside = false) {
     var layout = {tabs_y: 5, list_x: 25, list_y: 28, list_w: 214, list_h: 134, row_x: 33, row_w: 198, picture_x: 247, picture_w: 128, picture_h: 134,
-        help_y: 170, help_h: 48, tall: NovaTouch_There() || global.NovaUI.more > 0, value_right: 220, value_center: 184};
+        help_y: 170, help_h: 48, tall: beside || NovaTouch_There() || global.NovaUI.more > 0, value_right: 220, value_center: 184};
     if (!layout.tall) return layout;
     var bottom = NovaMenu_Bottom();
     layout.list_y = 26;
@@ -633,7 +649,7 @@ function NovaOptions_DrawValue(row, info, middle, focused) {
 }
 
 function NovaOptions_DrawList(state) {
-    var layout = NovaOptions_Layout();
+    var layout = NovaOptions_Layout(106, state.tabs[state.tab] == "accessibility");
     // The last tab has something to say about the device, at the foot of the page
     var about = state.tabs[state.tab] == "about";
     var foot_w = layout.tall ? layout.list_w - 28 : 322;

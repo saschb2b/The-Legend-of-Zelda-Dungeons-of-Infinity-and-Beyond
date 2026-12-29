@@ -219,8 +219,9 @@ WALKS = {
     'accessibility': ('book', MENU, """
         up up A R*4 =options_Accessibility_row_0_at_10 @shaking
         left*10 =at_0 @still down =at_10 @flashes left*10 =at_0 @glow
+        down =at_1 @fire A =at_0 @steady down =at_0 @dark right*10 =at_10 @lighter
         down =at_0 @hearts A =at_1 @hearts-on A down =at_0 @rupees A =at_1
-        X =asks_row_0 @restore down A =at_0 up*2 =at_10 up =at_10 B =menu_home"""),
+        X =asks_row_0 @restore down A =at_0 up*2 =at_0 up =at_1 up =at_10 up =at_10 B =menu_home"""),
     'options': ('book', MENU, '''
         up up A =options_Game_row_0 @game down @game-messages down @game-title down @game-seasons A @game-seasons-on A
         down =Game_row_4_at_1 @game-lantern A =Game_row_4_at_0 @game-lantern-off X down A =Game_row_4_at_1 R =options_Display @display-view up @display-benchmark up @display-rate A @display-rate-on A @display-rate-details A
@@ -304,7 +305,7 @@ WALKS = {
     'taps': ('book', MENU, '''
         110,197 =menu_options_Game_row_0 169,13 =options_Audio_row_0_at_0 @audio 166,45 =Audio_row_0_at_5 @music-half 60,45 =Audio_row_0_at_5 166,97 =Audio_row_2_at_5 @still 180,97 =Audio_row_2_at_7
         166,97>166,45~20 =Audio_row_2_at_7 180,97>209,97~30 =Audio_row_2_at_10 @dragged 202,97>137,99~30 =Audio_row_2_at_1 180,45>209,45~30 =Audio_row_0_at_5
-        278,13 =options_Accessibility_row_0_at_10 170,74 =row_0_at_10 130,56 =row_0_at_0 60,120 =Accessibility_row_2_at_0 210,120 =Accessibility_row_2_at_1 @hearts-on 210,147 =Accessibility_row_3_at_0 210,147 =Accessibility_row_3_at_1 210,147 =Accessibility_row_3_at_0
+        278,13 =options_Accessibility_row_0_at_10 170,74 =row_0_at_10 130,56 =row_0_at_0 60,175 =Accessibility_row_4_at_0 210,175 =Accessibility_row_4_at_1 @hearts-on 210,200 =Accessibility_row_5_at_0 210,200 =Accessibility_row_5_at_1 210,200 =Accessibility_row_5_at_0
         28,13 =options_Controls 28,13 =options_Audio 372,13 =options_Controls 329,13 =options_About 60,71 =About_row_1 60,71 =menu_credits 229,207 @credits-2 365,241 =menu_options
         222,13 =options_Controls 218,71 =Controls_buttons_row_1 365,241 =Controls_row_1 60,45 =Controls_row_0 60,45 =Controls_buttons_row_1 80,60 =buttons_row_2 80,60 =waits 365,241 =row_2_says_Cancelled 108,162 @further 108,162 108,162 @end 108,13 @up 108,13 108,13 =buttons_row_2 80,120>80,40 +20 =buttons_row_2 @pulled 365,241 =Controls_row_0
         215,241>215,200~20 =Controls_row_0 215,241 =asks_row_0 @asks 40,45 =asks_row_0 200,149>200,190~20 =asks_row_0 200,122>200,149~20 =asks_row_0 200,149 =options_Controls_row_0 365,241 =menu_home_row_4

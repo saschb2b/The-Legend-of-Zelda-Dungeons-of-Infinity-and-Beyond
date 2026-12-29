@@ -18,6 +18,7 @@ varying vec2 v_vPosition;
 uniform float Alpha;
 
 // Light. 0 is the room, 1 the next one while the picture moves over to it.
+uniform float Lighting_Lift;
 uniform bvec2 Lighting_Status;       // light at all, lamps
 uniform bvec2 Lighting_RoomStatus;   // light in room 0, in room 1
 uniform vec4 Lighting_RoomBoundary0; // left, top, right, bottom
@@ -60,6 +61,16 @@ bool Inside(vec4 Boundary)
 	return v_vPosition.x >= Boundary.x && v_vPosition.x <= Boundary.z + 1.0 && v_vPosition.y >= Boundary.y && v_vPosition.y <= Boundary.w + 1.0;
 }
 
+// Brighten the shadows after the room's lights. Preserve black and the shape of the lit area.
+vec4 LiftShadows(vec4 pixel)
+{
+    if (Lighting_Lift > 0.0) {
+        float shade = 1.0 + 8.0 * max(pixel.r, max(pixel.g, pixel.b));
+        pixel.rgb *= 1.0 + 3.0 * Lighting_Lift / (shade * shade);
+    }
+    return pixel;
+}
+
 vec4 DoLighting_Room0(vec4 Pixel)
 {
 	if (!Lighting_Status.x || !Lighting_RoomStatus.x || !Inside(Lighting_RoomBoundary0)) return Pixel;
@@ -71,7 +82,7 @@ vec4 DoLighting_Room0(vec4 Pixel)
 		Light.rgb += Lamp(Lighting_LightArray_Pos0[i], Lighting_LightArray_RGB0[i]);
 	}
 	Light.rgb += LinksLamp();
-	return Light * Pixel;
+	return LiftShadows(Light * Pixel);
 }
 
 vec4 DoLighting_Room1(vec4 Pixel)
@@ -85,7 +96,7 @@ vec4 DoLighting_Room1(vec4 Pixel)
 		Light.rgb += Lamp(Lighting_LightArray_Pos1[i], Lighting_LightArray_RGB1[i]);
 	}
 	Light.rgb += LinksLamp();
-	return Light * Pixel;
+	return LiftShadows(Light * Pixel);
 }
 
 vec4 DoColor(vec4 Pixel)

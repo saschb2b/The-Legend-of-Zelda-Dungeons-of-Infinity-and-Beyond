@@ -5196,6 +5196,26 @@ msgctxt "options.flashes.help"
 msgid "How bright lightning and explosions get. At 0 the storm leaves only a soft glow."
 msgstr "Éclat de la foudre et des explosions. À 0, il ne reste qu’une lueur dans les nuages."
 
+#. A row in Accessibility, one line.
+msgctxt "options.fire"
+msgid "Flickering fire"
+msgstr "Feu vacillant"
+
+#. Help below the option, two lines.
+msgctxt "options.fire.help"
+msgid "Turn off the flicker to keep the light steady. The flames still move."
+msgstr "Désactivez cette option pour stabiliser la lumière. Les flammes bougent encore."
+
+#. A row in Accessibility, one line.
+msgctxt "options.dark"
+msgid "Light in dark rooms"
+msgstr "Lueur dans le noir"
+
+#. Help below the option, two lines.
+msgctxt "options.dark.help"
+msgid "Brighten the shadows in dark rooms. At 0 they stay as they are."
+msgstr "Éclaircit les ombres dans les salles obscures. À 0, elles restent inchangées."
+
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
 msgstr "Cœurs infinis"

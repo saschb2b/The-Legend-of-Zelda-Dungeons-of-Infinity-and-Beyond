@@ -365,6 +365,20 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
             NovaStage_Shade(px, py, 36, 0.7);
             NovaPen_Stroke([8, -54, -10, -29, 9, -32, -8, -8], px, py, 1, 1, 5, merge_color(#675C78, #FFFADE, value / 10), 1);
             break;
+        case "fire":
+            // Keep the flame burning without pulsing the sample itself.
+            NovaSoft_Draw(NovaSoft.Pool, px - 41, py - 67, 82, 77, #FF9A42, 0.6);
+            NovaOptions_DrawThing(sTorch_Lit, (current_time div 130) mod 4, px, py, 1.9, c_white, false);
+            if (value) {
+                for (var side = -1; side <= 1; side += 2)
+                    NovaPen_Stroke([0, -13, 5, -4, 1, 3, 5, 11], px + side * 24, py - 27, 1, side, 1.4, NovaGold, 0.9);
+            }
+            break;
+        case "dark":
+            var lift = value / 10;
+            NovaSoft_Draw(NovaSoft.Pool, px - 49, py - 72, 98, 84, #ACC1F4, 0.08 + 0.55 * lift);
+            NovaOptions_DrawThing(sPot, 0, px, py, 2.4, merge_color(#514967, c_white, lift), false);
+            break;
         case "assist_hearts":
             var beat = value ? 1 + 0.05 * power(0.5 + 0.5 * sin(current_time / 260), 4) : 1;
             NovaStage_Shade(px, py, 34, 0.7);

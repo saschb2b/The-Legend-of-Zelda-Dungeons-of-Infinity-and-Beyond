@@ -67,6 +67,8 @@ Both views show the same pages, except three that keep their classic drawing in 
 
 On the title and in pause, *Accessibility* takes the place of *Assist*. The headings in the list take space but never focus. *Play* still belongs to each player in `nova-menu.ini` under `[Assist]`. The picture belongs to the device in `options.ini` under `[Accessibility]`. Both views use it, including both halves of a shared screen. A friend joining over the wire reads it again on their device in `NovaOptions_ReadDevice`.
 
+- *Flickering fire* keeps the lights of flames steady when off. The fire still burns and leans in a draught. The game still rolls each change of radius.
+- *Light in dark rooms* goes from 0 to 10. It lifts the visible shadows of a dark room after lighting, leaving black unchanged. It never opens a room, creates a light or changes what is drawn.
 - *Shaking* and *Flashes* go from 10 (the usual picture) down to 0. The previews never shake or flash.
 - Even at 0 the camera rolls both random numbers. Only the displacement of the picture changes. The storm also keeps its time and the game keeps its own light values. A quiet storm has one glow instead of the stroke and the dark after it. The explosions still show where they hit.
 
