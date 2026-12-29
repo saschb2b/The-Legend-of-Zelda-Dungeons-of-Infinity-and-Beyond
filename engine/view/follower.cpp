@@ -102,7 +102,7 @@ void Follower::follow_outside(const EyeRooms& rooms, const Wish& wish, bool jump
     eye_.away = std::max(way_.at, kNearest);
     eye_.x = x_ + std::cos(wish.turn * kDegree) * aside_.at;
     eye_.y = y_ + std::sin(wish.turn * kDegree) * aside_.at;
-    for (int side = 0; side < Leaning::kSides; side++) lean_low_[side].go(0, 1, passed, true), lean_above_[side].go(0, 1, passed, true);
+    for (int side = 0; side < Leaning::kSides; side++) lean_low_[side].go(0, 1, passed, true);
     door_.go(0, 1, passed, true);
     for (int side = 0; side < Leaning::kSides; side++) leaning_.sides[side] = leaning_.above[side] = 0;
     leaning_.there = false;
@@ -238,13 +238,13 @@ Follower::Reach Follower::reach_to(const EyeRooms& rooms, int here, double x, do
     return {corner ? near_x : across, corner ? near_y : down, corner};
 }
 
-// Around him are these walls. Only a wall over which the eye has gone gives way, each of the four for itself: its face leans only as far as it has to
-// so that one sees him down to his feet and a little floor around him, while the stones above it lie down behind it. As long as a wall leans it does not jump.
+// Around him are these walls. Only a wall over which the eye has gone gives way, each of the four for itself, while every wall at which one looks
+// stands upright. As long as a wall leans it does not jump.
 void Follower::lean_walls(const EyeRooms& rooms, int here, bool jumped, int passed) {
-    constexpr double kMost = 400, kStep = 9, kBegins = 26, kSteepEnough = 40, kBesideIt = 9, kFloor = 6, kClearFeet = 1.5;
+    constexpr double kMost = 400, kStep = 9, kBegins = 26, kSteepEnough = 40, kBesideIt = 9;
     const double sine = std::sin(eye_.turn * kDegree), cosine = std::cos(eye_.turn * kDegree), level = eye_.away * std::cos(eye_.down * kDegree);
     double eye_x = eye_.x - sine * level, eye_y = eye_.y + cosine * level;
-    const double up = eye_.z + eye_.away * std::sin(eye_.down * kDegree) - leaning_.foot, door = std::clamp(door_.at, 0.0, 1.0);
+    const double door = std::clamp(door_.at, 0.0, 1.0);
     bool is_east = eye_x > free_x_, is_south = eye_y > free_y_;
     if (rooms.is_free(here, free_x_, free_y_)) {
         const Leaning now = leaning_;
@@ -270,43 +270,26 @@ void Follower::lean_walls(const EyeRooms& rooms, int here, bool jumped, int pass
         leaning_.corner = reach.corner;
     }
     leaning_.there = true;
-    const double eye_up = eye_.z + eye_.away * std::sin(eye_.down * kDegree) - leaning_.foot, h = leaning_.high();
     double raw[Leaning::kSides] = {leaning_.west - eye_x, leaning_.north - eye_y, eye_x - leaning_.east, eye_y - leaning_.south};
     if (leaning_.corner) {
         const int across_side = is_east ? Leaning::kEast : Leaning::kWest, down_side = is_south ? Leaning::kSouth : Leaning::kNorth;
         const double both = std::min(raw[across_side], raw[down_side]);
         raw[across_side] = raw[down_side] = both;
     }
-    const double his_before[Leaning::kSides] = {his_x_ - leaning_.west, his_y_ - leaning_.north, leaning_.east - his_x_, leaning_.south - his_y_};
     const double steep = smooth(kBegins, kSteepEnough, eye_.down), open_door = 1 - smooth(0.6, 0.95, door), open_eye = 1 - smooth(0.5, 0.95, door);
     double need_low[Leaning::kSides] = {}, need_above[Leaning::kSides] = {};
     lean_for_eye(rooms, here, need_low, need_above);
     const double eps = 1e-3;
     for (int side = 0; side < Leaning::kSides; side++) {
         const double beyond = raw[side];
-        double for_feet = 0, for_above = 0;
-        if (beyond > 0 && eye_up > 0) {
-            const double clear = kClearFeet * smooth(0, 4, beyond), floor_before = std::max(his_before[side] - kFloor, 0.0);
-            if (eye_up > h) {
-                const double back = (beyond * h - floor_before * (eye_up - h)) / eye_up;
-                for_feet = back > 0 ? std::clamp((back + clear) / (Leaning::kBack * h), 0.0, 1.0) : 0;
-                for_above = leaning_.needed_above(beyond + clear, eye_up, for_feet);
-            } else {
-                for_feet = leaning_.needed_low(beyond + clear, eye_up);
-            }
-        }
-        const double target_low = for_feet * steep * open_door;
-        const double target_above = std::max({target_low, for_above * steep * open_door, smooth(0, 24, beyond) * steep * open_door});
-        lean_low_[side].go(target_low, 0.42, passed, jumped);
-        lean_above_[side].go(target_above, 0.42, passed, jumped);
-        if (target_low <= 0 && lean_low_[side].at < eps && std::fabs(lean_low_[side].speed) < eps) lean_low_[side].at = lean_low_[side].speed = 0;
-        if (target_above <= 0 && lean_above_[side].at < eps && std::fabs(lean_above_[side].speed) < eps) lean_above_[side].at = lean_above_[side].speed = 0;
-        const double floor_low = std::max(for_feet, need_low[side]) * open_eye;
+        const double target = smooth(0, 9, beyond) * steep * open_door;
+        lean_low_[side].go(target, 0.42, passed, jumped);
+        if (target <= 0 && lean_low_[side].at < eps && std::fabs(lean_low_[side].speed) < eps) lean_low_[side].at = lean_low_[side].speed = 0;
+        const double floor_low = need_low[side] * open_eye;
         leaning_.sides[side] = std::clamp(std::max(lean_low_[side].at, floor_low), 0.0, 1.0);
-        const double floor_above = std::max({leaning_.sides[side], for_above * open_eye, need_above[side] * open_eye});
-        leaning_.above[side] = std::clamp(std::max(lean_above_[side].at, floor_above), 0.0, 1.0);
+        const double floor_above = std::max(leaning_.sides[side], need_above[side] * open_eye);
+        leaning_.above[side] = std::clamp(floor_above, 0.0, 1.0);
     }
-    static_cast<void>(up);
 }
 
 // How far each wall has to lean at least, so that an eye that is behind its face is before it again, with all that its picture begins with

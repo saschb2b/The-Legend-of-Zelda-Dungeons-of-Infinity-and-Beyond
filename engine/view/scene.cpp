@@ -868,7 +868,10 @@ bool Scene::is_before(const Relief::Part& part) const {
 double Scene::above_gone(const RoomModel& room) const {
     if (!camera.is_around() || !room.relief.closed) return 0;
     const double crown = room.relief.walls ? room.relief.walls->base() + room.relief.walls->high() : static_cast<double>(kWallHeight);
-    const double part = std::clamp((static_cast<double>(camera.eye().z) - (crown - 2)) / 12.0, 0.0, 1.0);
+    const double high = std::clamp((static_cast<double>(camera.eye().z) - (crown + 8)) / 14.0, 0.0, 1.0);
+    // camera.cosine() is sin(down): keep storeys as today for a low eye (~12 deg), fade softly as the eye looks down over the crown (20..30 deg).
+    const double down = std::clamp((camera.cosine() - 0.342) / (0.500 - 0.342), 0.0, 1.0);
+    const double part = high * down;
     return part * part * (3 - 2 * part);
 }
 

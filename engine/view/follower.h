@@ -107,7 +107,7 @@ private:
     Soft way_, more_;                  // Outside: from him to the eye, and so much further down than it wants to it looks by now
     Soft aside_;                       // It goes around a place so far beside him.
     Soft back_, door_;                                      // Inside: so far behind him it is, from 0 to 1 how much of a door there is,
-    Soft lean_low_[Leaning::kSides], lean_above_[Leaning::kSides];  // how much each of the four walls leans, and how far its upper stones lie down,
+    Soft lean_low_[Leaning::kSides];  // how much each of the four walls leans back,
     Soft looks_ahead_;                 // and so far before him lies what it looks at,
     Soft into_ahead_, into_beside_;    // or so far before him and to the right of him, into the room, where it looks from above
 };

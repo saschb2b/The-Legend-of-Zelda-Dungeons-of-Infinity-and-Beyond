@@ -49,7 +49,7 @@ private:
     bool is_solid(int column, int row) const;
     bool has_face(Way way, int line, int at) const;
     bool has_storey(const Run& run) const;  // of the building (upper_storey.h). A wall that juts into the room has none, and one in the south only in a house.
-    bool is_inner(const Run& run) const;    // Floor of this room lies beyond its line, so its dark upper storey would stand before lit floor.
+    bool is_inner(const Run& run) const;    // Open floor of this room lies beyond it (or on both sides of its tip), so its dark upper storey would stand before lit floor.
     void add_inner_caps(CellGrid::Storey storey, std::vector<Corner>& to) const;
     int thickness(Way way, int line, int at) const;
     void find(Way way);
@@ -70,7 +70,6 @@ private:
     const std::vector<UpperStorey::Run> storeys_;
     std::vector<Opening> openings_;
     std::vector<Run> runs_;  // all of their faces without a height
-    double floor_west_ = 1e9, floor_east_ = -1e9, floor_north_ = 1e9, floor_south_ = -1e9;
 };
 
 }  // namespace beyond

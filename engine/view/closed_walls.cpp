@@ -27,16 +27,6 @@ uint32_t byte(double part) { return static_cast<uint32_t>(std::clamp(part, 0.0, 
 
 ClosedWalls::ClosedWalls(const Walls& walls, const WallCourses* courses, const WallDrawing* drawing, const std::vector<Door>& doors, CellGrid::Over over)
     : walls_(walls), courses_(courses), drawing_(drawing), over_(over), storeys_(over == CellGrid::kStorey ? find_upper_runs(walls) : over == CellGrid::kRoof ? find_runs_around(walls) : std::vector<UpperStorey::Run>()), openings_(openings_of(walls, doors)) {
-    for (int row = 0; row < walls_.height(); row++) {
-        for (int column = 0; column < walls_.width(); column++) {
-            const Walls::Tile& tile = walls_.tile(column, row);
-            if (!tile.inner || is_solid(column, row) || tile.shaft) continue;
-            floor_west_ = std::min(floor_west_, walls_.x() + column * kTile);
-            floor_east_ = std::max(floor_east_, walls_.x() + (column + 1) * kTile);
-            floor_north_ = std::min(floor_north_, walls_.y() + row * kTile);
-            floor_south_ = std::max(floor_south_, walls_.y() + (row + 1) * kTile);
-        }
-    }
     for (const Way way : kWays) {
         // Of a cliff wall_faces.h has all the others.
         if (!walls.is_cliff() || way == WallCourses::kNorth) find(way);
@@ -232,43 +222,61 @@ void ClosedWalls::add(CellGrid::Storey storey, std::vector<Corner>& to, std::vec
 }
 
 bool ClosedWalls::is_inner(const Run& run) const {
-    constexpr double kEps = 0.5;
-    if (floor_west_ >= floor_east_ || floor_north_ >= floor_south_) return false;
-    switch (run.way) {
-        case WallCourses::kSouth: return floor_north_ < run.line - kEps;
-        case WallCourses::kNorth: return floor_south_ > run.line + kEps;
-        case WallCourses::kEast: return floor_west_ < run.line - kEps;
-        case WallCourses::kWest: return floor_east_ > run.line + kEps;
+    const bool across = goes_across(run.way);
+    const int in = inward(run.way), lines = across ? walls_.height() : walls_.width();
+    const double start = across ? walls_.x() : walls_.y(), zero = across ? walls_.y() : walls_.x();
+    const int line = static_cast<int>(std::lround((run.line - zero) / kTile)) - (in < 0 ? 1 : 0);
+    const int first_tile = static_cast<int>(std::lround((run.from - start) / kTile));
+    const int last_tile = static_cast<int>(std::lround((run.to - start) / kTile));
+    for (int at = first_tile; at < last_tile; at++) {
+        for (int deep = 1; ; deep++) {
+            const int step = line + in * deep;
+            if (step < 0 || step >= lines) break;
+            const int column = across ? at : step, row = across ? step : at;
+            const Walls::Tile& tile = walls_.tile(column, row);
+            if (!tile.inner) break;
+            if (!is_solid(column, row) && !tile.shaft) return true;
+        }
     }
-    return false;
+    return run.first.kind == WallCourses::End::kOuter && run.last.kind == WallCourses::End::kOuter;
 }
 
 // Level stone over every solid tile of a room that has interior walls, closing the crown of thick walls and of junctions with outer walls.
+// A darker mortar seal sits below the coping stones' front bevels so no light shines through stone joints.
 void ClosedWalls::add_inner_caps(CellGrid::Storey storey, std::vector<Corner>& to) const {
-    const double crown = walls_.base() + walls_.high() - (courses_ && courses_->has(storey) ? 0.15 : 0.0);
-    const double lean = kTile * walls_.lean();
     const bool has_courses = courses_ && courses_->has(storey);
+    const double top_z = walls_.base() + walls_.high() - (has_courses ? 0.35 : 0.0);
+    const double seal_z = walls_.base() + walls_.high() - 2.0;
+    const double lean = kTile * walls_.lean();
     const WallStones::Spot spot = WallStones::colour(WallStones::kOfTops);
-    const uint32_t colour = 0x80u | (0x80u << 8) | (0xe8u << 16) | (byte(255 * WallCourses::kOnEdge) << 24);
+    const uint32_t top_colour = 0x80u | (0x80u << 8) | (byte(255 * WallCourses::kPlainInStone) << 16) | (byte(255 * WallCourses::kOnEdge) << 24);
+    const uint32_t seal_colour = 0x80u | (0x80u << 8) | (byte(255 * 0.25) << 16) | (byte(255 * 0.70) << 24);
+    const auto add_quad = [&](double west, double east, double north, double south, double z, uint32_t colour) {
+        if (east <= west || south <= north) return;
+        const float u0 = static_cast<float>(has_courses ? spot.x + 0.25 + WallCourses::kRoof + WallCourses::kPlain : west);
+        const float u1 = static_cast<float>(has_courses ? spot.x + 0.75 + WallCourses::kRoof + WallCourses::kPlain : east);
+        const float v0 = static_cast<float>(has_courses ? spot.y + 0.25 : north);
+        const float v1 = static_cast<float>(has_courses ? spot.y + 0.75 : south);
+        const float fz = static_cast<float>(z);
+        to.push_back({static_cast<float>(east), static_cast<float>(north), fz, colour, u1, v0});
+        to.push_back({static_cast<float>(west), static_cast<float>(north), fz, colour, u0, v0});
+        to.push_back({static_cast<float>(west), static_cast<float>(south), fz, colour, u0, v1});
+        to.push_back({static_cast<float>(east), static_cast<float>(south), fz, colour, u1, v1});
+    };
+    const double bevel = has_courses ? 2.2 : 0.0;
     for (int row = 0; row < walls_.height(); row++) {
         const double top = walls_.y() + row * kTile, bottom = top + kTile;
         for (int column = 0; column < walls_.width(); column++) {
             const double left = walls_.x() + column * kTile, right = left + kTile;
             if (!walls_.tile(column, row).inner || !is_solid(column, row)) continue;
-            const double west = left + (is_solid(column - 1, row) ? 0 : lean);
-            const double east = right - (is_solid(column + 1, row) ? 0 : lean);
-            const double north = top + (is_solid(column, row - 1) ? 0 : lean);
-            const double south = bottom - (is_solid(column, row + 1) ? 0 : lean);
-            if (east <= west || south <= north) continue;
-            const float u0 = static_cast<float>(has_courses ? spot.x + 0.25 + WallCourses::kRoof + WallCourses::kPlain : west);
-            const float u1 = static_cast<float>(has_courses ? spot.x + 0.75 + WallCourses::kRoof + WallCourses::kPlain : east);
-            const float v0 = static_cast<float>(has_courses ? spot.y + 0.25 : north);
-            const float v1 = static_cast<float>(has_courses ? spot.y + 0.75 : south);
-            const float z = static_cast<float>(crown);
-            to.push_back({static_cast<float>(east), static_cast<float>(north), z, colour, u1, v0});
-            to.push_back({static_cast<float>(west), static_cast<float>(north), z, colour, u0, v0});
-            to.push_back({static_cast<float>(west), static_cast<float>(south), z, colour, u0, v1});
-            to.push_back({static_cast<float>(east), static_cast<float>(south), z, colour, u1, v1});
+            const bool open_w = !is_solid(column - 1, row), open_e = !is_solid(column + 1, row);
+            const bool open_n = !is_solid(column, row - 1), open_s = !is_solid(column, row + 1);
+            add_quad(left + (open_w ? lean + bevel : 0), right - (open_e ? lean + bevel : 0),
+                     top + (open_n ? lean + bevel : 0), bottom - (open_s ? lean + bevel : 0), top_z, top_colour);
+            if (has_courses) {
+                add_quad(left + (open_w ? lean - 0.4 : 0), right - (open_e ? lean - 0.4 : 0),
+                         top + (open_n ? lean - 0.4 : 0), bottom - (open_s ? lean - 0.4 : 0), seal_z, seal_colour);
+            }
         }
     }
 }
