@@ -166,34 +166,30 @@ float past_prison_bars(vec2 at, float soft) {
     return his > 0.0 ? much * (1.0 - 0.80 * his * past_edge(beside_watcher(at), soft)) : much;
 }
 #endif
-float passes(vec2 at, float soft) {
+#ifndef TALL_WINDOW
+float passes_plain(vec2 at, float soft) {
 #ifndef WALL_WINDOW
     if (Pane.x > 10.5) {
-#ifndef TALL_WINDOW
         if (abs(Pane.x - 15.0) < 0.5) return in_wood(at);
         if (Pane.x > 15.5 && Pane.x < 16.5) return past_lead(at, soft);
-#endif
         return past_prison_bars(at, soft);
     }
-#ifdef TALL_WINDOW
-    float wide = 1.0 + 0.6 * clamp(2.5 * soft - 0.4, 0.0, 1.0);
-    return past_edge(outside_of(at) + 0.5, soft) * past_bar(abs(at.x) - 4.0, 0.7 * wide, soft) * past_bars(at.y - Pane.z, 9.5, 0.38 * wide, soft);
-#else
-    if (Pane.x > 9.5) {
-        // Three lights side by side below one round head, with small panes. On a floor its bars are a little wider, or nobody would see them there.
-        float wide = 1.0 + 0.6 * clamp(2.5 * soft - 0.4, 0.0, 1.0);
-        return past_edge(outside_of(at) + 0.5, soft) * past_bar(abs(at.x) - 4.0, 0.7 * wide, soft) * past_bars(at.y - Pane.z, 9.5, 0.38 * wide, soft);
-    }
-    if (Pane.x > 7.5) return between_leaves(at, max(soft, 2.2));
+    if (Pane.x > 7.5 && Pane.x <= 9.5) return between_leaves(at, max(soft, 2.2));
 #endif
-#endif
-#ifndef TALL_WINDOW
     if (Pane.x > 1.5 && Pane.x < 2.5) {
         // Two lights below a round one
         float lights = min(arch_of(vec2(abs(at.x) - 3.5, at.y), vec2(2.8, 0.0), -2.2, Pane.z - 0.9), length(at + vec2(0.0, 7.6)) - 2.9);
         return past_edge(lights, soft) * past_bars(at.y - 1.4, 4.6, 0.28, soft);
     }
-    float much = past_edge(outside_of(at), soft);
+    float out_d = outside_of(at);
+#ifndef WALL_WINDOW
+    if (Pane.x > 9.5) {
+        // Three lights side by side below one round head, with small panes. On a floor its bars are a little wider, or nobody would see them there.
+        float wide = 1.0 + 0.6 * clamp(2.5 * soft - 0.4, 0.0, 1.0);
+        return past_edge(out_d + 0.5, soft) * past_bar(abs(at.x) - 4.0, 0.7 * wide, soft) * past_bars(at.y - Pane.z, 9.5, 0.38 * wide, soft);
+    }
+#endif
+    float much = past_edge(out_d, soft);
     if (Pane.x < 1.5) {
         // Small panes in lead, and a cross of wood. In the light on a floor both are a little wider, or nobody would see them there.
         float wide = 1.0 + 0.6 * min(soft * 2.0, 1.0);
@@ -201,7 +197,6 @@ float passes(vec2 at, float soft) {
         return much * past_bar(at.x, 0.78 * wide, soft) * past_bar(at.y, 0.62 * wide, soft);
     }
     if (Pane.x < 3.5) return much * past_bar(abs(at.x) - 4.0, 1.0, soft) * past_bar(abs(at.y - 1.4) - 2.8, 0.7, soft);
-    if (Pane.x < 4.5) return past_jewel(at, Pane.yz, jewel_in(at, Pane.yz).y, soft);
     if (Pane.x < 5.5) return much * past_bar(at.x, 0.36, soft) * past_bars(at.y - 1.0, 5.2, 0.32, soft);
 #ifdef WALL_WINDOW
     return much * past_bar(at.y - 1.0, 0.5, soft);
@@ -209,6 +204,16 @@ float passes(vec2 at, float soft) {
     if (Pane.x < 6.5) return much * past_bar(at.y - 1.0, 0.5, soft);
     return much * past_bars(at.x, 5.6, 0.95, soft) * past_bars(at.y - 5.6, 11.2, 0.80, soft);
 #endif
+}
+#endif
+float passes(vec2 at, float soft) {
+#ifdef TALL_WINDOW
+    if (Pane.x > 10.5) return past_prison_bars(at, soft);
+    float wide = 1.0 + 0.6 * clamp(2.5 * soft - 0.4, 0.0, 1.0);
+    return past_edge(outside_of(at) + 0.5, soft) * past_bar(abs(at.x) - 4.0, 0.7 * wide, soft) * past_bars(at.y - Pane.z, 9.5, 0.38 * wide, soft);
+#else
+    if (Pane.x > 3.5 && Pane.x < 4.5) return past_jewel(at, Pane.yz, jewel_in(at, Pane.yz).y, soft);
+    return passes_plain(at, soft);
 #endif
 }
 vec3 stained(vec2 at) {
@@ -226,6 +231,18 @@ vec3 stained(vec2 at) {
 #ifndef ONE_WINDOW
 // The same where the light is so soft that one small pane runs into the next
 vec3 stained(vec2 at, float soft) { return Pane.x > 10.5 ? mix(vec3(1.0), Others.rgb, mix(other_pane(at), Others.a, smoothstep(3.4, 4.4, soft))) : stained(at); }
+// Combines stained() and passes() so jewel_in() is evaluated once per stained-glass window instead of twice.
+vec3 pane_lit(vec2 at, float soft, float stain_soft, bool fade_blue) {
+    if (Pane.x > 3.5 && Pane.x < 4.5) {
+        vec2 stn = jewel_in(at, Pane.yz);
+        vec3 st = blossom(at, stn.x);
+        if (fade_blue) st *= 1.0 - 0.6 * smoothstep(1.02, 1.12, st.b);
+        return st * past_jewel(at, Pane.yz, stn.y, soft);
+    }
+    vec3 st = Pane.x > 10.5 ? mix(vec3(1.0), Others.rgb, stain_soft >= 0.0 ? mix(other_pane(at), Others.a, smoothstep(3.4, 4.4, stain_soft)) : other_pane(at)) : vec3(1.0);
+    if (fade_blue) st *= 1.0 - 0.6 * smoothstep(1.02, 1.12, st.b);
+    return st * passes_plain(at, soft);
+}
 #endif
 )";
 
@@ -350,7 +367,8 @@ float lake_rows(vec3 at, float least) {
         float side = north ? 0.0 : row.w > 0.0 ? 2.0 : 3.0;
         if (side == AcrossLake.w) day *= 1.0 - AcrossLake.z * (1.0 - smoothstep(61.0, 85.0, abs(axis - AcrossLake.y)));
         float soft = least + Falling.z * fallen;
-        float wet = least < 2.0 ? through_water(vec2(along, below), soft) : 1.0;
+        // Lake arches carry only underwater caustics (Falling.y <= 0), never rain threads on glass.
+        float wet = least < 2.0 && Falling.y < 0.0 ? mix(1.0, net_on(vec2(along, below), soft), -Falling.y) : 1.0;
         // The sill cuts off the foot of the shaft. Diffuse light from the sides is weaker than that from the north.
         float strength = smoothstep(7.0, 27.0, fallen) * (north ? 0.85 : 0.47);
         vec2 falls = north ? SunFall.xy : vec2(sign(row.w) * SunFall.y, SunFall.x);
@@ -362,40 +380,41 @@ float lake_rows(vec3 at, float least) {
 // Only light through a gap falls on the blades of spikes (kReliefFull). With this known at translation the driver can leave out
 // the whole lake and all the other kinds of windows in that second copy.
 vec3 sun_at(vec3 at, float least, bool gap) {
+    vec3 res = vec3(0.0);
     if (!gap && Pane.x > 15.5 && Pane.x < 16.5) {
         by_windows = vec2(0.0);
-        vec3 lake = Pane.w > 0.5 ? Sun * lake_rows(at, least) : vec3(0.0);
-        return BelowFall.z > 0.0 ? lake + below_at(at, least) : lake;
-    }
-    vec3 all = vec3(0.0);
-    vec2 near = vec2(0.0);
-    vec2 on = at.xy + SunFall.xy * at.z, falls = SunFall.xy;
-    for (int i = 0; i < 6; i++) {
-        if (float(i) >= Pane.w) break;
-        vec2 way = on - PaneAt[i].xy, place = vec2(dot(way, PaneTurn[i].xy), dot(way, PaneTurn[i].zw));
-        float fallen = PaneAt[i].z + place.y * PaneAt[i].w - at.z, grown = 1.0 + SunFall.z * max(fallen, 0.0), soft = (least + Falling.z * fallen) / grown;
-        place /= grown;
-        vec2 over = abs(place) - vec2(furthest(), Pane.z) * (Pane.x > 7.5 && Pane.x < 9.5 ? 1.35 : 1.0), middle = PaneAt[i].xy - SunFall.xy * PaneAt[i].z;
-        asked = float(i);
-        if (fallen < 0.5) continue;
-        near = max(near, in_picture(over * grown) * vec2(1.0 - Falling.w * fallen, 1.0));
-        if (gap || Pane.x == 14.0) {
-            all += vec3(through_gap(place, Pane.yz, fallen, at.z));
-            continue;
+        res = Pane.w > 0.5 ? Sun * lake_rows(at, least) : vec3(0.0);
+    } else {
+        vec3 all = vec3(0.0);
+        vec2 near = vec2(0.0);
+        vec2 on = at.xy + SunFall.xy * at.z, falls = SunFall.xy;
+        for (int i = 0; i < 6; i++) {
+            if (float(i) >= Pane.w) break;
+            vec2 way = on - PaneAt[i].xy, place = vec2(dot(way, PaneTurn[i].xy), dot(way, PaneTurn[i].zw));
+            float fallen = PaneAt[i].z + place.y * PaneAt[i].w - at.z, grown = 1.0 + SunFall.z * max(fallen, 0.0), soft = (least + Falling.z * fallen) / grown;
+            place /= grown;
+            vec2 over = abs(place) - vec2(furthest(), Pane.z) * (Pane.x > 7.5 && Pane.x < 9.5 ? 1.35 : 1.0), middle = PaneAt[i].xy - SunFall.xy * PaneAt[i].z;
+            asked = float(i);
+            if (fallen < 0.5) continue;
+            near = max(near, in_picture(over * grown) * vec2(1.0 - Falling.w * fallen, 1.0));
+            if (gap || Pane.x == 14.0) {
+                all += vec3(through_gap(place, Pane.yz, fallen, at.z));
+                continue;
+            }
+            if (max(over.x, over.y) > soft) continue;
+            all += (Pane.x > 3.5 && Pane.x < 4.5 ? Daylight[i].x : 1.0) * pane_lit(place, soft, least, false) * (1.0 - Falling.w * fallen) * (Falling.w > 0.0 ? clamp(0.12 * fallen - 1.0, 0.0, 1.0) : 1.0) * (least < 2.0 ? through_water(vec2(place.x + middle.x + middle.y, place.y), soft) : 1.0);
+            falls = (SunFall.xy + SunFall.z * (at.xy - middle)) / (1.0 + SunFall.z * (PaneAt[i].z - at.z));
         }
-        if (max(over.x, over.y) > soft) continue;
-        all += (Pane.x > 3.5 && Pane.x < 4.5 ? Daylight[i].x : 1.0) * stained(place, least) * passes(place, soft) * (1.0 - Falling.w * fallen) * (Falling.w > 0.0 ? clamp(0.12 * fallen - 1.0, 0.0, 1.0) : 1.0) * (least < 2.0 ? through_water(vec2(place.x + middle.x + middle.y, place.y), soft) : 1.0);
-        falls = (SunFall.xy + SunFall.z * (at.xy - middle)) / (1.0 + SunFall.z * (PaneAt[i].z - at.z));
+        by_windows = vec2(0.0);
+        if (near.x + all.r + all.b > 0.0) {
+            float past = past_walls(at, falls);
+            all *= past;
+            by_windows.x = near.x * past * dot(Sun, vec3(0.30, 0.59, 0.11));
+        }
+        by_windows.y = near.y;
+        res = all * Sun + thrown_at(at, least);
     }
-    by_windows = vec2(0.0);
-    if (near.x + all.r + all.b > 0.0) {
-        float past = past_walls(at, falls);
-        all *= past;
-        by_windows.x = near.x * past * dot(Sun, vec3(0.30, 0.59, 0.11));
-    }
-    by_windows.y = near.y;
-    all = all * Sun + thrown_at(at, least);
-    return BelowFall.z > 0.0 ? all + below_at(at, least) : all;
+    return BelowFall.z > 0.0 ? res + below_at(at, least) : res;
 }
 vec3 sun_at(vec3 at, float least) { return sun_at(at, least, false); }
 )";
