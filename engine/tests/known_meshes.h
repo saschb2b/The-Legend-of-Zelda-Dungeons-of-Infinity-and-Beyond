@@ -328,7 +328,7 @@ constexpr KnownMesh kKnownMeshes[] = {
     {"village/guests-plate", {"", "thin 35"}},
     {"village/hedge", {"hidden 133 through 120 spare 291 thin 68 floating 1", "through 44 spare 44 empty 36 floating 1"}},
     {"village/hens-nest", {"", ""}},
-    {"village/house", {"hidden 3161 through 1541 twice 131 spare 1347 small 1410 thin 368", "hidden 1514 through 1136 twice 64 spare 222 empty 316 small 481 thin 146 later 47"}},
+    {"village/house", {"hidden 3155 through 1541 twice 131 spare 1283 small 1410 thin 368", "hidden 1510 through 1136 twice 64 spare 162 empty 316 small 481 thin 146 later 47"}},
     {"village/house-door", {"hidden 235 through 54 twice 6 spare 27 empty 150 fans 4", "hidden 179 through 66 twice 6 spare 29 empty 126 dense 330 fans 2"}},
     {"village/house-walls", {"hidden 1723 through 894 twice 112 spare 4275 small 1046 thin 515", "hidden 1723 through 894 twice 112 spare 4275 small 3152 thin 515"}},
     {"village/jar-shelf", {"hidden 738 through 40 twice 12 small 880 thin 221", "hidden 396 through 39 twice 12 small 854 thin 252 dense 1015"}},
