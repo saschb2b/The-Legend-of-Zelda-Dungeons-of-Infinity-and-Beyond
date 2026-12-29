@@ -3,6 +3,7 @@
 #include <string>
 
 #include "core/log.h"
+#include "data/media.h"
 
 namespace beyond {
 
@@ -16,7 +17,9 @@ bool SoundFiles::load(int number, const Game& game, const Files& files, Mixer& m
     if (number > 0) {
         const std::string name = "audiogroup" + std::to_string(number) + ".dat";
         std::string error = "it is not there";
-        if (!files.read(name, group.file) || !read_audio_group({group.file.data(), group.file.size()}, sounds, error)) {
+        if (!files.read(name, group.file) ||
+            (game.from_tables && !check_media(name, {group.file.data(), group.file.size()}, error)) ||
+            !read_audio_group({group.file.data(), group.file.size()}, sounds, error)) {
             log_line("%s cannot be used, so its sounds stay silent: %s", name.c_str(), error.c_str());
             group.file = {};
             return false;

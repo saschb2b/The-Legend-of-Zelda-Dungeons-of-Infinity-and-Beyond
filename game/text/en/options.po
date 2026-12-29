@@ -568,6 +568,22 @@ msgid "Fly"
 msgctxt "options.between.help"
 msgid "Slide the rooms past each other, fade through black or fly over the doorway."
 
+#. A row in Accessibility, one line.
+msgctxt "options.fire"
+msgid "Flickering fire"
+
+#. Help below the option, two lines.
+msgctxt "options.fire.help"
+msgid "Turn off the flicker to keep the light steady. The flames still move."
+
+#. A row in Accessibility, one line.
+msgctxt "options.dark"
+msgid "Light in dark rooms"
+
+#. Help below the option, two lines.
+msgctxt "options.dark.help"
+msgid "Brighten the shadows in dark rooms. At 0 they stay as they are."
+
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
 

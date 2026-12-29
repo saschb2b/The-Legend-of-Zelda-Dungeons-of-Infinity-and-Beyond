@@ -72,7 +72,8 @@ Value font_add_letters(Call& call) {
     const size_t number = static_cast<size_t>(call.whole(0));
     if (!sprite || number >= game.sprites.size() || !call.engine().files.read(LetterSheet::kFile, file)) return -1;
     const LetterSheet sheet = LetterSheet::read({reinterpret_cast<const char*>(file.data()), file.size()}, game.sprites[number].name);
-    return new_font(drawing(call).add_letters(call.whole(0), sheet, call.whole(1)));
+    drawing(call).use_letters(call.engine().files.pack(), call.engine().texts.language());
+    return new_font(drawing(call).add_letters(call.whole(0), sheet, call.whole(1), game.sprites[number].name));
 }
 
 const Drawing::Font* font(Call& call) { return drawing(call).find_font(call.whole(0)); }

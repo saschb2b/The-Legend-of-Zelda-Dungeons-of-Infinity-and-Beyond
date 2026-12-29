@@ -27,7 +27,7 @@ function NovaSign_SoldOut() {
     draw_set_color(c_white);
     draw_set_halign(fa_left);
     draw_set_valign(fa_top);
-    draw_text(middle - word div 2, 6, text);
+    draw_text(middle - word div 2, beyond_line_words(text) == undefined ? 6 : 3, text);
     surface_reset_target();
     made[$ text] = sprite_create_from_surface(board, 0, 0, wide, 17, false, false, middle, 17);
     surface_free(board);
@@ -48,6 +48,6 @@ function NovaSign_Life(x, y, color, alpha) {
         draw_sprite_part_ext(sHUD_Life, 0, 0, 0, dash, 6, x, y, 1, 1, color, alpha);
         draw_sprite_part_ext(sHUD_Life, 0, 42 - dash, 0, dash, 6, x + 42 - dash, y, 1, 1, color, alpha);
     }
-    draw_text(x + (42 - word) div 2, y, text);
+    draw_text(x + (42 - word) div 2, y - (beyond_line_words(text) == undefined ? 0 : 3), text);
     draw_set_color(c_white);
 }

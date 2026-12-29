@@ -131,6 +131,8 @@ public:
         int sprite = -1;                       // that it is made of
         float height = 0;                      // of a line
         float space = 0;                       // for a font that has no picture for it
+        std::string sheet;
+        std::vector<int> pages;
         std::vector<Glyph> glyphs;             // sorted by character
 
         void sort();                           // sets the first and the last one, too
@@ -148,7 +150,8 @@ public:
     int add_sprite_font(int sprite, std::string_view characters, bool proportional, int separation);
     int add_sprite_font(int sprite, int first, bool proportional, int separation);
     // One of ours: a proportional font of the letters that `sheet` names, also of those that are put together from two pictures.
-    int add_letters(int sprite, const LetterSheet& sheet, int separation);
+    int add_letters(int sprite, const LetterSheet& sheet, int separation, std::string_view name = {});
+    void use_letters(const Archive& pack, const std::string& code);
 
     // Texts are UTF-8. `separation` is the way from line to line, -1 for the font's own. Lines break at spaces so that none is wider
     // than `width`, -1 for no limit. Both count before scaling.
@@ -278,6 +281,9 @@ private:
     std::vector<MadePage> made_pages_;
     bool shares_pages_ = false;
     std::vector<Sprite> sprites_;
+    void extend(Font& font);
+    std::string language_;
+    LetterPages letters_;
     std::vector<Font> fonts_;
     std::vector<TileSet> tile_sets_;
     std::vector<Line> lines_;

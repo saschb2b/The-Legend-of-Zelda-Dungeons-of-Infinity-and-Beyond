@@ -5266,6 +5266,26 @@ msgctxt "options.between.help"
 msgid "Slide the rooms past each other, fade through black or fly over the doorway."
 msgstr "Die Räume gleiten vorbei, das Bild wird kurz dunkel oder die Kamera fliegt mit."
 
+#. A row in Accessibility, one line.
+msgctxt "options.fire"
+msgid "Flickering fire"
+msgstr "Flackerndes Feuer"
+
+#. Help below the option, two lines.
+msgctxt "options.fire.help"
+msgid "Turn off the flicker to keep the light steady. The flames still move."
+msgstr "Ohne Flackern bleibt das Licht gleichmäßig. Die Flammen bewegen sich weiter."
+
+#. A row in Accessibility, one line.
+msgctxt "options.dark"
+msgid "Light in dark rooms"
+msgstr "Licht im Dunkeln"
+
+#. Help below the option, two lines.
+msgctxt "options.dark.help"
+msgid "Brighten the shadows in dark rooms. At 0 they stay as they are."
+msgstr "Hellt Schatten in dunklen Räumen auf. Bei 0 bleibt alles wie bisher."
+
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
 msgstr "Unendlich Herzen"

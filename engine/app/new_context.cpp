@@ -71,7 +71,7 @@ void App::show_light() {
     lit_ = now;
     begin_picture();
     std::string error;
-    if (!light_.started() && !light_.start(pack_.bytes(), error, false)) {
+    if (!light_.started() && !light_.start(pack_.bytes(), error, false, languages_.texts.language())) {
         log_line("beyond: nobody can see that HDR is on its way: %s", error.c_str());
         is_for_hdr_ = false;
         return;
