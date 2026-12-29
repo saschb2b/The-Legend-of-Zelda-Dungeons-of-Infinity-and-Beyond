@@ -82,24 +82,31 @@ class Adventure:
         self.delays = set()
         self.expired = None
 
+    steps = 90000
+
+    def stage(self, i):
+        lines = ['1 day 5 10', *(['2 menu'] if i else ['2 play 0', '16 floor 1', '205 safe'])]
+        if not i and self.args.fault == 'journey':
+            lines.append('11200 net leave 2')
+        if not i and self.args.fault == 'leave':
+            lines.append('2100 net leave 2')
+        return lines
+
+    def buttons(self, i):
+        end = 65000 if self.args.fault == 'journey' else 15000
+        return '206:12:210,' + ','.join(f'{at}:{12 + (n + i) % 4}:{at + 16},{at + 25}:0:{at + 28}' for n, at in enumerate(range(480, end, 103)))
+
     def start(self, i):
         folder = self.folder / str(i)
         folder.mkdir()
         (folder / 'options.ini').write_text(f'[Display]\nHD2D="{int(self.args.hd)}"\nHD2DQuality="1"\n')
-        stage = '1 day 5 10\n2 play 0\n16 floor 1\n205 safe\n' if not i else '1 day 5 10\n2 menu\n'
-        if not i and self.args.fault == 'journey':
-            stage += '11200 net leave 2\n'
-        if not i and self.args.fault == 'leave':
-            stage += '2100 net leave 2\n'
-        (folder / 'nova-stage.txt').write_text(stage)
+        (folder / 'nova-stage.txt').write_text('\n'.join(self.stage(i)) + '\n')
         if i:
             self.lines[i] = Link(self.host, self.args.delay, self.args.loss, i)
         through = f'home:{self.lines[i].port if i else self.host}'
-        buttons = '206:12:210,' + ','.join(f'{at}:{12 + (n + i) % 4}:{at + 16},{at + 25}:0:{at + 28}'
-                                         for n, at in enumerate(range(480, 65000 if self.args.fault == "journey" else 15000, 103)))
         command = [self.args.build / 'beyond', '--hidden', '--fast', '--strict', '--screen', '320x240', '--seed', str(2 + i),
-                   '--saves', folder, '--additions', self.args.build / 'stage/beyond.pack', '--input', buttons,
-                   '--through', through, '--steps', '90000', '--together', 'invite' if not i else 'join:' + self.code, self.args.game]
+                   '--saves', folder, '--additions', self.args.build / 'stage/beyond.pack', '--input', self.buttons(i),
+                   '--through', through, '--steps', str(self.steps), '--together', 'invite' if not i else 'join:' + self.code, self.args.game]
         if self.args.fault == 'journey':
             command[1:1] = ['--every', '15']
         if self.args.fault == 'resync' and i == self.args.players - 1:

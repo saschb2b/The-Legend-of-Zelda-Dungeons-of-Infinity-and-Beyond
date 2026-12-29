@@ -513,6 +513,7 @@ def together(lab):
     into = goes(260, beside, '0 rules ground hole -4 -3 14 6', *lift, *throw)
     struck = goes(60, beside, '1 as 1 let oLink LinkBounceBack 180 0 30', '2 rules hold A', '4 rules hold none')
     falls = goes(120, beside, '1 as 1 call HealthAdd -16')
+    woken = goes(90, beside, '1 as 1 call HealthAdd -16', '60 as 1 let oLink UpdateState 1')
     raised = {hearts: goes(220, beside, '1 as 1 call HealthAdd -16', '100 rules hold A', '200 rules hold none', hearts=hearts) for hearts in (16, 1, 0.5, 0.25)}
     def help_up(*more, place=beside):
         return goes(220, place, '1 as 1 call HealthAdd -16', '100 rules hold A', '106 rules hold none', *more)
@@ -605,6 +606,7 @@ def together(lab):
     yield 'thrown into a pit he falls', into.count('friend:oLink.State', lambda state: state == FALLING) > 0
     yield 'he loses his last heart: steps until he is a small light', falls.first('friend:oLink.NovaDoes', lambda does: does == floats) - 1
     yield 'the small light stays near his friend', f'{short(away(falls))} {short(falls.last("friend:oLink.y") - falls.last("oLink.y"))}'
+    yield 'a door that has shut behind him lets the small light go on: steps in which he does anything', sum(does == floats and state != 0 for does, state in zip(woken.of('friend:oLink.NovaDoes'), woken.of('friend:oLink.State')))
     for hearts, it in raised.items():
         up = next((step for step, does in enumerate(it.of('friend:oLink.NovaDoes')) if step > 100 and does == himself), None)
         yield f'somebody with {short(hearts)} hearts helps him up: steps, hearts of both then', 'never' if up is None else f'{up - 100}, {short(it.last("bag.Heart"))} {short(it.last("friend:bag.Heart"))}'
