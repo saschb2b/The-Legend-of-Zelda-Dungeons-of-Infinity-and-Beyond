@@ -65,6 +65,8 @@ Both views show the same pages, except three that keep their classic drawing in 
 
 ## Accessibility
 
+On the first start only, before drawing the title, the game records the device's request for less motion (1) or dimmer flashes (2) under `[Accessibility] AtFirst`. Zero means neither. This is separate from the player's choices, so it leaves the first adventure alone. Reduced motion starts Between rooms at Fade and Shaking at zero. Either signal starts Flashes at zero with steady fire. Each choice in Options overrides that row, including a reset to the usual defaults.
+
 On the title and in pause, *Accessibility* takes the place of *Assist*. The headings in the list take space but never focus. *Play* still belongs to each player in `nova-menu.ini` under `[Assist]`. The picture belongs to the device in `options.ini` under `[Accessibility]`. Both views use it, including both halves of a shared screen. A friend joining over the wire reads it again on their device in `NovaOptions_ReadDevice`.
 
 - *Between rooms* calls `NovaHD_Between` on load and on change. Slide (0) is the default, Fade (1) goes through dark and Fly (2) follows the camera over the doorway.

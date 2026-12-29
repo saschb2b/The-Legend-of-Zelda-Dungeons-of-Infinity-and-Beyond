@@ -21,6 +21,7 @@ Value window_has_focus(Call& call) { return call.engine().input.focused() ? 1 : 
 
 // Whether the player can have a window at all.
 Value choice(Call&) { return has_windows(); }
+Value calm(Call&) { return calm_picture(); }
 
 // So many pixels are a unit of a web page, of which a phone has about 160 on an inch. 1 where nobody says how dense the display is.
 Value density(Call& call) { return call.engine().window.touch_screen().density; }
@@ -130,6 +131,7 @@ const Function window_functions[] = {
     {"window_get_visible_rects", 4, 4, window_get_visible_rects},
     {"window_enable_borderless_fullscreen", 1, 1, do_nothing},
     {"window_set_showborder", 1, 1, do_nothing},
+    {"NovaWindow_Calm", 0, 0, calm},
     {"NovaWindow_Choice", 0, 0, choice},
     {"NovaWindow_Density", 0, 0, density},
     {"NovaWindow_Edges", 0, 0, edges},

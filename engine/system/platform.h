@@ -56,6 +56,9 @@ bool has_buttons_beside_screen();
 // Known when the window is open.
 bool has_windows();
 
+// First launch only. 1 for reduced motion, 2 for dimmed flashes, or both bits.
+int calm_picture();
+
 // Whether the game offers to end the program: not on an iPhone or iPad, where nobody looks for that, and an app that ends by itself seems to have
 // crashed. BEYOND_CAN_QUIT=0 in the environment says so elsewhere, for tests.
 bool can_quit();

@@ -37,7 +37,9 @@ Pixels drawing(const Game& game, ModelFiles::Name model) {
                                       {kDarkTable, 58, 76, 32, 32}, {kRoundStool, 50, 88, 16, 16}, {kCrate, 48, 91, 16, 16},
                                       {kBlueBed, 50, 80, 32, 48}, {kOpenBed, 54, 80, 32, 48}, {kLowBed, 58, 80, 32, 40},
                                       {kWardrobe, 66, 85, 24, 40}, {kCabinet, 72, 85, 24, 40}, {kDrawers, 69, 85, 24, 40},
-                                      {kLongDrawers, 58, 90, 32, 24}, {kShortDrawers, 68, 90, 16, 24}, {kTill, 52, 86, 16, 16}};
+                                      {kLongDrawers, 58, 90, 32, 24}, {kShortDrawers, 68, 90, 16, 24}, {kTill, 52, 86, 16, 16},
+                                      {kBookcase, 74, 81, 48, 32}, {kGlassCase, 58, 85, 32, 40}, {kJarShelf, 62, 80, 48, 40},
+                                      {kJugShelf, 68, 81, 48, 32}};
     for (const Drawing& piece : kFurniture) {
         if (piece.name != model) continue;
         for (const auto& tiles : game.tilesets) {
@@ -101,7 +103,7 @@ bool ModelWorkshop::open(const Options& options, Files& files, const Game& game,
             }
         }
         // Give these pieces the vacant place of the waved table in this preview only.
-        if (which >= kStool && which <= kTill) name_ = kWaved;
+        if (which >= kStool && which <= kJugShelf) name_ = kWaved;
         // Keep the preview independent of the last adventure. Nothing in
         // this room should write a save that changes the next visit.
         files.seal(true);

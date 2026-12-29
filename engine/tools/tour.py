@@ -205,6 +205,8 @@ WALKS = {
         down*3 +20 A =asks_row_0 +24 down +24 @quit A +90 =standing +540 >'''),
     # The very first start (docs/MENUS.md): the first touch leads from the title into the forest. The main menu comes when this adventure is left, and knows
     # that one. For a film: tour.py first-touch --film
+    'first-calm': ('new', ('1 state', 100), '''
+        =Room [call NovaFirstCalmCheck] A +2 =menu_first +60 A +60 =playing'''),
     'first-touch': ('new', ('1 state', 800), '''
         < +60 =Room @title A +2 =menu_first +10 @leaves +70 @flies +200 =playing @forest up~30 =facing_up_state_1 +20 > SELECT +8 =pause_row_0 up up A down A +80 =Room
         A =menu_home_row_0_New_adventure_as_Link @home A =menu_setup_row_3_with_0-0-000000000000'''),
