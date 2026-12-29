@@ -20,13 +20,14 @@ STAGE = [
 # The guest opens and closes the bag, talks to the shopkeeper and closes the question if the tap missed.
 BUTTONS = '440:9:446,650:0:656,670:0:676,788:1:794,992:0:998'
 WANTED = {510: 'inventory page 1 cell 0', 560: 'inventory page 1 cell 1', 610: 'inventory page 1 cell 1 action 0',
-          880: 'dialogue asks 0', 960: 'playing;', 1950: 'over row 0', 2010: 'over row 1'}
+          645: 'inventory page 1 cell 1 in hand 6', 880: 'dialogue asks 0', 960: 'playing;', 1950: 'over row 0', 2010: 'over row 1'}
 EVERY = 6
 
 
 def check(args, folder, hd):
     item, cancel, title = ((352, 122), (419, 390), (318, 360)) if hd else ((254, 219), (320, 392), (290, 325))
-    taps = [(525, item), (575, item), (915, cancel), (1970, title)]
+    equip = (440, 335) if hd else (232, 341)
+    taps = [(525, item), (575, item), (615, equip), (915, cancel), (1970, title)]
     commands = STAGE + [f'{step} ' + ('as 1 ' if step < 1100 else '') + 'state' for step in WANTED]
     shots = [step + n for step in [*WANTED, 2050] for n in range(EVERY)]
     host = argparse.Namespace(at='6:3', do=commands, bare=False, quality=hd, sound=False, limit=240, program=args.build / 'beyond', build=args.build, seed=6,
