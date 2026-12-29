@@ -17,7 +17,7 @@ struct Line {
     std::deque<Letter> to[2];
     int tick = 0, count = 0;
     int latency = 0;
-    bool quiet = false;
+    bool quiet = false, deaf = false;
 };
 
 struct End final : Wire {
@@ -26,7 +26,7 @@ struct End final : Wire {
     End(Line& from, int who) : line(from), me(who) {}
     void step(double) override {}
     void send(const uint8_t* bytes, size_t size) override {
-        if (line.quiet || ++line.count % 20 == 0) return;
+        if (line.quiet || (!me && line.deaf) || ++line.count % 20 == 0) return;
         const int time = line.tick + (line.latency ? line.latency : line.tick < 800 ? 5 : 1);
         auto& queue = line.to[1 - me];
         queue.push_back({time, Block(bytes, bytes + size)});
@@ -175,7 +175,7 @@ void delays(int a, int b, int c, int host, int first, int second, int third, int
     }
 }
 
-void coming_back() {
+void coming_back(bool one_way) {
     Line lines[4];
     std::unique_ptr<Packets> side[4];
     side[0] = std::make_unique<Packets>(std::make_unique<End>(lines[1], 0), true, 0);
@@ -191,7 +191,7 @@ void coming_back() {
         }
         if (tick == 900) first = side[0]->frame();
         if (tick == 1100) check(side[0]->frame() > first + 70, "the others did not wait for the missing guest");
-        lines[2].quiet = (tick >= 900 && tick < 1100) || tick >= 1600;
+        (one_way ? lines[2].deaf : lines[2].quiet) = (tick >= 900 && tick < 1100) || tick >= 1600;
         for (int i = 0; i < 4; ++i) {
             if (!side[i]) continue;
             // While the third copy is on its way, the host stops for two seconds.
@@ -320,7 +320,8 @@ int main() {
     delays(20, 40, 75, 6, 7, 8, 8);
     delays(130, 130, 130, 9, 12, 12, 12);
     delays(130, 0, 0, 8, 8, 0, 0, 2);
-    coming_back();
+    coming_back(false);
+    coming_back(true);
     slow_start();
     first_picture();
     two_only();
