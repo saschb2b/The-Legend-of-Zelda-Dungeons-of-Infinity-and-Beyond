@@ -137,6 +137,14 @@ FIRST_PRESS = THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 
 # name: (whose saves it begins with, 'damaged' or 'interrupted' for such a file, with a / one of tests/players, 'new' for a start without any option as well,
 # how it begins, the walk)
 WALKS = {
+    'together-home': (None, MENU, """down down A =together_choose @choose up @couch down down A =wheels_off @wheels B =together_choose"""),
+    'together-missing': (None, MENU, """down down A down A =wheels_off A +12 =guest_looking @looking +38 =failed_off @missing B =wheels_off"""),
+    'together-denied': (None, MENU, """down down A down A =wheels_off A +38 =failed_off @denied B =wheels_off"""),
+    'together-near': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +40 =host_open @waiting A =internet_open_answer_0 @internet
+        +24 A =host_open @local A +12 =playing"""),
+    'together-online': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +40 =host_open X =internet_open_answer_0
+        +24 down A =host_open @allowed A +12 =playing"""),
+    'together-away': (None, MENU, """down down A down A =wheels_off A +38 =internet_failed_answer_0 +24 down A =guest_looking +36 =failed_off B =wheels_off"""),
     # A friend over the internet. --together-test makes Robin knock and answers only the code 3-7-0-11.
     'together': (None, MENU, """
         down down =row_2 @home A =together_choose @choose up A =together_couch_off @couch B =together_choose up A A =internet_off_answer_0 @internet A =together_choose_off A +24 down A =wheels_off @wheels
@@ -1050,6 +1058,13 @@ def walk(given, name, folder):
     # Pause has the Invite row on these walks even in builds without internet play.
     if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game', 'taps-phone-upright'):
         call += ['--together-test']
+    if name in ('together-missing', 'together-denied'):
+        test = 'denied' if name == 'together-denied' else 'local'
+        call = ['env', f'BEYOND_TEST_HOME={test}', *call, '--together-test']
+    if name == 'together-home':
+        call += ['--through', 'home:43877']
+    if name in ('together-near', 'together-online', 'together-away'):
+        call = ['env', 'BEYOND_TEST_HOME=1', *call, '--together-test']
     if name in ('together-four', 'together-four-guest'):
         call = ['env', 'BEYOND_TEST_FOUR=1', *call, '--together-test']
     if name == 'taps-phone-late':

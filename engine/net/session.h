@@ -18,7 +18,11 @@ public:
     bool active() const;
     bool at_home() const { return meeting_ && meeting_->at_home(); }
     bool online() const { return meeting_ && meeting_->online(); }
-    void allow_internet(bool yes) { if (meeting_) meeting_->allow_internet(yes); }
+    void allow_internet(bool yes) {
+        allowed_ = yes;
+        if (meeting_) meeting_->allow_internet(yes);
+    }
+    bool allowed() const { return allowed_; }
     bool can() const { return meeting_ != nullptr; }
     void invite(const std::string& name, int most);
     void join(Meeting::Code code, const std::string& name, int most);
@@ -48,6 +52,7 @@ private:
     std::string name_;
     int most_ = 0;
     uint32_t word_ = 0;
+    bool allowed_ = false;
     bool host_ = false, played_ = false, reported_ = false, pretend_four_ = false;
 };
 

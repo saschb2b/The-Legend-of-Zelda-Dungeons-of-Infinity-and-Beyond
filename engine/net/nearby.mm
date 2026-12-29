@@ -1,10 +1,12 @@
 // Let the system ask for access to this one service. The name changes at every invitation.
 #import <Foundation/Foundation.h>
 #include <arpa/inet.h>
+#include <dns_sd.h>
 #include <SDL_platform.h>
 #include "net/nearby.h"
 
 @interface BeyondFriends : NSObject <NSNetServiceBrowserDelegate, NSNetServiceDelegate>
+@property(nonatomic) BOOL denied;
 @property(nonatomic, strong) NSNetService* own;
 @property(nonatomic, strong) NSNetServiceBrowser* browser;
 @property(nonatomic, strong) NSMutableArray<NSNetService*>* found;
@@ -12,6 +14,12 @@
 @end
 
 @implementation BeyondFriends
+- (void)netService:(NSNetService*)service didNotPublish:(NSDictionary*)error {
+    if ([error[NSNetServicesErrorCode] intValue] == kDNSServiceErr_PolicyDenied) self.denied = YES;
+}
+- (void)netServiceBrowser:(NSNetServiceBrowser*)browser didNotSearch:(NSDictionary*)error {
+    if ([error[NSNetServicesErrorCode] intValue] == kDNSServiceErr_PolicyDenied) self.denied = YES;
+}
 - (void)netServiceBrowser:(NSNetServiceBrowser*)browser didFindService:(NSNetService*)service moreComing:(BOOL)more {
     if (![service.name hasPrefix:@"H-"] || self.found.count >= 16) return;
     [self.found addObject:service];
@@ -53,6 +61,7 @@ public:
         [friends_.own stop];
         for (NSNetService* service in friends_.found) [service stop];
     }
+    bool denied() const override { return friends_.denied; }
     uint32_t next() override {
         if (!friends_.hosts.count) return 0;
         return friends_.hosts[at_++ % friends_.hosts.count].unsignedIntValue;

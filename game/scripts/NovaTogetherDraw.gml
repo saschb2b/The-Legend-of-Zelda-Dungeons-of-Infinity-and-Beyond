@@ -11,6 +11,8 @@ function NovaTogether_Error(why) {
         case "runtime": return Say("together.error.runtime");
         case "not_here": return Say("together.error.not_here");
         case "no_connection": return Say("together.error.no_connection");
+        case "permission": return Say("together.error.permission");
+        case "blocked": return Say("together.error.blocked");
         case "no_answer": return Say("together.error.no_answer");
         case "no_game": return Say("together.error.no_game");
         case "other_version": return Say("together.error.other_version");
@@ -18,6 +20,10 @@ function NovaTogether_Error(why) {
         case "refused": return Say("together.error.refused");
     }
     return Say("together.error.gone");
+}
+
+function NovaTogether_Note(words, y) {
+    NovaUI_Text(200, y, words, NovaUI_Fitting(words, 350, 1), NovaQuiet, 0.5);
 }
 
 function NovaTogether_DrawChoice() {
@@ -30,6 +36,7 @@ function NovaTogether_DrawChoice() {
         NovaTap_Row(i, 95, top, 210, step);
     }
     NovaMenu_Cursor(97, first + 2 + Focus * step, 206, step - 4);
+    if (Focus != 2 && beyond_net_home() && !beyond_net_internet()) NovaTogether_Note(Say("together.home"), first + 3 * step + 22);
     NovaMenu_Hints([NovaHint_Select()]);
 }
 
@@ -169,7 +176,11 @@ function NovaTogether_DrawCode() {
             NovaTogether_DrawWait(words, 156);
         }
     }
-    if (guest) NovaMenu_Hints([]);
+    var offer = NovaTogether_CanOffer();
+    if (offer || (!shared && beyond_net_home() && !beyond_net_internet()))
+        NovaTogether_Note(wheels || guest ? Say("together.home") : Say("together.local"), 208);
+    if (offer) NovaMenu_Hints([NovaHint_Item(Say("together.hint.online")), NovaHint_Select(Say("together.hint.play"))]);
+    else if (guest) NovaMenu_Hints([]);
     else NovaMenu_Hints([NovaHint_Select(wheels ? Say("together.hint.join") : Say("together.hint.play"))]);
 }
 
@@ -197,7 +208,7 @@ function NovaTogether_Draw() {
             var words = NovaTogether_Error(Together.why);
             NovaUI_Panel(32, 83, 336, 58);
             NovaUI_Text(200, 104, words, NovaUI_Fitting(words, 310, 1.1), NovaCream, 0.5);
-            NovaMenu_Hints([]);
+            NovaMenu_Hints(NovaTogether_CanOffer() ? [NovaHint_Item(Say("together.hint.online"))] : []);
             break;
     }
 }

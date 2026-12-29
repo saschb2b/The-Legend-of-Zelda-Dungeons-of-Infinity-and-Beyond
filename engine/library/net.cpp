@@ -9,6 +9,13 @@ namespace {
 Session& session(Call& call) { return call.engine().session; }
 
 Value can(Call& call) { return session(call).can() ? 1 : 0; }
+Value at_home(Call& call) { return session(call).at_home() ? 1 : 0; }
+Value internet(Call& call) { return session(call).online() ? 1 : 0; }
+Value allowed(Call& call) { return session(call).allowed() ? 1 : 0; }
+Value allow(Call& call) {
+    session(call).allow_internet(call.yes(0));
+    return {};
+}
 Value invite(Call& call) {
     session(call).invite(std::string(call.text(0)), call.engine().world.party.most_apart);
     return {};
@@ -49,6 +56,10 @@ Value host(Call& call) { return session(call).host() ? 1 : 0; }
 
 const Function net_functions[] = {
     {"beyond_net_can", 0, 0, can},
+    {"beyond_net_home", 0, 0, at_home},
+    {"beyond_net_internet", 0, 0, internet},
+    {"beyond_net_allowed", 0, 0, allowed},
+    {"beyond_net_allow", 1, 1, allow},
     {"beyond_net_invite", 1, 1, invite},
     {"beyond_net_join", 5, 5, join},
     {"beyond_net_answer", 1, 2, answer},

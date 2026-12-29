@@ -6,7 +6,7 @@ global.NovaTogetherInvite = false;
 global.NovaTogetherAnswered = array_create(4, 0);
 
 function NovaTogether_New(paused) {
-    return {paused: paused, page: paused ? "" : "choose", choice: 0, answer: 0, delay: 0, why: "", code: [], wheel: 0, parent: "", visitor: 0, visit: 0, places: 0};
+    return {paused: paused, page: paused ? "" : "choose", choice: 0, answer: 0, delay: 0, why: "", code: [], wheel: 0, parent: "", visitor: 0, visit: 0, places: 0, ask: false, offer: ""};
 }
 
 function NovaTogether_Name() {
@@ -29,9 +29,11 @@ function NovaTogether_Request() {
         return;
     }
     ini_open("options.ini");
-    var allowed = ini_read_real("Together", "Internet", 0) == 1;
+    var allowed = ini_read_real("Together", "Internet", -1);
     ini_close();
-    if (allowed) NovaTogether_Start();
+    Together.ask = allowed < 0 && beyond_net_internet();
+    beyond_net_allow(allowed == 1);
+    if (beyond_net_home() || allowed == 1) NovaTogether_Start();
     else NovaTogether_Go("internet");
 }
 
@@ -110,7 +112,7 @@ function NovaTogether_Listen() {
     if (!beyond_party_apart()) {
         if (global.NovaTogetherInvite) {
             global.NovaTogetherInvite = false;
-            NovaTogether_Start();
+            NovaTogether_Request();
         }
         if (beyond_net_state() == "failed") {
             NovaTogether_Failed();
@@ -156,6 +158,22 @@ function NovaTogether_Back() {
     } else NovaTogether_Go("choose");
 }
 
+function NovaTogether_Offer() {
+    Together.ask = false;
+    Together.offer = Together.page;
+    NovaTogether_Go("internet");
+}
+
+function NovaTogether_Local() {
+    return beyond_net_home() && !beyond_net_allowed() && beyond_net_internet();
+}
+
+function NovaTogether_CanOffer() {
+    if (Together.page == "code") return (Together.places & 4) != 0;
+    if (Together.page == "failed") return Together.parent == "wheels" && Together.why == "no_game" && NovaTogether_Local();
+    return Together.page == "host" && NovaTogether_Local();
+}
+
 function NovaTogether_Question(close) {
     var knock = Together.page == "knock";
     if (Together.delay > 0 && !close) {
@@ -177,8 +195,21 @@ function NovaTogether_Question(close) {
         if (NovaTogether_Knocking(beyond_net_told()) != 0) NovaTogether_Listen();
         else if (yes) NovaPause_Close();
     } else {
-        if (!close) NovaOption_Write("Together", "Internet", yes ? "1" : "0");
-        if (yes) NovaTogether_Start();
+        var page = Together.offer;
+        Together.offer = "";
+        if (!beyond_party_apart() || beyond_net_host()) {
+            if (!close) NovaOption_Write("Together", "Internet", yes ? "1" : "0");
+            beyond_net_allow(yes);
+        }
+        if (page == "host" || page == "code") NovaTogether_Go(page);
+        else if (page == "failed" && yes) NovaTogether_Join();
+        else if (page == "guest") {
+            if (yes) NovaTogether_Go("guest");
+            else {
+                beyond_net_leave();
+                NovaTogether_Go("wheels");
+            }
+        } else if (yes) NovaTogether_Start();
         else NovaTogether_Back();
     }
 }
@@ -223,7 +254,13 @@ function NovaTogether_Step(close) {
         }
         if (way.x != 0 || way.y != 0) audio_play_sound(Sound_Text, 1, false);
     } else if (page == "guest") {
-        if (beyond_net_state() == "failed") NovaTogether_Failed();
+        if (beyond_net_state() == "failed") {
+            if (Together.ask && beyond_net_why() == "no_game") NovaTogether_Offer();
+            else NovaTogether_Failed();
+        }
+        return;
+    } else if (NovaTogether_CanOffer() && NovaPage_Pressed("item")) {
+        NovaTogether_Offer();
         return;
     }
     if (!NovaConfirmPressed()) return;
@@ -234,7 +271,10 @@ function NovaTogether_Step(close) {
             if (Focus == 2) NovaTogether_Go("couch");
             else NovaTogether_Request();
             break;
-        case "code": case "host": NovaPause_Close(); break;
+        case "code": case "host":
+            if (Together.ask && NovaTogether_CanOffer() && !NovaTogether_Paired()) NovaTogether_Offer();
+            else NovaPause_Close();
+            break;
         case "wheels": NovaTogether_Join(); break;
         case "failed": NovaTogether_Back(); break;
     }
@@ -259,6 +299,8 @@ function NovaTogether_At(places, place) { return (places >> (8 * place)) & 3; }
 // Read at the host only, to publish the next word or check who would receive an answer. Never choose a row with it.
 function NovaTogether_Word() {
     var word = NovaTogetherPlace.Playing;
+    // The host has no visit number. His page tells everyone whether the extra button is there.
+    if (NovaTogether_Local()) word |= 4;
     for (var i = 1; i < 4; i++) {
         var state = beyond_net_state(i), value = NovaTogetherPlace.Free;
         if (state == "knocking") value = NovaTogetherPlace.Knocking;

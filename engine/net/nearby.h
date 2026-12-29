@@ -54,6 +54,7 @@ inline bool nearby(Bytes reply, bool host) {
 #ifdef __IPHONEOS__
 struct Bonjour {
     virtual ~Bonjour() = default;
+    virtual bool denied() const = 0;
     virtual uint32_t next() = 0;  // a host on this network
 };
 std::unique_ptr<Bonjour> publish(bool host);

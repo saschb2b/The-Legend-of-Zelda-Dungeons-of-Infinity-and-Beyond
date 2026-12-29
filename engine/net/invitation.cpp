@@ -11,13 +11,17 @@ public:
     Invitation(std::unique_ptr<Meeting> home, std::unique_ptr<Meeting> internet) : home_(std::move(home)), internet_(std::move(internet)) {}
     ~Invitation() override { leave(); }
 
-    bool at_home() const override { return home_->state() != State::kFailed; }
+    bool at_home() const override {
+        const auto state = home_->state();
+        return state != State::kFailed && (!host_ || state != State::kOff);
+    }
     bool online() const override { return internet_ && internet_->state() != State::kFailed; }
     void allow_internet(bool yes) override {
         if (!internet_ || allowed_ == yes) return;
         allowed_ = yes;
         if (!yes) internet_->leave();
         else if (host_) internet_->invite(name_, most_, &code_);
+        else if (expired_) look_online();
     }
 
     void invite(const std::string& name, int most, const Code* shared) override {
@@ -38,22 +42,24 @@ public:
         home_->join(code, name);
     }
     void step(double now) override {
-        home_->step(now);
+        if (!expired_) home_->step(now);
         // Keep stepping the service even while it closes an old lobby.
         if (internet_) internet_->step(now);
         if (host_) {
             tidy();
             admit(*home_);
             if (allowed_) admit(*internet_);
-        } else if (guest_ == home_.get() && allowed_) {
+        } else if (!expired_ && guest_ == home_.get() && internet_) {
             if (until_ < 0) until_ = now + 1;
             const auto looking = home_->state();
             const auto reason = home_->why();
             if ((looking == State::kLooking && now >= until_) ||
-                (looking == State::kFailed && (reason == Why::kNoGame || reason == Why::kNoConnection))) {
-                home_->leave();
-                guest_ = internet_.get();
-                guest_->join(code_, name_);
+                (looking == State::kFailed && (reason == Why::kNoGame || reason == Why::kNoConnection || (allowed_ && reason == Why::kBlocked)))) {
+                if (allowed_) look_online();
+                else {
+                    home_->leave();
+                    expired_ = true;
+                }
             }
         }
     }
@@ -64,15 +70,18 @@ public:
         guest_ = nullptr;
         host_ = false;
         until_ = -1;
+        expired_ = false;
     }
 
     State state() const override {
+        if (expired_) return State::kFailed;
         if (!host_) return guest_ ? guest_->state() : State::kOff;
         for (auto wanted : {State::kTogether, State::kJoining, State::kKnocking}) if (first(wanted)) return wanted;
         if (at_home()) return State::kOpen;
         return allowed_ ? internet_->state() : State::kFailed;
     }
     Why why() const override {
+        if (expired_) return Why::kNoGame;
         if (!host_) return guest_ ? guest_->why() : Why::kNothing;
         return !at_home() && allowed_ ? internet_->why() : home_->why();
     }
@@ -128,8 +137,15 @@ private:
     std::string name_;
     Code code_{};
     int most_ = 0;
-    bool host_ = false, allowed_ = false;
+    bool host_ = false, allowed_ = false, expired_ = false;
     double until_ = -1;
+
+    void look_online() {
+        expired_ = false;
+        home_->leave();
+        guest_ = internet_.get();
+        guest_->join(code_, name_);
+    }
 
     bool valid(int i) const { return i > 0 && i < most_; }
     const Place& at(int i) const { return places_[valid(i) ? static_cast<size_t>(i) : 0]; }

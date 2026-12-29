@@ -11,7 +11,7 @@ namespace beyond {
 
 struct Meeting {
     enum class State { kOff, kAsking, kOpen, kLooking, kKnocking, kJoining, kTogether, kFailed };
-    enum class Why { kNothing, kNotInThisProgram, kNoConnection, kNoAnswer, kNoGame, kOtherVersion, kFull, kRefused, kGone, kRuntime };
+    enum class Why { kNothing, kNotInThisProgram, kNoConnection, kNoAnswer, kNoGame, kOtherVersion, kFull, kRefused, kGone, kRuntime, kBlocked, kPermission };
     struct Code { std::array<std::uint8_t, 4> things; };  // each 0 to 11
     virtual ~Meeting() = default;
     virtual void step(double now) = 0;  // seconds

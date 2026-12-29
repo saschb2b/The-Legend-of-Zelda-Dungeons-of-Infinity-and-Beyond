@@ -364,6 +364,9 @@ public:
         if (!line_) return;
         line_->now = now;
         line_->discover();
+#ifdef __IPHONEOS__
+        if (line_->service && line_->service->denied() && state() != State::kTogether) return fail(Why::kPermission);
+#endif
         if (!line_->host) {
             auto& host = *line_->peers[0];
             if (host.since < 0) host.since = now;
@@ -390,7 +393,7 @@ public:
         }
         line_->receive();
 #ifdef _WIN32
-        if (line_->blocked && state() == State::kLooking) return fail(Why::kNoConnection);
+        if (line_->blocked && state() == State::kLooking) return fail(Why::kBlocked);
 #endif
         if (!line_->host && line_->peers[0]->state == State::kFailed) return fail(line_->why == Why::kNothing ? Why::kGone : line_->why);
         for (int i = 1; i <= 3; i++)

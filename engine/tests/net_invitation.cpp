@@ -100,11 +100,17 @@ void first_at_home() {
     host->invite("Away", 2);
     guest->join(host->code(), "Iris");
     guest->step(1);
-    guest->step(7);
-    host->step(7);
+    guest->step(2);
+    host->step(2);
     check(guest->why() == Why::kNoGame && host->state() == State::kOpen, "without permission stop at home");
 
     guest->allow_internet(true);
+    guest->step(3);
+    host->step(3);
+    guest->step(3);
+    check(host->friend_name() == "Iris", "permission continues the same search");
+    guest->leave();
+    host->step(4);
     guest->join(host->code(), "Iris");
     for (double t : {8., 8.5, 8.9}) guest->step(t);
     host->step(9);

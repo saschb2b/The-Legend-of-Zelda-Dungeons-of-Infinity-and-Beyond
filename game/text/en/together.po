@@ -1,4 +1,4 @@
-# Friends meet over the internet.
+# Friends meet at home and over the internet.
 msgid ""
 msgstr ""
 "Language: en\n"
@@ -16,11 +16,11 @@ msgid "Invite a friend"
 
 #. Pause, below the run, up to three short lines
 msgctxt "together.invite_detail"
-msgid "Play together on this screen or online."
+msgid "Play on this screen or invite a friend to join you."
 
 #. Pause, below the run, up to three short lines
 msgctxt "together.code_detail"
-msgid "Share your code to play together online."
+msgid "Tell your friends which four things you see."
 
 #. Together, one row
 msgctxt "together.join"
@@ -42,7 +42,19 @@ msgid "Up to {number} of you can play."
 msgctxt "together.couch_flat"
 msgid "Up to {number} of you can play, and {all} in the flat view."
 
-#. First visit to Together, question above No and Yes
+#. Together, one line on a device with no internet play
+msgctxt "together.home"
+msgid "You all need to be on the same home network."
+
+#. Under an invitation that is open only at home, one line
+msgctxt "together.local"
+msgid "This code works on your home network."
+
+#. Button below the code, before Play and Back
+msgctxt "together.hint.online"
+msgid "Over the internet too"
+
+#. First internet game, question above No and Yes
 msgctxt "together.internet"
 msgid "Play over the internet?"
 
@@ -145,6 +157,14 @@ msgid "Internet play is unavailable here."
 #. Together, one line when a connection fails
 msgctxt "together.error.no_connection"
 msgid "No connection."
+
+#. Together, one line when a connection fails
+msgctxt "together.error.permission"
+msgid "In Settings, allow Local Network for this game."
+
+#. Together, one line when a connection fails
+msgctxt "together.error.blocked"
+msgid "Check that Windows allows the game on your network."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.no_answer"

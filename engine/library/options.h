@@ -64,7 +64,7 @@ struct Options {
     int display = 0;                   // refreshes a second of one that is not there (app/pretended_display.h)
     bool scripted = false;             // whether there is --input or --sticks
     std::vector<ScriptedPush> sticks;  // and where those are
-    std::string through = "epic", online;  // how to find a friend, and where this program has the settings for Epic
+    std::string through, online;  // how to find a friend, and where this program has the settings for Epic
     std::string together;              // invite or join with a code, for tests
     bool together_test = false;        // a friend who needs no network
     std::vector<ScriptedPress> input;

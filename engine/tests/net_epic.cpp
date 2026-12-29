@@ -170,7 +170,7 @@ int main(int argc, char** argv) {
     const int option = host ? 4 : 5;
     const std::string_view mode = argc > option ? argv[option] : "";
     const double cut = mode == "cut5" ? 5 : mode == "cut40" ? 40 : 0;
-    constexpr const char* reasons[] = {"", "not_here", "no_connection", "no_answer", "no_game", "other_version", "full", "refused", "gone", "runtime"};
+    constexpr const char* reasons[] = {"", "not_here", "no_connection", "no_answer", "no_game", "other_version", "full", "refused", "gone", "runtime", "blocked", "permission"};
     const std::string_view expected = cut == 40 ? "gone" : mode;
     bool passed = false, silent = false, resumed = false, refused = false;
     if (!mode.empty() && cut == 0 && mode != "cancel" && mode != "refuse" &&

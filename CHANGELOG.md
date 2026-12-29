@@ -6,6 +6,8 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+- Up to four friends can play on separate devices on the same home network. Choose **Together** and share the four pictures on the invitation. The browser still offers play on one screen.
+
 ## 3.0.0 (2026-12-29)
 
 The path through the forest is always the same. Beyond the castle door, every adventure has different rooms and different treasures, and you have one life. Play this free Zelda fan game alone or with friends. Up to four can play on one screen or over the internet.

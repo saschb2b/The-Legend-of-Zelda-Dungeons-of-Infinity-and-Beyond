@@ -17,6 +17,11 @@ namespace {
 class Pretend final : public Meeting {
 public:
     explicit Pretend(bool four) : last_(four ? 3 : 1) {}
+    bool at_home() const override { return !home_.empty(); }
+    bool online() const override { return home_ != "local" && home_ != "denied"; }
+    void allow_internet(bool yes) override {
+        if (yes && state_ == State::kFailed && why_ == Why::kNoGame) begin(State::kLooking, 30);
+    }
 
     void step(double) override {
         if (wait_ == 0 || --wait_ > 0) return;
@@ -36,7 +41,8 @@ public:
             }
             break;
         case State::kLooking:
-            if (code_.things == kCode.things) begin(State::kJoining, 60);
+            if (home_ == "denied") begin(State::kFailed, 0, Why::kPermission);
+            else if (code_.things == kCode.things) begin(State::kJoining, 60);
             else begin(State::kFailed, 0, Why::kNoGame);
             break;
         case State::kJoining:
@@ -106,6 +112,7 @@ private:
     State places_[4]{};
     unsigned visits_[4]{};
     const int last_;
+    const std::string home_ = SDL_getenv("BEYOND_TEST_HOME") ? SDL_getenv("BEYOND_TEST_HOME") : "";
     int visitor_ = 0, next_ = 1, wait_ = 0;
     State state_ = State::kOff;
     Why why_ = Why::kNothing;
@@ -281,7 +288,7 @@ const char* Session::state() const {
 }
 
 const char* Session::why() const {
-    constexpr const char* names[] = {"", "not_here", "no_connection", "no_answer", "no_game", "other_version", "full", "refused", "gone", "runtime"};
+    constexpr const char* names[] = {"", "not_here", "no_connection", "no_answer", "no_game", "other_version", "full", "refused", "gone", "runtime", "blocked", "permission"};
     const auto reason = failed_ == Meeting::Why::kNothing && meeting_ ? meeting_->why() : failed_;
     return names[static_cast<int>(reason)];
 }

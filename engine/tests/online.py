@@ -66,7 +66,7 @@ def prepare(folder, host, args):
         settings = '[Display]\nHD2D="1"\nHD2DQuality="1"\n'
     if args.pictures:
         settings = '[Display]\n' + args.displays[0 if host else 1].options()
-    if args.menu:
+    if args.menu and args.through == 'epic':
         settings += '[Together]\nInternet="1"\n'
     (folder / 'options.ini').write_text(settings)
     if not host:
@@ -138,7 +138,9 @@ def start(args, folder, request, through, first_start=False):
         size = '320x240'
     command = [args.build / 'beyond', '--hidden', '--strict', '--screen', size, '--seed', seed if host else '42',
                '--saves', folder, '--additions', args.build / 'stage/beyond.pack', '--input', buttons,
-               '--through', through, '--steps', str(steps)]
+               '--steps', str(steps)]
+    if through != 'default':
+        command += ['--through', through]
     if not args.menu and not (host and args.moment) and args.minimize != 'alone':
         command += ['--together', request]
     if args.moment == moments.MOMENTS['bag'] and host == args.leave:
@@ -313,7 +315,7 @@ if __name__ == '__main__':
     parser.add_argument('--small', action='store_true', help='use a small room without the original game on loop and home')
     parser.add_argument('--build', type=Path, default=ROOT / 'build')
     parser.add_argument('--game', type=Path, default=os.environ.get('BEYOND_ORIGINAL', ROOT.parent / 'data'))
-    parser.add_argument('--through', default='loop')
+    parser.add_argument('--through', default='loop', help='default for the regular menu, loop, home:PORT or epic')
     parser.add_argument('--online', type=Path)
     parser.add_argument('--moment', choices=moments.MOMENTS, help='invite at a particular point in the game and play 600 steps')
     parser.add_argument('--menu', action='store_true', help='invite and join on the pages with a controller, then take the stairs')
@@ -325,6 +327,8 @@ if __name__ == '__main__':
     fault.add_argument('--resync', action='store_true', help='move the guest’s hero after two seconds to force a new copy')
     parser.add_argument('--steps', type=int, default=660)
     options = parser.parse_args()
+    if options.through == 'default' and (not options.menu or options.silence):
+        parser.error('Use default with --menu and without --silence')
     if options.through == 'home':
         options.through = 'home:43877'
     if options.silence and options.through == 'epic':

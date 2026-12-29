@@ -7188,13 +7188,13 @@ msgstr "Convidar alguém"
 
 #. Pause, below the run, up to three short lines
 msgctxt "together.invite_detail"
-msgid "Play together on this screen or online."
-msgstr "Joguem juntos nesta tela ou online."
+msgid "Play on this screen or invite a friend to join you."
+msgstr "Joguem nesta tela ou convide um amigo."
 
 #. Pause, below the run, up to three short lines
 msgctxt "together.code_detail"
-msgid "Share your code to play together online."
-msgstr "Compartilhe o código para jogar online com amigos."
+msgid "Tell your friends which four things you see."
+msgstr "Diga aos seus amigos quais são os quatro itens."
 
 #. Together, one row
 msgctxt "together.join"
@@ -7221,7 +7221,22 @@ msgctxt "together.couch_flat"
 msgid "Up to {number} of you can play, and {all} in the flat view."
 msgstr "Até {number} de vocês podem jogar juntos, e {all} na visão clássica."
 
-#. First visit to Together, question above No and Yes
+#. Together, one line on a device with no internet play
+msgctxt "together.home"
+msgid "You all need to be on the same home network."
+msgstr "Vocês precisam estar na mesma rede local."
+
+#. Under an invitation that is open only at home, one line
+msgctxt "together.local"
+msgid "This code works on your home network."
+msgstr "Este código funciona na sua rede local."
+
+#. Button below the code, before Play and Back
+msgctxt "together.hint.online"
+msgid "Over the internet too"
+msgstr "Também pela internet"
+
+#. First internet game, question above No and Yes
 msgctxt "together.internet"
 msgid "Play over the internet?"
 msgstr "Jogar pela internet?"
@@ -7350,6 +7365,16 @@ msgstr "Aqui não dá para jogar pela internet."
 msgctxt "together.error.no_connection"
 msgid "No connection."
 msgstr "Sem conexão."
+
+#. Together, one line when a connection fails
+msgctxt "together.error.permission"
+msgid "In Settings, allow Local Network for this game."
+msgstr "Nos Ajustes, ative Rede Local para o jogo."
+
+#. Together, one line when a connection fails
+msgctxt "together.error.blocked"
+msgid "Check that Windows allows the game on your network."
+msgstr "Confira se o Windows permite o jogo na sua rede."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.no_answer"

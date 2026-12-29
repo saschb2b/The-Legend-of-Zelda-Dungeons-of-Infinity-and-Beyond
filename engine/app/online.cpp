@@ -11,6 +11,7 @@
 #include "net/epic.h"
 #include "net/home.h"
 #include "net/invitation.h"
+#include "net/nearby.h"
 
 namespace beyond {
 
@@ -18,6 +19,10 @@ void Play::start_online() {
     Engine& engine = *engine_;
     const Options& options = engine.options;
     if (options.together_test) return;
+    if (options.through.empty()) {
+        auto internet = epic_compiled() ? epic_meeting(options.online) : nullptr;
+        engine.session.use(invitation(home_meeting(home::kPort), std::move(internet)));
+    }
     if (options.through == "epic" && epic_compiled()) engine.session.use(epic_meeting(options.online));
     if (options.through == "loop") engine.session.use(loop_meeting());
     if (options.through.compare(0, 5, "home:") == 0) {
