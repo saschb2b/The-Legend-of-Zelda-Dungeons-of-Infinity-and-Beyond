@@ -32,6 +32,7 @@ options.restore.yes = 194
 options.restore.*.detail, options.restore.*.touch, options.restore.others_stay, options.hdr_keep.wait = 253 3
 options.hdr_keep.yes, options.hdr_keep.no = 194
 options.restore.*, options.hdr_keep, start.hdr = 232
+options.device.line.* = 320
 options.device.notice.* = 365 2, 127 7
 options.about.device = 320, 108
 options.about = 200 2

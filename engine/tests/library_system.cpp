@@ -488,6 +488,25 @@ void try_frame_rate(TestEngine& test) {
     test.call("beyond_over", {Value()});
 }
 
+// A request for less motion survives the next update, even with flickering fire on in a saved setting.
+void try_steady_fire(TestEngine& test) {
+    Engine& engine = *test.engine;
+    Lighting light(engine.world, engine.hd_view.parts().rooms);
+    engine.scripts.globals().set("NovaFlickeringFire", true);
+    light.keep_still(true);
+    for (int step : {1, 120}) {
+        light.look_at_sky(step, 1);
+        const Burning::Moment fire = light.fire(Burning::kWallLamp, 7);
+        check(light.burning().steady() && fire.light == 1 && fire.high == 1, "less motion keeps the fire steady at step " + std::to_string(step));
+    }
+    light.keep_still(false);
+    light.look_at_sky(121, 1);
+    check(!light.burning().steady(), "flicker returns when less motion ends");
+    engine.scripts.globals().set("NovaFlickeringFire", false);
+    light.look_at_sky(122, 1);
+    check(light.burning().steady(), "the fire setting alone can keep the fire steady");
+}
+
 // What Options > About says about the device, and what a player can send us.
 void try_device(TestEngine& test, const std::string& folder) {
     AboutProgram& about = test.engine->about;
@@ -749,6 +768,7 @@ int main(int count, char** arguments) {
     try_layouts(test);
     try_window(test);
     try_frame_rate(test);
+    try_steady_fire(test);
     try_device(test, arguments[2]);
     try_benchmark(test, arguments[2]);
     try_words(test, arguments[2]);

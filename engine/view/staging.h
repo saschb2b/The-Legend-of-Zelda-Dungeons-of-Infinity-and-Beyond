@@ -228,6 +228,7 @@ private:
 
     World& world_;
     const RoomModels& rooms_;
+    const Lighting& lighting_;
     int objects_[kActors] = {};
     Stage stage_;
     std::vector<float> burnt_;          // how far its fires burnt in the last steps (Stage::burnt)

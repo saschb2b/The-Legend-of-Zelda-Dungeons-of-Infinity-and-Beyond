@@ -248,7 +248,7 @@ void Heights::begin_castle(const View& view, float clear) {
     const float time = number(std::fmod(view.time, 100000));
     put(graphics_, "Moves", {time, shaders_.are_bright() ? 2.0f : 1.0f});  // small lights, half lost in the air
     float fires[16];
-    for (int i = 0; i < 16; i++) fires[i] = Burning::course(Burning::kCandle, 8600 + 2 * i, time).light;
+    for (int i = 0; i < 16; i++) fires[i] = view.steady ? 1 : Burning::course(Burning::kCandle, 8600 + 2 * i, time).light;
     put(graphics_, "Fires", fires);
     // Some of the last towers end above every wide picture, and a high one would show them as needles.
     constexpr float kLost = 1700, kGone = 2600;

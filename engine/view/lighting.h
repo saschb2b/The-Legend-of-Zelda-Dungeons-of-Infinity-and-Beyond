@@ -209,8 +209,8 @@ public:
     int own_of_flame(double x, double y, int which = 0) const;
     // So much brighter than usual burns each of the lamps behind the windows of the village, and not at all while nobody needs one.
     const float (&homes() const)[Burning::kHomes] { return homes_; }
-    // Whoever has asked the system for less movement has fires that move half as much.
-    void keep_still(bool still) { burning_.calm(still ? 0.5f : 1); }
+    // The live system preference takes precedence without changing the player's setting.
+    void keep_still(bool still) { keep_still_ = still; }
     const Sun& sun() const { return sun_; }
     static Sun moon(bool is_behind);  // the one of the night in the rain, or as who sees the sky sees it, behind the castle
     Sun next_stroke() const;          // and the light of the lightning that comes next there
@@ -327,6 +327,7 @@ private:
     };
     std::vector<Fire> fires_;  // the lamps of this picture that burn, while they are collected
     Burning burning_;
+    bool keep_still_ = false;
     std::vector<int> flying_;  // the names of the lamps that fly
     float homes_[Burning::kHomes] = {};
     const Draughts* draughts_;

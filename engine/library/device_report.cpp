@@ -3,6 +3,7 @@
 #include <cmath>
 #include <initializer_list>
 
+#include "language/keys.h"
 #include "library/engine.h"
 
 namespace beyond {
@@ -30,14 +31,24 @@ void replace_all(std::string& text, const std::string& old, const std::string& w
 
 }  // namespace
 
-std::vector<std::vector<std::string>> DeviceReport::parts() const {
-    const bool has_buttons = whole_width != width || whole_height != height;
+std::vector<std::vector<std::string>> DeviceReport::parts(const Texts* language) const {
+    // The page speaks the player's language. The log and the copy a player can send us stay in English.
+    const auto words = [&](const Sentence& sentence) { return language ? language->say(sentence) : Texts::english(sentence); };
+    std::string size = size_of(width, height), speed, display, cap;
+    if (whole_width != width || whole_height != height) {
+        size = words({text::options_device_line_size, {{value::picture, size}, {value::screen, size_of(whole_width, whole_height)}}});
+    }
     const Pace::Place* const place = pace ? pace->latest() : nullptr;
-    const std::string speed = place && place->speed() > 0 ? speed_of(place->speed()) + " a second, slowest " + milliseconds(place->slowest_now()) : "";
+    if (place && place->speed() > 0) {
+        std::string rate = speed_of(place->speed());
+        if (language) replace_all(rate, ".", language->say(text::system_decimal_sign));
+        speed = words({text::options_device_line_speed, {{value::rate, rate}, {value::wait, milliseconds(place->slowest_now())}}});
+    }
+    if (refreshes > 0) display = words({text::options_device_line_display, {{value::rate, whole(refreshes)}}});
+    if (limit > 0) cap = words({text::options_device_line_limit, {{value::rate, std::to_string(limit)}}});
     std::vector<std::vector<std::string>> lines = {
         {version, device.system, device.name, short_name_of_chip(chip), controller},
-        {size_of(width, height) + (has_buttons ? " of " + size_of(whole_width, whole_height) : ""), looks, speed,
-         refreshes > 0 ? whole(refreshes) + " Hz display" : "", limit > 0 ? "limit " + std::to_string(limit) : ""},
+        {size, looks, speed, display, cap},
     };
     for (std::vector<std::string>& line : lines) {
         for (size_t i = line.size(); i-- > 0;) {

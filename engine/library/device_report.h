@@ -11,6 +11,7 @@
 namespace beyond {
 
 struct Engine;
+class Texts;
 
 struct DeviceReport {
     std::string version;
@@ -27,7 +28,7 @@ struct DeviceReport {
     const Pace* pace = nullptr;
 
     // For a page: two lines, in parts that nobody should break. The first says what it runs on, the second how.
-    std::vector<std::vector<std::string>> parts() const;
+    std::vector<std::vector<std::string>> parts(const Texts* language = nullptr) const;
     // For the log: the same two lines, the sentences, and one line for every place.
     std::vector<std::string> lines() const;
 };
