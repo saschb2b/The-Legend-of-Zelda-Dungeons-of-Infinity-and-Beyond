@@ -320,13 +320,12 @@ function names(row, number, lit, only = -1) {
     return one;
   });
 }
-/** The last card. The code leads to the address below it, the page of the game */
+/** The last card. The name above it is the one of the title, which stays. The code leads to the address below it, the page of the game */
 function card({name, address, systems}) {
   return sheet('card', () => {
-    const [one, pen] = easel(width, height), part = height / 1080, middle = width / 2, wide = 680 * part, left = 130 * part;
-    pen.drawImage(logo, middle - wide / 2, 40 * part, wide, wide * LOGO.high / LOGO.wide);
+    const [one, pen] = easel(width, height), part = height / 1080, middle = width / 2, left = 130 * part;
     Object.assign(pen, {textBaseline: 'middle', textAlign: 'center', shadowColor: 'rgba(0,0,0,.85)', shadowBlur: 14 * part, fillStyle: '#fff1d0', font: `700 ${Math.round(74 * part)}px Cinzel`});
-    pen.fillText(name, middle, 424 * part);
+    pen.fillText(name, middle, 418 * part);
     pen.textAlign = 'left';
     systems.forEach(([drawn, ...row], i) => { // the largest thing after the logo. What stands behind a line is smaller
       const y = (548 + 98 * i) * part;
@@ -431,10 +430,11 @@ const KINDS = {
     for (const [i, row] of shot.names.entries()) over(names(row, i, false), WHOLE, 0.3, onto);
     for (const [i, row] of shot.names.entries()) for (const [k, {at}] of row.entries()) over(names(row, i, true, k), WHOLE, soft(passed(time, at, at + 0.2)), onto);
   },
-  /** The last card: letters on the last picture of a recording, which has become dark and stands still */
+  /** The last card. The title of the game stops and gets dark, only its name stays as it is, and the rest comes below it */
   async card(shot, time, onto) {
-    paint('picture', {film: await film(shot.film, shot.still), part: WHOLE, light: shot.light, seen: soft(passed(time, 0, 0.6))}, WHOLE, onto);
-    over(card(shot), WHOLE, soft(passed(time, 0.15, 0.75)), onto);
+    paint('picture', {film: await film(shot.film, shot.still), part: WHOLE, light: between(1, shot.light, soft(passed(time, 0, 0.6))), seen: 1}, WHOLE, onto);
+    over(sheet('name', () => logo), [604 / 1920, 17 / 1080, 712 / 1920, 712 * LOGO.high / LOGO.wide / 1080], 1, onto);
+    over(card(shot), WHOLE, soft(passed(time, 0.2, 0.75)), onto);
   },
 };
 const WARM = [1, 0.72, 0.4];
