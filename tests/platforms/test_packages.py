@@ -8,6 +8,7 @@ import shutil
 import stat
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -50,17 +51,6 @@ class Case(unittest.TestCase):
 
 
 class ComputerTests(Case):
-    def test_game_rules(self):
-        for folder in ('windows', 'iphoneos', *(f'android/{abi}' for abi in build.ABIS)):
-            path = build.WORK / folder / 'scripts/rules.txt'
-            path.parent.mkdir(parents=True)
-            path.write_text('1234abcd\n')
-        for target in ('windows', 'ios', 'android'):
-            self.assertEqual(build.game_rules(target), '1234abcd')
-        path.write_text('87654321\n')
-        with self.assertRaises(SystemExit):
-            build.game_rules('android')
-
     def test_windows(self):
         with patch.object(build, 'in_container', self.container):
             setup = self.make(build.windows, version='3.0.0-beta.2')
@@ -452,10 +442,39 @@ class LicenseTests(unittest.TestCase):
 
 
 class CompileTests(Case):
+    def test_game_rules(self):
+        for folder in ('windows', 'iphoneos', *(f'android/{abi}' for abi in build.ABIS)):
+            path = build.WORK / folder / 'scripts/rules.txt'
+            path.parent.mkdir(parents=True)
+            path.write_text('1234abcd\n')
+        for target in ('windows', 'ios', 'android'):
+            self.assertEqual(build.game_rules(target), '1234abcd')
+        path.write_text('87654321\n')
+        with self.assertRaises(SystemExit):
+            build.game_rules('android')
+
+    def test_rules_follow_scripts_and_the_numbers_in_a_saved_game(self):
+        scripts = self.folder / 'game/scripts'
+        scripts.mkdir(parents=True)
+
+        def rules(building, words):
+            out = self.folder / building
+            (scripts / 'Visit.gml').write_text(words)
+            subprocess.run([sys.executable, '-B', build.ROOT / 'engine/compiler/compile.py', '--scripts', scripts.parent,
+                            '--names', build.ROOT / 'game/names.json', '--out', out], check=True)
+            return (out / 'rules.txt').read_text()
+
+        first = 'global.visits = 1;'
+        clean = rules('one', first)
+        self.assertNotEqual(clean, rules('one', 'global.visits = 2;'))
+        self.assertEqual(clean, rules('two', first))
+        rules('three', 'global.removed = 1;')
+        self.assertNotEqual(clean, rules('three', first))
+
     def test_an_old_folder_gives_the_program_of_an_empty_one(self):
         scripts = build.WORK / 'linux/scripts'
         scripts.mkdir(parents=True)
-        for name in ('numbers.json', 'made.txt', 'texts.json', 'words.txt', 'scripts_00.cpp'):
+        for name in ('numbers.json', 'made.txt', 'texts.json', 'words.txt', 'rules.txt', 'scripts_00.cpp'):
             (scripts / name).touch()
         with patch.multiple(build, additions=lambda *_: None, in_container=lambda *_, **__: None):
             build.compile('linux', '3.0.0')
