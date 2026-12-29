@@ -606,7 +606,6 @@ void App::show_screen() {
         screen_.wait();
         display_.show(shows_);
     }
-    play_.picture_shown();
     spent_.add(TimeSpent::kShowing, Clock::now() - begin);
     if (renewed_ == 0) return;
     log_line("There is a new OpenGL context. The first picture in it came after %.0f ms", (Clock::now() - renewed_) * 1000);

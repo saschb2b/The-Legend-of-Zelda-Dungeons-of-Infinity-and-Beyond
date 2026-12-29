@@ -63,7 +63,6 @@ public:
     // For Program::meanwhile, which may use OpenGL only between these two.
     void suspend();
     void resume();
-    void picture_shown();  // after swapping the window, never just after drawing
 
     // There is a new OpenGL context in place of one that was lost. False with a reason if something cannot be made again.
     bool renew(std::string& error);

@@ -124,7 +124,7 @@ struct OpenGL {
     bool keeps_most = false;
 
     // Whether shaders are translated on the side while the program goes on (KHR_parallel_shader_compile).
-    bool on_the_side = false, parallel_khr = false;
+    bool on_the_side = false;
 
     // Take a translated program out and put it in again (OES_get_program_binary). Not every system has them.
     void(BEYOND_GL_CALL* GetProgramBinary)(uint32_t program, int room, int* length, uint32_t* format, void* code) = nullptr;

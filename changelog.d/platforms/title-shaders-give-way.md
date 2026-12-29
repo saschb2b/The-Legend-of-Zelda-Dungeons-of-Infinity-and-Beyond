@@ -1,1 +1,1 @@
-- **On Windows with Radeon graphics, the title gets a chance to move between shaders.** On the first start the driver could keep the window waiting for several in a row.
+- **The title answers sooner on Windows with Radeon graphics.** On drivers that block the window while preparing shaders, the game uses the same first start as in beta.7.

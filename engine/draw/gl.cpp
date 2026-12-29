@@ -50,8 +50,7 @@ const char* OpenGL::load(Find find) {
         }
         return false;
     };
-    parallel_khr = offers("GL_KHR_parallel_shader_compile");
-    on_the_side = parallel_khr || offers("GL_ARB_parallel_shader_compile");
+    on_the_side = offers("GL_KHR_parallel_shader_compile") || offers("GL_ARB_parallel_shader_compile");
     if (more && std::strstr(more, "OES_get_program_binary")) {
         int formats = 0;
         GetIntegerv(gl::kProgramFormats, &formats);

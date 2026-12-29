@@ -54,13 +54,13 @@ void check_parallel() {
     version = "OpenGL ES 3.2";
     OpenGL driver;
     extensions = "GL_OTHER GL_KHR_parallel_shader_compile GL_LAST";
-    check(!driver.load(find) && driver.parallel_khr && driver.on_the_side, "the side context can ask whether a link has finished");
+    check(!driver.load(find) && driver.on_the_side, "the current context offers parallel compiling");
     extensions = "GL_ARB_parallel_shader_compile";
-    check(!driver.load(find) && !driver.parallel_khr && driver.on_the_side, "only the desktop extension");
+    check(!driver.load(find) && driver.on_the_side, "only the desktop extension");
     extensions = "GL_KHR_parallel_shader_compile_other";
-    check(!driver.load(find) && !driver.parallel_khr && !driver.on_the_side, "a different extension");
+    check(!driver.load(find) && !driver.on_the_side, "a different extension");
     extensions = nullptr;
-    check(!driver.load(find) && !driver.parallel_khr && !driver.on_the_side, "a context with no extensions");
+    check(!driver.load(find) && !driver.on_the_side, "a context with no extensions");
 }
 
 void check_embedded(const char* its_version, const char* its_extensions) {

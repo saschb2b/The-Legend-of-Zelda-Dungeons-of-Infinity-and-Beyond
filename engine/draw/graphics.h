@@ -226,7 +226,6 @@ public:
     bool is_prepared(int shader) const { return shader < 0 || (shaders_[index(shader)].is_done() && (!gl_.mixes_uniforms || are_settled(shader))); }
     bool was_kept(int shader) const { return shaders_[index(shader)].was_kept; }  // from the last start, so that nobody had to translate it now
     // Whether the system translates on the side while the program goes on, and how many it has there now, as far as it says.
-    bool offers_parallel_khr() const { return gl_.parallel_khr; }
     bool translates_on_the_side() const { return gl_.on_the_side; }
     int count_under_way() const;
     // Goes on with all that somebody has begun to prepare, and begins no others. False if nothing is left of them.
