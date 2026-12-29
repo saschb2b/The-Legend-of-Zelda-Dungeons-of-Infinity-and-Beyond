@@ -966,18 +966,7 @@ const LiquidLook& Scene::liquid_on(const RoomModel& room, Relief::Pass pass) con
 // Only ground near a liquid asks how far its shore is. The castle's moat is a few rows of all the forest, and pools are a corner of their room.
 void Scene::put_wet(const Frame& frame, const RoomModel& room, Relief::Pass pass, bool is_near) {
     const Lighting::Room& light = frame.lighting.room(room.index);
-    const LiquidLook& liquid = liquid_on(room, pass);
-    put(graphics_, "Wet", {is_near ? liquid.on : 0.0f, light.mood.polish, frame.time, light.open});
-    const bool upper = pass != Relief::kLowerRim && pass != Relief::kLower;
-    bool only_free = is_near && liquid.on > 0 && liquid.ground[3] <= 0 && !water.has_pond(upper);
-    if (only_free) {
-        rooms_.each([&](const RoomModel& other) {
-            only_free = only_free && !other.pools[upper].has_built &&
-                        (other.liquids[upper] == Liquid::kNone || other.pools[upper].texture != 0) &&
-                        !(other.fairy_pool.picture && other.fairy_pool.upper == upper);
-        });
-    }
-    put(graphics_, "FreeOnly", only_free ? 1.0f : 0.0f);
+    put(graphics_, "Wet", {is_near ? liquid_on(room, pass).on : 0.0f, light.mood.polish, frame.time, light.open});
 }
 
 // What the shader of the relief has to know of a room.

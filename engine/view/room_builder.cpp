@@ -405,8 +405,7 @@ bool RoomBuilder::paint_pools() {
     if (pools_) {
         const FreePools::Part& part = pools_->part();
         const float left = static_cast<float>(model.left) + static_cast<float>(part.left), top = static_cast<float>(model.top) + static_cast<float>(part.top);
-        const bool has_built = part.width == 0 || std::any_of(part.tiles.begin(), part.tiles.end(), [](uint8_t k) { return k == FreePools::kBuilt; });
-        model.pools[pools_on_] = {part.width ? graphics_.add_texture(pools_->take()) : 0, {left, top, left + static_cast<float>(part.width), top + static_cast<float>(part.height)}, has_built};
+        if (part.width) model.pools[pools_on_] = {graphics_.add_texture(pools_->take()), {left, top, left + static_cast<float>(part.width), top + static_cast<float>(part.height)}};
         pools_.reset();
         pools_on_++;
     }

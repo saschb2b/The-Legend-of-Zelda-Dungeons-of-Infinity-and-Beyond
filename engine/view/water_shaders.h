@@ -94,7 +94,6 @@ uniform sampler2D Water;
 uniform vec4 OnWater;       // as OnFloor
 uniform vec4 Wet;           // how bright the floor beside a liquid is where the room is dark. 0 if there is none. Polish of the floor, time, and
                             // whether the room is lit
-uniform float FreeOnly;     // 1 if every liquid on this floor lies free without a built basin
 uniform vec4 Deep;          // the colour of its depth, and how much it shines by itself
 uniform vec4 Shallow;       // its light colour, and how much silt lies in its corners
 uniform vec4 Web;           // that of light on it, and whether its edge is of hewn stone
@@ -220,7 +219,7 @@ vec2 look_into(vec4 shore) {
 #else
     vec2 tilt = (EyeAt.xy - world.xy) * (0.75 / (EyeAt.z - world.z));
 #endif
-    if (lies > 0.5 || FreeOnly > 0.5) {
+    if (lies > 0.5) {
         depth = clamp(hollow * 0.25, 0.0, 1.0);
         body = 1.0 - exp(Ground.a < 0.0 ? -2.4 * max(hollow, 0.0) : -0.60 * (max(hollow, 0.0) + 0.12 * smoothstep(0.0, 0.25, hollow)));
         surface = 1.0;
@@ -311,7 +310,7 @@ vec3 pour(vec4 shore, vec3 below) {
 #elif defined(SMALL)
     // Where two cells of the noise meet there is light, in some places more than in others. Those of a river are as small as its scales in the game.
     bool runs_by = Ground.a > 0.0 && Ground.a < 1.5;
-    if (lies > 0.5 || FreeOnly > 0.5) {
+    if (lies > 0.5) {
         if (Ground.a < 0.0) return spread(below);
         // It is calm: small round meshes that rock a little, and no line goes all the way around one.
         vec4 mesh = noise((on_net + broad.rg * 3.0) / vec2(66.0, 50.0) + vec2(time * -0.0003, time * 0.0002));
@@ -324,7 +323,7 @@ vec3 pour(vec4 shore, vec3 below) {
 #else
     lines = net_below(on_net / (vec2(92.0, 72.0) * Lit.y), time) - 1.0;
 #endif
-    if (lies > 0.5 || FreeOnly > 0.5) return spread(below);
+    if (lies > 0.5) return spread(below);
     vec4 takes = mix(Takes[0], Takes[1], depth);
     vec3 wall = below * mix(vec3(0.92), Shallow.rgb * 0.75, down / 6.0) * (1.0 + 0.7 * (1.0 - smoothstep(0.3, 1.1, down)));
 #ifdef SMALL
