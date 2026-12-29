@@ -134,8 +134,8 @@ SHOTS = {
     'arcade-tower': ('260:450', 4, '--at 6:7 --do "203 place 256 236" --do "205 give Rupee 0 50" --do "210 give Sword 1" --do "215 auto beside oNovaFairTower below" --input 260:1:263,297:1:300'),
     'arcade-cucco': ('250:420', 4, '--at 6:7 --do "203 place 450 284" --do "204 face up" --do "205 give Rupee 0 50" --input 240:1:243'),
 
-    # Four who fight by themselves in one hall of the castle, and then one after the other leaves it through a door of his own: one picture, two from step 500 on,
-    # three with the map from 590 on, four from 695 on. The map shows the name of the floor, so the cut leaves that part out
+    # Four who fight by themselves in one hall of the castle, and then one after the other leaves it through a door of his own: one picture, two from step 460 on,
+    # three with the map from 556 on, four from 672 on. The map shows the name of the floor, so the cut leaves that part out
     'together-one': ('320:840', 4, COUCH),
 
     # Further down: each in another colour, and no names
