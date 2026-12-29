@@ -28,9 +28,8 @@ def base_widths(font):
 def widths(font):
     found = base_widths(font).copy()
     smooth = font in ('sNovaSerif', 'sNovaSans')
-    advance = 50 if smooth else 12 if font == 'sNovaLetters' else 13 if font == 'sFont_Small' else 14
     for code in letter_pages.NAMES:
-        found.update(dict.fromkeys(letter_pages.drawings(code), advance))
+        found.update((c, letter_pages.advance(c, row, font)) for c, row in letter_pages.drawings(code).items())
     found['　'] = 17 if smooth else 6
     return found
 
@@ -104,8 +103,17 @@ def phrase(words, end):
 def line_end(words, first, half, past):
     if past == len(words):
         return past
+    kana = False
+    for word in words:
+        if phrases()['Hangul'].search(word):
+            return next((end for end in range(past, first, -1) if words[end][0] in ' 　'), past)
+        if phrases()['Kana'].search(word):
+            kana = True
+            break
     while past > first + 1 and sum(len(word.lstrip(' 　').replace('{', '').replace('}', '')) for word in words[past:past + 3]) < 3:
         past -= 1
+    if not kana:
+        return past
     return next((end for end in range(past, half - 1, -1) if phrase(words, end)), past)
 
 

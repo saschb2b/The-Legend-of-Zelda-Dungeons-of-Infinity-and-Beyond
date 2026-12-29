@@ -27,7 +27,17 @@ std::string choose_language(const std::vector<std::string>& wanted, const std::v
             const auto place = std::find_if(there.begin(), there.end(), [&fits](const std::string& one) { return fits(tidy(one)); });
             return place == there.end() ? std::string() : *place;
         };
-        for (const std::string& found : {find([&](const std::string& one) { return one == whole; }), find([&](const std::string& one) { return one == base; }),
+        const std::string exact = find([&](const std::string& one) { return one == whole; });
+        if (!exact.empty()) return exact;
+        if (base == "zh") {
+            // An explicit script wins over the territory, as in zh-Hans-HK.
+            const std::string tag = whole + "-";
+            const auto has = [&](const char* part) { return tag.find(part) != tag.npos; };
+            const bool traditional = has("-hant-") || (!has("-hans-") && (has("-tw-") || has("-hk-") || has("-mo-")));
+            const std::string script = find([&](const std::string& one) { return one == (traditional ? "zh-hant" : "zh-hans"); });
+            if (!script.empty()) return script;
+        }
+        for (const std::string& found : {find([&](const std::string& one) { return one == base; }),
                                          find([&](const std::string& one) { return base_of_language(one) == base; })}) {
             if (!found.empty()) return found;
         }

@@ -24,6 +24,7 @@ function NovaWords_Then(first, second) { return second == "" ? first : Say("syst
 
 // The words for "@action" or "the @action"
 function NovaWords_Button(mark) {
+    // The tags are ASCII identifiers. Only the name a player sees takes the capitals of the chosen language.
     var at = string_pos("@", mark), verb = string_delete(mark, 1, at), small = string_lower(verb), name = small == "action" ? Say("play.action_button") : Say("play.sword_button");
     return string_copy(mark, 1, at - 1) + (verb == small ? name : beyond_capitals(string_char_at(name, 1)) + string_delete(name, 1, 1));
 }

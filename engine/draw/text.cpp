@@ -167,7 +167,7 @@ void Drawing::extend(Font& font) {
                     glyph.picture.width = 70;
                     glyph.picture.height = 74;
                 }
-                glyph.advance = glyph.character == 0x3000 ? (smooth ? 17 : 6) : smooth ? 50 : small ? 13 : shaded ? 12 : 14;
+                glyph.advance = static_cast<float>(letters_.advance(i, font.sheet));
                 font.glyphs.push_back(glyph);
             }
         }
