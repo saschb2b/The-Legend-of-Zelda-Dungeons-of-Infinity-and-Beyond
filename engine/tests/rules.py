@@ -26,7 +26,7 @@ KEPT = HERE / 'rules'
 WAYS = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
 FACING = {None: 'nobody', 1: 'up', 2: 'down', 3: 'left', 4: 'right'}
 SWORDS = ['basic', 'steel', 'long', 'dragon', 'blood', 'master']
-STANDING, WALKING, HIT, PUSHING, SWORD, SPIN, POKE, SHOCKED, FALLING, BAG = 1, 2, 3, 11, 12, 13, 14, 20, 22, 26
+STANDING, WALKING, HIT, PUSHING, SWORD, SPIN, POKE, SHOCKED, STAR, FALLING, BAG = 1, 2, 3, 11, 12, 13, 14, 20, 21, 22, 26
 NAMES = {STANDING: 'stands', WALKING: 'walks', HIT: 'is hurt', SWORD: 'swings', SPIN: 'spins', POKE: 'pokes', SHOCKED: 'is shocked', FALLING: 'falls', BAG: 'looks into the bag'}
 START = 420          # the step in which the hall is ready
 
@@ -234,6 +234,13 @@ def hurt(lab):
     yield 'somebody who is frozen stays so for at least 500 steps', frozen.count('oEnemy.State', lambda state: state == 15) >= 500
 
 
+def starry(it, lies):
+    """Steps after it lies there: until the room goes on for him, and until he or his friend has the star"""
+    goes_on = next((step - lies for step, waits in enumerate(it.of('global.Paused')) if step > lies and waits == 0), 'never')
+    has_it = min((step - lies for name in it.names if name.endswith('oLink.State') for step, state in enumerate(it.of(name)) if state == STAR), default='never')
+    return f'{goes_on}, {has_it}'
+
+
 def move(lab):
     see = 'oLink.x oLink.y oLink.Facing oLink.State'
     eight = {'up': (0, -1), 'up and right': (1, -1), 'right': (1, 0), 'down and right': (1, 1), 'down': (0, 1), 'down and left': (-1, 1), 'left': (-1, 0), 'up and left': (-1, -1)}
@@ -271,6 +278,7 @@ def move(lab):
     # Something throws him back beside stairs, and later he stands there once more and goes to them
     back = {what: lab.trial(222, '0 rules stairs 4 -4 2 8', *lines, '1 let oLink LinkBounceBack 180 2.5 10 0', '159 place 256 128', '160 rules hold right', sees=see) for what, lines in (
         ('nothing else', ()), ('he falls into a pit', ('0 rules ground hole -9 -4 7 8',)), ('he looks into his bag', ('3 rules hold START', '5 rules hold none', '80 rules hold START', '82 rules hold none')))}
+    star = lab.trial(200, '0 rules through 40 none', '90 rules hold none', '93 rules thing Star 0 0 1', sees='oLink.State global.Paused')
     yield
 
     def moved(it, begin, end):
@@ -304,6 +312,7 @@ def move(lab):
         paces = [(bool(passage[step - 1]), short(abs(xs[step] - xs[step - 1]) + abs(ys[step] - ys[step - 1]))) for step in range(3, len(xs))]
         before, within = ([pace for inside, pace in paces if inside == wanted] for wanted in (False, True))
         yield f'he {"runs" if button == "A" else "walks"} to a door: pixels of a step before it and in the doorway', f'{before[0] if before else "-"}, {within[0] if within else "-"}'
+    yield 'a star lies where he still walks in through a door: steps until the room goes on, and until he has the star', starry(star, 93)
 
 
 def foes(lab):
@@ -497,6 +506,7 @@ def together(lab):
     comes = {hearts: goes(60, '1 rules friend', '50 rules read friend:bag.HeartPiece friend:bag.Sword friend:bag.Shield friend:bag.Tunic friend:bag.Lamp', hearts=hearts) for hearts in (16, 5.5, 1)}
     pushed = goes(70, '0 rules friend 20 0 left', '1 rules hold right', '61 rules hold none')
     stopped = goes(70, '0 rules friend 20 0 left', '0 rules wall 0 -4 2 8', '1 rules hold right', '61 rules hold none')
+    crowd = lab.trial(80, '0 rules friend 14 0 up', '0 rules wall -8 -5 7 2', '0 rules wall 1 -5 7 2', '1 rules hold up', '1 as 1 rules hold up', way='up', at=(-7, 0), sees=see)  # an opening for one, right between them
     thrown = goes(130, beside, *lift, *throw)
     off = goes(100, beside, *lift, '60 as 1 rules hold A', '62 as 1 rules hold none')
     over = goes(130, beside, '0 rules ground hole -4 -3 5 6', *lift, *throw)
@@ -567,6 +577,8 @@ def together(lab):
     carried = goes(100, beside, '1 as 1 rules hold A', '3 as 1 rules hold none', '60 call NovaParty_TakeBack 1', '70 rules hold left')
     helped = goes(100, beside, '1 call HealthAdd -16', '40 call NovaParty_TakeBack 1', '70 rules hold left')
     home = goes(110, '0 rules friend 48 0 left', '20 call NovaMinds_Parts')
+    hall()
+    star = lab.trial(200, '0 rules through 40 none 0 12', '90 rules hold none', '90 as 1 rules hold none', '105 rules thing Star 0 0 1', sees='oLink.State friend:oLink.State global.Paused')
     both = goes(100, beside, '1 as 1 call HealthAdd -16', '40 call HealthAdd -16', '30 rules read #oLinkDeath', '99 rules read #oLinkDeath')  # nobody comes in after that
     yield
 
@@ -580,6 +592,7 @@ def together(lab):
     yield 'he brings a sword, a shield, clothes and no lamp', ' '.join(short(value) for value in first.told[50][1:])
     for name, it in (('', pushed), (' before a wall', stopped)):
         yield f'somebody walks 60 steps against his friend{name}: how far both go', f'{short(it.last("oLink.x") - it.of("oLink.x")[0])}, {short(it.last("friend:oLink.x") - it.of("friend:oLink.x")[0])}'
+    yield 'both walk side by side into an opening for one of them: how far each of them goes in 80 steps', ', '.join(short(crowd.of(name)[0] - crowd.last(name)) for name in ('oLink.y', 'friend:oLink.y'))
     lifted = thrown.first('friend:oLink.NovaDoes', lambda does: does == rides)
     yield 'he lifts his friend: steps until that one is on his hands', lifted - 1
     way = list(zip(thrown.of('friend:oLink.x'), thrown.of('friend:oLink.y')))[lifted - 1:lifted + 30]
@@ -638,6 +651,7 @@ def together(lab):
     yield 'fifteen enemies with a key fall one after the other while the friend comes in through the door: keys that lie there afterwards, and that somebody has', ' '.join(short(value) for value in clouds.told[290])
     out = caught.of('friend:oLink.x')
     yield 'something comes out of the floor where the friend stands: steps until he is beside it, and how far he goes', f'{next(step for step, x in enumerate(out) if x == out[-1]) - 10}, {short(out[-1] - out[0])}'
+    yield 'a star lies where the first of two still walks in through a door: steps until the room goes on for him, and until one of them has the star', starry(star, 105)
 
 
 def hands(lab):
