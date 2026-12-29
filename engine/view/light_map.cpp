@@ -102,6 +102,7 @@ void LightMap::draw_floor(const Frame& frame, bool upper, const Shadows& shadows
                              look.put_ways(room);
                              look.put_polish(room, upper);
                              put_covered(water, room, upper);
+                             put(graphics_, "HasTrodden", part.has_trodden ? 1.0f : 0.0f);
                              graphics_.draw_mesh(room.relief_mesh, part.first, part.count, frame.flat);
                          });
     }

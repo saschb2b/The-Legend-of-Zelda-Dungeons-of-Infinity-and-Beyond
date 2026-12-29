@@ -201,7 +201,8 @@ vec2 flat_place(vec2 from) { return clamp(from, Flat.zw + 0.5, Flat.zw + FlatSiz
 vec4 flat_at(vec2 from) { return texture2D(gm_BaseTexture, flat_place(from) * Canvas.xy); }
 // Nobody has laid the way through a forest, so it does not end where its tiles do (woodland.h). So many pixels it is from here to its edge, and on
 // the way below 0.
-bool is_trodden() { return drawn.z < -0.5; }
+uniform float HasTrodden;     // 1 if this piece carries Relief::kTrodden, 0 otherwise
+bool is_trodden() { return HasTrodden > 0.0 && drawn.z < -0.5; }
 float from_way() {
     // It wanders.
     return (-1.5 - drawn.z) * 25.5 + (noise(world.xy / 23.0).g - 0.5) * 4.5;
@@ -433,7 +434,6 @@ vec4 print_at(vec2 on) {
 vec4 print_at(vec2 on) { return texture2D(Shadow, vec2(on.x, OnPrints.x + clamp(on.y, 0.001, 0.999) * OnPrints.y)); }
 #endif
 uniform float Parapet;
-uniform float HasTrodden;     // 1 if this piece carries Relief::kTrodden, 0 otherwise
 void main() {
     if (Parapet > 0.0 && world.y > Parapet) discard;
 #ifdef AROUND
@@ -455,7 +455,7 @@ void main() {
     vec4 made = matter, woven = weave;
     float off = 99.0;
     float soil = 0.0;
-    if (HasTrodden > 0.0 && is_trodden()) {
+    if (is_trodden()) {
         // Its edge is frayed as far as blades reach. On its other side there is soil between them.
         float blades = turf_at(world.xy / 72.0).b - 0.60;
         off = from_way();
@@ -957,7 +957,6 @@ uniform vec4 Screen;          // the last: the height of the floor that it belon
 uniform float Darker;         // so much darker is a floor without the main light,
 uniform vec3 ShadeHue;        // and what is left has this colour
 uniform float Parapet;
-uniform float HasTrodden;     // 1 if this piece carries Relief::kTrodden, 0 otherwise
 void main() {
     if (Parapet > 0.0 && world.y > Parapet) discard;
 #ifdef AROUND
@@ -974,7 +973,7 @@ void main() {
     float off = 99.0;
     // Only the ground of the forest says so (Relief::kTrodden), and nothing is read for it anywhere else. Its rooms have a `Roof` like those of a dungeon:
     // below 0 is the turf around the village.
-    if (HasTrodden > 0.0 && is_trodden()) off = from_way();
+    if (is_trodden()) off = from_way();
     vec2 middle = vec2(0.0), from = HasTrodden > 0.0 && off < 90.0 ? trodden(off, middle) : at.xy;
 #ifdef SMALL
     from = at.xy;  // In its skin lies the shade of what stands still, too (structure.h), and that of another place is another one.
