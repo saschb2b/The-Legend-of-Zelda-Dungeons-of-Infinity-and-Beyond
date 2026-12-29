@@ -195,6 +195,7 @@ function NovaArcade_Prompts(layout) {
     NovaFair_AddPrompts(prompts);
     NovaPool_AddPrompts(prompts);
     if (NovaPlay_Plays(oNovaDance)) {
+        with (oNovaDance) NovaDance_Over(layout);
         if (NovaHD_On()) NovaTouch_Need([NovaVerb_Confirm, NovaVerb_Back]);
         NovaArcade_AddPrompt(prompts, NovaVerb_Back, Say("arcade.do.leave"));
     }

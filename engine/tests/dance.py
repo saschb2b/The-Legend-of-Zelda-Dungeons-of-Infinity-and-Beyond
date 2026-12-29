@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Cucco Hop, alone and with friends. dance.py PROGRAM PACK ORIGINAL [CASE ...]"""
 import argparse
+from collections import defaultdict
 import re
 import subprocess
 import tempfile
@@ -67,6 +68,16 @@ def play(args, name):
             wrong.append('wrong number of beats')
     if re.search(rf'{case.steps - 36} oNovaDance Beat \d', said) or said.count('Paused 0') < case.heroes:
         wrong.append('somebody is not free to walk')
+    if name in ('three', 'four'):
+        turns = defaultdict(dict)
+        for hero, number, pad in re.findall(r'\[bot\] HERO (\d+) \d+ dance: round (\d+) together \d+ of 28 pad (\d)', said):
+            turns[int(number)][int(hero)] = int(pad)
+        expected = [0, 1] + [2] * (case.heroes - 2)
+        for n in range(1, case.rounds + 1):
+            if sorted(turns[n].values()) != expected:
+                wrong.append(f'wrong places in round {n}')
+            if n > 1 and any(turns[n - 1].get(i) == turns[n].get(i) == 2 for i in range(case.heroes)):
+                wrong.append('somebody waited twice')
     print(('WRONG' if wrong else 'right'), name, rounds, ', '.join(wrong), flush=True)
     if wrong:
         print('\n'.join(line for line in (said + game.stderr).splitlines() if line.startswith(('[stage]', '[bot]', 'Together: heroes')) or 'error' in line.lower())[-2000:])

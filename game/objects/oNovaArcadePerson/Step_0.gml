@@ -11,6 +11,16 @@ if (Act == NovaAct.Watch) {
     NovaFair_Watch();
     exit;
 }
+if (Dress == NovaDress.Rider || Dress == NovaDress.Traveller) {
+    var plays = instance_exists(oNovaDance) && array_length(oNovaDance.Players) > 0;
+    if (Dress == NovaDress.Rider) {
+        x += clamp(Left + (plays ? 256 : 230) - x, -1, 1);
+        y += clamp(Top + (plays ? 429 : 422) - y, -1, 1);
+        Body.x = x - 7;
+        Body.y = y - 9;
+    }
+    Claps = plays && Floor.Timer - oNovaDance.Shower < 78 ? (Dress == NovaDress.Rider ? 0 : 2) + (Timer div 6) mod 2 : -1;
+}
 var pose = Timer div Pace;
 sprite_index = Poses[pose mod array_length(Poses)];
 image_index = pose mod max(1, image_number);

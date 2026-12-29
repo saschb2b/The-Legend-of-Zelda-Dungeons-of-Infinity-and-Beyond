@@ -70,5 +70,5 @@ function NovaArcade_PlayNote(plays, turn, long, gain, far) {
     var at = turn mod long;
     if (at >= array_length(plays)) return;
     var note = plays[at];
-    NovaArcade_Hear(note[0], gain * note[1] * NovaArcade_Loudness(x, y, far), note[2] * heights[(turn div long) mod 5]);
+    NovaArcade_Hear(note[0], gain * NovaPlay_SongIs(oNovaDance) * note[1] * NovaArcade_Loudness(x, y, far), note[2] * heights[(turn div long) mod 5]);
 }

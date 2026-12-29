@@ -80,6 +80,12 @@ A room is the author's unless `NovaData_OwnRooms` (`game/scripts/NovaData.gml`) 
 
 A game that friends can join at any time is a child of `oNovaPlay`. The first lines of [NovaPlay.gml](../../game/scripts/NovaPlay.gml) say how to add one. It looks after each player from the press that brings him in until he can walk again, even if his controller goes or the party leaves the room. The game itself keeps its own rules and decides where everybody stands. Only those at the same game share its close view.
 
+## Cucco Hop
+
+At the foot of the stage in the arcade (6:7), choose *Play*. Each of the nine plates is a place of the stick, with the middle for letting go. A tap stays on its plate until the next tap or a push of the stick. The girl dances with one and steps aside for two. With three or four, whoever has waited comes on at the turn of the tune. Whoever has had enough can leave at any time.
+
+The clock of the floor runs all the time. [NovaDance.gml](../../game/scripts/NovaDance.gml) takes four beats of each 32 for changing places, then asks where each hero is going at step 18 of every 24. A hop takes eight steps. The western steps turn left for right every other round and both turn up for down every two rounds. What they win together is a second note and feathers, with a cluck after four, running lights after eight and a shower for getting the last eight right. Nothing is saved. [dance.py](../tests/dance.py) plays it with the test player `auto dance [ROUNDS] [MISSES]`.
+
 ## Pool in the pub
 
 The table in the back of the pub (6:19) is the author's furniture. Whoever stands before it can play, alone or with up to three friends, at any time and for nothing (`game/scripts/NovaPool.gml`):
