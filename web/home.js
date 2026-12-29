@@ -4,8 +4,6 @@ const $ = (selector, from = document) => from.querySelector(selector);
 const assets = new URL('.', document.currentScript.src);
 const asset = path => new URL(path, assets).href;
 const $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
-// Films only move for visitors who want movement and have the data for it. The pictures below them say the same.
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
 
 // Calls back whenever the element comes into view or leaves it, and at the parts of it that are asked for.
 function watch(element, change, margin = '0px', parts = 0) {
@@ -22,15 +20,15 @@ watch($('.name'), (seen, {boundingClientRect: name, rootBounds: free}) => docume
 watch($('.name .actions'), seen => document.documentElement.classList.toggle('past', !seen), '-60px 0px 0px');
 
 // The film of the header has four scenes, and each button knows how many seconds its own one takes. It fades into the next one in the last 0.4 of them.
+$('.film').append(intro);
 if (!calm) {
-  const film = $('.film'), video = $('video', film), panel = $('.scenes');
+  const film = $('.film'), video = intro, panel = $('.scenes');
   const scenes = $$('button:not(.pause)', panel), pause = $('.pause', panel);
   const starts = scenes.map((_, i) => scenes.slice(0, i).reduce((time, button) => time + Number(button.value), 0));
-  const upright = matchMedia('(max-aspect-ratio: 1/1)');
   let seen = false, stopped = false;
-  const load = () => {
+  upright.onchange = () => {
     film.classList.remove('on');
-    video.src = upright.matches ? asset('media/header-tall.mp4') : asset('media/header.mp4');
+    video.src = headerFilm();
     if (seen && !stopped) play(video);
   };
   const show = () => {
@@ -52,14 +50,12 @@ if (!calm) {
     pause.setAttribute('aria-label', stopped ? words.play : words.pause);
     if (stopped) video.pause(); else play(video);
   };
-  upright.onchange = load;
   watch(film, value => {
     seen = value;
     if (stopped) return;
     if (seen) play(video); else video.pause();
   });
   panel.hidden = false;
-  load();
 }
 
 const words = JSON.parse($('#words').textContent);

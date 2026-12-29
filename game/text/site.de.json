@@ -49,7 +49,7 @@
   "view.slider": "Wie viel von der klassischen Ansicht sichtbar ist",
   "runs": "Jedes Mal ein neuer Dungeon",
   "runs.rooms": "Die Reihenfolge der Ebenen bleibt, ihre Räume nicht. Hier siehst du eine davon in verschiedenen Durchläufen.",
-  "runs.rules": "Spiel eine von neun Figuren – auf dem Heldenpfad, in der Zweiten Quest oder der Master Quest, oder stell zwölf Herausforderungen selbst ein. Gespeichert wird in Speicherzelten, pass also auf dem Weg dorthin auf.",
+  "runs.rules": "Spiel eine von neun Figuren: auf dem Heldenpfad, in der Zweiten Quest oder der Master Quest – oder stell zwölf Herausforderungen selbst ein. Gespeichert wird in Speicherzelten, pass also auf dem Weg dorthin auf.",
   "runs.languages": "Das Spiel spricht @@LANGUAGES@@.",
   "runs.not_yet": "Das Spiel selbst spricht diese Sprache noch nicht. Sie folgt in einer der nächsten Versionen.",
   "runs.first": "Die Karte einer Ebene in einem Durchlauf",

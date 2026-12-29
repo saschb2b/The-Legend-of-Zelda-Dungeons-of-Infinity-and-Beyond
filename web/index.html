@@ -4,6 +4,15 @@
   <meta charset="utf-8">
   @@DETECT@@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script>
+    // Start just the film we will show, without waiting for the gallery, styles or fonts.
+    const calm = document.documentElement.dataset.leaving || matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
+    const upright = matchMedia('(max-aspect-ratio: 1/1)');
+    const headerFilm = () => upright.matches ? '@@ROOT@@media/header-tall.mp4' : '@@ROOT@@media/header.mp4';
+    const intro = Object.assign(document.createElement('video'), {muted: true, loop: true, playsInline: true, disablePictureInPicture: true, tabIndex: -1});
+    intro.setAttribute('aria-hidden', 'true');
+    if (!calm) intro.src = headerFilm();
+  </script>
   <title>@@title@@</title>
   <meta name="description" content="@@description@@">
   <meta name="theme-color" content="#07131a">
@@ -42,7 +51,6 @@
       <source media="(max-aspect-ratio: 1/1)" srcset="@@ROOT@@media/header-tall.webp">
       <img src="@@ROOT@@media/header.webp" alt="@@cover@@" fetchpriority="high">
     </picture>
-    <video muted loop playsinline disablepictureinpicture tabindex="-1" aria-hidden="true"></video>
   </div>
   <div class="front">
     <div class="name">

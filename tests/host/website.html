@@ -106,6 +106,9 @@ async function checkLanguages() {
   await loaded(() => english.document.querySelector('footer a[hreflang=ja]').click());
   const again = await visit('/?accept=en');
   results['a choice in the footer stays'] = [again.document.documentElement.lang, 'ja'];
+  again.Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
+  const full = await loaded(() => again.document.querySelector('footer a[hreflang=en]').click());
+  results['English still opens when storage is full'] = [full.document.documentElement.lang, 'en'];
   frame.remove();
 }
 </script>

@@ -1,12 +1,12 @@
 // Inlined before the root page asks for its first file. A link to a translated page always wins.
 {
   const pages = document.currentScript.dataset.languages.split(' ');
-  let choice;
+  // If saving failed, the English link asks for English on this visit.
+  let choice = new URLSearchParams(location.search).has('english') ? 'en' : null;
   try {
-    choice = localStorage.getItem('beyond.pageLanguage');
+    choice ||= localStorage.getItem('beyond.pageLanguage');
   } catch {
-    // When storage is off, the English link can still ask for English on this visit.
-    if (new URLSearchParams(location.search).has('english')) choice = 'en';
+    // The browser may have blocked storage altogether.
   }
   if (!pages.includes(choice)) {
     choice = 'en';
@@ -17,5 +17,8 @@
       if (pages.includes(code)) { choice = code; break; }
     }
   }
-  if (choice !== 'en') location.replace(choice + '/' + location.search + location.hash);
+  if (choice !== 'en') {
+    document.documentElement.dataset.leaving = choice;
+    location.replace(choice + '/' + location.search + location.hash);
+  }
 }
