@@ -45,6 +45,17 @@ int main() {
         std::string why;
         check(!replace(kTorch, view(broken), why) && why.find(name) != std::string::npos && torch_flame().z == mark.z, "keep the old torch if the flame is missing");
     }
+    {
+        const auto& block = get(kSpikes);
+        const auto* drawing = drawing_of(kSpikes);
+        check(drawing && drawing->parts.size() == 15, "a base, a cap, a plate and twelve spikes");
+        if (drawing) for (const bool fine : {true, false}) {
+            for (const auto& name : drawing->parts) {
+                const auto* part = block.part(name, fine);
+                check(part && !part->faces.empty() && paint(part->faces.front().paint).matter == Matter::kBlade, "a blade surface on " + name);
+            }
+        }
+    }
     // A named part is positioned relative to its own pivot. The two
     // cameras can omit different faces and interleave parts differently.
     const auto& slab = get(kSlabTable);

@@ -8,24 +8,24 @@ import cv2
 import numpy as np
 
 TO = pathlib.Path(__file__).parents[4] / 'game/models/heroes'
-COLOURS = {'.': (0, 0, 0, 0), 'k': (23, 18, 26), 'c': (236, 224, 192), 'C': (196, 172, 130), 'o': (230, 104, 36), 'O': (168, 68, 30), 'h': (52, 32, 30), 'H': (92, 58, 46), 's': (184, 122, 82),
-           'S': (134, 84, 60), 'e': (32, 22, 28), 'w': (244, 236, 224), 'm': (146, 58, 52), 'y': (252, 196, 84)}
+COLOURS = {'.': (0, 0, 0, 0), 'k': (23, 18, 26), 'c': (236, 224, 192), 'C': (196, 172, 130), 'o': (230, 104, 36), 'O': (168, 68, 30), 'h': (46, 38, 56), 'H': (78, 66, 98), 'W': (236, 230, 222), 's': (184, 122, 82),
+           'S': (134, 84, 60), 'e': (32, 22, 28), 'w': (244, 236, 224), 'a': (236, 160, 40), 'm': (146, 58, 52), 'y': (252, 196, 84), 'b': (44, 66, 132), 'g': (40, 132, 104)}
 HEADS = {'taper': '''
 ................
-.....kkkkk......
-....kcccCCk..k..
-....kcccCCk.kyk.
-....koooOOk.kOk.
-.kkkkoooOOkkkCk.
-kccccccccccCCCCk
-kCCCCCCCCCCCCCk.
-.kkkhhhhhhhhkk..
-..khhsssssshhk..
-..khswessewsHk..
-..khswessewsHk..
-..khSssssssShk..
-..kOhSsmmsShOk..
-...kkhSSSShkk...
+.....kkkkkk.....
+....kccccCCk....
+....kccccCCk.k..
+....kooooOOkkyk.
+.kkkkoobyOOkkOk.
+kcccccccccCCCCCk
+kCCkkkkkkkkkkCCk
+.kkWhhhhhhhhhkk.
+..kWhssssssHhk..
+..kWseesseesHk..
+..khswassawshk..
+..khsssssssShk..
+..khSssmmsSShk..
+...kkgSSSSgkk...
 .....kkkkkk.....'''}
 
 if __name__ == '__main__':

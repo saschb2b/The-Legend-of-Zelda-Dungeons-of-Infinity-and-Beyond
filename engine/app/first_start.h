@@ -62,6 +62,7 @@ public:
     // It has begun with this.
     void takes(Source source) { source_ = source; }
     void arrived(uint64_t count, uint64_t of);
+    void show_folder();
     // The connection ended before everything was there.
     void broke_off(Download::Problem problem, double now);
     // `reason` is for kNoWriting, and `free` for kNoSpace: how many bytes there are.

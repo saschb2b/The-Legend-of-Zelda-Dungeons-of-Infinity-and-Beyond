@@ -86,19 +86,22 @@ const char* HeroFigure::file_of(int character) {
 
 bool HeroFigure::choose(const std::string& name, int rows) {
     // He is some forty pixels high in a small picture. All of his would take ten megabytes there for nothing.
-    const int side = rows <= 540 ? 256 : rows <= 1200 ? 512 : 1024;
+    constexpr int kSmall = 540;
+    const int side = rows <= kSmall ? 256 : rows <= 1200 ? 512 : 1024;
+    const bool is_small = rows > 0 && rows <= kSmall;
     const std::string path = "models/heroes/" + name;
-    if (name == name_) {
+    if (name == name_ && is_small == is_small_) {
         if (is_there() && side != skin_) read_skin(path, side);
         return name.empty() || is_there();
     }
     close();
-    name_ = name;
+    name_ = name, is_small_ = is_small;
     if (name.empty()) return true;
     std::vector<uint8_t> file;
     std::string error = "its file is missing";
     if (!graphics_.has_depths()) error = "this device has no depths";
     else if (HeroBody::read_file(path + ".glb", file) && body_.read({file.data(), file.size()}, error)) {
+        body_.keep_skin(is_small);
         read_skin(path, side);
         if (colour_ && shape_) mesh_ = graphics_.add_mesh(body_.corners.data(), body_.corners.size() / 4);
         else error = "its pictures are missing";

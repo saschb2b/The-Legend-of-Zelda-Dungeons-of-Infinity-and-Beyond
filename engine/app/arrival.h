@@ -19,12 +19,16 @@ public:
     static constexpr const char* kAddress =
         "https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip";
 
+    static constexpr const char* kSecond =
+        "https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2026-12-12_2010/zeldadoi.zip";
+
     struct Request {
         std::string folder;          // where zeldadoi.port will lie
         std::string beside_program;  // where else the player may have put zeldadoi.zip, or empty
         std::string address = kAddress;
         bool fingers = false;        // see FirstStart::Words
         OriginalGame original;       // tests take a smaller one
+        std::string second = {};     // only when the program chooses the servers
     };
 
     Arrival(const Texts& texts, Request request);
@@ -52,10 +56,12 @@ private:
     std::string find_package() const;
     void begin();
     void load(uint64_t from);
+    bool try_second();
     bool take();
     void finish();
     void fail(const std::string& error);
 
+    const Texts* texts_;
     Request request_;
     FirstStart start_;
     FolderLock lock_;
@@ -65,6 +71,7 @@ private:
     FileReader file_;
     std::vector<uint8_t> piece_;  // of it
     Download download_;
+    bool second_ = false;
     bool refused_ = false;        // the package was not the right one
     bool loads_ = false, done_ = false;
     double since_;                // when it was asked for

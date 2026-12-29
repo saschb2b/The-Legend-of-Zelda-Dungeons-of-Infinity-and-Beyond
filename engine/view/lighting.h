@@ -187,6 +187,7 @@ public:
     bool is_dark(int index) const;  // whether the game keeps a room dark
     bool is_lair(int room) const;   // of the boss
     bool is_camp() const;           // the whole level is a place to rest
+    float lift() const;  // brighten the visible shadows in dark rooms only
     float flashes() const;  // strength chosen on this device, including on the title
     bool flash() const { return night_.strikes() && night_.flash() > 0; }  // of lightning
     float far_flash() const { return far_flash_; }   // that far away, as one sees it from inside a hall (Night::far)
@@ -310,7 +311,7 @@ private:
     World& world_;
     const RoomModels& rooms_;
     const int explosion_;
-    const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, lantern_place_, game_light_, saves_, has_boss_, boss_room_, dies_, arcade_, hung_, new_year_, midnight_, room_index_, light_index_, flashes_;
+    const Name level_, rooms_name_, floor_, dark_, places_, colours_, last_, link_place_, link_colour_, lantern_place_, game_light_, saves_, has_boss_, boss_room_, dies_, arcade_, hung_, new_year_, midnight_, room_index_, light_index_, flashes_, flicker_, dark_rooms_;
     const int link_, intro_, bowl_, flies_[2];
     std::vector<Room> shown_;
     const Room none_{-1, 1, false, mood_of(1), false, {}, plain_tone()};
