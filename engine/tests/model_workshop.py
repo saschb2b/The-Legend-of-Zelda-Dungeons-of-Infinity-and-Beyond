@@ -86,6 +86,34 @@ def edit(action, path):
     print(action, 'passed with', len(vertices), 'lid points and', len(parts), 'parts')
 
 
+def edit_pot(workshop, path, reopen):
+    import bpy
+    body = bpy.data.objects['body']
+    points = bpy.data.objects['Profile'].data.vertices
+    assert len(points) == 29
+    original = path.read_bytes()
+    workshop['save']()
+    assert path.read_bytes() == original
+    if reopen:
+        assert abs(points[0].co.x - 3.9 * .9) < .0001
+        return
+    for scale in [(1, .8, 1), (1.3, 1.3, 1)]:
+        body.scale = scale
+        try:
+            workshop['save']()
+        except ValueError:
+            assert path.read_bytes() == original
+        else:
+            raise AssertionError('The pot must stay round and fit its plate.')
+    body.scale = (.9, .9, 1.18)
+    points[0].co.x += .3
+    workshop['save']()
+    doc = document(path)
+    assert 'images' not in doc and len(doc['nodes']) == 4
+    assert abs(doc['extras']['middle'] - 5.2 * 1.18) < .0001
+    assert abs(doc['extras']['profile'][0][1] - 3.9 * .9) < .0001
+
+
 def run(folder, blender):
     root = Path(__file__).resolve().parents[2]
     models = root / 'game/models'
@@ -102,13 +130,23 @@ def run(folder, blender):
                         repr(str(path.with_suffix('.png'))) + '; pic.file_format = "PNG"; pic.save()',
                         '--python', Path(__file__).resolve(), '--', path, action], check=True)
 
+    path = folder / 'pot.glb'
+    shutil.copyfile(models / 'everywhere/pot.glb', path)
+    for action in ('shape', 'reopen'):
+        subprocess.run([blender, '-b', '--factory-startup', '--disable-autoexec', '-t', '2',
+                        '--python-exit-code', '1', '--python', Path(__file__).resolve(), '--', path, action], check=True)
+
 
 if __name__ == '__main__':
     if '--' in sys.argv:
         import runpy
         workshop = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'tools/blender/workshop.py'))
-        seams(workshop['join_points'])
-        edit(sys.argv[-1], Path(sys.argv[-2]))
+        path = Path(sys.argv[-2])
+        if path.stem == 'pot':
+            edit_pot(workshop, path, sys.argv[-1] == 'reopen')
+        else:
+            seams(workshop['join_points'])
+            edit(sys.argv[-1], path)
     else:
         with tempfile.TemporaryDirectory() as work:
             run(Path(work), sys.argv[1] if len(sys.argv) > 1 else 'blender')

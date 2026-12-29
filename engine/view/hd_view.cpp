@@ -267,6 +267,7 @@ void HdView::leave_game() {
 }
 
 void HdView::close() {
+    drop_old_view();
     AllAround::set(false);
     from_behind_ = false;
     if (scene_.camera.is_around()) scene_.camera = game_view_;
@@ -423,6 +424,11 @@ void HdView::begin_picture() {
     if (!on_ && !can_draw(step.quality)) return;  // the flat picture stays a little longer
     // Another eye comes at once: all that is painted stays, and the scene only makes other flat pictures (Scene::fit_flat).
     const bool turns_over = from_behind != from_behind_;
+    if (turns_over) {
+        const double part = from_behind ? global(third_flight_, 1) : flown_;
+        drop_old_view();
+        if (on_ && part < 1 && !jumped_ && !shows_kinds_ && !is_hidden_) keep_old_view();
+    }
     from_behind_ = from_behind;
     if (!from_behind_ && scene_.camera.is_around()) scene_.camera = game_view_;
     fitting_ = fit_to(shown, step.quality, step.scale);
@@ -979,6 +985,60 @@ void HdView::play_games() {
     walker_.lay(drawing_, lighting_.moment());
 }
 
+// Near the top of the flight the two eyes almost coincide, but the lens, reflections and even
+// the trees change together. Keep the last room through its own lens, without the status or menus.
+// Doing this once, before the canvases change size, costs nothing on ordinary pictures.
+void HdView::keep_old_view() {
+    const int scene = scene_.last_picture();
+    if (!scene || graphics_.is_blank(scene)) return;
+    const Size size = fitting_.finished;
+    const Rectangle all = window_.is_there() ? window_.all() : Rectangle{0, 0, static_cast<float>(size.width), static_cast<float>(size.height)};
+    const Rectangle part = window_.game_part();
+    old_view_ = graphics_.add_surface(static_cast<int>(all.right), static_cast<int>(all.bottom));
+    graphics_.set_bright(old_view_, shaders_.are_bright());
+    if (!graphics_.set_target(old_view_)) return drop_old_view();
+    if (window_.is_there()) {
+        // The middle and the two sides were drawn separately. They travel as one picture.
+        const Graphics::Settings before = graphics_.settings();
+        graphics_.set_matrix(Graphics::kWorld, {});
+        graphics_.set_shader(-1);
+        graphics_.set_blending(false);
+        window_.show(all, window_.placing());
+        graphics_.set_settings(before);
+    }
+    finish(scene, scene_.camera, lighting_, staging_.stage(),
+           {part.left * all.right, part.top * all.bottom, part.right * all.right, part.bottom * all.bottom});
+    graphics_.reset_target();
+    changed_view_ = time_;
+}
+
+void HdView::drop_old_view() {
+    if (old_view_) graphics_.remove_texture(old_view_);
+    old_view_ = 0;
+}
+
+void HdView::show_old_view(const Rectangle& to, float early) {
+    constexpr double kSteps = 6;
+    const double passed = static_cast<double>(time_ - changed_view_) + 1 - early;
+    if (passed >= kSteps || graphics_.is_blank(old_view_)) return drop_old_view();
+    const auto alpha = static_cast<uint32_t>(std::lround(255 * (1 - passed / kSteps)));
+    const Graphics::Settings before = graphics_.settings();
+    graphics_.set_matrix(Graphics::kWorld, {});
+    graphics_.set_shader(-1);
+    graphics_.set_filter(true);
+    graphics_.set_blending(true);
+    graphics_.set_blend_mode(0);
+    graphics_.set_colour_writes(true, true, true, false);
+    const auto show = [&](const Rectangle& place, const Rectangle& from) { put_part(graphics_, old_view_, place, from, (alpha << 24) | 0xffffff); };
+    show(to, window_.game_part());
+    if (window_.is_there()) {
+        window_.begin();
+        window_.each_piece(show);
+        window_.end();
+    }
+    graphics_.set_settings(before);
+}
+
 void HdView::finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to, float early, float light) {
     // The lighter qualities blur the rows that are far away from above. From behind him rows say nothing of that, and all of the picture is sharp.
     const double rows_tell = from_behind_ && !is_full(quality_) ? 1 - flown_ : 1;
@@ -995,7 +1055,7 @@ void HdView::finish(int scene, const TiltedCamera& camera, const Lighting& light
         from.enlarged = {static_cast<float>(fitting_.finished.width) / static_cast<float>(fitting_.scene.width),
                          static_cast<float>(fitting_.finished.height) / static_cast<float>(fitting_.scene.height)};
     }
-    from.around = &window_;
+    if (!old_view_ || graphics_.target() != old_view_) from.around = &window_;
     from.strikes = &strikes_;
     // An eye that goes around finds out itself what hides a lamp.
     size_t count = camera.is_around() ? from.pillars.size() : 0;
@@ -1117,6 +1177,7 @@ void HdView::draw_rooms(float early) {
         const bool flight = !from_behind_ && camera.is_around() && rooms_.floor() == 13;
         if (flight) shaders_.go_around(true);
         finish(scene_.draw(contents), camera, lighting_, stage, own, early, static_cast<float>(1 - dark));
+        if (old_view_) show_old_view(own, early);
         if (flight) shaders_.go_around(false);
         if (!saved.empty()) stands_.swap(saved);
         scene_.camera = game;

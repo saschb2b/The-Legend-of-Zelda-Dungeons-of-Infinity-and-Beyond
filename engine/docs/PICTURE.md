@@ -103,6 +103,8 @@ The shaders of the last pictures are translated before the game goes on, all oth
 
 `--lose N` does all of this on a PC, `tools/lost.py` compares the pictures after it with those of a game that has lost nothing, and `test_draw_lost` tries each kind of thing by itself.
 
+**The new context can also be of the other kind**, an ordinary OpenGL after an OpenGL ES: on Windows [HDR needs that](HDR.md#windows). Then `OpenGL::load` asks everything anew, and the translated programs that are kept for the next start begin again, because neither kind can take those of the other. `BEYOND_OPENGL=changes python3 engine/tools/lost.py` tries the whole game with it on Linux.
+
 ## Speed
 
 The game was slow on handhelds. The lighting shader (`shd_PixelRender`) adds up the lights in use, up to 48, for every pixel of every layer, and the script calls set about 20 uniforms for each. So:

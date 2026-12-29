@@ -7,6 +7,7 @@
 // Plain data in and out, so it can be tested by itself.
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "view/vector.h"
@@ -26,13 +27,22 @@ struct PotLine {
     struct Round {
         double wide, high, across, up;
     };
-    static constexpr Round kBall{0, 3.60, 6.25, 4.62}, kRing{3.53, 9.42, 1.24, 1.03};
+    struct Knot {
+        double way, wide, high, light;
+    };
+    struct Profile {
+        std::array<Knot, 29> knots{};
+        Round ball{}, ring{};
+        double middle = 0;
+    };
+    static const Profile& profile();
     struct Spot {
         double wide = 0, high = 0;        // from its axis and over the floor
         double out = 1, up = 0;           // the way that it faces there
         double light = 1;                 // from above
     };
     static Spot at(double way);
+    static Spot at(const Profile& profile, double way);
     static double inside_of(double way);  // the place on its inner side right behind one on its outside
 };
 

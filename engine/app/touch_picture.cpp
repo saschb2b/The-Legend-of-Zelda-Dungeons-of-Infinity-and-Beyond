@@ -192,7 +192,7 @@ void TouchPicture::name(TouchControls& touch, const Texts& texts, std::string_vi
     TouchControls::Words words;
     const int said[] = {text::play_glass_pause, text::play_glass_bag, text::play_glass_status};
     for (size_t i = 0; i < words.size(); i++) {
-        words[i] = glass.write(texts.say(said[i]));
+        words[i] = glass.write(texts.say(said[i]), language_ == "tr");
         if (words[i].letters.empty()) words[i] = glass.write(Texts::english(said[i]).text);
         if (words[i].letters.empty()) return;
     }

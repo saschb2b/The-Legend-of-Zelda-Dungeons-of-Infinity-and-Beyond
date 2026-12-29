@@ -4,8 +4,8 @@ For a quick look, open **Blender 4.2 or newer**, choose **File → Import → gl
 
 | Folder | Files |
 | --- | --- |
-| [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb`, `torch.glb`, `spiked-block.glb`, `fairy.glb`, `watcher.glb` |
-| [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb`, `slab-table.glb`, `dark-table.glb`, `round-stool.glb` and `crate.glb` (take the waved table's place in the preview) |
+| [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb`, `torch.glb`, `spiked-block.glb`, `pot.glb`, `block.glb`, `fairy.glb`, `watcher.glb` |
+| [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb`, `slab-table.glb`, `dark-table.glb`, `round-stool.glb`, `crate.glb`, `blue-bed.glb`, `open-bed.glb`, `low-bed.glb`, `wardrobe.glb`, `cabinet.glb`, `drawers.glb`, `long-drawers.glb`, `short-drawers.glb` and `till.glb` (take the waved table's place in the preview) |
 | [fortress/](../game/models/fortress/) | `boar.glb`, `demon.glb`, `horned.glb`, `knight.glb`, `tusked.glb`, `wizard.glb` |
 | [lanmola/](../game/models/lanmola/) | `tortoise.glb` also supplies the other shell finishes |
 | [ruins/](../game/models/ruins/) | `owl.glb` |
@@ -61,14 +61,42 @@ and stays out of the GLB.
 ## What to keep
 
 - Keep names and origins. The `body` stays still, the `lid` turns around the `hinge` empty, and the `lock`, `left-grip` and `right-grip` swing. Keep the `light` empty at the opening.
+- The wall tile, push block, treasure block and fire bar share `block.glb`. The `body` and `body.light` meshes keep the same UVs on each drawing. The `foot` empty places the shadow. The fire bar’s moving flames stay in the room.
 - The stationary and moving spike blocks use `spiked-block.glb`. The twelve blades are separate parts. `foot` places the shadow.
 - In the torch, move the `flame` empty with the cup and `foot` with the base. The UV map picks pixels from the torch drawing, which stays on your computer.
+- Each bed has three sets of bedding. Keep `quilt 1` with `pillow 1`, and the same for 2 and 3. The low bed has one bolster. The workshop shows the first set. In Blender, hide the first quilt and pillow to try the other sets.
+- The wardrobe and cabinet doors turn at their hinge pins. Keep the four fronts of the tall chest named `drawer 1` through `drawer 4`, from the top down. Include the pull with each front. The room can leave one of them open by one pixel. The `cornice` also carries the two front posts.
 - On the round stool, keep the `split` pivot at the centre of the seat. The game turns that mark for each stool. On the crate, `body` goes behind the contents and the six boards named `slat 1` through `slat 6` vary in colour. The kitchen supplies the meal on the dark table. The workshop previews the empty furniture.
 - For shape changes and modifiers, edit the hidden `.light` parts too for Low and Medium detail. Choose materials by name from [game/models/palette.json](../game/models/palette.json).
 - Save one GLB without pictures, up to **4 MiB** and **24,000 triangles** including variants and modifiers. Above that count Blender warns “Reduce the number of triangles before saving.” The game explains rejected files and keeps the last good model.
 - Green means the **visible** triangles fit this view. The limit is 10% above the higher of the original count and the allowance (500 full or 160 light for small objects). Orange means simplify the shape or follow the message.
 
 [Discuss a new look first](../CONTRIBUTING.md#what-needs-a-word-before). Copy the edited GLB back into `game/models/` at its original path and commit it. Attach before and after pictures to the pull request. Keep the drawing and `.blend` private. No copies from other games, other people’s models or generated pictures.
+
+## Shape a clay pot
+
+Open `pot.glb` with the workshop script. All pots use this one shape.
+The game turns each pot to show a different tooth of its belt. Blender and the
+large inspection view show the bands in guide colours. Watch the room for the teeth and gleam.
+
+1. Choose **Profile** in the Outliner and use front view (Numpad 1).
+   In Edit Mode move a point along X with **G X**. Try widening the foot by 0.3.
+   The 29 points run from the foot over the gold lip and down to the inside floor.
+   Leave the last point on the axis. Keep the inner wall inside with at least
+   a quarter pixel of clay between it and the belly.
+2. To resize the whole pot, select **body** in Object Mode. Use **S Shift Z**
+   for width or **S Z** for height. Keep the belly 10–15 game pixels across
+   and the lip 8.4–12.6 high. Keep the foot on the floor.
+3. Choose **Save to the game**. The room shows the new contour. Both detail
+   levels, the belt, the pivot for throwing and the pieces follow it. Reopen
+   the GLB to see the fitted rings in Blender. Leave the meshes and UVs intact.
+   A regular glTF export loses the profile.
+
+For a separate check, `python3 tools/beyond.py model out everywhere/pot` copies
+the complete model into `build/models/everywhere/pot/1/`. Edit that copy and
+run `python3 tools/beyond.py model check everywhere/pot`. It checks the closed
+wall, dimensions and fit of both meshes. A bad save leaves the last good pot
+in the room. Send only `pot.glb`.
 
 ## Check a body built in code
 
