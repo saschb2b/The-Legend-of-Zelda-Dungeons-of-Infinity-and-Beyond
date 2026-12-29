@@ -262,6 +262,7 @@ uniform float Least;       // light that is there even in the dark
 uniform float Limit;       // of light. One for all of him, or beside a lamp his dark side would become as light as the other one
 uniform float Clear;       // how far light goes through
 uniform float Floor;       // the height of the one below him. Above 0: he has all light
+uniform float Own;         // 1: a figure of ours, whose planes have their light in steps (own_pictures.h)
 #ifdef AROUND
 uniform vec4 Turned;       // of a card that turns to its eye: the cosine less 1 and the sine, its middle, and how much more a pixel of it rises
 #endif
@@ -317,7 +318,25 @@ void main() {
     // What turns its dark side to an eye that goes around him is as light there as from the south (by_key).
     if (Turned.w != 0.0) thrown.rgb += Key * (KeyBack * (before - max(normal.y, 0.0)) * key) + (Returned[1] + Returned[3]) * (0.5 * turned.y * step(normal.y, 0.0));
 #endif
+    float usually = 1.0, glows = 0.0;
+    if (Own > 0.0) {
+        // What a plane has that looks up to the eye. The others have as much, or a step more or less.
+        vec3 there = vec3(sunned, skyed, remains);
+        light_up(at, normalize(vec3(0.0, Facing.y, Facing.x)), open * (1.0 - 0.25 * Shaded.x), key, vec2(0.0), sharpness, Clear);
+        usually = max(most(dull), 0.01);
+        sunned = there.x;
+        skyed = there.y;
+        remains = there.z;
+        glows = smoothstep(0.86, 0.96, shape.a);
+        made = mix(Matter.xyz, vec3(1.0, 0.72, 0.80), min(shape.a, 0.8) * (1.0 - glows));
+        gloss = made.x * shape.b;
+        edge = 0.0;
+    }
     light_up(at, normal, open * (1.0 - 0.25 * Shaded.x), key, vec2(0.0), sharpness, Clear);
+    if (Own > 0.0) {
+        float now = max(most(dull), 0.01) / usually;
+        dull *= mix(mix(0.66, 1.0, smoothstep(0.80, 0.83, now)), 1.22, smoothstep(1.07, 1.10, now)) / now;
+    }
     // At night the clouds behind draw a thin line of light on top of whoever is wet: where there is nothing of him beside a place, further out.
     vec3 rim = vec3(0.0);
     if (Night.z > 0.0) {
@@ -355,7 +374,7 @@ void main() {
     float left = 1.0 - shady * clamp(1.0 - most(by_lamps) / max(most(dull), 0.01), 0.0, 1.0);
     // A gleam has half of the colour that it lies on. White ones as wide as a shell or a dome would take that away.
     vec3 gleam = mix(mix(vec3(1.0), colour / max(most(colour), 0.06), 0.6), colour * 1.8, made.z);
-    vec3 body = kept(under_light(colour, light)), bright = rim + reached * (0.20 * min(most(colour), 1.0)) + shine * gleam * (gloss * (1.0 + grain * 2.0) * Strength.y);
+    vec3 body = mix(kept(under_light(colour, light)), front.rgb, glows), bright = rim + reached * (0.20 * min(most(colour), 1.0)) + shine * gleam * (gloss * (1.0 + grain * 2.0) * Strength.y);
     bright = mix(bright, vec3(most(bright)), Grey.y);
     vec3 lit = (body + (1.0 - body * 0.5) * (1.0 - exp(-bright))) * front.a + kept(side.rgb * light) * side.a;
     gl_FragColor = vec4(edged(lit * left) * 0.8, front.a + side.a);

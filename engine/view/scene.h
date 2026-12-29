@@ -100,6 +100,8 @@ public:
     NearGround& near_ground() { return near_ground_; }
     Structure& structure() { return structure_; }  // for what the rooms remember (remembered.h), on their floors
     WallSoot& soot() { return soot_; }             // and on their walls,
+    // Draws this one of the players in 3D, by the name of his file, or "" for the game's own drawings (hero_figure.h). Whether it can.
+    bool choose_hero(int hero, const std::string& name) { return figures_.own(hero).choose(name, size_.height) && !name.empty(); }
     HungThings& hung() { return hung_things_; }    // and for what goes by the things that hang on their walls
     void draw_plants_for(bool rain);               // This night or day is what those are for, on the present floor.
     const ShadeMaps& shades() const { return shades_; }

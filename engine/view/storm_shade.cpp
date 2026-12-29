@@ -173,16 +173,16 @@ void StormShade::draw_scenery(const Frame& frame, bool upper, const float (&from
     }
 }
 
-void StormShade::use_shapes() {
+void StormShade::use_shapes(const Frame& frame) {
     graphics_.set_shader(shaders_[ShaderSet::kShape]);
-    put(graphics_, "Canvas", {1.0f / FigurePage::kWidth, 1.0f / FigurePage::kHeight});
+    put(graphics_, "Canvas", {1.0f / static_cast<float>(frame.figures.width()), 1.0f / static_cast<float>(frame.figures.height())});
 }
 
 // Pictures of other things lie on the floor, slanted.
 void StormShade::draw_things(const Frame& frame, bool upper) {
     constexpr float kRise = static_cast<float>(kSolidRise);  // the height of a pixel of a picture that stands
     const float x = frame.lighting.sun().fall.across * kRise, y = frame.lighting.sun().fall.down * kRise;
-    use_shapes();
+    use_shapes(frame);
     for (const Stand& stand : frame.stands) {
         if (!stand.form && throws_shadow(stand, upper)) draw_shape(frame, stand, lay_down(stand, 1, 0, x, y), channel_of(3, strength_of(stand)));
     }
@@ -195,7 +195,7 @@ void StormShade::draw_shape(const Frame& frame, const Stand& stand, const Matrix
         return;
     }
     constexpr double kHighest = 64;
-    Rectangle place = FigurePage::place_of(stand), part = FigurePage::part_of(stand);
+    Rectangle place = FigurePage::place_of(stand), part = frame.figures.part_of(stand);
     if (stand.wading.deep > 0) {
         const float seen = (static_cast<float>(lowest_of(stand)) - place.top) / (place.bottom - place.top);
         place.bottom = place.top + (place.bottom - place.top) * seen;
@@ -224,7 +224,7 @@ void StormShade::draw_lamp(const Frame& frame, bool upper, int number) {
         const Rectangle& seen = frame.atlas.above;
         draw_scenery(frame, upper, {lamp.x, lamp.y, height, 1 / lamp.reach}, {0, channel == 1 ? most : 0, channel == 2 ? most : 0, 0}, seen.top - 32 - Props::kDeepest, seen.bottom + 32);
     }
-    use_shapes();
+    use_shapes(frame);
     for (const Stand& stand : frame.stands) {
         if (stand.form || !throws_shadow(stand, upper) || stand.is_his(lamp.worn)) continue;
         const float z = static_cast<float>(stand.spot.z);
