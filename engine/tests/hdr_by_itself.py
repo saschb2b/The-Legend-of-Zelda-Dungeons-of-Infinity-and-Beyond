@@ -83,7 +83,7 @@ def sees_nothing(place):
     player.check(False, '', OFF)
     check('nobody played on with it' not in player.said, 'the log says so once')
     # They look for it in the options, switch it on, see the question and say that it can stay.
-    player.play(1400, presses=taps(MENU, *OPTIONS, UP, UP, UP, CONFIRM, between=24) + taps(1200, RIGHT, CONFIRM, between=40))
+    player.play(1400, presses=taps(MENU, *OPTIONS, UP, UP, UP, CONFIRM, between=24) + taps(1200, DOWN, CONFIRM, between=40))
     player.check(False, GOOD, KEPT.format(1))
     player.play(300)
     player.check(True, GOOD, KEPT.format(1))
@@ -111,7 +111,7 @@ def leaves(place):
     player.play(3000, presses=taps(MENU, START, UP, CONFIRM, between=24))
     player.check(True, '', '[Display]\nHDRWhite="0.000000"\n')
     # "Defaults" on a display without HDR: nothing comes, and nobody waits for it.
-    player.play(3000, presses=taps(MENU, *OPTIONS, DEFAULTS, RIGHT, CONFIRM, BACK, UP, UP, UP, UP, CONFIRM, between=24), hdr=False)
+    player.play(3000, presses=taps(MENU, *OPTIONS, DEFAULTS, DOWN, CONFIRM, BACK, UP, UP, UP, UP, CONFIRM, between=24), hdr=False)
     check('HDR="1.000000"' in player.read('savedata/options.ini'), f'{player.name}: "Defaults" is Automatic: {player.read("savedata/options.ini")!r}')
     check(not player.read('hdr.txt'), f'{player.name}: the page of the options still hears what one presses')
 
