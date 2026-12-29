@@ -7167,6 +7167,16 @@ msgctxt "together.invite"
 msgid "Invite a friend"
 msgstr "Inviter quelqu'un"
 
+#. Pause, below the run, up to three short lines
+msgctxt "together.invite_detail"
+msgid "Play together on this screen or online."
+msgstr "Jouez ensemble sur cet écran ou en ligne."
+
+#. Pause, below the run, up to three short lines
+msgctxt "together.code_detail"
+msgid "Share your code to play together online."
+msgstr "Partagez votre code pour jouer ensemble en ligne."
+
 #. Together, one row
 msgctxt "together.join"
 msgid "Join a friend"

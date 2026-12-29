@@ -262,7 +262,8 @@ function NovaPause_Help() {
         case NovaPauseRow.StartOver: return Say("menus.pause.help.start_over");
         case NovaPauseRow.QuitTitle: return NovaPause_WhatIsLost(false);
         case NovaPauseRow.QuitDesktop: return NovaWords_Then(Say("menus.pause.help.quit"), NovaPause_WhatIsLost(true));
-        case NovaPauseRow.Code: case NovaPauseRow.Invite: return "";
+        case NovaPauseRow.Code: return Say("together.code_detail");
+        case NovaPauseRow.Invite: return Say(beyond_net_host() ? "together.code_detail" : "together.invite_detail");
         case NovaPauseRow.Goodbye: return Say("together.goodbye_detail");
         case NovaPauseRow.Leave: return NovaTogether_Count(Together.places) > 2 ? Say("together.others") : Say("together.leave_detail");
         case NovaPauseRow.Part: return NovaPause_WhoParts();

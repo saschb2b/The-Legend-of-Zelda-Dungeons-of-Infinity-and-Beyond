@@ -107,7 +107,8 @@ function NovaSetup_Layout() {
     var bottom = NovaMenu_Bottom(), row = min(NovaMenu_Finger(), (bottom - 92) / 3);
     if (row <= 27) return layout;
     layout.stage_h = bottom - 22 - 3 * row;
-    layout.part = layout.stage_h / 98;
+    // The name keeps its full height, even on an upright phone. Only the stage above it shrinks.
+    layout.part = (layout.stage_h - 18) / (98 - 18);
     var top = 17 + layout.stage_h;
     layout.gear = {y: top, height: row, text: top + row / 2 - 8, light: top + 3.5, light_h: row - 5};
     layout.challenges = {y: top + row, height: row, text: top + 1.5 * row - 18, light: top + row + 1.5, light_h: row - 5};
@@ -171,7 +172,7 @@ function NovaSetup_DrawHeroes() {
     var width = NovaUI_HeadingWidth(name, 13), name_y = top + layout.stage_h - 14;
     NovaUI_Heading(200, name_y, name, 13, 0.5);
     if (Focus == 0) NovaMenu_Arrows(200 - width / 2 - 12, 200 + width / 2 + 12, name_y + 4.5);
-    NovaUI_Text(menu.right - 14, name_y - 3, string(Draft.character + 1) + " / " + string(LinkCharacters), 0.85, NovaQuiet, 1);
+    NovaUI_Text(menu.right - 20, name_y - 3, string(Draft.character + 1) + " / " + string(LinkCharacters), 0.85, NovaQuiet, 1);
     if (SetupList.hears) NovaTap_Heroes(menu.left, top, menu.width, layout.stage_h, 78 * part, width / 2 + 12);
 }
 
