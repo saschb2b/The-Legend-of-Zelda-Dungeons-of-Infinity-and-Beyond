@@ -84,47 +84,22 @@ void add_planks(Modeller& to, const Case& size, double left, double right, std::
     to.block({left, size.front() - 1.6, high - apron}, {right, size.front() + 0.1, high - 1.4}, 0.4, wood(Box::kBrown, 1.02));
 }
 
-// A drawer that stands out a little, light along its upper edge, between two rows
-void add_drawer(Modeller& front, const Case& size, double left, double right, double top, double bottom, const Paint& edge, const Paint& body) {
-    front.block({left, size.line(top), -1.4}, {right, size.line(bottom), 0.5}, 0.4, body);
-    front.block({left, size.line(top), -1}, {right, size.line(top) + 1.7, 0.95}, 0.45, edge);
-}
-// Room for two fingers, and the lip below it
-void add_pull(Modeller& front, const Case& size, double x, double row, double half = 1) {
-    if (front.is_fine()) front.block({x - half, size.line(row), 0.3}, {x + half, size.line(row + 1), 0.62}, 0.1, wood(Box::kUmber, 0.55));
-    front.block({x - half, size.line(row + 1), 0.4}, {x + half, size.line(row + 2) - 0.2, 1.5}, 0.35, honey());
-}
-
 // A full depth carcase. The back is rebated between the two ends. Build from the bottom up
 // so the front edge of the next shelf cuts off the tops of the things under it.
-void open_shelves(Modeller& to, const Case& size, double top = 2, bool library = false) {
+void open_shelves(Modeller& to, const Case& size, double top = 2) {
     const double back = size.back(), front = size.front(), left = size.side, right = size.wide - left;
     to.block({left, back, 0.9}, {right, back + 0.85, size.high() - top}, 0.28, upright(Box::kUmber, 0.56));
     to.block({left, back + 0.85, 0.9}, {right, front - 0.8, 1.65}, 0.28, wood(Box::kDark));
-    if (library && AllAround::is_on()) {
-        // The two panels sit inside the stiles, flush with the inside of the case.
-        Boarding frame{front - back, size.high() - top, 2.12, 2.46};
-        frame.middle = frame.high * 0.56;
-        frame.frame = upright(Box::kHoney, 0.96);
-        frame.plain = upright(Box::kBrown, 1.12);
-        frame.board = 7;
-        frame.deep = left - 0.6 - 1.6;
-        for (const Side side : {Side::kEast, Side::kWest}) {
-            Modeller end = seen_from(to, side, 0.6, back, size.wide - 1.2, front - back);
-            add_boarding(end, frame);
-        }
-        return;
-    }
     for (double x : {0.6, right}) {
         const double end = x + left - 0.6;
         to.block({x, back, 0}, {end, front - 1.4, size.high() - top}, 0.34, upright(Box::kDark, 1.08));
-        to.block({x, front - 1.4, 0}, {end, front, size.high() - top}, 0.46, library ? upright(Box::kHoney, 0.96) : upright(Box::kBrown, 1.08));
+        to.block({x, front - 1.4, 0}, {end, front, size.high() - top}, 0.46, upright(Box::kBrown, 1.08));
     }
 }
 
-double ledge(Modeller& to, const Case& size, double row, bool pale = false, double setback = 0) {
+double ledge(Modeller& to, const Case& size, double row, bool pale = false) {
     const double z = -size.line(row);
-    const double front = size.front() + 0.24 - setback, back = size.back() + 0.85;
+    const double front = size.front() + 0.24, back = size.back() + 0.85;
     // The ends fit into the posts. Only the rounded nose is in full light.
     const Paint shade = wood(Box::kUmber, 0.62, 0.75);
     const Paint edge = wood(Box::kBrown, pale ? 1.38 : 1.24, 0.52);
@@ -221,72 +196,13 @@ void book_group(Modeller& to, Vector foot, double width, double deep, double hig
     }
 }
 
-// Three maps lie in a small rack with rounded cheeks. The ends face out like the
-// spines of the books. The paper inside each curl stays in shade.
-void map_rack(Modeller& to, Vector foot, double deep) {
-    for (double x : {0.0, 7.14}) {
-        to.block(foot + Vector{x, -deep, 0}, foot + Vector{x + 0.62, 0, 5.34}, 0.25, upright(Box::kBrown));
-    }
-    for (int i = 0; i < 3; i++) {
-        const double x = 2.26 + 3.24 * (i % 2) + (i == 2 ? 1.62 : 0), z = i < 2 ? 1.62 : 4.42;
-        Modeller roll = to.upright(foot + Vector{x, 0.31 * (1 - i), z});
-        roll.turned(0, 0, {{1.62, 0.08 - deep}, {1.62, 0}, {1.01, 0.08}}, painted(Box::kPaper, Matter::kFigure, 0.80 + 0.05 * i));
-        roll.turned(0, 0, {{1.01, 0.08}, {0.76, -0.61}, {0.04, -0.63}}, painted(Box::kUmber, Matter::kFigure, 0.76));
-    }
-}
-
-void library_shelf(Modeller& to, Vector foot, double span, double deep, double high, int seed, int shelf) {
-    // Keep sets together. The larger books go towards the ends of the shelf,
-    // a few atlases lie flat and the smaller volumes lean against their neighbours.
-    constexpr Box::Colour kSet[] = {Box::kWine, Box::kPaper, Box::kSpice};
-    const int first = (seed + 2 * shelf) % 3, gap = (seed / 3 + shelf) % 3;
-    const bool maps = shelf == 1 && gap == 0, flat = shelf == 0 && seed % 3 != 1;
-    const double width = (span - 2.76) / 3;
-    for (int set = 0; set < 3; set++) {
-        const double left = foot.x + set * (width + 1.38);
-        const Box::Colour dye = kSet[(first + set) % 3];
-        if (set == gap && maps) {
-            map_rack(to, {left + 2.16, foot.y, foot.z}, deep);
-            continue;
-        }
-        if (set == gap && flat) {
-            for (int i = 0; i < 3; i++) {
-                Modeller atlas = to.set({left + 0.46 + i * 0.42, foot.y - i * 0.24, foot.z + (i + 1) * 2.32},
-                                        {0, 0, -1}, {0, 1, 0}, {1, 0, 0});
-                bind(atlas, 2.32, deep - 0.36 * i, width - 0.92 - 0.8 * i, i == 2 ? Box::kSpice : dye, 0.93);
-            }
-            continue;
-        }
-        const bool lean = shelf == 2 && set == gap;
-        const int count = lean || set == 1 || (shelf == 1 && set == 2) ? 4 : 5;
-        const double space = (width - (lean ? 1.46 : 0)) / count;
-        double x = left;
-        for (int i = 0; i < count; i++) {
-            const auto own = [&](int n) { return chance(seed + 13 * shelf, set * 5 + i, n); };
-            const double end = left + space * (i + 1) + (i + 1 == count ? 0 : (own(210) - 0.5) * 0.88);
-            // Someone has taken a volume out. Keep the neighbour that carries the leaning book.
-            if (i == 1 && set == (gap + 1) % 3 && (shelf == 2 || (shelf == 1 && seed % 2 == 1))) {
-                x = end;
-                continue;
-            }
-            const double height = high - (i == 2 ? 1.3 : 0.54) * own(211), shift = lean && i == count - 1 ? 1.46 : 0;
-            const double s = shift / height, c = std::sqrt(1 - s * s);
-            Modeller book = to.set({x + shift, foot.y - 0.4 * own(212), foot.z}, {c, 0, s}, {0, 1, 0}, {-s, 0, c});
-            bind(book, end - x - 0.24, deep - 0.66 * own(213), height, dye, 0.98 + 0.15 * own(214));
-            x = end;
-        }
-    }
-}
-
 void add_books(Modeller& to, const Case& size, double z, double high, int seed, int shelf) {
     const double edge = size.front() - 0.88, depth = std::min(5.7, edge - size.back() - 1.38);
     const double left = size.side + 0.35, span = size.wide - 2 * left;
     const auto group = [&](double x, double width, int count, bool lean) {
         book_group(to, {left + x, edge, z}, width, depth, high, seed + 13 * shelf + static_cast<int>(x * 7), count, lean);
     };
-    if (size.wide > 40) {
-        library_shelf(to, {left, edge + 0.12, z}, span, edge - size.back() - 2.0, high, seed, shelf);
-    } else if (size.wide < 20) {
+    if (size.wide < 20) {
         group(0, span, 3, shelf == 1);
     } else if (shelf == 0) {
         group(0, 14.5, 4, true);
@@ -305,31 +221,14 @@ void add_books(Modeller& to, const Case& size, double z, double high, int seed, 
     }
 }
 
-void bookcase(Modeller& to, const Case& size, int seed, int count) {
+void bookcase(Modeller& to, const Case& size, int seed) {
     constexpr double kTop = 1.42;
-    open_shelves(to, size, kTop, count == 3);
+    open_shelves(to, size, kTop);
     const double high = size.high(), front = size.front(), wide = size.wide;
-    const double pitch = (high - 4.8) / count;
-    for (int i = 0; i < count; i++) {
+    const double pitch = (high - 4.8) / 2;
+    for (int i = 0; i < 2; i++) {
         const double row = size.foot - (3.45 + i * pitch) * kTowardsY;
-        add_books(to, size, ledge(to, size, row, count == 3), pitch - (count == 2 ? 3.8 : 2.08), seed, i);
-    }
-    if (wide > 40) {
-        // A pale board let into its frame. From the aisle behind, the back is boarded too.
-        const double back = size.back();
-        to.block({1.9, back + 1.4, high - kTop}, {wide - 1.9, front - 1.4, high - 0.17}, 0.23, wood(Box::kPine, 0.96));
-        for (double y : {back, front - 1.4}) to.block({0.2, y, high - kTop}, {wide - 0.2, y + 1.4, high + 0.22}, 0.32, honey());
-        for (double x : {0.2, wide - 1.9}) to.block({x, back + 1.4, high - kTop}, {x + 1.7, front - 1.4, high + 0.22}, 0.32, honey());
-        if (AllAround::is_on()) {
-            Boarding how{wide - 1.2, high - kTop, 2.8, 2.6};
-            how.frame = upright(Box::kHoney, 0.94);
-            how.plain = upright(Box::kBrown, 1.03);
-            how.middle = high * 0.52;
-            how.board = 6;
-            Modeller behind = seen_from(to, Side::kBack, 0.6, back - 1.09, wide - 1.2, front - back);
-            add_boarding(behind, how);
-        }
-        return;
+        add_books(to, size, ledge(to, size, row), pitch - 3.8, seed, i);
     }
     to.block({0.2, size.back(), high - kTop}, {wide - 0.2, front, high}, 0.62, wood(Box::kBrown));
     to.block({2.1, size.back() + 1.7, high}, {wide - 2.1, front - 1.8, high + 0.52}, 0.42, honey(0.98));
@@ -361,59 +260,17 @@ void pouring_jug(Modeller& to, Vector foot, double wide, double tall, double sid
     to.rod({at(0.47, 0.8), at(1.12, 0.82), at(1.34, 0.69), at(1.24, 0.52), at(0.97, 0.42)}, rose);
 }
 
-void candlestick(Modeller& to, Vector foot, double wax) {
-    const Paint iron = painted(Box::kSoot, Matter::kIron, 1.12);
-    // Two feet behind the stem, the third in front. Their triangle contains the candle.
-    for (double side : {-1.0, 0.0, 1.0}) {
-        const Vector end{side * 2.08, side == 0 ? 2.33 : -1.32, 0.38};
-        to.rod({{foot + end, 0.43}, {foot + Vector{0, 0, 2.97}, 0.53}}, iron);
-    }
-    const double x = foot.x, y = foot.y, z = foot.z;
-    to.turned(x, y, {{0.52, z + 2.94}, {0.5, z + 4.12}, {0.48, z + 10.77}, {1.86, z + 12.63},
-                    {1.87, z + 13.41}, {1.49, z + 13.36}, {1.04, z + 12.96}}, iron);
-    // The amber stub has burned down into its cup. It has a black wick and gives no light.
-    to.turned(x, y, {{1.04, z + 12.96}, {1.07, z + wax}, {0.71, z + wax + 0.09}, {0.11, z + wax - 0.25}},
-              painted(Box::kAmber, Matter::kBone, 1.09));
-    if (to.is_fine()) to.rod({{{x, y, z + wax - 0.24}, 0.17}, {{x + 0.16, y, z + wax + 0.48}, 0.13}}, iron);
+// The room chooses a complete arrangement so that the volumes lean
+// against the right neighbours and the jugs stand clear of the cups.
+void fill_shelves(Modeller& to, ModelFiles::Name model, int seed) {
+    const int choice = 1 + static_cast<int>(static_cast<unsigned>(seed) % 3);
+    ModelFiles::put(to, model, 0, [choice](std::string_view part) { return ModelFiles::furniture_set(part, choice); });
 }
 
-// The bowls are wide and shallow, the cups stand on narrow feet. Both are glazed up to the rim.
-void earthenware(Modeller& to, Vector foot, double width, double high, bool bowl, Box::Colour colour) {
-    const double heel = bowl ? 0.49 : 0.68;
-    thrown(to, foot, width, high, {{heel, 0}, {heel + 0.07, 0.18}, {bowl ? 0.84 : 0.9, 0.54}, {1, 0.92}},
-           painted(colour, Matter::kGlaze, 1.07, 0.68));
-    thrown(to, foot, width, high, {{0.88, 1}, {0.67, 0.54}, {0.02, 0.26}}, painted(colour, Matter::kClay, 0.49));
-    thrown(to, foot, width, high, {{1, 0.92}, {0.97, 1}, {0.88, 1}}, painted(Box::kRosy, Matter::kGlaze, 1.13));
-}
-
-void add_jug_shelf(Modeller& to, int seed) {
-    const Case size{48, 30.6, 17.48, 10.08, 32, 3};
-    open_shelves(to, size);
-    const double y = size.front(), high = size.high();
-    const double bottom = ledge(to, size, 28.64);
-    for (int i = 0; i < 4; i++) {
-        const double x = 11.35 + i * 8.44;
-        earthenware(to, {x, y - 2.97, bottom}, 2.48, 3.68 + 0.33 * chance(seed, i, 212), false, i < 2 ? Box::kRose : Box::kSpice);
-    }
-    const double middle = ledge(to, size, 23.62, true, 0.78);
-    for (int i = 0; i < 4; i++) {
-        const double x = 11.35 + i * 8.44, pair = i % 2 == 0 ? 0.47 : -0.47;
-        earthenware(to, {x + pair, y - 4.06, middle}, 3.36, 3.52, true, Box::kSpice);
-    }
-    // A thick top with a stop along the back, so the jugs stand clear of the wall.
-    const double line = y - 4.39;
-    to.block({0.4, size.back(), high - 2}, {47.6, line - 0.48, high}, 0.32, honey(0.91));
-    to.block({0.4, line - 0.48, high - 2}, {47.6, y + 0.17, high}, 0.43, honey(0.98));
-    to.block({0.7, size.back(), high}, {47.3, size.back() + 0.98, high + 0.9}, 0.28, wood(Box::kBrown));
-    for (double x : {4.61, 43.39}) candlestick(to, {x, line, high}, x < 24 ? 15.44 : 14.76);
-    for (int i = 0; i < 4; i++) {
-        const double x = 11.35 + 8.44 * i, width = 3.01 + 0.25 * chance(seed, i, 213);
-        pouring_jug(to, {x, line + 0.25 + 0.45 * chance(seed, i, 214), high}, width, 10.52 + 1.5 * chance(seed, i, 215), i < 2 ? -1 : 1, Box::kRose);
-    }
-}
-
-// Everything that anybody in the village has written down, below a pale board in its frame
-void add_bookcase(Modeller& to, int seed) { bookcase(to, {48, 31, 9.6, 0.4, 32, 3.4}, seed, 3); }
+void add_jug_shelf(Modeller& to, int seed) { fill_shelves(to, ModelFiles::kJugShelf, seed); }
+void add_bookcase(Modeller& to, int seed) { fill_shelves(to, ModelFiles::kBookcase, seed); }
+void add_glass_case(Modeller& to, int seed) { fill_shelves(to, ModelFiles::kGlassCase, seed); }
+void add_jar_shelf(Modeller& to, int seed) { fill_shelves(to, ModelFiles::kJarShelf, seed); }
 
 // The low ones have a light board in a dark frame on top.
 constexpr double kLowFoot = 23.4;
@@ -446,7 +303,7 @@ void add_trays(Modeller& to, int seed) {
 void add_low_books(Modeller& to, double wide, int seed) {
     Case size = low_case(wide);
     size.top -= 1.5;
-    bookcase(to, size, seed, 2);
+    bookcase(to, size, seed);
 }
 void add_long_books(Modeller& to, int seed) { add_low_books(to, 32, seed); }
 void add_short_books(Modeller& to, int seed) { add_low_books(to, 16, seed); }
@@ -458,58 +315,6 @@ void add_niche(Modeller& to, int) {
     pouring_jug(to, {7.49, size.front() - 3.98, z}, 3.36, 12.14, 1, Box::kRose);
     to.block({0.36, back, high - 2}, {15.64, size.front() + 0.3, high}, 0.48, wood(Box::kDark, 1.12));
     to.block({2.26, back + 1.34, high}, {13.74, size.front() - 1.32, high + 0.49}, 0.28, honey(0.94));
-}
-
-// The glass bows a little between the lead bars. The crowns are off centre, so a light
-// in the room catches a different part of each pane.
-void glazed_door(Modeller& front, const Case& size, double left, int seed) {
-    const double right = left + 12.15, middle = (left + right) / 2;
-    const double top = size.line(15.8), tall = (size.line(33.9) - top) / 3;
-    const Paint lead = painted(Box::kNight, Matter::kIron, 1.17);
-    front.block({left + 1.14, top + 1.25, -2.72}, {right - 1.14, top + 3 * tall - 1.25, -1.56}, 0.22, painted(Box::kBlueGlass, Matter::kGlass, 0.74));
-    const auto rail = [&](double y) {
-        front.block({left + 1.14, y, -2.65}, {right - 1.14, y + 1.25, 0.15}, 0.28, wood(Box::kUmber));
-    };
-    rail(top + 3 * tall - 1.25);
-    for (int i = 5; i >= 0; i--) {
-        const double x = middle + (i % 2 ? 2.68 : -2.68);
-        const double first = top + (i / 2) * tall + (i < 2 ? 1.25 : 0.56);
-        const double last = top + (i / 2 + 1) * tall - (i >= 4 ? 1.25 : 0.56);
-        // A slight twist runs from the top of the door to its foot. Each pane sits a little differently in its leads.
-        const double lean = 0.28 * (chance(seed, i, 602) - 0.5), rise = 0.23 * chance(seed, i, 603);
-        const double slant = (i / 2 - 1) * 0.19 + lean + (i % 2 ? -0.29 : 0.29);
-        const Paint glass = painted(Box::kBlueGlass, Matter::kGlass, 1.14 + rise, 0.78, kCatchesWindow);
-        const int steps = front.is_fine() ? 5 : 3;
-        front.shell(steps, steps, glass, [&](double across, double below) {
-            const double u = 2 * across - 1, v = 2 * below - 1;
-            const double crown = (1 - u * u) * (0.27 + 0.48 * rise - 0.09 * v * v) + u * (slant + v * (0.13 + lean));
-            return Vector{x + 2.25 * u, first + (last - first) * below, -1.07 + crown};
-        });
-        // Each bar lies over the top of the panes below it, under the ones above it.
-        if (i == 4 || i == 2) front.block({left + 1.14, first - 1.12, -1.56}, {right - 1.14, first, -0.22}, 0.21, lead);
-    }
-    rail(top);
-    front.block({middle - 0.43, top + 1.25, -1.56}, {middle + 0.43, top + 3 * tall - 1.25, -0.14}, 0.21, lead);
-    for (double x : {left, right - 1.14}) front.block({x, top, -2.65}, {x + 1.14, top + 3 * tall, 0.15}, 0.26, upright(Box::kUmber));
-    const double pin = left < 16 ? left : right;
-    for (double y : {top + 4.1, top + 3 * tall - 4.1}) {
-        front.rod({{{pin, y - 1.64, 0.12}, 0.55}, {{pin, y + 1.64, 0.12}, 0.55}}, painted(Box::kDullSteel, Matter::kIron));
-    }
-}
-
-void add_glass_case(Modeller& to, int seed) {
-    const Case size{32, 38.6, 13, 0.8, 40};
-    open_shelves(to, size);
-    Modeller front = to.upright({0, size.front(), 0});
-    front.block({3.6, size.line(35.6), -3}, {28.4, 0, -0.16}, 0.4, wood(Box::kUmber, 1.25));
-    front.block({3.6, size.line(33.9), -3}, {28.4, size.line(35.6), 0.54}, 0.52, wood(Box::kBrown, 1.14));
-    glazed_door(front, size, 3.6, seed);
-    glazed_door(front, size, 16.25, seed + 1);
-    add_planks(to, size, 3.6, 28.4, {4.65, 8.82});
-    for (double x : {0.6, 28.4}) {
-        to.block({x, size.back(), size.high() - 2}, {x + 3, size.front() + 0.5, size.high() + 0.3}, 0.6, honey());
-        for (double y : {size.back() + 1.4, size.front() - 1.4}) to.ball({x + 1.5, y, size.high() + 0.3}, {0.6, 0.55, 0.3}, wood(Box::kDark));
-    }
 }
 
 // The head of a case that is bent like the lid of a chest. Its light middle is one board, and its front has a pale rim. `arch` is how many rows
@@ -640,43 +445,6 @@ void crock(Modeller& to, Vector foot, double width, double high, Box::Colour col
         const auto ear = [&](double x, double z) { return Modeller::Knot{foot + Vector{width * x, 0, high * z}, 0.37}; };
         to.rod({ear(neck, 0.84), ear(1.34, 0.9), ear(1.51, 0.69), ear(1.38, 0.48), ear(0.96, 0.39)}, glaze);
     }
-}
-
-// Three flasks of blown glass. Their mouths are open and the foot is thick where the glass cooled.
-void flask(Modeller& to, Vector foot, double height) {
-    const Paint blue = painted(Box::kBlueGlass, Matter::kGlass, 1.24, 0.85, kCatchesWindow);
-    const Paint rim = painted(Box::kPaleGlass, Matter::kGlass, 1.04, 0.92, kCatchesWindow);
-    thrown(to, foot, 2.56, height, {{0.80, 0}, {0.91, 0.11}}, rim);
-    thrown(to, foot, 2.56, height, {{0.91, 0.11}, {1, 0.33}, {0.83, 0.50}, {0.36, 0.75}, {0.33, 0.91}}, blue);
-    thrown(to, foot, 2.56, height, {{0.33, 0.91}, {0.43, 0.98}, {0.26, 1}}, rim);
-    thrown(to, foot, 2.56, height, {{0.26, 1}, {0.02, 0.88}}, painted(Box::kNight, Matter::kGlass));
-}
-
-void add_jar_shelf(Modeller& to, int seed) {
-    const Case size{48, 38.6, 12, 0.8, 40};
-    open_shelves(to, size);
-    const double face = size.front(), y = face - 3.58;
-    Modeller front = to.upright({0, face, 0});
-    for (double left : {3.8, 24.2}) {
-        add_drawer(front, size, left, left + 20, 34.2, 38.1, honey(), wood(Box::kBrown));
-        add_pull(front, size, left + 10, 35.6, 1.64);
-    }
-    const double bottom = ledge(to, size, 33);
-    for (int i = 0; i < 5; i++) {
-        const double x = 8.45 + 7.72 * i, width = 3.08 + 0.35 * chance(seed, i, 218);
-        crock(to, {x, y + 0.26 * (i % 2), bottom}, width, 3.82, i % 2 ? Box::kPaleMauve : Box::kMauve, Vessel::kBowl);
-    }
-    const double middle = ledge(to, size, 27.8, true, 0.42);
-    for (double x : {7.56, 15.26}) crock(to, {x, y, middle}, 2.23, 5.86, Box::kPaleMauve, Vessel::kCup);
-    crock(to, {23.86, y, middle}, 2.97, 6.28, Box::kLinen, Vessel::kJar);
-    to.rod({{{26.1, y, middle + 3.2}, 0.93}, {{27.52, y, middle + 4.52}, 0.76}, {{28.17, y, middle + 5.84}, 0.68}},
-           painted(Box::kLinen, Matter::kGlaze, 1.07));
-    for (double x : {32.67, 40.09}) crock(to, {x, y, middle}, 3.08, 4.44, Box::kMauve, Vessel::kBowl);
-    const double top = ledge(to, size, 21, true, 0.55);
-    for (double x : {9.28, 18.34}) crock(to, {x, y - 0.86, top}, 3.68, 6.16, Box::kLinen, Vessel::kJar);
-    for (int i = 0; i < 3; i++) flask(to, {27.53 + 6.32 * i, y + 0.69, top}, 7.74 + 0.68 * chance(seed, i, 219));
-    add_planks(to, size, size.side, size.wide - size.side, {3.4, 8.4}, 2.45);
-    for (double x : {0.6, 44.4}) to.block({x, size.back(), size.high() - 2}, {x + 3, face, size.high()}, 0.41, honey());
 }
 
 void add_dishes(Modeller& to, int) {

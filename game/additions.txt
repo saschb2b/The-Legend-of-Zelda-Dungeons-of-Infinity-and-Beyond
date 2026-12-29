@@ -1552,10 +1552,14 @@ file models/everywhere/large-chest.glb
 file models/everywhere/red-present.glb
 file models/everywhere/ribbon-chest.glb
 file models/village/blue-bed.glb
+file models/village/bookcase.glb
 file models/village/cabinet.glb
 file models/village/crate.glb
 file models/village/dark-table.glb
 file models/village/drawers.glb
+file models/village/glass-case.glb
+file models/village/jar-shelf.glb
+file models/village/jug-shelf.glb
 file models/village/long-drawers.glb
 file models/village/low-bed.glb
 file models/village/open-bed.glb
