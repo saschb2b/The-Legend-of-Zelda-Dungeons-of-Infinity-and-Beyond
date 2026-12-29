@@ -105,6 +105,10 @@ SHOTS = {
     'arcade-tower': ('260:430', 4, '--at 6:7 --do "203 place 256 236" --do "205 give Rupee 0 50" --do "210 give Sword 1" --do "215 auto beside oNovaFairTower below" --input 260:1:263,297:1:300'),
     'arcade-cucco': ('250:420', 4, '--at 6:7 --do "203 place 450 284" --do "204 face up" --do "205 give Rupee 0 50" --input 240:1:243'),
 
+    # Four who fight by themselves on one screen, and then each goes his way. With three of them the map stands in the fourth part, and it must not come as far as its name
+    'together-one': ('360:540', 4, '--at 8:31 --hud --do "2 most 4" --do "199 give Sword 1" --do "210 auto party 4" --do "330 place 300 146" --do "331 as 1 place 338 160" --do "332 as 2 place 306 186" --do "333 as 3 place 344 124" '
+                     '--do "335 auto fight 400" --do "336 as 1 auto fight 400" --do "337 as 2 auto fight 400" --do "338 as 3 auto fight 400" --do "450 as 1 room 16" --do "480 as 2 room 8" --do "495 as 3 room 20" --input 240:12:241'),
+
     # Further down: each in another colour, and no names
     'deep-sand': ('300:410', 4, '--at 7:2 --do "202 clear" --do "203 near 128 384" --do "204 face up" --input 290:12:410'),
     'deep-ruins': ('300:410', 4, '--at 8:31 --do "202 clear" --do "203 place 262 138" --do "204 face right" --input 290:15:322'),
