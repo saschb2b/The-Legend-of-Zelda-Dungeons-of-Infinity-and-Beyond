@@ -23,7 +23,9 @@ public:
 
 private:
     uintptr_t handle_ = 0;
+#if defined(_WIN64) || (defined(__linux__) && !defined(__ANDROID__))  // the others start no copies, and their compiler wants every member used
     void* counter_ = nullptr;
+#endif
 };
 
 class ShaderProcess {
