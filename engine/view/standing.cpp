@@ -791,7 +791,8 @@ void Standing::draw_group(const Frame& frame, RoomModels::Which which, Props::Gr
     if (!marks || !bodies) return;
     use(frame, kScenery);
     // The walls of a house are as sharp as its front, though they are drawn with what stands at its back.
-    graphics_.set_colour_writes(false, false, false, true);
+    // Keep all four channels written and leave RGB untouched through blending (12m6), so the driver does not compile a second copy of the shader.
+    graphics_.set_blend_factors(1, 2, 1, 2);
     rooms_.each([&](const RoomModel& room) {
         if (!RoomModels::counts(room, group, which)) return;
         for (const Props::Wall& wall : room.props.walls) {
@@ -800,7 +801,6 @@ void Standing::draw_group(const Frame& frame, RoomModels::Which which, Props::Gr
             graphics_.draw_mesh(room.props_mesh, wall.first, wall.count, frame.flat);
         }
     });
-    graphics_.set_colour_writes(true, true, true, true);
     graphics_.set_blend_factors(2, 6, 1, 2);
 }
 

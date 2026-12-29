@@ -120,16 +120,19 @@ vec4 DoColor(vec4 Pixel)
 vec4 DoPalette(vec4 Pixel)
 {
 	if (!PaletteStatus) return Pixel;
-	float y = u_Uvs.y;
+	float y = u_Uvs.y, found = -1.0;
+	int limit = int(min(ceil(max(u_Uvs.w - u_Uvs.y, 0.0) / max(u_pixelSize.y, 0.000001)), float(MaxPaletteColors))) + 1;
 	for (int i = 0; i < MaxPaletteColors; i++) {
-		if (y >= u_Uvs.w) break;
+		if (i >= limit || y >= u_Uvs.w) break;
 		if (distance(texture2D(u_palTexture, vec2(u_Uvs.x, y)), Pixel) < 0.004) {
-			float x = u_Uvs.x + u_pixelSize.x * floor(u_paletteId + 1.0);
-			return mix(texture2D(u_palTexture, vec2(x - u_pixelSize.x, y)), texture2D(u_palTexture, vec2(x, y)), fract(u_paletteId));
+			found = y;
+			break;
 		}
 		y += u_pixelSize.y;
 	}
-	return Pixel;
+	if (found < 0.0) return Pixel;
+	float x = u_Uvs.x + u_pixelSize.x * floor(u_paletteId + 1.0);
+	return mix(texture2D(u_palTexture, vec2(x - u_pixelSize.x, found)), texture2D(u_palTexture, vec2(x, found)), fract(u_paletteId));
 }
 
 void main()

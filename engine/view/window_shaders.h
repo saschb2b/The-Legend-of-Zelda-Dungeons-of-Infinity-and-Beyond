@@ -628,18 +628,6 @@ vec3 sky_in(vec2 at) {
     seen *= mix(vec3(1.0), vec3(0.90, 1.0, 0.84), step(0.78, fract(own * 23.1)));
     return seen * (1.20 - 0.90 * dot(bent, bent)) * (1.0 - 0.35 * smoothstep(0.38, 0.5, max(abs(from.x), abs(from.y))));
 }
-// No sky shines into a room that is dark. There one sees the panes, which take a little of the light that the room has, each at its own angle.
-// Without them a window beside a lamp would be a hole in the wall, or a way out.
-vec3 dull_panes(vec2 at) {
-    vec2 pane = vec2(step(0.0, at.x), floor((at.y - 1.0) / (Pane.x < 5.5 ? 5.2 : 13.0)));
-    if (Pane.x < 1.5) pane = floor(vec2(at.x + at.y * 0.771, at.x - at.y * 0.771) / 5.4);
-    else if (Pane.x < 2.5) pane.y = floor((at.y - 1.4) / 4.6);
-    float own = random(pane);
-    // Brighter than glass is: with less one does not see its bars on a small screen, and it is a hole again. But beside a fire it would be the brightest thing of the
-    // wall, as if it were day outside, so it has less than a third of what is more than a dim light.
-    vec3 taken = lit_there(vec3(1.15, 1.05, 1.36) * (0.80 + 0.40 * own), (vec2(fract(own * 7.3), fract(own * 13.7)) - 0.5) * 1.2, 1.0);
-    return taken * min(0.30 + 0.07 / max(max(taken.r, max(taken.g, taken.b)), 0.01), 1.0);
-}
 // How far a place on the bars of a grating is turned away from their middle. The upright ones lie before the others.
 vec2 round_of(vec2 at) {
     vec2 away = vec2((abs(at.x) - 4.0) * sign(at.x), (abs(at.y - 1.4) - 2.1) * sign(at.y - 1.4) / 0.6);
@@ -657,20 +645,18 @@ float flakes_in(vec2 at) {
     }
     return min(much, 1.0);
 }
-// Stones with round edges in dark metal. Light comes through them, and some falls on them.
-vec3 jewels_in(vec2 at) {
-    vec4 stone = jewel_at(at);
-    vec2 slope = vec2(0.0);
-#ifdef FULL
-    float rim = 1.0 - clamp(stone.w / -0.9, 0.0, 1.0);
-    slope = (vec2(jewel_at(at + vec2(0.2, 0.0)).w, jewel_at(at + vec2(0.0, 0.2)).w) - stone.w) * (4.0 * rim);
-#endif
-    vec3 sky = mix(Low, High, clamp(0.5 - 0.5 * at.y / Pane.z, 0.0, 1.0));
-    vec3 through = sky * ((1.0 - Dark) * ThroughGlass * (0.25 + 0.90 * water_light(at))) * (0.25 + 0.75 * found) * (0.80 - 0.35 * dot(slope, vec2(0.45, 0.80)));
-    vec3 metal = lit_there(vec3(0.11, 0.13, 0.37), vec2(0.0), 0.7) * found;
-    vec3 glass = brighter(stone.rgb * through, 2.2, 1.0) + lit_there(stone.rgb * 0.20, slope, 0.9) * found;
-    vec3 seen = mix(metal, glass, past_edge(stone.w, 1.6 * Body.z));
-    return mix(seen, dull_panes(at) * found, Dark);
+// No sky shines into a room that is dark. There one sees the panes, which take a little of the light that the room has, each at its own angle.
+// Without them a window beside a lamp would be a hole in the wall, or a way out.
+float dull_panes_own(vec2 at) {
+    vec2 pane = vec2(step(0.0, at.x), floor((at.y - 1.0) / (Pane.x < 5.5 ? 5.2 : 13.0)));
+    if (Pane.x < 1.5) pane = floor(vec2(at.x + at.y * 0.771, at.x - at.y * 0.771) / 5.4);
+    else if (Pane.x < 2.5) pane.y = floor((at.y - 1.4) / 4.6);
+    return random(pane);
+}
+// Brighter than glass is: with less one does not see its bars on a small screen, and it is a hole again. But beside a fire it would be the brightest thing of the
+// wall, as if it were day outside, so it has less than a third of what is more than a dim light.
+vec3 dull_panes_finish(vec3 taken) {
+    return taken * min(0.30 + 0.07 / max(max(taken.r, max(taken.g, taken.b)), 0.01), 1.0);
 }
 void main() {
     float edge = edge_of(on), soft = Body.z;
@@ -682,53 +668,134 @@ void main() {
         gl_FragColor = vec4(0.0, 0.0, 0.0, shade);
         return;
     }
-    vec2 rises = vec2(edge_of(on + vec2(0.3, 0.0)) - edge_of(on - vec2(0.3, 0.0)), edge_of(on + vec2(0.0, 0.3)) - edge_of(on - vec2(0.0, 0.3))) / 0.6;
+    // Collect up to 3 lighting requests and evaluate lit_there once inside a loop so light_up is not copied nine times.
+    vec3 req_col0 = vec3(0.0), req_col1 = vec3(0.0), req_col2 = vec3(0.0);
+    vec2 req_sl0 = vec2(0.0), req_sl1 = vec2(0.0), req_sl2 = vec2(0.0);
+    float req_op0 = 0.0, req_op1 = 0.0, req_op2 = 0.0;
+    int need = 1, branch = 0;
+    vec3 extra = vec3(0.0), sky = vec3(0.0), seen = vec3(0.0), through = vec3(0.0);
+    float glass = 0.0, oak_mix = 0.0, jewel_mix = 0.0;
+    bool need_dull = false, has_oak = false;
+    vec2 at = on;
     if (edge > 0.0) {
+        vec2 rises = vec2(edge_of(on + vec2(0.3, 0.0)) - edge_of(on - vec2(0.3, 0.0)), edge_of(on + vec2(0.0, 0.3)) - edge_of(on - vec2(0.0, 0.3))) / 0.6;
         // Its edges are round, and there is a groove along it.
         float part = edge / Body.x, turned = smoothstep(0.62, 1.0, part) - 1.0 + smoothstep(0.0, 0.38, part);
         float groove = 1.0 - smoothstep(0.0, 0.10, abs(part - 0.42));
         // That of the temple has a golden sill.
         bool sill = has_jewels() && edge < 0.95 && on.y > Pane.z && abs(on.x) < Pane.y - 5.0;
-        gl_FragColor = shown(lit_there((sill ? vec3(0.80, 0.54, 0.14) : Frame) * (1.0 - 0.35 * groove), rises * (turned * 0.9), 1.0 - 0.25 * groove) * found, 1.0);
-        return;
-    }
-    vec2 goes = way.xy / max(way.z, 0.15);
-    float side = Body.y, deep = Body.y;
-    for (int i = 1; i <= STEPS; i++) {
-        float here = Body.y * float(i) / float(STEPS), out_there = edge_of(on + goes * here);
-        if (out_there > 0.0) {
-            // A little back to where the ray has met it
-            side = here - Body.y / float(STEPS) * clamp(out_there / max(dot(abs(goes), vec2(1.0)) * Body.y / float(STEPS), 0.05), 0.0, 1.0);
-            deep = -1.0;
-            break;
+        req_col0 = (sill ? vec3(0.80, 0.54, 0.14) : Frame) * (1.0 - 0.35 * groove);
+        req_sl0 = rises * (turned * 0.9);
+        req_op0 = 1.0 - 0.25 * groove;
+        branch = 0;
+    } else {
+        vec2 goes = way.xy / max(way.z, 0.15);
+        float side = Body.y, deep = Body.y;
+        for (int i = 1; i <= STEPS; i++) {
+            float here = Body.y * float(i) / float(STEPS), out_there = edge_of(on + goes * here);
+            if (out_there > 0.0) {
+                // A little back to where the ray has met it
+                side = here - Body.y / float(STEPS) * clamp(out_there / max(dot(abs(goes), vec2(1.0)) * Body.y / float(STEPS), 0.05), 0.0, 1.0);
+                deep = -1.0;
+                break;
+            }
+        }
+        at = on + goes * side;
+        sky = mix(Low, High, 0.4);
+        if (deep < 0.0) {
+            // Its sides have the light of the glass, and the more of it the further in they are.
+            vec2 inward = -vec2(edge_of(at + vec2(0.3, 0.0)) - edge_of(at - vec2(0.3, 0.0)), edge_of(at + vec2(0.0, 0.3)) - edge_of(at - vec2(0.0, 0.3))) / 0.6;
+            req_col0 = Frame * 0.92;
+            req_sl0 = inward;
+            req_op0 = 0.55;
+            extra = toned(Frame, vec3(0.8, 1.0, 1.0)) * sky * (0.30 + 0.55 * side / max(Body.y, 0.1));
+            branch = 1;
+        } else if (has_jewels()) {
+            // Stones with round edges in dark metal. Light comes through them, and some falls on them.
+            vec4 stone = jewel_at(at);
+            vec2 slope = vec2(0.0);
+#ifdef FULL
+            float rim = 1.0 - clamp(stone.w / -0.9, 0.0, 1.0);
+            slope = (vec2(jewel_at(at + vec2(0.2, 0.0)).w, jewel_at(at + vec2(0.0, 0.2)).w) - stone.w) * (4.0 * rim);
+#endif
+            vec3 jsky = mix(Low, High, clamp(0.5 - 0.5 * at.y / Pane.z, 0.0, 1.0));
+            through = brighter(stone.rgb * (jsky * ((1.0 - Dark) * ThroughGlass * (0.25 + 0.90 * water_light(at))) * (0.25 + 0.75 * found) * (0.80 - 0.35 * dot(slope, vec2(0.45, 0.80)))), 2.2, 1.0);
+            jewel_mix = past_edge(stone.w, 1.6 * Body.z);
+            req_col0 = vec3(0.11, 0.13, 0.37); req_sl0 = vec2(0.0); req_op0 = 0.7;
+            req_col1 = stone.rgb * 0.20; req_sl1 = slope; req_op1 = 0.9;
+            need = 2;
+            if (Dark > 0.0) {
+                float own = dull_panes_own(at);
+                req_col2 = vec3(1.15, 1.05, 1.36) * (0.80 + 0.40 * own);
+                req_sl2 = (vec2(fract(own * 7.3), fract(own * 13.7)) - 0.5) * 1.2;
+                req_op2 = 1.0;
+                need = 3;
+                need_dull = true;
+            }
+            branch = 2;
+        } else {
+            glass = passes(at, soft);
+            seen = sky_in(at);
+            if (Snow >= 0.0) seen = mix(seen, max(High, Low) * 1.35 + 0.12, 0.85 * flakes_in(at));
+            if (Iron.a > 0.5) {
+                req_col0 = Iron.rgb; req_sl0 = round_of(at) * 0.8; req_op0 = 0.9;
+            } else {
+                req_col0 = vec3(0.16, 0.14, 0.14); req_sl0 = vec2(0.0); req_op0 = 0.6;
+            }
+            if (Pane.x < 1.5) {
+                // Its cross is of oak.
+                vec2 beam = vec2(at.x / 0.78, at.y / 0.62), over = clamp((1.0 - abs(beam)) * vec2(0.78, 0.62) / soft + 0.5, 0.0, 1.0);
+                oak_mix = max(over.x, over.y);
+                if (oak_mix > 0.0) {
+                    vec2 round = over.x > 0.0 ? vec2(clamp(beam.x, -1.0, 1.0), 0.0) : vec2(0.0, clamp(beam.y, -1.0, 1.0));
+                    req_col1 = Frame * 0.80; req_sl1 = round * 0.8; req_op1 = 0.75;
+                    has_oak = true;
+                    need = 2;
+                }
+            }
+            if (Dark > 0.0 && Iron.a < 0.5 && glass > 0.0) {
+                float own = dull_panes_own(at);
+                req_col2 = vec3(1.15, 1.05, 1.36) * (0.80 + 0.40 * own);
+                req_sl2 = (vec2(fract(own * 7.3), fract(own * 13.7)) - 0.5) * 1.2;
+                req_op2 = 1.0;
+                need = 3;
+                need_dull = true;
+            }
+            branch = 3;
         }
     }
-    vec2 at = on + goes * side;
-    vec3 sky = mix(Low, High, 0.4);
-    if (deep < 0.0) {
-        // Its sides have the light of the glass, and the more of it the further in they are.
-        vec2 inward = -vec2(edge_of(at + vec2(0.3, 0.0)) - edge_of(at - vec2(0.3, 0.0)), edge_of(at + vec2(0.0, 0.3)) - edge_of(at - vec2(0.0, 0.3))) / 0.6;
-        vec3 there = lit_there(Frame * 0.92, inward, 0.55);
-        gl_FragColor = shown((there + toned(Frame, vec3(0.8, 1.0, 1.0)) * sky * (0.30 + 0.55 * side / max(Body.y, 0.1))) * found, 1.0);
-        return;
+    vec3 res0 = vec3(0.0), res1 = vec3(0.0), res2 = vec3(0.0);
+    for (int pass = 0; pass < 3; pass++) {
+        if (pass >= need) break;
+        if (pass == 0 && branch == 2 && jewel_mix >= 1.0) continue;
+        if (pass == 1 && branch == 2 && jewel_mix <= 0.0) continue;
+        if (pass == 0 && branch == 3 && (glass >= 1.0 || oak_mix >= 1.0)) continue;
+        if (pass == 1 && branch == 3 && (!has_oak || glass >= 1.0)) continue;
+        vec3 c = pass == 0 ? req_col0 : pass == 1 ? req_col1 : req_col2;
+        vec2 s = pass == 0 ? req_sl0 : pass == 1 ? req_sl1 : req_sl2;
+        float op = pass == 0 ? req_op0 : pass == 1 ? req_op1 : req_op2;
+        vec3 r = lit_there(c, s, op);
+        if (pass == 0) res0 = r;
+        else if (pass == 1) res1 = r;
+        else res2 = r;
     }
-    if (has_jewels()) {
-        gl_FragColor = shown(jewels_in(at), 1.0);
-        return;
+    if (branch == 0) {
+        gl_FragColor = shown(res0 * found, 1.0);
+    } else if (branch == 1) {
+        gl_FragColor = shown((res0 + extra) * found, 1.0);
+    } else if (branch == 2) {
+        vec3 metal = res0 * found;
+        vec3 jglass = through + res1 * found;
+        vec3 jseen = mix(metal, jglass, jewel_mix);
+        if (need_dull) jseen = mix(jseen, dull_panes_finish(res2) * found, Dark);
+        gl_FragColor = shown(jseen, 1.0);
+    } else {
+        vec3 bars = Iron.a > 0.5 ? res0 : res0 + sky * 0.05;
+        if (has_oak) bars = mix(bars, res1 + Frame * sky * 0.18, oak_mix);
+        vec3 colour = mix(bars * found, brighter(seen * (0.25 + 0.75 * found), 1.5, 1.0), glass);
+        if (need_dull) colour += dull_panes_finish(res2) * found * (glass * Dark);
+        gl_FragColor = shown(colour, 1.0);
     }
-    float glass = passes(at, soft);
-    vec3 seen = sky_in(at);
-    if (Snow >= 0.0) seen = mix(seen, max(High, Low) * 1.35 + 0.12, 0.85 * flakes_in(at));
-    vec3 bars = Iron.a > 0.5 ? lit_there(Iron.rgb, round_of(at) * 0.8, 0.9) : lit_there(vec3(0.16, 0.14, 0.14), vec2(0.0), 0.6) + sky * 0.05;
-    if (Pane.x < 1.5) {
-        // Its cross is of oak.
-        vec2 beam = vec2(at.x / 0.78, at.y / 0.62), over = clamp((1.0 - abs(beam)) * vec2(0.78, 0.62) / soft + 0.5, 0.0, 1.0);
-        vec2 round = over.x > 0.0 ? vec2(clamp(beam.x, -1.0, 1.0), 0.0) : vec2(0.0, clamp(beam.y, -1.0, 1.0));
-        if (max(over.x, over.y) > 0.0) bars = mix(bars, lit_there(Frame * 0.80, round * 0.8, 0.75) + Frame * sky * 0.18, max(over.x, over.y));
-    }
-    vec3 colour = mix(bars * found, brighter(seen * (0.25 + 0.75 * found), 1.5, 1.0), glass);
-    if (Dark > 0.0 && Iron.a < 0.5) colour += dull_panes(at) * found * (glass * Dark);
-    gl_FragColor = shown(colour, 1.0);
 }
 )";
 
