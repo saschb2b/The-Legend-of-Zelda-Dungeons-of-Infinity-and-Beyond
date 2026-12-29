@@ -16,7 +16,7 @@ constexpr int kTableLight = 100;  // see Stage::add
 constexpr Colour kWhite{1, 1, 1}, kLamp{1.00f, 0.80f, 0.52f};
 }  // namespace
 
-bool Staging::has_cue(Instance& game) const {
+bool Staging::has_place(Instance& game) const {
     const Instance* const link = find(kLink);
     const Value* const players = game.find("Players");
     for (int i = 0; link && i < read_length(players); i++) {
@@ -50,7 +50,7 @@ void Staging::play_pool() {
     // Of two in one picture somebody has to play there, and the other one to stand at it.
     bool plays = false, are_there = game != nullptr;
     world_.party.each_shown([&](int) {
-        const bool has = game && has_cue(*game);
+        const bool has = game && has_place(*game);
         plays = plays || has;
         are_there = are_there && (has || is_at_table(*game));
     });
@@ -89,7 +89,7 @@ void Staging::play_ice() {
     bool plays = false, nearby = game != nullptr;
     world_.party.each_shown([&](int) {
         const Instance* const hero = find(kLink);
-        const bool holds = game && has_cue(*game);
+        const bool holds = game && has_place(*game);
         plays = plays || holds;
         nearby = nearby && (holds || (hero && std::abs(hero->x - game->x) < 64 && std::abs(hero->y - game->y + 14) < 52));
     });
@@ -107,6 +107,36 @@ void Staging::play_ice() {
     spot.outside = mix(kWhite, {0.31f, 0.29f, 0.40f}, part);
     spot.blur = 0.85f * part;
     stage_.show(spot);
+}
+
+// Come close only when everybody in this picture is playing or standing beside the pads.
+void Staging::play_dance() {
+    Instance* const game = dance();
+    bool plays = false, near = true;
+    if (game) {
+        pads_ = {game->x - 0.5f, game->y + 20, 0};
+        world_.party.each_shown([&](int) {
+            if (has_place(*game)) plays = true;
+            else if (const Instance* link = find(kLink)) near = near && std::abs(link->x - pads_.x) < 52 && std::abs(link->y - pads_.y) < 33;
+        });
+    }
+    dancing_.go(plays && near, 42, 36);
+    if (dancing_.part <= 0) return;
+    const float there = dancing_.soft();
+    // Between the plates and the top of the sign. Low rounds down to the nearest whole scale.
+    stage_.close = {{pads_.x, pads_.y - (lets_haze ? 20 : 24), 0}, lets_haze ? 1.8f : 2.0f, there};
+    if (!lets_haze || !game) return;
+    const Value* const players = game->find("Players");
+    for (int i = 0; i < read_length(players); i++) {
+        const auto member = [&](const char* name) { return read_member(read_item(players, i), world_.memory.names.number(name)); };
+        const int pad = read_whole(member("Pad"), 2);
+        if (pad >= 2) continue;
+        const float x = static_cast<float>(read_number(member("ShownX"), pads_.x)), y = static_cast<float>(read_number(member("ShownY"), pads_.y));
+        const int colour = read_whole(read_item(game->find("Colours"), pad), 0xFFFFFF);
+        const auto channel = [&](int shift) { return static_cast<float>(colour >> shift & 255) / 255; };
+        const Colour lamp{channel(0), channel(8), channel(16)};
+        stage_.add(kTableLight + pad, {x, y - 3, 0}, 16, 29, lamp * (0.95f * there), 0, Stage::kShadesOfThings);
+    }
 }
 
 }  // namespace beyond

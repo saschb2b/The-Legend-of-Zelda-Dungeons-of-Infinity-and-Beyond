@@ -34,6 +34,7 @@ public:
     // The lamps are those of the last picture, and so are the places of the flames on its walls.
     void update(bool jumped, const Lamps& lamps, const std::vector<Vector>& flames = {});
     void clear();
+    Instance* dance() const { return find(kDanceGame); }
     const Stage& stage() const { return stage_; }
     const std::vector<Happening>& slams() const { return slams_; }  // of doors that have hit the floor since the picture before
     // The view's clock: the steps of the game, and as many sixtieths of a second as it has waited.
@@ -56,7 +57,7 @@ public:
         kLink, kDeath, kRevival, kIntro, kFrog, kMessage, kWallDoor, kChest, kLargeChest, kItem, kTrap, kCrystal, kWarp, kCurse, kFairy,
         kKnights, kKnight, kBreaking, kRemains, kHeartPiece, kBlueCrystal, kTent, kTentFire, kSavedPage, kQueen, kScreen, kWorms, kWorm, kHeap, kHighHeap,
         kSplash, kBigWorm, kWizard, kEnd, kCrystals, kGate, kGem, kWaterSplash, kZora, kZelda, kKing, kOldLady, kPrisoner, kDeadMan, kStranger,
-        kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kCamera, kDraught, kSmallFairy, kPoolGame, kIceGame, kActors
+        kHungryMan, kVillager, kPitfall, kZerberk, kTurtles, kPoker, kSlots, kCamera, kDraught, kSmallFairy, kPoolGame, kIceGame, kDanceGame, kActors
     };
 
 private:
@@ -202,7 +203,8 @@ private:
     // --- A game of pool: staging_table.cpp ---------------------------------------------------------------------------
     void play_pool();
     void play_ice();
-    bool has_cue(Instance& game) const;
+    void play_dance();
+    bool has_place(Instance& game) const;
     bool is_at_table(Instance& game) const;
     float leans_at_table(Instance& game) const;
 
@@ -362,6 +364,8 @@ private:
     Ease at_ice_;
     Place ice_centre_;
     Place table_;
+    Ease dancing_;
+    Place pads_;
     float leans_ = 0;                   // and it leans to the south, for whoever stands there
 };
 

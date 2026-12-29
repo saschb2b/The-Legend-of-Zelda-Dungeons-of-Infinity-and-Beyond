@@ -386,9 +386,7 @@ varying vec4 weave;
 varying vec4 family;
 uniform float Moved;          // how far floors that move have gone, in pixels
 uniform vec4 Swimming;        // middle of the shadow in the temple, how much is left of it, and half its length
-#ifdef HDR
 uniform vec4 Plates;          // where those lie in the room that light up below a dancer: from the left and top ones to the right and low ones
-#endif
 // The shadows of who stands before a wall climb it. The line from a lamp through a place there meets the floor behind the wall, and that is where
 // the canvas has it. Two lamps share a channel, and the closer one counts.
 vec4 climbing(vec4 lamp, vec4 other) {
@@ -674,6 +672,9 @@ void main() {
 
     // Short grass, blade over blade. Wind combs it: blades that lean show their light side.
     float other = max(colour.r, colour.b), grass = level * smoothstep(0.05, 0.16, colour.g - other) * smoothstep(1.15, 1.35, colour.g / (other + 0.03));
+    // A green plate on the stage is lit glass. It has no blades, however green it gets.
+    vec2 on_plates = step(Plates.xy, world.xy) * step(world.xy, Plates.zw);
+    grass *= 1.0 - on_plates.x * on_plates.y;
     // Green stones are none, nor is the moss on them. On a cliff all is grass, however dark.
     grass = cliff ? (plain || in_snow() ? 0.0 : level) : grass * step(woven.x, 0.2) * (1.0 - ground);
     float tips = 0.0;
@@ -909,7 +910,6 @@ void main() {
     vec3 lit = with_glints(finished(warmed(colour, underfoot(family, colour, dull, level * max(ground, lies * smoothstep(-1.0, -0.5, hollow))) * (1.0 - water * body), dull), normal, gloss, metal), colour, gloss, metal);
     lit = (brighter(lit * red, 1.15, ember) + hot) * below * own_light(there);
 #ifdef HDR
-    vec2 on_plates = step(Plates.xy, world.xy) * step(world.xy, Plates.zw);
     lit = brighter(lit, 1.8, on_plates.x * on_plates.y * smoothstep(0.6, 1.0, max(pixel.r, max(pixel.g, pixel.b))));
 #endif
     if (water > 0.0) {

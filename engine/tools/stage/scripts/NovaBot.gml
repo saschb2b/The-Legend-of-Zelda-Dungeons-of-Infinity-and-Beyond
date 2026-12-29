@@ -35,6 +35,7 @@
 //   inside                goes through all rooms of the floor with the stage and tells which doors and things belong together
 //   opens [CHESTS], keys  tries with the stage every switch and torch, hidden chest, or key of the floor
 //   stick, gaze, duel, lock, hits  with both sticks and ZL, for the eye behind him (NovaPilot.gml)
+//   dance [ROUNDS] [MISSES] follows the arrows at Cucco Hop (NovaBotDance.gml)
 //   pool [ROUNDS] [N]     plays at the pool table before him, so many rounds or until so many strokes are on it (NovaBotPool.gml)
 //   ice [ROUNDS] [MISSES] pushes at the table of ice. A 1 in the repeating pattern aims wide for a moment
 function NovaBot_New() { return {queue: [], tries_room: 0, task: undefined, frame: 0, age: 0, phase: 0, keys: [], held: "", target: noone, path: [], goal: [-1, -1],
@@ -252,6 +253,7 @@ function NovaBot_Do(bot, task) {
         case "answers": bot.answers = task[1]; return true;
         case "end": game_end(); return true;
         case "party": return NovaBot_Party(bot, NovaBot_Number(task, 1, 2));
+        case "dance": return NovaBot_Dance(bot, task);
         case "pool": return NovaBot_Pool(bot, task);
         case "ice": return NovaBot_Ice(bot, task);
         case "plan":  // of the kind to which this floor belongs

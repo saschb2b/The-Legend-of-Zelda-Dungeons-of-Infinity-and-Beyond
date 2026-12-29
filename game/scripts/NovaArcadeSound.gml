@@ -30,7 +30,8 @@ function NovaArcade_Tune() {
 // Called every step with the clock of the hall and the place of the stage
 function NovaArcade_PlayTune(time, x, y) {
     if (time mod NovaArcadeEighth != 0 || NovaArcade_IsQuiet()) return;
-    var loud = NovaArcade_Loudness(x, y, 190) * NovaPlay_SongIs(oNovaIce);
+    var loud = NovaArcade_Loudness(x, y, 190);
+    if (!instance_exists(oNovaDance)) loud *= NovaPlay_SongIs(oNovaIce);
     if (loud < 0.02) return;
     var tune = NovaArcade_Tune();
     var step = time div NovaArcadeEighth;
@@ -70,5 +71,5 @@ function NovaArcade_PlayNote(plays, turn, long, gain, far) {
     var at = turn mod long;
     if (at >= array_length(plays)) return;
     var note = plays[at];
-    NovaArcade_Hear(note[0], gain * note[1] * NovaArcade_Loudness(x, y, far) * NovaPlay_SongIs(oNovaIce), note[2] * heights[(turn div long) mod 5]);
+    NovaArcade_Hear(note[0], gain * NovaPlay_SongIs() * note[1] * NovaArcade_Loudness(x, y, far), note[2] * heights[(turn div long) mod 5]);
 }

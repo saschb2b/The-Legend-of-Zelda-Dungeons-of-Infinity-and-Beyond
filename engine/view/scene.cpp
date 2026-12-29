@@ -1039,7 +1039,7 @@ void Scene::drape_room(const Frame& frame, const RoomModel& room, Relief::Pass p
     const bool has_lava = room.lava.right > room.lava.left;
     const Water::Place floor = place_of(pass) == Atlas::kLower ? Water::kOnLower : Water::kOnUpper;
     put(graphics_, "Lava", has_lava ? water.mapping(Water::kLava).numbers[0] - water.mapping(floor).numbers[0] : 0.0f);
-    if (!shaders_.are_bright()) return;
+    if (!is_full(quality_)) return;
     // Below the stage of the arcade: hers and his (NovaArcade_DrawPlates)
     constexpr float kLeft = 218, kTop = 362, kRight = 293, kLow = 398;
     const float x = static_cast<float>(room.left), y = static_cast<float>(room.top);

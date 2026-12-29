@@ -94,6 +94,12 @@ Two broad feet support a rectangular case of deep blue lacquer. Four brass shoes
 
 The orange carp lies below the bubbles. Scratches and the track of the disc pass over it. The white at the edge is frost. Only the eye moves, following the passers-by or the disc during a game.
 
+## Cucco Hop
+
+At the foot of the stage in the arcade (6:7), choose *Play*. Each of the nine plates is a place of the stick, with the middle for letting go. A tap stays on its plate until the next tap or a push of the stick. The girl dances with one and steps aside for two. With three or four, whoever has waited comes on at the turn of the tune. Whoever has had enough can leave at any time.
+
+The clock of the floor runs all the time. [NovaDance.gml](../../game/scripts/NovaDance.gml) takes four beats of each 32 for changing places, then asks where each hero is going at step 18 of every 24. A hop takes eight steps. The western steps turn left for right every other round and both turn up for down every two rounds. What they win together is a second note and feathers, with a cluck after four, running lights after eight and a shower for getting the last eight right. Nothing is saved. [dance.py](../tests/dance.py) plays it with the test player `auto dance [ROUNDS] [MISSES]`.
+
 ## Pool in the pub
 
 The table in the back of the pub (6:19) is the author's furniture. Whoever stands before it can play, alone or with up to three friends, at any time and for nothing (`game/scripts/NovaPool.gml`):

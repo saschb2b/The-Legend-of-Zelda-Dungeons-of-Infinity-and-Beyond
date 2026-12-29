@@ -21,7 +21,7 @@ constexpr const char* kNames[] = {"oLink", "oLinkDeath", "oLinkRevive", "oIntro"
                                     "oBoss_Moldorm", "oBoss_Aghanim", "oAghanim_End", "oCrystalEnd", "oFinalBossGate", "oGem", "oWaterSplash", "oZora",
                                     "oVillager_Zelda", "oVillager_King", "oNPC_OldLady", "oPrisoner", "oDeadGuy", "oHeartGuy", "oHungryGuy", "oNPC",
                                     "oArcade_Pitfall", "oArcade_Zerberk", "oArcade_ShredderTV", "oArcade_Poker", "oArcade_Mothula", "oCamera",
-                                    "oNovaDraught", "oItem_Fairy", "oNovaPool", "oNovaIce"};
+                                    "oNovaDraught", "oItem_Fairy", "oNovaPool", "oNovaIce", "oNovaDance"};
 
 // The light that comes up or down a stair from each floor, by the game's number. The last one is that of the rooms between two floors.
 constexpr Colour kLightOfFloor[] = {
@@ -79,7 +79,7 @@ void Staging::clear() {
     deep_ = {};
     sparks_.clear();
     burnt_.clear();
-    goes_down_ = at_ice_ = cheers_ = {};
+    goes_down_ = at_ice_ = cheers_ = dancing_ = {};
 }
 
 void Staging::update(bool jumped, const Lamps& lamps, const std::vector<Vector>& flames) {
@@ -146,6 +146,7 @@ void Staging::go_on(bool jumped) {
     of_one([&] { wish(), play(), bargain(); });
     play_pool();
     play_ice();
+    play_dance();
     let_haze_out();
     go_down();
     step_out();

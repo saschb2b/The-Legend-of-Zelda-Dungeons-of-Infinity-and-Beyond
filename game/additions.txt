@@ -1191,6 +1191,18 @@ sprite sNovaFair_Bulb
   speed 0
   pictures 6 pictures/sNovaFair_Bulb.png
 
+sprite sNovaDance_Glass
+  size 64 64
+  origin 32 32
+  box 0 0 63 63
+  pictures 2 pictures/sNovaDance_Glass.png
+
+sprite sNovaDance_Feather
+  size 64 28
+  origin 32 14
+  box 0 0 63 27
+  pictures 1 pictures/sNovaDance_Feather.png
+
 sprite sNovaFair_Feather
   size 7 6
   origin 3 5
@@ -1652,6 +1664,10 @@ object oNovaDraught
 # The game at the pool table. Invisible for the same reason
 object oNovaPlay
   parent oNovaArcade
+  invisible
+
+object oNovaDance
+  parent oNovaPlay
   invisible
 
 object oNovaPool

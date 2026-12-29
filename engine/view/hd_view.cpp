@@ -1011,7 +1011,7 @@ void HdView::play_games() {
         if (has_glass(shape)) looks |= 1u << (stand.form->frame >> 4);
     }
     if (looks) games_.lay_glass(drawing_, looks);
-    if (scenes) games_.lay(drawing_, scenes, static_cast<double>(time_), things_.beats());
+    if (scenes) games_.lay(drawing_, scenes, static_cast<double>(time_), things_.beats(), staging_.dance());
     walker_.lay(drawing_, lighting_.moment());
 }
 

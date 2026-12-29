@@ -1936,13 +1936,20 @@ function Interact(_Look = false){
 				with(FairInst) NovaFair_Begin();
 				exit;
 			}
-			//The ice table in the arcade hall and the pool table in the back of the pub
+			//The ice table and the dance stage in the arcade hall
 			var IceInst = NovaIce_Before();
 			if(IceInst != noone){
 				if(_Look) return NovaThing_Found(IceInst, "PLAY");
 				NovaIce_Join(IceInst);
 				exit;
 			}
+			var DanceInst = NovaDance_Before();
+			if(DanceInst != noone){
+				if(_Look) return NovaThing_Found(DanceInst, "PLAY");
+				NovaDance_Join(DanceInst);
+				exit;
+			}
+			//The pool table in the back of the pub, for as many as like to
 			var PoolInst = NovaPool_Before();
 			if(PoolInst != noone){
 				if(_Look) return NovaThing_Found(PoolInst, "PLAY");
