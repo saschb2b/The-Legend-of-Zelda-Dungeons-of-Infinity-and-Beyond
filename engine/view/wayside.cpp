@@ -69,7 +69,7 @@ void MeadowBuilder::grow_wayside(int column, int row) {
         const float out = end.along(x, y), side = std::fabs(end.across(x, y));
         if (out < -12 || out > 28 || side > end.half) continue;
         if (side < 10) return;
-        if (out >= 8 && own(31) < 0.42 + 0.34 * wild) {
+        if (out >= 16 && own(31) < 0.36 + 0.28 * wild) {
             const double at_x = left + own.between(32, 1, 7), at_y = top + own.between(33, 1, 7);
             grow_something(at_x, at_y, Matter::kEarth, false, own(34));
         }
