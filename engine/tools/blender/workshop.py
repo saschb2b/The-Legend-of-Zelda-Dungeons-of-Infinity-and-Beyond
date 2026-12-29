@@ -211,7 +211,12 @@ def setup():
             groups[title].objects.link(obj)
         for group in groups.values():
             group.hide_viewport = group.hide_render = True
-    for name, info in palette.items():
+    # A carving uses indexed tints of its own drawing. Only the slot
+    # numbers travel with it, so it has its own swatches in the editor.
+    carved = any(name.startswith('carving-') for parts in (source or {}).values()
+                 for _, faces in parts.values() for name, _, _ in faces)
+    carved |= any(m.name.startswith('carving-') for m in bpy.data.materials)
+    for name, info in (binary.carving_palette() if carved else palette).items():
         if ('patch' in info) != chest:
             continue
         mat = materials[name] = bpy.data.materials.get(name) or bpy.data.materials.new(name)

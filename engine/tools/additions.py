@@ -168,7 +168,7 @@ class Checker:
             seen.add((kind, name))
         for path in sorted(self.folder.rglob('*')):
             name = path.relative_to(self.folder).as_posix()
-            if path.suffix in ('.png', '.ogg', '.wav', '.vsh', '.fsh', '.model', '.glb') and name not in self.files:
+            if path.suffix in ('.png', '.ogg', '.wav', '.vsh', '.fsh', '.glb') and name not in self.files:
                 raise Mistake(f'{path}: nothing in {self.path.name} uses this file')
 
 
@@ -205,7 +205,7 @@ def pack(checker, out):
             archive.writestr(info, data)
         add('additions.txt', checker.path.read_bytes(), zipfile.ZIP_DEFLATED)
         for name, data in sorted(checker.files.items()):
-            add(name, data, zipfile.ZIP_DEFLATED if name.endswith(('sh', '.model', '.glb', 'palette.json')) else zipfile.ZIP_STORED)
+            add(name, data, zipfile.ZIP_DEFLATED if name.endswith(('sh', '.glb', 'palette.json')) else zipfile.ZIP_STORED)
         for name, data in checker.languages.items():
             add(name, data, zipfile.ZIP_DEFLATED)
 

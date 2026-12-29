@@ -223,5 +223,5 @@ if __name__ == '__main__':
     figure = Figure('knight', halves=HALVES)
     for fine, faces, step, how in LEVELS:
         build(figure, fine, faces, step, **how)
-    size = write(out / 'knight.model', figure.grades, figure.views, __file__)
+    size = write(out / 'fortress/knight.glb', figure.grades, figure.views, __file__)
     figure.say(f'{size} bytes')

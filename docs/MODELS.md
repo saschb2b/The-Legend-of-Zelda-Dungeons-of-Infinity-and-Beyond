@@ -4,8 +4,20 @@ For a quick look, open **Blender 4.2 or newer**, choose **File → Import → gl
 
 | Folder | Files |
 | --- | --- |
-| [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb` |
+| [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb`, `fairy.glb`, `watcher.glb` |
 | [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb` (takes the waved table's place in the preview) |
+| [fortress/](../game/models/fortress/) | `boar.glb`, `demon.glb`, `horned.glb`, `knight.glb`, `tusked.glb`, `wizard.glb` |
+| [lanmola/](../game/models/lanmola/) | `tortoise.glb` also supplies the other shell finishes |
+| [ruins/](../game/models/ruins/) | `owl.glb` |
+| [temple/](../game/models/temple/) | `idol.glb` |
+
+For the eleven carved figures, open the GLB directly or use the Blender script below
+with a copy of the GLB and the palette beside it. Keep `body` and `body.light`, the
+simpler mesh. Both sides are editable. The numbered carving materials choose tints
+from the game's drawing. Blender shows a guide colour for each slot.
+The `view-` marks preserve the drawing order on the original. After a normal Blender
+export the game estimates shading and order from the changed mesh. Rebuild the pack
+to try a changed carving in its room. The live chest preview covers the chest family.
 
 ## Try a taller lid
 

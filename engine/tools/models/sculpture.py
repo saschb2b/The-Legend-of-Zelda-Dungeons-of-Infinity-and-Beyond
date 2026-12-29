@@ -9,10 +9,9 @@ behind it are functions that say for any places how far they are from a part, be
 the surface is. All figures are symmetric: x is the way aside from the middle and never below 0, y goes down the drawing (on the floor to the south, on a wall down), z out of
 the floor or the wall. One unit is one pixel of the game's drawing.
 """
-import hashlib
+import carving
 import heapq
 import math
-import struct
 import sys
 import time
 from pathlib import Path
@@ -1118,7 +1117,6 @@ def from_looking_up(q, tilt, foot=0.3):
 
 # --- The file --------------------------------------------------------------------------------------------------------
 
-MAGIC, VERSION = b'BEYM', 1
 UNIT = 256  # of a pixel is the last bit of a place
 
 
@@ -1131,43 +1129,19 @@ def as_bytes_of_ways(normals):
     return np.clip(np.rint(np.column_stack([x, y]) * 127), -127, 127).astype(np.int8)
 
 
-def write(path, grades, views, script):
-    """All numbers have the lowest byte first.
-
-    "BEYM", version, grades, orders, halves (1 or 2: then the other half is the same, mirrored in the plane where x is 0), the first 8 bytes of the SHA-256 of
-    the script and of this file; for each order the direction to the viewer (3 bytes). For each grade: corners and faces (16 bits each), then for every order how many faces are
-    in it; all x, y and z of the corners (16 bits, 1/256 of a pixel), their directions, how open they are, their tones; the paints of the faces; their corners;
-    and for every order the numbers of its faces, those of the mirrored half with the highest bit. Whatever no order has comes only in the views from other
-    sides."""
-    halves = grades[0].get('halves', 2)
-    out = bytearray(MAGIC + bytes([VERSION, len(grades), len(views), halves]) + hashlib.sha256(Path(script).read_bytes() + Path(__file__).read_bytes()).digest()[:8])
-    for view in views:
-        out += np.rint(unit(np.mean(view, axis=0)) * 127).astype(np.int8).tobytes()
-    out += bytes(-len(out) % 2)
+def write(path, grades, views, script, *helpers):
+    """Keep the original pixel grid and direction precision when making a new carving."""
+    directions = [(np.rint(unit(np.mean(view, axis=0)) * 127) / 127).tolist() for view in views]
+    prepared = []
     for grade in grades:
-        count, faces = len(grade['places']), len(grade['quads'])
-        out += struct.pack('<HH', count, faces)
-        out += struct.pack(f'<{len(views)}H', *[len(order) for order, _ in grade['orders']])
-        # What has other ways along its rows faces other ways there, too.
         rows = np.array([1, grade['rows'], 1])
-        places = np.rint(grade['places'] / rows * UNIT)
-        if np.abs(places).max() > 32767 or count > 32767 or faces > 32767:
-            raise ValueError('it is too large')
-        for axis in range(3):
-            out += places[:, axis].astype('<i2').tobytes()
-        ways = as_bytes_of_ways(grade['normals'] * rows)
-        out += ways[:, 0].tobytes() + ways[:, 1].tobytes()
-        out += np.rint(np.clip(grade['open'], 0, 1) * 255).astype(np.uint8).tobytes()
-        out += np.rint(np.clip(grade['tone'], 0, 1) * 255).astype(np.uint8).tobytes()
-        out += grade['paints'].astype(np.uint8).tobytes()
-        out += bytes(faces % 2)
-        out += grade['quads'].astype('<u2').tobytes()
-        for order, _ in grade['orders']:
-            order = np.array(order, dtype=np.int64)
-            out += np.where(order >= faces, order - faces + 32768, order).astype('<u2').tobytes()
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_bytes(out)
-    return len(out)
+        prepared.append(dict(places=(np.rint(grade['places'] / rows * UNIT) / UNIT).tolist(),
+                             ways=as_bytes_of_ways(grade['normals'] * rows).tolist(),
+                             open=(np.rint(np.clip(grade['open'], 0, 1) * 255) / 255).tolist(),
+                             tone=(np.rint(np.clip(grade['tone'], 0, 1) * 255) / 255).tolist(),
+                             quads=grade['quads'].tolist(), paints=grade['paints'].tolist(),
+                             orders=[order for order, _ in grade['orders']]))
+    return carving.write(path, prepared, directions, grades[0].get('halves', 2), (script, *helpers, __file__))
 
 
 def arguments():

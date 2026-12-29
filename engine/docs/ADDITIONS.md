@@ -42,7 +42,7 @@ room Room_Menu
 
 file touch/controls.png         comes along as it is. Scripts read it like a file of the game, for example with sprite_add,
                                 buffer_load and file_exists. The program reads this one itself: the buttons on touch screens
-file models/tortoise.model      and these, too: figures that are carved (VIEW.md, "Carved")
+file models/lanmola/tortoise.glb      and these, too: figures that are carved (VIEW.md, "Carved")
 ```
 
 - An object's events are the scripts in `game/objects/NAME/`. They take the place of all events the object has in the original. An object without such a folder keeps the original's, that is how the Input library stays.

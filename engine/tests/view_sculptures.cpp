@@ -90,7 +90,7 @@ void test_scripts() {
         text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());  // as the checkout of a Windows may have them
         return text;
     };
-    const std::vector<uint8_t> common = script("sculpture"), skin = script("skin");
+    const std::vector<uint8_t> common = script("sculpture"), skin = script("skin"), carving = script("carving");
     const std::string uses_skin = "\nfrom skin import";
     for (const Figure& figure : figures()) {
         const std::string name = stem_of(figure.name);
@@ -99,13 +99,13 @@ void test_scripts() {
         sum.add(view(own));
         if (std::search(own.begin(), own.end(), uses_skin.begin(), uses_skin.end()) != own.end()) sum.add(view(skin));
         sum.add(view(common));
-        std::string kept;
-        for (size_t i = 8; i < 16; i++) {
-            char letters[3];
-            snprintf(letters, sizeof letters, "%02x", view(file).u8(i));
-            kept += letters;
-        }
-        check(!own.empty() && sum.finish().compare(0, kept.size(), kept) == 0, "game/models/" + name + ".model comes from engine/tools/models/" + name + ".py as it is now");
+        sum.add(view(carving));
+        const std::string prefix = "Carving ";
+        // An artist's ordinary Blender export no longer comes from a script.
+        if (std::search(file.begin(), file.end(), prefix.begin(), prefix.end()) == file.end()) continue;
+        const auto stamp = prefix + sum.finish().substr(0, 16);
+        check(!own.empty() && std::search(file.begin(), file.end(), stamp.begin(), stamp.end()) != file.end(),
+              Sculpture::file_of(figure.name) + " comes from engine/tools/models/" + name + ".py as it is now");
     }
 }
 
