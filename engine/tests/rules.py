@@ -654,13 +654,62 @@ def together(lab):
     yield 'a star lies where the first of two still walks in through a door: steps until the room goes on for him, and until one of them has the star', starry(star, 105)
 
 
+def several(lab):
+    """Three and four on one couch: whose place somebody gets, who is helped up by whom, and when an adventure is over."""
+    himself, rides, flies, floats = range(4)  # NovaPartyDoes
+    others = 'friend:', 'friend2:', 'friend3:'
+    everybody = ('', *others)
+    places = ' '.join(f'{who}oLink.{axis}' for who in everybody for axis in 'xy')
+    does = ' '.join(f'{who}oLink.NovaDoes' for who in others)
+    hearts = ' '.join(f'{who}bag.Heart' for who in everybody)
+    beside, behind, far = '0 rules friend 14 0 left', '0 rules friend -14 0 right', '0 rules friend 44 0 left'
+
+    def goes(steps, *lines, at=(-40, 0), sees=''):
+        return lab.trial(steps, *lines, way='right', at=at, sees=sees or f'{places} {does} {hearts}')
+
+    def there(it, step):
+        return [who for who in range(1, 4) if it.of(f'{others[who - 1]}oLink.x')[step] is not None]
+
+    def stands(it):
+        return [who for who in range(1, 4) if it.last(f'{others[who - 1]}oLink.NovaDoes') == himself]
+
+    def falls(step, *who):
+        return [f'{step} as {one} call HealthAdd -16' for one in who]
+
+    comes = goes(150, '1 rules friend', '50 rules friend', '100 rules friend')
+    leaves = goes(200, '1 rules friend', '50 rules friend', '100 as 1 call NovaParty_TakeBack 1', '150 rules friend')
+    crowd = lab.trial(140, '0 rules friend 14 0 up', '0 rules friend 0 16 up', '0 rules friend 14 16 up', '0 rules wall -10 -5 9 2', '0 rules wall 1 -5 9 2', '1 rules hold up', *(f'1 as {who} rules hold up' for who in (1, 2, 3)),
+                      way='up', at=(-7, 0), sees=places)
+    twice = goes(220, beside, '0 rules friend 28 0 left', *falls(1, 1), '100 rules hold A', '100 as 2 rules hold A', '106 rules hold none', '106 as 2 rules hold none')
+    small = goes(140, beside, far, *falls(1, 1, 2), '60 rules thing Fairy 0 0 1')
+    both = goes(140, beside, far, *falls(1, 1, 2), '60 call NovaPartyLight_RaiseWith 8 1')
+    one_by_one = goes(420, beside, behind, *falls(1, 1, 2), '100 rules hold A', '106 rules hold none', '240 rules hold left', '244 rules hold none', '250 rules hold A', '256 rules hold none')
+    carried = goes(90, beside, '0 rules friend 28 0 left', '1 rules hold A', '3 rules hold none', '40 as 2 rules hold A', '42 as 2 rules hold none')
+    second = goes(90, beside, behind, '1 rules hold A', '3 rules hold none', '40 as 2 rules hold A', '42 as 2 rules hold none')
+    bag = goes(60, beside, '0 rules friend 28 0 left', '0 give Bombs 0 2', '1 as 1 give Bombs 0 3', '1 as 2 give Bombs 0 5', '20 as 2 call NovaParty_TakeBack 2', '40 rules read bag.Bombs friend:bag.Bombs')
+    over = goes(200, beside, behind, far, *falls(1, 1, 2, 3), '80 rules read #oLinkDeath', '81 call HealthAdd -16', '180 rules read #oLinkDeath')
+
+    yield
+    yield 'three step out of him one after the other: who is there after each of them', ', '.join(' '.join(map(str, there(comes, step))) for step in (45, 95, 145))
+    yield 'the second one goes, and somebody else comes in: who is there before that, in between and afterwards', ', '.join(' '.join(map(str, there(leaves, step))) for step in (95, 145, 195))
+    yield 'four walk into an opening for one of them, two beside each other and two behind those: how far each of them goes in 140 steps', ', '.join(short(crowd.of(f'{who}oLink.y')[0] - crowd.last(f'{who}oLink.y')) for who in everybody)
+    yield 'two get up the same friend at once: hearts that all three have then', ' '.join(short(twice.last(f'{who}bag.Heart')) for who in everybody[:3])
+    yield 'two have fallen, and he catches a small fairy: who stands then', ' '.join(map(str, stands(small))) or 'nobody'
+    yield 'two have fallen, and a great fairy comes: who stands then', ' '.join(map(str, stands(both))) or 'nobody'
+    yield 'he gets up two, one after the other: hearts that all three have then', ' '.join(short(one_by_one.last(f'{who}bag.Heart')) for who in everybody[:3])
+    yield 'he holds a friend on his hands, and a third one wants to lift that friend: steps that the third one holds somebody', short(sum(does == rides for does in carried.of('friend2:oLink.NovaDoes')) + 0)
+    yield 'he holds a friend on his hands, and a third one behind him wants to lift him: whether he is lifted', any(x != second.of('oLink.x')[45] for x in second.of('oLink.x')[45:])
+    yield 'the third one goes with five bombs in his bag: how many each of the others has then', ' '.join(short(value) for value in bag.told[40])
+    yield 'three of four have fallen, and then the last one: whether it is over', ', '.join('yes' if over.told[step][0] else 'no' for step in (80, 180))
+
+
 def hands(lab):
     """A game of chance with all that two of them have (NovaRulesHands.gml). It ends the program as soon as it is over."""
     lab.trial(60000, '0 rules friend 14 0 left', '1 rules hands 3000', way='right', at=(-60, 0))
     yield
 
 
-GROUPS = {function.__name__: function for function in (sword, hurt, move, foes, things, shops, bag, gems, challenges, chances, plans, together, hands)}
+GROUPS = {function.__name__: function for function in (sword, hurt, move, foes, things, shops, bag, gems, challenges, chances, plans, together, several, hands)}
 
 
 def play(given, name):

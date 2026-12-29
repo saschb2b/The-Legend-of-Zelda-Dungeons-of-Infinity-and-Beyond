@@ -276,10 +276,11 @@ function NovaRules_Way(name) {
     return ways[$ name];
 }
 function NovaRules_Friend(words) {
-    var were = beyond_party_size();
-    if (!NovaBot_Party(global.NovaBot, were + 1)) throw "nobody can come in here";
+    var place = 1;
+    while (NovaParty_Has(place)) place++; // that of whoever has gone before, or a new one
+    if (!NovaBot_Party(global.NovaBot, beyond_party_size() + 1)) throw "nobody can come in here";
     if (array_length(words) < 6) return "a friend steps out of him";
-    var first = oLink.id, before = beyond_party_turn(were);
+    var first = oLink.id, before = beyond_party_turn(place);
     with (oLink) {
         NovaPartyFriends_Stand(first.x + real(words[3]), first.y + real(words[4]));
         Facing = NovaRules_Way(words[5]);
