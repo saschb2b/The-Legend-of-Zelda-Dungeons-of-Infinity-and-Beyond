@@ -366,10 +366,22 @@ void try_window(TestEngine& test) {
     hdr.state = HdrChoice::kShownOnPhone;
     check_value(test.call("NovaWindow_Hdr"), 3, "NovaWindow_Hdr on a phone");
     check_value(test.call("NovaWindow_HdrAtFirst"), hdr.wanted, "NovaWindow_HdrAtFirst is what is wanted as long as nobody has chosen");
-    test.call("NovaWindow_SetHdr", {false, 150});
-    check(!hdr.wanted && hdr.white == 150, "NovaWindow_SetHdr takes both");
-    test.call("NovaWindow_SetHdr", {true, 0});
-    check(hdr.wanted && hdr.white == 0, "and that everything is as at the beginning");
+    check_value(test.call("NovaWindow_HdrOnPhone"), HdrChoice::kOnPhone, "NovaWindow_HdrOnPhone");
+    check_value(test.call("NovaWindow_HdrWhite"), 0, "NovaWindow_HdrWhite while nobody knows it");
+    check_value(test.call("NovaWindow_HdrLight"), 0, "NovaWindow_HdrLight while nobody knows it");
+    hdr.says_white = 240;
+    hdr.says_light = 600;
+    check_value(test.call("NovaWindow_HdrWhite"), 240, "NovaWindow_HdrWhite");
+    check_value(test.call("NovaWindow_HdrLight"), 600, "NovaWindow_HdrLight");
+    const bool at_first = hdr.wanted;
+    test.call("NovaWindow_SetHdr", {!at_first, 150, 500});
+    check(hdr.wanted != at_first && hdr.white == 150 && hdr.light == 500, "NovaWindow_SetHdr takes all three");
+    test.call("NovaWindow_SetHdr", {at_first, 0, 0});
+    check(hdr.wanted == at_first && hdr.white == 0 && hdr.light == 0, "and that everything is as at the beginning");
+    test.call("NovaWindow_HdrWhole");
+    check(hdr.whole == HdrChoice::kSome, "NovaWindow_HdrWhole counts for some pictures");
+    hdr.whole = 0;
+    hdr.says_white = hdr.says_light = 0;
     hdr.state = HdrChoice::kNowhere;
     // The same for a display that is faster than the game (app/between_steps.cpp).
     SmoothChoice& smooth = test.window.smooth;
