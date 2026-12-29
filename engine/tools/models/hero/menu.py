@@ -20,8 +20,9 @@ def main(hero):
     moves = Moves(hero)
     much = weights(moves.skeleton, Light(hero))
     calm, glad = Light(hero).wear(more=('flame',)), Light(hero).wear(more=('flame',), eyes='glad', mouth='grin')
-    stand, walk, wins = moves.of('stand'), moves.of('walk'), moves.of('find_both')
-    seen = [(stand, 0, turned) for turned in (0, -90, 180, 90)] + [(walk, round(i * len(walk[0]) / 8), 0) for i in range(8)] + [(wins, 0, 0)]
+    moves.all['stand aside'] = dict(moves.all['stand'], pose=lambda t: dict(moves.all['stand']['pose'](t), aside=1))  # with the face that one sees from the side
+    stand, aside, walk, wins = (moves.of(name) for name in ('stand', 'stand aside', 'walk', 'find_both'))
+    seen = [(stand, 0, 0), (aside, 0, -90), (stand, 0, 180), (aside, 0, 90)] + [(walk, round(i * len(walk[0]) / 8), 0) for i in range(8)] + [(wins, 0, 0)]
     pictures = []
     for (turns, places, sizes, _), i, turned in seen:
         light = glad if turns is wins[0] else calm
