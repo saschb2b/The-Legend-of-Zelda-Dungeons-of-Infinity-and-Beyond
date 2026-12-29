@@ -21,7 +21,7 @@ struct Shard {
     struct Face {
         std::array<uint16_t, 4> points{};       // the numbers of its corners, around it as seen from outside
         int16_t matter = kOwn;                  // Of what it is (matter.h) with its flags, if that is something else than the piece
-        bool is_inner = false;                  // on the inside of something hollow
+        bool is_raw = false;                    // It lies on the inside of something hollow, or where that has broken.
         bool is_narrow = false;                 // Something polished shows a small light there (find_small_light in solids.h).
         // Of each corner: the way that it faces, how much light comes there from above, how much did as long as nothing was broken, which is hardly any on
         // that inside, and what it shows of a picture
@@ -46,8 +46,7 @@ struct Shard {
 struct FlyingShard {
     Shard body;
     int matter = 0;                  // Of what it is (matter.h),
-    enum Shows : uint8_t { kClay, kBone, kPaints } shows = kClay;  // what it shows: the picture of a pot, that of a skull (bone_picture.h), or colours of the paint box,
-    int picture = 0;                 // and which pot that is,
+    enum Shows : uint8_t { kClay, kBone, kPaints } shows = kClay;  // what it shows: the fields of a pot (painted_shaders.h), the picture of a skull (bone_picture.h), or the paint box,
     double soot = 0;                 // and what a bomb has left on it, up to 1. For whoever draws it
     struct Place {
         Vector at;                   // of its middle

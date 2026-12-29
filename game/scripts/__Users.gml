@@ -350,7 +350,7 @@ function User_Save(){
 
 		file_copy(USERSFILE, "Users_Temp");
 
-		var _FileSaved = xzip_write("Users_Temp", Buffer, XZIPFILE_USERS);
+		var _FileSaved = NovaArchive_Write("Users_Temp", Buffer, XZIPFILE_USERS);
 
 		if(_FileSaved){
 			file_rename("Users_Temp", USERSFILE); //takes the place of the old one in one step, so there is a whole file at any moment

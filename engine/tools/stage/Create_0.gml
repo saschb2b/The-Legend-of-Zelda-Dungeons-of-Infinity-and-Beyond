@@ -19,6 +19,8 @@ Waits = 0;       // for so many steps
 Enters = -1;     // the house into which a command has put him, until the game knows by which door he would have come
 Been = [];       // how often he went to each room of the floor like that
 Solid = noone;   // what the last command "block" has put there
+Shown = undefined; // the drawing of its hero that the game holds still for a test (Act)
+Traces = false; // says in every step where the picture shows him
 Page = -1;       // a function that draws over every finished picture
 Clock = undefined; // the time that a test has set
 ClockFrom = 0;     // at this step
@@ -45,7 +47,7 @@ function RunDue() {
     if (instance_exists(oIntro) && instance_exists(oLink) && global.Level.Index > 0) instance_destroy(oIntro);
     if (Safe && instance_exists(oLink)) {
         var before = beyond_party_now();
-        for (var who = 0; who < beyond_party_size(); who++) {
+        for (var who = 0; who >= 0; who = beyond_party_next(who)) {
             beyond_party_turn(who);
             global.Inventory.ItemData[ItemClass.Heart].Amount = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
         }
@@ -113,10 +115,15 @@ function Run(words) {
         case "stuck": return IsFree() ? "stands free" : "stands in something solid";
         case "rooms": return Rooms(array_length(words) > 2 ? words[2] : "");
         case "face": return Face(words[2]);
+        case "act": return Act(words);
+        case "trace": Traces = Number(words, 2, 1); return Traces ? "tells where he is" : "tells no more";
+        case "holes": case "waters": return Holes(words[1] == "waters");
+        case "edge": return Edge(words[2] == "waters", Number(words, 3, 0), Number(words, 4, 40));
+        case "lift": return HoldFind(words[2]);
         case "give": return Give(words[2], Number(words, 3, 0), Number(words, 4, 1));
         case "equip": return Equip(words[2], false);
         case "use": return Equip(words[2], true);
-        case "spawn": return Spawn(words[2], Number(words, 3, 48), Number(words, 4, 0), array_length(words) > 6 ? words[5] : "", Number(words, 6, 0));
+        case "spawn": return Spawn(words[2], Number(words, 3, 48), Number(words, 4, 0), array_length(words) > 6 ? words[5] : "", Worth(words, 6));
         case "clear": return Clear();
         case "doors": return array_length(words) > 2 ? SetDoors(real(words[2])) : ListDoors();
         case "dress": return Dress(words);
@@ -148,6 +155,11 @@ function IsHour(words) {
 }
 function Number(words, index, otherwise) {
     return array_length(words) > index ? real(words[index]) : otherwise;
+}
+// A number, or a word: the villagers have to be told their name.
+function Worth(words, index) {
+    if (array_length(words) <= index) return 0;
+    return string_letters(words[index]) == "" ? real(words[index]) : words[index];
 }
 // An object by its full name, or by a word only one of them contains.
 function FindObject(word, candidates) {
@@ -328,11 +340,12 @@ function GoThrough() {
     var door = Through;
     Through = noone;
     WalkThrough(door);
-    if (ThroughTogether && beyond_party_size() == 2) {
-        var before = beyond_party_turn(1);
+    var before = beyond_party_now();
+    for (var who = beyond_party_next(0); ThroughTogether && who >= 0; who = beyond_party_next(who)) {
+        beyond_party_turn(who);
         WalkThrough(door);
-        beyond_party_turn(before);
     }
+    beyond_party_turn(before);
 }
 function WalkThrough(door) {
     var ways = ["Top", "Bottom", "Left", "Right"], directions = [UP, DOWN, LEFT, RIGHT];
@@ -495,6 +508,82 @@ function Face(way) {
         return "looks " + way;
     }
     throw "ways are up, down, left and right";
+}
+// Holds one of the game's drawings of its hero still, so that two heroes can be compared in it: "act Sword left 5", and "act" alone lets him move again.
+function Act(words) {
+    if (array_length(words) < 3) {
+        Shown = undefined;
+        with (oLink) UpdateState(LinkState.Standing);
+        return "he moves again";
+    }
+    var ways = ["Up", "Down", "Left", "Right"], way = array_length(words) > 3 ? words[3] : "Down", name = "LinkSpr_" + words[2];
+    if (variable_global_exists(name + "_" + way)) name += "_" + way;
+    if (!variable_global_exists(name)) throw "the game has no drawing " + name;
+    Shown = {sprite: variable_instance_get(global, name), picture: Number(words, 4, 0), facing: array_get_index(ways, way) + 1};
+    return "shows " + name + ", " + string(sprite_get_number(Shown.sprite)) + " pictures";
+}
+// Where one falls, or wades: the first such place in each room, and how many there are.
+function Holes(wet) {
+    var told = "";
+    for (var i = 0; i < array_length(global.Level.Rooms); i++) {
+        var place = global.Level.Rooms[i], count = 0, first = "";
+        if (!is_struct(place)) continue;
+        for (var py = place.y + 60; py < place.y + place.height - 40; py += 8) {
+            for (var px = place.x + 48; px < place.x + place.width - 48; px += 8) {
+                var upper = tilemap_get_at_pixel(global.TMID_Floor_Upper, px, py), lower = tilemap_get_at_pixel(global.TMID_Floor_Lower, px, py);
+                if (wet ? !OnWaterTile(global.TMID_Water_Lower, px, py) && !OnWaterTile(global.TMID_Water_Upper, px, py) : upper != 0 || lower != 0) continue;
+                if (count++ == 0) first = string(px) + " " + string(py);
+            }
+        }
+        if (count > 0) told += " | room " + string(i) + ": " + string(count) + ", " + first;
+    }
+    return (wet ? "water" : "holes") + told;
+}
+function IsHole(px, py, wet) {
+    if (wet) return OnWaterTile(global.TMID_Water_Lower, px, py) || OnWaterTile(global.TMID_Water_Upper, px, py);
+    return tilemap_get_at_pixel(global.TMID_Floor_Upper, px, py) == 0 && tilemap_get_at_pixel(global.TMID_Floor_Lower, px, py) == 0;
+}
+// Puts him so far from the nth place of his room where one falls, or wades, that he walks for a moment, and lets him look there.
+function Edge(wet, nth, far) {
+    var place = global.Level.Rooms[global.CurrentRoomIndex], ways = ["right", "left", "down", "up"], across = [1, -1, 0, 0], down = [0, 0, 1, -1];
+    for (var py = place.y + 60; py < place.y + place.height - 40; py += 8) {
+        for (var px = place.x + 48; px < place.x + place.width - 48; px += 8) {
+            if (!IsHole(px, py, wet)) continue;
+            for (var way = 0; way < 4; way++) {
+                var ax = across[way], ay = down[way], free = IsHole(px + ax * 12, py + ay * 12, wet) && !IsHole(px - ax * 8, py - ay * 8, wet);
+                for (var i = far; free && i >= 12; i -= 6) {
+                    if (IsHole(px - ax * i, py - ay * i, false) || IsHole(px - ax * i, py - ay * i, true)) { free = false; break; }
+                    PlaceAt(px - ax * i - place.x, py - ay * i - place.y, -1);
+                    free = IsFree();
+                }
+                if (!free || nth-- > 0) continue;
+                PlaceAt(px - ax * far - place.x, py - ay * far - place.y, -1);
+                return Face(ways[way]) + $" from {px - ax * far - place.x} {py - ay * far - place.y}, {far} pixels before it";
+            }
+        }
+    }
+    throw wet ? "no water here to walk into" : "no hole here to fall into";
+}
+// What he has just bought or been given
+function HoldFind(word) {
+    var said = Spawn(word, 0, -32, "", 0), objects = [], held = noone;
+    for (var i = 0; object_exists(i); i++) array_push(objects, i);
+    with (FindObject(word, objects)) held = id;
+    if (held == noone) throw said;
+    HoldUpItem(held);
+    return "holds up " + object_get_name(held.object_index);
+}
+// "[at] step x y size": his place in the flat picture of 256 x 224, and how large one of its pixels is there
+function Trace() {
+    if (!Traces || !instance_exists(oLink)) return;
+    var at = NovaHD_On() ? NovaHD_Point(oLink.x, oLink.y) : [oLink.x - oCamera.X, oLink.y - oCamera.Y, 1];
+    show_debug_message($"[at] {Frame} {at[0]} {at[1]} {at[2]}");
+}
+function ShowAct() {
+    if (Shown == undefined || !instance_exists(oLink)) return;
+    oLink.Facing = Shown.facing;
+    oLink.sprite_index = Shown.sprite;
+    oLink.image_index = Shown.picture;
 }
 function Give(word, index, amount) {
     var objects = [];

@@ -1,7 +1,7 @@
-// Two heroes in one adventure, each on a device of his own. Every device calculates the whole game, and what both of them press comes to it step by step
+// Heroes in one adventure, each on a device of his own. Every device calculates the whole game, and what all of them press comes to it step by step
 // (Input::play, engine/system/input.h). So nothing that one of them does may depend on something that is only here: a key, the window, an option of this device.
 //
-// What whoever sits here presses goes out first and comes back together with that of the friend. The game's input library goes on looking at this device as it
+// What whoever sits here presses goes out first and comes back together with that of his friends. The game's input library goes on looking at this device as it
 // always does, with the keys and buttons that the player has chosen, but it writes what it finds on a sheet of its own. Only that is sent, and not which button
 // it was but what it means. What the library knows of each hero comes over the wire then.
 //
@@ -11,11 +11,14 @@
 #macro NovaPartyWireWaits 300 // steps
 
 // `here`: the library's sheet for this device, as long as they play like that, and `mine` that of the first hero. `device`: what whoever sits here plays with.
-// `down`: what each of them holds, and `before` what he held in the last step. `gone`: whoever came over it goes home, and for so many steps something has kept him from it
-// `copied`: this game has begun on another device, and so have the sounds that go on and on
+// `down`: what each of them holds, and `before` what he held in the last step. `gone`: whoever came over it goes home, and for so many steps something has kept him from it. -1: he plays on
+// `copied`: this game has begun on another device, and so have the sounds that go on and on. `near`: this one is in the room of whoever sits here and has no page open
 global.NovaPartyWire = NovaPartyWire_New();
 
-function NovaPartyWire_New() { return {here: undefined, mine: undefined, device: undefined, down: [0, 0], before: [0, 0], gone: -1, high: false, copied: false}; }
+function NovaPartyWire_New() {
+    return {here: undefined, mine: undefined, device: undefined, down: array_create(NovaPartyMost, 0), before: array_create(NovaPartyMost, 0), gone: array_create(NovaPartyMost, -1), high: false,
+        tap: 0, repeats: 0, copied: false, near: array_create(NovaPartyMost, true)};
+}
 
 // Whatever can be pressed, a bit for each. It has to be the same list on both devices
 function NovaPartyWire_Verbs() {
@@ -44,6 +47,20 @@ function NovaPartyWire_Page(verb, now) {
     return !now || ((wire.before[who] >> place) & 1 == 0 && !variable_struct_get(__input_global(), "__cleared"));
 }
 
+// A tap means the same cell or answer on both devices, wherever it was drawn here. Bits 23 to 30 follow the verbs. Bit 31 is for a lost controller.
+enum NovaWireTap { Thing = 1, Action = 193, Reply = 209, Fate = 225 }
+function NovaPartyWire_Tap(choice) {
+    var wire = global.NovaPartyWire;
+    wire.tap = choice;
+    wire.repeats = 2; // when the delay shortens, one step can fall away
+}
+
+function NovaPartyWire_Tapped(who) {
+    if (!beyond_party_apart()) return 0;
+    var wire = global.NovaPartyWire, choice = wire.down[who] >> 23;
+    return choice == (wire.before[who] >> 23) ? 0 : choice;
+}
+
 // In every step, before the input library looks at this device (NovaKeys_Step)
 function NovaPartyWire_Listen() {
     if (!beyond_party_apart()) return;
@@ -61,17 +78,15 @@ function NovaPartyWire_Listen() {
 // before oGame does). Without a wire the library writes for him again, and whoever came over it goes home
 function NovaPartyWire_Step() {
     var wire = global.NovaPartyWire, player = NovaPartyPads_Player();
-    if (!NovaParty_IsOn()) wire.gone = -1;
+    if (!NovaParty_IsOn()) wire.gone = array_create(NovaPartyMost, -1);
     if (wire.here == undefined) return;
     if (!beyond_party_apart()) {
         variable_struct_set(player, "__verb_state_dict", wire.here);
         global.NovaPartyWire = NovaPartyWire_New();
-        if (NovaParty_IsOn()) {
-            global.NovaPartyWire.gone = 0;
-            global.NovaParty.parts = true;
-        }
+        for (var i = beyond_party_next(0); i >= 0; i = beyond_party_next(i)) NovaPartyWire_Goes(i);
         return;
     }
+    NovaPartyWire_ComeAndGo();
     var verbs = NovaPartyWire_Verbs(), pages = NovaPartyWire_PageVerbs(), down = 0, pushes = [0, 0, 0, 0];
     for (var i = 0; i < array_length(verbs); i++) {
         var state = variable_struct_get(wire.here, verbs[i]);
@@ -83,12 +98,38 @@ function NovaPartyWire_Step() {
     if (NovaHD_On()) down += 1 << (array_length(verbs) + 4);
     if (wire.high) down += 1 << (array_length(verbs) + 5);
     if (keyboard_check(vk_escape)) down |= 1 << array_get_index(verbs, NovaVerb_Back); // every page knows it
+    if (wire.repeats > 0) {
+        down |= wire.tap << 23;
+        wire.repeats--;
+    }
     beyond_party_hold(down, pushes[3] - pushes[2], pushes[1] - pushes[0], 0, 0);
     beyond_party_listen(false);
     NovaPartyWire_Hears();
     wire.device = [variable_struct_get(player, "__profile_name"), variable_struct_get(player, "__source_array")];
     variable_struct_set(player, "__verb_state_dict", wire.mine);
     NovaPartyWire_Press();
+}
+
+// Nobody moves this one any more. He goes home
+function NovaPartyWire_Goes(who) {
+    global.NovaPartyWire.gone[who] = 0;
+    NovaParty_Part(who);
+}
+
+// One of several may go while the others play on, and whoever was there when the adventure was saved gets back the hero of his place
+function NovaPartyWire_ComeAndGo() {
+    var wire = global.NovaPartyWire, before = beyond_party_now();
+    for (var i = beyond_party_next(0); i >= 0; i = beyond_party_next(i)) {
+        beyond_party_turn(i);
+        var is_played = beyond_party_slot() >= 0, hero = oLink.id;
+        if (hero.NovaParts || hero.NovaAway == !is_played) continue;
+        if (!is_played) NovaPartyWire_Goes(i);
+        else {
+            NovaPartyPads_Take(NovaPartyWire);
+            hero.NovaAway = false;
+        }
+    }
+    beyond_party_turn(before);
 }
 
 // What the hero of this moment presses. What was down when he came, or belonged to a page, only counts after it has been up
@@ -118,11 +159,11 @@ function NovaPartyWire_Press() {
 // In the moment of somebody whom the wire has left in the middle of a page or a talk. Nobody answers there any more, so he does what people do who want to get out: he presses
 // B again and again. What does not end like that is closed after some seconds, and he can go home (NovaParty_CanPart)
 function NovaPartyWire_Backs() {
-    var wire = global.NovaPartyWire, states = variable_struct_get(NovaPartyPads_Player(), "__verb_state_dict"), verbs = NovaPartyWire_Verbs();
-    if (global.Paused) wire.gone++;
+    var wire = global.NovaPartyWire, who = beyond_party_now(), states = variable_struct_get(NovaPartyPads_Player(), "__verb_state_dict"), verbs = NovaPartyWire_Verbs();
+    if (global.Paused) wire.gone[who]++;
     variable_struct_set(__input_global(), "__cleared", false);
     for (var i = 0; i < array_length(verbs); i++) {
-        var state = variable_struct_get(states, verbs[i]), is_down = global.Paused && wire.gone mod 12 == 0 && (verbs[i] == NovaVerb_Back || verbs[i] == "sword");
+        var state = variable_struct_get(states, verbs[i]), is_down = global.Paused && wire.gone[who] mod 12 == 0 && (verbs[i] == NovaVerb_Back || verbs[i] == "sword");
         variable_struct_set(state, "__consumed", false);
         variable_struct_set(state, "__inactive", false);
         variable_struct_set(state, "__press", is_down);
@@ -131,18 +172,21 @@ function NovaPartyWire_Backs() {
         variable_struct_set(state, "__value", is_down ? 1 : 0);
         variable_struct_set(state, "__raw", is_down ? 1 : 0);
     }
-    if (wire.gone < NovaPartyWireWaits) return;
-    wire.gone = 0;
+    if (wire.gone[who] < NovaPartyWireWaits) return;
+    wire.gone[who] = 0;
     NovaParty_ClosePages();
     global.Paused = false;
 }
 
-// Everything that lives in a room runs in the moment of whoever is there. So what sounds in that of the friend is only heard here while he is in the same room and has no page open
+// Everything that lives in a room runs in the moment of whoever is there. So what sounds in that of a friend is only heard here while he is in the same room and has no page open
 function NovaPartyWire_Hears() {
     if (!NovaParty_IsOn() || beyond_party_only() < 0) return;
-    var before = beyond_party_turn(beyond_party_only()), here = global.CurrentRoomIndex;
-    beyond_party_turn(1 - beyond_party_now());
-    beyond_party_quiet(global.CurrentRoomIndex == here && !global.Paused ? -1 : audiogroup_SFX);
+    var only = beyond_party_only(), before = beyond_party_turn(only), here = global.CurrentRoomIndex;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
+        beyond_party_turn(i);
+        global.NovaPartyWire.near[i] = i == only || (global.CurrentRoomIndex == here && !global.Paused);
+        beyond_party_quiet(global.NovaPartyWire.near[i] ? -1 : audiogroup_SFX);
+    }
     beyond_party_turn(before);
 }
 
@@ -151,6 +195,7 @@ function NovaPartyWire_IsHere() { return beyond_party_only() < 0 || beyond_party
 
 // A copy skips the Create events that fit the game's canvas and start its sounds. Coming home skips them too.
 function NovaPartyWire_Restore(away) {
+    global.NovaPartyWire.repeats = 0;
     if (away) NovaPartyWire_Arrive();
     // Behind another window the game is mute (AltTabCheck). The copy says that of the device it was made on, but how loud this one is stays with it
     global.AltTab = audio_get_master_gain(0) <= 0;
@@ -191,12 +236,16 @@ function NovaPartyWire_Restore(away) {
     NovaCatacombs_Tell();
 }
 
-// For a waterfall that is awake, in a copy: its sound begins with the floor, so it would be silent until the next one. Where nobody is everything sleeps, so each looks for itself
+// For a waterfall that is awake. In a copy its sound has never begun: that comes with the floor, so it would be silent until the next one. Where nobody is everything sleeps, so each
+// looks for itself. It is as loud as it has to be for whoever is nearest, and where that is only the friend, nobody hears it here
 function NovaPartyWire_Falls() {
-    if (self[$ "NovaSounds"] == true) return;
-    NovaSounds = true;
-    SoundID = audio_play_sound(Sound_Waterfall, 1, true, 0);
-    if (SoundFadeIn) audio_sound_gain(SoundID, 0.6, 600);
+    if (global.NovaPartyWire.copied && self[$ "NovaSounds"] != true) {
+        NovaSounds = true;
+        SoundID = audio_play_sound(Sound_Waterfall, 1, true, 0);
+        if (SoundFadeIn) audio_sound_gain(SoundID, 0.6, 600);
+    }
+    // As slowly as it does it itself when its hero comes or goes, but at once while there is nothing to hear yet
+    beyond_party_hears(SoundID, NovaPartyWire_IsHere() || global.NovaPartyWire.near[beyond_party_now()], audio_sound_get_gain(SoundID) > 0 ? 600 : 0);
 }
 
 // The friend's game has come to this device, with all that its player had chosen there (engine/app/online.cpp). What decides something in the adventure stays like that.

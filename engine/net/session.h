@@ -17,8 +17,8 @@ public:
     void lost(Meeting::Why why = Meeting::Why::kGone);
     bool active() const;
     bool can() const { return meeting_ != nullptr; }
-    void invite(const std::string& name);
-    void join(Meeting::Code code, const std::string& name);
+    void invite(const std::string& name, int most);
+    void join(Meeting::Code code, const std::string& name, int most);
     void answer(bool yes);
     void answer(int guest, bool yes);
     void part(int guest);
@@ -41,6 +41,7 @@ private:
     std::unique_ptr<Packets> packets_;
     Meeting::Why failed_ = Meeting::Why::kNothing;
     std::string name_;
+    int most_ = 0;
     uint32_t word_ = 0;
     bool host_ = false, reported_ = false, pretend_four_ = false;
 };

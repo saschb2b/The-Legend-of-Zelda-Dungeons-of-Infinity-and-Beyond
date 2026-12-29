@@ -13,7 +13,7 @@ The app has one folder of its own, called DATA here:
 | `zeldadoi.port` | The original as PortMaster publishes it, 104,829,399 bytes, the same file on every device. The program reads the game's files out of it and never changes it |
 | `savedata/` | Saves, settings and everything else the game writes. Beside the settings `statistics.txt`, if something of the [statistics](#statistics) waits for an answer or, after a Yes, for a network |
 | `savedata/texts/` | Only a translator has this one: files of languages, which go before those of the game ([TRANSLATING.md](../../docs/TRANSLATING.md)) |
-| `data_r.cache`, `data_d.cache` | What the first start made of the level data, 1.5 MB, so that the next ones are there sooner ([how](SYSTEM.md#files)). They can be deleted at any time and come again, and the start after a crash makes them again too |
+| `data_r.cache`, `data_d.cache` | Older versions kept rooms and plans here. The [pack](SYSTEM.md#files) now supplies both. Old caches can be deleted. |
 | `log.txt` | What the program had to say since its last start, first of all its version, the system, the device and DATA, later [how fast it was](#what-a-device-says). What it writes to the standard error output stands here too. Players send us this file, so [no line says who they are](#what-a-device-says) |
 | `log-before.txt` | The `log.txt` of the start before. There is only this one, each start replaces it |
 
@@ -116,7 +116,7 @@ The window is linear.
 The start: first page after 0.4 s, original there after 0.5 s, game read after 2.9 s, its first picture after 3.2 s
 Shaders: 0 of 69 were kept from the last start, 4.3 seconds of waiting
 Step 260, the HD-2D view: Low quality, chosen by itself, 1024 x 896 pixels shown as 1440 x 1080, measured 3.4 milliseconds for a picture. Chosen: Medium, automatic, at most 4 pixels for one of the game
-Now at Title: Medium, automatic, 1920 x 1080, 431 of 7300 MB of memory taken, 88 MB of pictures
+Now at Title: Medium, automatic, 1920 x 1080, 431 of 7300 MB of memory taken, 88 MB of pictures, 24 MB of corners
 Step 1408, now drawn in quality Medium
 After a minute of play:
   3.0.0, ROCKNIX 20250517, Retroid Pocket Flip 2, Adreno 650

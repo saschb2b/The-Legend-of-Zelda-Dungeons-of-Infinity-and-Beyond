@@ -12,15 +12,16 @@ if(EndGraphics){
 	var _LinkX = oCamera.X + oCamera.W_2 - 1;
 	var _LinkY = oCamera.Y + oCamera.H_2 - 1;
 	var _Aside = NovaParty_IsOn() ? 9 : 0;
-	if(_Aside > 0) draw_sprite(NovaPartyLook_Winner(), 0, _LinkX + _Aside, _LinkY);
-	draw_sprite(global.LinkSpr_HoldingItem2, 0, _LinkX - _Aside, _LinkY);
+	var _Beside = [-1, 1, -2.7, 2.7];
+	for(var i = NovaPartyMost - 1; i > 0; i--) if(NovaParty_Has(i)) draw_sprite(NovaPartyLook_Winner(i), 0, _LinkX + _Aside * _Beside[i], _LinkY);
+	if(!NovaOwn_DrawFlat(_LinkX - _Aside, _LinkY, true, global.LinkSpr_HoldingItem2, 0)) draw_sprite(global.LinkSpr_HoldingItem2, 0, _LinkX - _Aside, _LinkY);
 	draw_sprite(sTriforce, 0, _LinkX, _LinkY - 19);
 
 	draw_set_font(global.MenuFont);
 	draw_set_halign(fa_center);
 	var _x = oCamera.X + 128;
 	var _y = oCamera.Y + 24;
-	var _Thanks = string_split(_Aside > 0 ? Say("play.end.thanks_both") : Say("play.end.thanks"), "\n"), _Peace = string_split(Say("play.end.peace"), "\n");
+	var _Thanks = string_split(NovaEnd_Thanks(), "\n"), _Peace = string_split(Say("play.end.peace"), "\n");
 	for(var i = 0; i < array_length(_Thanks); i++) draw_text(_x, _y + i * 16, _Thanks[i]);
 	_y += 96;
 	for(var i = 0; i < array_length(_Peace); i++) draw_text(_x, _y + i * 16, _Peace[i]);

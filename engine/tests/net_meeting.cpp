@@ -12,7 +12,7 @@ int main() {
         check(!Session::read_code(bad, code), bad);
     Session alone;
     check(!alone.can() && !alone.host() && !alone.active(), "no library");
-    alone.invite("Me");
+    alone.invite("Me", 2);
     check_same(alone.state(), "failed", "no meeting");
     check_same(alone.why(), "not_here", "says what is missing");
     alone.leave();
@@ -25,7 +25,7 @@ int main() {
         while (steps-- > 0) game.step(++step / 60.0);
     };
     check(game.can() && !game.active() && game.code(0) == -1, "no invitation yet");
-    game.invite("Me");
+    game.invite("Me", 2);
     check(game.host() && game.active() && game.code(0) == -1, "asking for a code");
     pass(30);
     check_same(game.state(), "open", "findable");
@@ -54,11 +54,11 @@ int main() {
     game.leave();
     check(!game.host() && !game.active() && game.friend_name().empty() && game.code(0) == -1, "alone again");
 
-    game.join({{1, 2, 3, 4}}, "Me");
+    game.join({{1, 2, 3, 4}}, "Me", 2);
     pass(30);
     check_same(game.why(), "no_game", "wrong code");
     check(!game.active(), "no longer looking");
-    game.join({{3, 7, 0, 11}}, "Me");
+    game.join({{3, 7, 0, 11}}, "Me", 2);
     check_same(game.state(), "looking", "as a guest");
     check(game.active(), "looking for the host");
     pass(90);
@@ -67,7 +67,7 @@ int main() {
     check(!game.host() && !game.told(), "the guest cannot change the word");
     SDL_setenv("BEYOND_TEST_FOUR", "1", 1);
     Session four(true);
-    four.invite("Host");
+    four.invite("Host", 4);
     for (int i = 1; i <= 3; i++) {
         for (int n = 0; n < 210; n++) four.step(++step / 60.0);
         check_same(four.state(i), "knocking", "another visitor");
@@ -80,7 +80,7 @@ int main() {
     check_same(four.state(2), "off", "an empty place");
     check_same(four.state(3), "together", "the third stays");
     four.leave();
-    four.join({{3, 7, 0, 11}}, "Me");
+    four.join({{3, 7, 0, 11}}, "Me", 4);
     for (int n = 0; n < 90; n++) four.step(++step / 60.0);
     check(four.place() == 2 && four.friend_name(2) == "Me" && four.told() == 0x07070703u, "second of three guests");
     return result();

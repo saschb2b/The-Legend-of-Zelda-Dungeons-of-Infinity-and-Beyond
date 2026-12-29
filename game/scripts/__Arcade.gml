@@ -94,7 +94,7 @@ function Arcade_Hiscore_Check(_GameIndex){
 		Highscores[_GameIndex] = Hiscore;
 
 		var _Buffer = EncodeDataToBuffer(Highscores);
-		xzip_write(USERSFILE, _Buffer, XZIPFILE_ARCADES);
+		NovaArchive_Write(USERSFILE, _Buffer, XZIPFILE_ARCADES);
 		buffer_delete(_Buffer);
 		return true;
 	}

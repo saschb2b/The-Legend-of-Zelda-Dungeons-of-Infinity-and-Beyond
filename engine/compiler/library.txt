@@ -20,7 +20,7 @@ free R: make_color_rgb/3 make_color_hsv/3 color_get_red/1 color_get_green/1 colo
 free T: date_datetime_string/1 date_date_string/1 date_time_string/1 filename_name/1 filename_path/1 filename_dir/1 filename_ext/1
     filename_change_ext/2 typeof/1 string_char_at/2 chr/1 string_copy/3 string_delete/3 string_insert/3 string_repeat/2 string_trim/1 string_digits/1
     string_letters/1 string_lettersdigits/1 string_lower/1 string_upper/1 string_replace/3 string_replace_all/3 string_concat/0- string_join/1-
-    string_format/3 beyond_capitals/1 beyond_plain/1 beyond_key/1 beyond_in_english/1 base64_encode/1 md5_string_utf8/1 sha1_string_utf8/1
+    string_format/3 beyond_capitals/1 beyond_plain/1 beyond_line_words/1 beyond_key/1 beyond_in_english/1 base64_encode/1 md5_string_utf8/1 sha1_string_utf8/1
 free B: is_array/1 is_bool/1 is_callable/1 is_infinity/1 is_instanceof/2 is_int64/1 is_method/1 is_nan/1 is_numeric/1 is_real/1 is_string/1
     is_struct/1 is_undefined/1 bool/1 string_starts_with/2 string_ends_with/2
 free A: matrix_build/9 matrix_build_identity/0
@@ -73,7 +73,7 @@ looks A: NovaDice_State/0 NovaBodies_State/0 NovaTouch_Part/0 NovaWindow_Edges/0
 looks RILTU: buffer_peek/3
 
 acts U: NovaQuiet_Write/2 NovaQuiet_Remove/1-2 NovaQuiet_Wait/0 NovaWindow_SetHdr/2 NovaWindow_SetSmooth/1 NovaWindow_SetLimit/1 NovaTouch_SetAside/1 NovaTouch_SetFaint/1 NovaTouch_SetSign/5 NovaTouch_UseShoulders/1 NovaTouch_SetThing/2 NovaTouch_LightUp/1 NovaTouch_SetUse/1 NovaTouch_Choose/3 NovaTouch_Fill/1 NovaTouch_SetLayout/2 NovaTouchEdit_Start/0 NovaTouchEdit_Try/0 NovaTouchEdit_Stop/0 NovaTouchEdit_KeepClear/4
-    NovaTouchEdit_Undo/0 NovaTouchEdit_SwapSides/0 NovaTouchEdit_Reset/0 NovaTap_Give/2 NovaPad_Choose/2 NovaSound_Echo/2 NovaSound_Echoes/2 NovaPen_Draw/6 NovaHD_Rest/0-1 NovaHD_Fit/1 NovaHD_Shift/2 NovaHD_Unshift/0 NovaHD_Tie/6 NovaHD_Untie/0 NovaHD_Strikes/5 NovaHD_Cover/0 NovaHD_Uncover/0 NovaVista_Close/0 NovaVista_Begin/0 NovaVista_Hero/3 NovaVista_OpenWall/1 NovaVista_Draw/1 NovaVista_Show/4 NovaVista_Cover/2 NovaPassage_Begin/3 NovaPassage_End/0 buffer_delete/1 buffer_save/2 gamepad_set_axis_deadzone/2 gamepad_set_vibration/3 gamepad_enumerate/0 draw_set_color/1 draw_set_alpha/1 gamepad_set_color/2
+    NovaTouchEdit_Undo/0 NovaTouchEdit_SwapSides/0 NovaTouchEdit_Reset/0 NovaTap_Give/2 NovaPad_Choose/2 NovaSound_Echo/2 NovaSound_Echoes/2 NovaPen_Draw/6 NovaHD_Rest/0-1 NovaHD_Fit/1 NovaHD_Shift/2 NovaHD_Unshift/0 NovaHD_Tie/6 NovaHD_Untie/0 NovaHD_Strikes/5 NovaHD_Cover/0 NovaHD_Uncover/0 NovaVista_Close/0 NovaVista_Begin/0 NovaVista_Hero/3 NovaVista_Own/3 NovaVista_OpenWall/1 NovaVista_Draw/1 NovaVista_Show/4 NovaVista_Cover/2 NovaPassage_Begin/3 NovaPassage_End/0 buffer_delete/1 buffer_save/2 gamepad_set_axis_deadzone/2 gamepad_set_vibration/3 gamepad_enumerate/0 draw_set_color/1 draw_set_alpha/1 gamepad_set_color/2
     draw_clear/1 draw_clear_alpha/2 draw_rectangle/5 draw_circle/4 draw_ellipse/5 draw_triangle/7 draw_line/4 draw_self/0* draw_sprite/4*
     draw_sprite_ext/9* draw_sprite_part/8* draw_sprite_part_ext/12* draw_sprite_stretched/6* draw_sprite_stretched_ext/8* draw_set_font/1
     draw_set_halign/1 draw_set_valign/1 draw_text/3 draw_text_ext/5 draw_text_transformed/6 draw_text_ext_transformed/8 file_find_close/0
@@ -107,7 +107,7 @@ acts ?: dbg_button/2 dbg_checkbox/2 dbg_same_line/0 dbg_section/1 dbg_text/1 dbg
     ds_queue_dequeue/1 ds_priority_delete_min/1 ds_priority_delete_max/1 choose/1-
 acts FR: font_add_sprite/4 font_add_sprite_ext/4 font_add_letters/2 sprite_create_from_surface/9 sprite_add/6 sprite_duplicate/1
 acts T: beyond_bench_begin/0 file_find_first/2 file_find_next/0 file_text_read_string/1 file_text_readln/1 ini_close/0
-acts B: beyond_title_stood/0 NovaDice_PutBack/1 NovaBodies_PutBack/1 NovaHD_DrawAround/4 NovaSteam_Add/0 NovaVista_OpenFor/2 NovaVista_IsWallOpen/0 NovaVista_HasPicture/0 NovaVista_Expect/5 beyond_copy_device/0 beyond_bench_measure/0 beyond_bench_copy/0 tilemap_set_at_pixel/4 surface_set_target/1 surface_reset_target/0
+acts B: beyond_title_stood/0 NovaDice_PutBack/1 NovaBodies_PutBack/1 NovaHD_DrawAround/4 NovaOwn_Paint/7 NovaSteam_Add/0 NovaVista_OpenFor/2 NovaVista_IsWallOpen/0 NovaVista_HasPicture/0 NovaVista_Expect/5 beyond_copy_device/0 beyond_bench_measure/0 beyond_bench_copy/0 tilemap_set_at_pixel/4 surface_set_target/1 surface_reset_target/0
 acts RU: buffer_seek/3 buffer_write/3
 acts A: NovaLook_Take/0 NovaHD_GoBeyond/1 array_shuffle/1-3
 acts AU: NovaHD_Heard/1 NovaHD_Lands/0
@@ -128,12 +128,15 @@ runs A: array_filter/2-4* array_map/2-4*
 runs T: string/1-*
 runs R: array_find_index/2-4*
 runs U: beyond_party_own/1- beyond_party_own_in/2- beyond_party_object/1- beyond_party_turns/1- beyond_party_tools/1- beyond_party_leave/1 beyond_party_hero/2 beyond_party_give/2 beyond_party_all/1
+runs R: beyond_party_join/0-1 beyond_party_turn/1
 acts R: beyond_party_most/0-1
-runs R: beyond_party_join/0 beyond_party_turn/1
-looks R: beyond_party_size/0 beyond_party_now/0 beyond_party_whose/1 beyond_party_engaged/1 beyond_party_newcomer/0 beyond_party_slot/0 beyond_party_only/0 beyond_party_held/1
+looks R: beyond_party_size/0 beyond_party_now/0 beyond_party_next/1 beyond_party_whose/1 beyond_party_engaged/1 beyond_party_newcomer/0 beyond_party_slot/0 beyond_party_only/0 beyond_party_held/1
 looks B: beyond_party_others_in/1 beyond_party_here/0 beyond_party_apart/0
-acts U: beyond_party_listen/1 beyond_party_quiet/1 beyond_party_hold/5 beyond_party_light/1 beyond_party_engage/1 beyond_party_struck/1 beyond_party_open/0-1 beyond_party_seat/1 beyond_party_sight/1-2 beyond_party_eye/4 beyond_party_shine/9
-acts AU: beyond_party_way/11
+acts U: beyond_party_listen/1 beyond_party_quiet/1 beyond_party_hears/3 beyond_party_hold/5 beyond_party_light/1 beyond_party_engage/1 beyond_party_struck/1 beyond_party_open/0-1 beyond_party_seat/1 beyond_party_eye/4 beyond_party_shine/9 beyond_party_way/1 beyond_party_draw_in/0-4
+acts B: beyond_party_divide/2-3
+acts AU: beyond_party_window/0-3
+looks A: beyond_party_cells/3 beyond_party_seams/0 beyond_party_left_over/0 beyond_party_goals/0
+looks AU: beyond_party_part/1
 
 acts U: beyond_net_invite/1 beyond_net_join/5 beyond_net_answer/1-2 beyond_net_leave/0-1 beyond_net_tell/1
 looks R: beyond_net_can/0 beyond_net_code/1 beyond_net_host/0 beyond_net_told/0 beyond_net_visit/1 beyond_net_place/0

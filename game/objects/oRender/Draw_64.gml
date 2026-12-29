@@ -10,6 +10,7 @@ if(global.MosaicDo && !NovaHD_On()){
 
 		shader_set(shd_mosaic);
 			shader_set_uniform_f(uMosaic_Size, Mosaic_Size);
+			shader_set_uniform_f(uMosaic_First, 0);
 			shader_set_uniform_f(uMosaic_Brightness, Mosaic_Warp ? 1.0 - (Mosaic_SizeIndex / (Mosaic_SizeCount - 1)) : 1.0);
 
 			gpu_set_blendenable(false);
@@ -110,7 +111,8 @@ if(global.MosaicDo && !NovaHD_On()){
 }
 
 
-if(HeatDo){
+//In the HD-2D view the air shimmers when the finished picture goes into the window (NovaPicture_Draw)
+if(HeatDo && !NovaHD_On()){
 
 	if(!surface_exists(Mosaic_ScreenBuffer)) Mosaic_ScreenBuffer = surface_create(1024, 896);
 	NovaHD_Fit(Mosaic_ScreenBuffer);
@@ -119,15 +121,12 @@ if(HeatDo){
 
 	draw_clear_alpha(c_black, 0);
 
-	//The game loses its first column and leaves the last one black. The HD-2D view shows all of them, and only the first one stands still:
-	//the shimmer takes every place from a little further left
-	var _whole = NovaHD_On();
 	gpu_set_blendenable(false);
 	shader_set(shd_mosaic);
 		shader_set_uniform_f(uMosaic_Size, HeatIndex);
-		draw_surface_part(application_surface, 289, 0, 1023, 896, _whole ? 1 : 0, 0);
+		shader_set_uniform_f(uMosaic_First, 0);
+		draw_surface_part(application_surface, 289, 0, 1023, 896, 0, 0);
 	shader_reset();
-	if(_whole) draw_surface_part(application_surface, 288, 0, 1, 896, 0, 0);
 	gpu_set_blendenable(true);
 
 

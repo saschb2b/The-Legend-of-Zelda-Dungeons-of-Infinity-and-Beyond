@@ -17,6 +17,7 @@
 // Alone nothing of this happens.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -38,15 +39,23 @@ public:
     static constexpr int kOpen = 2;
     int most = kOpen;
     bool on() const { return heroes_.size() > 1; }
-    int size() const { return static_cast<int>(heroes_.size()); }
+    int size() const { return static_cast<int>(std::count_if(heroes_.begin(), heroes_.end(), [](const Hero& hero) { return hero.is_there; })); }
+    int places() const { return static_cast<int>(heroes_.size()); }  // up to the last one who is there
+    bool has(int hero) const { return hero >= 0 && hero < places() && heroes_[static_cast<size_t>(hero)].is_there; }
+    int next(int hero) const {                 // who comes after this one, or -1: for (int hero = 0; hero >= 0; hero = party.next(hero))
+        while (++hero < places()) {
+            if (has(hero)) return hero;
+        }
+        return -1;
+    }
 
     // --- For the scripts ---------------------------------------------------------------------------------------------
     void own(Struct& owner, Name name);        // This variable exists once for each hero. It begins for all of them as it is
     void own_object(int object);               // what is made of it always belongs to the hero of the moment
     void own_tool(int object);                 // what he makes of it is his, and nobody else's thing
     void take_turns(int object);               // its steps run once for each hero
-    int join();                                // one more. What is his begins as a copy of what the hero of this moment has
-    void leave(int hero);                      // This one is there no more, and those after him move up. His things have to be gone, or somebody else's
+    int join(int place = -1);                  // One more, at the first place that is empty or at this one. What is his begins as a copy of what the hero of this moment has
+    void leave(int hero);                      // This one is there no more, and his place is empty. His things have to be gone, or somebody else's. The first one stays
     void set_hero(int hero, Instance& instance);
     void give(Instance& instance, int hero);
     void turn_to(int hero) override;
@@ -74,22 +83,23 @@ public:
     template <typename Run>
     void each_turn(Run&& run) {                // calls `run` once for each hero
         turn_.active = true;
-        for (int hero = 0; hero < size(); hero++) {
+        for (int hero = 0; hero >= 0; hero = next(hero)) {
             turn_.hero = hero;
             run();
         }
         turn_.active = false;
     }
-    void draw_for(int hero, bool shows_all = false) {  // -1: the picture is ready
+    void draw_for(int hero, uint32_t with = 0) {  // -1: the picture is ready. `with`: a bit for each of all who share it
         if (on()) look(now_);
         drawing_ = hero;
-        shows_all_ = shows_all;
+        shown_ = hero < 0 ? 0 : with | 1u << hero;
         if (on()) turn_to(hero < 0 ? 0 : hero);
     }
     template <typename Run>
     void each_shown(Run&& run) {               // calls `run` in the moment of each hero to whom this picture belongs
         const int before = now_;
-        for (int hero = shows_all_ ? 0 : before; hero < (shows_all_ ? size() : before + 1); hero++) {
+        for (int hero = 0; hero >= 0; hero = next(hero)) {
+            if (shown_ ? !(shown_ >> hero & 1) : hero != before) continue;
             turn_to(hero);
             run(hero);
         }
@@ -99,7 +109,7 @@ public:
     template <typename Run>
     void each_hero(Run&& run) {                // calls `run` in the moment of each of them
         const int before = now_;
-        for (int hero = 0; hero < size(); hero++) {
+        for (int hero = 0; hero >= 0; hero = next(hero)) {
             turn_to(hero);
             run(hero);
         }
@@ -132,6 +142,7 @@ private:
         int place = -1;
     };
     struct Hero {
+        bool is_there = true;
         Instance* instance = nullptr;
         float left = 0, top = 0, right = 0, bottom = 0;  // of the room where he is
         int room = -1, next_room = -1;         // the next one while he goes through a door
@@ -143,7 +154,7 @@ private:
     };
 
     bool is_held_by_another(const Instance& instance) const {
-        for (int number = 0; number < size(); number++) {
+        for (int number = 0; number >= 0; number = next(number)) {
             if (number != now_ && heroes_[static_cast<size_t>(number)].holding == instance.id) return true;
         }
         return false;
@@ -157,7 +168,8 @@ private:
     Value& value(Own& own);
     void know_names();
     void look(int hero);                       // at the values of the hero of this moment
-    int nearest(const Instance& instance) const;
+    static constexpr uint32_t kAll = ~0u;
+    int nearest(const Instance& instance, uint32_t among = kAll) const;  // of those with their bit in it
     int hated_by(const Instance& instance) const;
     bool holds(const Hero& hero, const Instance& instance) const {
         return instance.x >= hero.left && instance.x < hero.right && instance.y >= hero.top && instance.y < hero.bottom;
@@ -172,7 +184,7 @@ private:
     };
     std::vector<Grudge> grudges_;
     int drawing_ = -1;
-    bool shows_all_ = false;                   // it is a picture for all of them
+    uint32_t shown_ = 0;                       // and a bit for each whose picture it is as well, while one is drawn
     struct { bool active = false; int hero = 0; } turn_;
     Running running_;
     Name paused_{}, x_{}, y_{}, width_{}, height_{}, index_{}, next_{}, holding_{};

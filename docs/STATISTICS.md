@@ -17,6 +17,8 @@ A number is counted because it answers a question on which somebody acts. Everyt
 
 *Where do visitors come from, which button do they take, which download, and does whoever takes "Play in browser" get into the game?*
 
+The language menu remembers a manual choice in this browser under `beyond.pageLanguage`. The page uses it before loading the film. Nothing is sent to count a choice.
+
 Every page has a script for this, [statistics.js](../web/statistics.js). It comes before those of the page and only listens, so nothing waits for Umami. It sends nothing from any other address than `saschb2b.github.io`, nothing from a browser that asks for it (*Do Not Track* or *Global Privacy Control*), and nothing from one in which the owner has once called `localStorage.setItem('umami.disabled', 1)`. The tag is the version of the game that this website was made for.
 
 Umami has a script of its own for websites. We do not take it, nor any other from elsewhere: what the game has saved in a browser belongs to every page of `saschb2b.github.io`, and a script on one of them could read and delete it.
@@ -104,7 +106,7 @@ What happens there has a name:
 | `adventure` | A new one begins in the menu, or with the very first touch. Who begins again at once does it with the same choice, so that only `leave` tells it | `hero`. `bonus`: `none`, `rupees`, `slot`, `heart`, `shield`, `rod`, `orbs`, `antidote`. `challenges`: `hero`, `second`, `master` or `own`. `level`, the sum of them. `control` as above: what the hands are on when it begins, which can be something else than at the start | 4, 6 |
 | `death` | An adventure is over | `by`, who or what took the last heart: a word for an enemy, or `spikes`, `spike-block`, `bomb`, `fall`, `curse`. `minutes` that the adventure had. `hearts` that there was room for. `bosses` that were beaten | 4 |
 | `boss` | A fight is over | `name`: `armos`, `lanmola`, `moldorm`, `agahnim`. `won`. `seconds`. `hearts` that were left | 4 |
-| `victory` | The game is won | `hero`, `challenges`, `level`, `minutes`. `helped`, whether the infinite hearts or rupees of Options > Assist were on | 4 |
+| `victory` | The game is won | `hero`, `challenges`, `level`, `minutes`. `helped`, whether the infinite hearts or rupees of Options > Accessibility were on | 4 |
 | `leave` | An adventure is left in the pause menu | `to`: `again`, `title`, `desktop`. `minutes` | 4 |
 | `tent` | A Save Tent is left | `to`: `on`, `title`, `desktop` | 5 |
 | `continue` | The saved adventure goes on | `days` as above. `floor`, the last one before the tent, or the one that begins again. `from`: `tent`, or `stairs` if the game was ended from outside in the middle of a floor ([how that is saved](../engine/docs/MENUS.md#saved-at-the-stairs)) | 2, 5 |

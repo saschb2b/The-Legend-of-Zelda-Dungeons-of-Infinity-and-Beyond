@@ -34,9 +34,9 @@ function NovaPause_Init() {
     TimePlayed = Time_PlayingTotal();
 }
 
-// With two, what ends the run is the affair of the first one. The second one can step back, and a friend whom nobody plays can be sent home
+// With several, what ends the run is the affair of the first one. The others can step back, and friends whom nobody plays can be sent home
 function NovaPause_RowsNow() {
-    var rows = [NovaPauseRow.Resume, NovaPauseRow.Options, NovaPauseRow.Controls], friend = NovaParty_Other(), parts = beyond_party_now() > 0;
+    var rows = [NovaPauseRow.Resume, NovaPauseRow.Options, NovaPauseRow.Controls], parts = beyond_party_now() > 0;
     Together.places = NovaTogether_Places();
     if (Together.places != 0) return NovaTogether_Rows(Together.places);
     if (NovaTogether_Paired()) {
@@ -45,7 +45,7 @@ function NovaPause_RowsNow() {
         return [NovaPauseRow.Resume, host ? NovaPauseRow.Goodbye : NovaPauseRow.Leave];
     }
     if (!NovaParty_IsOn() && beyond_net_can()) array_push(rows, NovaPauseRow.Invite);
-    else if (friend != noone && !parts) with (friend) parts = NovaPartyLight_IsAway();
+    else if (!parts) parts = array_length(NovaParty_WhoIsAway()) > 0;
     if (parts) array_push(rows, NovaPauseRow.Part);
     if (beyond_party_now() == 0) array_push(rows, NovaPauseRow.StartOver, NovaPauseRow.QuitTitle);
     if (beyond_party_now() == 0 && beyond_can_quit()) array_push(rows, NovaPauseRow.QuitDesktop);
@@ -111,7 +111,7 @@ function NovaPause_KeepPicture() {
 
 function NovaPause_Play(close) {
     // The guest can disconnect before this device gets the last press on the guest's page.
-    if (global.NovaParty.parts && beyond_party_now() > 0 && array_get_index(Rows, NovaPauseRow.Leave) >= 0) {
+    if (beyond_party_now() > 0 && oLink.NovaParts && array_get_index(Rows, NovaPauseRow.Leave) >= 0) {
         NovaPause_Close();
         return;
     }
@@ -158,7 +158,7 @@ function NovaPause_Play(close) {
                 NovaPause_Close();
             }
         } else if (answer.result == "confirm" && Focus == NovaPauseRow.Part) {
-            global.NovaParty.parts = true;
+            NovaParty_Part(beyond_party_now());
             NovaPause_Close();
         } else if (answer.result == "confirm") {
             if (beyond_net_host()) beyond_net_leave();

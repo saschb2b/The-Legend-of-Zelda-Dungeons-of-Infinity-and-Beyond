@@ -100,7 +100,8 @@ def count_of_speakers(text):
 
 def pages(text):
     """How many pages it fills in the box, as far as that can be told without its values."""
-    lines = measure.message(re.sub(r'(^|\n\n)\([^()]+\) ', r'\1', po.MARKS.sub('', text)).replace('^', '\n').replace('|', ''))
+    plain = text_space.filled(text, {}) if measure.without_spaces(text) else po.MARKS.sub('', text)
+    lines = measure.message(re.sub(r'(^|\n\n)\([^()]+\) ', r'\1', plain).replace('^', '\n').replace('|', ''))
     return -(-len(lines) // 3)
 
 
@@ -124,7 +125,7 @@ def compare_text(text, english):
         wrong.append('"^" ends a title and "|" what is said in passing. They stand where the English text has them')
     elif text.count('|') < english.count('|'):
         hints.append('it lacks a "|". So all of it is said in passing')
-    elif re.search(r'[^.!?,]\|', text):
+    elif re.search(r'[^.!?,。！？，、]\|', text):
         hints.append('what stands before "|" is read by itself, so it ends with a sentence or a comma')
     if count_of_speakers(text) != count_of_speakers(english):
         wrong.append('a page that begins with (Somebody) in English has to begin so here')

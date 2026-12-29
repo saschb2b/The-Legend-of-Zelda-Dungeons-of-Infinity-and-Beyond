@@ -30,6 +30,7 @@
 #include "view/lighting.h"
 #include "view/quality_choice.h"
 #include "view/remembered.h"
+#include "view/rocking.h"
 #include "view/rooms.h"
 #include "view/scene.h"
 #include "view/shader_set.h"
@@ -64,6 +65,7 @@ public:
     HdView& operator=(const HdView&) = delete;
 
     void leave_game();  // no floor, lights or effects of the last game
+    const char* own_hero() const;  // the name of him who is played now, if he is one of ours, or ""
     // A replacement may occur in a held room, in a reflection or in the chest cache.
     void reload_models() { if (on_) { rooms_.clear(); open(quality_); } }
     bool ready() const { return things_.complete(); }  // whether this game can be shown like that
@@ -134,8 +136,9 @@ public:
     // what it does at both ends, so that no other canvases are needed until it rests.
     struct Travel {
         Placing now, from, to;
+        Size kept;  // so many pixels its picture has all the time
     };
-    void travel(const std::optional<Travel>& travel) { travel_ = travel; }
+    void travel(const std::optional<Travel>& travel);
     // Its window has another shape from the next picture on, and keeps that: nobody pulls at the edges. The scripts have said already how large the game's picture
     // is in this one.
     void settle() {
@@ -150,7 +153,7 @@ public:
     // Light that the scripts want in its rooms from the next picture on.
     void set_shines(const std::vector<Shine>& shines) { staging_.asked_for = shines; }
     // A piece of something broken that has just met the floor (broken_things.h)
-    bool hear(BrokenThings::Clink& clink) { return on_ && broken_.hear(clink); }
+    bool hear(BrokenThings::Clink& clink);
     double heard_rain() const { return on_ ? static_cast<double>(lighting_.heard_rain()) : 0; }  // of a shower in the village (hours.h), from 0 to 1
     // Whether one hears the water that the storm brings into the sewers (storm_drain.h), and whether it has begun to come since the last question.
     bool hears_storm() const { return on_ && lighting_.hears_storm(); }
@@ -263,6 +266,7 @@ private:
     void find_heroes();
     void find_feet();
     void remember();
+    void rock();
     void focus();
     void show_side();
     void look_from_behind();
@@ -272,7 +276,7 @@ private:
     float early() const;
     void draw_rooms(float early);
     void look_back(float early);
-    void finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to, float early = 0);
+    void finish(int scene, const TiltedCamera& camera, const Lighting& lighting, const Stage& stage, const Rectangle& to, float early = 0, float light = 1);
     void play_games();
     double draw_timed();
     struct Step {
@@ -289,7 +293,11 @@ private:
     bool has_room_for(const TiltedCamera::Sides& more) const;
     void fit_scene(const Size& shown);
     void open_forest(int floor);
+    RoomSlide door_slide() const;
+    TiltedCamera::Point on_stage(double x, double y, double height) const;
     TiltedCamera::Point place_of_camera() const;
+    void choose_heroes();
+    bool fixed_rooms() const { return !from_behind_ && rooms_.level().floor() > 0 && global(motion_, 0) != 2; }
     void set_detail(Graphics::Detail detail);
     TiltedCamera::Point game_camera() const;
     double narrow() const { return static_cast<double>(Scene::kWidth) / scene_.camera.width(); }  // The scripts measure every picture as if it was the game's.
@@ -321,6 +329,7 @@ private:
     Remembered remembered_;
     std::vector<Feet> feet_;  // of all who walk on this floor of the game
     BrokenThings broken_;
+    Rocking rocking_;
     Lens lens_;
     Fringe fringe_;
     TiltedCamera game_view_;            // the game's, whichever is shown,
@@ -329,12 +338,13 @@ private:
     Sides sides_;                       // which shows everybody from another side
     Horizon horizon_;                   // and sees what lies around the rooms
     bool goes_around_ = false;          // whether somebody has chosen the eye behind the player,
+    std::array<bool, Heroes::kMost> has_own_{};  // which of the players is one of ours. Nothing is seen of the game's then
     bool from_behind_ = false;          // whether that is shown,
     double flown_ = 1;                  // how far the eye has come on its way there, from 0 to 1,
     bool is_fine_ = true;               // with more pixels than the largest screens have,
     double aspect_ = 16.0 / 9;          // in a picture so much wider than high
-    const Name wanted_, wanted_quality_, wanted_eye_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, frame_, shown_width_, shown_height_, shown_left_, shown_top_, around_, leaves_, curtain_, width_, height_, palette_,
-        third_, third_turn_, third_down_, third_away_, third_high_, third_view_, third_flight_, third_x_, third_y_, third_through_, third_door_, third_holds_, third_side_, third_talks_, third_off_;
+    const Name wanted_, wanted_quality_, wanted_eye_, motion_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, speed_, frame_, shown_width_, shown_height_, shown_left_, shown_top_, around_, leaves_, curtain_, width_, height_, palette_,
+        third_, third_turn_, third_down_, third_away_, third_high_, third_view_, third_flight_, third_x_, third_y_, third_through_, third_door_, character_, third_holds_, third_side_, third_talks_, third_off_;
     const int pond_;                    // the object of water that is not made of tiles, or -1
     bool on_ = false;
     bool prepares_in_forest_ = false;  // the other context is getting the rooms ready while the title and forest draw
@@ -357,7 +367,8 @@ private:
     bool shows_around_ = false;         // whether there is time for that,
     bool is_drawn_around_ = false;      // whether a script has drawn it,
     Size window_size_;                  // and how large that is
-    std::optional<Travel> travel_;      // where in it the game's picture is, if it moves
+    std::optional<Travel> travel_;      // where in it the game's picture is, if it moves,
+    Placing all_the_way_;               // and one that shows as much as both ends of that way
     TiltedCamera::Sides reserved_;      // what it may show beside that in a moment
     bool is_settled_ = false;           // It keeps its shape from now on
     bool shows_water_ = false;          // whether there is some in the last picture

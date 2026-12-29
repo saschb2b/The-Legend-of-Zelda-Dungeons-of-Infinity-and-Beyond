@@ -358,18 +358,20 @@ class LicenseTests(unittest.TestCase):
     def test_everybody_whose_work_is_in_a_package_is_named_there(self):
         fonts = re.findall(r'(?m)^Copyright \d.+', (build.ROOT / 'game/setup/LICENSE.txt').read_text())  # of the letters in game/
         self.assertEqual(len(fonts), 3)
+        notice = (build.ROOT / 'game/libraries/input/LICENSE.txt').read_text().removeprefix('MIT License')
         for system, more in {'ios': (), 'macos': (), 'web': ('Emscripten', 'musl'), 'windows': ('MinGW-w64', 'NSIS', 'Igor Pavlov'),
                              'linux': ('Wayland', 'AppImage', 'mimalloc', 'musl', 'squashfuse', 'Zstandard', 'zlib', 'libfuse'),
                              'switch': ('libnx', 'Mesa', 'libdrm_nouveau', 'curl', 'Mbed TLS', 'zlib', 'newlib')}.items():
             with self.subTest(system):
                 text = build.licenses(system)
                 self.assertEqual([name for name in (*self.ALL, *fonts, *more) if name not in text], [])
+                self.assertIn(' '.join(notice.split()), ' '.join(text.split()))
 
     def test_no_other_works_are_in_the_game(self):
         """Whoever puts one there has to write it into platforms/licenses/, and then into this list."""
         found = {file.relative_to(build.ROOT).as_posix() for part in ('game', 'engine') for file in (build.ROOT / part).rglob('*')
                  if re.match('(licen[sc]e|copying|notice)', file.name, re.I)}
-        self.assertEqual(found, {'game/buttons/LICENSE.txt', 'game/setup/LICENSE.txt'})
+        self.assertEqual(found, {'game/buttons/LICENSE.txt', 'game/libraries/input/LICENSE.txt', 'game/setup/LICENSE.txt'})
         self.assertEqual([file.name for file in (build.ROOT / 'engine/third_party').iterdir()], ['stb_vorbis.c'])
 
     def test_the_glyphs_are_as_kenney_drew_them(self):

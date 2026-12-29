@@ -13,6 +13,7 @@ bool same(const Box& a, const Box& b) { return a.left == b.left && a.top == b.to
 // --- Who there is ----------------------------------------------------------------------------------------------------
 
 void Bodies::add(Instance& instance) {
+    put_back_kept();
     if (free_.empty()) {
         free_.push_back(static_cast<int>(known_.size()));
         known_.emplace_back();
@@ -25,6 +26,7 @@ void Bodies::add(Instance& instance) {
 }
 
 void Bodies::remove(Instance& instance) {
+    put_back_kept();
     if (instance.body < 0) return;
     take_out(instance);
     known(instance).instance = nullptr;
@@ -33,6 +35,7 @@ void Bodies::remove(Instance& instance) {
 }
 
 void Bodies::clear() {
+    put_back_kept();
     for (const Known& known : known_) {
         if (known.instance) known.instance->body = -1;
     }
@@ -44,17 +47,22 @@ void Bodies::clear() {
 }
 
 void Bodies::take_out(Instance& instance) {
-    if (instance.body < 0) return;
+    put_back_kept();
+    if (instance.body >= 0) leave(instance);
+}
+
+void Bodies::leave(Instance& instance) {
     end_waiting(instance);
     tree_.remove(instance.body);
 }
 
 void Bodies::change_object(Instance& instance) {
+    put_back_kept();
     if (instance.body < 0) return;
     const bool waits = known(instance).waits >= 0;
     end_waiting(instance);
     known(instance).object = instance.object;
-    if (waits) wait(instance);
+    if (waits) begin_waiting(instance);
 }
 
 void Bodies::note_all_with_sprites() {
@@ -66,22 +74,47 @@ void Bodies::note_all_with_sprites() {
     sprites_.changed.clear();
 }
 
+// --- While a picture is drawn ----------------------------------------------------------------------------------------
+
+void Bodies::keep() {
+    if (std::exchange(is_kept_, true)) return;
+    kept_.known = known_;
+    kept_.tree = tree_;
+    kept_.waiting = waiting_;
+    kept_.waiting_of = waiting_of_;
+    kept_.changed.clear();
+}
+
+// Also before somebody comes or goes in the middle of it: whatever a picture changes itself, stays. So whoever has moved until now has it before him once more to be looked at.
+void Bodies::put_back_kept() {
+    if (!std::exchange(is_kept_, false)) return;
+    known_.swap(kept_.known);
+    std::swap(tree_, kept_.tree);
+    waiting_.swap(kept_.waiting);
+    waiting_of_.swap(kept_.waiting_of);
+    for (const auto& [instance, what] : kept_.changed) instances_.note(*instance, what);
+}
+
 // --- Keeping them up to date -----------------------------------------------------------------------------------------
+
+const CollisionShape* Bodies::shape_of(Instance& instance) {
+    if (!(instance.changed & kReshaped)) return known(instance).shape;
+    const SpriteFacts* const sprite = sprites_.find_measured(shape_giver(instance));
+    return sprite ? &sprite->shape : nullptr;
+}
 
 // Works the box out after a change. The instance stays in the list of those who have changed.
 void Bodies::look_at(Instance& instance) {
+    if (is_kept_) kept_.changed.push_back({&instance, instance.changed});
     Known& known = this->known(instance);
     const bool had_shape = known.shape != nullptr;
-    if (instance.changed & kReshaped) {
-        const SpriteFacts* const sprite = sprites_.find_measured(shape_giver(instance));
-        known.shape = sprite ? &sprite->shape : nullptr;
-    }
+    known.shape = shape_of(instance);
     const Box box = box_now(instance, known.shape);
     const bool is_new = had_shape != (known.shape != nullptr) || !same(box, known.box) || !tree_.holds(instance.body);
     known.box = box;
     instance.changed = kWaiting;
-    if (!known.shape) take_out(instance);
-    else if (is_new) wait(instance);
+    if (!known.shape) leave(instance);
+    else if (is_new) begin_waiting(instance);
 }
 
 Box Bodies::box_now(const Instance& instance, const CollisionShape* shape) const {
@@ -101,6 +134,11 @@ void Bodies::look_at_all() {
 }
 
 void Bodies::wait(Instance& instance) {
+    if (only_looks_) keep();
+    begin_waiting(instance);
+}
+
+void Bodies::begin_waiting(Instance& instance) {
     Known& known = this->known(instance);
     if (known.waits >= 0 || !known.shape || instance.destroyed) return;
     known.waits = static_cast<int>(waiting_.size());
@@ -173,6 +211,7 @@ std::vector<int32_t> Bodies::told() const {
 }
 
 bool Bodies::put_back(const std::vector<int32_t>& told) {
+    put_back_kept();
     note_sprites();
     look_at_all();
     // Everybody who can be meant, from the oldest to the newest
@@ -213,7 +252,7 @@ bool Bodies::put_back(const std::vector<int32_t>& told) {
     }
     for (Instance* const instance : all) {
         end_waiting(*instance);
-        if (!tree_.holds(instance->body) || std::find(waiting.begin(), waiting.end(), instance) != waiting.end()) wait(*instance);
+        if (!tree_.holds(instance->body) || std::find(waiting.begin(), waiting.end(), instance) != waiting.end()) begin_waiting(*instance);
     }
     return is_right;
 }

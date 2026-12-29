@@ -15,7 +15,7 @@ struct Meeting {
     struct Code { std::array<std::uint8_t, 4> things; };  // each 0 to 11
     virtual ~Meeting() = default;
     virtual void step(double now) = 0;  // seconds
-    virtual void invite(const std::string& name) = 0;
+    virtual void invite(const std::string& name, int most) = 0;  // including the host
     virtual void join(const Code& code, const std::string& name) = 0;
     virtual void answer(bool yes) = 0;
     virtual void leave() = 0;

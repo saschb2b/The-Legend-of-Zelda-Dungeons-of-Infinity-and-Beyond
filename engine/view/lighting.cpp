@@ -170,7 +170,7 @@ Lighting::Sun Lighting::next_stroke() const { return sun_behind(night_.next_asid
 Lighting::Sun Lighting::sun_on(int floor, bool night) { return night ? sun_from(kMoon) : floor == kVillage ? kEvening : floor < kCastle ? kDay : kInside; }
 
 Lighting::Lighting(World& world, const RoomModels& rooms, const Draughts* draughts)
-    : world_(world), rooms_(rooms), level_(world.memory.names.number("Level")), rooms_name_(world.memory.names.number("Rooms")),
+    : world_(world), rooms_(rooms), explosion_(find_object(world.game, "oExplosionLight")), level_(world.memory.names.number("Level")), rooms_name_(world.memory.names.number("Rooms")),
       floor_(world.memory.names.number("Index")), dark_(world.memory.names.number("Lighting")),
       places_(world.memory.names.number("Lights_Pos")), colours_(world.memory.names.number("Lights_RGB")),
       last_(world.memory.names.number("Lights_LastIndex")), link_place_(world.memory.names.number("LinkLight_Pos")),
@@ -178,11 +178,14 @@ Lighting::Lighting(World& world, const RoomModels& rooms, const Draughts* draugh
       saves_(world.memory.names.number("SaveLevel")), has_boss_(world.memory.names.number("IsBossLevel")),
       boss_room_(world.memory.names.number("RoomIndex_Boss")), dies_(world.memory.names.number("LinkDead")), arcade_(world.memory.names.number("NovaArcade")), hung_(world.memory.names.number("NovaArcadeLamps")),
       new_year_(world.memory.names.number("NovaFireworks")), midnight_(world.memory.names.number("NovaMidnight")),
-      room_index_(world.memory.names.number("RoomIndex")), light_index_(world.memory.names.number("LightIndex")),
+      room_index_(world.memory.names.number("RoomIndex")), light_index_(world.memory.names.number("LightIndex")), flashes_(world.memory.names.number("NovaFlashes")),
       link_(find_object(world.game, "oLink")), intro_(find_object(world.game, "oIntro")), bowl_(find_object(world.game, "oTorch")),
       flies_{find_object(world.game, "oEnemy_Guru"), find_object(world.game, "oEnemy_Bubble")}, draughts_(draughts), mood_(mood_of(1)), torches_(world, rooms) {}
 
 const Value* Lighting::global(Name name) const { return rooms_.level().global(name); }
+
+// The title has a floor of its own with no settings. Ask the device in both places.
+float Lighting::flashes() const { return static_cast<float>(read_number(world_.scripts.globals().find(flashes_), 10) / 10); }
 
 void Lighting::clear() {
     shown_.clear();
@@ -303,7 +306,7 @@ void Lighting::update_night(int64_t time, int passed) {
     }
     // While the hero dies the game counts down again and again, and no stroke comes.
     const bool dies = read_number(global(dies_), 0) > 0.5;
-    night_.update(dies ? -1 : night->alarm[kNextStroke], !dies && read_number(global(game_light_), 1) < 0.5, passed);
+    night_.update(dies ? -1 : night->alarm[kNextStroke], !dies && read_number(global(game_light_), 1) < 0.5, passed, flashes());
     // As long as anything is left of a stroke the shadows are those of its light, and the moon comes back after that.
     const bool strikes = night_.flash() > 0;
     const float sky = Night::sky(time_);
@@ -332,7 +335,7 @@ void Lighting::follow_storm(int floor, int passed) {
         place = beyond::light_through(model.windows).flares > 0 ? Rare::kBest : Rare::kAnywhere;
     });
     storm_.update(kind, floor, here, place, passed);
-    far_flash_ = is_dark(here) ? 0 : Night::far(storm_.age()) * storm_.shown();
+    far_flash_ = is_dark(here) ? 0 : Night::far(storm_.age()) * storm_.shown() * (0.1f + 0.9f * flashes());
     // Beside a boss it runs as it always does.
     hears_storm_ = has_water && !is_lair(here);
     roars_ = hears_storm_ && (roars_ || StormDrain::roars(storm_.since(), passed));
@@ -939,6 +942,7 @@ std::vector<Lamp> Lighting::lamps_in(const RoomModel& model, const Room& light) 
 }
 
 void Lighting::put_known(const Room& room, const RoomModel& model, double x, double y, const Stage& stage, const Burning* burning, const Put& put) const {
+    const float strength = flashes();
     each_known(room, stage, [&](const Known& known) {
         if (known.is_dusk()) return;
         const int i = known.number;
@@ -994,6 +998,15 @@ void Lighting::put_known(const Room& room, const RoomModel& model, double x, dou
         const float rest = own ? 1 - taken_away(known.x, known.y) : 1;
         if (rest <= 0) return;
         lamp.colour = lamp.colour * rest;
+        // A blast has its own lamp as well as a burst of sparks. Dim the light, keep the extent of the blast.
+        if (!own && strength < 1 && explosion_ >= 0) {
+            world_.lists.each(explosion_, [&](Instance& source) {
+                if (read_whole(source.find(room_index_), -1) == room.index && read_whole(source.find(light_index_), -1) == i) {
+                    lamp.colour = lamp.colour * strength;
+                    lamp.halo *= strength;
+                }
+            });
+        }
         put(room.index * kNamesOfRoom + i, lamp, static_cast<float>(top * radius / (1 + far / 9000)), model.present);
     });
 }

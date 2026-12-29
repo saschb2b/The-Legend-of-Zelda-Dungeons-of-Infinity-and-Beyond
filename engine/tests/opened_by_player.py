@@ -273,17 +273,14 @@ def main():
             asked = len(server.asked)
 
             rooms = one.folder / 'data_r.cache'
-            check(rooms.exists() and rooms.stat().st_size < 3_000_000, 'the first start: the rooms were not kept, or they are large')
-            made = rooms.stat().st_mtime_ns
+            check(not rooms.exists() and not (one.folder / 'data_d.cache').exists(), 'the first start made level caches')
+            rooms.write_bytes(b'old cache')
+            (one.folder / 'data_d.cache').write_bytes(b'old cache')
             dark = 42
             one.open('a later start', f'{https}/zip', 120, more=('--shots', ','.join(map(str, range(dark))), '--shots-to', str(shots)))
             goes_over_into_title('a later start', shots, dark)
             check(len(server.asked) == asked, 'a later start: it asks the server')
-            check(rooms.stat().st_mtime_ns == made, 'a later start: the rooms were made again')
-            good = rooms.read_bytes()
-            rooms.write_bytes(good[:500_000] + bytes(1000) + good[501_000:])
-            one.open('damaged rooms', f'{https}/zip', 120)
-            check(rooms.read_bytes() == good, 'damaged rooms: they were not made again')
+            check(rooms.read_bytes() == b'old cache', 'a later start changed the old cache')
 
             damaged = bytearray(game)
             damaged[-200_000:] = bytes(200_000)  # the list of its files

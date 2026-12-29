@@ -369,7 +369,7 @@ def main():
         return left_out.setdefault(id(part), part)
     reader.Reader.left_out = note
 
-    names = Names(json.loads(given.names.read_text(encoding='utf-8')), None, (), given.leave_out)
+    names = Names(json.loads(given.names.read_text(encoding='utf-8')), None, given.leave_out)
     report = lambda place, why: None
     program = program_.Program(source.read(given.scripts, names, report), names, library.read(), report)
     game = GameSteps(given.game)
