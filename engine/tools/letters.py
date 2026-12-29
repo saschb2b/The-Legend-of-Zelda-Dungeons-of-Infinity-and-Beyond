@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the sheets of letters in game/pictures/, with those that other languages need.
 
-  engine/tools/letters.py --pages game/text/ja.po    add new signs used in Japanese
+  engine/tools/letters.py --pages game/text/ja.po [FILE ...]    add new signs for these languages
   engine/tools/letters.py SERIF_FONT     all of them
   engine/tools/letters.py                only sNovaSans
 
@@ -480,11 +480,19 @@ def make_rows(code, signs):
     global SIZE, FINER
     folder = HERE.parents[1] / 'build/fonts'
     faces = {'ja': ('fusion12/fusion-pixel-12px-monospaced-ja.ttf', 'zenantique/ZenAntique-Regular.ttf', 'zenkakugothicnew/ZenKakuGothicNew-Medium.ttf')}
+    for language, variant, region in [('ko', 'ko', 'kr'), ('zh-Hans', 'zh_hans', 'sc'), ('zh-Hant', 'zh_tw', 'tc')]:
+        faces[language] = (f'fusion12/fusion-pixel-12px-monospaced-{variant}.ttf', f'notoserif{region}/NotoSerifCJK{region}-SemiBold.otf',
+                           f'notosans{region}/NotoSansCJK{region}-Medium.otf')
+    faces['ru'] = ('fusion12/fusion-pixel-12px-monospaced-latin.ttf', 'ptserif/PT_Serif-Web-Bold.ttf', 'alegreyasans/AlegreyaSans-Medium.ttf')
     body, title, screen = [folder / file for file in faces[code]]
     if not all(path.exists() for path in (body, title, screen)):
         raise ValueError(f'New letters for {code} need the fonts in build/fonts. See engine/docs/TEXT.md. Missing signs: {"".join(sorted(signs))}')
     pixel = ImageFont.truetype(str(body), 12)
     latin = Letters(is_ink(Image.open(PICTURES / 'sFont_Grey.png'), (255, 255, 255, 255)))
+    # Fusion Pixel's Cyrillic capitals are only eight rows tall beside our eleven. Keep the same strokes as the Latin letters.
+    russian = read_drawings('letters_ru.txt')
+    for c, base in zip('АВЕКМНОРСТХЁаеорсухё', 'ABEKMHOPCTXËaeopcyxë'):
+        russian[c] = latin.get(base)
     fonts = [Font(path.stem, str(path), None, None, '', {}, '') for path in (title, screen)]
     old = SIZE, FINER
     SIZE, FINER = 50, 2
@@ -499,7 +507,10 @@ def make_rows(code, signs):
                 if not face.getmask(c).getbbox() or bytes(face.getmask(c)) == bytes(face.getmask(chr(0xffff))):
                     raise ValueError(f'{face.getname()} has no {c}')
             tile = Image.new('L', (CELL, CELL))
-            if c in '！？':
+            if c in russian:
+                for x, y in russian[c]:
+                    tile.putpixel((x + MARGIN, y + 2), 255)
+            elif c in '！？':
                 points = latin.get(unicodedata.normalize('NFKC', c))
                 left = MARGIN + (12 - width_of(points)) // 2
                 for x, y in points:
@@ -518,16 +529,23 @@ def make_rows(code, signs):
     return rows
 
 
+def update_pages(path):
+    import letter_pages
+    import po
+    code = path.stem
+    wanted = letter_pages.signs(po.read(path)) | set(letter_pages.NAMES[code])
+    if code == 'ru':
+        wanted.update(chr(n) for n in range(0x410, 0x450))
+        wanted.update('Ёё')
+    source = PICTURES / f'letters_{code}.png'
+    old = letter_pages.drawings(code) if source.exists() else {}
+    letter_pages.save(code, {**old, **make_rows(code, wanted - old.keys())})
+
+
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == '--pages':
-        import letter_pages
-        import po
-        path = Path(sys.argv[2])
-        code = path.stem
-        wanted = letter_pages.signs(po.read(path)) | set(letter_pages.NAMES[code])
-        source = PICTURES / f'letters_{code}.png'
-        old = letter_pages.drawings(code) if source.exists() else {}
-        letter_pages.save(code, {**old, **make_rows(code, wanted - old.keys())})
+    if len(sys.argv) >= 3 and sys.argv[1] == '--pages':
+        for path in sys.argv[2:]:
+            update_pages(Path(path))
         return
     if len(sys.argv) > 2 or sys.argv[1:] in (['-h'], ['--help']):
         sys.exit(__doc__)

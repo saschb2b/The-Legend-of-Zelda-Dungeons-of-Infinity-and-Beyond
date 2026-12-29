@@ -31,6 +31,8 @@ constexpr std::u32string_view kAfterPhrase = U"、。，．！？）」』】〉
 constexpr std::u32string_view kHonorific = U"おご";
 constexpr std::u32string_view kJoinKanji = U"いきぎしちびみりえけげせねべめれ";
 constexpr std::u32string_view kKanji = U"㐀-鿿豈-﫿𠀀-𲎯";
+constexpr std::u32string_view kKana = U"ぁ-ゖァ-ヺ";
+constexpr std::u32string_view kHangul = U"가-힣";
 constexpr std::u32string_view kHiragana = U"ぁ-ゖ";
 constexpr std::u32string_view kNextPhrase = U"ァ-ヺＡ-Ｚａ-ｚ０-９A-Za-z0-9À-ɏ（「『【〈《{";
 

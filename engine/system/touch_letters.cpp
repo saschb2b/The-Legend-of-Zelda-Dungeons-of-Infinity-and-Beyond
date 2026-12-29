@@ -53,8 +53,8 @@ const TouchLetters::Letter* TouchLetters::find(uint32_t character) const {
     return found == letters_.end() ? nullptr : &*found;
 }
 
-TouchWord TouchLetters::write(std::string_view text) const {
-    const std::string capitals = to_capitals(text);
+TouchWord TouchLetters::write(std::string_view text, bool turkish) const {
+    const std::string capitals = to_capitals(text, turkish);
     TouchWord word;
     const Letter* before = nullptr;
     for (size_t at = 0; at < capitals.size();) {

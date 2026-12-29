@@ -70,7 +70,8 @@ LetterSheet LetterSheet::read(std::string_view file, std::string_view sprite) {
 
 void LetterPages::read(const Archive& pack, const std::string& code, bool pixels_only) {
     *this = {};
-    for (const std::string& part : {std::string("names"), code}) {
+    // Stable sorting and lower_bound keep the first drawing. The selected region takes precedence over menu names.
+    for (const std::string& part : {code, std::string("names")}) {
         const auto append = [&](const char* file, std::vector<uint8_t>& to, size_t row) {
             const ArchiveEntry* entry = pack.find("letters/" + part + "/" + file);
             std::vector<uint8_t> data;
@@ -88,6 +89,25 @@ void LetterPages::read(const Archive& pack, const std::string& code, bool pixels
             return;
         }
     }
+}
+
+int LetterPages::advance(size_t index, std::string_view sprite) const {
+    const bool title = sprite == "sNovaSerif", smooth = title || sprite == "sNovaSans";
+    if (signs[index] == 0x3000) return smooth ? 17 : 6;
+    if (signs[index] >= 0x400 && signs[index] <= 0x4ff) {
+        // Cyrillic, as in tools/letter_pages.py. Measure to the rightmost stroke, leaving room before the next.
+        const uint8_t* source = smooth ? (title ? heading : world).data() + index * 1600 : pixels.data() + index * 800;
+        const int size = smooth ? 40 : 20;
+        int right = 0;
+        for (int y = 0; y < size; y++) {
+            for (int x = size - 1; x > right; x--) {
+                if (source[y * size + x] >= 128) right = x;
+            }
+        }
+        if (smooth) return (right + 1) * 70 / 40 - 10 + 3;
+        return sprite == "sNovaLetters" ? right - 1 : right;
+    }
+    return smooth ? 50 : sprite == "sNovaLetters" ? 12 : sprite == "sFont_Small" ? 13 : 14;
 }
 
 void LetterPages::paint(Pixels& page, int left, int top, size_t index, std::string_view sprite) const {
