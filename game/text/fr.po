@@ -5201,6 +5201,31 @@ msgctxt "options.flashes.help"
 msgid "How bright lightning and explosions get. At 0 the storm leaves only a soft glow."
 msgstr "Éclat de la foudre et des explosions. À 0, il ne reste qu’une lueur dans les nuages."
 
+#. A row in Accessibility, one line.
+msgctxt "options.between"
+msgid "Between rooms"
+msgstr "Entre salles"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.1"
+msgid "Slide"
+msgstr "Glisser"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.2"
+msgid "Fade"
+msgstr "Fondu"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.3"
+msgid "Fly"
+msgstr "Voler"
+
+#. Help below the option, two lines.
+msgctxt "options.between.help"
+msgid "Slide the rooms past each other, fade through black or fly over the doorway."
+msgstr "Les salles glissent, l’image passe au noir ou la caméra survole la porte."
+
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
 msgstr "Cœurs infinis"
