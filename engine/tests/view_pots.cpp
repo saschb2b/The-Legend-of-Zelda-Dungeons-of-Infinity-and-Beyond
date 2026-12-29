@@ -10,10 +10,16 @@
 #include <tuple>
 #include <vector>
 
+#include "draw_context.h"
 #include "system_checks.h"
 #include "tests/model_pack.h"
+#include "view/forms.h"
 #include "view/painted_shaders.h"
 #include "view/pots.h"
+#include "view/rocking.h"
+#include "view/shader_set.h"
+#include "view/shader_tools.h"
+#include "view/solid_things.h"
 #include "view/solids.h"
 
 using namespace beyond;
@@ -159,6 +165,102 @@ void test_painted() {
     }
 }
 
+// Look at the same turned pot twice. In between, the player has lifted another one so far that we see straight into it.
+// That view has fewer faces. Leaving its count on the first one lets the black inside show through the near side of the gold.
+void test_rim() {
+    constexpr int kSide = 120;
+    Graphics graphics;
+    std::string error;
+    if (!test::open_context(kSide, kSide) || !graphics.start(test::find, error)) return check(false, "a drawing of a pot: " + error);
+    ShaderSet shaders(graphics);
+    shaders.choose(Quality::kFull);
+    const int canvas = graphics.add_surface(kSide, kSide);
+    const auto& shape = PotLine::profile();
+    const auto& ring = shape.ring;
+    const auto setting = [](double x) { return static_cast<float>(x); };
+    TiltedCamera camera;
+    KeptCells kept;
+    std::vector<Stand> stands(1);
+    Stand& pot = stands.front();
+    pot.form = &*std::find_if(std::begin(kFormTable), std::end(kFormTable), [](const Form& form) { return form.shape == ThingShape::kPot; });
+    pot.left = 2;
+    pot.spot.y = 20;
+    const PotForm own = PotForm::of(1, 120, 134);
+    pot.pot = &own;
+    SolidThings bodies(graphics);
+    const auto draw = [&](Turn turn) {
+        pot.turn = turn;
+        bodies.lay(stands, camera, kept);
+        graphics.set_target(canvas);
+        graphics.clear(0);
+        graphics.set_view(0, 0, 20, 20, {0, 0, kSide, kSide});  // six screen pixels for one of the game
+        Matrix tilt;
+        tilt.at[5] = setting(kTowardsZ);
+        tilt.at[9] = -setting(kTowardsY);
+        graphics.set_matrix(Graphics::kWorld, tilt);
+        graphics.set_shader(shaders[ShaderSet::kPaintedThing]);
+        put(graphics, "EyeAt", {10, 560, 830});
+        put(graphics, "Pixels", {60, 2, 1});
+        put(graphics, "Strength", {1, 1, 1, 0});
+        put(graphics, "Least", {0, 0, 0, 1});
+        put(graphics, "PotBall", {setting(shape.ball.high), setting(shape.ball.across), setting(shape.ball.across / shape.ball.up)});
+        put(graphics, "PotRing", {setting(ring.wide), setting(ring.high), setting(ring.across * ring.across), setting(ring.up * ring.up)});
+        bodies.draw(pot, camera, graphics.plain().texture, SolidThings::kSeen);
+        graphics.set_shader(-1);
+        graphics.reset_target();
+        graphics.submit();
+        std::vector<uint8_t> pixels(kSide * kSide * 4);
+        graphics.read(canvas, {0, 0, kSide, kSide}, pixels.data());
+        return pixels;
+    };
+    for (const bool fine : {false, true}) {
+        bodies.open(fine);
+        bodies.enter(1, false, 0, 0);
+        pot.rocks = false;
+        const Turn first = turn_around({1, 0, 0}, 0.06);
+        const auto before = draw(first);
+        draw(turn_around({1, 0, 0}, -0.22));
+        check(before == draw(first), "the same tilted pot after looking straight into another one");
+        // The hole and the neck have less than 68 of red in this light. Even in shade, the belly and gold have more.
+        // Along the middle from the back to the front: gold, the hole, gold again, the dark neck, the belly and the line at its foot.
+        int rim = 0, foot = 0, missing = 0;
+        const auto measure = [&](const Turn& turn) {
+            const auto pixels = draw(turn);
+            for (int x = kSide / 2 - 2; x <= kSide / 2 + 2; x++) {
+                const auto red = [&](int y) { return pixels[static_cast<size_t>((y * kSide + x) * 4)]; };
+                int y = 0;
+                while (y < kSide && red(y) <= 68) y++;
+                while (y < kSide && red(y) > 68) y++;
+                while (y < kSide && red(y) <= 68) y++;
+                while (y < kSide && red(y) > 68) y++;
+                const int start = y;
+                while (y < kSide && red(y) <= 68) y++;
+                rim = std::max(rim, y - start);
+                missing += y == kSide;
+                y = kSide - 1;
+                while (y >= 0 && !pixels[static_cast<size_t>((y * kSide + x) * 4 + 3)]) y--;
+                missing += y < 0;
+                const int bottom = y;
+                while (y >= 0 && red(y) <= 68) y--;
+                foot = std::max(foot, bottom - y);
+            }
+        };
+        for (int side = 0; side < 8; side++) {
+            const double angle = side * 0.7853981633974483;
+            const Vector axis{std::cos(angle), std::sin(angle), 0};
+            pot.rocks = true;
+            for (int step = 0; step < Rocking::kLasts; step++) measure(turn_around(axis, Rocking::kMost * Rocking::swing(step, Rocking::kSwings)));
+            pot.rocks = false;
+            for (int tilt = 1; tilt <= 32; tilt++) measure(turn_around(axis, tilt * 0.01));
+        }
+        check(missing == 0 && rim > 0 && rim <= 7 && foot > 0 && foot <= 4,
+              "at six times the size, dark rows under the lip " + std::to_string(rim) + ", at the foot " + std::to_string(foot) + ", gaps " + std::to_string(missing));
+        bodies.close();
+    }
+    graphics.stop();
+    test::close_context();
+}
+
 // Which side is in front is the business of the shader (`Phase`), so all of them have the same corners. In colours each is turned by itself.
 void test_same() {
     for (const int floor : kFloors) {
@@ -180,5 +282,6 @@ int main() {
     test_bodies();
     test_painted();
     test_same();
+    test_rim();
     return result();
 }
