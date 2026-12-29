@@ -161,7 +161,7 @@ PULLED = {
 # The mosaic: sixteen places from above, each from this step on. All of them are recorded in both views, and the first four and nine are seen alone before
 CELLS = [
     (900, '--at 10:0'),
-    (300, '--at 1:9 --do "199 give Sword 1" --do "240 auto fight 500"'),
+    (275, '--at 1:9 --do "199 give Sword 1" --do "240 auto fight 95" --input 340:14:412,412:13:460,460:12:522,522:15:559'),
     (300, f'--at 6:1 {day(5, 10, 11)} --do "202 place 232 430" --input 300:15:590'),
     (250, '--at 8:8 --do "203 place 128 210" --input 250:12:400'),
     (560, '--at 9:30 --input 300:1:304,360:1:364'),
@@ -175,7 +175,7 @@ CELLS = [
     (320, '--at 9:15 --seed 31 --input 330:15:480'),
     (320, f'--at 6:1 {day(5, 10, 11)} --do "202 place 232 430" --input 330:14:365,365:12:540 --second 240:1:244,336:14:352,352:12:540'),  # two on one screen
     (290, POOL),
-    (352, '--at 1 --do "200 room 7" --do "202 place 120 98" --do "203 face up" --input 352:12:366,372:1:376'),
+    (232, '--at 1 --do "200 room 7" --do "202 place 120 98" --do "203 face up" --input 352:12:366,372:1:376'),
 ]
 for number, (first, how) in enumerate(CELLS, 1):
     SHOTS[f'cell-{number:02}'] = (f'{first}:{first + 290}', 4, how)
