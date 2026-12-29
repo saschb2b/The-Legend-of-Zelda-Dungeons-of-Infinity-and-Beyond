@@ -541,6 +541,46 @@ void check_keys(Program& program, Device& first, int one) {
     step_open(program, 3);
 }
 
+// A finger beside a real controller brings up the buttons on the glass only where the game itself is. Pages, questions and messages are there to be touched.
+void check_finger(Program& program) {
+    using Touch = TouchControls;
+    Input& input = program.input;
+    const auto first = make_controller(1, "First"), second = make_controller(2, "Second");
+    settle(program);
+    take_in_hand(program, *first);
+    const auto send = [&](Uint32 type) {
+        SDL_Event event = make_event(type);
+        event.tfinger.fingerId = 5;
+        event.tfinger.x = event.tfinger.y = 0.5f;
+        SDL_PushEvent(&event);
+    };
+    // In each step there are as many pictures as heroes who are apart, and each of them says what it is.
+    const auto brings = [&](std::initializer_list<Touch::Use> pictures) {
+        const auto play = [&](int steps) {
+            for (int i = 0; i < steps; i++) {
+                step_open(program);
+                for (const Touch::Use use : pictures) input.touch.set_use(use);
+            }
+        };
+        play(3);
+        send(SDL_FINGERDOWN);
+        play(2);
+        send(SDL_FINGERUP);
+        play(2);
+        return input.touch.shown();
+    };
+    const int one = program.find("First"), two = program.find("Second");
+    step_open(program, 3);
+    check(!brings({}), "before anything is said nobody sees them");
+    check(!brings({Touch::kPage}), "a finger on a page brings up no buttons beside a controller");
+    check(!brings({Touch::kMessage}) && !brings({Touch::kShow}), "nor does one on a message");
+    check(!brings({Touch::kPage, Touch::kPlay}) && !brings({Touch::kPlay, Touch::kPage}), "nor does one while one of two has a page open");
+    check(input.controller_in_hand() == one, "he keeps his controller");
+    check_same(press_open(program, *second, 0), two, "and somebody may come in with another one, whatever is open");
+    check(brings({Touch::kPlay}), "a finger on the game brings them up");
+    check(brings({Touch::kPage}), "and they stay when a page opens");
+}
+
 }  // namespace
 
 int main() {
@@ -576,6 +616,10 @@ int main() {
         program.input.controllers.tell_apart_by([](SDL_GameController* device) { return own_name(device); });
         settle(program);
         check_four(program);
+    }
+    {
+        Program program(true);
+        check_finger(program);
     }
 #if SDL_VERSION_ATLEAST(2, 30, 0)
     {
