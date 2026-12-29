@@ -5,6 +5,8 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
+
+#include "system/windows_parts.h"
 #elif defined(__SWITCH__)
 #include <arpa/inet.h>
 #include <switch.h>
@@ -22,12 +24,15 @@ namespace {
 
 void collect(Broadcasts& out) {
 #ifdef _WIN32
+    static HMODULE const library = LoadLibraryExW(L"iphlpapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    static const auto adapters = function_of<decltype(&GetAdaptersAddresses)>(library, "GetAdaptersAddresses");
+    if (!adapters) return;
     ULONG size = 15 * 1024;
     constexpr ULONG skip = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
     for (int attempt = 0; attempt < 3; ++attempt) {
         std::vector<uint8_t> buffer(size);
         auto* list = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data());
-        const auto result = GetAdaptersAddresses(AF_INET, skip, nullptr, list, &size);
+        const auto result = adapters(AF_INET, skip, nullptr, list, &size);
         if (result == ERROR_BUFFER_OVERFLOW) continue;
         if (result != NO_ERROR) return;
         for (auto* adapter = list; adapter; adapter = adapter->Next) {
