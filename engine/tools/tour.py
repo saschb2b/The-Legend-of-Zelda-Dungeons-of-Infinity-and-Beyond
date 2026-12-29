@@ -39,7 +39,7 @@ A walk is a line of words, one after the other:
   @name         takes a picture, when everything has come to rest
   =text_here    the stage has to answer with this text (see State in stage/Create_0.gml). An underscore stands for a space.
                 =hints_status; asks which hints can be seen instead (Hints there), =signs_J_K which keys they name, and =keys_map_M_none, which an action has
-                =seats_keys_light_100 asks who holds the keys and which device the light invites (100 for keys)
+                =seats_0_light_1 asks who has which controller (keys for the keyboard) and on which one the light asks for a friend (-1: on none)
   END           the program has to be over by now
   < and >       a film begins and ends here, otherwise it shows the whole walk
   [give Bow 1]  a command for the stage, see scene.py"""
@@ -513,10 +513,11 @@ WALKS = {
     # B says no at a machine and at the tent, and A takes the chosen answer, but not from somebody who goes on pressing it, or holds it, while the question comes
     'answers': (None, play(0, 6), THINGS + '''[room 7] +20 [place 88 414] [face up] +14 A*4 =dialogue_asks_0 B +20 =playing =rupees_347 A +12 A~60 =dialogue_asks_0 A +200 @drink A +20 =playing =rupees_332
         [save 6] +230 =playing down~4 right~80 +20 A +40 =dialogue B +20 =playing A +40 =dialogue A +90 =saved_row_0'''),
-    # After Escape the light and the prompt are there together. The space after item needs a further hint: the price in HD-2D, Inspect in the flat view.
-    'invitation': (None, play(0, 6), THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 ESCAPE +60 =playing =seats_keys_light_100 =hints_status_item_ @invitation'''),
+    # The light for the second controller and the prompt are there together. The space after item needs a further hint: the price in HD-2D, Inspect in the flat view.
+    # Start there brings the friend
+    'invitation': (None, play(0, 6), THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 B +60 =playing =seats_0_light_1 =hints_status_item_ @invitation 2START +60 =seats_0_1_light_-1'''),
     # On a keyboard the key that opens a question takes its marked answer, too, as CTRL and ENTER do, and goes on through a text. ESC says no. Beside a controller
-    # that has just been used ENTER would be a friend's, so that one lies still for ten seconds first
+    # that has just been used ENTER would be a friend's, so that one lies still first
     'keys': (None, play(0, 6), ON_KEYS.replace('AGAIN', 'right =dialogue_asks_1 right =dialogue_asks_0')),
     # In the flat view an offer has "Info", and the mark stays there
     'keys-flat': (None, play(0, 6), ON_KEYS.replace('AGAIN', 'right right ALT +60 =dialogue; @info ALT +60 =dialogue_asks_2 right =dialogue_asks_0')),
@@ -543,7 +544,7 @@ WALKS = {
         [give Ring 2] START +8 right*3 =cell_3_in_hand_7_offers_equip_drop B +10 [give Magic 0 40] START +8 right*3 =cell_3_in_hand_7_offers_equip_use_drop X =cell_3_in_hand_8_offers_use_drop A =action_0 @ring A B +10 =playing
         [give Compass] START +8 right*4 =cell_4_in_hand_8_offers_drop A =cell_4_action_0 @compass A =cell_4_in_hand_8_offers_drop B +10 =playing'''),
     # Somebody changes from the controller to keys, to a finger, and from the keys to another controller. The first press there does one thing, and an open message shows
-    # the new buttons. A further controller beside his own is a friend's, who would come in (engine/docs/PARTY.md), and so are keys for ten seconds. No page answers
+    # the new buttons. A further controller beside his own is a friend's, who would come in (engine/docs/PARTY.md), and so are keys while he plays with his own. No page answers
     # them, and his own goes on there. He comes in if that page closes within half a minute, so these stay open longer. Only in the pause page he may take up another one
     'first-press': (None, play(0, 6), FIRST_PRESS.replace('CANCEL', '262,213') + '''
         L +10 [call Item_GetDialogue 44 2] +60 =dialogue_with_picture_1; F1 +10 =dialogue_with_J; 2L +10 =dialogue_with_picture_39; F1 +10 =dialogue_with_J; L +10 =dialogue_with_picture_1; B +20 =playing'''),

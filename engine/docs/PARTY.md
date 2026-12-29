@@ -56,17 +56,16 @@ The first one plays with anything: keys, mouse, fingers and every controller tha
 
 Whoever presses something when all places are taken gets none, and `beyond_party_knocks()` says so for one step. A line in the middle answers, where two pictures meet, or at the lower edge of a picture for all (`NovaPartySight_DrawFull`).
 
-Another controller is always somebody else as long as there is room for one more. But somebody alone changes from the keys to a controller, too, and back. So keys and a controller are two people only while both are in use:
+Another controller is always somebody else as long as there is room for one more. But somebody alone changes from the keys to a controller, too, and back. So keys and a controller are two people only while both are in use, and so are a finger and a controller:
 
 | What the first one has was used | A button or key that does something | A stick, the cross, or a key for walking |
 | --- | --- | --- |
 | in the last second | somebody else | somebody else, but a stick is nobody |
-| in the last ten seconds | somebody else | he goes on with it |
 | before that, or only in a menu | he goes on with it | he goes on with it |
 
-If it was somebody else who went on, the first one soon touches what he had. If that is within four seconds the other one steps out of him, and he has his hero back. While he has the pause page open somebody alone may take up anything. On every other page his own goes on, and whoever has pressed something else comes in if it closes within thirty seconds. A short pulse answers the press straight away.
+A friend who presses while the first one rests has his hero for a moment. The first one soon touches what he had. If that is within four seconds, and hers is a controller that nobody had touched in this adventure, she steps out of him, and he has his hero back. In every other case she presses again while he plays. If it is in doubt nobody comes, because somebody alone with a keyboard and a controller must never get a second hero. While he has the pause page open somebody alone may take up anything. On every other page his own goes on, and whoever has pressed something else comes in if it closes within thirty seconds. A short pulse answers the press straight away.
 
-When there is a spare controller, a light invites its player for twelve seconds. Two presses while the other controller lay still distinguish two devices from one that the system shows twice. The keyboard alone never calls up a light. After a change between a controller and the keys or the touch screen the invitation is for eight seconds on what was just taken up. Start there, or Enter on the keys, gives the first hero back and steps the second one out. Otherwise one player simply goes on. The press that takes it up is no answer, and nothing that the first one has used himself in this adventure is ever asked: somebody alone with a keyboard and a controller goes back and forth as he likes.
+When there is a controller that nobody has touched in this adventure, a light invites its player for twelve seconds, and Start there is the answer. Two presses while the other controller lay still distinguish two devices from one that the system shows twice. The keyboard never calls up a light, and neither does a change from one thing to another.
 
 The scripts ask for the invitation only in a quiet room, away from pages, films and the network. The number of adventures in which it was seen stays on this device. After three, or once a friend has joined, it stays away.
 

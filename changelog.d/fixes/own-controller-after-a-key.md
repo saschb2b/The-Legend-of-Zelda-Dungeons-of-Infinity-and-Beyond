@@ -1,1 +1,1 @@
-- **Escape on the keyboard and then Start on your own controller no longer brings a second hero.** Whoever plays alone may change between the two at any time. With two of you no third one comes when the first of you touches the keyboard.
+- **Whoever plays alone with a keyboard and a controller no longer gets a second hero by mistake.** You may change between the two, or from the touch screen to a controller, whenever you like. A friend comes in as before: with one press while you play, or with Start where the light is.
