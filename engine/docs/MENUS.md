@@ -89,11 +89,9 @@ On every floor that begins, and in the room of a tent, the game writes down what
 
 ## Invitations during play
 
-With two places open, the host still sees the friend's name above Resume and Say goodbye. Only the two walks for four raise the shared limit with `2 most 4`.
+A knock opens a question with No first on the host's screen. Each visitor gets a separate answer, even when two arrive together. While a place is free, *Invite a friend* on the pause page shows the same four things again. Back returns to Pause. The host can say goodbye to one friend or to everyone. The guest can only leave their own place.
 
-With four places open and nobody else playing yet, the host gets a question with No first. With friends, a knock puts one line on the host's picture and a row above Resume on the host's pause page. Code shows the same invitation again. Back returns to Pause without closing it. The guest can only leave their own place.
-
-Every device computes each player's page. Only the host supplies the word with `beyond_net_tell`. All pages use `beyond_net_told` for their choices. Each place has a byte starting with place zero in the low byte. The low two bits mean free, knocking, joining or playing in that order. The upper six count visits to this place. Changing the word cancels an open question. The host checks it again before sending an answer so that a new visitor cannot receive an old answer. The pictures alone read names.
+Every device computes each player's page. Only the host supplies the word with `beyond_net_tell`. All pages use `beyond_net_told` for their choices. Each place has a byte starting with place zero in the low byte. The low two bits mean free, knocking, joining or playing in that order. The upper six count visits to this place. A change to the visitor's byte cancels the question about that visitor. A change to the list cancels a goodbye. The host checks it again before sending an answer so that a new visitor cannot receive an old answer. The pictures alone read names.
 
 ## A new page
 
