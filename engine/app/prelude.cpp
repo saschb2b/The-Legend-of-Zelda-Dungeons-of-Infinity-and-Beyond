@@ -88,8 +88,10 @@ bool prepare(const std::string& program, const std::string& pack, const FirstDis
     std::array<Child, kMostChildren> children;
     int started = 0;
     while (!light.closed() && Clock::now() < until) {
+        if (light.failed()) return false;
         // With Automatic only the first may start until its chip test has chosen for all of them.
         while (started < count && (!started || quality)) {
+            if (light.closed() || Clock::now() >= until) return false;
             Child& child = children[static_cast<size_t>(started)];
             child.began = Clock::now();
             if (!child.process.start(program, {std::to_string(started), std::to_string(count), std::to_string(quality), bright ? "1" : "0",
@@ -134,7 +136,7 @@ bool Prelude::start(const Options& options, int quality, const WindowSettings& s
     if (wanted.empty()) return true;
     std::vector<uint8_t> previous;
     if (file_size(mark) == wanted.size() && read_file(mark, previous) && std::equal(previous.begin(), previous.end(), wanted.begin(), wanted.end())) {
-        log_line("Prelude: prepared on an earlier start");
+        log_line("Prelude: already tried on an earlier start");
         return true;
     }
 
@@ -142,12 +144,11 @@ bool Prelude::start(const Options& options, int quality, const WindowSettings& s
     FirstDisplay display = device;
     const std::string file = pack.bytes().data == own_pack().data ? std::string() : pack.name();
     const bool ready = light_.start(settings, display) && prepare(program, file, display, quality, bright, light_, began_ + 40);
-    log_line("Prelude: %.3f seconds, %s", Clock::now() - began_, ready ? "prepared" : "leaving it to the game");
+    log_line("Prelude: %.3f seconds, %s", Clock::now() - began_, ready ? "prepared" : light_.closed() ? "cancelled" : "leaving it to the game");
     if (light_.closed()) return false;
-    if (ready) {
-        std::string error;
-        if (!write_file(mark, {reinterpret_cast<const uint8_t*>(wanted.data()), wanted.size()}, error)) log_line("Prelude: %s", error.c_str());
-    }
+    // Even after a failure the ordinary start fills the driver's cache. Never impose the same timeout at every start.
+    std::string error;
+    if (!write_file(mark, {reinterpret_cast<const uint8_t*>(wanted.data()), wanted.size()}, error)) log_line("Prelude: %s", error.c_str());
     return true;
 }
 

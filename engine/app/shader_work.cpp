@@ -7,6 +7,8 @@
 
 #include "app/early_shaders.h"
 #include "app/pack.h"
+#include "draw/gl.h"
+#include "system/platform.h"
 #include "system/program.h"
 #include "system/shader_process.h"
 #include "system/window.h"
@@ -36,6 +38,14 @@ bool read_task(int count, char** args, Task& task) {
            number(args[6], task.bright) && (task.bright == 0 || task.bright == 1) &&
            number(args[7], task.window.width) && number(args[8], task.window.height) &&
            task.window.width > 0 && task.window.height > 0 && task.window.width <= 65536 && task.window.height <= 65536;
+}
+
+// On a laptop the display may be on the Radeon while another chip draws the game.
+bool draws_on_radeon() {
+    if (environment("BEYOND_TEST_PRELUDE") == "1") return true;
+    const auto text = reinterpret_cast<decltype(OpenGL::GetString)>(Window::find_function("glGetString"));
+    const auto vendor = text ? reinterpret_cast<const char*>(text(gl::kVendor)) : nullptr;
+    return vendor && (std::string_view(vendor) == "ATI Technologies Inc." || std::string_view(vendor) == "AMD");
 }
 
 struct Piece {
@@ -151,7 +161,7 @@ int prepare_shaders(int count, char** arguments) {
     if (!window.open(settings, error)) return 1;
     window.set_waiting(false);
     EarlyShaders early;
-    const bool ready = early.start(pack.bytes(), task.bright != 0);
+    const bool ready = draws_on_radeon() && early.start(pack.bytes(), task.bright != 0);
     const bool made = ready && make(early, task);
     if (ready) early.stop();
     window.close();

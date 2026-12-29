@@ -76,6 +76,7 @@ int App::start(int count, char** arguments) {
     if (by_player && pack_.bytes().size == 0) error = pack_.missing();
     if (by_player && error.empty() && !prelude_.start(options_, home_.quality(), window_settings(), pack_)) {
         prelude_.stop();
+        log_line("%s", kProgramEnds);
         home_.close();
         end_program();
         return kDone;

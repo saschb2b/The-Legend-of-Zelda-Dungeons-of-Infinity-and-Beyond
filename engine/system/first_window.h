@@ -36,6 +36,7 @@ public:
     bool start(const WindowSettings& settings, FirstDisplay& display);
     void show(int percent);
     bool closed() const;
+    bool failed() const;
     void stop();
 
 private:

@@ -1,8 +1,6 @@
 // Some drivers only see what another process prepared if the game itself has not opened OpenGL yet.
 #pragma once
 
-#include <string>
-
 #include "system/first_window.h"
 
 namespace beyond {

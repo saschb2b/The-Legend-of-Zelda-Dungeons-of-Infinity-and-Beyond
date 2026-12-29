@@ -119,8 +119,10 @@ bool ShaderProcess::start(const std::string& program, const std::vector<std::str
     posix_spawn_file_actions_t actions;
     bool started = false;
     if (fcntl(pipe_, F_SETFL, O_NONBLOCK) == 0 && posix_spawn_file_actions_init(&actions) == 0) {
+        pid_t child = -1;
         started = posix_spawn_file_actions_adddup2(&actions, pair[1], 3) == 0 &&
-                  posix_spawn(&process_, program.c_str(), &actions, nullptr, args.data(), environ) == 0;
+                  posix_spawn(&child, program.c_str(), &actions, nullptr, args.data(), environ) == 0;
+        if (started) process_ = child;
         posix_spawn_file_actions_destroy(&actions);
     }
     close(pair[1]);

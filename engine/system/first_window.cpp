@@ -5,8 +5,8 @@
 #include <windows.h>
 
 #include <atomic>
-#include <string>
 #include <cmath>
+#include <string>
 
 #include "system/clock.h"
 #include "system/window.h"
@@ -18,6 +18,7 @@ namespace {
 
 struct Picture {
     FirstLight light;
+    DWORD game_thread = 0;
     bool closed = false, painted = false;
 };
 
@@ -27,6 +28,10 @@ LRESULT CALLBACK paint(HWND window, UINT message, WPARAM w, LPARAM l) {
         SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(creation->lpCreateParams));
     }
     auto* const picture = reinterpret_cast<Picture*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+    if (message == WM_SETCURSOR && LOWORD(l) == HTCLIENT) {
+        SetCursor(nullptr);
+        return TRUE;
+    }
     if (picture && message == WM_CLOSE) {
         picture->closed = true;
         return 0;
@@ -44,14 +49,16 @@ LRESULT CALLBACK paint(HWND window, UINT message, WPARAM w, LPARAM l) {
         info.bmiHeader.biPlanes = 1;
         info.bmiHeader.biBitCount = 32;
         const int rows = SetDIBitsToDevice(dc, (client.right - light.width) / 2, (client.bottom - light.height) / 2, static_cast<DWORD>(light.width),
-                          static_cast<DWORD>(light.height), 0, 0, 0, static_cast<UINT>(light.height), light.pixels.data(), &info, DIB_RGB_COLORS);
+                                           static_cast<DWORD>(light.height), 0, 0, 0, static_cast<UINT>(light.height), light.pixels.data(), &info, DIB_RGB_COLORS);
         picture->painted = rows > 0;
         EndPaint(window, &area);
         return 0;
     }
     // Stay in front of our own OpenGL window until it has a picture, but let the player switch to another app.
-    if (message == WM_ACTIVATEAPP) {
-        SetWindowPos(window, w ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    if (picture && message == WM_ACTIVATEAPP) {
+        // Windows sends this even when activation merely passes to the game's thread.
+        const bool ours = w || static_cast<DWORD>(l) == picture->game_thread;
+        SetWindowPos(window, ours ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
     return DefWindowProcW(window, message, w, l);
 }
@@ -65,6 +72,7 @@ struct FirstWindow::State {
     bool open();
     std::atomic<bool> ready_{false}, failed_{false}, stops_{false}, closed_{false};
     std::atomic<int> percent_{0};
+    DWORD game_thread_ = 0;
     bool full_ = false, hidden_ = false;
     std::string title_;
     int width_ = 0, height_ = 0;
@@ -87,7 +95,10 @@ bool FirstWindow::State::open() {
         height_ = (screen.rcWork.bottom - screen.rcWork.top) * 3 / 4;
     }
     if (width_ <= 0 || height_ <= 0 || width_ > 65536 || height_ > 65536) return false;
-    if (hidden_) return ready_ = true;
+    if (hidden_) {
+        ready_ = true;
+        return true;
+    }
 
     WNDCLASSW type = {};
     type.hInstance = GetModuleHandleW(nullptr);
@@ -104,6 +115,7 @@ bool FirstWindow::State::open() {
     const int x = place.left + (place.right - place.left - width_) / 2 + box.left;
     const int y = place.top + (place.bottom - place.top - height_) / 2 + box.top;
     Picture picture;
+    picture.game_thread = game_thread_;
     picture.light.draw(width_, height_, 0, 0);
     const std::wstring name(title_.begin(), title_.end());
     HWND window = CreateWindowExW(0, type.lpszClassName, name.c_str(), style, x, y, box.right - box.left, box.bottom - box.top,
@@ -118,7 +130,7 @@ bool FirstWindow::State::open() {
     double part = 0, last = began;
     while (!stops_ && !picture.closed && picture.painted) {
         MSG message;
-        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+        while (!stops_ && !picture.closed && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }
@@ -149,6 +161,7 @@ int FirstWindow::State::run(void* data) {
 
 bool FirstWindow::start(const WindowSettings& settings, FirstDisplay& display) {
     state_ = std::make_shared<State>();
+    state_->game_thread_ = GetCurrentThreadId();
     state_->title_ = settings.title;
     state_->full_ = settings.full_screen;
     state_->hidden_ = settings.hidden;
@@ -175,6 +188,7 @@ bool FirstWindow::start(const WindowSettings& settings, FirstDisplay& display) {
 void FirstWindow::show(int percent) { state_->percent_ = percent; }
 
 bool FirstWindow::closed() const { return state_ && state_->closed_; }
+bool FirstWindow::failed() const { return state_ && state_->failed_; }
 
 void FirstWindow::stop() {
     if (state_) state_->stops_ = true;
@@ -194,6 +208,7 @@ bool FirstWindow::start(const WindowSettings& settings, FirstDisplay& display) {
 
 void FirstWindow::show(int) {}
 bool FirstWindow::closed() const { return false; }
+bool FirstWindow::failed() const { return false; }
 void FirstWindow::stop() {}
 
 }  // namespace beyond
