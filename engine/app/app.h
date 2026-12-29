@@ -107,6 +107,7 @@ private:
     void tell_graphics();
     void tell_start();
     void tell_standstill();
+    void tell_passage();
     void keep_pace();
 
     Options options_;
@@ -138,7 +139,9 @@ private:
     bool told_ = false;     // the page in the browser knows that it does
     bool told_pace_ = false;  // the log knows how fast the game was in its first minute
     bool told_standstill_ = false;
-    Standstill standstill_;
+    Standstill standstill_, passage_{0}, castle_{0};
+    int entrance_ = -1;
+    bool told_passage_ = false;
     PretendedDisplay display_;
     double shows_ = 0;        // this moment in steps
     ExtraPictures extra_;

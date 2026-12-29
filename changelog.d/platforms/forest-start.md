@@ -1,0 +1,1 @@
+- **The forest opens without waiting for the castle.** If the graphics driver still has work to do, a small light stays on the dark stairs until the entrance is ready. After a second it says “Loading”. After an update on Windows the old game has time to close so the new one can use what the driver has saved.

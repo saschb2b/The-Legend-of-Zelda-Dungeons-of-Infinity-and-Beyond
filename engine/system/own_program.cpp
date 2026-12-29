@@ -10,6 +10,7 @@
 #include <system_error>
 #if defined(_WIN32)
 #include <windows.h>
+#include <tlhelp32.h>
 #elif defined(__SWITCH__)
 #include <switch.h>
 #elif defined(__EMSCRIPTEN__)
@@ -207,6 +208,39 @@ bool replace_program(const std::string& program, const std::string& fresh, std::
 #endif
     error = problem.message();
     return !problem;
+}
+
+void wait_for_previous_program() {
+#if defined(_WIN32)
+    const std::wstring here = this_program(), old = here + L".old";
+    if (here.empty() || GetFileAttributesW(old.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    // Older versions pass no handle to start_again. Find the parent and make sure it is this very installation.
+    const HANDLE list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (list == INVALID_HANDLE_VALUE) return;
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof entry;
+    DWORD parent = 0;
+    for (BOOL more = Process32FirstW(list, &entry); more; more = Process32NextW(list, &entry)) {
+        if (entry.th32ProcessID == GetCurrentProcessId()) {
+            parent = entry.th32ParentProcessID;
+            break;
+        }
+    }
+    CloseHandle(list);
+    if (!parent) return;
+    const HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, parent);
+    if (!process) return;
+    std::wstring path(32768, 0);
+    DWORD length = static_cast<DWORD>(path.size());
+    FILETIME theirs, ours, exit, kernel, user;
+    if (QueryFullProcessImageNameW(process, 0, path.data(), &length) && GetProcessTimes(process, &theirs, &exit, &kernel, &user) &&
+        GetProcessTimes(GetCurrentProcess(), &ours, &exit, &kernel, &user) && CompareFileTime(&theirs, &ours) <= 0) {
+        path.resize(length);
+        // The system can still know the original name even though replace_program has moved it aside.
+        if (lstrcmpiW(path.c_str(), here.c_str()) == 0 || lstrcmpiW(path.c_str(), old.c_str()) == 0) WaitForSingleObject(process, 3000);
+    }
+    CloseHandle(process);
+#endif
 }
 
 void remove_replaced_program([[maybe_unused]] const std::string& program) {

@@ -21,6 +21,9 @@ std::string app_image_icon();
 // with a reason if it does not work. Then the old one is still there.
 bool replace_program(const std::string& program, const std::string& fresh, std::string& error);
 
+// On Windows a new version can already be running while the driver still has the old one's shader cache open.
+void wait_for_previous_program();
+
 // Windows cannot delete a program that runs. What replace_program left there goes at the next start.
 void remove_replaced_program(const std::string& program);
 

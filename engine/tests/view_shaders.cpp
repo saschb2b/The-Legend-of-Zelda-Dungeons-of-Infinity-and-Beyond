@@ -212,6 +212,8 @@ void test_waiting(Graphics& graphics, Quality quality) {
             check(!graphics.is_prepared(shaders[kind]) && std::find(rooms.begin(), rooms.end(), shaders[kind]) != rooms.end(), name + ": the title does not wait for the rooms");
         }
     }
+    shaders.ask_for_forest(quality, false);
+    check(!shaders.are_missing() && shaders.for_rooms() == rooms, name + ": the forest needs no room shaders even without a worker");
     shaders.ask_for(quality);
     check(shaders.are_missing() == is_full(quality) && shaders.for_rooms() == rooms, name + ": the stairs ask for the same shaders as the title had left for later");
     while (shaders.work()) pictures++;
@@ -229,7 +231,14 @@ void test_waiting(Graphics& graphics, Quality quality) {
     const int own = shaders[ShaderSet::kRelief], page = shaders[ShaderSet::kSoftDown];
     check(!shaders.has(ShaderSet::kAroundPlant), name + ": nobody waits for what only that eye needs");
     shaders.see_around();
+    shaders.ask_for_forest(quality, true);
     check(shaders.are_missing(), name + ": until somebody wants it");
+    while (shaders.work()) {}
+    shaders.go_around(true);
+    check(graphics.is_prepared(shaders[is_full(quality) ? ShaderSet::kOpenRelief : ShaderSet::kRelief]), name + ": the eye behind him can see the forest");
+    shaders.go_around(false);
+    shaders.ask_for(quality);
+    check(shaders.are_missing() == is_full(quality), name + ": even behind him the castle waits until the stairs");
     while (shaders.work()) {}
     check(shaders.ready(quality) && shaders[ShaderSet::kRelief] == own && !shaders.has(ShaderSet::kAroundPlant), name + ": and then it is there, and the game's own view has what it had");
     shaders.go_around(true);

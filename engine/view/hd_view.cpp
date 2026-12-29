@@ -95,9 +95,9 @@ HdView::Step HdView::next_step(const Size& shown) {
     const Quality best = choice.best();
     const Quality asked = is_chosen ? best : quality_;
     ask_around(asked);
-    // Above the forest the title has everything we need. Let the other context keep working until the first staircase.
-    const bool forest = prepares_in_forest_ && !goes_around_ && rooms_.level().floor() == 0;
-    shaders_.ask_for(asked, {}, forest);
+    // No window in the forest, whether or not a second context is preparing the castle.
+    if (rooms_.level().floor() == 0) shaders_.ask_for_forest(asked, goes_around_);
+    else shaders_.ask_for(asked);
     const bool is_there = can_draw(best);
     if (is_there) own_ = own;
     if (!on_ || (is_there && (is_chosen || is_black()))) return {best, choice.scale()};

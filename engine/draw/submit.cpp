@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstring>
 
+#include "core/log.h"
 #include "draw/graphics.h"
 
 namespace beyond {
@@ -213,6 +214,7 @@ void Graphics::send(const Command& command) {
         gl_.DepthMask(sent_.state.depth & kHiding ? 1 : 0);
         return;
     }
+    if (notes_ways_ && state.shader >= 0) note_drawing(command);
     send_shader(state);
     send_textures(state);
     send_blending(state);
@@ -278,6 +280,29 @@ void Graphics::send_target(const State& state) {
         gl_.Scissor(clip.x, clip.y, clip.width, clip.height);
         old.clip = state.clip;
     }
+}
+
+// Keep the names for the long pictures. On a tour, also write down each new way as in FirstUses.
+void Graphics::note_drawing(const Command& command) {
+    const State& state = command.state;
+    const Texture& target = textures_[index(state.target)];
+    const uint32_t canvas = state.target == 0 ? (window_framebuffer_ ? 4u : 0u) : target.small ? 1u : target.bright ? 2u : 3u;
+    Shader& shader = shaders_[index(state.shader)];
+    Shader::Way way = {canvas, state.writes, state.blending};
+    if (state.blending) {
+        if (state.most) way[2] = gl::kMost;
+        else std::copy_n(state.factors, 4, way.begin() + 3);
+    }
+    if (std::find(shader.ways.begin(), shader.ways.end(), way) != shader.ways.end()) return;
+    shader.ways.push_back(way);
+    if (std::find(first_drawings_.begin(), first_drawings_.end(), shader.name) == first_drawings_.end()) first_drawings_.push_back(shader.name);
+    if (!tells_ways_) return;
+    std::string mix;
+    if (!state.blending) mix = "-";
+    else if (state.most) mix = "most";
+    else for (const auto factor : state.factors) mix += "123456789abm?"[std::find(std::begin(kFactors), std::end(kFactors), factor) - kFactors];
+    log_line("Draw way %u %d %u %s: %.*s", canvas, command.kind == Command::kBlock ? 3 : 2, state.writes, mix.c_str(),
+             static_cast<int>(shader.name.size()), shader.name.data());
 }
 
 void Graphics::send_shader(const State& state) {

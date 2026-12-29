@@ -77,6 +77,7 @@ public:
     // this is about what every page needs.
     // The title has no windows. HeadStart still prepares the rooms when there is time before play.
     void ask_for(Quality quality, const std::vector<int>& more = {}, bool title = false);
+    void ask_for_forest(Quality quality, bool around);
     bool for_title() const { return title_; }
     Quality requested() const { return static_cast<Quality>(asked_); }
     std::vector<int> for_first_picture();  // still to translate for the title
@@ -194,7 +195,7 @@ private:
     }
     bool are_there() const;
     bool are_there(const std::vector<int>& shaders) const;
-    const std::vector<int>& wanted(Quality quality) const { return (title_ ? outside_ : all_)[set_of(quality)]; }
+    const std::vector<int>& wanted(Quality quality) const { return (forest_around_ ? forest_ : title_ ? outside_ : all_)[set_of(quality)]; }
     int count_missing(Quality quality) const;
     void count(double until);
 
@@ -207,7 +208,8 @@ private:
     std::vector<int> all_[kSets];                       // each of them once
     int chosen_ = 0, told_ = -1;
     std::vector<int> outside_[kSets];  // from above, without windows
-    bool without_windows_ = false, title_ = false;
+    std::vector<int> forest_[kSets];   // also from behind, still without windows
+    bool without_windows_ = false, title_ = false, forest_around_ = false;
     bool is_chosen_ = false, wants_bright_ = false, sees_around_ = false, is_around_ = false;
     int patterns_[kPatterns] = {};
     int parts_[kPatterns] = {};      // so many of each are made

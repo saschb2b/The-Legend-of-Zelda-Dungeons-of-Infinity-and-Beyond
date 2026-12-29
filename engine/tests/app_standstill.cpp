@@ -46,5 +46,19 @@ int main() {
     check(player.still.is_over(), "the first seconds are over");
     player.see(1, 1);
     check(player.has(0, 0.3, 3.2), "what comes after them does not count");
+    Standstill passage(0);
+    passage.shown(10, {});
+    passage.shown(32, {}, {"window", "body inside"});
+    passage.interrupt();
+    passage.shown(80, {});
+    passage.shown(81, {}, {"stairwell"});
+    check(!passage.is_over() && passage.longest()[1].length == 1, "the way from the title may take longer than twenty seconds");
+    check_same(passage.longest()[0].why, "elsewhere 22000, first draws: window, body inside", "the shaders of that picture stay with it");
+    check_same(passage.longest()[1].why, "elsewhere 1000, first draws: stairwell", "those of another come only with that one");
+    Standstill castle(0);
+    castle.shown(10, {}, {}, false);
+    castle.shown(18, {}, {"stairs"}, false);
+    castle.shown(18.5, {}, {"window"});
+    check_same(castle.longest()[0].why, "elsewhere 500, first draws: window", "the first visible picture after the stairs keeps only its own time");
     return result();
 }

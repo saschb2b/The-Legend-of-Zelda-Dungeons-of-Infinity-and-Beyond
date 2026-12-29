@@ -263,6 +263,7 @@ bool Shader::list_uniforms(const OpenGL& open_gl) {
 
 void Shader::lose() {
     condition = kNew;
+    ways.clear();
     was_kept = false;
     program = halves[0] = halves[1] = 0;
     asked = 0;

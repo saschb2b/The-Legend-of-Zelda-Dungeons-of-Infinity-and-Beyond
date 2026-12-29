@@ -25,6 +25,7 @@
 #include "system/input.h"
 #include "system/sound_device.h"
 #include "system/window.h"
+#include "view/first_uses.h"
 #include "view/shown_part.h"
 
 namespace beyond {
@@ -80,9 +81,6 @@ public:
     bool knows_computer() const { return knows_computer_; }
     // Takes over what somebody has got ready for it while the original came. After start(), before the first prepare().
     void take(HeadStart& head);
-#ifdef __APPLE__
-    Graphics& graphics() { return drawing_.graphics; }
-#endif
     // Before the first step, again and again until it gives false: goes on with what the game needs there and what takes long, its shaders and
     // its large files.
     bool prepare();
@@ -136,7 +134,9 @@ public:
     // For the scripts, as long as the game runs.
     AboutProgram& about();
     std::string looks() const;  // the quality of the view, in the words of the options
+    Graphics& graphics() { return drawing_.graphics; }
     const Graphics& graphics() const { return drawing_.graphics; }  // for what they have painted
+    int castle_room() const;  // -1 outside floor one or between rooms
     // The names of the shaders that a picture had to wait for (Graphics::late_shaders).
     const std::vector<std::string_view>& late_shaders() const { return drawing_.graphics.late_shaders(); }
     // Writes into the log what library/device_report.h knows, under a line that says when.
@@ -157,6 +157,8 @@ private:
     struct BackgroundPrograms;
     void begin_programs(bool title);
     bool work_on_shaders();
+    bool at_stairs() const;
+    void draw_for_rooms();
     void keep_shaders();
     void draw_rooms();
     void draw_sign(const char* name);  // The game stands still, and this script says over its picture why.
@@ -199,6 +201,9 @@ private:
     double waited_ = 0;                                        // and how long somebody had waited for them when all were there
     std::unique_ptr<BackgroundPrograms> programs_;
     int title_quality_ = -1;
+    FirstUses room_drawings_{drawing_.graphics};
+    double stairs_since_ = -1;  // when the second black picture began
+    int drawn_rooms_ = -1;  // quality and light of the last complete set
     bool has_head_start_ = false;                              // Some were made while the original came.
     bool knows_computer_ = false;
     uint32_t drawn_on_ = 0;  // the framebuffer of the last picture

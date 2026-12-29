@@ -24,10 +24,10 @@ public:
     FirstUses& operator=(const FirstUses&) = delete;
 
     // Where one sees them: on the title and on every page of ours, or only later. What both have belongs to the title.
-    enum Place { kTitle, kRooms };
+    enum Place { kTitle, kForest, kRooms };
     // Lets some of these shaders draw in all their ways, and waits until the driver is through with that: for about so many seconds, but at least one of them.
     // False if none is left. They have to be prepared. For another quality or another place it begins anew.
-    bool work(Quality quality, Place place, const std::vector<int>& shaders, double seconds);
+    bool work(Quality quality, Place place, const std::vector<int>& shaders, double seconds, bool bright = false);
     void stop();  // needs the same OpenGL context as work()
 
     // So many have drawn, it took so many seconds, and the longest of them so many
@@ -44,6 +44,7 @@ private:
     struct Use {
         const Way* way;
         int shader;
+        bool bright;
     };
     static const Way kWays[];
     static std::vector<std::string_view> names_of(const Way& way);
@@ -51,12 +52,12 @@ private:
     void draw(const Use& use);
 
     Graphics& graphics_;
-    bool is_found_ = false;            // whether uses_ is for these two:
+    bool is_found_ = false, bright_ = false;            // whether uses_ is for these two:
     Quality quality_ = Quality::kSmallest;
     Place place_ = kTitle;
     std::vector<Use> uses_;
     size_t next_ = 0;                  // of them
-    int canvas_ = 0, small_ = 0, mesh_ = 0;
+    int canvas_ = 0, small_ = 0, light_ = 0, mesh_ = 0;
     Done done_;
 };
 

@@ -50,6 +50,8 @@ void test_names(Drawing& drawing) {
         }
         printf("quality %d: %d of %d shaders are not in the list:%s\n", quality + 1, count, all, missing.c_str());
     }
+    shaders.set.want_bright(true);
+    for (const int shader : shaders.of(Quality::kBest)) known.insert(drawing.graphics.shader_name(shader));
     // Those of our pages lie in the pack, and are not here.
     for (const std::string_view name : listed) {
         check(known.count(name) || name.substr(0, 4) == "shd_", "there is no shader \"" + std::string(name) + "\" any more");
@@ -88,15 +90,22 @@ void test_drawing(Drawing& drawing, Quality quality) {
     for (const int shader : shaders.of(quality)) {
         if (kSmall.count(graphics.shader_name(shader))) small.push_back(shader);
     }
+    test::forget_calls();
+    for (const int shader : small) {
+        while (graphics.send_ahead(shader)) {}
+    }
+    check(test::calls["LinkProgram"] == static_cast<int>(small.size()) && test::calls["GetProgramiv"] == 0,
+          "all programs reach the driver before the first question");
     for (const int shader : small) {
         while (!graphics.is_prepared(shader)) graphics.prepare_shader(shader);
     }
     graphics.submit();
     const size_t blocks = graphics.count_blocks(), surfaces = graphics.count_surfaces(), late = graphics.late_shaders().size();
     const bool blends = graphics.blending();
+    graphics.note_first_drawings(true);
     FirstUses uses(graphics);
     int seen = 0;
-    for (const FirstUses::Place place : {FirstUses::kTitle, FirstUses::kRooms}) {
+    for (const FirstUses::Place place : {FirstUses::kTitle, FirstUses::kForest, FirstUses::kRooms}) {
         int portions = 0;
         const int before = uses.done().count;
         test::forget_calls();
@@ -108,8 +117,18 @@ void test_drawing(Drawing& drawing, Quality quality) {
         seen += count;
     }
     check(small.size() > 8 && seen > static_cast<int>(small.size()), std::to_string(small.size()) + " shaders draw in " + std::to_string(seen) + " ways");
+    check(graphics.first_drawings().size() == small.size(), "each shader is named just once, however many ways it draws");
+    graphics.clear_first_drawings();
     uses.work(quality, FirstUses::kTitle, small, 1000);
+    check(graphics.first_drawings().empty(), "a later picture does not claim their first uses");
     check(uses.done().count > seen, "somebody else may begin anew");
+    uses.work(quality, FirstUses::kTitle, small, 1000, true);
+    const auto& changed = graphics.first_drawings();
+    check(std::find(changed.begin(), changed.end(), "soft down") != changed.end(), "a second format is another first use");
+    check(std::find(changed.begin(), changed.end(), "touch") == changed.end(), "the shadows keep their format");
+    graphics.clear_first_drawings();
+    uses.work(quality, FirstUses::kTitle, small, 1000, false);
+    check(graphics.first_drawings().empty(), "coming back to the first format is no first use");
     uses.stop();
     check(graphics.count_blocks() == blocks && graphics.count_surfaces() == surfaces, "nothing of it is left");
     check(graphics.target() == 0 && graphics.blending() == blends && graphics.shader() == -1, "everything is set as before");

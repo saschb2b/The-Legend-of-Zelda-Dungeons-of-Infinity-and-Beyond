@@ -13,6 +13,16 @@ function NovaLoading_Draw() {
     NovaUI_End();
 }
 
+// The two floors meet in black. As at the title, after a second the light says what it waits for.
+function NovaLoading_LongStairs() { NovaLoading_Stairs(1); }
+function NovaLoading_Stairs(says = 0) {
+    var width = window_get_width(), height = window_get_height();
+    NovaUI_Begin(width / 2, height / 2, min(width / 400, height / 300));
+    NovaLoading_DrawLight(0, 0, 0.75 + 0.25 * cos(get_timer() * 2 * pi / 2800000), says);
+    NovaLoading_DrawWord(0, 0, says);
+    NovaUI_End();
+}
+
 // Over whatever there is: the player has chosen another look of the rooms in the options, and the program gets that ready first. The game stands still
 function NovaLoading_Over() {
     var width = window_get_width(), height = window_get_height();

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -9,6 +10,7 @@
 namespace beyond {
 
 bool Graphics::start(OpenGL::Find find, std::string& error, bool fine_colours) {
+    notes_ways_ = tells_ways_ = std::getenv("BEYOND_DRAW_WAYS") != nullptr;
     gl_.fine_colours = fine_colours;
     if (!open(find, error)) return false;
     vertices_.resize(kMostQuads);
@@ -323,9 +325,6 @@ void Graphics::set_blend_mode(int mode) {
 }
 
 void Graphics::set_blend_factors(int source, int target, int source_alpha, int target_alpha) {
-    constexpr uint32_t kFactors[] = {gl::kZero, gl::kOne, gl::kSourceColour, gl::kOneMinusSourceColour, gl::kSourceAlpha,
-                                     gl::kOneMinusSourceAlpha, gl::kTargetAlpha, gl::kOneMinusTargetAlpha, gl::kTargetColour,
-                                     gl::kOneMinusTargetColour, gl::kSourceAlphaSaturate};
     const int numbers[] = {source, target, source_alpha, target_alpha};
     for (int i = 0; i < 4; i++) state_.factors[i] = kFactors[std::clamp(numbers[i], 1, 11) - 1];
     state_.most = 0;
@@ -514,6 +513,25 @@ void Graphics::clear_uniforms(int shader) {
     if (shader < 0) return;
     shaders_[index(shader)].clear();
     changed_ = true;
+}
+
+// Even where this driver does not announce parallel compilation it can link many at once. The first
+// question about any program stops the caller until the driver has finished the whole batch.
+bool Graphics::sends_together() const {
+#if defined(_WIN64)
+    return maker().find("Radeon") != std::string::npos;
+#else
+    return false;
+#endif
+}
+
+bool Graphics::send_ahead(int shader) {
+    if (shader < 0) return false;
+    const Shader& one = shaders_[index(shader)];
+    if (one.condition >= Shader::kJoined) return false;
+    // A variant takes its uniforms from the original. Let the usual queue finish that one first.
+    if (one.original >= 0 && !shaders_[index(one.original)].is_done()) return send_ahead(one.original);
+    return prepare_shader(shader);
 }
 
 bool Graphics::prepare_shader(int shader) {
