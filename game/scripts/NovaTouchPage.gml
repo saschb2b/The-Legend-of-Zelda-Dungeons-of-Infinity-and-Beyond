@@ -129,7 +129,7 @@ function NovaTouchPage_Lines(says, wide) {
 // through the buttons
 function NovaTouchPage_FindPlace(page, edit, unit) {
     var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height()), width = layout.screen_width / unit, height = layout.screen_height / unit;
-    var found_for = string([page.tries, edit.picked, NovaTouch_Layout(height >= width), NovaTouch_Place(NovaTouch.A), NovaTouch_Place(NovaTouch.Pad), width, height, beyond_language()]);
+    var found_for = string([page.tries, edit.picked, NovaTouch_Layout(false), NovaTouch_Layout(true), NovaTouch_Place(NovaTouch.A), NovaTouch_Place(NovaTouch.Pad), width, height, beyond_language()]);
     if (page.found_for != found_for) {
         page.found_for = found_for;
         var forms = NovaTouchPage_Forms(page), game = NovaTouch_Part(), hero = [0, 0, 0, 0], is_high = false, nearest = infinity;
@@ -180,7 +180,7 @@ function NovaTouchPage_DrawPanel(page, edit) {
     NovaUI_Panel(x, y, width, height);
     var lines = NovaTouchPage_Lines(NovaTouchPage_Says(page, edit), page.place[2] - 2 * NovaTouchPageEdge), top = y + NovaTouchPageEdge;
     for (var i = 0; i < min(array_length(lines), page.lines); i++) NovaUI_Text(x + width / 2, top - 2 + i * NovaTouchPageNext, lines[i], NovaTouchPageText, NovaCream, 0.5);
-    var row_y = top + NovaTouchPageLine + (page.lines - 1) * NovaTouchPageNext, usual = NovaTouch_Layout(window_get_height() >= window_get_width()) == "";
+    var row_y = top + NovaTouchPageLine + (page.lines - 1) * NovaTouchPageNext, usual = !NovaTouch_IsMoved();
     for (var i = 0; i < array_length(page.form); i++) {
         var row = page.form[i], count = array_length(row), more = (wide - NovaTouchPage_RowWidth(row)) / count, row_x = x + NovaTouchPageEdge;
         for (var k = 0; k < count; k++) {

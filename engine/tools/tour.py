@@ -79,7 +79,7 @@ def play(character, floor):
 FLAT = {'items': 'items-flat', 'hurry': 'hurry-flat', 'taps-game': 'taps-items-flat', 'taps-answers': 'taps-answers-flat', 'first-press': 'first-press-flat',
         'keys': 'keys-flat', 'ways': 'ways-flat', 'taps-display': None, 'look': None,
         'evening': None, 'hints': None, 'taps-phone-answers': 'taps-phone-answers-flat', 'taps-phone-sign': 'taps-phone-sign-flat', 'taps-phone': None,
-        'taps-phone-layout-title': None}
+        'taps-phone-layout-title': None, 'taps-phone-layout-upright': 'taps-phone-layout-upright-flat'}
 # And from 10:11 on, where the bag has its parts one below the other, so there is something above its first row
 HIGH = {'items': 'items-high', 'items-early': None}
 # Walks that are nothing for a finger: "Status" is on the glass itself, so no hint names it, and "Pause" is not there while the bag is open.
@@ -381,6 +381,11 @@ WALKS = {
         A =Controls_layout_picks_none,_is_usual @editor A =layout_picks_A_B_X_Y_at_130,_is_usual A>-20,40~20 =layout_picks_A_B_X_Y_at_130_can_undo,_is_A_right @moved 119,8 =layout_picks_A_B_X_Y_at_130,_is_usual
         199,8 =layout_picks_A_B_X_Y_at_130_can_undo,_is_swapped @swapped 278,8 =layout_picks_A_B_X_Y_at_130_can_undo,_is_usual 119,8 =is_swapped 140,61 =layout_tries @tries 160,66 =layout_picks_none_can_undo,_is_swapped
         258,61 =options_Controls_row_3 @drawn'''),
+    # In the flat view the panel lies over the game, and that is wider than high above the buttons of such a phone
+    'taps-phone-layout-upright-flat': (None, play(0, 6), '''[room 3] [clear] +20 SELECT +12 down A =pause_options_Game_row_0 R*3 =options_Controls_row_0_at_1 down*3 =Controls_row_3
+        A =Controls_layout_picks_none,_is_usual A =layout_picks_A_B_X_Y_at_130,_is_usual A>-35,75~25 =layout_picks_A_B_X_Y_at_130_can_undo,_is_A_right @moved 274,35 =layout_picks_A_B_X_Y_at_130,_is_usual
+        351,35 =layout_picks_A_B_X_Y_at_130_can_undo,_is_swapped @swapped 274,90 =layout_picks_A_B_X_Y_at_130_can_undo,_is_usual @defaults 274,35 =is_swapped 351,90 =layout_tries @tries
+        150,67 =layout_picks_none_can_undo,_is_swapped @again 312,143 =options_Controls_row_3 @drawn'''),
     # The same page before any adventure, over the title's picture
     'taps-phone-layout-title': ('book', MENU, '''+20 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4 222,13 =options_Controls_row_0_at_1 60,167 =Controls_row_3 A =Controls_layout_picks_none,_is_usual_over_the_title @title-editor
         -83,-15 =layout_picks_SELECT_at_100,_is_usual_over_the_title A>-60,-20~20 =layout_picks_A_B_X_Y_at_100_can_undo,_is_A_right @title-moved 199,66 =layout_picks_A_B_X_Y_at_100_can_undo,_is_usual_over_the_title 318,66 =options_Controls_row_3 @title-row 365,241 =menu_home'''),
@@ -1119,7 +1124,7 @@ def judge(given, folder, code, told, answers, pictures, commands, presses):
 
 def on_that_phone(name, given):
     """Whether a walk by finger is written for the phone that this tour plays on. The page Together has the same places on it both ways."""
-    sizes = {'2400x1080', '1080x2400'} if name == 'taps-together' else {'1080x2400' if name.endswith('-upright') else '2400x1080'}
+    sizes = {'2400x1080', '1080x2400'} if name == 'taps-together' else {'1080x2400' if name.endswith(('-upright', '-upright-flat')) else '2400x1080'}
     return name.startswith((PHONE, 'taps-together')) and given.touch == '3' and given.size in sizes and not given.glass and not given.language
 
 
