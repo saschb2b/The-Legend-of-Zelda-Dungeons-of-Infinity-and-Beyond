@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "catalogue/gather.h"
+#include "view/all_around.h"
 #include "view/coal_pits.h"
 #include "view/counters.h"
 #include "view/crystals.h"
@@ -12,6 +13,7 @@
 #include "view/pieces.h"
 #include "view/plants.h"
 #include "view/village_models.h"
+#include "view/young_wood.h"
 
 namespace beyond {
 
@@ -134,6 +136,38 @@ void add_ways(Bodies& to) {
     add_land(to, "track", "", track);
 }
 
+// These roots are visible only from behind the player. Use the same view for the catalogue.
+void add_roots(Bodies& to) {
+    Body roots;
+    roots.key = "long roots";
+    roots.build = [](bool fine, Built& built) {
+        const bool around = AllAround::is_on();
+        AllAround::set(true);
+        Props props;
+        props.width = 8;
+        props.height = 10;
+        props.x = 872;
+        props.y = 656;
+        props.cells.resize(static_cast<size_t>(props.width * props.height * Props::kPlanes));
+        props.trunks.push_back({904, 719, 11, false, 1, false, true});
+        PropBuilder builder(props, {true, fine});
+        build_young_wood(builder, props, fine);
+        builder.finish();
+        AllAround::set(around);
+        for (const Props::Kind kind : {Props::kPlants, Props::kWood}) {
+            const Props::Range range = props.between(Props::kOnUpper, -1e6, 1e6, kind);
+            const auto first = props.corners.begin() + 4 * range.first;
+            for (auto it = first; it != first + 4 * range.count; ++it) {
+                Corner c = *it;
+                c.x -= static_cast<float>(props.x);
+                c.y -= static_cast<float>(props.y);
+                built.plants.push_back(c);
+            }
+        }
+    };
+    to.push_back(std::move(roots));
+}
+
 void add_counter(Bodies& to) {
     const Land land = std::make_shared<Plot>(5, 5);
     constexpr struct { int column, row, from_column, from_row; } kTiles[] = {
@@ -200,6 +234,7 @@ void add_outdoors(Bodies& to) {
     add_houses(to);
     add_hut(to);
     add_growing(to);
+    add_roots(to);
     add_ways(to);
     add_counter(to);
     add_of_mines(to);
