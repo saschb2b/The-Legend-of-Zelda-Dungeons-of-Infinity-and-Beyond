@@ -3,12 +3,15 @@ import contextlib
 import hashlib
 import io
 import json
+import plistlib
 import re
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
+from zipfile import ZipFile, ZipInfo
 
 import before
 import beyond
@@ -428,6 +431,24 @@ class ReleaseTests(unittest.TestCase):
 
 
 class TrialTests(unittest.TestCase):
+    def test_the_mac_files_arrive_together_and_the_zip_has_the_signed_app(self):
+        with tempfile.TemporaryDirectory() as name, patch.object(shared, 'download'):
+            folder = Path(name)
+            trial = trials.Trials(SimpleNamespace(files=folder, version=VERSION), folder / 'results')
+            self.assertTrue(trial.one('mac-zip').startswith('left out'))
+            (folder / (trials.NAME + '-macOS.dmg')).touch()
+            self.assertTrue(trial.one('mac-zip').startswith('WRONG'))
+            app = 'Dungeons of Infinity and Beyond.app'
+            for mode in (0o644, 0o755):
+                with ZipFile(folder / (trials.NAME + '-macOS.zip'), 'w') as archive:
+                    archive.writestr('recomplauncher.json', json.dumps({'start': {'program': [app]}}))
+                    archive.writestr(app + '/Contents/Info.plist', plistlib.dumps({'CFBundleShortVersionString': VERSION, 'CFBundleExecutable': 'beyond'}))
+                    archive.writestr(app + '/Contents/_CodeSignature/CodeResources', b'signed')
+                    program = ZipInfo(app + '/Contents/MacOS/beyond')
+                    program.external_attr = mode << 16
+                    archive.writestr(program, b'program')
+                self.assertTrue(trial.one('mac-zip').startswith('right' if mode == 0o755 else 'WRONG'))
+
     def test_the_sums_of_the_files(self):
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)

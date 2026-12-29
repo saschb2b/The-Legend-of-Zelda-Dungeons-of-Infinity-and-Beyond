@@ -17,6 +17,7 @@
 #include "library/library.h"
 #include "library/view.h"
 #include "script/native_code.h"
+#include "system/app_folder.h"
 #include "system/device.h"
 #include "system/platform.h"
 #include "system/side_context.h"
@@ -384,15 +385,17 @@ bool Play::holds() const {
 }
 
 namespace {
-// Beside the saves. Half of it does no harm, so nobody waits until it is on the disk.
-std::string shader_file(const Files& files) { return files.save_folder() + "/shaders.bin"; }
+// The launcher leaves the cache folder out of backups. Other starts keep their usual file beside the saves.
+std::string shader_file(const Play::Program& program) {
+    return (by_launcher() && !program.options.keep.empty() ? program.options.keep : program.files.save_folder()) + "/shaders.bin";
+}
 }  // namespace
 
 // Those that the last start has translated (Graphics::keep_programs). The file is gone as soon as it is read, and comes back when all that the
 // title needs are in use: a driver that falls over its own programs does so only once. BEYOND_KEEP_SHADERS=0 switches all that off, 1 does it
 // with every driver that gives programs out.
 void Play::recall_shaders() {
-    const std::string wish = environment("BEYOND_KEEP_SHADERS"), path = shader_file(program_->files);
+    const std::string wish = environment("BEYOND_KEEP_SHADERS"), path = shader_file(*program_);
     if (wish == "0" || program_->files.save_folder().empty()) return;
     std::vector<uint8_t> file;
     if (read_file(path, file)) remove_file(path);
@@ -432,7 +435,7 @@ void Play::keep_shaders() {
     log_line("Shaders: %d of %d were %s%s, %.1f seconds of waiting", count.kept, count.all, from, who, waited - before);
     const std::vector<uint8_t>* const programs = keeping_ == Graphics::Keeping::kHere ? drawing_.graphics.programs_to_keep() : nullptr;
     std::string error;
-    if (programs && !write_quickly(shader_file(program_->files), {programs->data(), programs->size()}, error)) log_line("the shaders cannot be kept: %s", error.c_str());
+    if (programs && !write_quickly(shader_file(*program_), {programs->data(), programs->size()}, error)) log_line("the shaders cannot be kept: %s", error.c_str());
 }
 
 void Play::step(int64_t number) {

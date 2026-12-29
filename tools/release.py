@@ -32,7 +32,7 @@ needs --publish. Without it a step only says what it would do there. `tag,files,
   cut       the commits by area and the one of the release, and the words of its pull request, which --publish opens
   tag       waits for the checks of the merged release, but not for a Mac that GitHub has yet to find, and tags it (--publish)
   files     waits for the run of the tag and fetches the files that it has made
-  try       uses them as their players do, on every system that this PC has. NAMES: only these of sums, linux, old-saves, setup, switch, android
+  try       uses them as their players do, on every system that this PC has. NAMES: only these of sums, mac-zip, linux, old-saves, setup, switch, android
   publish   the website, the release on GitHub, the page as a visitor finds it, and the version before, which has to find this one (--publish)
   back      merges what the release has changed into the branch that is checked out here, with adventures of this version for the tests of the next ones'''
 

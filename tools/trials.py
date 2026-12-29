@@ -1,5 +1,7 @@
 """The files of a release as their players use them, for `release try`. What this PC cannot do is left out and says why."""
+import json
 import os
+import plistlib
 import platform
 import shutil
 import subprocess
@@ -7,6 +9,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from zipfile import BadZipFile, ZipFile
 
 import changelog
 import shared
@@ -68,6 +71,27 @@ class Trials:
     def try_sums(self):
         if wrong := sums(self.it.files):
             raise Problem(f'not the files of GitHub: {", ".join(wrong)}')
+
+    def try_mac_zip(self):
+        image = self.it.files / (NAME + '-macOS.dmg')
+        package = image.with_suffix('.zip')
+        if not image.exists() and not package.exists():
+            raise LeftOut('GitHub has no Mac files yet')
+        self.package('-macOS.dmg')
+        self.package('-macOS.zip')
+        try:
+            with ZipFile(package) as archive:
+                manifest = json.loads(archive.read('recomplauncher.json'))
+                app = 'Dungeons of Infinity and Beyond.app'
+                info = plistlib.loads(archive.read(app + '/Contents/Info.plist'))
+                program = archive.getinfo(app + '/Contents/MacOS/' + info['CFBundleExecutable'])
+                archive.getinfo(app + '/Contents/_CodeSignature/CodeResources')
+                if app not in manifest['start']['program'] or info['CFBundleShortVersionString'] != self.it.version:
+                    raise Problem('The Mac ZIP names a different app or version')
+                if not (program.external_attr >> 16 & 0o111) or not program.file_size or archive.testzip():
+                    raise Problem('The Mac ZIP is damaged or its program cannot be started')
+        except (BadZipFile, KeyError, TypeError, ValueError, plistlib.InvalidFileException) as error:
+            raise Problem(f'Cannot read the Mac ZIP: {error}') from error
 
     def try_linux(self):
         self.start('linux', self.package('-Linux.AppImage'), '--version', self.it.version, '--epic')

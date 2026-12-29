@@ -114,6 +114,26 @@ void write(const std::string& name, const std::string& text) {
     check(write_file(kFolder + "/" + name, {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error), name + " is there: " + error);
 }
 
+// Only the launcher has this folder. With its setup disabled, there are no arguments.
+void check_launcher() {
+    const std::string mesa = environment("MESA_SHADER_CACHE_DIR"), nvidia = environment("__GL_SHADER_DISK_CACHE_PATH");
+    for (const bool with_args : {true, false}) {
+        const std::string data = kFolder + (with_args ? "/chosen" : "/without arguments");
+        set_environment("RECOMPLAUNCHER", with_args ? "1" : "");
+        set_environment("RECOMPLAUNCHER_DATA", with_args ? "" : data);
+        Options options;
+        if (with_args) options.data = data;
+        Home home;
+        check(home.open(options), "the launcher opens the game");
+        check(options.folder == data && options.saves == data + "/savedata" && options.log == data + "/log.txt", "all in the launcher folder");
+        check(options.keep == data + "/cache" && std::filesystem::is_directory(options.keep), "a separate folder for caches");
+        check(environment("MESA_SHADER_CACHE_DIR") == options.keep && environment("__GL_SHADER_DISK_CACHE_PATH") == options.keep, "driver caches");
+    }
+    set_environment("RECOMPLAUNCHER_DATA", "");
+    set_environment("MESA_SHADER_CACHE_DIR", mesa);
+    set_environment("__GL_SHADER_DISK_CACHE_PATH", nvidia);
+}
+
 // What the game has kept of the player's choices for the window counts from the first picture on.
 void check_choices(const std::string& text, bool window, bool hdr, float white, float light = 0) {
     write("savedata/options.ini", text);
@@ -216,6 +236,7 @@ int main() {
     check_second();
     check_left_lock();
     check_privacy();
+    check_launcher();
     std::filesystem::create_directories(kFolder + "/savedata", unknown);
 #ifdef __APPLE__
     check_driver("", true, false, false);
