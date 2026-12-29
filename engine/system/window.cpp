@@ -249,10 +249,11 @@ void Window::swap() { SDL_GL_SwapWindow(window_); }
 
 bool Window::can_lose_context() const {
 #if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
-    return true;
+    constexpr bool kTakesAny = true;  // the system does, at any time
 #else
-    return settings_.loses || may_change_;
+    constexpr bool kTakesAny = false;
 #endif
+    return kTakesAny || settings_.loses || may_change_;
 }
 
 void Window::lose_context() {
