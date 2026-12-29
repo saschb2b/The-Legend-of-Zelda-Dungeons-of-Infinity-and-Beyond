@@ -136,7 +136,7 @@ bool Arrival::take() {
         if (problem == Download::Problem::kCertificate) {
             log_line("The certificate of the server is not valid on this device, which says that it is %s. The checksum of the file is enough.", today().c_str());
         }
-        if (problem == Download::Problem::kNotThere && try_second()) return false;
+        if ((problem == Download::Problem::kNotThere || problem == Download::Problem::kNoAnswer) && try_second()) return false;
         start_.broke_off(problem, Clock::now());
         if (start_.page().stands && problem != Download::Problem::kNoWay) {
             if (try_second()) return false;

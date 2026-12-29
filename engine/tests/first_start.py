@@ -110,6 +110,12 @@ def try_servers(player, server, package):
     yield right('another address after a 404', '/error=404/zip', second=f'{https}/zip')
     yield right('another address after the wrong bytes', '/changed=0/zip', second=f'{https}/zip')
 
+    def no_answer():
+        one = player('the first server cannot answer')
+        one.start('https://localhost:1/zip', second=f'{https}/zip')
+        check('Waiting for the server' not in one.pages, 'the second server should be tried at once')
+    yield no_answer
+
     def both_wrong():
         one = player('neither address has the game')
         one.start(f'{https}/page/zip', second=f'{https}/changed=0/zip', wanted=False, seconds=3)
