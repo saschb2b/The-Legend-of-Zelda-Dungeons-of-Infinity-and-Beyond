@@ -31,7 +31,7 @@ int main() {
     const auto chest = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kChest));
     if (chest.empty()) return 1;
     {
-        Model copy, missing;
+        ModelFiles::Model copy, missing;
         std::string why;
         const Bytes bytes{chest.data(), chest.size()};
         check(read_model(bytes, false, palette_of_game(), copy, why) && copy.triangles() == get(kChest).triangles(), "read a separate model");
