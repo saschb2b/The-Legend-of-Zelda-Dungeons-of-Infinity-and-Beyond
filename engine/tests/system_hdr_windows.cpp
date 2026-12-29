@@ -11,6 +11,7 @@
 
 #include <io.h>
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -61,8 +62,8 @@ struct Drawing {
         return good;
     }
 
-    // All of it dark blue, and what is above on the left so many times as bright as 80 candelas.
-    bool draw(uint32_t texture, float bright) const {
+    // All of it dark blue, and what is above on the left so many times as bright as 80 candelas. `middle`: the same for a spot at half its height
+    bool draw(uint32_t texture, float bright, float middle = 0, int height = 0) const {
         bind(kFramebuffer, framebuffer);
         attach(kFramebuffer, kAttachment, kTexture, texture, 0);
         if (state(kFramebuffer) != kComplete) return false;
@@ -73,6 +74,9 @@ struct Drawing {
         part(0, 0, 20, 10);  // its upper row comes first
         colour(bright, 1, 0.5f, 1);
         clear(kColour);
+        part(100, height / 2 - 5, 10, 10);
+        colour(0, middle, 0, 1);
+        if (middle > 0) clear(kColour);
         disable(kScissor);
         bind(kFramebuffer, 0);
         return true;
@@ -147,6 +151,20 @@ void check_pictures(HdrWindows& way, Window& window, const Drawing& drawing) {
     printf("      %d pictures in %.0f ms\n", shown, milliseconds(begun));
     check_same(shown, count, "pictures one after the other, " + way.reason());
     check_picture(way, static_cast<float>((count - 1) % 100), "the last of them");
+    // How the program finds out by itself whether its pictures get there
+    uint32_t seen[4] = {};
+    const float middles[] = {0, 1, 1, 2};
+    double longest = 0;
+    for (int i = 0; i < 4; i++) {
+        check(drawing.draw(way.begin(), 5, middles[i], way.height()) && way.show(), "a picture to look back at, " + way.reason());
+        const double before = Stopwatch::now();
+        seen[i] = way.look_back();
+        longest = std::max(longest, milliseconds(before));
+    }
+    check(seen[0] == 0, "nothing in it is light");
+    check(seen[1] != 0 && seen[1] == seen[2], "light, and twice the same");
+    check(seen[3] != 0 && seen[3] != seen[1], "another light is another picture");
+    printf("      looking back took %.1f ms at most\n", longest);
 }
 
 // In the present context, which has to be an ordinary OpenGL. The way is opened and closed as often as somebody would who tries the settings.

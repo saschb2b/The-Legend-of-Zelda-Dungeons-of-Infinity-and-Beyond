@@ -3,7 +3,8 @@
 
 hdr_by_itself.py PROGRAM GAME PACK    `beyond`, zeldadoi.port and the pack with the stage that tools/scene.py --build makes. No window appears. About a minute.
 
-A player who sees nothing closes the window, and the next start has to be without HDR. Whoever plays on keeps it, and so does who leaves by the menu.
+A player who sees nothing closes the window, and the next start has to be without HDR. Whoever plays on keeps it, and so does who leaves by the menu. Where the
+pictures get to the display a short look at the title is enough.
 """
 import os
 import re
@@ -42,12 +43,13 @@ class Player:
         if options:
             (self.folder / 'savedata/options.ini').write_text(options)
 
-    def play(self, *closed, presses=(), hdr=True, plan=''):
-        """A start until somebody closes the window, before these steps. `presses`: when, which button, and until when. `plan`: for the stage"""
+    def play(self, *closed, presses=(), hdr=True, plan='', arrives=False):
+        """A start until somebody closes the window, before these steps. `presses`: when, which button, and until when. `plan`: for the stage. `arrives`:
+        whether anything of the pictures gets to the display"""
         (self.folder / 'savedata/nova-stage.txt').write_text(plan)
         # Not by the clock, so that a slow computer has pressed the same.
-        settings = dict(os.environ, BEYOND_OPENGL='hdr', BEYOND_TEST_HDR_TRIAL='1', DO_NOT_TRACK='1', HOME=str(self.folder),
-                        XDG_CACHE_HOME=str(self.folder / 'cache'), XDG_DATA_HOME=str(self.folder / 'share'))
+        settings = dict(os.environ, BEYOND_OPENGL='hdr', BEYOND_TEST_HDR_TRIAL='1', BEYOND_TEST_HDR_BLACK=str(int(not arrives)), DO_NOT_TRACK='1',
+                        HOME=str(self.folder), XDG_CACHE_HOME=str(self.folder / 'cache'), XDG_DATA_HOME=str(self.folder / 'share'))
         call = [str(PROGRAM), '--data', str(self.folder), '--additions', str(PACK), '--hidden', '--fast', '--screen', '640x360']
         call += ['--close', ','.join(map(str, closed))] + (['--hdr', '260:410'] if hdr else [])
         call += ['--input', ','.join(f'{first}:{button}:{end}' for first, button, end in presses)] if presses else []
@@ -95,6 +97,14 @@ def sees_nothing(place):
     check('HDR is on trial' not in player.said, 'what somebody has kept is not on trial')
 
 
+def looks_shortly(place):
+    """Somebody new sees the title for some seconds on a good display, and closes the window"""
+    player, calm = Player(place, 'who looks shortly', has_played=False), '[Accessibility]\nAtFirst="0.000000"\n'
+    for _ in range(2):
+        player.play(300, arrives=True)
+        player.check(True, GOOD, calm)
+
+
 def is_new(place):
     """The Off that the net writes is nobody's choice, so the next start is still the very first one: a button leads into the forest"""
     player, calm = Player(place, 'who is new', has_played=False), '[Accessibility]\nAtFirst="0.000000"\n'
@@ -137,8 +147,8 @@ def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__.strip())
     PROGRAM, GAME, PACK = (Path(word).resolve() for word in sys.argv[1:])
-    with tempfile.TemporaryDirectory() as place, ThreadPoolExecutor(5) as at_once:
-        for done in [at_once.submit(test, place) for test in (sees_nothing, is_new, finds_nothing, plays_on, leaves)]:
+    with tempfile.TemporaryDirectory() as place, ThreadPoolExecutor(6) as at_once:
+        for done in [at_once.submit(test, place) for test in (sees_nothing, looks_shortly, is_new, finds_nothing, plays_on, leaves)]:
             done.result()
     print(f'{len(mistakes)} wrong')
     return bool(mistakes)

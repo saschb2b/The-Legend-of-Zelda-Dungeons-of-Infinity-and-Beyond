@@ -155,7 +155,8 @@ struct TriedWay final : HdrWay {
         int opened = 0, closed = 0, let_go = 0, shown = 0, turn = 0;
         bool is_open = false, is_outdated = false, fails = false, is_missing = false;
         float headroom = 4, announced = 0;
-        uint32_t texture = 0;
+        uint32_t texture = 0, last = 0;
+        int looks = 0;
     };
     explicit TriedWay(Seen& all) : seen(all) {}
 
@@ -179,6 +180,7 @@ struct TriedWay final : HdrWay {
     int turn() const override { return seen.turn; }
     bool show() override { return !seen.fails && ++seen.shown; }
     bool show_again() override { return true; }
+    uint32_t look_back() override { return seen.looks++, seen.last; }
     void announce(const HdrDisplay&, float brightest, float) override { seen.announced = brightest; }
     float headroom() override { return seen.headroom; }
     const std::string& reason() const override { return why; }
@@ -356,6 +358,36 @@ void check_windows(float brightest) {
         near(35, 15, colour, 0, "what is no colour");
     }
     rig.gl.DeleteFramebuffers(1, &framebuffer);
+    rig.gl.DeleteTextures(1, &seen.texture);
+}
+
+// On trial there: the program finds by itself whether its pictures get to the display.
+void check_arriving() {
+    Rig rig("0");
+    if (!rig.ready) return;
+    HdrDisplay display;
+    display.on = display.takes_light = true;
+    TriedWay::Seen seen;
+    rig.gl.GenTextures(1, &seen.texture);
+    rig.gl.BindTexture(gl::kTexture2D, seen.texture);
+    rig.gl.TexImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgbaHalfFloats), kWidth, kHeight, 0, gl::kRgba, gl::kHalfFloat, nullptr);
+    rig.screen.take_way(std::make_unique<TriedWay>(seen), [&] { return display; });
+    HdrChoice& choice = rig.window.hdr;
+    choice.wanted = true;
+    const auto show = [&](uint32_t picture) {
+        seen.last = picture;
+        for (int i = 0; i < 100; i++) rig.screen.begin(), rig.screen.show();
+    };
+    show(7);
+    show(8);
+    check(seen.shown == 200 && seen.looks == 0 && !choice.stays, "on trial: nobody looks back at a chip that is known");
+    choice.on_trial = true;
+    show(0);
+    check(seen.looks == 3 && !choice.stays, "on trial: a black picture is no sign");
+    show(7);
+    check(!choice.stays, "on trial: one that stands still is none either");
+    show(8);
+    check(choice.stays, "on trial: light that moves has got there");
     rig.gl.DeleteTextures(1, &seen.texture);
 }
 
@@ -590,6 +622,7 @@ int main() {
     SDL_setenv("BEYOND_OPENGL", "", 1);
 #endif
     for (const float brightest : {5000.0f, 1000.0f, 500.0f, 200.0f}) check_windows(brightest);
+    check_arriving();
     check_moving();
     check_missing();
     SDL_Quit();

@@ -40,6 +40,7 @@ void check_left() {
     trial.start(kFolder);
     trial.begin();
     check_same(notes(), "on trial\n", "it is on the disk before there is anything for HDR");
+    check(trial.is_on(), "and the program can ask for it");
     trial.know(kOne);
     trial.walk(HdrTrial::kEnough - 1, true);
     check(HdrTrial::was_left(kFolder), "a few steps too few");

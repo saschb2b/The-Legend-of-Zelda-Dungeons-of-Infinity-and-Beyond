@@ -1,10 +1,10 @@
 // A net below HDR where few graphics chips have shown it yet, on Windows. Nobody can try them all, and on a picture that stays black nobody finds the way
 // to the option.
 //
-// HDR comes on by itself there. Before anything is made for it a file beside log.txt says that it is on trial. That ends when Link has walked for half a
-// minute, which nobody makes him do without seeing anything, or when the player has said "Keep it". From then on this chip is known to be good. A start that
-// finds the trial of the one before goes without HDR, and the row in the options says Off (app/home.cpp). It is no matter how that one ended: whoever sees
-// nothing closes the window, too.
+// HDR comes on by itself there. Before anything is made for it a file beside log.txt says that it is on trial. That ends as soon as the program finds that
+// its pictures get to Windows and move (HdrPicture::look_back). Where it cannot look, it ends when Link has walked for half a minute, which nobody makes him
+// do without seeing anything, or when the player has said "Keep it". From then on this chip is known to be good. A start that finds the trial of the one
+// before goes without HDR, and the row in the options says Off (app/home.cpp). It is no matter how that one ended: whoever sees nothing closes the window, too.
 #pragma once
 
 #include <string>
@@ -26,6 +26,7 @@ public:
     void know(const std::string& chip);
     // HDR is about to come: before a context for it, and before its first picture.
     void begin();
+    bool is_on() const { return notes_.is_on_trial; }
     // Link has walked for so many steps more. `is_shown`: with HDR. Where it could not come, or has gone again, the trial ends the same way, but nobody knows
     // then how HDR would be.
     void walk(int steps, bool is_shown);

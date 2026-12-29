@@ -17,12 +17,13 @@ bool App::asks_before_end() {
     return true;
 }
 
-// What the player does says whether they see the picture.
+// What the player does says whether they see the picture, and so does the picture itself.
 void App::judge_hdr() {
     HdrChoice& hdr = window_.hdr;
     if (std::exchange(hdr.stays, false)) hdr_trial_.trust();
     if (!hdr.wanted) hdr_trial_.leave();
     hdr_trial_.walk(std::exchange(hdr.walked, 0), hdr.state == HdrChoice::kShown);
+    hdr.on_trial = hdr_trial_.is_on();
 }
 
 // A test window is already hidden. Send the events a phone gets when another app comes to the front.

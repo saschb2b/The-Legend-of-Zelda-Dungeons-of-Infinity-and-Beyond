@@ -308,8 +308,19 @@ void HdrPicture::draw_light(int width, int height, int turn, bool upside_down) {
     gl_->BindBuffer(gl::kArrayBuffer, 0);
 }
 
+// While HDR is on trial (hdr_trial.h). A picture with light in it that is another one half a second later has got there and moves, and nobody has to press
+// anything for that. On a black one somebody presses keys as well, so those say nothing.
+void HdrPicture::look_back() {
+    constexpr uint32_t kSome = 30;  // pictures
+    HdrChoice& choice = window_->hdr;
+    if (!choice.on_trial || ++tried_ % kSome != 0) return;
+    const uint32_t seen = choice.is_black ? 0 : pretends_ ? tried_ : way_->look_back();
+    if (seen != 0 && last_seen_ != 0 && seen != last_seen_) choice.stays = true;
+    last_seen_ = seen;
+}
+
 bool HdrPicture::show() {
-    if (pretends_) return false;
+    if (pretends_) return look_back(), false;
     if (is_phone()) {
         const double now = Stopwatch::now();
         const float most = headroom_.follow(std::min(way_->headroom(), kBrightest), now);
@@ -325,6 +336,7 @@ bool HdrPicture::show() {
     if (!way_->show()) return close(way_->reason()), false;
     constexpr int kHolds = 600;
     if (taken_ < kHolds && ++taken_ == kHolds) log_line("%s", kHdrHolds);
+    look_back();
     return true;
 }
 

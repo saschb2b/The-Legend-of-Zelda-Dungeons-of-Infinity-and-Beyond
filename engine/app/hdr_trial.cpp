@@ -89,7 +89,7 @@ void HdrTrial::trust() {
     notes_.is_on_trial = false;
     notes_.good.push_back(chip_);
     write(path_, notes_);
-    log_line("HDR is good on %s. Whoever plays has seen it", chip_.c_str());
+    log_line("HDR is good on %s", chip_.c_str());
 }
 
 void HdrTrial::leave() {
