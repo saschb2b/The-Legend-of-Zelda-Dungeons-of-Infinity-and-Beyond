@@ -556,7 +556,7 @@ class CheckTests(unittest.TestCase):
             game, folder = ('--game', reference), [str(Path(reference).resolve()), '{}']
             self.assertEqual(self.small(*game, 'view_owners 1 12'), ([('view_owners 1 12', [*folder, '1', '12'])], 'All small tests are right, 1 ran.'))
             floors = [name for name, _ in self.small(*game, 'view_owner')[0]]
-            self.assertEqual(floors, ['view_owners 6', 'view_owners 1 12', 'view_owners 10 13'])  # the whole game only for whoever gives the full name
+            self.assertEqual(sorted(floors), ['view_owners 1 12', 'view_owners 10 13', 'view_owners 6'])  # side by side, so in any order; the whole game only for whoever gives the full name
             self.assertIn('view_owners fights', [name for name, _ in self.small(*game, 'view_owners')[0]])
         self.assertEqual(self.small('view_shaders old')[0], [('view_shaders old', ['old'])])
         self.assertEqual([name for name, _ in self.small('view_shaders', 'view_shaders')[0]], ['view_shaders', 'view_shaders old'])
