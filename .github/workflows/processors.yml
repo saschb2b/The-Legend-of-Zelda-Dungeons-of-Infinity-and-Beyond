@@ -27,3 +27,36 @@ jobs:
           mkdir original
           tests/platforms/original.sh original/zeldadoi.port
           tests/platforms/home.sh macos original
+  home:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install SDL and the build tools on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev libegl-dev libgles-dev
+      - name: Install SDL and the build tools on Windows
+        if: runner.os == 'Windows'
+        run: |
+          C:\msys64\usr\bin\bash.exe -lc 'pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,SDL2}'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          'C:\msys64\ucrt64\bin' >> $env:GITHUB_PATH
+      - name: Check invitations, return visits and two copies of the game
+        shell: bash
+        run: |
+          cmake -S engine -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+          cmake --build build --parallel 3 --target test_net_home test_net_meeting test_library_online
+          build/test_net_home
+          build/test_net_meeting
+          python engine/tests/online.py --build build --small

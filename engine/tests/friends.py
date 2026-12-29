@@ -247,7 +247,10 @@ class Pair:
 
     def guest(self, buttons='', steps=1000000, wait=300, folder='guest'):
         """The next one who comes, as soon as the host has a code. He has played before, and nothing of that may change."""
+        start = time.monotonic()
         place = self.host.wait_for(CODE, wait, self.asked)
+        if self.given.guest_program:
+            print(f'The host gave its invitation after {time.monotonic() - start:.1f} s', flush=True)
         self.asked = place + 1
         home = self.folder / folder
         if not home.exists():
