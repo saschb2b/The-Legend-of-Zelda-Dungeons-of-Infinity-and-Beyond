@@ -356,7 +356,7 @@ function NovaThird_Step() {
     var eye = global.NovaThirdEye;
     if (eye == undefined) {
         eye = {turn: 0, goes: 0, down: 0, own: 0, sinks: 0, free: 1000, x: -1000, y: -1000, put_turn: global.NovaThirdTurn, put_down: global.NovaThirdDown, held: false, heading: 0,
-            target: noone, side: 1, mark: 0, flick: 0, swings: -1, around: 0, put_away: global.NovaThirdAway, back: 0, slack: 0, door: -1, beside: 0, aim: 0, listens: true,
+            target: noone, lanmola: false, side: 1, mark: 0, flick: 0, swings: -1, around: 0, put_away: global.NovaThirdAway, back: 0, slack: 0, door: -1, beside: 0, aim: 0, listens: true,
             finger: -1, finger_x: 0, finger_y: 0, status: NovaThird_ShowStatus(false),
             // What it wants by itself (NovaThirdSees.gml): so far down and away, how quickly these change, and to where they go
             usual: 0, far: 0, tilts: 0, leaves: 0, wants: {down: 0, away: 0}, foes: 0, fights: 0, near_foes: [], wide: 0, paces: [], off: 0,
@@ -370,6 +370,7 @@ function NovaThird_Step() {
     if (walked > 40) {
         // On another floor, in a house, or beyond a mirror
         eye.turn = NovaThird_WayOf(oLink.Facing);
+        eye.lanmola = false;
         eye.foes = 0;
         eye.fights = 0;
         eye.asks = 0;
@@ -410,6 +411,8 @@ function NovaThird_Step() {
         global.NovaThirdAway = eye.put_away;
     }
     NovaThird_Hold(eye, look);
+    // Keep the same view through a dive, until he lets go or the fight ends.
+    eye.lanmola = eye.held && (eye.target == noone ? eye.lanmola && instance_exists(oBoss_Lanmola_C) && oBoss_Lanmola_C.BossCount > 0 : eye.target.object_index == oBoss_Lanmola);
     eye.door = NovaThird_Door(eye);
     global.NovaThirdDoor = eye.door;
     var before = eye.turn;
@@ -425,6 +428,13 @@ function NovaThird_Step() {
         eye.free = 1000;
         if (walked > 0.2) eye.swings = abs(angle_difference(heading, eye.door)) > 120 ? (eye.door + 180) mod 360 : -1;
         eye.around = 0;
+    } else if (eye.lanmola) {
+        // Link faces the head at once. Let it cross him before turning the view. When it dives there is nothing to follow.
+        var follow = clamp((global.NovaThirdHolds - 24) / 28, 0, 1);
+        goes = clamp(angle_difference(eye.heading, eye.turn) * 0.055, -2.2, 2.2) * follow;
+        if (look.down == 0) sinks = clamp(-eye.own * 0.06, -1, 1);
+        soft = 0.2;
+        eye.free = 1000;
     } else if (eye.held) {
         // A little beside him, or he would hide the one that he holds on to, and where the room is
         var off = angle_difference(eye.turn, eye.heading), holds = instance_exists(eye.target);
