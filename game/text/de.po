@@ -6580,6 +6580,16 @@ msgctxt "play.alert.waits_all"
 msgid "Waiting for your friends"
 msgstr "Hier geht es nur gemeinsam weiter"
 
+#. Four play at this screen, and somebody presses a button on a fifth controller. There is no place for him. {number} is 4. One line
+msgctxt "play.alert.places"
+msgid "All {number} places are taken"
+msgstr "Alle {number} Plätze sind belegt"
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. In the flat view there would be a place. One line
+msgctxt "play.alert.places_here"
+msgid "More than {number}? Switch to the flat view"
+msgstr "Mehr als {number}? Stell die klassische Ansicht ein"
+
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
 msgid "A secret door is near!"
@@ -7161,6 +7171,16 @@ msgstr "An einem Bildschirm"
 msgctxt "together.couch_detail"
 msgid "While you play, press {@join} on another controller."
 msgstr "Drücke im Spiel {@join} auf einem anderen Controller."
+
+#. After that on the same page. {number} is 3 or 4
+msgctxt "together.couch_places"
+msgid "Up to {number} of you can play."
+msgstr "Bis zu {number} von euch können zusammen spielen."
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. {all} is 4
+msgctxt "together.couch_flat"
+msgid "Up to {number} of you can play, and {all} in the flat view."
+msgstr "Bis zu {number} von euch können zusammen spielen, in der klassischen Ansicht {all}."
 
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"

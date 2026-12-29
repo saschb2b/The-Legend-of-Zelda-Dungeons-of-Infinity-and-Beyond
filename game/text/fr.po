@@ -5335,7 +5335,7 @@ msgstr "Rétablir le son par défaut ?"
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.accessibility"
 msgid "Reset accessibility settings?"
-msgstr "Réinitialiser l’accessibilité ?"
+msgstr "Réinitialiser l’accessibilité ?"
 
 #. The question before the defaults come back, and below it what happens then.
 msgctxt "options.restore.others_stay"
@@ -6570,6 +6570,16 @@ msgctxt "play.alert.waits_all"
 msgid "Waiting for your friends"
 msgstr "En attente de vos partenaires"
 
+#. Four play at this screen, and somebody presses a button on a fifth controller. There is no place for him. {number} is 4. One line
+msgctxt "play.alert.places"
+msgid "All {number} places are taken"
+msgstr "Les {number} places sont prises"
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. In the flat view there would be a place. One line
+msgctxt "play.alert.places_here"
+msgid "More than {number}? Switch to the flat view"
+msgstr "Plus de {number} ? Passez à la vue classique"
+
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
 msgid "A secret door is near!"
@@ -7151,6 +7161,16 @@ msgstr "Sur le même écran"
 msgctxt "together.couch_detail"
 msgid "While you play, press {@join} on another controller."
 msgstr "Pendant la partie, appuyez sur {@join} sur une autre manette."
+
+#. After that on the same page. {number} is 3 or 4
+msgctxt "together.couch_places"
+msgid "Up to {number} of you can play."
+msgstr "Vous pouvez jouer jusqu’à {number}."
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. {all} is 4
+msgctxt "together.couch_flat"
+msgid "Up to {number} of you can play, and {all} in the flat view."
+msgstr "Vous pouvez jouer jusqu’à {number}, et jusqu’à {all} dans la vue classique."
 
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"

@@ -52,6 +52,7 @@ public:
     static constexpr double kMost = 0.010;     // seconds. The rest of a sixtieth belongs to the game and to the way to the screen
     static constexpr double kMostAround = 0.015;  // with all that lies around the game's picture. Sixty a second still come in time then
     static constexpr double kLate = 0.020;     // seconds from one picture to the next
+    static constexpr double kThirty = 0.026;   // for all pictures of those who play side by side. The rest of a thirtieth belongs to the game
     static constexpr double kVeryLate = kLate + 1.0 / 60;  // where every second picture of the screen would do
     static constexpr int kPlainScale = kPlainSteps;  // the most for the two lighter qualities, and what the others begin with
     static constexpr double kCosts[kQualities] = {0.7, 1, 2.2, 4.8};  // for one picture, in relation to each other (docs/VIEW.md)
@@ -129,6 +130,8 @@ public:
     // whether there would be time for one that takes so long. A guess has to fit easily.
     static double guess(double seconds, Quality quality, int scale, Quality other, int other_scale);
     static bool has_time(double seconds, bool is_guess);
+    // So many pictures, each of another room, come thirty times a second in the smallest quality. `most` if nothing has been measured
+    int pictures(int most) const;
 
 private:
     struct Window {

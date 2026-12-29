@@ -23,7 +23,7 @@ A wish can need several rows of this table. The skills `look`, `bodies`, `engine
 | A mistake: a crash, a wrong step, a script error | `mistakes` `engine` | |
 | A function of GameMaker | `functions` | [LIBRARY.md](../engine/docs/LIBRARY.md) |
 | Sound, input, files, updates, speed | `engine` | [SYSTEM.md](../engine/docs/SYSTEM.md) |
-| Two heroes on one couch | `scripts` `engine` | [PARTY.md](../engine/docs/PARTY.md) |
+| Up to four heroes on one couch | `scripts` `engine` | [PARTY.md](../engine/docs/PARTY.md) |
 | A phone, a handheld, the browser | `platforms` | For phones [SYSTEM.md, Touch screens](../engine/docs/SYSTEM.md#touch-screens) |
 | Bringing finished work to `main` | `checks` `pull` | The skill `pr-description` |
 | The pull request of somebody else | `checks` | The skill `review-pr` |

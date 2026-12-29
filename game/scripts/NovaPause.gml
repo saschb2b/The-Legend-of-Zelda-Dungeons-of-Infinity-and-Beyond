@@ -130,7 +130,7 @@ function NovaPause_Play(close) {
     }
     if (!Dialog) NovaTogether_Listen();
     var pair = array_get_index(Rows, NovaPauseRow.Goodbye) >= 0 || array_get_index(Rows, NovaPauseRow.Leave) >= 0;
-    if (Together.places != NovaTogether_Places() || (beyond_party_most() == 2 && pair != NovaTogether_Paired())) {
+    if (Together.places != NovaTogether_Places() || (beyond_party_most_apart() == 2 && pair != NovaTogether_Paired())) {
         // A new visit can have the same place and name. Discard the old question and the press meant for it.
         Rows = NovaPause_RowsNow();
         Focus = NovaPauseRow.Resume;
