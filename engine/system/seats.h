@@ -42,6 +42,8 @@ public:
     int remaining() const { return left_; }
     // The slot of a controller on which somebody has pressed a button who does not play yet, or kKeys, for one step. kNone if there is nobody.
     int newcomer() const { return newcomer_; }
+    // The same, for one step, while nobody may come in.
+    bool knocks() const { return knocks_; }
     void give(int player, int slot);   // kNone: this one has none any more
     int slot_of(int player) const { return player > 0 && player < kMost ? slots_[static_cast<size_t>(player)] : kNone; }
     int player_of(int slot) const;     // 0 for all that nobody else has
@@ -92,6 +94,7 @@ private:
     uint32_t seen_ = 0;  // which unused controllers have already been shown this adventure
     std::array<int, Controllers::kSlots> separate_{};  // presses on the first one while this one lay still
     int newcomer_ = kNone, taken_up_ = kNone;
+    bool knocks_ = false;
     int quiet_ = 0;                            // for so many steps nobody has begun to press anything on what somebody has,
     int still_ = 0;                            // and no stick there has moved
     struct {

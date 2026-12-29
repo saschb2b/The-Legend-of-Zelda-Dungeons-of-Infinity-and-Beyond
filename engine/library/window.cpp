@@ -21,6 +21,7 @@ Value window_has_focus(Call& call) { return call.engine().input.focused() ? 1 : 
 
 // Whether the player can have a window at all.
 Value choice(Call&) { return has_windows(); }
+Value calm(Call&) { return calm_picture(); }
 
 // So many pixels are a unit of a web page, of which a phone has about 160 on an inch. 1 where nobody says how dense the display is.
 Value density(Call& call) { return call.engine().window.touch_screen().density; }
@@ -48,12 +49,26 @@ Value hdr(Call& call) { return static_cast<int>(window(call).hdr.state); }
 // Whether a player who has not chosen gets it.
 Value hdr_at_first(Call&) { return HdrChoice::kAtFirst; }
 
-// NovaWindow_SetHdr(wanted, white): what the player has chosen. The white of ordinary programs in candelas for a square metre, or 0 for that which the
-// system has for them.
+// Whether it is a phone, which alone decides how bright white is. NovaWindow_Hdr says so only once the picture is there.
+Value hdr_on_phone(Call&) { return HdrChoice::kOnPhone; }
+
+// What the system says of that display, in candelas for a square metre: the white of ordinary programs and the brightest light. 0 if nobody knows.
+Value hdr_white(Call& call) { return static_cast<double>(window(call).hdr.says_white); }
+Value hdr_light(Call& call) { return static_cast<double>(window(call).hdr.says_light); }
+
+// NovaWindow_SetHdr(wanted, white, light): what the player has chosen. Both may have other numbers than the system says, or 0 for those.
 Value set_hdr(Call& call) {
     HdrChoice& choice = call.engine().window.hdr;
     choice.wanted = call.yes(0);
     choice.white = call.single(1);
+    choice.light = call.single(2);
+    return {};
+}
+
+// NovaWindow_HdrWhole(): the next pictures reach the display as bright as the game is anywhere, whatever it says it can do. The page to set that looks for the
+// limit of the display itself. Whoever wants more of them says it again, so nothing stays behind.
+Value hdr_whole(Call& call) {
+    call.engine().window.hdr.whole = HdrChoice::kSome;
     return {};
 }
 
@@ -116,12 +131,17 @@ const Function window_functions[] = {
     {"window_get_visible_rects", 4, 4, window_get_visible_rects},
     {"window_enable_borderless_fullscreen", 1, 1, do_nothing},
     {"window_set_showborder", 1, 1, do_nothing},
+    {"NovaWindow_Calm", 0, 0, calm},
     {"NovaWindow_Choice", 0, 0, choice},
     {"NovaWindow_Density", 0, 0, density},
     {"NovaWindow_Edges", 0, 0, edges},
     {"NovaWindow_Hdr", 0, 0, hdr},
     {"NovaWindow_HdrAtFirst", 0, 0, hdr_at_first},
-    {"NovaWindow_SetHdr", 2, 2, set_hdr},
+    {"NovaWindow_HdrLight", 0, 0, hdr_light},
+    {"NovaWindow_HdrOnPhone", 0, 0, hdr_on_phone},
+    {"NovaWindow_HdrWhite", 0, 0, hdr_white},
+    {"NovaWindow_HdrWhole", 0, 0, hdr_whole},
+    {"NovaWindow_SetHdr", 3, 3, set_hdr},
     {"NovaWindow_Smooth", 0, 0, smooth},
     {"NovaWindow_SetSmooth", 1, 1, set_smooth},
     {"NovaWindow_Rate", 0, 0, rate},

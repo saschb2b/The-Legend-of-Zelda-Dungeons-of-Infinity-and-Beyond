@@ -43,7 +43,6 @@ KEPT, OUT = ROOT / 'build/site', ROOT / 'web/media'
 ROOM, SCREEN = '2048x1536', '1280x960'
 # Whoever knows a button sees no hint for it. And the second one opens and closes the status, so a new sword is nothing new there
 KNOWN = '--do "210 call NovaKnown_Count STATUS hud" --do "211 call NovaKnown_Count STATUS hud" '
-SEEN = '204:11:208,240:11:244,'
 SQUARE = '--at 6:1 --do "202 place 232 430" '
 MAP = '--at 9 --do "200 give Map" --do "201 give Compass" --input 240:3:244 --seed '
 SCENES = {
@@ -72,13 +71,11 @@ SCENES = {
     'map-2': ('340', SCREEN, MAP + '4'),
     'map-3': ('340', SCREEN, MAP + '5'),
     # As a player sees it, with hearts and messages. The page does not show them: they are for README.md and for platforms/site.py
-    # Right after the lid has opened. From step 385 on mist hides everything but the chest
-    'shot-chest': ('380', SCREEN, '--at 1 --do "200 room 7" --do "202 place 120 98" --do "203 face up" --do "204 set oItem_Treasure ContentsObj 18" '
+    # The heart has risen clear of his cap, with the room still visible around the chest
+    'shot-chest': ('395', SCREEN, '--at 1 --do "200 room 7" --do "202 place 120 98" --do "203 face up" --do "204 set oItem_Treasure ContentsObj 18" '
                    '--input 352:12:366,372:1:376 ' + KNOWN),
     'shot-arcade': ('300', SCREEN, '--at 6:7 --do "203 place 278 408" --do "204 face up" ' + KNOWN),
     'shot-shop': ('262', SCREEN, '--at 6:14 ' + KNOWN),
-    'shot-armos': ('546', SCREEN, '--at 3:boss --do "199 give Sword 1" --do "202 place 128 170" --do "203 face up" '
-                   f'--input {SEEN}480:12:500,508:0:512,540:0:544,570:0:574 ' + KNOWN),
     'shot-temple': ('300', SCREEN, '--at 9:6 --do "202 place 100 150" ' + KNOWN),
 }
 # On a phone the title sits over the bottom quarter of the picture. Keep his feet above it.

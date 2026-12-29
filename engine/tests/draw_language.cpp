@@ -50,6 +50,19 @@ float wide(float at) { return fwidth(at); }
 
 bool has(const std::string& text, const char* part) { return text.find(part) != text.npos; }
 
+void check_parallel() {
+    version = "OpenGL ES 3.2";
+    OpenGL driver;
+    extensions = "GL_OTHER GL_KHR_parallel_shader_compile GL_LAST";
+    check(!driver.load(find) && driver.on_the_side, "the current context offers parallel compiling");
+    extensions = "GL_ARB_parallel_shader_compile";
+    check(!driver.load(find) && driver.on_the_side, "only the desktop extension");
+    extensions = "GL_KHR_parallel_shader_compile_other";
+    check(!driver.load(find) && !driver.on_the_side, "a different extension");
+    extensions = nullptr;
+    check(!driver.load(find) && !driver.on_the_side, "a context with no extensions");
+}
+
 void check_embedded(const char* its_version, const char* its_extensions) {
     const std::string text = sent_to(its_version, its_extensions), name = its_version ? its_version : "an OpenGL without a version";
     check(text.rfind("#version 100\n// for a test\nattribute highp vec2 in_Position;", 0) == 0, name + " gets GLSL ES 1.00");
@@ -98,11 +111,41 @@ void check_chips() {
     check(!keeps(nullptr), "nor does one without a name");
 }
 
+char of_es[2], of_normal[2];  // stands for functions that nobody calls here
+void BEYOND_GL_CALL one(uint32_t, int* value) { *value = 1; }
+void* find_with_programs(const char* name) {
+    const std::string_view wanted(name);
+    if (wanted == "glGetProgramBinaryOES") return &of_es[0];
+    if (wanted == "glProgramBinaryOES") return &of_es[1];
+    if (wanted == "glGetProgramBinary") return &of_normal[0];
+    if (wanted == "glProgramBinary") return &of_normal[1];
+    return wanted == "glGetIntegerv" ? reinterpret_cast<void*>(one) : find(name);
+}
+
+// A new context can be of the other kind (Window::make_context). Then nothing is left of what the one before could do.
+void check_change() {
+    OpenGL open_gl;
+    open_gl.fine_colours = true;
+    const auto becomes = [&](const char* its_version, const char* its_extensions, bool is_es, bool takes_es_shaders, const char* programs) {
+        version = its_version;
+        extensions = its_extensions;
+        const bool is_good = !open_gl.load(find_with_programs) && open_gl.fine_colours && open_gl.is_es == is_es && open_gl.takes_es_shaders == takes_es_shaders;
+        const bool has_these = reinterpret_cast<const void*>(open_gl.GetProgramBinary) == programs &&
+                               reinterpret_cast<const void*>(open_gl.ProgramBinary) == (programs ? programs + 1 : nullptr);
+        check(is_good && has_these, std::string("the next context is ") + its_version);
+    };
+    becomes("OpenGL ES 3.2 NVIDIA 570.86", "GL_OES_get_program_binary", true, true, of_es);
+    becomes("4.6.0 NVIDIA 570.86", "GL_ARB_ES2_compatibility GL_ARB_get_program_binary", false, true, of_normal);
+    becomes("2.1 INTEL-18.8.6", "GL_ARB_framebuffer_object", false, false, nullptr);
+    becomes("OpenGL ES 2.0 Mesa 20.3.5", nullptr, true, true, nullptr);
+}
+
 }  // namespace
 
 int main() {
     unsetenv("BEYOND_OPENGL");
     unsetenv("BEYOND_CHIP");
+    check_parallel();
     check_embedded("OpenGL ES 2.0 Mesa 20.3.5", "GL_OES_standard_derivatives");
     check_embedded("OpenGL ES 3.2 v1.r38p1-01eac0.1a2b", nullptr);
     check_embedded("OpenGL ES 2.0 (WebGL 1.0 (OpenGL ES 2.0 Chromium))", "GL_OES_standard_derivatives GL_KHR_parallel_shader_compile");
@@ -111,6 +154,7 @@ int main() {
     check_old("2.1 Metal - 88", "GL_ARB_color_buffer_float GL_ARB_framebuffer_object GL_EXT_framebuffer_object");
     check_old("2.1 INTEL-18.8.6", "GL_ARB_framebuffer_object");
     check_old("3.1.0 - Build 9.17.10.4459", nullptr);
+    check_change();
     setenv("BEYOND_OPENGL", "old", 1);
     check_old("4.6 (Compatibility Profile) Mesa 25.0.7", "GL_ARB_multitexture GL_ARB_ES2_compatibility GL_ARB_ES3_compatibility");
     check_embedded("OpenGL ES 2.0 Mesa 20.3.5", "GL_OES_standard_derivatives");

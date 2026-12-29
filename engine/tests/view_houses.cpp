@@ -6,6 +6,7 @@
 #include <numeric>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "draw/tiles.h"
@@ -497,6 +498,15 @@ void test_furniture_seeds() {
             return a.x == b.x && a.z == b.z && std::abs(b.y - a.y - 1) < .00002;
         });
         check(right && moved && moved == expected, "only the bottom drawer stands out");
+    }
+    for (const auto& place : {std::pair{74, 81}, {58, 85}, {62, 80}, {68, 81}}) {
+        for (bool fine : {true, false}) {
+            const auto shelf = [&](int seed) { return draw(place.first, place.second, seed, fine); };
+            const auto first = shelf(6), second = shelf(1234), third = shelf(5), back = shelf(3);
+            const auto same = [&](const auto& a, const auto& b) { return std::equal(a.begin(), a.end(), b.begin(), b.end(), same_point); };
+            check(!first.empty() && same(first, back), "the first arrangement repeats after three");
+            check(!same(first, second) && !same(second, third) && !same(third, first), "three shelf arrangements");
+        }
     }
 }
 

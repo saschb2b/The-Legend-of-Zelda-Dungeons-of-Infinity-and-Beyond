@@ -38,16 +38,16 @@ The game speaks English, French, Spanish, German and Brazilian Portuguese, and [
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="web/media/shot-chest.webp" alt="A heart rises out of a chest in the castle" /><br>
+<td width="50%" valign="top"><img src="web/media/shot-chest.webp" alt="Link holds up a heart in the light from the castle windows" /><br>
 <b>Every room a small lit model.</b> Walls have height, puddles mirror who stands beside them, and every lamp lights the room around it. Link, his
 enemies and the people stay the pixel drawings of the game. One switch in the options brings back the flat picture.</td>
-<td width="50%" valign="top"><img src="web/media/shot-armos.webp" alt="Link between six Armos Knights on floor 3" /><br>
-<b>A new dungeon every run.</b> The order of the floors stays, the rooms on them do not. Bosses wait on floors 3, 7 and 11, and Agahnim at the end.</td>
+<td width="50%" valign="top"><img src="web/media/shot-temple.webp" alt="Link faces a rolling spiked bar in the underwater temple" /><br>
+<b>A new dungeon every run.</b> The floors come in the same order, but the rooms fit together differently each time. A map and compass help you find your way.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="web/media/shot-arcade.webp" alt="Link before the dance floor of the arcade" /><br>
+<td width="50%" valign="top"><img src="web/media/shot-arcade.webp" alt="Link at the lit dance floor of Cucco Hop in the village arcade" /><br>
 <b>A village halfway down.</b> Shops, a pub with slot machines and an arcade where about thirty machines stand and some can be played.</td>
-<td width="50%" valign="top"><img src="web/media/shot-shop.webp" alt="Masks, charms and a chest for sale in a village shop" /><br>
+<td width="50%" valign="top"><img src="web/media/shot-shop.webp" alt="Masks, charms and a chest for sale under the lamps of a village shop" /><br>
 <b>Nine heroes, three quests.</b> Take a hero and a bonus, then Hero's Path, Second Quest or Master Quest, or set twelve challenges yourself.</td>
 </tr>
 <tr>

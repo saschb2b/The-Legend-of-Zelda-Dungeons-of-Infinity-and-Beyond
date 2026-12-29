@@ -99,7 +99,7 @@ function NovaPartyPads_FindEmpty() {
     if (beyond_party_apart()) return -1; // each device has its place (NovaPartyWire_ComeAndGo)
     var before = beyond_party_now(), away = NovaParty_WhoIsAway(), types = -1;
     if (array_length(away) > 0) return away[0];
-    if (beyond_party_size() < beyond_party_most() || NovaPad_Lost() > 0) return -1;
+    if (beyond_party_size() < NovaParty_Places() || NovaPad_Lost() > 0) return -1;
     for (var i = beyond_party_next(0); i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         if (beyond_party_slot() == NovaPartyKeys) types = i;

@@ -550,6 +550,8 @@ private:
     bool prepare_settled(int shader);
     void use_settled();
     bool open(OpenGL::Find find, std::string& error);
+    std::string maker() const;
+    void keep_only_its_own();
     size_t new_place(int width, int height, bool small);
     int add_texture(int width, int height, bool small, const void* pixels);
     void make_texture(Texture& texture, const void* pixels, bool has_room = false);
@@ -656,6 +658,7 @@ private:
     std::vector<std::string_view> late_shaders_;
     std::deque<std::string> settled_texts_;  // the names and texts of those that settle() has added
     KeptPrograms programs_;
+    std::string version_;  // ours, for them
     std::vector<int> again_;                // shaders that have to be prepared once more after a loss
     bool keeps_ = false;                    // copies
     bool told_lost_ = false;                // since the last loss
