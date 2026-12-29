@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "core/line_words.h"
 #include "core/text.h"
 #include "data/additions.h"
 #include "draw/letters.h"
@@ -89,7 +90,17 @@ int PageLetters::width(std::string_view text) const {
 std::vector<std::string> PageLetters::lines(std::string_view text, int most) const {
     std::vector<std::string> lines;
     std::string line;
-    while (!text.empty()) {
+    const auto words = line_words(text);
+    for (auto word : words) {
+        if (!line.empty() && width(line) + width(word) > most) {
+            lines.push_back(line);
+            line.clear();
+            if (word.front() == ' ') word.remove_prefix(1);
+        }
+        line += word;
+    }
+    // A path on the first page may be wider than the screen, even without any spaces.
+    while (words.empty() && !text.empty()) {
         const size_t end = std::min(text.find(' '), text.size());
         std::string_view word = text.substr(0, end);
         text.remove_prefix(std::min(end + 1, text.size()));

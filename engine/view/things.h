@@ -96,7 +96,8 @@ struct Stand {
     static constexpr double kFlat = 4;
     bool borne = false;      // the player wears, holds or carries it
     int8_t hero = -1;        // which one of them this is, or who has it on him (world/party.h). -1: neither
-    Turn turn;               // a body that he carries or has thrown does not stand upright (tossing.h)
+    Turn turn;               // a body that he carries or has thrown does not stand upright (tossing.h),
+    bool rocks = false;      // nor does one that rocks on its foot (rocking.h), and that does not turn around its middle
     double in_hands = 0;     // How much of its place is one in his drawing: 1 as long as he has it, less on its way there and from there.
     bool behind_him = false;  // And that drawing hides it.
     // What the player does with his hands right now: he lifts something or puts it down.

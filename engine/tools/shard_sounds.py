@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Makes what one hears when the pieces of a pot land (game/scripts/NovaShards.gml), for game/sounds: four times a small piece of fired clay on stone. They are worked
-out here from tones and noise and nothing else, so whoever changes a number runs this again and listens.
+Makes what one hears when the pieces of a pot land (game/scripts/NovaShards.gml), for game/sounds: four times a small piece of fired clay on stone, and a whole pot that
+rocks on its foot. They are worked out here from tones and noise and nothing else, so whoever changes a number runs this again and listens.
 
 shard_sounds.py [FOLDER]
 
@@ -18,6 +18,7 @@ from pathlib import Path
 from firework_sounds import RATE, high_pass, level, low_pass, noise
 from knock_sounds import add, as_loud, end, softness, tones
 
+POT = ((1, 1.0), (1.71, 0.62), (2.54, 0.36), (3.62, 0.16))  # Its tones: how much higher than the deepest one, and how strong. The next ones are those of a piece.
 PLATE = ((1, 1.0), (1.59, 0.85), (2.33, 0.70), (3.12, 0.45), (4.05, 0.30))  # its tones: how much higher than the deepest one, and how strong
 
 
@@ -44,12 +45,29 @@ def clink(seed, hertz, stone, seconds=0.17):
     return end(low_pass(whole, 9500), seconds)
 
 
+def foot(seed, hertz, seconds=0.17):
+    """A whole pot comes down on its foot. Its wall is closed all around, so it rings deeper than a piece of it, and it is no bell."""
+    dice = random.Random(seed)
+    blow = tones(0.15, [(hertz * far, much * dice.uniform(0.8, 1) * softness(hertz * far, 0.0002), 0.019 * (1100 / (hertz * far)) ** 0.7) for far, much in POT])
+    grit = [value * math.exp(-i / RATE / 0.0011) for i, value in enumerate(high_pass(noise(0.012, dice), 1500))]
+    add(blow, level(grit, 1), 0.20)
+    add(blow, tones(0.05, [(330, 1, 0.006)]), 0.45)
+    whole = [0.0] * int(seconds * RATE)
+    add(whole, blow, 1)
+    add(whole, blow, 0.26, dice.uniform(0.019, 0.023))
+    room = low_pass(whole, 2600)
+    for far, much in ((0.017, 0.10), (0.031, 0.07), (0.052, 0.04)):
+        add(whole, room, much, far * dice.uniform(0.94, 1.06))
+    return end(low_pass(whole, 7000), seconds)
+
+
 LOUD = 0.030
 SOUNDS = {
     'Sound_NovaShard1': lambda: as_loud(clink(4, 2150, 0.42), LOUD),
     'Sound_NovaShard2': lambda: as_loud(clink(9, 2480, 0.34), LOUD),
     'Sound_NovaShard3': lambda: as_loud(clink(17, 2890, 0.26), LOUD),
     'Sound_NovaShard4': lambda: as_loud(clink(26, 3400, 0.18), LOUD),
+    'Sound_NovaPot': lambda: as_loud(foot(5, 1080), 0.8 * LOUD),
 }
 
 

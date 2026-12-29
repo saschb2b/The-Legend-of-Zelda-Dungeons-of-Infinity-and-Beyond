@@ -35,7 +35,7 @@ public:
     // What one hears of them: the number of a sound, how loud and how high it is. False if there is nothing in this step. Few of all that land are heard: what is loud
     // hides what is softer for a moment, and the game's own crash hides nearly all in the beginning.
     struct Clink {
-        enum Which { kLargest, kLarge, kSmall, kChip };
+        enum Which { kLargest, kLarge, kSmall, kChip, kWholePot };  // The last one rocks on its foot (rocking.h).
         int which = kLargest;
         float loud = 0, pitch = 1;
     };
@@ -65,19 +65,6 @@ public:
     template <typename Visit> void each_seen(Visit&& visit) const {  // Calls `visit(shards)` for those in the picture.
         for (const Room& room : kept_) {
             if (rooms_.is_in_picture(room.index)) visit(room.shards);
-        }
-    }
-    // The pictures of clay that these show: each number once
-    template <typename Act> void each_picture(Act&& act) const {
-        uint32_t seen = 0;
-        const auto look = [&](const FlyingShard& piece) { seen |= piece.shows == FlyingShard::kClay ? 1u << piece.picture : 0; };
-        each_seen([&](const KeptShards& shards) {
-            for (const Breakage& broken : shards.flying()) std::for_each(broken.pieces.begin(), broken.pieces.end(), look);
-            std::for_each(shards.woken().pieces.begin(), shards.woken().pieces.end(), look);
-            for (const KeptShards::Lying& one : shards.lying()) look(one.piece);
-        });
-        for (int number = 0; seen >> number; number++) {
-            if (seen >> number & 1) act(number);
         }
     }
 

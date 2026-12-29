@@ -64,18 +64,21 @@ def is_measured(key):
 
 def filled(text, said):
     """The text without its marks, and with something in the place of its values. `said` are the texts of this language by their keys."""
+    keep = measure.without_spaces(text)
+
     def one(match):
         sign, name, _ = match.groups()
         if sign or not name:
-            return '' if sign == '-' else sign or ''
+            return '*' if keep and match[3] == '*' else '' if sign == '-' else sign or ''
         if '@' in name:
             article, verb = name.split('@')
             word = said.get(f'play.{verb.lower()}_button')  # in the box of the game the lines end as they do with the name of the button
-            return article + word[0] if word else 'MM'
+            name = article + word[0] if word else 'MM'
+            return '{' + name + '}' if keep else name
         if name in ONE_OF:
             return max((form for key, forms in said.items() if fnmatchcase(key, ONE_OF[name]) for form in forms), key=measure_letters, default='')
         return OFTEN.get(name, '88')
-    return po.MARKS.sub(one, text)
+    return measure.marked(po.MARKS.sub(one, text))
 
 
 def measure_letters(text):
@@ -84,17 +87,7 @@ def measure_letters(text):
 
 def lines(text, width):
     """NovaUI_Lines: a line ends before the word that would be too wide."""
-    found = []
-    for part in text.split('\n'):
-        line, *words = part.split(' ')
-        for word in words:
-            if measure_letters(f'{line} {word}') <= width:
-                line = f'{line} {word}'
-            else:
-                found.append(line)
-                line = word
-        found.append(line)
-    return found
+    return [line for part in text.split('\n') for line in measure.split(part, LETTERS, width + 1)]
 
 
 def lacks(text, spaces):
