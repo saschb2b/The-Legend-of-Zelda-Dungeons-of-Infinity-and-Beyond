@@ -172,7 +172,10 @@ switch(Status){
 		var _Back = !IsMenu && NovaAnswer_Declines();
 		if(_Back) InputChoice = (ScriptCode == DBScriptCode.Dialogue_ChessEnd ? 0 : 1);
 
-		if(_Back || NovaAnswer_Takes()){
+		var _Reply = NovaPartyWire_Tapped(beyond_party_now()) - NovaWireTap.Reply;
+		var _Tapped = _Reply >= 0 && _Reply < InputChoices;
+		if(_Tapped && !_Back) InputChoice = _Reply;
+		if(_Back || _Tapped || NovaAnswer_Takes()){
 			ScriptPos = Script[# 2 + InputChoice, ScriptPos];
 			ScriptNext = true;
 			exit;

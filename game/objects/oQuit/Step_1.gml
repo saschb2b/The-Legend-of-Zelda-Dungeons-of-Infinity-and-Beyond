@@ -24,7 +24,7 @@ switch(QuitTo){
 		room_goto(Room_Dungeon);
 		break;
 	case 1:
-		room_goto(Room_Title);
+		NovaTitle_Return();
 		break;
 	case 2:
 		game_end();

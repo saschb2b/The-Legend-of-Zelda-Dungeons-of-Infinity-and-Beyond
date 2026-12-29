@@ -35,6 +35,7 @@ objects = {}
 materials = {}
 original = path.read_bytes()
 chest = path.stem in ('chest', 'golden-chest', 'large-chest', 'ribbon-chest', 'red-present', 'green-present')
+drawn = path.stem == 'torch'
 needs_lock = chest and not path.stem.endswith('present')
 
 
@@ -46,21 +47,29 @@ def build(collection, name, origin, faces):
     mesh = None
     if faces:
         mesh = bpy.data.meshes.new(name)
-        points, polygons, keep, normals = {}, [], [], []
+        points, polygons, keep, normals, pixels = {}, [], [], [], []
         for i, (paint, corners, _) in enumerate(faces):
-            poly, directions = [], []
+            poly, directions, uv = [], [], []
             for n in (0, 2, 3, 1):
                 at = points.setdefault(corners[n][0], len(points))
                 if at not in poly:
                     poly.append(at)
                     directions.append(blender(corners[n][1]))
+                    if drawn:
+                        u, v = corners[n][2]
+                        uv.append((u, 1 - v))
             if len(poly) >= 3:
                 keep.append(i)
                 polygons.append(poly)
                 normals.extend(directions)
+                pixels.extend(uv)
         mesh.from_pydata([blender(p) for p in points], [], polygons)
         mesh.update()
         mesh.normals_split_custom_set(normals)
+        if pixels:
+            layer = mesh.uv_layers.new(name='Drawing')
+            for loop, point in zip(layer.data, pixels):
+                loop.uv = point
         for mat in materials.values():
             mesh.materials.append(mat)
         slots = list(materials)
@@ -139,11 +148,18 @@ def signature(ignore_scale=False):
             result.append(tuple((tuple(p.vertices), p.material_index, p.use_smooth) for p in mesh.polygons))
             result.append(tuple(e.use_edge_sharp for e in mesh.edges))
             result.append(tuple(tuple(n.vector) for n in mesh.corner_normals))
+            if drawn:
+                for layer in mesh.uv_layers:
+                    result.append(tuple(tuple(p.uv) for p in layer.data))
     return result
 
 
 def check_scene():
     scene = bpy.context.scene.objects
+    if drawn:
+        for name in ('flame', 'foot'):
+            if not scene.get(name) or scene[name].type != 'EMPTY':
+                raise ValueError('Keep the empty named ' + name + ' in the torch.')
     if path.stem == 'shop-sign':
         for name in 'fruit smith treasure potion pub arcade book bombs jewels crystal'.split():
             if not scene.get(name):
@@ -236,7 +252,7 @@ def save():
             filepath=str(temp), export_format='GLB', export_apply=True,
             export_animations=False, export_skins=False, export_morph=False,
             export_image_format='NONE', export_cameras=False, export_lights=False,
-            export_texcoords=False, export_normals=True, use_active_scene=True)
+            export_texcoords=drawn, export_normals=True, use_active_scene=True)
         if 'FINISHED' not in status:
             raise ValueError('Blender could not export this mesh.')
         binary.read(temp)
@@ -314,8 +330,13 @@ def setup():
             groups[title].objects.link(obj)
         for group in groups.values():
             group.hide_viewport = group.hide_render = True
-    for name, info in palette.items():
-        if ('patch' in info) != chest:
+    # A carving uses indexed tints of its own drawing. Only the slot
+    # numbers travel with it, so it has its own swatches in the editor.
+    carved = any(name.startswith('carving-') for parts in (source or {}).values()
+                 for _, faces in parts.values() for name, _, _ in faces)
+    carved |= any(m.name.startswith('carving-') for m in bpy.data.materials)
+    for name, info in (binary.carving_palette() if carved else palette).items():
+        if ('patch' in info) != (chest or drawn):
             continue
         mat = materials[name] = bpy.data.materials.get(name) or bpy.data.materials.new(name)
         rgb = bytes.fromhex(info['colours'][len(info['colours']) // 3])

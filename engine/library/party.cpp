@@ -138,9 +138,11 @@ Value struck(Call& call) {
 // Somebody may come in during the next step. Then the slot of the controller of whoever wants to, NovaPartyKeys for the keys, or -1. True as an argument: the
 // first one is alone and has the game waiting
 Value open(Call& call) {
-    seats(call).open(call.count() > 0 && call.yes(0));
+    seats(call).open(call.count() > 0 && call.yes(0), call.count() > 1 && call.yes(1));
     return {};
 }
+Value invitation(Call& call) { return seats(call).invitation(); }
+Value remaining(Call& call) { return seats(call).remaining(); }
 Value newcomer(Call& call) {
     if (!call.engine().input.plays_apart()) return seats(call).newcomer();
     return find_newcomer(call) >= 0 ? Seats::kWire : Seats::kNone;
@@ -348,7 +350,9 @@ const Function party_functions[] = {
     {"beyond_party_engage", 1, 1, engage},
     {"beyond_party_engaged", 1, 1, engaged},
     {"beyond_party_struck", 1, 1, struck},
-    {"beyond_party_open", 0, 1, open},
+    {"beyond_party_open", 0, 2, open},
+    {"beyond_party_invitation", 0, 0, invitation},
+    {"beyond_party_remaining", 0, 0, remaining},
     {"beyond_party_newcomer", 0, 0, newcomer},
     {"beyond_party_knocks", 0, 0, knocks},
     {"beyond_party_seat", 1, 1, seat},

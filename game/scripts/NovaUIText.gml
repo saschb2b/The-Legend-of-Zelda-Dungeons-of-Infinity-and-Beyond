@@ -87,7 +87,8 @@ function NovaUI_SplitRuns(text) {
         }
         if (open > 1) array_push(runs, {text: string_copy(text, 1, open - 1), key: false, binding: undefined});
         var word = string_copy(text, open + 1, close - open - 1);
-        if (string_pos("@", word) > 0) array_push(runs, {text: "", key: false, binding: NovaBinding(string_delete(word, 1, string_pos("@", word)))});
+        if (word == "@join") array_push(runs, {text: "", key: false, binding: input_binding_gamepad_button(gp_start)});
+        else if (string_pos("@", word) > 0) array_push(runs, {text: "", key: false, binding: NovaBinding(string_delete(word, 1, string_pos("@", word)))});
         else array_push(runs, {text: word, key: true, binding: undefined});
         text = string_delete(text, 1, close);
     }
@@ -126,7 +127,7 @@ function NovaUI_Lines(text, width, size = 1) {
     for (var i = 0; i < array_length(parts); i++) {
         var signs = beyond_line_words(parts[i]);
         if (signs != undefined) {
-            lines = array_concat(lines, NovaWords_Wrap(signs, width, size, 0));
+            lines = array_concat(lines, NovaWords_Wrap(signs, width, size, false));
             continue;
         }
         var words = string_split(parts[i], " ");

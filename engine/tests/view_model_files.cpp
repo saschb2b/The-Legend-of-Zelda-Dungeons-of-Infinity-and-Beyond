@@ -8,6 +8,7 @@
 #include "view/all_around.h"
 #include "view/models.h"
 #include "view/chest.h"
+#include "view/thing_shapes.h"
 
 using namespace beyond;
 
@@ -27,6 +28,53 @@ int main() {
                 put(maker, i == -2 ? kPegged : i == -1 ? kWaved : kSign, i);
                 check(!made.empty() && made.size() % 4 == 0, "a complete piece of furniture or carving");
             }
+        }
+    }
+    {
+        const auto& torch = get(kTorch);
+        for (const bool fine : {false, true}) {
+            const auto* cup = torch.part("cup", fine);
+            check(cup && !cup->faces.empty() && cup->faces[0].points[0].v > 0 && cup->faces[0].points[0].v < 1, "the cup shows the torch drawing");
+        }
+        const auto mark = torch_flame();
+        check(mark.x == 0 && mark.y == -6 && mark.z == 8, "the fire stands in its bowl");
+        auto broken = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kTorch));
+        const std::string name = "flame";
+        const auto at = std::search(broken.begin(), broken.end(), name.begin(), name.end());
+        if (at != broken.end()) *at = 'b';
+        std::string why;
+        check(!replace(kTorch, view(broken), why) && why.find(name) != std::string::npos && torch_flame().z == mark.z, "keep the old torch if the flame is missing");
+    }
+    // A named part is positioned relative to its own pivot. The two
+    // cameras can omit different faces and interleave parts differently.
+    const auto& slab = get(kSlabTable);
+    for (bool fine : {true, false}) {
+        const auto* foot = slab.part("left foot", fine);
+        check(foot && foot->pivot.z == 0 && !foot->faces.empty(), "the table foot turns at the floor");
+        for (bool around : {true, false}) {
+            AllAround::set(around);
+            std::vector<Corner> made;
+            Modeller builder(space_on_floor(96, 64, 0, 0, 0), fine, made);
+            put(builder, kSlabTable);
+            size_t visible = 0;
+            bool placed = true;
+            for (const auto& part : slab.parts) {
+                if ((part.name.find(".light") == std::string::npos) != fine) continue;
+                for (const auto& face : part.faces) {
+                    const float rank = face.surface[around ? 1 : 0];
+                    if (rank < 0) continue;
+                    visible += 4;
+                    const size_t first = static_cast<size_t>(rank) * 4;
+                    if (first >= made.size()) {
+                        placed = false;
+                        continue;
+                    }
+                    const auto p = builder.space().place(part.pivot + face.points[0].place());
+                    const auto& at = made[first];
+                    placed &= length(p - Vector{at.x, at.y, at.z}) < .0001;
+                }
+            }
+            check(visible == made.size() && visible && placed, "every visible cut keeps its place and order across parts");
         }
     }
     const auto chest = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kChest));

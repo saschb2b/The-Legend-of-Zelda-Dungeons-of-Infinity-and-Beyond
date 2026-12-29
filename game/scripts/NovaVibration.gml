@@ -4,11 +4,11 @@ global.NovaVibration = 5; //0 to 10, from the options
 global.NovaPulsePad = -1;
 global.NovaPulseEnd = 0;
 
-function NovaPulse(Strong, Weak){
+function NovaPulse(Strong, Weak, _Pad = undefined){
 
 	if(global.NovaVibration <= 0 || !window_has_focus() || !NovaPartyWire_IsHere()) exit;
 
-	var _Pad = input_player_get_gamepad(0);
+	if(_Pad == undefined) _Pad = input_player_get_gamepad(0);
 	if(_Pad == undefined || _Pad < 0 || !gamepad_is_connected(_Pad)) exit;
 	if(_Pad != global.NovaPulsePad) NovaPulseStop();
 

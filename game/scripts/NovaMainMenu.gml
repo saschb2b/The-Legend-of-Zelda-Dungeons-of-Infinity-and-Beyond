@@ -157,7 +157,7 @@ function NovaMenu_Close() {
     switch (Page) {
         case "home":
             NovaMenuPlace_GoBack();
-            room_goto(Room_Title);
+            NovaTitle_Return();
             break;
         case "setup":
             global.UserIndex = SetupPlayer;

@@ -4,8 +4,20 @@ For a quick look, open **Blender 4.2 or newer**, choose **File → Import → gl
 
 | Folder | Files |
 | --- | --- |
-| [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb` |
-| [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb` (takes the waved table's place in the preview) |
+| [everywhere/](../game/models/everywhere/) | `chest.glb`, `golden-chest.glb`, `large-chest.glb`, `ribbon-chest.glb`, `green-present.glb`, `red-present.glb`, `torch.glb`, `fairy.glb`, `watcher.glb` |
+| [village/](../game/models/village/) | `pegged-table.glb`, `waved-table.glb`, `shop-sign.glb` (ten signs), `three-legged-stool.glb`, `slab-table.glb`, `dark-table.glb`, `round-stool.glb` and `crate.glb` (take the waved table's place in the preview) |
+| [fortress/](../game/models/fortress/) | `boar.glb`, `demon.glb`, `horned.glb`, `knight.glb`, `tusked.glb`, `wizard.glb` |
+| [lanmola/](../game/models/lanmola/) | `tortoise.glb` also supplies the other shell finishes |
+| [ruins/](../game/models/ruins/) | `owl.glb` |
+| [temple/](../game/models/temple/) | `idol.glb` |
+
+For the eleven carved figures, open the GLB directly or use the Blender script below
+with a copy of the GLB and the palette beside it. Keep `body` and `body.light`, the
+simpler mesh. Both sides are editable. The numbered carving materials choose tints
+from the game's drawing. Blender shows a guide colour for each slot.
+The `view-` marks preserve the drawing order on the original. After a normal Blender
+export the game estimates shading and order from the changed mesh. Rebuild the pack
+to try a changed carving in its room. The live chest preview covers the chest family.
 
 ## Try a taller lid
 
@@ -48,7 +60,9 @@ and stays out of the GLB.
 
 ## What to keep
 
-- Keep names and origins. The `body` stays still, the `lid` turns around the `hinge` empty, and the `lock`, `left-grip` and `right-grip` swing. Keep the `light` empty at the opening. None of these models uses a separate `flame` or `grip` marker.
+- Keep names and origins. The `body` stays still, the `lid` turns around the `hinge` empty, and the `lock`, `left-grip` and `right-grip` swing. Keep the `light` empty at the opening.
+- In the torch, move the `flame` empty with the cup and `foot` with the base. The UV map picks pixels from the torch drawing, which stays on your computer.
+- On the round stool, keep the `split` pivot at the centre of the seat. The game turns that mark for each stool. On the crate, `body` goes behind the contents and the six boards named `slat 1` through `slat 6` vary in colour. The kitchen supplies the meal on the dark table. The workshop previews the empty furniture.
 - For shape changes and modifiers, edit the hidden `.light` parts too for Low and Medium detail. Choose materials by name from [game/models/palette.json](../game/models/palette.json).
 - Save one GLB without pictures, up to **4 MiB** and **24,000 triangles** including variants and modifiers. Above that count Blender warns “Reduce the number of triangles before saving.” The game explains rejected files and keeps the last good model.
 - Green means the **visible** triangles fit this view. The limit is 10% above the higher of the original count and the allowance (500 full or 160 light for small objects). Orange means simplify the shape or follow the message.

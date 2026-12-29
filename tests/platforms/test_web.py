@@ -224,7 +224,7 @@ class PageTests(unittest.TestCase):
         data = Path(os.environ['BEYOND_ORIGINAL'], 'zeldadoi.port').read_bytes()
         self.assertEqual(int(re.search(r'size: (\d+)', text)[1]), len(data))
         entries = re.findall(r"'([\w./]+)': \[(\d+), (\d+), '(\w{64})'\]", text)
-        self.assertEqual(len(entries), 6)
+        self.assertEqual(len(entries), 5)
         self.assertFalse(any(name.startswith('data/data_') for name, *_ in entries))
         for name, start, size, sha256 in entries:
             with self.subTest(name):
