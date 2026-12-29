@@ -69,11 +69,19 @@ struct Play::BackgroundPrograms {
             const auto complete = reinterpret_cast<void (*)()>(Window::find_function("glFinish"));
             if (complete && graphics.start(Window::find_function, error)) {
                 const double start = Clock::now();
-                std::vector<int> shaders;
-                for (const Text& text : work.texts) {
+                // Give drivers that link in parallel the same head start as ShaderSet::prepare.
+                constexpr size_t kAtOnce = 6;
+                std::vector<int> pending, shaders;
+                for (size_t i = 0; i < work.texts.size() && !work.stops; ++i) {
+                    while (pending.size() < std::min(work.texts.size(), i + kAtOnce) && !work.stops) {
+                        const Text& text = work.texts[pending.size()];
+                        const int shader = graphics.add_shader(text.name, text.vertex, text.fragment);
+                        pending.push_back(shader);
+                        graphics.prepare_shader(shader);  // send both halves
+                        graphics.prepare_shader(shader);  // ask for the linked program
+                    }
                     if (work.stops) break;
-                    const int shader = graphics.add_shader(text.name, text.vertex, text.fragment);
-                    if (graphics.shader_works(shader)) shaders.push_back(shader);
+                    if (graphics.shader_works(pending[i])) shaders.push_back(pending[i]);
                     ++work.made;
                 }
                 if (work.title && !work.stops) {
@@ -384,7 +392,7 @@ bool Play::work_on_shaders() {
     const double begin = Clock::now();
     if (!programs_ && shaders.for_title() && shaders.is_asked() && !program_->options.counted() && !has_head_start_ &&
         title_quality_ != static_cast<int>(shaders.requested()) && shaders.are_missing()) {
-        if (!pictures_) return true;  // send the first picture before starting another context
+        if (engine_->about.opened == 0) return true;  // the app has not yet shown the first non-black picture
         begin_programs(true);
     }
     if (programs_ && programs_->thread) {
