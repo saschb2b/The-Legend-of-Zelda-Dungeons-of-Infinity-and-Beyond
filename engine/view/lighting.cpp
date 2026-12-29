@@ -221,6 +221,7 @@ void Lighting::update(double x, double y, int64_t time, const Stage& stage, int 
     constexpr float kShows = 3;
     for (int i = 0; i < Burning::kHomes; i++) homes_[i] = needs_lamps() > 0 ? kShows * (burning_.at(Burning::kBehindGlass, Burning::own_of_home(i), time_, 0, needs_lamps()).high - 1) : 0;
     mix_moods(x, y);
+    turn_spots(time);
     mood_.darker = both(mood_.darker, stage.tint);
     mood_.brighter = both(mood_.brighter, stage.tint);
     mood_.saturation *= stage.saturation;
@@ -318,6 +319,14 @@ void Lighting::update_night(int64_t time, int passed) {
     sun_ = sun_from(strikes ? kStrokes[static_cast<size_t>(night_.strokes()) % std::size(kStrokes)] : kMoon);
     if (low_ > 0) sun_ = mix(sun_, sun_behind(strikes ? night_.aside() : kMoonAside), low_);
     clouds_ = brightness_of(Night::brightness(sky), night_.glow());
+}
+
+// Those over the arcade
+void Lighting::turn_spots(int64_t time) {
+    spots.update(nullptr, 0, 0, 0, 0);
+    rooms_.each([&](const RoomModel& model) {
+        if (model.hall && room(model.index).is_arcade) spots.update(&model.storey, model.left, model.top, stands_still() ? 0 : static_cast<double>(time), open_);
+    });
 }
 
 // The storm goes on behind the walls of a hall. One sees its lightning best where tall windows let it in.
@@ -453,7 +462,7 @@ void Lighting::let_go_by(int floor, int passed) {
     const int index = rooms_.level().here();
     const bool is_calm = rooms_.level().is_calm(), lair = is_lair(index);
     moment_.update({floor, index, is_dark(index), is_calm, habit.goes && rooms_.level().is_shop(index), lair}, is_hall ? &here->storey : nullptr, habit, passed);
-    glow_.update({floor, is_calm, lair}, passed);
+    glow_.update({floor, is_calm, lair, stands_still()}, passed);
     if (moment_.where() >= 0 && moment_.enters()) add(kPassing, moment_.lamp(), kWeight);
     carry_light();
     throw_from_above(is_hall ? here : nullptr, habit);

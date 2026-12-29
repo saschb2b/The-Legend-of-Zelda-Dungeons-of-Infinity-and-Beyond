@@ -23,6 +23,7 @@ void StoreyGlow::update(const Here& here, int passed) {
     constexpr float kSettles = 1 / 70.0f;
     if (here.floor != floor_) *this = {}, floor_ = here.floor;
     clock_.steps += passed;
+    clock_.is_still = here.is_still;
     const float most = kSettles * static_cast<float>(passed), calm = here.is_calm && !here.is_lair ? 1.0f : 0.0f;
     clock_.calm += std::clamp(calm - clock_.calm, -most, most);
     has_fought_ = has_fought_ || (here.is_lair && !here.is_calm);

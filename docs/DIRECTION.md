@@ -318,13 +318,15 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **Two things there have no screen.** A tower with a bell at its top and a cucco to ride come from the same workshop: painted wood, brass, bulbs of coloured glass, leather. How far the puck flies lies in the player's hand, never in the dice, and a chicken, a soldier, a knight and the princess say how far that was, each with a higher note. It is quick at first and slow at the end, because the moment in which nobody knows yet is the joy of such a tower. The bell is a real one: the whole hall hears it, and somebody turns round and claps. The cucco wins nothing. It is only fun, and children watch.
 
+**Over the walls it goes on.** The hall is an old workshop that somebody has filled with machines and light: brick, posts of steel, a gallery over the heads, ducts for the air, and a roof that one only guesses. Whatever stands up there is carried by something and leads somewhere, and nobody gets there. It gets darker with every step up, and its lamps are as calm as the hall: they turn as slowly as somebody looks around, and nothing flashes.
+
 **It leads.** From the door one sees the stage, and from every place something that one wants to look at next. A way is 32 pixels wide everywhere, and what can be played is less than four seconds from the door. One bumps into what one sees, and into nothing else.
 
 **It lives, and it is calm.** Screens run small scenes from the game, bulbs go around a sign, balls fall, somebody wins and hops, somebody carries a pizza. Only the stage may be loud. One hears a machine when one stands near it, and never louder than the music.
 
 **Nobody lives twice.** Who stands in the village does not stand in the hall as well. The guests are people of the game with other hair, hats and clothes, and figures keep their own colours in every light.
 
-**Refused.** Names, figures, shapes or logos of real machines. Lamps that hang between us and the hero, and light whose source one does not see. Posts that hide somebody. A glow that lies over everything like fog. A thing that looks as if it could be played and cannot, right at the door.
+**Refused.** Names, figures, shapes or logos of real machines. Lamps that hang between us and the hero, and light whose source one does not see. Posts that hide somebody. A glow that lies over everything like fog: what we allow is haze that one sees coming, a breath now and then out of a small box behind the stage, thin on the carpet there and in the beams of the lamps that turn, and nowhere else. A thing that looks as if it could be played and cannot, right at the door.
 
 **Finished when** a picture from any place in it is one that somebody would send to a friend, in the flat view as well, and when it comes from the same hand as the forest.
 

@@ -265,4 +265,25 @@ void Staging::play() {
     stage_.add(kScreenLight, {screen_.at.x, screen_.at.y + 4, screen_.at.z}, 24, 128, screen_.light * (1.7f * there), 0.2f);
 }
 
+// Behind the stage of the arcade stands a small box (arcade_furniture.cpp) that lets out a breath of haze now and then. It creeps over the carpet around the stage, and before the next one comes nothing of it is
+// left. Whoever wants a calm picture (Options > Display > Smooth motion: Off) has none of it, and the lighter qualities do without.
+void Staging::let_haze_out() {
+    if (!lets_haze || !moves_smoothly()) return;
+    constexpr int kEvery = 960, kGrows = 50, kStays = 230, kSinks = 120;
+    const float age = static_cast<float>(time_ % kEvery);
+    const float much = softly(part_of(age, 0, kGrows)) * (1 - softly(part_of(age, kStays, kStays + kSinks)));
+    if (much <= 0) return;
+    rooms_.each([&](const RoomModel& room) {
+        if (!rooms_.level().is_arcade(room.index)) return;
+        Pour haze;
+        haze.x = static_cast<float>(room.left) + 274, haze.y = static_cast<float>(room.top) + 321;
+        haze.across = -0.16f, haze.down = -0.40f;
+        haze.wide = 4, haze.high = 4.6f;
+        haze.much = 0.55f * much;
+        haze.light = Colour{0.42f, 0.24f, 0.60f} * much;
+        haze.reach = 70;
+        stage_.pours.push_back(haze);
+    });
+}
+
 }  // namespace beyond

@@ -365,6 +365,7 @@ bool HdView::begin_view() {
         scene_.camera.aim(mix(scene_.camera.rim(), rim, jumped_ ? 1 : eased(0.15, passed_)));
     }
     staging_.shows_around = goes_on();
+    staging_.lets_haze = is_full(quality_);
     staging_.lean = from_behind_ && before.is_around() ? SolidThings::leaning(before) : Staging::kLean;
     staging_.update(jumped_, lighting_.lamps(), scene_.flames_on_walls());
     // Start in the hall below, one row at a time, so that the clouds are there at the first sight of the roof.

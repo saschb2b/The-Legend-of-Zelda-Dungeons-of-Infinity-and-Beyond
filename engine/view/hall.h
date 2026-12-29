@@ -63,14 +63,16 @@ struct Hall {
     float flash = 0;           // so much of the lightning far away one sees (Night::far), if it does not fall in through tall windows
     std::vector<Lamp> (*lights)(const StoreySite& site) = nullptr;  // Two or three places of light that only what rises takes, and the more of it in that flash:
                                // daylight in an opening falls on the stones beside it. A dark room has none, unless something shines there by itself
+    bool lights_each = false;  // Each of them shines on nothing but the wall it is nearest to. So every wall has room for as many as a picture has for all (Lamps::kMost)
     std::vector<UpperStorey::Seam> (*seams)(const StoreySite& site) = nullptr;
     void (*hang)(StoreySite& site, RoomFire& stall) = nullptr;  // where the light above a seller's rug hangs
     Colour back;               // the dark behind all that
+    bool keeps_air = false;    // The room below has a light of its own that was made for it, and only the dark behind it changes (in)
     StoreyMoment::Habit moment;  // what goes by up there,
     StoreyGlow::Habit glow;      // and the light of what glows there: its colour on the stone beside it, and how it beats
 
     // That of a room, or nullptr for one that is none. `floor` is the game's number, 0 to 13.
-    static const Hall* of(int floor, bool is_outdoors, bool is_house);
+    static const Hall* of(int floor, bool is_outdoors, bool is_house, bool is_arcade = false);
     Mood in(Mood mood) const;  // nobody looks past its walls into the air any more
 };
 
