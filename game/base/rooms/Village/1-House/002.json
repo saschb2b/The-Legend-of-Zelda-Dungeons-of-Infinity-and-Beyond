@@ -1,0 +1,46 @@
+{
+  "id": 27379,
+  "type": "House",
+  "x": 256,
+  "y": 1792,
+  "width": 256,
+  "height": 256,
+  "name": "Store",
+  "properties": {
+    "ForceWallTheme": 12,
+    "House_MapGridX": 1,
+    "House_MapGridY": 7
+  },
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Objs": [
+    {"id":28736, "gid":85, "type":"Foods", "x":72, "y":40, "width":120, "height":32, "name":"Store"},
+    {"id":28739, "gid":85, "type":"Foods", "x":144, "y":96, "width":56, "height":32, "name":"Store"},
+    {"id":28784, "gid":85, "type":"Foods", "x":56, "y":96, "width":56, "height":32, "name":"Store"},
+    {"id":28789, "gid":181, "x":80, "y":152, "width":16, "height":16},
+    {"id":28790, "gid":174, "x":40, "y":152, "width":8, "height":24},
+    {"id":28791, "gid":173, "x":48, "y":152, "width":32, "height":24},
+    {"id":28792, "gid":177, "x":80, "y":168, "width":16, "height":32},
+    {"id":28793, "gid":172, "x":80, "y":200, "width":16, "height":16},
+    {"id":28822, "gid":192, "x":80, "y":168, "width":16, "height":16},
+    {"id":28823, "gid":194, "x":80, "y":184, "width":16, "height":16},
+    {"id":28865, "gid":85, "type":"Foods", "x":152, "y":152, "width":56, "height":32, "name":"Store"},
+    {"id":29491, "gid":209, "type":"Sitting", "x":56, "y":168, "width":16, "height":23, "name":"Villager_ShopKeeper_Foods", "properties":{"Dialogue":"Welcome to the Food Mart", "NoWall":""}},
+    {"id":40487, "gid":189, "type":"1", "x":112, "y":16, "width":32, "height":16},
+    {"id":40509, "gid":186, "type":"0", "x":40, "y":32, "width":16, "height":24},
+    {"id":40510, "gid":186, "type":"1", "x":192, "y":32, "width":16, "height":24},
+    {"id":40511, "gid":186, "type":"2", "x":40, "y":56, "width":16, "height":24},
+    {"id":40512, "gid":186, "type":"1", "x":200, "y":56, "width":16, "height":24},
+    {"id":40513, "gid":188, "x":56, "y":40, "width":16, "height":16},
+    {"id":40514, "gid":188, "x":56, "y":56, "width":16, "height":16}
+  ],
+  "WallsUpper": [
+    {"id":27380, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":27381, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":27382, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":27383, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":27384, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":27385, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":27386, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":27387, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ]
+}

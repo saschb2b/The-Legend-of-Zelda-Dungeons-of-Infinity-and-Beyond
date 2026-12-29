@@ -47,6 +47,8 @@ public:
     // The files with these names in the pack are there from now on. Its bytes have to stay until the next call. Without names there are none
     // any more. False with a reason if the pack is damaged or has no such file.
     bool set_added(Bytes pack, const std::vector<std::string>& names, std::string& error);
+    // A prepared JSON file from the pack. Empty contents if this pack has none for that name.
+    bool read_level(std::string_view name, std::vector<uint8_t>& contents, std::string& error) const;
     // In the browser the saves come from a database, which takes a moment. Nothing may be read or written before.
     bool ready() const;
     // The other way round it takes a moment, too. This does not wait any longer for more changes, and says whether the database has them all.

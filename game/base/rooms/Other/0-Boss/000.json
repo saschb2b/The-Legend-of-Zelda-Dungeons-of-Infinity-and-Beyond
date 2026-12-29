@@ -1,0 +1,56 @@
+{
+  "id": 23159,
+  "type": "Boss",
+  "x": 360,
+  "y": 40,
+  "width": 256,
+  "height": 256,
+  "name": "Moldorm",
+  "RoomTransformationsAllowed": [true, false, false, false, false, false, false, false],
+  "Pit": [
+    {"id":39797, "gid":302, "x":80, "y":176, "width":96, "height":15},
+    {"id":39798, "gid":303, "x":64, "y":80, "width":15, "height":96},
+    {"id":39799, "gid":304, "x":176, "y":80, "width":15, "height":96},
+    {"id":39800, "gid":305, "x":80, "y":64, "width":96, "height":15},
+    {"id":39801, "gid":306, "x":64, "y":176, "width":16, "height":16},
+    {"id":39802, "gid":307, "x":176, "y":176, "width":16, "height":16},
+    {"id":39803, "gid":308, "x":64, "y":64, "width":16, "height":16},
+    {"id":39804, "gid":309, "x":176, "y":64, "width":16, "height":16}
+  ],
+  "Holes": [
+    {"id":30689, "gid":46, "x":32, "y":144, "width":48, "height":80},
+    {"id":30690, "gid":46, "x":176, "y":32, "width":48, "height":80},
+    {"id":30691, "gid":46, "x":80, "y":176, "width":24, "height":48},
+    {"id":30692, "gid":46, "x":168, "y":176, "width":56, "height":48},
+    {"id":30693, "gid":46, "x":32, "y":32, "width":72, "height":48},
+    {"id":30694, "gid":46, "x":152, "y":32, "width":24, "height":48}
+  ],
+  "Objs": [
+    {"id":39805, "gid":224, "type":"Light", "x":16, "y":96, "width":24, "height":32},
+    {"id":39808, "gid":225, "type":"Light", "x":216, "y":128, "width":24, "height":32}
+  ],
+  "WallsUpper": [
+    {"id":23143, "gid":9, "x":16, "y":216, "width":24, "height":24},
+    {"id":23144, "gid":10, "x":216, "y":216, "width":24, "height":24},
+    {"id":23145, "gid":11, "x":16, "y":16, "width":24, "height":24},
+    {"id":23146, "gid":12, "x":216, "y":16, "width":24, "height":24},
+    {"id":23147, "gid":32, "x":40, "y":16, "width":176, "height":24},
+    {"id":23148, "gid":31, "x":216, "y":40, "width":24, "height":176},
+    {"id":23149, "gid":30, "x":16, "y":40, "width":24, "height":176},
+    {"id":23150, "gid":29, "x":40, "y":216, "width":176, "height":24}
+  ],
+  "Doors": [
+    {"id":23151, "gid":1, "x":112, "y":216, "width":32, "height":24},
+    {"id":23152, "gid":4, "x":112, "y":16, "width":32, "height":24}
+  ],
+  "WallsLower": [
+    {"id":39789, "gid":19, "x":40, "y":40, "width":24, "height":24},
+    {"id":39790, "gid":20, "x":192, "y":40, "width":24, "height":24},
+    {"id":39791, "gid":17, "x":40, "y":192, "width":24, "height":24},
+    {"id":39792, "gid":18, "x":192, "y":192, "width":24, "height":24},
+    {"id":39793, "gid":25, "x":64, "y":192, "width":128, "height":24},
+    {"id":39794, "gid":26, "x":40, "y":64, "width":24, "height":128},
+    {"id":39795, "gid":28, "x":64, "y":40, "width":128, "height":24},
+    {"id":39796, "gid":27, "x":192, "y":64, "width":24, "height":128}
+  ]
+}
