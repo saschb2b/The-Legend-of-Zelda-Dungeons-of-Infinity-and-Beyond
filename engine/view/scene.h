@@ -188,6 +188,7 @@ public:
         RoomSlide slide = {};
         const BrokenThings* broken = nullptr;  // what has broken in the rooms
         const PoolGame* pool = nullptr;  // and the game at the table of the pub
+        const IceGame* ice = nullptr;
     };
     // Draws all of it. Gives the canvas with the scene.
     int draw(const Contents& contents);

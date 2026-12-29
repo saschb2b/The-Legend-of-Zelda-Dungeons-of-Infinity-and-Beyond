@@ -3,7 +3,7 @@
 // MISSES is a word of 0 and 1, one for each of his strokes: with 1 he is a little beside it. For the test of the rules and for films.
 
 function NovaBot_Pool(bot, task) {
-    if (!instance_exists(oNovaPool) || !NovaPool_Plays()) {
+    if (!instance_exists(oNovaPool) || !NovaPlay_Plays(oNovaPool)) {
         if (bot.phase > 0) {
             NovaBot_Say("pool: away from the table");
             return true;

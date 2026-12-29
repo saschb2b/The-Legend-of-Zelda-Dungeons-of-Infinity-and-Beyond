@@ -19,8 +19,6 @@ using Paint = Modeller::Paint;
 using Box = PaintBox;
 
 Paint wood(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kWood, light); }
-// Its grain runs from below to above.
-Paint upright(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kWood, light, 0.7, kGrownUp); }
 Paint stone(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kStone, light); }
 Paint iron(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kIron, light); }
 Paint embers(PaintBox::Colour colour, double light = 1) { return painted(colour, Matter::kFire, light, 1); }
@@ -254,133 +252,9 @@ void add_plain_fireplace(Modeller& to, int seed) { add_fireplace(to, seed, add_p
 void add_plain_stove(Modeller& to, int seed) { add_stove(to, seed, add_plain_pan); }
 void add_cold_range(Modeller& to, int seed) { add_range(to, seed, nullptr); }
 
-// Staves between broad wooden hoops, a rim of the same wood, and a lid of upright boards that lies a little deeper
-struct StaveTones {
-    Paint stave, hoop, foot, board, gap;
-};
-void add_staved(Modeller& to, const StaveTones& tones, int seed) {
-    constexpr double kX = 8, kY = 16.2, kFlat = 0.88;
-    const auto around = [&](double radius) { return oval({kX, kY}, radius, radius * kFlat, to.is_fine() ? 22 : 10); };
-    // No false dark strips over the wood. Each stave turns into the joint,
-    // from its damp foot to the upper hoop.
-    const int count = to.is_fine() ? 16 : 12;
-    const auto run = [&](double low, double r1, double high, double r2, Paint paint) {
-        for (int i = 0; i < count; i++) {
-            Paint own = paint;
-            own.light *= 0.90 + 0.22 * chance(seed, i, 241);
-            to.shell(to.is_fine() ? 3 : 1, 1, own, [&](double u, double v) {
-                const bool joint = to.is_fine() && (u == 0 || u == 1);
-                const double across = u == 0 || u == 1 ? u : u < 0.5 ? 0.08 : 0.92;
-                const double a = 6.28318530718 * (0.25 - (i + across - 0.5) / count);
-                const double r = (v > 0 ? r1 : r2) - (joint ? 0.32 : 0);
-                return Vector{kX + r * std::cos(a), kY + r * std::sin(a) * kFlat, v > 0 ? low : high};
-            });
-        }
-    };
-    run(0, 5.86, 3.46, 6.68, tones.foot);
-    to.turned(kX, kY, {{6.52, 3.38}, {7.14, 3.64}, {7.22, 5.22}, {6.86, 5.48}}, tones.hoop, kFlat);
-    run(5.43, 6.83, 9.56, 7.12, tones.stave);
-    to.turned(kX, kY, {{7.12, 9.55}, {7.5, 9.83}, {7.52, 11.34}, {7.07, 11.72}}, tones.hoop, kFlat);
-    run(11.71, 7.07, 17.14, 6.41, tones.stave);
-    to.turned(kX, kY, {{6.4, 17}, {7, 18}, {7, 19.4}, {6.4, 20.2}, {5.4, 20.2}, {5, 19}, {5, 18}}, tones.hoop, kFlat);
-    to.plate(around(5.1), {kX, kY}, 17.4, 18.2, 0.1, tones.gap);
-    // Three boards with gaps between them
-    for (const double x : {-3.3, 0.0, 3.3}) {
-        const double half = x == 0 ? 1.4 : 1, reach = std::sqrt(std::max(26 - x * x, 0.0)) * kFlat - (x == 0 ? 0 : 0.5);
-        to.block({kX + x - half, kY - reach, 17.8}, {kX + x + half, kY + reach, 18.9 + 0.2 * chance(seed, static_cast<int>(x), 230)}, 0.35, tones.board);
-    }
-    if (!to.is_fine()) return;
-    for (const double x : {-6.0, 6.0}) to.block({kX + x - 0.7, kY - 0.6, 19.9}, {kX + x + 0.7, kY + 0.2, 20.4}, 0.1, tones.gap);
-}
-// It has stood there for so long that it is dark and a little green, most of all at its foot.
-void add_old_barrel(Modeller& to, int seed) { add_staved(to, {upright(Box::kBark, 0.74), wood(Box::kOlive, 0.70), upright(Box::kMossyStone, 0.70), wood(Box::kOlive, 0.76), wood(Box::kHollow, 0.8)}, seed); }
-void add_light_barrel(Modeller& to, int seed) { add_staved(to, {upright(Box::kBrown, 1.02), wood(Box::kHoney, 0.95), upright(Box::kDark, 0.9), wood(Box::kHoney, 0.95), wood(Box::kDark, 0.8)}, seed); }
-
-// A stave ends at the edge of each iron hoop. Its narrow bevel meets the next stave
-// down in the joint. The end grain is visible all the way round the sunken lid.
-struct RedBarrel {
-    static constexpr double kX = 8, kY = 16.2, kFlat = 0.88, kTurn = 6.283185307179586;
-    int count, index;
-
-    Vector point(double part, double radius, double z) const {
-        const double a = kTurn * (0.25 - (index + part - 0.42) / count);
-        return {kX + radius * std::cos(a), kY + radius * std::sin(a) * kFlat, z};
-    }
-
-    void stave(Modeller& to, int seed, int course) const {
-        const auto own = [&](int n) { return chance(seed, index, n); };
-        const double top = 20.02 + 0.46 * own(231), wear = own(232), lean = 0.7 * own(233) - 0.35;
-        const double worn = 3.26 + 1.66 * own(234), lip = 6.46 + 0.28 * own(235);
-        const Paint wine = upright(Box::kDarkRed, 0.74 + 0.26 * own(236)), bare = upright(Box::kBrown, 0.61 + 0.19 * own(237));
-        const auto strip = [&](double r1, double z1, double slope1, double r2, double z2, double slope2, const Paint& paint) {
-            to.shell(3, 1, paint, [&](double u, double v) {
-                const bool joint = u == 0 || u == 1;
-                const double across = joint ? u : u < 0.5 ? 0.075 : 0.925;
-                const double z = v > 0 ? z1 + slope1 * across : z2 + slope2 * across;
-                return point(across, (v > 0 ? r1 : r2) - (joint ? 0.39 : 0), z);
-            });
-        };
-        if (course == 0) {
-            strip(5.83, 0, 0, 6.62, worn, lean, bare);
-            strip(6.62, worn, lean, 7.01, 6.54, 0, wine);
-            return;
-        }
-        if (course == 1) {
-            // Where a hoop slipped, the red has rubbed away to a sliver of oak.
-            if (to.is_fine() && wear > 0.42) {
-                strip(7.21, 8.44, 0, 7.23, 8.54, 0.82 * wear, bare);
-                strip(7.23, 8.54, 0.82 * wear, 7.14, 12.62, 0, wine);
-            } else strip(7.21, 8.44, 0, 7.14, 12.62, 0, wine);
-            return;
-        }
-        strip(6.99, 14.54, 0, lip, top - 0.48, 0, wine);
-        const Paint end = wood(wear > 0.72 ? Box::kBrown : Box::kRed, 0.69 + 0.23 * own(236));
-        to.shell(3, 3, end, [&](double u, double v) {
-            const bool joint = u == 0 || u == 1;
-            const double across = joint ? u : u < 0.5 ? 0.075 : 0.925;
-            if (v == 1) return point(across, lip - (joint ? 0.39 : 0), top - 0.48);
-            const double radius = v == 0 ? 5.18 : v < 0.5 ? 5.12 : lip - 0.3;
-            return point(across, radius, (v == 0 ? 18.28 : top) - (joint ? 0.28 : 0));
-        });
-    }
-};
-
-void add_red_barrel(Modeller& to, int seed) {
-    constexpr double kX = RedBarrel::kX, kY = RedBarrel::kY, kFlat = RedBarrel::kFlat;
-    const int count = to.is_fine() ? 16 : 12;
-    const auto staves = [&](int course) {
-        for (int i = count / 2; i > 0; i--) {
-            RedBarrel{count, i}.stave(to, seed, course);
-            RedBarrel{count, 1 - i}.stave(to, seed, course);
-        }
-    };
-    // Each run of staves hides the far side of the hoop below it.
-    const Paint iron_band = painted(Box::kDarkIron, Matter::kIron, 0.86, 0.56);
-    staves(0);
-    to.turned(kX, kY, {{6.88, 6.54}, {7.38, 6.74}, {7.56, 8.09}, {7.14, 8.44}}, iron_band, kFlat);
-    staves(1);
-    to.turned(kX, kY, {{7.06, 12.62}, {7.48, 12.81}, {7.36, 14.26}, {6.86, 14.54}}, iron_band, kFlat);
-    to.turned(kX, kY, {{5.24, 17.76}, {5.24, 18.23}, {0.18, 18.23}}, wood(Box::kUmber, 0.55), kFlat);
-    for (int i = 0; i < 3; i++) {
-        const double y = kY + (i - 1) * 2.64, half = i == 1 ? 4.81 : 3.72;
-        to.block({kX - half, y - 1.22, 18.23}, {kX + half, y + 1.22, 18.79 + 0.21 * chance(seed, i, 230)}, 0.24, wood(Box::kBrown, 0.81 + i * 0.06));
-    }
-    staves(2);
-    // The scarf joints on the fronts of the hoops have worn bright at the rivets.
-    Modeller face = to.upright({kX, kY + 7.43 * kFlat, 0});
-    for (double z : {7.49, 13.58}) {
-        face.block({-1.08, -z - 0.73, -0.33}, {1.08, -z + 0.73, 0.28}, 0.26, painted(Box::kDullGold, Matter::kSteel, 0.94));
-        if (to.is_fine()) {
-            for (double x : {-0.62, 0.62}) {
-                face.shell(2, 2, iron(Box::kSoot), [&](double u, double v) {
-                    const bool middle = u == 0.5 && v == 0.5;
-                    const double wide = u == 0.5 || v == 0.5 ? 0.55 : 0.38;
-                    return Vector{x + (u - 0.5) * wide, -z + (v - 0.5) * wide, middle ? 0.47 : 0.28};
-                });
-            }
-        }
-    }
-}
+void add_old_barrel(Modeller& to, int seed) { ModelFiles::put_wood(to, ModelFiles::kOldBarrel, seed); }
+void add_light_barrel(Modeller& to, int seed) { ModelFiles::put_wood(to, ModelFiles::kLightBarrel, seed); }
+void add_red_barrel(Modeller& to, int seed) { ModelFiles::put_wood(to, ModelFiles::kRedBarrel, seed); }
 
 // Slats of warm wood that somebody has nailed into a box, with a pale rope to carry it by. Some of what was bought is still in it.
 void add_crate(Modeller& to, int seed) {

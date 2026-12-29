@@ -176,6 +176,16 @@ void Tester::choices() {
         graphics.submit();
     }
     failures.check(test::calls["BufferData"] == 0, "twenty parts of a map send " + std::to_string(test::calls["BufferData"]) + " buffers");
+    const size_t blocks = graphics.count_blocks();
+    for (int version = 1; version <= 10; version++) {
+        for (int part = 0; part < 20; part++) {
+            more[part].first = version;
+            graphics.set_view(20 + static_cast<float>(part / 5 * 40), 30, kWidth, kHeight, {0, 0, kWidth, kHeight});
+            map.draw(0, 0, 0, more[part].choice());
+        }
+        graphics.submit();
+    }
+    failures.check(graphics.count_blocks() == blocks, "new versions reuse old blocks (" + std::to_string(graphics.count_blocks()) + " after " + std::to_string(blocks) + ")");
     graphics.reset_target();
     graphics.remove_texture(surface);
 }

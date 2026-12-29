@@ -19,11 +19,11 @@ SHARED = ('platforms/build.py', 'platforms/__init__.py', 'platforms/docker/sdl2.
 OWN = {
     'android': ('platforms/apk/', 'engine/android/'),
     'handheld': ('platforms/handheld/',),
-    'linux': ('platforms/linux/', *SHARED),
+    'linux': ('platforms/linux/', 'platforms/recomplauncher.json', *SHARED),
     'switch': ('platforms/switch/',),
     'web': ('platforms/browser/', 'tests/platforms/browser.mjs', 'tests/platforms/chrome.mjs', 'tests/platforms/original.sh'),
-    'windows': ('platforms/windows/',),
-    'apple': ('platforms/macos/', 'platforms/ios/', 'tests/platforms/simulator.py'),
+    'windows': ('platforms/windows/', 'platforms/recomplauncher.json'),
+    'apple': ('platforms/macos/', 'platforms/recomplauncher.json', 'platforms/ios/', 'tests/platforms/simulator.py'),
 }
 # Where a package is started. With `play` it also loads the original, plays into the first field and brings itself up to date.
 MACHINES = {

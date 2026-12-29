@@ -1191,6 +1191,18 @@ sprite sNovaFair_Bulb
   speed 0
   pictures 6 pictures/sNovaFair_Bulb.png
 
+sprite sNovaDance_Glass
+  size 64 64
+  origin 32 32
+  box 0 0 63 63
+  pictures 2 pictures/sNovaDance_Glass.png
+
+sprite sNovaDance_Feather
+  size 64 28
+  origin 32 14
+  box 0 0 63 27
+  pictures 1 pictures/sNovaDance_Feather.png
+
 sprite sNovaFair_Feather
   size 7 6
   origin 3 5
@@ -1396,6 +1408,24 @@ sprite sNovaLantern_Light
   box 0 0 11 5
   speed 0
   pictures 40 pictures/sNovaLantern_Light.png
+
+sprite sNovaIce_Table
+  size 72 50
+  origin 36 30
+  box 0 0 71 49
+  pictures 1 pictures/sNovaIce_Table.png
+
+sprite sNovaIce_Large
+  size 216 150
+  origin 108 60
+  box 0 0 215 149
+  pictures 1 pictures/sNovaIce_Large.png
+
+sprite sNovaIce_Slab
+  size 960 992
+  origin 0 0
+  box 0 0 959 991
+  pictures 1 pictures/sNovaIce_Slab.png
 
 sprite sNovaPool_Table
   size 135 196
@@ -1632,8 +1662,24 @@ object oNovaDraught
   parent oEffects
 
 # The game at the pool table. Invisible for the same reason
-object oNovaPool
+object oNovaPlay
   parent oNovaArcade
+  invisible
+
+object oNovaDance
+  parent oNovaPlay
+  invisible
+
+object oNovaPool
+  parent oNovaPlay
+  invisible
+
+object oNovaIceTable
+  parent oNovaArcade
+  invisible
+
+object oNovaIce
+  parent oNovaPlay
   invisible
 
 room Room_Title
@@ -1675,16 +1721,22 @@ file models/village/drawers.glb
 file models/village/glass-case.glb
 file models/village/jar-shelf.glb
 file models/village/jug-shelf.glb
+file models/village/laid-trunk-table.glb
+file models/village/light-barrel.glb
 file models/village/long-drawers.glb
 file models/village/low-bed.glb
+file models/village/old-barrel.glb
 file models/village/open-bed.glb
 file models/village/pegged-table.glb
+file models/village/red-barrel.glb
 file models/village/round-stool.glb
 file models/village/shop-sign.glb
 file models/village/short-drawers.glb
 file models/village/slab-table.glb
+file models/village/square-stool.glb
 file models/village/three-legged-stool.glb
 file models/village/till.glb
+file models/village/trunk-table.glb
 file models/village/wardrobe.glb
 file models/village/waved-table.glb
 

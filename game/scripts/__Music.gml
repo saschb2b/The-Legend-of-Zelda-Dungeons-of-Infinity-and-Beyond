@@ -152,7 +152,7 @@ function Music_Fade(_FadeToGain = 0, _Frames = SongFadeLen_CameraTransition, Nex
 
 function _Music_SetGain(_NewGain, _Time = 0){
 	oMusic.SongPlaying_Gain = clamp(_NewGain, 0, 1);
-	audio_sound_gain(oMusic.SongPlaying_Inst, oMusic.SongPlaying_Gain * global.NovaParty.loud * NovaPool_SongIs(), _Time);
+	audio_sound_gain(oMusic.SongPlaying_Inst, oMusic.SongPlaying_Gain * global.NovaParty.loud * NovaPlay_SongIs(), _Time);
 }
 
 function Music_Mute(_Status){

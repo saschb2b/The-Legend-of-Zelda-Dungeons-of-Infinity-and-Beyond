@@ -134,13 +134,20 @@ bool Home::open(Options& options, bool anyway) {
     if (!renamed.empty()) log_line("%s", renamed.c_str());
     if (anyway) log_line("Another program has these saves open. Nobody could be told, so this one goes on");
     options.folder = options.keep = folder.path;
+    if (by_launcher()) {
+        options.keep += "/cache";
+        if (!make_folder(options.keep, error)) log_line("The cache folder cannot be made: %s", error.c_str());
+        // Before the window creates a context. Driver caches also stay out of the player's backups.
+        set_environment("MESA_SHADER_CACHE_DIR", options.keep);
+        set_environment("__GL_SHADER_DISK_CACHE_PATH", options.keep);
+    }
     options.at_home = folder.given_by_system;
     options.tries_hdr = Window::has_new_hdr() && (plays || environment("BEYOND_TEST_HDR_TRIAL") == "1");
-    const bool nobody_played = options.tries_hdr && HdrTrial::was_left(folder.path), leaves_hdr = nobody_played || (plays && lost && ended_with_hdr(before));
-    if (nobody_played) log_line("The start before had HDR, and nobody played on with it. So that is off now, until somebody chooses it again");
-    else if (leaves_hdr) log_line("It ended in its first pictures with HDR. So that is off now, until somebody chooses it again");
-    read_choices(options, leaves_hdr);
-    if (nobody_played) HdrTrial::forget(folder.path);
+    std::string no_hdr = options.tries_hdr ? HdrTrial::refuses(folder.path) : "";
+    if (no_hdr.empty() && plays && lost && ended_with_hdr(before)) no_hdr = "It ended in its first pictures with HDR";
+    if (!no_hdr.empty()) log_line("%s. So that is off now, until somebody chooses it again", no_hdr.c_str());
+    read_choices(options, !no_hdr.empty());
+    if (!no_hdr.empty()) HdrTrial::forget(folder.path);
     return true;
 }
 

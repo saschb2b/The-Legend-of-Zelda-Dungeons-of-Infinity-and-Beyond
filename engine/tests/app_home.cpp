@@ -114,6 +114,26 @@ void write(const std::string& name, const std::string& text) {
     check(write_file(kFolder + "/" + name, {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error), name + " is there: " + error);
 }
 
+// Only the launcher has this folder. With its setup disabled, there are no arguments.
+void check_launcher() {
+    const std::string mesa = environment("MESA_SHADER_CACHE_DIR"), nvidia = environment("__GL_SHADER_DISK_CACHE_PATH");
+    for (const bool with_args : {true, false}) {
+        const std::string data = kFolder + (with_args ? "/chosen" : "/without arguments");
+        set_environment("RECOMPLAUNCHER", with_args ? "1" : "");
+        set_environment("RECOMPLAUNCHER_DATA", with_args ? "" : data);
+        Options options;
+        if (with_args) options.data = data;
+        Home home;
+        check(home.open(options), "the launcher opens the game");
+        check(options.folder == data && options.saves == data + "/savedata" && options.log == data + "/log.txt", "all in the launcher folder");
+        check(options.keep == data + "/cache" && std::filesystem::is_directory(options.keep), "a separate folder for caches");
+        check(environment("MESA_SHADER_CACHE_DIR") == options.keep && environment("__GL_SHADER_DISK_CACHE_PATH") == options.keep, "driver caches");
+    }
+    set_environment("RECOMPLAUNCHER_DATA", "");
+    set_environment("MESA_SHADER_CACHE_DIR", mesa);
+    set_environment("__GL_SHADER_DISK_CACHE_PATH", nvidia);
+}
+
 // What the game has kept of the player's choices for the window counts from the first picture on.
 void check_choices(const std::string& text, bool window, bool hdr, float white, float light = 0) {
     write("savedata/options.ini", text);
@@ -171,7 +191,7 @@ void check_trial(const std::string& notes, const std::string& file, bool wanted,
     check_same(read("savedata/options.ini"), kept, what + ": the choices after that");
     check_same(read("hdr.txt"), notes_after, what + ": the notes after that");
     const bool says_so = read("log.txt").find("nobody played on with it") != std::string::npos;
-    check(says_so == (!by_test && notes.find("on trial") == 0), what + ": whether the log says why");
+    check(says_so == (!by_test && !wanted && notes.find("on trial") == 0), what + ": whether the log says why");
 }
 
 // As on Windows, which had no row for it up to beta.7.
@@ -188,12 +208,17 @@ void check_trials() {
     check_trial("", on, true, on, "");
     check_trial("good on a chip\n", "", true, "", "good on a chip\n");
     // It does not matter how that start ended, nor whether somebody had chosen it before.
-    check_trial("on trial\n", "", false, "[Display]\r\nHDR=\"0.000000\"\r\nHDRLight=\"0.000000\"\r\n", "nothing");
-    check_trial("on trial\ngood on a chip\n", on, false, on_after, "good on a chip\n");
-    check_trial("on trial\n", off, false, "[Display]\r\nHDRWhite=\"0.000000\"\r\nHDR=\"0.000000\"\r\nHDRLight=\"0.000000\"\r\n", "nothing");
+    const std::string black = "on trial, moved 0\n", none = "[Display]\r\nHDR=\"0.000000\"\r\nHDRLight=\"0.000000\"\r\n";
+    check_trial(black, "", false, none, "nothing");
+    check_trial(black + "good on a chip\n", on, false, on_after, "good on a chip\n");
+    check_trial(black, off, false, "[Display]\r\nHDRWhite=\"0.000000\"\r\nHDR=\"0.000000\"\r\nHDRLight=\"0.000000\"\r\n", "nothing");
+    // Its pictures were seen to move, for the second time in a row and for the third. 3.0.0 did not look, and whoever comes from there has one more try.
+    check_trial("on trial, moved 2\n", "", true, "", "on trial, moved 2\n");
+    check_trial("on trial, moved 3\n", "", false, none, "nothing");
+    check_trial("on trial\n", "", true, "", "on trial\n");
     // A test looks, and changes nothing.
-    check_trial("on trial\n", off, false, off, "on trial\n", true);
-    check_trial("on trial\n", "", true, "", "on trial\n", true);
+    check_trial(black, off, false, off, black, true);
+    check_trial(black, "", true, "", black, true);
     remove_file(kFolder + "/hdr.txt");
     set_environment("BEYOND_OPENGL", before);
 }
@@ -216,6 +241,7 @@ int main() {
     check_second();
     check_left_lock();
     check_privacy();
+    check_launcher();
     std::filesystem::create_directories(kFolder + "/savedata", unknown);
 #ifdef __APPLE__
     check_driver("", true, false, false);

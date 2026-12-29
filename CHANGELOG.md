@@ -6,7 +6,25 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
-- Up to four friends can play on separate devices on the same home network. Choose **Together** and share the four pictures on the invitation. The browser still offers play on one screen.
+## 3.0.1 (2026-12-29)
+
+Walk right up to a shop counter. You can read the prices even when a friend is about to join. This small update also puts the buttons back where you want them on a phone and gets you into the game sooner on Low.
+
+[See the changes](docs/releases/v3.0.1.md) · [Playing on your system](docs/PLATFORMS.md)
+
+### Handhelds, PCs, phones and the browser
+
+- **The first start in Low prepares its shaders faster.** Unused branches and loops are left out of Low's shaders instead of staying compiled behind zeros, with the same picture on every floor.
+
+### Fixes
+
+- **The invitation to join no longer covers prices in the shop.** The light and the word move together to a free spot beside you.
+- **Butterflies stay outside the pond cave.** Bird shadows, pollen, petals and leaves stay under the open sky too.
+- **The shop lantern in the tower hangs clear of the wall.**
+- **The rows in Options have more room.** Accents and letters stay clear of the row above. The pause menu says how to play together, and names and buttons have more room on the hero screen and map.
+- **On a Mac whose graphics driver needs many minutes for the HD-2D view, the game now starts in the flat view.** That is probably every Mac with an AMD chip. We could only try it on Macs without a graphics chip. You can still turn HD-2D on under **Options > Display**.
+- **"Defaults" works on a phone held upright without HD-2D, too.** The buttons on the glass go back to their usual places again. It stayed grey there, whatever you had moved.
+- **The merchant and the goods stay in view.** In a dungeon shop, names and prices move aside when you stand below the goods.
 
 ## 3.0.0 (2026-12-29)
 
