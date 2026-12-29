@@ -37,6 +37,8 @@ materials = {}
 original = path.read_bytes()
 chest = path.stem in ('chest', 'golden-chest', 'large-chest', 'ribbon-chest', 'red-present', 'green-present')
 drawn = {'block': 'sItem_TreasureBlock', 'pot': 'pot', 'torch': 'sTorch', 'spiked-block': 'sSpikeBlock'}.get(path.stem, '')
+tiled = any(palette.get(name, {}).get('drawing') == 'tile'
+            for parts in (source or {}).values() for _, faces in parts.values() for name, _, _ in faces)
 needs_lock = chest and not path.stem.endswith('present')
 
 
@@ -56,7 +58,7 @@ def build(collection, name, origin, faces):
                 if at not in poly:
                     poly.append(at)
                     directions.append(blender(corners[n][1]))
-                    if drawn:
+                    if drawn or tiled:
                         u, v = corners[n][2]
                         uv.append((u, 1 - v))
             if len(poly) >= 3:
@@ -150,7 +152,7 @@ def signature(ignore_scale=False):
             result.append(tuple((tuple(p.vertices), p.material_index, p.use_smooth) for p in mesh.polygons))
             result.append(tuple(e.use_edge_sharp for e in mesh.edges))
             result.append(tuple(tuple(n.vector) for n in mesh.corner_normals))
-            if drawn:
+            if drawn or tiled:
                 for layer in mesh.uv_layers:
                     result.append(tuple(tuple(p.uv) for p in layer.data))
     return result
@@ -357,7 +359,7 @@ def save():
             filepath=str(temp), export_format='GLB', export_apply=True,
             export_animations=False, export_skins=False, export_morph=False,
             export_image_format='NONE', export_cameras=False, export_lights=False,
-            export_texcoords=bool(drawn), export_normals=True, use_active_scene=True)
+            export_texcoords=bool(drawn or tiled), export_normals=True, use_active_scene=True)
         if 'FINISHED' not in status:
             raise ValueError('Blender could not export this mesh.')
         binary.read(temp)
@@ -437,12 +439,14 @@ def setup():
             group.hide_viewport = group.hide_render = True
     # A carving uses indexed tints of its own drawing. Only the slot
     # numbers travel with it, so it has its own swatches in the editor.
+    global tiled
+    tiled |= any(palette.get(m.name, {}).get('drawing') == 'tile' for m in bpy.data.materials)
     carved = any(name.startswith('carving-') for parts in (source or {}).values()
                  for _, faces in parts.values() for name, _, _ in faces)
     carved |= any(m.name.startswith('carving-') for m in bpy.data.materials)
     for name, info in (binary.carving_palette() if carved else palette).items():
         if 'drawing' in info:
-            if info['drawing'] != drawn:
+            if info['drawing'] != drawn and not (info['drawing'] == 'tile' and not chest and not drawn):
                 continue
         elif ('patch' in info) != bool(chest or drawn):
             continue

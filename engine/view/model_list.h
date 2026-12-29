@@ -1,5 +1,6 @@
 // Included twice with different definitions of MODEL, once for the enum and once for the records.
 // Keep paths alphabetical. Optional tile drawings give a column and row in tiles, width and height in pixels.
+MODEL(kGravestone, "catacombs/gravestone", {120, 22, 32, 32})
 MODEL(kBlock, "everywhere/block")
 MODEL(kChest, "everywhere/chest")
 MODEL(kGolden, "everywhere/golden-chest")
