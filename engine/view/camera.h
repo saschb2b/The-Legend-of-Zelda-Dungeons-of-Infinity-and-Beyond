@@ -138,6 +138,8 @@ public:
     // For a moment everything is so much larger around a point of the picture, which stays where it is. 1 and more, so nothing comes
     // into the picture that is not in it anyway.
     void come_near(const Point& around, double size);
+    // The eye goes `part` of the way to right before this place, and the picture goes on showing the same part of the floor. So what stands there no longer leans aside. After aim().
+    void go_before(double at_x, double at_y, double part);
 
     Matrix projection() const;
     Matrix on_floor(double height) const;          // the same, but in each row everything is as far away as a level floor at this height (depths_of_floor)

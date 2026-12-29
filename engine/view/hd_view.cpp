@@ -37,7 +37,7 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
     : world_(world), drawing_(drawing), graphics_(drawing.graphics), picture_(picture), own_shaders_(first ? nullptr : std::make_unique<ShaderSet>(drawing.graphics)),
       shaders_(first ? first->shaders_ : *own_shaders_), rooms_(world, drawing.graphics),
       games_(world.game), walker_(world.game), things_(world, rooms_, games_), lighting_(world, rooms_, &draughts_), staging_(world, rooms_, lighting_), stairwell_(drawing.graphics, shaders_, world, rooms_),
-      hen_(world.game), effects_(world, drawing, rooms_, lighting_, &tossing_),
+      hen_(world.game), pool_(world.game), effects_(world, drawing, rooms_, lighting_, &tossing_),
       scene_(drawing.graphics, shaders_, rooms_), workshop_(shaders_, rooms_, scene_.plants(), scene_.shades(), scene_.returned(), scene_.skins(), scene_.near_ground()), remembered_(drawing.graphics, rooms_), broken_(rooms_),
       lens_(drawing.graphics, shaders_), fringe_(drawing.graphics, shaders_), sides_(world.game),
       horizon_(drawing, shaders_, find_sprite(world.game, "sNovaPlace_Far")), wanted_(world.memory.names.number("NovaHDView")),
@@ -387,6 +387,7 @@ bool HdView::begin_view() {
     TiltedCamera::Point around = scene_.camera.project(stage.spot.at.x, stage.spot.at.y, stage.spot.at.z);
     around.y += (scene_.camera.height() - scene_.camera.sides().bottom - around.y) * stage.low;
     if (!from_behind_) scene_.camera.come_near(around, is_coarse() ? 1 : stage.near);  // where every pixel of a figure is one of the scene none can become a little larger
+    if (!from_behind_ && stage.close.part > 0) go_close(stage.close);
     effects_.begin(last_, scene_.camera);
     for (int i = 0; i < 4; i++) floors_[i] = world_.layers.find(kFloorLayers[i]);
     if (Instance* const pond = world_.first(pond_)) {
@@ -788,6 +789,7 @@ void HdView::end() {
     }
     raise_finds(stands_, scene_.camera);
     hen_.sit(drawing_, rooms_, things_, world_.first(things_.link()), effects_.passed(), stands_);
+    pool_.follow(world_, passed_, stands_);
     if (part_.glides || from_behind_) Between::number(stands_);  // Thinning, too, tells them apart by that
     if (from_behind_) show_side();
     tossing_.move(stands_, scene_.camera, effects_.passed());
@@ -899,6 +901,7 @@ void HdView::look_back(float early) {
     between_.look_back(early, stands_, scene_.camera);
     lighting_.look_back(early);
     effects_.look_back(early);
+    pool_.look_back(early);
 }
 
 // Also in rooms that are not in this picture: whatever a friend pushes aside there lies aside for everybody.
@@ -961,7 +964,21 @@ void HdView::focus() {
     }
     double first = 1, last = 0;
     for (const Heroes::Place& hero : heroes_) first = std::min(first, row_of(hero.x, hero.y)), last = std::max(last, row_of(hero.x, hero.y));
+    if (staging_.stage().close.part > 0.3f) first = 0, last = 1;  // What the picture goes to is all of it, and the stage makes the rest soft.
     lens_.focus(first, last, boss, lighting_.between_walls(), jumped_ ? 1 : eased(0.2, passed_));
+}
+
+// The eye goes to right before that place, and all of the picture gets larger around the one that brings it into the middle. Where a pixel of a figure is one of the scene each of them becomes
+// some whole ones.
+void HdView::go_close(const Stage::Close& close) {
+    TiltedCamera& camera = scene_.camera;
+    camera.come_near({}, 1);
+    camera.go_before(close.at.x, close.at.y, static_cast<double>(close.part));
+    const TiltedCamera::Point at = camera.project(close.at.x, close.at.y, close.at.z);
+    const double times = is_coarse() ? std::floor(close.times) : close.times;
+    if (times <= 1) return;
+    const double x = camera.sides().left + camera.own_width() / 2, y = camera.sides().top + camera.own_height() / 2;
+    camera.come_near({at.x - (x - at.x) / (times - 1), at.y - (y - at.y) / (times - 1), 1}, mix(1, times, static_cast<double>(close.part)));
 }
 
 // An eye behind him sees another side of him than the one that he has in the room (NovaThird_Turn), and on that one are his hands.
@@ -1109,6 +1126,7 @@ void HdView::draw_rooms(float early) {
     }
     contents.last = lens_.blurred();
     contents.broken = &broken_;
+    contents.pool = &pool_;
     contents.horizon = &horizon_;
     contents.grove = forest_.grove();
     contents.air = Heights::air(lighting_.night(), lighting_.fireworks());

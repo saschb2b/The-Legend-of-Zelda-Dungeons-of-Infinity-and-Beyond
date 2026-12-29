@@ -352,6 +352,11 @@ void TiltedCamera::come_near(const Point& around, double size) {
     near_y_ = around.y * 2 / height_ - 1;
 }
 
+void TiltedCamera::go_before(double at_x, double at_y, double part) {
+    off_x_ += ((at_x - x) * 2 / width_ - 1 - off_x_) * part;
+    off_y_ += ((at_y - y) * 2 / height_ - 1 - off_y_) * part;
+}
+
 Matrix TiltedCamera::projection() const {
     if (is_around()) {
         const double far = (kEnds + kBegins) / (kEnds - kBegins), from = -2 * kEnds * kBegins / (kEnds - kBegins);

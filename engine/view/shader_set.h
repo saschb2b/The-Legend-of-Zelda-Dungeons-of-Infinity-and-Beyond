@@ -26,6 +26,7 @@ public:
         kFigure, kGameFigure,                  // and those that are drawn normally or with the game's own shader,
         kPagedFigure,                          // which some take to the page of figures as well,
         kPaintedThing,                         // what one can take, open or break, the same in all qualities (painted_shaders.h),
+        kPoolFlat, kPoolRound,                 // the pool table from near: what lies flat on it, and its balls and cues (pool_shaders.h),
         kTiles,                                // the game's floors and walls for the flat pictures (tile_light.h), only in the lighter qualities,
         kFall, kDrain, kLake, kSilt, kLava, kFlame, kTorch, kEmber, kParticle, kSign, kRain, kMist, kFog, kGroundFog, kBack, kDarkness, kDistant, kRooms, kStars, kSunbeam, kShaft, kGlow, kScreenLight, kSpot, kBodyOfLight, kFringe, kFringeThing, kStairwell,
         kShoreWide, kShoreAcross, kShoreDown, kShore,  // what the floors are like
