@@ -126,10 +126,10 @@ MANY_THINGS = THINGS + '''[call AddInventorySlot] [call AddInventorySlot] [call 
 ON_KEYS = THINGS + '''[room 7] +20 [place 88 414] [face up] +14 ALT +60 =dialogue_asks_0 @machine ESCAPE +20 =playing =rupees_347 ALT +60 ALT +200 =dialogue ALT +20 =playing =rupees_332
         ALT +60 CTRL +200 CTRL +20 =playing =rupees_317 [room 13] +30 [place 114 79] [face up] +14 ALT +60 =dialogue_asks_0 @offer AGAIN +600 ENTER +200 =rupees_237
         [save 6] +230 =playing down~4 right~80 +20 ALT +60 =dialogue_asks_0 @tent ESCAPE +20 =playing ALT +60 ALT +90 =saved_row_0 ALT +20 =playing'''
-FIRST_PRESS = THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 ESCAPE +20 =playing A +60 =dialogue_asks_0 2B +250 =dialogue_asks_0 B +20 =playing
+FIRST_PRESS = THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 ESCAPE +20 =playing A +60 =dialogue_asks_0 2B +1900 =dialogue_asks_0 B +20 =playing
         A +60 =dialogue_asks_0 CANCEL +20 =playing A +60 =dialogue_asks_0 365,241 +20 =playing =rupees_347
-        Y +10 =map ESCAPE +20 =playing Y +10 =map 2B +250 =map B +20 =playing Y +10 =map +600 M +20 =playing ESCAPE +8 =pause_row_0 SELECT +20 =playing
-        START +8 =inventory ESCAPE +20 =playing START +8 =inventory 2START +250 =inventory START +20 =playing START +8 A =action_ ESCAPE +20 =playing
+        Y +10 =map ESCAPE +20 =playing Y +10 =map 2B +1900 =map B +20 =playing Y +10 =map +600 M +20 =playing ESCAPE +8 =pause_row_0 SELECT +20 =playing
+        START +8 =inventory ESCAPE +20 =playing START +8 =inventory 2START +1900 =inventory START +20 =playing START +8 A =action_ ESCAPE +20 =playing
         SELECT +8 =pause_row_0 ESCAPE +20 =playing SELECT +8 =pause_row_0 2SELECT +20 =playing 2SELECT +8 =pause_row_0 SELECT +20 =playing SELECT +8 down A =pause_options ESCAPE +8 =pause_row_1 A =pause_options 2B +8 =pause_row_1 B +20 =playing
         [spawn oSave] +10 =saved_row_0 ESCAPE +20 =playing'''
 
@@ -544,7 +544,7 @@ WALKS = {
         [give Compass] START +8 right*4 =cell_4_in_hand_8_offers_drop A =cell_4_action_0 @compass A =cell_4_in_hand_8_offers_drop B +10 =playing'''),
     # Somebody changes from the controller to keys, to a finger, and from the keys to another controller. The first press there does one thing, and an open message shows
     # the new buttons. A further controller beside his own is a friend's, who would come in (engine/docs/PARTY.md), and so are keys for ten seconds. No page answers
-    # them, and his own goes on there. Only in the pause page he may take up another one
+    # them, and his own goes on there. He comes in if that page closes within half a minute, so these stay open longer. Only in the pause page he may take up another one
     'first-press': (None, play(0, 6), FIRST_PRESS.replace('CANCEL', '262,213') + '''
         L +10 [call Item_GetDialogue 44 2] +60 =dialogue_with_picture_1; F1 +10 =dialogue_with_J; 2L +10 =dialogue_with_picture_39; F1 +10 =dialogue_with_J; L +10 =dialogue_with_picture_1; B +20 =playing'''),
     'first-press-flat': (None, play(0, 6), FIRST_PRESS.replace('CANCEL', '200,207')),

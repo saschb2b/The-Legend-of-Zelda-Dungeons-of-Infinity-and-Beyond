@@ -46,7 +46,8 @@ bool Seats::any_of_theirs(Asks asks) const {
 // Whether nobody has this in his hands, and what is pressed there says that somebody has come.
 bool Seats::is_further(int slot) const {
     if (is_apart_ || slot < 0 || slot == hand_ || slot == taken_up_ || player_of(slot) > 0) return false;
-    if (slot != kKeys && several()) return true;
+    // What the first one had before he touched the keys is still his.
+    if (slot != kKeys && several()) return slot != former_ || hand_ != kKeys;
     if (!is_open_ || in_page_ || hand_ == kNone) return false;
     if (slot != kKeys && hand_ != kKeys) return (slot != touch_ && hand_ != touch_) || age_ < kTogether;
     return are_apart_ && age_ < kTogether && (slot == kKeys || (beside_keys_ >> slot & 1) != 0);
@@ -55,6 +56,8 @@ bool Seats::is_further(int slot) const {
 bool Seats::is_down(const Controllers& controllers, int button) const {
     return any_of_theirs([&](int slot) { return controllers.value(slot, button) > 0.1; });  // a trigger comes slowly, and not equally fast everywhere
 }
+
+uint32_t Seats::bit_of(int slot) { return 1u << (slot == kKeys ? static_cast<int>(Controllers::kSlots) : slot); }
 
 // What the first one has in his hands, and since when.
 void Seats::follow(const Controllers& controllers, const Keyboard& keyboard, int hand) {
@@ -69,6 +72,7 @@ void Seats::follow(const Controllers& controllers, const Keyboard& keyboard, int
         if (controllers.is_touch(slot)) touch_ = slot;
     }
     since_ = std::min(since_ + 1, kNever);
+    if (closed_ > kInMenu && !several()) used_ = 0;
     const int now = hand == kKeys || controllers.connected(hand) ? hand : kNone;
     if (now != hand_) {
         change_to(controllers, now);
@@ -76,11 +80,13 @@ void Seats::follow(const Controllers& controllers, const Keyboard& keyboard, int
         hand_ = now;
         age_ = kNever;
         since_ = 0;
+        if (is_open_ && now != kNone) used_ |= bit_of(now);
     } else if (is_open_ && closed_ > kInMenu && now == kKeys) {
         age_ = kNever;
     }
     const bool uses = !in_page_ && (now == kKeys ? is_open_ && plays_ : controllers.count_down(now) > 0);
     age_ = uses ? 0 : std::min(age_ + 1, kNever);
+    if (is_open_ && uses) used_ |= bit_of(now);
     // Some systems make keys of what somebody presses on a controller. Then it is not at rest.
     for (int slot = 0; keyboard.pressed(Keyboard::kAnyKey) && slot < Controllers::kSlots; slot++) {
         const uint32_t bit = 1u << slot;
@@ -128,11 +134,16 @@ bool Seats::walk_off(const Controllers& controllers, const Keyboard& keyboard) {
     return false;
 }
 
-// A change of hands is still one player. For eight seconds the new hand can say otherwise.
+// A change of hands is still one player. For eight seconds the new hand can say otherwise, but not what he has used himself in this adventure: then he only
+// goes back and forth.
 void Seats::change_to(const Controllers& controllers, int now) {
     if (hand_ == kNone || now == kNone || !is_open_ || in_page_ || is_apart_ || several()) return;
     if (hand_ != kKeys && now != kKeys && !controllers.is_touch(hand_) && !controllers.is_touch(now)) return;
     if ((hand_ == kKeys || now == kKeys) && !are_apart_) return;
+    if (used_ & bit_of(now)) {
+        offered_ = return_to_ = kNone;
+        return;
+    }
     return_to_ = hand_;
     offered_ = now;
     left_ = 8 * 60;
@@ -160,7 +171,7 @@ void Seats::invite(const Controllers& controllers, const Keyboard& keyboard) {
         if (quiet_ <= kSame && (controllers.count_down(slot) || controllers.moves(slot))) {
             presses = 0;
         } else if (begins && presses < 2) presses++;
-        if (!shows_ || hand_ == kNone || offered_ != kNone || (seen_ & bit) || controllers.is_touch(slot)) continue;
+        if (!shows_ || hand_ == kNone || offered_ != kNone || ((seen_ | used_) & bit) || controllers.is_touch(slot)) continue;
         if (hand_ == kKeys ? !are_apart_ : !controllers.is_touch(hand_) && (presses < 2 || quiet_ <= kSame)) continue;
         offered_ = slot;
         seen_ |= bit;
@@ -171,6 +182,8 @@ void Seats::invite(const Controllers& controllers, const Keyboard& keyboard) {
 bool Seats::accept(const Controllers& controllers, const Keyboard& keyboard) {
     const int slot = invitation();
     if (slot == kNone || !(slot == kKeys ? keyboard.pressed(13) : controllers.pressed(slot, Controllers::kSelect + 1))) return false;
+    // The press with which he has taken it up lasts for a step more. Nobody has seen the invitation yet.
+    if (return_to_ != kNone && since_ <= kSame) return false;
     if (return_to_ != kNone) take_up(return_to_);
     newcomer_ = slot;
     pressed_.slot = offered_ = return_to_ = kNone;

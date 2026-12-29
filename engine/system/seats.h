@@ -67,6 +67,7 @@ private:
     void change_to(const Controllers& controllers, int now);
     bool accept(const Controllers& controllers, const Keyboard& keyboard);
     bool is_back(int slot) const;
+    static uint32_t bit_of(int slot);  // of a controller or the keys
     int calm() const { return is_back(kKeys) ? quiet_ : still_; }  // for so many steps a key may say something
     void come(int slot);
     bool walk_off(const Controllers& controllers, const Keyboard& keyboard);
@@ -92,6 +93,7 @@ private:
     int touch_ = kNone;
     int offered_ = kNone, return_to_ = kNone, left_ = 0;
     uint32_t seen_ = 0;  // which unused controllers have already been shown this adventure
+    uint32_t used_ = 0;  // what the first one has used in this adventure: that is his, and no light asks there for a friend
     std::array<int, Controllers::kSlots> separate_{};  // presses on the first one while this one lay still
     int newcomer_ = kNone, taken_up_ = kNone;
     bool knocks_ = false;

@@ -29,6 +29,9 @@ CASES = [
     ("spare after idle", KEYS + " --input 1300:9:1306", 750, "keys light 0"),
     ("after the light", KEYS + " --sticks 300:0:1:326 --input 850:9:856", 890, "0"),
     ("alone", KEYS + " --sticks 300:0:1:326", 850, "0"),
+    ("back and forth", PAD + ",460:9:466,520:9:526 --keys 400:27:406,430:27:436", 560, "0"),
+    ("back later", PAD + ",1100:9:1106 --keys 400:27:406,430:27:436", 1140, "0"),
+    ("back beside a friend", PAD + ",460:1:466 --second 300:0:306 --keys 400:27:406", 500, "0 1"),
 ]
 
 

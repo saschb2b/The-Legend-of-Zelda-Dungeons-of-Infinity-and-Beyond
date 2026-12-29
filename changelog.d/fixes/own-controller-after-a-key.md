@@ -1,0 +1,1 @@
+- **Escape on the keyboard and then Start on your own controller no longer brings a second hero.** Whoever plays alone may change between the two at any time. With two of you no third one comes when the first of you touches the keyboard.
