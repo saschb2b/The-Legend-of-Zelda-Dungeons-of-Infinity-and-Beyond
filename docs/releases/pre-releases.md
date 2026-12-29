@@ -1,6 +1,6 @@
 # Playing a pre-release
 
-Version 3.0 comes step by step, as `v3.0.0-beta.1` and so on. Each step is a whole game with a file for every system, but things are missing and mistakes are to be expected.
+Seven betas led to version 3.0. If you played one, you can carry on with the same adventure in the full release.
 
 **[Playing on your system](../PLATFORMS.md)** says which file is yours, what to do the first time and where your saves lie. All files are below the text of the [release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases). In the browser you [play](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) the newest one.
 
@@ -8,7 +8,7 @@ The one for the Nintendo Switch has only been tried in an emulator so far. If yo
 
 ## The next one
 
-**Updates** in the first menu finds it, says what is new and brings it. Each pre-release goes on with your saves from the one before, and so does version 3.0.
+**Updates** in the first menu finds the full release from beta.2 through beta.7. After you install it, the game only offers full releases.
 
 **From `v3.0.0-beta.1`,** this one time, the game does not find the next one by itself, because the files have other names since. Load yours by hand. Your saves come along.
 
@@ -18,7 +18,4 @@ The one for the Nintendo Switch has only been tried in an emulator so far. If yo
 
 ## If something is wrong
 
-Tell us [with this form](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new?template=bug.yml). A picture or a short film says more than a sentence. If the game was slow, stood still or ended by itself, send what it has written down, too. Before that, leave it through its menu if you can, because only then it says how fast each place was.
-
-- **Android and browser:** **Options > About**, then **Copy**.
-- **Everywhere else** the files `log.txt` and `log-before.txt` in the [folder of the game](../PLATFORMS.md#where-your-saves-lie). The second one is from the start before. If the game on a handheld does not even start, send `start.txt`.
+[How to report a problem](../PLATFORMS.md#if-something-is-wrong) says where the game writes down what happened.

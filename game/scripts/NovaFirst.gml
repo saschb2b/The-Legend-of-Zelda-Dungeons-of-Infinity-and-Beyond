@@ -15,13 +15,19 @@ function NovaFirst_Load() {
     global.NovaFirst = !file_exists(USERSFILE) && !file_exists("Users_Temp") && !file_exists("nova-menu.ini") && !NovaFirst_HasChosen();
 }
 
-// Whether options.ini, which is open, has one of these. Everything else in it may have come with the original, or the program has written it by itself
+// Even a restart before the first adventure must keep the original answer.
+function NovaFirst_Calm(answer = undefined) {
+    if (!ini_key_exists("Accessibility", "AtFirst")) ini_write_real("Accessibility", "AtFirst", answer ?? NovaWindow_Calm());
+}
+
+// Whether options.ini, which is open, has one of these. Everything else in it may have come with the original, or the program has written it by itself, like
+// the Off of HDR after a start that nobody has seen (engine/app/hdr_trial.h)
 function NovaFirst_HasChosen() {
     var chosen = {
         Accessibility: ["BetweenRooms", "Shaking", "Flashes", "FlickeringFire", "DarkRooms"],
         Audio: ["Vibration"],
         Controls: ["ButtonPictures", "LookInvert", "LookSpeed", "TouchOpacity", "TouchSize", "TouchStick"],
-        Display: ["Camera", "FrameLimit", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "HDR", "IntegerScale", "SmoothMotion", "SquarePixels"],
+        Display: ["Camera", "FrameLimit", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "IntegerScale", "SmoothMotion", "SquarePixels"],
         Preferences: ["AppList", "CanSkipTitle", "Language", "Lantern", "Seasons"],
         Statistics: ["Send"],
         Together: ["Internet"]
@@ -29,7 +35,10 @@ function NovaFirst_HasChosen() {
     var sections = variable_struct_get_names(chosen);
     for (var i = 0; i < array_length(sections); i++) {
         var keys = chosen[$ sections[i]];
-        for (var j = 0; j < array_length(keys); j++) if (ini_key_exists(sections[i], keys[j])) return true;
+        for (var j = 0; j < array_length(keys); j++) {
+            if (global.NovaSlowDriver && keys[j] == "HD2D" && ini_read_real("Display", "HD2DSlow", 0) == 1) continue;
+            if (ini_key_exists(sections[i], keys[j])) return true;
+        }
     }
     return false;
 }

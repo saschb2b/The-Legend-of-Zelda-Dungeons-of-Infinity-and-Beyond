@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "script/names.h"
+#include "view/arcade_spots.h"
 #include "view/burning.h"
 #include "view/cells.h"
 #include "view/draught.h"
@@ -117,6 +118,7 @@ public:
     std::vector<Guest> guests;
     Heroes heroes;        // Who walks there. Set them before every update, too
     ScreenLight screens;  // and what falls out of those of the arcade. That is set after `update`
+    ArcadeSpots spots;    // The lights that turn over it
     PassingShade passing_shade;  // what swims above the rooms, if that throws a shadow
 
     struct Room {
@@ -189,6 +191,7 @@ public:
     bool is_camp() const;           // the whole level is a place to rest
     float lift() const;  // brighten the visible shadows in dark rooms only
     float flashes() const;  // strength chosen on this device, including on the title
+    bool stands_still() const { return burning_.steady() || flashes() <= 0; }  // whoever has chosen none, or fires that do not flicker, wants no lights that turn or run either
     bool flash() const { return night_.strikes() && night_.flash() > 0; }  // of lightning
     float far_flash() const { return far_flash_; }   // that far away, as one sees it from inside a hall (Night::far)
     float surge() const { return surge_; }           // how much harder the water comes that it brings into the sewers (storm_drain.h)
@@ -262,6 +265,7 @@ private:
     bool is_new_year() const;
     bool is_in_village() const;  // under its sky
     void update_night(int64_t time, int passed);
+    void turn_spots(int64_t time);
     void follow_storm(int floor, int passed);
     Mood kind_of_mood(int room, int floor) const;
     void let_go_by(int floor, int passed);

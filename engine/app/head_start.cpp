@@ -1,6 +1,9 @@
 #include "app/head_start.h"
 
 #include <SDL.h>
+#ifdef __APPLE__
+#include <time.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -13,6 +16,7 @@
 #include "system/real_files.h"
 #include "system/side_context.h"
 #include "system/window.h"
+#include "view/driver_trial.h"
 #include "view/hd_view.h"
 
 namespace beyond {
@@ -57,6 +61,36 @@ struct HeadStart::Work {
 
 HeadStart::HeadStart() = default;
 HeadStart::~HeadStart() = default;
+
+#ifdef __APPLE__
+bool HeadStart::try_one(Bytes pack, DriverTrial& driver) {
+    if (!trial_) {
+        trial_ = std::make_unique<EarlyShaders>();
+        if (!trial_->start(pack, false)) {
+            trial_.reset();
+            driver.took(0, 0, false);
+            return false;
+        }
+    } else trial_->graphics().resume();
+    // Apple's slow translator runs on this thread. Waiting for the disk or a separate compiler must never mark a quick driver as slow.
+    timespec before{}, after{};
+    const double began = Clock::now();
+    const bool started = clock_gettime(CLOCK_THREAD_CPUTIME_ID, &before) == 0;
+    const bool drew = trial_->try_one(driver.count());
+    const bool timed = started && clock_gettime(CLOCK_THREAD_CPUTIME_ID, &after) == 0;
+    const double work = timed ? static_cast<double>(after.tv_sec - before.tv_sec) + 1e-9 * static_cast<double>(after.tv_nsec - before.tv_nsec) : 0;
+    driver.took(work, Clock::now() - began, drew);
+    trial_->graphics().suspend();
+    return drew;
+}
+
+void HeadStart::end_trial(Graphics* keep) {
+    if (!trial_) return;
+    if (keep) keep->take_over(trial_->graphics());
+    trial_->stop();
+    trial_.reset();
+}
+#endif
 
 void HeadStart::start(const Request& request) {
     if (route_of(request.route) == Route::kNone) return;
@@ -265,6 +299,9 @@ int HeadStart::run(void* argument) {
 }
 
 void HeadStart::lose() {
+#ifdef __APPLE__
+    trial_.reset();
+#endif
     if (state_ == kOff) return;
     graphics_ = {};
     test_ = {};
@@ -333,6 +370,9 @@ std::string HeadStart::give(Graphics& graphics, ShaderSet& shaders, QualityChoic
 }
 
 void HeadStart::stop() {
+#ifdef __APPLE__
+    end_trial();
+#endif
     constexpr double kAtTheEnd = 3;  // seconds
     if (work_) {
         work_->stops = true;

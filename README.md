@@ -4,8 +4,7 @@
 
 [![Dungeons of Infinity and Beyond: the logo over a forest in the rain, where Link stands on the way to an endless castle](web/media/share.jpg)](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/)
 
-A Zelda roguelike with a new dungeon every run, drawn in HD-2D. Twelve floors lead from Hyrule Castle to Agahnim, and every
-adventure has other rooms, other finds and only one life.
+A Zelda roguelike in HD-2D. Every adventure brings a new dungeon, different treasures and one life.
 
 **[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/)** &nbsp;·&nbsp;
 **[Download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads)** &nbsp;·&nbsp;
@@ -16,10 +15,11 @@ It is based on [Dungeons of Infinity](https://justinbohemier.wixsite.com/portfol
 permission, and an unofficial fan project that has nothing to do with Nintendo. It is free, and it stays free. If you like it, a ★ on this
 repository helps other players find it.
 
+<p align="center"><a href="https://youtu.be/a_jgM2LNEBA"><img src="docs/images/v3.0.0/trailer.jpg" width="640" alt="Watch the trailer for Dungeons of Infinity and Beyond (1 min 37 s)"></a></p>
+
 ## Play
 
-**Version 3.0 comes in steps.** The [pre-releases](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases)
-are whole games, and what you play now goes on in 3.0. Each of these systems has one file:
+**[Download the latest release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest)** or play in your browser. Choose the file for your system.
 
 | | |
 | --- | --- |
@@ -34,28 +34,27 @@ are whole games, and what you play now goes on in 3.0. Each of these systems has
 
 The first start gets the original game from PortMaster by itself. After that you play without a network.
 The game speaks English, French, Spanish, German and Brazilian Portuguese, and [your language is one file away](docs/TRANSLATING.md).
-[Playing on your system](docs/PLATFORMS.md) says what to open and where your saves lie, and
-[playing a pre-release](docs/releases/pre-releases.md) how the next one comes and how to tell us what went wrong.
+[Playing on your system](docs/PLATFORMS.md) says what to open, where your saves lie and [how to update](docs/PLATFORMS.md#updates).
 
 ## A look inside
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="web/media/shot-chest.webp" alt="A heart rises out of a chest in the castle" /><br>
+<td width="50%" valign="top"><img src="web/media/shot-chest.webp" alt="Link holds up a heart in the light from the castle windows" /><br>
 <b>Every room a small lit model.</b> Walls have height, puddles mirror who stands beside them, and every lamp lights the room around it. Link, his
 enemies and the people stay the pixel drawings of the game. One switch in the options brings back the flat picture.</td>
-<td width="50%" valign="top"><img src="web/media/shot-armos.webp" alt="Link between six Armos Knights on floor 3" /><br>
-<b>A new dungeon every run.</b> The order of the floors stays, the rooms on them do not. Bosses wait on floors 3, 7 and 11, and Agahnim at the end.</td>
+<td width="50%" valign="top"><img src="web/media/shot-temple.webp" alt="Link faces a rolling spiked bar in the underwater temple" /><br>
+<b>A new dungeon every run.</b> The floors come in the same order, but the rooms fit together differently each time. A map and compass help you find your way.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="web/media/shot-arcade.webp" alt="Link before the dance floor of the arcade" /><br>
+<td width="50%" valign="top"><img src="web/media/shot-arcade.webp" alt="Link at the lit dance floor of Cucco Hop in the village arcade" /><br>
 <b>A village halfway down.</b> Shops, a pub with slot machines and an arcade where about thirty machines stand and some can be played.</td>
-<td width="50%" valign="top"><img src="web/media/shot-shop.webp" alt="Masks, charms and a chest for sale in a village shop" /><br>
+<td width="50%" valign="top"><img src="web/media/shot-shop.webp" alt="Masks, charms and a chest for sale under the lamps of a village shop" /><br>
 <b>Nine heroes, three quests.</b> Take a hero and a bonus, then Hero's Path, Second Quest or Master Quest, or set twelve challenges yourself.</td>
 </tr>
 <tr>
 <td colspan="2" valign="top"><img src="web/media/together.webp" alt="Two windows side by side: Link lifts a friend with a red cap and throws them over a pit in the castle" /><br>
-<b>Take a friend along.</b> Two heroes share one adventure, over the internet on Windows, macOS and Linux, or on one screen with a second controller. Each
+<b>Take your friends along.</b> Up to four heroes share one adventure, over the internet on Windows, macOS and Linux, or on one screen with extra controllers. Each
 of you sees your own hero, even when you are in different rooms. It is new, and still an experiment.</td>
 </tr>
 </table>
@@ -83,8 +82,7 @@ There you also choose how large and how clear they are, and whether you walk wit
 turns it, ZL holds on to an enemy, and a flick of the right stick takes the next one. With a keyboard the mouse looks around, its left
 button is the sword and its right one holds on. On a phone a finger on the free right half turns the camera. **Options > Controls** then says how quickly it turns.
 
-**The game saves at Save Tents.** What you do after one is lost if you leave before the next, and a death ends the adventure and
-its save.
+**Save at a tent** before you leave. You can play on after saving, and **Continue** keeps your save. If the game closes unexpectedly, you can resume from the start of the area. Death ends the adventure.
 
 ## How it is made
 

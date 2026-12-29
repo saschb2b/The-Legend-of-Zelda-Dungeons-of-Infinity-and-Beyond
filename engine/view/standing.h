@@ -16,6 +16,7 @@
 #include "view/grove.h"
 #include "view/look.h"
 #include "view/particle_drawing.h"
+#include "view/pool_drawing.h"
 #include "view/rooms.h"
 #include "view/shader_set.h"
 #include "view/thinning.h"
@@ -32,7 +33,7 @@ public:
     // changes on their walls, `swinging` what swings there, `glows` the light that belongs to some things, and `mist` the fog in which they stand.
     Standing(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms, ParticleDrawing& air, BrokenDrawing& broken, DoorDrawing& doors, WallThings& hung, const HungThings& swinging, Glows& glows, GroundFog& mist)
         : graphics_(graphics), shaders_(shaders), rooms_(rooms), figures_(graphics, shaders, rooms), air_(air), broken_(broken), doors_(doors), hung_(hung),
-          swinging_(swinging), glows_(glows), fog_(graphics, shaders, rooms), mist_(mist), fires_(graphics, shaders, rooms), flames_(graphics, shaders) {}
+          swinging_(swinging), glows_(glows), fog_(graphics, shaders, rooms), mist_(mist), fires_(graphics, shaders, rooms), flames_(graphics, shaders), pool_(graphics, shaders, rooms) {}
 
     void close() { fires_.close(); }
 
@@ -99,6 +100,7 @@ private:
     void draw_hung(const Frame& frame, bool on_top);
     void draw_leaves(const Frame& frame, Props::Group group, RoomModels::Which which = RoomModels::kEvery);
     void draw_thing(const Frame& frame, const Stand& stand);
+    void draw_alone(const Frame& frame, const Stand& stand);
     static Matrix room_of(const Frame& frame, const Stand& stand);
     void draw_body(const Frame& frame, const Stand& stand, SolidThings::How how = SolidThings::kSeen);
     void draw_broken(const Frame& frame, double until, bool only_glass = false);
@@ -123,6 +125,7 @@ private:
     GroundFog& mist_;
     FireDrawing fires_;
     FlameDrawing flames_;
+    PoolDrawing pool_;
     AirMarks marks_;
     Using using_ = kNothing;
     Using known_[5] = {kNothing, kNothing, kNothing, kNothing, kNothing};  // what the values are for that those of bodies, plants, the meadow, storeys and painted things have in this picture

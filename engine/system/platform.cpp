@@ -11,6 +11,10 @@
 #if defined(_WIN32)
 #include <fcntl.h>
 #include <io.h>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #else
 #include <unistd.h>
 #endif
@@ -28,7 +32,14 @@ namespace {
 
 #if defined(__EMSCRIPTEN__)
 
-EM_JS(int, matches, (const char* question), { return matchMedia(UTF8ToString(question)).matches; });
+EM_JS(int, language_tags, (uint8_t* to, int most), {
+    const tags = (navigator.languages || [navigator.language]).join(",");
+    const text = new TextEncoder().encode(tags).subarray(0, most);
+    HEAPU8.set(text, to);
+    return text.length;
+});
+
+EM_JS(int, matches, (const char* question), { return typeof matchMedia === "function" && matchMedia(UTF8ToString(question)).matches; });
 
 // Only CSS knows the covered edges, so an element that nobody sees takes them as its padding. In CSS pixels.
 EM_JS(double, covered_edge, (const char* side), {
@@ -107,7 +118,32 @@ std::vector<std::string> system_languages() {
     std::vector<std::string> names;
 #if defined(__SWITCH__)
     if (const std::string name = switch_language(); !name.empty()) names.push_back(name);
-#elif defined(__linux__) && !defined(__ANDROID__)
+#elif defined(__EMSCRIPTEN__) || defined(__ANDROID__)
+    // SDL's pair of language and country can lose a script. Keep the whole tag and the order on the device.
+#if defined(__EMSCRIPTEN__)
+    uint8_t bytes[1024];
+    const int size = language_tags(bytes, sizeof bytes);
+    const std::string tags(reinterpret_cast<const char*>(bytes), static_cast<size_t>(size));
+#else
+    std::string tags;
+    const Activity activity;
+    if (const auto method = activity.find("languageTags", "()Ljava/lang/String;")) {
+        const auto value = static_cast<jstring>(activity.java->CallObjectMethod(activity.self, method));
+        if (value) {
+            if (const char* text = activity.java->GetStringUTFChars(value, nullptr)) {
+                tags = text;
+                activity.java->ReleaseStringUTFChars(value, text);
+            }
+            activity.java->DeleteLocalRef(value);
+        }
+    }
+#endif
+    for (size_t at = 0; at < tags.size();) {
+        const size_t end = std::min(tags.find(',', at), tags.size());
+        if (end > at) names.push_back(tags.substr(at, end - at));
+        at = end + 1;
+    }
+#elif defined(__linux__)
     // As all programs there do it (gettext): the first of these three that is set, and before it a whole list if somebody has one. C is the language of
     // machines, and SDL only knows two of the four.
     std::string whole;
@@ -169,6 +205,23 @@ std::string environment(const std::string& name) {
     const char* text = SDL_getenv(name.c_str());
     return text ? text : "";
 }
+
+#if !defined(__APPLE__)  // Apple asks its frameworks in calm.mm
+int calm_picture() {
+#if defined(__EMSCRIPTEN__)
+    return matches("(prefers-reduced-motion: reduce)") != 0 ? 1 : 0;
+#elif defined(__ANDROID__)
+    const Activity activity;
+    const jmethodID method = activity.find("reduceMotion", "()Z");
+    return method && activity.java->CallBooleanMethod(activity.self, method) == JNI_TRUE && !activity.java->ExceptionCheck() ? 1 : 0;
+#elif defined(_WIN32)
+    BOOL animations = TRUE;
+    return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0) && !animations ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+#endif
 
 bool can_quit() {
 #if defined(__IPHONEOS__)

@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.Settings;
 import android.view.DisplayCutout;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -55,6 +56,11 @@ public final class GameActivity extends SDLActivity {
             view.setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, right - left, bottom - top))));
     }
 
+    /** The system animation scale, independent of temporary battery saving. */
+    public boolean reduceMotion() {
+        return Settings.Global.getFloat(getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
+    }
+
     /** How many pixels of each edge a notch or round corners cover: left, top, right, bottom. */
     public int[] safeInsets() {
         if (Build.VERSION.SDK_INT >= 28) {
@@ -65,6 +71,9 @@ public final class GameActivity extends SDLActivity {
         }
         return new int[4];
     }
+
+    // Retain the script in zh-Hant and zh-Hans even when there is no country.
+    public String languageTags() { return getResources().getConfiguration().getLocales().toLanguageTags(); }
 
     /** What a display with HDR gives beyond white, what else is to be said about that, and a surface for its pictures. See Light. */
     public float[] light() { return knowsLight() ? light.now() : null; }

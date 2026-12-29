@@ -192,6 +192,12 @@ struct Stage {
     // --- The camera --------------------------------------------------------------------------------------------------
     float near = 1;              // everything is so much larger around that place, 1 and more,
     float low = 0;               // or around one below it, at 1 on the lower edge of the picture. Then all rises, and a message has room below him
+    // The picture goes down to something small, which is in the middle of the game's own part of it in the end.
+    struct Close {
+        Place at;
+        float times = 1;         // so much larger is everything there,
+        float part = 0;          // and how far the picture is on its way
+    } close;
 
     void clear();
     void step_back(float part) { back = std::max(back, part); }

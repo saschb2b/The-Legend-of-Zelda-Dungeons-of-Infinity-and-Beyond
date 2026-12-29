@@ -1,1 +1,0 @@
-- **Snow rests on the bushes, flowers and wooden tubs of the village.** From behind Link you can see it curl down into the leaves and over the ends of the stakes.

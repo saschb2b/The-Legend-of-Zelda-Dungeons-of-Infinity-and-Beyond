@@ -73,6 +73,17 @@ def command(given):
     if given.action == 'check':
         return shared.heavy([*call, target]).returncode
     folder.mkdir(parents=True, exist_ok=True)
+    if given.thing == 'everywhere/pot' and given.state == 1:
+        models = ROOT / 'game/models'
+        with tempfile.TemporaryDirectory(dir=folder) as temp:
+            path = Path(temp) / target.name
+            path.write_bytes((models / area / target.name).read_bytes())
+            if shared.heavy([*call, path]).returncode:
+                raise Problem('The pot profile differs from its meshes. Your working file is unchanged.')
+            shared.note_down(folder / 'palette.json', (models / 'palette.json').read_text())
+            path.replace(target)
+        print(target)
+        return 0
     with tempfile.TemporaryDirectory(dir=folder) as temp:
         path = Path(temp) / target.name
         with tempfile.TemporaryFile(mode='w+') as stream:

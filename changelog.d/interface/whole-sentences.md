@@ -1,1 +1,0 @@
-- **Sentences stay together on the same page.** When a sentence needs more room, it starts on the next page.

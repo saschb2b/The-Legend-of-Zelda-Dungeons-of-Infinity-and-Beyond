@@ -7,9 +7,11 @@ namespace beyond {
 constexpr const char* kSoaked = "uniform vec4 Soaked;\n";
 constexpr const char* kLitWindows = R"(
 uniform vec4 Homes[2];  // so much brighter than usual burns each of the eight lamps behind them at this moment (Burning::home_of)
+uniform vec3 BodyFlags; // x: 0 none / 1 crystal / 2 globe; y: 1 if mesh has of_window(); z: 1 if mesh has wet pool film
 // How bright a window is, or the light around it, beside what it is by day: `most` as long as somebody has a lamp there, and it breathes as that does. One knows by
 // the place in the field of its colour who sleeps behind it, and which light is only there at night (of_window in paint_box.h).
 float lit_there(vec2 at, float most) {
+    if (BodyFlags.y <= 0.0) return 1.0;
     float part_y = at.y - PAINTS;
     if (part_y > 2.0 || part_y < 0.0) return 1.0;
     float day = step(1.0, part_y), sleeps = mod(at.x, 4.0) - 1.5, home = mod(floor(sleeps * 16.0), 8.0);

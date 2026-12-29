@@ -273,6 +273,22 @@ void SolidThings::add_faces(std::vector<Corner>& corners, const ShapeFaces& shap
     for (size_t i = 0; i + 3 < corners.size(); i += 4) std::swap(corners[i + 2], corners[i + 3]);
     const bool one_sided = model.is_painted || is_one_sided(model.chest);
     for (size_t i = 0; one_sided && i + 3 < corners.size(); i += 4) std::swap(corners[i + 1], corners[i + 3]);
+    model.crystal = 0;
+    model.has_window = model.has_pool = false;
+    for (const Corner& corner : corners) {
+        const uint32_t flags = (corner.colour >> 24) & 255u;
+        const uint32_t kind = flags & 31u;
+        if (kind == Matter::kCrystal) model.crystal = std::max<uint8_t>(model.crystal, (flags & 0xc0u) == 0x80u ? 2 : 1);
+        else if (kind == Matter::kWet && flags >= 128u) model.has_pool = true;
+        if (corner.u >= 98304.0f) {
+            float v = corner.v;
+            if (v >= 32768.0f) {
+                v -= 65536.0f;
+                if (v >= 65536.0f) v -= std::floor(v / 65536.0f) * 65536.0f;
+            }
+            if (v >= static_cast<float>(Atlas::kPaints) - 0.5f && v <= static_cast<float>(Atlas::kPaints) + 2.5f) model.has_window = true;
+        }
+    }
     model.mesh = graphics_.add_mesh(corners.data(), quads, one_sided);  // Its two triangles go around it the same way.
     // Of a machine with other faces for its shadow the first ones are only a part of it: too little for whoever goes around it (Thinning).
     model.hull = hull_of(corners, around_ || model.is_painted ? model.solid_from : 0, model.solid, false);
@@ -470,13 +486,15 @@ void SolidThings::draw(const Stand& stand, const TiltedCamera& camera, int flat,
     }
     const bool is_long = model.form.shape == ThingShape::kSwitchWall;
     if (is_long) put(graphics_, "LentFrom", {static_cast<float>(stand.left), static_cast<float>(stand.top)});
+    const bool has_flags = model.crystal || model.has_window || model.has_pool;
+    if (has_flags) put(graphics_, "BodyFlags", {static_cast<float>(model.crystal), model.has_window ? 1.0f : 0.0f, model.has_pool ? 1.0f : 0.0f});
     // Its shadow is that of the model. Nobody sees there how the hasp swings.
     const bool opens = model.chest >= 0 && stand.opened > 0 && stand.opened < kChestCalm;
     const uint32_t depth = graphics_.depth();
     if (how == kSeen && (model.is_painted || is_one_sided(model.chest))) graphics_.set_depth(depth | Graphics::kOneSided);
     if (model.is_painted) {
         put(graphics_, "Phase", static_cast<float>(8.0 * pot_of(stand).turned / PotForm::kSides));
-        put(graphics_, "Middle", {static_cast<float>(kPotX), static_cast<float>(kPotY), static_cast<float>(kPotMiddle)});
+        put(graphics_, "Middle", {static_cast<float>(kPotX), static_cast<float>(kPotY), static_cast<float>(PotLine::profile().middle)});
     }
     if (opens && how != kShaded) {
         draw_chest(model, stand, at, flat, how == kMirrored ? kForMirror : how == kSoft ? kForSoft : kForSeen);
@@ -490,6 +508,7 @@ void SolidThings::draw(const Stand& stand, const TiltedCamera& camera, int flat,
     if (graphics_.depth() != depth) graphics_.set_depth(depth);
     if (is_turned) put_turn(graphics_, {}, false);
     if (fair) put(graphics_, "Vane", {0, 0, 0, 0});
+    if (has_flags) put(graphics_, "BodyFlags", {0, 0, 0});
     if (is_long) put(graphics_, "LentFrom", {0, 0});
 }
 

@@ -43,6 +43,7 @@ void Standing::begin(const Frame& frame, const Canvases& canvases) {
     std::fill(std::begin(known_), std::end(known_), kNothing);
     figures_.begin(frame);
     marks_.begin(frame, rooms_);
+    pool_.begin(frame);
 }
 
 void Standing::look_at(const Frame& frame, const Matrix& view) {
@@ -207,7 +208,9 @@ void Standing::draw_thin(const Frame& frame) {
         if (piece.piece < 0) {
             use(frame, kScenery);
             put(graphics_, "Thin", piece.much);
+            if (piece.piece != Thinning::kOnWall) put(graphics_, "BodyFlags", {1.0f, 0.0f, 0.0f});
             draw_less(frame, piece.much, true, [&](bool) { piece.piece == Thinning::kOnWall ? hung_.draw_only(frame, piece.instance) : doors_.draw_only(frame, piece.instance); });
+            if (piece.piece != Thinning::kOnWall) put(graphics_, "BodyFlags", {0, 0, 0});
             continue;
         }
         for (const Stand& stand : frame.stands) {
@@ -244,7 +247,9 @@ void Standing::draw_thin_piece(const Frame& frame, const RoomModel& room, const 
                 put(graphics_, "Thin", much);
             }
             last = &quads;
+            if (kind != Props::kPlants) put(graphics_, "BodyFlags", {2.0f, 1.0f, 1.0f});
             swinging_.draw(room, {quads.first, quads.count}, Look(graphics_, shaders_, frame).picture(kind));
+            if (kind != Props::kPlants) put(graphics_, "BodyFlags", {0, 0, 0});
         }
     });
     use(frame, kPlants);
@@ -377,9 +382,10 @@ void Standing::draw_storeys(const Frame& frame, OfStoreys what) {
         const int first = masses ? 0 : storey.mass, last = masses ? storey.mass : storey.quads;
         if (!storey.mesh || first >= last || (lies && storey.soft.empty())) return;
         const Look look(graphics_, shaders_, frame);
+        float gone = 0;
         const auto put_light = [&](float light, float there) {
             look.put_room(frame.lighting.room(room.index), room.present * light);
-            put(graphics_, "Gone", 1 - there);
+            put(graphics_, "Gone", gone = 1 - there);
             put(graphics_, "Runs", storey.is_wet ? there : 0);
         };
         const StoreyMoment& moment = frame.lighting.moment();
@@ -387,7 +393,7 @@ void Standing::draw_storeys(const Frame& frame, OfStoreys what) {
         const bool goes_by = !masses && rises && moment.where() == room.index, has_body = goes_by && storey.moving > storey.quads, has_water = !masses && rises && storey.falls;
         // Lights that are not among those of the room
         std::vector<Lamp> others;
-        if (!masses && rises) others = storey.lights;
+        if (!masses && rises && storey.of_light.empty()) others = storey.lights;
         for (Lamp& light : others) light.colour = light.colour * (1 + room.hall->flash * frame.lighting.far_flash());
         const bool has_light = goes_by && !moment.enters(), is_behind = has_light && moment.is_behind();
         if (has_light) others.push_back(moment.lamp());
@@ -429,16 +435,33 @@ void Standing::draw_storeys(const Frame& frame, OfStoreys what) {
         };
         const auto leave = [&] {
             if (goes) put(graphics_, "Gone", 0);
-            if (has_light || !others.empty()) look.put_lamps();
+            if (has_light || !others.empty() || !storey.of_light.empty()) look.put_lamps();
             put_glow(nullptr, {});
             put(graphics_, "Flares", 0);
+            if (using_ == kScenery) put(graphics_, "BodyFlags", {0, 0, 0});
             put_whole(false);
         };
         const auto draw_all = [&](int from, int to) { graphics_.draw_mesh(storey.mesh, static_cast<uint32_t>(from), static_cast<uint32_t>(to - from), frame.flat); };
+        // Where every wall has lamps of its own these come with it. What belongs to none of them has those of the room. And what hangs there makes room for an eye.
+        const auto draw_lit = [&](int from, int to, auto&& draw_some) {
+            if (storey.of_light.empty()) return draw_some(from, to);
+            for (const UpperStorey::Part& part : storey.parts) {
+                const int begins = std::max(part.first, from), ends = std::min(part.last, to);
+                if (begins >= ends) continue;
+                if (from < begins) look.put_lamps(), draw_some(from, begins);
+                look.put_lamps(Lamps::kBoth, storey.lights_of(part.run));
+                put(graphics_, "Gone", std::max(gone, static_cast<float>(eye.among(storey.runs[part.run]))));
+                draw_some(begins, ends);
+                put(graphics_, "Gone", gone);
+                from = ends;
+            }
+            if (from < to) look.put_lamps(), draw_some(from, to);
+        };
         const auto draw = [&](int from, int to) {
             const int worth = room.hall->windows == RoomWindow::kLake ? ModelPieces::kFaces : 64;  // quads for one more call
+            const auto draw_shown = [&](int start, int end) { storey.pieces.each_shown(frame.camera, start, end, worth, draw_all); };
             storey.each_lying(from, to, lies, [&](int begins, int ends) {
-                storey.each_seen(begins, ends, eye, room.passes, [&](int start, int end) { storey.pieces.each_shown(frame.camera, start, end, worth, draw_all); });
+                storey.each_seen(begins, ends, eye, room.passes, [&](int start, int end) { draw_lit(start, end, draw_shown); });
             });
         };
         const Using own = shaders_.has(ShaderSet::kStorey) ? kStoreys : kScenery;
@@ -491,6 +514,7 @@ void Standing::draw_storeys(const Frame& frame, OfStoreys what) {
 // What the shader has to know of a room for its storey, but for its light
 void Standing::begin_storey(const Frame& frame, const RoomModel& room, Using with) {
     use(frame, with);
+    if (with == kScenery) put(graphics_, "BodyFlags", {2.0f, 1.0f, 1.0f});
     put(graphics_, "OnFloor", canvases_.shadows->mapping(frame.atlas, true).numbers);
     put(graphics_, "Floor", 0);
     put(graphics_, "Fall", {1, 1});
@@ -507,6 +531,7 @@ void Standing::draw_over_ways(const Frame& frame) {
         begin_storey(frame, room, shaders_.has(ShaderSet::kStorey) ? kStoreys : kScenery);
         Look(graphics_, shaders_, frame).put_room(frame.lighting.room(room.index), room.present * room.around);
         graphics_.draw_mesh(room.storey.mesh, static_cast<uint32_t>(room.storey.moving), static_cast<uint32_t>(room.storey.over - room.storey.moving), frame.flat);
+        if (using_ == kScenery) put(graphics_, "BodyFlags", {0, 0, 0});
     });
     use(frame, kNothing);
 }
@@ -522,7 +547,9 @@ void Standing::put_glow(const StoreyGlow::Beat* beat, const Colour& hue) const {
 void Standing::draw_leaves(const Frame& frame, Props::Group group, RoomModels::Which which) {
     if (!doors_.has_leaves(group)) return;
     use(frame, kScenery);
+    put(graphics_, "BodyFlags", {1.0f, 0.0f, 0.0f});
     doors_.draw_leaves(frame, group, which, thins_);
+    put(graphics_, "BodyFlags", {0, 0, 0});
 }
 
 // `on_top`: what stands on a wall that is cut below the place where the game has it.
@@ -596,6 +623,7 @@ void Standing::prepare(const Frame& frame, Using what) {
     look.put_scenery();
     if (what == kScenery) put_weathercock(frame);
     else if (what == kBodies || what == kStoreys) put(graphics_, "Vane", {0, 0, 0, 0});
+    if (what == kBodies || what == kScenery) put(graphics_, "BodyFlags", {0, 0, 0});
     if (frame.kinds && what == kScenery) frame.kinds->put_scenery(frame.camera, rooms_);
     put(graphics_, "Rain", frame.lighting.rain() ? 1.0f : 0.0f);
     constexpr float kLeast = 0.05f;  // Nobody gets lost in the dark.
@@ -605,6 +633,13 @@ void Standing::prepare(const Frame& frame, Using what) {
     put(graphics_, "Veil", {0, 0, 0, 0});
     put(graphics_, "There", 1.0f);
     if (what != kPaintedThings) return;
+    // The outline follows the very same profile as the shards, even on a live reload.
+    const auto& profile = PotLine::profile();
+    const auto& ball = profile.ball;
+    const auto& ring = profile.ring;
+    const auto setting = [](double v) { return static_cast<float>(std::round(v * 1e6) / 1e6); };
+    put(graphics_, "PotBall", {setting(ball.high), setting(ball.across), setting(ball.up > 0 ? ball.across / ball.up : 1)});
+    put(graphics_, "PotRing", {setting(ring.wide), setting(ring.high), setting(ring.across * ring.across), setting(ring.up * ring.up)});
     // Half the width of the picture, and how wide the dark line around such a thing is. As wide as here it is in a picture with so many rows.
     constexpr float kLine = 1.4f, kRows = 960, kLeastLine = 1;
     const auto pixels = [](double much, float density) { return static_cast<float>(much) * density; };
@@ -830,10 +865,21 @@ void Standing::draw_kind(const Frame& frame, RoomModels::Which which, Props::Gro
         put_kind(frame, room, group, kind, from, to, light);
         const Look look(graphics_, shaders_, frame);
         const auto draw = [&](const Props::Range& part, float there) {
+            const auto has_in = [&](const std::vector<uint32_t>& list) {
+                if (list.empty()) return false;
+                const auto it = std::lower_bound(list.begin(), list.end(), part.first);
+                return it != list.end() && *it < part.first + part.count;
+            };
+            const float crystal = kind == Props::kPlants ? 0.0f : has_in(room.props.globe_quads) ? 2.0f : has_in(room.props.crystal_quads) ? 1.0f : 0.0f;
+            const float window = kind != Props::kPlants && has_in(room.props.window_quads) ? 1.0f : 0.0f;
+            const float pool = kind != Props::kPlants && has_in(room.props.pool_quads) ? 1.0f : 0.0f;
+            const bool has_flags = crystal > 0.0f || window > 0.0f || pool > 0.0f;
+            if (has_flags) put(graphics_, "BodyFlags", {crystal, window, pool});
             if (there < 1) put(graphics_, "There", there);
             if (kind == Props::kBodies) swinging_.draw(room, part, look.picture(kind));
             else graphics_.draw_mesh(room.props_mesh, part.first, part.count, look.picture(kind));
             if (there < 1) put(graphics_, "There", 1.0f);
+            if (has_flags) put(graphics_, "BodyFlags", {0, 0, 0});
         };
         const auto draw_others = [&](const Props::Range& part) {  // without those that are on their way out
             if (thins_) thins_->each_other(room, part.first, part.count, [&](uint32_t first, uint32_t count) { draw({first, count}, 1); });
@@ -868,7 +914,19 @@ float Standing::mark_of(const Frame& frame, const Stand& stand) const {
     return 0.25f * row + 0.75f * std::clamp(row, 0.27f, 0.80f);
 }
 
+// The cloth of a table at which somebody plays comes before that, and what rolls on it after it (pool_drawing.h).
 void Standing::draw_thing(const Frame& frame, const Stand& stand) {
+    const auto play = [&](PoolDrawing::Side side) {
+        if (!pool_.has(stand, side)) return;
+        use(frame, kNothing);
+        pool_.draw_at(frame, stand, side, mark_of(frame, stand));
+    };
+    play(PoolDrawing::kBefore);
+    draw_alone(frame, stand);
+    play(PoolDrawing::kAfter);
+}
+
+void Standing::draw_alone(const Frame& frame, const Stand& stand) {
     if (stand.blinks) return;
     if (stand.shows != Stand::kLid && Glows::has(frame, stand, Glows::kBehind)) {
         use(frame, kNothing);
@@ -934,7 +992,7 @@ void Standing::draw_body(const Frame& frame, const Stand& stand, SolidThings::Ho
     put_veil(stand.spot.y);
     if (frame.kinds) frame.kinds->put(stand);
     if (shaders_.has_rows()) graphics_.set_alpha_mark(mark_of(frame, stand));
-    if (is_painted) put_kept_lamps(frame, frame.bodies.corner_of(stand, frame.camera) + turned(Vector{kPotX, kPotY, kPotMiddle}, stand.turn), stand.low);
+    if (is_painted) put_kept_lamps(frame, frame.bodies.corner_of(stand, frame.camera) + turned(Vector{kPotX, kPotY, PotLine::profile().middle}, stand.turn), stand.low);
     const int flat = look.picture(grows ? Props::kPlants : Props::kBodies);
     const bool is_held = stand.in_hands > 0 && frame.camera.is_around();
     if (is_held) look_at(frame, room_of(frame, stand));
@@ -971,7 +1029,9 @@ void Standing::draw_broken(const Frame& frame, double until, bool only_glass) {
         put(graphics_, "Own", kOwn);
         put_veil(run->y);
         if (shaders_.has_rows()) graphics_.set_alpha_mark(row_of(frame, run->x, run->y, 0));
+        if (!is_painted) put(graphics_, "BodyFlags", {2.0f, 1.0f, 1.0f});
         broken_.draw(*run, look.picture(Props::kBodies), shaders_.have_all(), frame.density);
+        if (!is_painted) put(graphics_, "BodyFlags", {0, 0, 0});
         if (is_painted) continue;
         look.put_flat(Atlas::kScenery, frame.density);
         if (canvases_.structure) canvases_.structure->put_things();

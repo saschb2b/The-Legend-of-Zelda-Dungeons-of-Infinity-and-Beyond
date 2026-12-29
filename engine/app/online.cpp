@@ -71,11 +71,11 @@ bool Play::before_input(int64_t number) {
     if (!wish.empty() && !invited_ && number >= 240) {
         invited_ = true;
         Meeting::Code code{};
-        if (wish == "invite") session.invite("Host", engine.world.party.most);
-        else if (Session::read_code(wish, code)) session.join(code, "Guest", engine.world.party.most);
+        if (wish == "invite") session.invite("Host", engine.world.party.most_apart);
+        else if (Session::read_code(wish, code)) session.join(code, "Guest", engine.world.party.most_apart);
     }
     session.step(Clock::now());
-    if (wish == "invite") for (int i = 1; i < engine.world.party.most; ++i) {
+    if (wish == "invite") for (int i = 1; i < engine.world.party.most_apart; ++i) {
         if (std::string_view(session.state(i)) == "knocking") session.answer(i, true);
     }
 
@@ -99,7 +99,7 @@ bool Play::before_input(int64_t number) {
     if (!packets) {
         // --fast has no clock to give the other program time to start.
         const std::string_view state = session.state();
-        if (options.fast && !options.together_test && (wish != "invite" || number >= 360) &&
+        if (options.fast && !options.together_test && !session.played() && (wish != "invite" || number >= 360) &&
             (state == "asking" || state == "open" || state == "joining" || state == "looking" || (state == "knocking" && !session.host()))) return false;
         engine.shared_time = {};
         stands_ = false;

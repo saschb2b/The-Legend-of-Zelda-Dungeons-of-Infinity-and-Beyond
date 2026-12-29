@@ -17,7 +17,9 @@ Pictures are whole frames of the game as a player sees it, in `docs/images/TAG/`
 ## The releases
 
 - [Playing on your system](../PLATFORMS.md): files, first start, updates, saves.
-- [Playing a pre-release](pre-releases.md): where they are, the next one, reports.
+- [Updating from a 3.0 beta](pre-releases.md)
+- [3.0.1](v3.0.1.md): Shop prices stay in view, the controls on an upright phone go back to their usual places, and the first start on Low is quicker.
+- [3.0.0](v3.0.0.md): A new dungeon every run in HD-2D. Up to four can play together on one screen or over the internet.
 - [3.0.0-beta.7](v3.0.0-beta.7.md): the right colours on Windows, and mends for two who play over the internet.
 - [3.0.0-beta.6](v3.0.0-beta.6.md): Two friends in one adventure, over the internet or on one screen, dungeons that rise above their walls, a view over Link's shoulder, an old forest with fog, homes in Rebel Village, and four more languages.
 - [3.0.0-beta.5](v3.0.0-beta.5.md): Hyrule Castle as a hall in the storm, flames that burn, shadows that every fire throws, old trees with bark and roots, wood with a grain, and what Link lifts is in his hands.

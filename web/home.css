@@ -46,6 +46,7 @@ h2+p{margin-top:.9em}
 .button:is(:hover,:focus-visible)::after{inset:-8px;opacity:1}
 .button:focus-visible{outline-color:transparent}
 .actions{display:flex;flex-wrap:wrap;gap:16px}
+.actions .trailer{align-self:center;display:inline-flex;align-items:center;min-height:44px;font-size:.95em}
 
 /* The bar at the top. Its ground comes when the header's text runs under it, and name and button when those of the header are gone. */
 .bar{
@@ -103,6 +104,19 @@ h2+p{margin-top:.9em}
 .pause::after{content:"";width:12px;height:14px;place-self:center;background:linear-gradient(90deg,var(--cream) 36%,#0000 0 64%,var(--cream) 0)}
 .pause.off::after{background:var(--cream);clip-path:polygon(8% 0,100% 50%,8% 100%)}
 
+/* The trailer, as wide as the page or as high as the window */
+#trailer{padding-inline:max(var(--side),(100vw - (100svh - 100px)*16/9)/2)}
+.screen{position:relative;aspect-ratio:16/9;background:#000}
+.poster{position:relative;display:block}
+.poster img{width:100%;height:auto}
+.poster::before,.poster::after{content:"";position:absolute;inset:0;margin:auto;aspect-ratio:1;transition:scale .2s,opacity .3s}
+.poster::before{width:clamp(50px,8.4%,122px);border:3px solid var(--gold);border-radius:50%;background:#07131ad9;box-shadow:0 2px 14px #000b}
+.poster::after{width:clamp(17px,2.8%,40px);translate:9%;background:var(--gold);clip-path:polygon(8% 0,100% 50%,8% 100%)}
+.poster:hover::before,.poster:hover::after{scale:1.08}
+.poster[inert]::before,.poster[inert]::after{opacity:0}
+/* A frame with other colours than the page would be white until the player is there. */
+.screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0;color-scheme:light}
+
 .view{display:grid;grid-template-columns:minmax(290px,1fr) minmax(0,2.15fr);gap:clamp(34px,5vw,78px);align-items:center}
 .view .text p{margin-top:1.05em}
 .view h2{font-size:clamp(2rem,1.3rem + 2vw,2.9rem)}
@@ -143,7 +157,7 @@ h2+p{margin-top:.9em}
 .board .wide{grid-area:span 6/span 12}
 .board.two{display:block}
 .two figure{aspect-ratio:8/3}
-.two + .note{margin-top:1.3em}
+:is(.two,.screen) + .note{margin-top:1.3em}
 .board :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .board video{opacity:0;transition:opacity .4s}
 .board .on video{opacity:1}
@@ -229,6 +243,9 @@ dialog button:focus-visible{outline-offset:-8px}
 .prev{left:max(6px,env(safe-area-inset-left));top:calc(50% - 28px)}
 .next{right:max(6px,env(safe-area-inset-right));top:calc(50% - 28px)}
 .close{right:max(6px,env(safe-area-inset-right));top:max(6px,env(safe-area-inset-top))}
+/* The trailer over the page. Its cross stands beside it, or above it on an upright screen, as the player has buttons of its own in that corner. */
+.cinema .screen{width:max(min(100vw,(100dvh - 128px)*16/9),min(100vw - 128px,100dvh*16/9))}
+.cinema .close{opacity:1}
 
 @media(max-width:1000px){
   /* The line to drag comes right below the words that ask for it. */

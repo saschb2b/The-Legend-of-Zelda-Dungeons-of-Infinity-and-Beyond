@@ -348,7 +348,10 @@ function NovaThird_Speaker() {
 // steps. Only a door is stronger than that: there it goes right behind him.
 function NovaThird_Step() {
     static quick = 3, rises = 1.5, lowest = 5, highest = 45, stays = 26, comes = 40, slack = 5;
+    var was_behind = global.NovaThird;
     NovaThird_Switch();
+    // The view asks before Draw. A step with the old size would stretch the forest or leave black bars.
+    if (was_behind != global.NovaThird && !NovaThird_IsForTwo()) NovaPicture_PlaceView(NovaHUDLayout(display_get_gui_width(), display_get_gui_height()));
     if (!NovaThird_On()) return;
     var eye = global.NovaThirdEye;
     if (eye == undefined) {
@@ -539,7 +542,7 @@ function NovaThird_Fits() { return NovaHD_Follows() && (global.NovaCamera == 1 |
 function NovaThird_IsChosen() { return global.NovaCamera == 1; }
 
 // Whether the view can show it now, and there is somebody to follow. Two who play together share a picture, which cannot be behind both
-function NovaThird_Can() { return NovaHD_On() && NovaHD_Follows() && instance_exists(oLink) && !global.ArcadeVP_Show && !NovaThird_IsForTwo(); }
+function NovaThird_Can() { return NovaHD_On() && NovaHD_Follows() && instance_exists(oLink) && !global.ArcadeVP_Show && !instance_exists(oNovaPool) && !NovaThird_IsForTwo(); }
 
 // Which way the thumb leads depends on where the eye is, and what each of two players has chosen for his own picture must not decide where Link goes in the game of the other one.
 // So this is true from the first step that two programs play together, also before the friend has come in

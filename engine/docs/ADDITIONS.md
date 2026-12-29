@@ -76,6 +76,18 @@ A room is the author's unless `NovaData_OwnRooms` (`game/scripts/NovaData.gml`) 
 3. What one can buy, win and hear there stays, and so do the door and what the map shows. Two attractions of the arcade are ours, the tower with a bell and the cucco to ride. What they cost and give are the three numbers at the top of `NovaArcadeFair.gml`, and neither throws the dice.
 4. Add its door and its things to `PLACES` in `tests/walks.py`, which walks to all of them.
 
+## Pool in the pub
+
+The table in the back of the pub (6:19) is the author's furniture. Whoever stands before it can play, alone or with up to three friends, at any time and for nothing (`game/scripts/NovaPool.gml`):
+
+- **The rules.** Everybody has three balls in his colour. Whoever has sunk his own and then the golden one has won. Whoever sinks one of his goes on, the next one puts a white ball that has fallen back where he likes, and a golden one that falls too early comes back. Somebody who takes a cue later gets his balls when the next turn begins, and those of somebody who goes home are taken away. Alone one plays for as few strokes as possible. The best round stands beside the scores of the machines (`NovaScores_Read`), on the device of whoever has played it.
+- **One verb.** The stick turns the cue, holding the button draws it back, letting go strikes. A finger or the mouse does all of it in one go and pulls back from the ball. No dice are thrown: how hard and which way lies in the hand.
+- **The balls** (`NovaPoolBalls.gml`) slide first and roll soon, meet, and come off the cushions with plain numbers alone, so [two devices](ONLINE.md) see the same (`tests/native_numbers.py`).
+- **The heroes** (`NovaPoolHeroes.gml`) walk around the table on a track, out of the way of whoever plays, and hold their cues. Nobody strikes before he stands behind his.
+- **What one sees** without the HD-2D view is `NovaPoolLook.gml`: the table five times as large over the darker room. `tools/pool_paint.py` paints it, and `tools/pool_sounds.py` makes the sounds. The other view goes [down to the table](VIEW.md#the-arcade-of-the-village).
+
+`tests/pool.py` plays it. Nothing of it costs or gives anything. Keep it so: what one could win there is a question of balance.
+
 ## Shaders
 
 The texts are written as in GameMaker's editor. The engine puts this in front, so a text does not declare it itself:

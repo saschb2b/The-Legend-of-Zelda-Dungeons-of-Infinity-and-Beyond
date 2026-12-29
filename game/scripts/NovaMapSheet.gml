@@ -230,8 +230,9 @@ function NovaMap_PaintSign(frame, x, y, here, past) {
 
 function NovaMap_PaintSide(view) {
     var px = view.side_x + view.side_w / 2;
-    var words = string_split(string_replace_all(NovaFloor_Name(global.Level.Index), chr($AD), "- "), " ", true);  // a long word goes on below where it may break
-    var size = 13;
+    var name = NovaFloor_Name(global.Level.Index), size = 13;
+    // Keep a short title whole. A longer one may also break at a soft hyphen.
+    var words = NovaUI_HeadingWidth(name, size) <= view.side_w ? [name] : string_split(string_replace_all(name, chr($AD), "- "), " ", true);
     for (var i = 0; i < array_length(words); i++) size = min(size, view.side_w / NovaUI_HeadingWidth(words[i], 1));
     var py = -23;
     for (var i = 0; i < array_length(words); i++) {
@@ -248,7 +249,10 @@ function NovaMap_PaintSide(view) {
     // A button of a phone may lie where the hints are on other pages, or at the edge of the sheet
     var hint = NovaMap_Hint();
     if (NovaTouch_There()) NovaHint_DrawAlone(hint, view.side_x + min(NovaHint_AloneWidth(hint), view.side_w), py + 8, NovaSepia, 1, view.side_w);
-    else NovaHint_DrawAlone(hint, NovaHintRight, NovaHintMiddle + SheetMore, NovaSepia);
+    else {
+        var right = view.side_x + view.side_w, room = right - (view.left + Area.w * view.zoom) - 3;
+        NovaHint_DrawAlone(hint, right, NovaHintMiddle + SheetMore, NovaSepia, 1, room);
+    }
 }
 
 function NovaMap_PaintMeaning(sign, x, y, size = 0.9) {

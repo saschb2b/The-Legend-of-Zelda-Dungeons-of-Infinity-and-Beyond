@@ -7,6 +7,7 @@ namespace beyond {
 
 // Places are pixels from the middle of an opening: across it, and down it.
 constexpr const char* kPanes = R"(
+#ifndef ONE_WINDOW
 // The projected height runs from the sill (+y) to the lintel (-y). The higher rays travel farther.
 float through_gap(vec2 at, vec2 half_size, float fallen, float high) {
     // At the foot of a deeper shaft the dust spreads the light of the sill across the lower floor.
@@ -15,7 +16,9 @@ float through_gap(vec2 at, vec2 half_size, float fallen, float high) {
     float sides = 1.0 - smoothstep(half_size.x - spread, half_size.x + spread, abs(at.x));
     return sides * smoothstep(-half_size.y, 0.4, at.y) * (1.0 - smoothstep(half_size.y - 2.0, half_size.y + soft, at.y));
 }
+#endif
 uniform vec4 Pane;      // which kind it is (RoomWindow::Style), half its width and half its height, and how many of them the sun stands behind
+#ifndef WALL_WINDOW
 uniform vec4 Cut;       // of an opening with numbers of its own (openings.h): how round its upper corners are, how far beside its middle an upright bar is, Rounds::far,
                         // and how soft the bars of any that is tall are in the air
 uniform vec4 Grid;      // how far these are from each other, half as thick as one is, and the same of the level ones, which begin at its foot
@@ -23,16 +26,20 @@ uniform vec4 Bend;      // how tall the round part at its top is, how much narro
 uniform vec4 Others;    // so much of its light do some of its panes let through beside the rest of them, and how many of them do
 uniform vec3 Watcher;   // Somebody stands behind one of the windows (watcher.h): how much one sees of him, how much lower he stands than usual, and which of them it is
 float asked = 0.0;      // the one that a shader asks for which knows them all
+#endif
+#ifndef TALL_WINDOW
 float box_in(vec2 at, vec2 wide, float corner) {
     vec2 over = abs(at) - wide;
     return max(max(over.x, over.y), (over.x + over.y + corner) * 0.7071);
 }
 float box_of(vec2 at, float corner) { return box_in(at, Pane.yz, corner); }
+#endif
 // It is `wide` to both sides up to where its arch begins. That is round, or with a second number it has a point.
 float arch_of(vec2 at, vec2 wide, float begins, float foot) {
     float aside = abs(at.x);
     return max(at.y < begins ? length(vec2(aside + wide.y, at.y - begins)) - wide.x - wide.y : aside - wide.x, at.y - foot);
 }
+#ifndef WALL_WINDOW
 // So far to both sides of its middle it goes at the most. One that nobody has built winds.
 float furthest() { return Pane.y + (Pane.x > 10.5 ? Bend.w : 0.0); }
 float cut_of(vec2 at) {
@@ -45,18 +52,32 @@ float other_pane(vec2 at) {
     vec2 pane = vec2(floor((at.x - Cut.y) / Grid.x), floor((at.y - Pane.z) / Grid.z));
     return Others.a > fract(sin(dot(pane, vec2(12.9, 78.2)) + 1.0) * 437.5) ? 1.0 : 0.0;
 }
+#endif
 // How far outside of the opening a place is. Below 0: inside
 float outside_of(vec2 at) {
+#ifndef WALL_WINDOW
     if (Pane.x > 10.5) return cut_of(at);
+#ifdef TALL_WINDOW
+    return arch_of(at, vec2(Pane.y, 0.0), Pane.y - Pane.z, Pane.z);
+#else
     if (Pane.x > 9.5) return arch_of(at, vec2(Pane.y, 0.0), Pane.y - Pane.z, Pane.z);
+#endif
+#endif
+#ifndef TALL_WINDOW
     if (Pane.x < 1.5) return box_of(at, 3.4);
     if (Pane.x < 2.5) return arch_of(at, vec2(Pane.y, 0.0), Pane.y - Pane.z, Pane.z);
     if (Pane.x < 3.5) return box_of(at, at.y > 0.0 ? 4.6 : 0.8);
     if (Pane.x < 4.5) return box_of(at, 5.0);
     if (Pane.x < 5.5) return arch_of(at, Pane.yy, Pane.y * 1.732 - Pane.z, Pane.z);
+#ifdef WALL_WINDOW
+    return arch_of(at, vec2(Pane.y, 0.0), Pane.y - Pane.z, Pane.z);
+#else
     if (Pane.x < 6.5) return arch_of(at, vec2(Pane.y, 0.0), Pane.y - Pane.z, Pane.z);
     return length(at) - Pane.y;
+#endif
+#endif
 }
+#ifndef ONE_WINDOW
 // Between leaves the sun falls in round spots, because it is round. In the middle of a hole they run together, further out there are single ones.
 float between_leaves(vec2 at, float soft) {
     vec2 here = floor(at / 7.5);
@@ -109,10 +130,12 @@ float in_wood(vec2 at) {
     float reaches = smoothstep(-1.5, 1.5, min(Pane.y - abs(ground.x), Clearing.y - ground.y));
     return mix(open, 1.0, min(all, 1.0) * smoothstep(-9.0, 3.0, margin)) * reaches;
 }
+#endif
 // How much gets past an edge and past a bar, `wide` to both sides, if everything is drawn out by `soft` to both sides
 float past_edge(float outside, float soft) { return clamp(0.5 - outside / (2.0 * soft), 0.0, 1.0); }
 float past_bar(float away, float wide, float soft) { return 1.0 - clamp(wide + soft - abs(away), 0.0, 2.0 * min(wide, soft)) / (2.0 * soft); }
 float past_bars(float at, float apart, float wide, float soft) { return past_bar((fract(at / apart + 0.5) - 0.5) * apart, wide, soft); }
+#ifndef ONE_WINDOW
 // Against the moving light from the lake the five leads would disappear in the penumbra.
 float past_lead(vec2 at, float soft) {
     float along = min(abs(at.x), abs(abs(at.x) - Grid.x)), across = abs(abs(at.y) - Grid.z * 0.5);
@@ -123,6 +146,8 @@ float past_lead(vec2 at, float soft) {
     float shade = (1.0 - smoothstep(tip - 8.0, tip, high)) * (1.0 - smoothstep(0.0, 0.86, reed + high * 0.013));
     return (0.72 - 0.40 * shade) * (1.0 - smoothstep(-3.8, 1.0, cut_of(at))) * past_bar(along, Grid.y * 4.2, soft) * past_bar(across, Grid.w * 5.2, soft);
 }
+#endif
+#ifndef WALL_WINDOW
 // Who stands there: shoulders that go on behind the wall on both sides, a neck, a head, and two horns that bend apart and together again. How far a place is outside of him
 float beside_watcher(vec2 at) {
     vec2 from = vec2(abs(at.x), Pane.z - at.y + Watcher.y);
@@ -140,18 +165,29 @@ float past_prison_bars(vec2 at, float soft) {
     // He is behind them, and leaves enough of the light for them to be seen before him.
     return his > 0.0 ? much * (1.0 - 0.80 * his * past_edge(beside_watcher(at), soft)) : much;
 }
+#endif
 float passes(vec2 at, float soft) {
+#ifndef WALL_WINDOW
     if (Pane.x > 10.5) {
+#ifndef TALL_WINDOW
         if (abs(Pane.x - 15.0) < 0.5) return in_wood(at);
         if (Pane.x > 15.5 && Pane.x < 16.5) return past_lead(at, soft);
+#endif
         return past_prison_bars(at, soft);
     }
+#ifdef TALL_WINDOW
+    float wide = 1.0 + 0.6 * clamp(2.5 * soft - 0.4, 0.0, 1.0);
+    return past_edge(outside_of(at) + 0.5, soft) * past_bar(abs(at.x) - 4.0, 0.7 * wide, soft) * past_bars(at.y - Pane.z, 9.5, 0.38 * wide, soft);
+#else
     if (Pane.x > 9.5) {
         // Three lights side by side below one round head, with small panes. On a floor its bars are a little wider, or nobody would see them there.
         float wide = 1.0 + 0.6 * clamp(2.5 * soft - 0.4, 0.0, 1.0);
         return past_edge(outside_of(at) + 0.5, soft) * past_bar(abs(at.x) - 4.0, 0.7 * wide, soft) * past_bars(at.y - Pane.z, 9.5, 0.38 * wide, soft);
     }
     if (Pane.x > 7.5) return between_leaves(at, max(soft, 2.2));
+#endif
+#endif
+#ifndef TALL_WINDOW
     if (Pane.x > 1.5 && Pane.x < 2.5) {
         // Two lights below a round one
         float lights = min(arch_of(vec2(abs(at.x) - 3.5, at.y), vec2(2.8, 0.0), -2.2, Pane.z - 0.9), length(at + vec2(0.0, 7.6)) - 2.9);
@@ -167,15 +203,30 @@ float passes(vec2 at, float soft) {
     if (Pane.x < 3.5) return much * past_bar(abs(at.x) - 4.0, 1.0, soft) * past_bar(abs(at.y - 1.4) - 2.8, 0.7, soft);
     if (Pane.x < 4.5) return past_jewel(at, Pane.yz, jewel_in(at, Pane.yz).y, soft);
     if (Pane.x < 5.5) return much * past_bar(at.x, 0.36, soft) * past_bars(at.y - 1.0, 5.2, 0.32, soft);
+#ifdef WALL_WINDOW
+    return much * past_bar(at.y - 1.0, 0.5, soft);
+#else
     if (Pane.x < 6.5) return much * past_bar(at.y - 1.0, 0.5, soft);
     return much * past_bars(at.x, 5.6, 0.95, soft) * past_bars(at.y - 5.6, 11.2, 0.80, soft);
+#endif
+#endif
 }
 vec3 stained(vec2 at) {
+#ifdef TALL_WINDOW
+    return mix(vec3(1.0), Others.rgb, other_pane(at));
+#else
+#ifdef WALL_WINDOW
+    return Pane.x < 3.5 || Pane.x > 4.5 ? vec3(1.0) : blossom(at, jewel_in(at, Pane.yz).x);
+#else
     if (Pane.x > 10.5) return mix(vec3(1.0), Others.rgb, other_pane(at));
     return Pane.x < 3.5 || Pane.x > 4.5 ? vec3(1.0) : blossom(at, jewel_in(at, Pane.yz).x);
+#endif
+#endif
 }
+#ifndef ONE_WINDOW
 // The same where the light is so soft that one small pane runs into the next
 vec3 stained(vec2 at, float soft) { return Pane.x > 10.5 ? mix(vec3(1.0), Others.rgb, mix(other_pane(at), Others.a, smoothstep(3.4, 4.4, soft))) : stained(at); }
+#endif
 )";
 
 // The blue stone of the temple reflects very little of the warmer colours. The light on the floor needs more of them than the beam in the air.
@@ -217,6 +268,7 @@ constexpr const char* kPictures = R"(
 uniform vec4 PictureAt[6], PictureTurn[6];
 uniform float PictureLight[6];
 vec2 by_pictures(vec2 at) {
+    if (ThrownAround <= 0.0) return vec2(0.0);
     vec2 most = vec2(0.0);
     for (int i = 0; i < 6; i++) {
         if (PictureLight[i] <= 0.0) break;

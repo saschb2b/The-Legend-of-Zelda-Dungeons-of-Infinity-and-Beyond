@@ -7,6 +7,7 @@
 #include "tests/system_checks.h"
 #include "view/bands.h"
 #include "view/embers.h"
+#include "view/life.h"
 #include "view/particles.h"
 
 namespace beyond {
@@ -79,6 +80,24 @@ void test_walls() {
     check(later(high, 200).y > -30, "no stone flies over a wall");
     const Particle box = later(stone(45, 45, 30), 200);
     check(box.rests && box.z == 0, "nothing stays on a box, it slides down");
+}
+
+void test_sky() {
+    RoomModel room;
+    for (int floor : {0, 6, 8}) {
+        room.floor = floor;
+        for (bool indoors : {false, true}) {
+            room.relief.indoors = indoors;
+            const Life::Air air = Life::Air::of(room);
+            const Wings::Kinds wings = air.wings({4, true, 900});
+            const bool shut = indoors && floor != 8;  // the roof of the ruins is broken
+            check(wings.butterflies == (shut ? 0 : 4) && wings.birds == (shut ? 0 : 900), "no butterflies or bird shadows inside the mountain");
+            check(wings.moths, "moths can still come to a flame");
+            Particles motes;
+            air.drift(motes, {});
+            check(motes.all().empty() == shut, "no pollen, leaves or petals in a cave");
+        }
+    }
 }
 
 void test_life() {
@@ -190,6 +209,7 @@ void test_bands() {
 int main() {
     beyond::test_falling();
     beyond::test_walls();
+    beyond::test_sky();
     beyond::test_life();
     beyond::test_water();
     beyond::test_waiting();

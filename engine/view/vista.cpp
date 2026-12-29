@@ -45,6 +45,9 @@ TiltedCamera::Sides Vista::around(const View& view, const Size& window) {
 }
 
 bool Vista::open(const Size& window, const Size& rooms, int own) {
+#ifdef __APPLE__
+    if (only_sky_) close();
+#endif
     const bool is_there = go_on(window, rooms, own);
     if (waits_) count_loaded();
     return is_there;
@@ -171,6 +174,13 @@ void Vista::close() {
 void Vista::clear() {
     if (!is_open_) return;
     graphics_.send_held();
+#ifdef __APPLE__
+    if (only_sky_) {
+        if (canvas_) graphics_.remove_texture(canvas_);
+        night_.clear();
+        only_sky_ = false;
+    }
+#endif
     rooms_.clear();
     lighting_.clear();
     staging_.clear();
@@ -184,6 +194,9 @@ void Vista::clear() {
 }
 
 void Vista::open_wall(bool is_open) {
+#ifdef __APPLE__
+    if (only_sky_) return;
+#endif
     if (is_open == kept_.is_wall_open()) return;
     kept_.open_wall(is_open);
     is_ready_ = false;
@@ -328,6 +341,9 @@ void Vista::look(const View& view) {
 
 void Vista::draw(const View& view) {
     if (!is_open_) return;
+#ifdef __APPLE__
+    if (only_sky_) return draw_sky(view);
+#endif
     while (!is_ready_) prepare();
     view_ = view;
     // A window that is a pixel high for a moment, while somebody pulls it, shows the place drawn out, and not a hundred thousand trees on each side
@@ -476,6 +492,50 @@ void Vista::draw_scene() {
     graphics_.set_settings(before);
 }
 
+#ifdef __APPLE__
+// On a driver that takes minutes for the ground and the trees, look over them. Only the distant castle, the banks of mist and the sky draw here.
+bool Vista::open_sky(const Size& window) {
+    if (!only_sky_) close();
+    if (window_ != window || !only_sky_) {
+        if (canvas_) graphics_.remove_texture(canvas_);
+        window_ = window;
+        const double scale = std::min(1.0, 640.0 / std::max(window.width, window.height));
+        size_ = {std::max(1, static_cast<int>(window.width * scale)), std::max(1, static_cast<int>(window.height * scale))};
+        canvas_ = graphics_.add_surface(size_.width, size_.height);
+        quality_ = Quality::kLight;
+        shaders_.prepare_noise();
+        heights_.open(quality_, unit_of(size_));
+        is_open_ = only_sky_ = true;
+    }
+    while (heights_.prepare()) {}
+    return true;
+}
+
+void Vista::draw_sky(const View& view) {
+    const Graphics::Settings before = graphics_.settings();
+    night_.update(static_cast<int>(view.wait), view.strikes > 0.5);
+    View far = view;
+    const double aspect = static_cast<double>(window_.width) / window_.height;
+    far.height = std::clamp(470.0 / aspect, 420.0, 660.0);
+    far.width = far.height * aspect;
+    far.tilt = 96;
+    far.x = 930 + (view.x - 908) * 0.42;
+    far.y = 760 + (view.y - 1446) * 0.25;
+    far.z = far.height * 1.33 + (view.z - 127) * 0.40;
+    far.up = 0;
+    look(far);
+    const TiltedCamera& camera = scene_.camera;
+    graphics_.set_target(canvas_);
+    graphics_.clear(0xff000000);
+    graphics_.set_colour_writes(true, true, true, false);
+    graphics_.set_view(0, 0, static_cast<float>(camera.width()), static_cast<float>(camera.height()), {0, 0, size_.width, size_.height});
+    heights_.draw({camera, night_, view.time, view.clouds, view.veil, 1, lighting_.fireworks(), aspect,
+                   {view.name_x, view.name_y, view.name_wide, view.name_high}});
+    graphics_.reset_target();
+    graphics_.set_settings(before);
+}
+#endif
+
 void Vista::draw_behind() {
     const TiltedCamera& camera = scene_.camera;
     const double aspect = static_cast<double>(window_.width) / std::max(window_.height, 1);
@@ -485,6 +545,16 @@ void Vista::draw_behind() {
 
 void Vista::show(const Rectangle& to) {
     if (!canvas_) return;
+#ifdef __APPLE__
+    if (only_sky_) {
+        const Graphics::Settings before = graphics_.settings();
+        graphics_.set_blending(false);
+        graphics_.set_filter(true);
+        put_picture(graphics_, canvas_, to);
+        graphics_.set_settings(before);
+        return;
+    }
+#endif
     graphics_.set_bright(graphics_.target(), shaders_.are_bright());
     // It gives way to the game's lens as well. In the first picture of that the hero comes in at the lower edge, so everything is sharp down to there.
     const Lens::Rows game = Lens::within(around(view_, window_), {0.27, 1});

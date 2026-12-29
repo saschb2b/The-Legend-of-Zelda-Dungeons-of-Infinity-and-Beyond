@@ -40,6 +40,7 @@
 namespace beyond {
 
 class EarlyShaders;
+class DriverTrial;
 
 class HeadStart {
 public:
@@ -57,6 +58,10 @@ public:
     HeadStart(const HeadStart&) = delete;
     HeadStart& operator=(const HeadStart&) = delete;
 
+#ifdef __APPLE__
+    bool try_one(Bytes pack, DriverTrial& driver);
+    void end_trial(Graphics* keep = nullptr);
+#endif
     void start(const Request& request);
     // Who needs the program's time as well: nobody while the original is on its way, whoever puts it into its place as fast as it comes, or whoever reads the
     // game. Then the page only stands there for another moment, and there is no time to measure anything.
@@ -114,6 +119,9 @@ private:
     bool is_measured_ = false;
     Quality best_ = Quality::kSmallest;   // that there should be time for, after that
     std::vector<Quality> qualities_;      // whose shaders are made, one after the other
+#ifdef __APPLE__
+    std::unique_ptr<EarlyShaders> trial_;
+#endif
     std::unique_ptr<EarlyShaders> here_;
     std::vector<Part> parts_;             // of its work,
     size_t done_ = 0;                     // and so many of them are done

@@ -506,7 +506,7 @@ function Link_SetStartingPos(){
 
 function UpdateState(NewState, var1 = undefined){
 
-	if(StarActive) exit;
+	if(StarActive || NovaPartyLight_Stays(NewState)) exit;
 
 	NovaPartyScene_Holds(NewState, other);
 
@@ -1934,6 +1934,13 @@ function Interact(_Look = false){
 			if(FairInst != noone){
 				if(_Look) return NovaThing_Found(FairInst, NovaFair_Word());
 				with(FairInst) NovaFair_Begin();
+				exit;
+			}
+			//The pool table in the back of the pub, for as many as like to
+			var PoolInst = NovaPool_Before();
+			if(PoolInst != noone){
+				if(_Look) return NovaThing_Found(PoolInst, "PLAY");
+				NovaPool_Join(PoolInst);
 				exit;
 			}
 		//}

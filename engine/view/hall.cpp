@@ -29,6 +29,8 @@
 // 13
 // Of whatever floor they are, all houses have the same.
 #include "view/storey_house.h"
+// But one
+#include "view/storey_arcade.h"
 
 namespace beyond {
 
@@ -72,8 +74,9 @@ constexpr const Hall& (*kHalls[])() = {
 
 }  // namespace
 
-const Hall* Hall::of(int floor, bool is_outdoors, bool is_house) {
+const Hall* Hall::of(int floor, bool is_outdoors, bool is_house, bool is_arcade) {
     constexpr int kVillage = 6;  // The dwarves live in the rock.
+    if (is_arcade) return &hall_of_the_arcade();
     if (floor == kVillage && is_house && !is_outdoors) return &hall_of_the_houses();
     if (floor < 0 || floor >= static_cast<int>(std::size(kHalls)) || is_outdoors || is_house) return nullptr;
     const Hall& hall = kHalls[floor]();
@@ -82,6 +85,7 @@ const Hall* Hall::of(int floor, bool is_outdoors, bool is_house) {
 
 Mood Hall::in(Mood mood) const {
     mood.back = back;
+    if (keeps_air) return mood;
     mood.haze_strength = 0;
     mood.corners *= 0.6f;
     return mood;

@@ -20,7 +20,7 @@ bool operator==(const HdrDisplay& one, const HdrDisplay& other) {
     const auto is_same = [](const ColourPlace& a, const ColourPlace& b) { return a.x == b.x && a.y == b.y; };
     return one.on == other.on && one.white == other.white && one.brightest == other.brightest && one.whole == other.whole && one.measured == other.measured &&
            is_same(one.red, other.red) && is_same(one.green, other.green) && is_same(one.blue, other.blue) && is_same(one.neutral, other.neutral) &&
-           one.spread == other.spread && one.headroom == other.headroom;
+           one.spread == other.spread && one.headroom == other.headroom && one.takes_light == other.takes_light;
 }
 
 // --- The display's own words -------------------------------------------------------------------------------------------
@@ -130,6 +130,7 @@ ColourPlace between(const ColourPlace& a, const ColourPlace& b, float part) { re
 // Steam's compositor takes the numbers of an ordinary picture as amounts of the display's own lights. Only on a display with very full colours can the
 // player choose, and then it is something between those and the colours of ordinary displays (ITU-R BT.709). A phone sees to all of that by itself.
 ColourChange ordinary_colours(const HdrDisplay& display) {
+    if (display.takes_light) return {{1, 0, 0, 0, 1, 0, 0, 0, 1}};
     const bool wide = display.red.x > 0.650f && display.red.y < 0.320f;
     const float spread = !wide || display.spread < 0 ? 1 : display.spread;
     const Matrix ordinary = lights(between({0.640f, 0.330f}, display.red, spread), between({0.300f, 0.600f}, display.green, spread),
@@ -247,7 +248,7 @@ HdrDisplay look_at_hdr_display(SDL_Window* window) {
     return display;
 }
 
-#elif !defined(__ANDROID__)
+#elif !defined(__ANDROID__) && !defined(_WIN32)
 
 HdrDisplay look_at_hdr_display(SDL_Window*) { return {}; }
 

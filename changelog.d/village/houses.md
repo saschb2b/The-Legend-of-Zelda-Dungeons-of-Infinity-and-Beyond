@@ -1,1 +1,0 @@
-- **From behind Link a house has all four walls.** Posts and rafters rise over the wall with its door as well, and the windows beside that have frames, sills and curtains. So does the wall between the two halves of a house, and the hearth of the pub has a chimney there.

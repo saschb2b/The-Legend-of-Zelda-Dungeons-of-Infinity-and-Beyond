@@ -1,1 +1,0 @@
-- **Choose how the next room appears in Options > Accessibility.** Slide pushes the rooms past each other, Fade dips through dark and Fly follows the camera over the doorway.

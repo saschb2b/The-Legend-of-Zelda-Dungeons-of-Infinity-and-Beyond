@@ -50,6 +50,36 @@ inline bool is_behind(double x, double y, const Lamp& lamp, const Owner& body) {
     return turned <= std::asin(half / far) + soft + kBeside && way >= far - half - 3 && way <= far + half + kLongest * body.tall + 6;
 }
 
+// A window can drown out a lamp even when the lamp alone would be bright enough.
+// Sample the owner's width at three heights, as FireShadows does, independently of
+// the canvas we are checking. Only the direct light counts for this comparison.
+inline float shadow_in_daylight(const HdView::Parts& parts, const Owner& body, float floor, int lamp) {
+    const auto& room = parts.lighting.room_at(body.x, body.y);
+    if (room.is_settled || room.sunlight.count + room.below.sunlight.count == 0) return 1;
+    const auto brightness = [](const Colour& c) { return 0.30f * c.red + 0.59f * c.green + 0.11f * c.blue; };
+    const float x = static_cast<float>(body.x), y = static_cast<float>(body.y);
+    constexpr float kGlass = 0.85f;  // transmission through the middle of a pane
+    float part = 0, light = 0;
+    for (const float up : {0.1f, 0.4f, 0.7f}) {
+        const float high = up * static_cast<float>(body.tall);
+        const float weight = parts.scene.shades().comes_in(body.x, body.y, floor == kLowerFloor, high) / (9 * kGlass);
+        for (const float side : {-0.7f, 0.0f, 0.7f}) {
+            const float across = x + side * static_cast<float>(body.wide);
+            const float above = room.sunlight.through(across, y, floor + high);
+            const float below = room.below.sunlight.through(across, y, floor + high);
+            const float a = above * brightness(room.sun), b = below * brightness(room.below.sun);
+            part += weight * (a >= b ? above : below);
+            light += weight * std::max(a, b);
+        }
+    }
+    if (part <= 0) return 1;
+    part = std::min(part, 1.0f);
+    const FireShadows::Around direct{brightness(room.mood.ambient), brightness(room.mood.key) * room.main.from[2], room.open, 0, 0, {}};
+    float shares[Lamps::kMost];
+    const auto here = FireShadows::find_shares(parts.lighting.lamps(), direct, x, y, floor, shares);
+    return left_by_day(shares[lamp], here.light, part, light / part);
+}
+
 // Every lamp has a channel of its own for what it throws behind who moves.
 template <typename Name>
 void LampFindings::look_at_movers(const HdView::Parts& parts, Graphics& graphics, const std::vector<Owner>& bodies, const std::string& there, const Name& name_of) {
@@ -98,9 +128,14 @@ void LampFindings::look_at_movers(const HdView::Parts& parts, Graphics& graphics
                     for (int x = -4; x <= 4; x++) darkest = std::max(darkest, dark_at(column + x, row + y));
                 }
                 if (darkest >= dark) continue;
+                const int needed = static_cast<int>(std::lround(static_cast<float>(dark) * shadow_in_daylight(parts, body, floor, number)));
+                if (darkest >= needed) {
+                    if (std::getenv("TELL")) printf("in daylight: %s in %s%s, got %d, needed %d\n", name_of(stand).c_str(), there.c_str(), at(body.x, body.y).c_str(), darkest, needed);
+                    continue;
+                }
                 unlit++;
                 where_unlit = name_of(stand) + " in " + there + at(body.x, body.y) + ", of the lamp" + at(static_cast<double>(lamp.x), static_cast<double>(lamp.y));
-                if (std::getenv("TELL")) printf("unlit: %s, %.1f over that floor, %d\n", where_unlit.c_str(), static_cast<double>(lamp.z - floor), darkest);
+                if (std::getenv("TELL")) printf("unlit: %s, %.1f over that floor, %d of %d\n", where_unlit.c_str(), static_cast<double>(lamp.z - floor), darkest, needed);
             }
         }
     }

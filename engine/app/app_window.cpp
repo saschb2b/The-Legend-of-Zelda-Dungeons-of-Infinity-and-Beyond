@@ -2,6 +2,7 @@
 #include <SDL.h>
 
 #include <algorithm>
+#include <utility>
 
 #include "app/app.h"
 #include "core/log.h"
@@ -12,7 +13,18 @@ namespace beyond {
 bool App::asks_before_end() {
     if (!window_.closed_by_player() || !begun_ || !play_.asks_before_end()) return false;
     window_.stay();
+    was_asked_ = true;
     return true;
+}
+
+// Only what the player does says whether they see the picture. That it gets to the display is worth something, too.
+void App::judge_hdr() {
+    HdrChoice& hdr = window_.hdr;
+    if (std::exchange(hdr.stays, false)) hdr_trial_.trust();
+    if (!hdr.wanted) hdr_trial_.leave();
+    hdr_trial_.walk(std::exchange(hdr.walked, 0), hdr.state == HdrChoice::kShown);
+    if (std::exchange(hdr.arrives, false)) hdr_trial_.see();
+    hdr.looks = hdr_trial_.looks();
 }
 
 // A test window is already hidden. Send the events a phone gets when another app comes to the front.

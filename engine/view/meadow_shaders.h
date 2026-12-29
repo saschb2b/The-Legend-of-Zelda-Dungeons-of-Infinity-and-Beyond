@@ -11,9 +11,11 @@ namespace beyond {
 
 // After kGrowing
 constexpr const char* kMeadowCorner = R"(
+#ifndef BLADE_PAGE
 uniform vec3 Walkers[4]; // where the heroes walk, and 1 for each who is there (heroes.h). Behind the last of them all are 0
 #ifdef FULL
 uniform vec3 Steps[12];  // where they have walked, the last place first, and how much the grass still lies there (trail.h)
+#endif
 #endif
 vec4 spread = vec4(0.0); // across a card and up, both in its own measure, and its colour from 0 to 1 and number
 vec4 sizes = vec4(0.0);  // half its width and its length in pixels, how far its tip is aside, and its kind with its count of blades
@@ -22,6 +24,10 @@ float hangs = 0.0;       // 1 for ivy on a wall
 vec2 corner = vec2(0.0); // from -1 to 1 across, and from 0 to 1 up
 // How far its tip is from the place above its root
 vec2 bent(float lean) {
+#ifdef BLADE_PAGE
+    float far = abs(lean), most = high * 0.93;
+    return vec2(far > most ? lean * (most / far) : lean, 0.0);
+#else
     vec2 root = in_Position.xy;
     vec2 to = vec2(lean, 0.0);
     sheen = 0.0;
@@ -56,6 +62,7 @@ vec2 bent(float lean) {
     }
     float far = length(to), most = high * 0.93;
     return far > most ? to * (most / far) : to;
+#endif
 }
 // The place of this corner. `up` is what a pixel of height adds to it.
 vec3 unfold(vec3 up) {
@@ -170,8 +177,10 @@ varying vec4 on;
 varying vec4 card;
 uniform vec4 Canvas;     // the last two: how many pixels of the target show one of the game
 uniform float Rain;
+#ifndef BLADE_PAGE
 float glint = 0.0;       // where a wet blade shows the sky
 float glows = 0.0;       // light of its own
+#endif
 float keeps = 0.0;       // how much of its colour it keeps in any light
 // The number of a card is a whole one of 63, and some chips change it by a hair on its way from the corners. Then every pixel would show another blade.
 float random(float which) { return fract(sin(which * 12.9898 + floor(on.w * 63.0 + 0.5) / 63.0 * 78.233) * 437.5453); }
@@ -202,7 +211,9 @@ vec4 blades(float count) {
     vec3 first, second;
     float place = ((on.x - card.z * (up * up - up)) / (card.x * (1.0 + 0.28 * up * up)) * 0.5 + 0.5) * count, number = clamp(floor(place), 0.0, count - 1.0);
     float there = blade(number, count, first);
+#ifndef BLADE_PAGE
     glint = smoothstep(0.35, 0.65, first.x) * (1.0 - smoothstep(0.75, 1.0, first.x)) * (1.0 - smoothstep(0.1, 0.6, abs(first.y))) * step(0.72, first.z);
+#endif
     if (count < 1.5) return vec4(colour_of(first, hue), there);
     number += fract(place) > 0.5 ? 1.0 : -1.0;
     if (number < 0.0 || number > count - 0.5) return vec4(colour_of(first, hue), there);
@@ -289,7 +300,9 @@ vec4 ivy() {
             leaf = mix(leaf, vec3(0.44, 0.63, 0.42), 0.55 * smoothstep(0.20, 0.06, abs(sin(turn)) * far) * step(-0.2, at.x) * smoothstep(0.95, 0.3, far));
             colour = mix(colour, leaf, covers);
             there = max(there, covers);
+#ifndef BLADE_PAGE
             glint = mix(glint, 0.7 * step(0.55, other) * smoothstep(0.40, 0.14, length((from - 0.36 * kToLight) * vec2(1.0, 1.7))), covers);
+#endif
         }
     }
     return vec4(colour, there);
@@ -334,7 +347,9 @@ vec4 mushroom() {
     // The cap's light runs down its middle.
     stem = mix(stem, mix(below, body, smoothstep(0.26, 0.10, abs(on.x))), 0.75 * smoothstep(0.16, 0.30, on.y) * smoothstep(0.52, 0.30, abs(on.x)));
     stem = mix(stem, below * (0.86 + 0.22 * sin(on.x * 24.0)), under);
+#ifndef BLADE_PAGE
     glows = 0.17 * there;
+#endif
     keeps = max(there, 0.8);
     return vec4(mix(stem, colour, there), max(there, max(under, stalk)));
 }
@@ -389,7 +404,9 @@ vec4 rosette() {
         float covers = clamp(edge * size + 0.5, 0.0, 1.0);
         colour = mix(colour, leaf, covers);
         there = max(there, covers);
+#ifndef BLADE_PAGE
         glint = mix(glint, 0.55 * smoothstep(0.42, 0.66, along) * (1.0 - smoothstep(0.70, 0.92, along)) * smoothstep(0.1, 0.8, -side * dot(beside, kToLight)) * step(0.4, own), covers);
+#endif
     }
     return vec4(colour, there);
 }
@@ -415,7 +432,9 @@ vec4 mat() {
         leaf = mix(leaf, vec3(0.52, 0.72, 0.48), 0.45 * smoothstep(0.14, 0.04, across) * smoothstep(-0.8, 0.2, along));
         colour = mix(colour, leaf, covers);
         there = max(there, covers);
+#ifndef BLADE_PAGE
         glint = mix(glint, 0.8 * step(0.60, own.y) * smoothstep(0.34, 0.12, length((aside / round - 0.45 * kToLight) * vec2(1.0, 1.8))), covers);
+#endif
         if (covers > 0.5) highest = own.z;
     }
     return vec4(colour, there);
@@ -456,8 +475,10 @@ vec4 stump() {
 }
 vec4 drawn() {
     float kind = floor(card.w / 8.0 + 0.01), count = card.w - kind * 8.0 + 1.0;
+#ifndef BLADE_PAGE
     glint = 0.0;
     glows = 0.0;
+#endif
     keeps = 0.0;
     if (kind < 0.5) return blades(floor(count + 0.5));
     if (kind < 1.5) return count > 1.5 ? bloom(count) : petals();

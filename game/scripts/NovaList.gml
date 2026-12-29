@@ -22,10 +22,11 @@ function NovaList_New() {
 // Many rows lie closer together, so that all of them can be seen, but only as long as letters have room, or on the glass of a phone a finger. A list
 // that goes on shows a part of its next row there, if that takes only a little more: otherwise it looks as if it ended
 function NovaList_RowHeight(count, height) {
-    var finger = NovaMenu_Finger(), least = max(finger, 12.5), share = floor(height / max(1, count) * 2) / 2;
-    if (share >= least * 0.95) return min(share, max(finger, 26)); // nobody has to pull a list for the last bit of its rows
+    // A row of letters can use 15 units at 1.05, including accents and descenders. Leave space between two such rows.
+    var finger = NovaMenu_Finger(), least = max(finger, 18), share = floor(height / max(1, count) * 2) / 2;
+    if (share >= max(18, finger * 0.95)) return min(share, max(finger, 26)); // nobody has to pull a list for the last bit of its rows
     var cut = height / (floor(height / least - 0.75) + 0.75);
-    return finger > 0 && cut < least * 1.12 ? cut : least;
+    return finger > 0 && cut >= least && cut < least * 1.12 ? cut : least;
 }
 
 function NovaList_Begin(list) { list.time = -3000; }

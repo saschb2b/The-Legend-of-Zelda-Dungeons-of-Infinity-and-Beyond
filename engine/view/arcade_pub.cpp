@@ -302,16 +302,29 @@ void add_rails(Modeller& to, const std::vector<Dot>& line, const Paint& paint) {
     }
 }
 
-// A dark hole, and around it a plate of steel up to the edge of the table. It is in the west (-1) or in the east (1), and in the north, in the middle or
-// in the south.
-void add_pocket(Modeller& to, double east, double south) {
-    constexpr double kWide = 1.8, kPlate = Pool::kHigh + 0.3, kEdge = 0.35;
+// It is in the west (-1) or in the east (1), and in the north, in the middle or in the south.
+Dot hole_of(double east, double south) {
+    return {east < 0 ? Pool::kWestern - (south == 0 ? 0.9 : 0.4) : Pool::kEastern + (south == 0 ? 0.9 : 0.4),
+            south == 0 ? (Pool::kNorthern + Pool::kSouthern) / 2 : south < 0 ? Pool::kNorthern - 0.4 : Pool::kSouthern + 0.4};
+}
+
+constexpr double kHoleWide = 1.8;
+
+// A dark hole
+void add_hole(Modeller& to, double east, double south) {
+    constexpr double kWide = kHoleWide;
     const bool fine = to.is_fine();
-    const Dot hole{east < 0 ? Pool::kWestern - (south == 0 ? 0.9 : 0.4) : Pool::kEastern + (south == 0 ? 0.9 : 0.4),
-                   south == 0 ? (Pool::kNorthern + Pool::kSouthern) / 2 : south < 0 ? Pool::kNorthern - 0.4 : Pool::kSouthern + 0.4};
+    const Dot hole = hole_of(east, south);
     const auto add_disc = [&](double y, double wide, double z, const Paint& paint) { add_turned(to, hole.x, y, 1, {{0, Pool::kHigh + z}, {wide, Pool::kHigh + z}}, fine ? 10 : 6, paint); };
     if (fine) add_disc(hole.y, kWide + 0.15, 0.04, pixel(2, 40, kLeather, 0.75));  // its far side is lined with leather
     add_disc(hole.y + (fine ? 0.55 : 0), kWide + (fine ? -0.1 : 0.15), 0.08, painted(PaintBox::kSoot, kClay, 0.35));
+}
+
+// And around it a plate of steel up to the edge of the table
+void add_plate(Modeller& to, double east, double south, double bright = 1.1) {
+    constexpr double kWide = kHoleWide, kPlate = Pool::kHigh + 0.3, kEdge = 0.35;
+    const bool fine = to.is_fine();
+    const Dot hole = hole_of(east, south);
     // As if it were in the north-west: the plate's outer corners, and as many places around the hole
     const double aside = std::fabs((east < 0 ? Pool::kLeft : Pool::kRight) - hole.x) + 0.15, ahead = std::fabs((south < 0 ? Pool::kFar : Pool::kNear) - hole.y) + 0.15;
     const double along = south == 0 ? 3.3 : 2.4;
@@ -320,7 +333,7 @@ void add_pocket(Modeller& to, double east, double south) {
     const int pieces = static_cast<int>(outer.size()) - 1;
     const double first = south == 0 ? -kPi / 2 : 0;
     const bool turned = (east < 0) == (south <= 0);  // the other way round
-    to.surface(pieces, fine ? 2 : 1, pixel(1, 1, kSteel, 1.1), [&](double across, double below) {
+    to.surface(pieces, fine ? 2 : 1, pixel(1, 1, kSteel, bright), [&](double across, double below) {
         const size_t i = static_cast<size_t>(std::lround((turned ? across : 1 - across) * pieces));
         const double angle = first - static_cast<double>(i) * kPi / 4;
         Dot at = outer[i];
@@ -391,7 +404,64 @@ void build_pool_table(Joinery make) {
     add_rails(room, fine ? std::vector<Dot>{{1.5, 10.95}, {1.7, Pool::kHigh}, {3.4, Pool::kHigh}, {Pool::kRail, 10.5}, {Pool::kRail, 8.2}} :
                            std::vector<Dot>{{1.5, Pool::kHigh}, {3.7, Pool::kHigh}, {Pool::kRail, 8.2}}, wood);
     for (const double south : {-1.0, 0.0, 1.0}) {
-        for (const double east : {-1.0, 1.0}) add_pocket(room, east, south);
+        for (const double east : {-1.0, 1.0}) add_hole(room, east, south), add_plate(room, east, south);
+    }
+    make.foot(14, -20.2, 14.9, 19.9);
+}
+
+// Six of them. Beside a hole each end is cut off so that what rolls there gets in.
+void add_cushions(Modeller& to, const Paint& paint) {
+    constexpr double kCorner = 2.6, kSide = 1.95, kAtCorner = 0.8, kAtSide = 0.45;  // so far from both they end (NovaPoolBalls.gml), and so much nearer at their back
+    const std::vector<Dot> line{{0.35, Pool::kCloth}, {0, 10.3}, {0.12, 10.7}, {0.4, 10.92}, {1.5, 10.97}};  // how far out, and how high
+    const int last = static_cast<int>(line.size()) - 1;
+    const double middle = (Pool::kNorthern + Pool::kSouthern) / 2;
+    struct Cushion {
+        Dot from, to, out;  // between them it goes with the cloth on its left
+        double first, second;  // how both ends are cut
+    };
+    const Cushion all[] = {
+        {{Pool::kEastern - kCorner, Pool::kNorthern}, {Pool::kWestern + kCorner, Pool::kNorthern}, {0, -1}, kAtCorner, kAtCorner},
+        {{Pool::kWestern, Pool::kNorthern + kCorner}, {Pool::kWestern, middle - kSide}, {-1, 0}, kAtCorner, kAtSide},
+        {{Pool::kEastern, middle - kSide}, {Pool::kEastern, Pool::kNorthern + kCorner}, {1, 0}, kAtSide, kAtCorner},
+        {{Pool::kWestern, middle + kSide}, {Pool::kWestern, Pool::kSouthern - kCorner}, {-1, 0}, kAtSide, kAtCorner},
+        {{Pool::kEastern, Pool::kSouthern - kCorner}, {Pool::kEastern, middle + kSide}, {1, 0}, kAtCorner, kAtSide},
+        {{Pool::kWestern + kCorner, Pool::kSouthern}, {Pool::kEastern - kCorner, Pool::kSouthern}, {0, 1}, kAtCorner, kAtCorner},
+    };
+    for (const Cushion& one : all) {
+        const double far = Joinery::length(one.from, one.to);
+        const Dot way{(one.to.x - one.from.x) / far, (one.to.y - one.from.y) / far};
+        const auto at = [&](const Dot& place, bool is_end, double z) {
+            const Dot& end = is_end ? one.to : one.from;
+            const double more = place.x * (is_end ? one.second : -one.first);
+            return Vector{end.x + one.out.x * place.x + way.x * more, end.y + one.out.y * place.x + way.y * more, z};
+        };
+        const auto on_line = [&](double part) { return line[static_cast<size_t>(std::lround(part * last))]; };
+        to.surface(1, last, paint, [&](double across, double below) {
+            const Dot place = on_line(below);
+            return at(place, across > 0.5, place.y);
+        });
+        // Their ends go from its nose to its back. What is below the nose nobody sees.
+        for (const bool is_end : {false, true}) {
+            to.surface(last - 1, 1, paint, [&](double across, double below) {
+                const Dot place = line[static_cast<size_t>(1 + std::lround((is_end ? 1 - across : across) * (last - 1)))];
+                return at(place, is_end, below < 0.5 ? place.y : Pool::kCloth);
+            });
+        }
+    }
+}
+
+void build_played_table(Joinery make) {
+    // The tops of its wood and of its steel are painted over (pool_drawing.cpp). What one sees of them here is their sides.
+    const Paint wood = pixel(1, 9, kOak, 0.7, 0.4), dark = pixel(5, 40, kOak, 1, 0.8), leg = pixel(2, 40, kOak, 1, 0.7), cloth = pixel(14, 24, Matter::kCloth, 1.12);
+    Modeller& room = make.room();
+    // Its cloth comes before all of this. So nothing may be here that this would hide: neither the legs at its back, which only throw their shadows, nor the cloth itself.
+    for (const double x : {3.0, 25.0}) add_turned(room, x, Pool::kNear - 2.6, 1, {{1.75, 5}, {1.2, 3.9}, {1.5, 2.6}, {1.05, 0}}, 8, leg);
+    add_face(room, {Pool::kWestern, Pool::kSouthern, 8.6}, {Pool::kEastern, Pool::kSouthern, 8.6}, {Pool::kWestern, Pool::kNorthern, 8.6}, {Pool::kEastern, Pool::kNorthern, 8.6}, dark);
+    add_sides(room, Pool::kLeft + 0.6, Pool::kRight - 0.6, Pool::kFar + 0.6, Pool::kNear - 0.6, 4.4, 8.6, dark);
+    add_cushions(room, cloth);
+    add_rails(room, {{1.5, 10.9}, {1.62, 11}, {3.35, 11}, {3.62, 10.9}, {3.82, 10.64}, {Pool::kRail, 10.25}, {Pool::kRail, 8.2}}, wood);
+    for (const double south : {-1.0, 0.0, 1.0}) {
+        for (const double east : {-1.0, 1.0}) add_plate(room, east, south, 0.7);
     }
     make.foot(14, -20.2, 14.9, 19.9);
 }
@@ -402,6 +472,13 @@ void add_pool_table(const SolidPlace& place, bool fine, ShapeFaces& to) {
     ShapeFaces rough;
     build_pool_table(Joinery(place, false, rough));
     build_pool_table(Joinery(place, fine, to));
+    finish_joinery(rough, to);
+}
+
+void add_played_table(const SolidPlace& place, ShapeFaces& to) {
+    ShapeFaces rough;
+    build_played_table(Joinery(place, false, rough));
+    build_played_table(Joinery(place, true, to));
     finish_joinery(rough, to);
 }
 

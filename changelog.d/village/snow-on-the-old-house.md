@@ -1,1 +1,0 @@
-- **Snow now settles on the reed roof of the old house in the south of the village.**

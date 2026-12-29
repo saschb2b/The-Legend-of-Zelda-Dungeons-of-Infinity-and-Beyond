@@ -16,24 +16,24 @@ template <typename Fits>
 bool find_nearest(Shift& way, float step, float most, const Fits& fits) {
     if (fits(way)) return true;
     const Shift wish = way;
-    const auto at = [&](float angle, float far) { return Shift{wish.x + far * std::cos(angle), wish.y + far * std::sin(angle)}; };
+    const auto at = [&](float angle, float radius) { return Shift{wish.x + radius * std::cos(angle), wish.y + radius * std::sin(angle)}; };
     float best = 0, best_angle = 0;
     bool found = false;
-    // It fits at `far` in this direction. How near does it?
-    const auto follow = [&](float angle, float far) {
-        float near = 0;
-        for (int i = 0; i < 9; i++) (fits(at(angle, (near + far) / 2)) ? far : near) = (near + far) / 2;
-        if (found && far >= best) return;
+    // How much closer does it still fit in this direction?
+    const auto follow = [&](float angle, float radius) {
+        float lower = 0;
+        for (int i = 0; i < 9; i++) (fits(at(angle, (lower + radius) / 2)) ? radius : lower) = (lower + radius) / 2;
+        if (found && radius >= best) return;
         found = true;
-        best = far;
+        best = radius;
         best_angle = angle;
     };
-    for (float far = step; far <= most && !found; far += std::max(step, far / 12)) {
-        const int count = std::max(8, static_cast<int>(6.2831853f * far / std::max(step, far / 12)));
+    for (float radius = step; radius <= most && !found; radius += std::max(step, radius / 12)) {
+        const int count = std::max(8, static_cast<int>(6.2831853f * radius / std::max(step, radius / 12)));
         const float turn = 6.2831853f / static_cast<float>(count);
         for (int i = 0; i < count; i++) {
             const float angle = turn * static_cast<float>(i);
-            if (fits(at(angle, far))) follow(angle, far);
+            if (fits(at(angle, radius))) follow(angle, radius);
         }
         if (!found) continue;
         for (float part = turn / 2; part > turn / 200; part /= 2) {

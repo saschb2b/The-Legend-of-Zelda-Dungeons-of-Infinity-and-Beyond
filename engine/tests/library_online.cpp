@@ -34,8 +34,8 @@ int main(int argc, char** argv) {
         session.step(seconds);
         if (std::string_view(session.state()) == "knocking") session.answer(true);
         auto* packets = session.packets();
-        if (!packets && std::string_view(session.state()) == "failed") {
-            if (!host || world.steps_taken < 900 || world.party.size() != 2 || std::string_view(session.why()) != "gone") return 1;
+        if (host && !packets && session.played()) {
+            if (world.steps_taken < 900 || world.party.size() != 2 || std::string_view(session.state()) != "open" || session.code(0) < 0) return 1;
             world.party.leave(1);
             return world.party.size() == 1 ? 0 : 1;
         }
