@@ -1339,7 +1339,7 @@ function CheckDoors(){
 	//Check for Castle Wall doors
 	if(!Castle_Entering){
 
-		var Before = NovaPartyDoors_BeforeWall(); //two friends wait before the hole. In it nobody can be seen
+		var Before = NovaPartyDoors_BeforeWall(); //friends wait before the hole. In it nobody can be seen
 		var CastleWallDoorInst = instance_place(x, y + 6 - Before, oCastleWallDoor);
 		if(CastleWallDoorInst != noone){
 
@@ -1348,7 +1348,7 @@ function CheckDoors(){
 
 			if(y - Before <= CastleWallDoorInst.y + 4){
 
-				if(NovaPartyDoors_Waits(CastleWallDoorInst)) exit; //whoever comes last opens it, and takes the other one along
+				if(NovaPartyDoors_Waits(CastleWallDoorInst)) exit; //whoever comes last opens it, and takes the others along
 
 				Castle_Entering = true;
 

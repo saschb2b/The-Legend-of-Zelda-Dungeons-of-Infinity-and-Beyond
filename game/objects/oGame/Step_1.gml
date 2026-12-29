@@ -1,6 +1,6 @@
 NovaParty_Step();
 // A guest who has left steps back into the host. Do not stop that with a connection notice.
-if (global.NovaParty.parts && beyond_net_state() == "failed" && beyond_net_why() == "gone") beyond_net_leave();
+if (NovaParty_Parts() && beyond_net_state() == "failed" && beyond_net_why() == "gone") beyond_net_leave();
 AltTabCheck();
 NovaPulseTick();
 NovaTell_Step();

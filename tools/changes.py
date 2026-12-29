@@ -110,6 +110,11 @@ def tests_there(names=()):
     return [sorted(filter(begins, group)) for group in (alone, WITH_GAME, {*every} - {*alone, *WITH_GAME})]
 
 
+def small_ones(targets):
+    """Those of these targets of CMake that are small tests and need nothing. The others need words of their own."""
+    return [name for name in tests_there()[0] if f'test_{name}' in targets]
+
+
 def small_tests(names=()):
     """The small tests of the engine, and those that need only the original game. Gives back whether all are right, and what they said."""
     alone, chosen, _ = tests_there(names)
@@ -148,7 +153,7 @@ def check_strict(since, targets=()):
     if made.returncode:
         raise LeftOut('the image of tools/strict.Dockerfile cannot be made: ' + ' '.join(last(made.stderr, 2)))
     cache, wrong, said = shared() / 'strict-cache', [], ''
-    names = [target.removeprefix('test_') for target in targets if target.startswith('test_')]
+    names = small_ones(targets)
     for name, compiler, folder in GITHUB:
         out = BUILD / folder
         for place in (out, cache):
@@ -249,7 +254,7 @@ def left_to_github(names):
     """What takes long and GitHub does all the same is not done on a PC that several share. Gives back the others, and what to say."""
     if 'strict' not in names or not git('config', 'beyond.common'):
         return names, []
-    return [name for name in names if name != 'strict'], ['`strict` is left out: several work on this PC, and GitHub builds their common branch with both compilers. `check strict` does it here.']
+    return [name for name in names if name != 'strict'], ['`strict` is left out: several work on this PC, and GitHub builds with GCC for the request and with both compilers on `main`. `check strict` does it here.']
 
 
 def noted():

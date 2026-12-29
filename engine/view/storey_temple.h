@@ -25,10 +25,10 @@ std::vector<UpperStorey::Bay> lay_temple_bays(const StoreySite& site, const Uppe
 std::vector<LakePane> find_lake_panes(const StoreySite& site);
 
 // Only for the smallest quality, once the heights and the places on the canvases are known. Leaves out blank faces
-// and finds the bounds of the two floors for their light.
+// over the village roads and finds the bounds of the two floors for the temple light.
 struct Relief;
 struct RoomTiles;
-void trim_temple(Relief& relief, const RoomTiles& tiles, Rectangle (&lit)[2]);
+void trim_floors(Relief& relief, const RoomTiles& tiles, Rectangle (&lit)[2]);
 
 const Hall& hall_of_the_temple();
 

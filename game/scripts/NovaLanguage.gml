@@ -30,9 +30,9 @@ function NovaLanguage_Choose(index) {
 
 function NovaLanguage_Speak(code) {
     if (!beyond_speak(code)) return false;
-    // Of two who play each may have a message or a map open
+    // Each of those who play may have a message or a map open
     var before = beyond_party_now();
-    for (var i = 0; i < beyond_party_size(); i++) {
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         with (oDialogueBox) NovaMessage_BreakAgain();
         with (oMap) SheetPixels = 0;
