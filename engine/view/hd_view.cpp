@@ -793,7 +793,13 @@ void HdView::end() {
     ice_.follow(world_, drawing_);
     if (part_.glides || from_behind_) Between::number(stands_);  // Thinning, too, tells them apart by that
     if (from_behind_) show_side();
-    tossing_.move(stands_, scene_.camera, effects_.passed());
+    Tossing::Crowns crowns{};
+    for (size_t i = 0; i < crowns.size(); i++) {
+        if (!has_own_[i]) continue;
+        const auto at = scene_.crown(static_cast<int>(i));
+        crowns[i] = {at.across, -at.down, at.heading};
+    }
+    tossing_.move(stands_, scene_.camera, effects_.passed(), crowns);
     leaps_.follow(stands_, effects_.passed());
     std::stable_sort(stands_.begin(), stands_.end(), [](const Stand& a, const Stand& b) {
         return a.level != b.level ? a.level < b.level : a.spot.order < b.spot.order;

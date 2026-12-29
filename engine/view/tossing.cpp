@@ -5,6 +5,7 @@
 #include <iterator>
 #include <utility>
 
+#include "view/pots.h"
 #include "view/solid_things.h"
 
 namespace beyond {
@@ -101,13 +102,34 @@ double weight_of(const Stand& stand) {
     return static_cast<double>(stand.type->weighs) * (stand.form && stand.form->shape == ThingShape::kSkull ? kHollow : 1);
 }
 
+// The last picture tells where the hollow is, relative to the feet of this step. Centre the foot of the body there,
+// allowing for how far its axis lies behind the front of it. Keep the shadow on the floor under it.
+void seat_on(Stand& stand, const Stand& hero, const TiltedCamera& camera, const Tossing::Crown& crown, double up, double extra) {
+    Breaks what{};
+    int which = 0;
+    const double deep = stand.breaks(what, which) ? turning_point(what, which).y : stand.form ? kPotY : 0;
+    const auto ahead = camera.ahead();
+    const Vector right{-ahead.y, ahead.x, 0};
+    const Vector place = middle_of(hero) + right * crown.across + Vector{ahead.x, ahead.y, 0} * deep;
+    // Clear the brim before coming across it.
+    const Vector change = (place - middle_of(stand)) * (up * up);
+    const double rows = (crown.up + extra - (stand.spot.foot - lowest_of(stand))) * up;
+    stand.spot.aside += change.x;
+    stand.spot.y += change.y;
+    stand.spot.z += change.z;
+    stand.spot.foot += rows;
+    stand.touch.y += rows;
+    stand.touch.air += rows;
+    stand.on_hat = up == 1 && extra == 0;
+}
+
 }  // namespace
 
 Vector Tossing::seen_at(const Stand& stand, const TiltedCamera& camera) {
     return middle_of(stand) + SolidThings::leaning(camera) * std::max(stand.spot.foot - lowest_of(stand), 0.0);
 }
 
-void Tossing::move(std::vector<Stand>& stands, const TiltedCamera& camera, int passed) {
+void Tossing::move(std::vector<Stand>& stands, const TiltedCamera& camera, int passed, const Crowns& crowns) {
     if (!find_hero(stands)) {
         bodies_.clear();
         return remember(stands, camera);
@@ -148,6 +170,24 @@ void Tossing::move(std::vector<Stand>& stands, const TiltedCamera& camera, int p
             stand.spot.y += body.left.y;
             stand.spot.z += body.left.z;
         }
+        const Crown& crown = crowns[static_cast<size_t>(std::clamp<int>(hero->hero, 0, Heroes::kMost - 1))];
+        Key key{};
+        if (stand.borne && crown.up > 0) {
+            if (!body.borne) body.took = crown.heading;
+            body.spun = std::remainder(crown.heading - body.took, 360.0);
+            key = body.step > 0 ? key_at(body.step) : Key{1, 1, 1};
+            if (body.step > 0 && !hero->lifting.puts_down) {
+                key.up = std::clamp((body.step - 11.5) / 5.5, 0.0, 1.0);
+                key.high = std::max(key.high, 3 * std::sin(3.14159265358979 * key.up));
+            }
+        }
+        stand.spun = static_cast<float>(body.spun / 45);
+        if (key.up > 0) {
+            seat_on(stand, *hero, camera, crown, key.up, std::max(key.high, 0.0));
+            body.left = seen_at(stand, camera) - at;
+            body.speed = {};
+            if (key.up == 1) body.turn = {};
+        }
         body.at = at;
         body.him = him;
         body.borne = stand.borne;
@@ -159,9 +199,9 @@ void Tossing::move(std::vector<Stand>& stands, const TiltedCamera& camera, int p
         stand.turn = body.turn;
         stand.in_hands = body.in_hands;
         stand.behind_him = body.hidden;
-        if (body.in_hands > 0) {
+        if (body.in_hands > 0 && key.up < 1) {
             // His drawing stands a little south of his place. Whatever is in it is as far from there for an eye that goes around him.
-            const double feet = (hero->spot.foot - hero->y) * body.in_hands;
+            const double feet = (hero->spot.foot - hero->y) * body.in_hands * (1 - key.up);
             stand.spot.aside += static_cast<double>(camera.ahead().x) * feet;
             stand.spot.y += (1 + static_cast<double>(camera.ahead().y)) * feet;
         }
@@ -314,7 +354,10 @@ void Tossing::remember(const std::vector<Stand>& stands, const TiltedCamera& cam
         one.turn = stand.turn;
         one.borne = stand.borne;
         one.breaks = stand.breaks(one.what, one.which);
-        if (stand.pot) one.pot = *stand.pot;
+        if (stand.pot) {
+            one.pot = *stand.pot;
+            one.pot.turned = (one.pot.turned + static_cast<int>(std::lround(stand.spun * PotForm::kSides / 8)) + PotForm::kSides) % PotForm::kSides;
+        }
         one.order = stand.spot.order;
         one.low = stand.low;
         const auto body = std::find_if(bodies_.begin(), bodies_.end(), [&](const Body& known) { return known.instance == stand.instance; });

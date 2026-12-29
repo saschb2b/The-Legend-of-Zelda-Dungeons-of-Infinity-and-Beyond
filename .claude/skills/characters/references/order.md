@@ -78,6 +78,7 @@ When the whole is right it gets better by many small things, not by one large on
 | "looks like a giraffe" | more visible neck than a third of the face |
 | "it doesn't sit fully on her head", "so much air, you could still pat it down" | the hat rested on the hair, not around the skull; mended once by eye and still an eighth of a head too high, until it was measured against the bald skull ([hats](things.md#hats-and-what-sits-on-a-head)) |
 | nobody said it, the view from behind did | the brim was cut open for the face with a point left at each side: horns |
+| nobody said it, running away from the near camera did | the hat leans back for the face; from behind it stood before her like a plate |
 | "her face is very static and cold" | brows and eyes in a V from the game's camera, shade over both, and one face for everything: no blinking, no glance, no feelings |
 | "I still see angles where her face looks somehow off" | front, above and profile had been looked at, but nothing between. From the side the eyes were the outline and the nose was gone ([from all round](head.md#from-all-round-one-face-is-not-enough)) |
 | "her front part looks like it got punched in", then "now she looks like Pinocchio" | one fault, twice: mouth and chin lay too far back, so a small nose looked flat and a larger one was a peg ([a nose has a bone](head.md#a-nose-has-a-bone)) |
@@ -107,6 +108,7 @@ When the whole is right it gets better by many small things, not by one large on
 - [ ] The shoulders go along with the arms and breathe; joints move one after the other; nothing stops dead when the movement changes
 - [ ] Empty hands hang open, and every movement says how far each hand is closed; `audit.py` names nothing but the blows
 - [ ] Hands hold what they hold: fingers round it, thumb across, no gap, no arm through a shield
+- [ ] A load stands on something, and both hands that hold it are seen from the front, the side, behind and above
 - [ ] Good with empty hands, weapon put away and nothing earned yet, and with everything at its highest level
 - [ ] The weapon hangs where its blow begins; each level is seen from behind while it hangs there
 - [ ] Every thing carried has one place, is fastened, has a use, and belongs to this character only

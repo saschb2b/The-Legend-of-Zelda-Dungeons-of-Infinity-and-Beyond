@@ -18,6 +18,7 @@
 - A crown needs planes: a top, an edge, a side. From above a dome looks like an egg, and a drum that is open inside like a pot (here, both). A flat top with one pressed crease around it, as real hats have, reads at once.
 - **The outline has to say "hat" from every side**, above all from behind and above, where the player sees it most. If the brim is cut open for the face, cut it straight across, from temple to temple, and round the corners. Ours had a deep bite instead: from the front it was a frame, from behind its two points were the horns of a bull.
 - Test both eyes from the game's camera in every pose. If one of them is cut by band or brim, lean the hat further back before you lift it.
+- **What leans back for the front is a plate from behind.** It hid nape, shoulders and plait: a disc with legs, and behind her is where the near camera stands. A figure has to look good from the back and from above, too ([Kreafolk](https://kreafolk.com/blogs/articles/character-design-360-how-to-create-a-quality-3d-character-from-all-angles)). Nobody needs the face there, so she bows her head for an eye behind her, by about as much as the hat leans, and band, crown and nape are back.
 
 **In this order**, each step with one quick picture of the head alone (`head_show.py`):
 
@@ -33,6 +34,15 @@
 4. The brim, first as a black shape from behind and above, then from the front.
 5. Hair: gone above the rim, fuller below it, one lock at each temple.
 6. What is stuck on it, last. Then both eyes and both ears in every pose, and in the smallest picture the game draws.
+
+## A load
+
+1. **It stands on something made for it.** The porters of London's fish market wore hats with a hard, flat top for their boxes ([London Museum](https://www.londonmuseum.org.uk/collections/v/object-88471/hat-work-uniform-hat/)), and all over the world a ring of cloth or leaves lies between head and load ([Boston University](https://www.bu.edu/articles/2024/how-people-carry-heavy-loads-on-their-heads)). So who wears a flat hat carries on it, and short arms are long enough.
+2. **Level where it stands, upright below it**: back and neck straight, quick feet, hardly any bounce. On a bent back it looks as if it fell.
+3. **Set it down with both hands, then let go.** A hand at each side of the brim just behind the ears leaves the face free and the fingers visible from behind. Once the weight is on the crown the hips and the free arms answer each step. The hands come back for the throw.
+4. **Fit the hollow to the foot.** Watch the bottom edge of the load from the side. The fold must come up in front of it. Follow the centre of the hollow through a step and a turn, including when the camera turns. Leave the crown level even if the empty hat tips to show the face.
+5. Look at it **in the game**, with the thing on it, from the front, both sides, behind and above. The figure alone shows none of this.
+6. **Follow one painted mark through a turn.** It goes round with the head. Watch the hands leave and come back one picture at a time. The fold closes over several pictures as the load leaves. With the face hidden, check the eight directions from above by the plait, lamp and arms.
 
 ## Weapons and shields
 

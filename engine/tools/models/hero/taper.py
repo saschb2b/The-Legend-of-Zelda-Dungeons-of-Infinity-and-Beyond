@@ -70,12 +70,22 @@ ASIDE = .060, ((.02, 0, .11, 4), (.05, .020, .11, 4), (.07, .030, .11, 4), (.09,
 # When one sees her from the side and from above, she turns her face so much of the way to who plays: (standing, going somewhere), from her right and from her left. Half the way was "too much into my camera":
 # who runs looks where they run. On her left the brim and the long lock hang lower, so there it is a little more.
 SHARES = (.30, .22), (.38, .32)
+# And so many degrees she bows her head for an eye behind her. Her hat leans back so that her face is free, and from there it was a plate before her shoulders.
+BOWS = 26
 
 
-def hat_at(w):
+def hat_at(w, load=0):
     """Where the rim of its crown goes round her bald skull: in front at the hairline, above the ears, and behind below the widest part of the head, so that it holds and her face stays free. It lay
     an eighth of a head higher once, and looked as if one could still pat it down."""
-    return w.head_at + w.head_ways @ vec(0, .066, .580) * w.b['head'], w.head_ways @ angles(0, -25, -7)
+    at = w.head_at + w.head_ways @ vec(0, .066, .580) * w.b['head']
+    ways = w.head_ways @ angles(0, -25, -7)
+    if load:
+        # She bows a little. The hat turns the rest of the way on her head until its crown lies level.
+        at += load * (w.head_ways[:, 1] * .36 + vec(0, 0, .50))
+        up = unit((1 - load) * ways[:, 2] + load * vec(0, 0, 1))
+        beside = unit(np.cross(ways[:, 1], up))
+        ways = np.column_stack((beside, np.cross(up, beside), up))
+    return at, ways
 
 
 def drum(z):
@@ -84,6 +94,7 @@ def drum(z):
 
 
 OVAL, HIGH, CREASE = 1.05, 3.48, 2.16  # her hat: so much longer than wide, how high its crown is, and how far from the middle of its top the crease runs
+OPEN_CROWN = 1.90  # A load spreads the fold above the wick. The flat hollow then has room for a pot's foot.
 WICK_END = np.array((.365, 6.68, 11.86))  # as it hangs in the neutral pose, where a flame can burn
 BITE = 11.0  # where the lamp flared up, in degrees from the front to her left
 BURNT = 3.0, .08  # what is gone in front: from here on, and so much further ahead for each unit to the side. A bite with two points beside it looked like horns from behind, where the player sees her most
@@ -148,27 +159,25 @@ def hat(cut, w, wind=(0, 0, 0)):
     cut.begin('brim')
     cut.later.append((cut.part, made))
 
-    def pressed_in(q):
-        x, y, z = q.T
-        x = x - .07 * np.maximum(z - 1.5, 0)  # it leans a little
-        r, a = np.hypot(x, y / OVAL), np.arctan2(x, -y)
-        return x, y, z, r, a, np.exp(-((a + .62) / .40) ** 2) * smooth(.8, 2.0, r)
-
     def crown(q):
-        """Not a round one: a drum that narrows, higher behind than in front, its flat top set in with a crease all round, as hats for work are pressed. Where her hand takes it off, it is pressed in."""
-        x, y, z, r, a, dent = pressed_in(q)
-        edge = HIGH + .24 * y / 3 + .12 * x / 3 - .42 * dent
-        pressed = .13 * np.exp(-((z - 1.92) / .20) ** 2) - .14 * np.exp(-((z - 1.52) / .14) ** 2)
-        wall = (r - (drum(z) + pressed + .10 * np.exp(-((z - edge) / .22) ** 2)) + .50 * dent * smooth(2.0, 3.4, z)) * .90
-        top = (z - edge + .23 * np.exp(-((r + .4 * dent - CREASE) / .26) ** 2) + .12 * smooth(CREASE + .08, CREASE - .28, r) - .10 * np.maximum(1 - (r / (CREASE - .2)) ** 2, 0)) * .60
-        h = np.maximum(.17 - np.abs(wall - top), 0)
-        return np.maximum(np.maximum(wall, top) + h * h / .68, .2 - z)
+        """The crown opens out above the wick. The rolled edge cups the foot of what she carries."""
+        x, y, z = q.T
+        r = np.hypot(x, y)
+        flare = smooth(HIGH - .48, HIGH, z)
+        wide = drum(z) * (1 + (OVAL - 1) * y ** 2 / np.maximum(r ** 2, .001))
+        # Give the fold a turned-under edge of its own. Otherwise the light mesh stretches the whole wall up to the lip.
+        waist = wide - .30 * smooth(2.34, HIGH - .48, z)
+        wall = r - (waist + (3.31 - waist) * flare)
+        top = z - HIGH - .82 * smooth(CREASE, 3.15, r)
+        h = np.maximum(.25 - np.abs(wall - top), 0)
+        return np.maximum(np.maximum(wall, top) + h * h, .2 - z)
 
     def made_crown():
-        def colours(q, way):  # dust lies in the crease
-            x, y, z, r, a, dent = pressed_in(q)
+        def colours(q, way):
+            x, y, z = q.T
             name = np.full(len(q), 'hat', '<U10')
-            name[(np.abs(r + .4 * dent - CREASE) < .14) & (z > 2.5)] = 'pan'
+            name[(np.abs(np.hypot(x, y) - CREASE) < .17) & (z > 3.25)] = 'pan'
+            name[(z > 2.67) & (z < HIGH - .11)] = 'seam'
             return name
         places, triangles, normals = skin(crown, (-3.9, -4.0, .1), (3.9, 4.0, 4.9), .08)
         places, triangles, normals, names = painted(places, triangles, normals, colours, 2)
@@ -186,8 +195,8 @@ def hat(cut, w, wind=(0, 0, 0)):
     line = [q + ways @ (blow * .22 * max(i - 2, 0) / 4 * max(i - 2, 0) / 2) for i, q in enumerate(line)]
     line = between(line, 26)
     cut.tube(line, .20, lambda i: 'band' if i < 23 else 'char' if i < 24 else 'ember', 8)
-    # Tapers, swept back like feathers, held behind the band by one more turn of the wick. One has burnt.
-    for i, (a, b, long, used, lift) in enumerate(((-60, -108, 5.9, 0, 2.9), (-67, -117, 7.2, 0, 2.2), (-74, -134, 4.3, 1, 2.3), (-81, -128, 6.4, 0, 1.4))):
+    # Tapers, swept back like feathers, held behind the band by one more turn of the wick. One has burnt. None reaches the rim: seen from the front, a wick beyond it was a bristle on the hat.
+    for i, (a, b, long, used, lift) in enumerate(((-60, -108, 5.1, 0, 2.9), (-67, -117, 5.65, 0, 2.2), (-74, -134, 4.1, 1, 2.3), (-81, -128, 5.0, 0, 1.4))):
         foot = there(a, 3.72, .0)
         way = unit(there(b, 9.0, lift) - foot)
         tip = foot + way * long
@@ -196,7 +205,7 @@ def hat(cut, w, wind=(0, 0, 0)):
         line = between([foot, middle, tip], 14)
         cut.tube(line, np.interp(np.linspace(0, 1, 14), (0, .1, .93, 1), (.27, .33, .29, .15)), lambda j, used=used: 'wax2' if used and j > 10 else 'wax', 12)
         cut.begin(f'taperwick{i}')
-        cut.tube([tip - way * .1, tip + way * .35 + ways[:, 2] * .04, tip + way * (.62 if used else .8) + ways[:, 2] * .22], (.095, .085, .06), 'char', 7)
+        cut.tube([tip - way * .1, tip + way * .26 + ways[:, 2] * .04, tip + way * .48 + ways[:, 2] * .17], (.12, .11, .075), 'char', 7)
     cut.begin('hold')
     for z, out_ in ((.98, 4.18), (.62, 4.30)):
         cut.tube(between([there(-49, 3.66, z + .1), there(-57, 4.0, z + .02), there(-68, out_, z), there(-80, out_, z - .02), there(-90, 3.98, z), there(-97, 3.66, z + .06)], 22), .20, 'band', 8)
@@ -487,6 +496,20 @@ def on_hip(p):
     return w.wear(vec(*FIST[0])), *(w.ways(15.0) @ unit(vec(*way)) for way in FIST[1:])
 
 
+RIM = {-1: 96, 1: 101}  # Where her hands hold her hat when something stands on it, in degrees from its front: behind her eyes, so that no arm covers her face
+
+
+def on_rim(p, turned):
+    """Her hand at the rim of her hat, wherever her head is: from below as one holds a tray, the fingers round the edge, so that they are seen from above."""
+    w = Person(dict(p, right=((-5, 0, 8), (0, -1, 0), (0, 0, -1), (-1, 1, 0)), left=((5, 0, 8), (0, -1, 0), (0, 0, -1), (1, 1, 0))), BUILD)
+    at, ways = hat_at(w, p.get('load', 0))
+    a = math.radians(RIM[turned])
+    out, along = vec(turned * math.sin(a), -math.cos(a), 0), vec(turned * math.cos(a), math.sin(a), 0)
+    x, y, _ = out * 8.05
+    high = float(brim(np.array([x]), np.array([y]))[0][0])
+    return at + ways @ vec(x, y, high) * (w.b['head'] / 7.7), ways @ along, unit(ways @ out + vec(0, 0, .65)), (turned * .25, .35, -1)
+
+
 def build(pose='rest'):
     """`pose`: one of POSES, with '+s0' to '+s3' for the shield she has earned."""
     pose, *more = pose.split('+')
@@ -497,6 +520,7 @@ def build(pose='rest'):
         along, spine_way = unit(vec(.74, .56, -.37)), unit(vec(-.56, .74, 0))
     if p['right'] == 'waist':
         p['right'] = on_hip(p)
+    p.update({name: on_rim(p, turned) for name, turned in (('right', -1), ('left', 1)) if p[name] == 'rim'})
     if p['left'] == 'grip':
         p['left'] = (mouth - along * 1.35, -along, vec(-.5, -.9, .1), (1, .75, -.35))
     if p['left'] == 'sheath':
