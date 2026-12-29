@@ -151,12 +151,16 @@ class LanguageTests(Case):
         self.assertEqual([(key, text) for key, text, _ in text_space.too_long(things)], [('play.book.got', 'Vous obtenez le livre !'),
                          ('play.can.got', 'Vous obtenez une canette {of} !'), ('play.can.popsi', 'Vous obtenez une canette de Popsi !')], 'in the value of the other one')
 
-    def test_a_word_alone_on_a_page_is_worth_a_look(self):
+    def test_only_a_sentence_too_long_for_a_page_needs_a_hint(self):
         self.write_english('msgctxt "village.bird"\nmsgid "Look"\n\nmsgctxt "menus.bird"\nmsgid "Look"\n')
         self.space('village.* = message\nmenus.* = flows\n')
         long = "J'ai lancé une pierre dans l'eau, et elle n'est jamais revenue. Avec les amis, c'est pareil : il faut viser à côté."
-        self.assertEqual([text.split(' stands')[0] for text in self.told(self.language(village__bird=long, menus__bird=long), 'hint')], ['village.bird: "côté."'])
-        self.assertEqual(self.told(self.language(village__bird=long.replace('. ', '.\n\n')), 'hint'), [])
+        self.assertEqual(self.told(self.language(village__bird=long), 'hint'), [])
+        joined = long.replace('. Avec', ', avec')
+        hints = self.told(self.language(village__bird=joined, menus__bird=joined), 'hint')
+        self.assertEqual(len(hints), 1)
+        self.assertIn('village.bird: page 1 breaks a sentence', hints[0])
+        self.assertIn('côté.', hints[0])
 
     def test_an_old_text_stays_until_somebody_says_what_to_do(self):
         self.language(**self.GOOD)
@@ -282,7 +286,7 @@ class WidthTests(unittest.TestCase):
             self.assertEqual(text_space.lines('鍵を{action button}で使う', 160), ['鍵を', '{action button}で', '使う'])
             self.assertEqual(text_space.lines('赤い{石}を取る', 50), ['赤い', '{石}を', '取る'])
             self.assertEqual(measure.message('一二三四五六七。八九十十一十二十三十四', 'test', 31),
-                             ['一二三', '四五六', '七。', '八九十', '十一十', '二十', '三十四'])
+                             ['一二三', '四五', '六七。', '八九十', '十一十', '二十', '三十四'])
             self.assertEqual(measure.message('一二三四五六七八九十', 'test', 31), ['一二三', '四五六', '七', '八九十'])
             self.assertEqual(list(measure.line_words('一、二。三！四？（五）「六」')), ['一、', '二。', '三！', '四？', '（五）', '「六」'])
             self.assertEqual(text_space.lines('이 마을에서 만나요', 50), ['이', '마을에서', '만나요'])
@@ -309,11 +313,23 @@ class WidthTests(unittest.TestCase):
         title['items.kinstone.red.got'] = ['赤' * 30]
         self.assertTrue(text_space.too_long(title))
 
-    def test_a_page_leaves_a_word_or_two(self):
+    def test_turn_before_a_japanese_question(self):
+        guard = '反乱軍の村へようこそ！　悪さをしたら、サルラックの穴行きだぞ！'
+        self.assertEqual(measure.message(guard, answers=True),
+                         ['反乱軍の村へようこそ！', '', '', '悪さをしたら、サルラックの', '穴行きだぞ！'])
+
+    def test_turn_after_a_whole_sentence(self):
         joke = "You must be made of cheese, because you're looking Gouda! I know, good right? I'm such a stud!"
-        self.assertEqual(measure.left_alone(f'What do you think of my pick-up line? "{joke}'), 'Gouda!')
-        self.assertEqual(measure.left_alone(f'What do you think of my pick-up line?\n\n"{joke}'), '')
-        self.assertEqual(measure.left_alone('Quartz (pink)\nTopaz (orange)\nJade (green)\nRuby (red)\nThe end.'), '')
+        intro = 'What do you think of my pick-up line?'
+        self.assertEqual(measure.message(f'{intro} "{joke}'), measure.message(f'{intro}\n\n"{joke}'))
+        self.assertEqual(measure.message('Well.\nI have a question\nfor you.', answers=True), ['Well.', '', '', 'I have a question', 'for you.'])
+        self.assertEqual(measure.message('A.\nB C.\nD\nE.'), ['A.', 'B C.', '', 'D', 'E.'])
+        self.assertEqual(list(measure.cut_sentences('Quartz (pink)\nTopaz (orange)\nJade (green)\nRuby (red)\nThe end.')), [])
+        gems = '水晶（桃色）\nトパーズ（オレンジ）\nトルコ石（水色）\nシトリン（黄）'
+        self.assertEqual(list(measure.cut_sentences(gems)), [])
+        self.assertEqual(len(list(measure.thoughts(gems))), 4)
+        self.assertEqual(list(measure.cut_sentences('The last\n\nbreath.')), [(1, 'The last', 'breath.')])
+        self.assertEqual(list(measure.cut_sentences('One\ntwo\nthree\nfour.')), [(1, 'three', 'four.')])
 
 
 class GameTests(unittest.TestCase):
@@ -387,6 +403,36 @@ class GameTests(unittest.TestCase):
             self.assertEqual(files['letters/zh-Hant/signs'].decode(), '中文')
             self.assertEqual(files['letters/zh-Hant/heading'][:1600], letter_pages.drawings('zh-Hant')['中'][800:2400])
             self.assertNotIn('letters/zh-Hans/pixels', files)
+
+    def test_whole_sentences_in_every_language(self):
+        english = {entry.key: entry.english for entry in po.english(translations.TEXT / 'en')}
+        cuts = []
+        for path in [None, *translations.files()]:
+            texts = english.copy()
+            if path:
+                texts.update({entry.key: entry.texts for entry in po.read(path).entries if all(entry.texts)})
+            for key, text in self.messages(texts):
+                where = f'{path.stem if path else "en"} {key}'
+                plain = text_space.filled(text, texts)
+                for page, last, first in measure.cut_sentences(plain):
+                    cuts.append(f'{where} page {page}: {last} / {first}')
+                if key.endswith('.asks') or key in ('dungeon.pezo.tells', 'village.barmaid.creep', 'dungeon.stranger.hearts', 'dungeon.stranger.magic'):
+                    if len(measure.message(plain.replace('|', ''), answers=True)) % 3 == 0:
+                        cuts.append(f'{where} leaves no line for the answers')
+        self.assertFalse(cuts, '\n'.join(cuts))
+
+    @staticmethod
+    def messages(texts):
+        for key, forms in texts.items():
+            if text_space.is_message(key) or (key.startswith('items.') and key.endswith('.info')):
+                for text in forms:
+                    yield key, text
+        # The task ends the sentence, and some effects come with their own line breaks.
+        for key in texts:
+            if key.startswith('play.curse.effect.'):
+                for task in ('kill', 'open', 'buy', 'rupees', 'hearts', 'heart_container'):
+                    for action in texts['play.curse.' + task]:
+                        yield f'{key} + {task}', texts['play.curse.message'][0].replace('{effect}', texts[key][0]).replace('{task}', action)
 
     def test_the_glass_has_all_capitals(self):
         there = {line.split(' ')[0] for line in (ROOT / 'game/touch/letters.txt').read_text(encoding='utf-8').splitlines()}

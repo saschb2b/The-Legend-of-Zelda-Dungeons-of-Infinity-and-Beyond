@@ -56,6 +56,25 @@ void test_names(Drawing& drawing) {
     }
 }
 
+// The window may make textures while the other context works, but never submits a duplicate program.
+void test_title_queue(Drawing& drawing) {
+    Shaders shaders(drawing);
+    ShaderSet& set = shaders.set;
+    const Quality quality = Quality::kFull;
+    set.ask_for(quality, Vista::shaders_of(shaders.heights, shaders.grove, quality), true);
+    const auto title = set.for_first_picture();
+    const auto rooms = set.for_rooms();
+    check(!title.empty() && !rooms.empty(), "the title and the rooms each have work");
+    for (const int shader : rooms) {
+        check(std::find(title.begin(), title.end(), shader) == title.end(), "the rooms can wait");
+    }
+    const int before = test::calls["CompileShader"];
+    check(set.work(0.5) && set.share() >= 0.5 && !set.ready(quality), "the light moves while the title waits");
+    check(test::calls["CompileShader"] == before, "the window leaves compilation to the other context");
+    set.work();
+    check(test::calls["CompileShader"] > before, "without the worker the window takes over");
+}
+
 int drawings() { return test::calls["DrawArrays"] + test::calls["DrawElements"]; }
 
 // Mesa translates a shader once more for each way in which it draws, and needs a second for a large one. These are small, and draw in most of the ways.
@@ -113,6 +132,7 @@ int main() {
         drawing.graphics.stop();
     };
     with_graphics(test_names);
+    with_graphics(test_title_queue);
     with_graphics([](Drawing& drawing) { test_drawing(drawing, Quality::kSmallest); });
     with_graphics([](Drawing& drawing) { test_drawing(drawing, Quality::kFull); });
     test::close_context();

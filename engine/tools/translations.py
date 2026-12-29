@@ -193,8 +193,9 @@ def look_at(language, english):
             found.append(Finding('old', entry, f'the English was "{entry.source}" and is now "{source.source}"'))
     texts = {key: entry.texts for key, entry in said.items() if key in known and any(entry.texts)}
     for key in filter(text_space.is_message, texts):
-        for alone in sorted({measure.left_alone(text_space.filled(text, texts)) for text in texts[key]} - {''}):
-            found.append(Finding('hint', said[key], f'"{alone}" stands on a page of its own. Say it a little shorter, or let the next page begin before that sentence, with an empty line'))
+        for text in texts[key]:
+            for page, last, first in measure.cut_sentences(text_space.filled(text, texts)):
+                found.append(Finding('hint', said[key], f'page {page} breaks a sentence between "{last}" and "{first}"'))
     for key, text, lacks in text_space.too_long(texts):
         found.append(Finding('long', said[key], '"{}" {}'.format(text.replace('\n', ' / '), lacks)))
     lines = {entry.key: entry for entry in language.entries}

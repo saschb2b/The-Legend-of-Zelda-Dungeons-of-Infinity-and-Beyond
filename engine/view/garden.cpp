@@ -157,6 +157,12 @@ void Gardener::add_cushion(std::vector<Corner>& to, const Vector& top, double th
     Leaves snow;
     PlantCorner like = start(PlantShape::kLeaf, kWhiteColours, between(number, 0.70, 0.90));
     like.x = 0;  // `top` is where it is in the picture already
+    if (AllAround::is_on()) {
+        add_snow_cap(snow, {like, top, thick, 0, 0, 0, seed_ + number}, between(number, 1.3, 1.7));
+        const std::vector<Corner> cap = snow.take();
+        to.insert(to.end(), cap.begin(), cap.end());
+        return;
+    }
     like.light = 0.84;
     for (const double side : {-1.0, 1.0}) snow.add_clump(like, top + Vector{side * thick * 0.36, thick * 0.22, 0.35}, unit(Vector{side * 0.35, 0.40, 1}), thick * between(number + 1, 0.80, 0.94));
     like.light = 1;
@@ -227,7 +233,9 @@ void Gardener::put_flowers() {
             continue;
         }
         leaves_.add_berries(petals, head, faces, half * 0.92);
-        if (i % 2 == 0) leaves_.add_clump(petals, head + Vector{0, -0.6, 1.5}, {0, 0, 1}, 1.3, 1);
+        if (i % 2 != 0) continue;
+        if (AllAround::is_on()) add_snow_cap(leaves_, {petals, head, half * 0.66, 0, 0, 1, seed_ + i}, 1.1);
+        else leaves_.add_clump(petals, head + Vector{0, -0.6, 1.5}, {0, 0, 1}, 1.3, 1);
     }
     if (tree_.snows) add_snow(leaves_, {start(PlantShape::kLeaf, kWhiteColours, 0), {0, -tree_.stands, 0}, tree_.radius * 0.95, 2.6, 0.62, 0, seed_});
 }

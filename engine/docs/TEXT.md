@@ -47,7 +47,7 @@ Change it in `game/text/en`. Nothing else. Its translations show the old English
 
 What a translator needs is in [TRANSLATING.md](../../docs/TRANSLATING.md#what-a-text-looks-like). Scripts see `*word*` as `{word}`, and `NovaWords.gml` reads it. `{@action}` stays, and becomes a button when it is drawn (`NovaUIText.gml`). In `{the @action}` the article belongs to the words of the flat view. In a value both are only signs.
 
-**In a message** people say in passing what stands before `|`, or the first sentence if it is short enough (`NovaPassing_Begin`). A page has three lines, an empty line begins the next one, and all other lines break by themselves (`NovaMessage_BreakLines`), 186 pixels of the game's letters wide in both views.
+**In a message** people say in passing what stands before `|`, or the first sentence if it is short enough (`NovaPassing_Begin`). A page has three lines, an empty line begins the next one, and all other lines break by themselves (`NovaWords_Lines`), 186 pixels of the game's letters wide in both views.
 
 ## What is no text
 
@@ -125,7 +125,7 @@ With Hangul, `line_end` prefers the last space that fits. Only when a word itsel
 
 With kana, `line_end` prefers punctuation, a space and the change from hiragana to the next word. An お or ご stays with its noun, and 切り替え stays in one piece. If no such break fills half a line, any permitted break will do. Leave at least three signs for the last line when possible. The scripts measure their own coloured words and buttons, then ask `beyond_line_end` which break to use.
 
-The box of a message keeps one pixel free on a line it breaks itself. Where a sentence ends in the last line of a page, the next sentence begins on the next page. Words said in passing use the same breaks, but balance the two lines above a head.
+The box of a message keeps one pixel free on a line it breaks itself. Each sentence stays together. If another sentence would overflow, the rest of the page stays empty. In the flat view a question leaves the third line for the answers. Run `python3 -m unittest discover -s tests/host -p test_texts.py -k whole_sentences` to check all languages. A failure gives the language, key, page and words around the break. This includes item descriptions and the combinations of curse effects and tasks. Words said in passing use the same breaks, but balance the two lines above a head.
 
 A space before `!` in French is narrow, and no line ends there. Translators write a plain one, and `text update` makes the right one of it.
 

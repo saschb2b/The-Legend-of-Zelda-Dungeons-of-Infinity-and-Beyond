@@ -67,18 +67,29 @@ function NovaTitle_Swing(part) {
 // Lights up at once and fades
 function NovaTitle_Flash(from, length, at) { return at < from ? 0 : max(0, 1 - (at - from) / length); }
 
+// Both ways back begin with the whole title. Only a menu that has its picture already can hand over the camera as well.
+global.NovaTitle_Returning = false;
+function NovaTitle_Return() {
+    global.NovaTitle_Returning = true;
+    room_goto(Room_Title);
+}
+
 function NovaTitle_Init() {
     var back = global.NovaTitle_Back;
     if (back != undefined && back.used) back = undefined;
     if (back == undefined) {
         global.NovaTitle_Back = undefined;
+        NovaVista_Remember();
+    }
+    if (!global.NovaTitle_Returning) {
         global.NovaTitle_Course = beyond_title_stood() ? global.NovaTitle_First : global.NovaTitle_Film;
         Time = global.NovaTitle_Course.opens - NovaTitle_Spark;
-        NovaVista_Remember();
     } else {
-        back.used = true;
-        Time = back.time;
-        global.NovaTitle_Course = {opens: 0, light: [0, 1], rain: 0, bolt: NovaTitle_Bolt, keeps: [NovaTitle_Bolt, 620], theme: Time + 1, beyond: 660, words: Time + 50, leaves: 0, skips: true, far: 0};
+        global.NovaTitle_Returning = false;
+        if (back != undefined) back.used = true;
+        Time = back == undefined ? NovaTitle_Stands : back.time;
+        global.NovaTitle_Course = {opens: 0, light: [0, 1], rain: back == undefined ? Time + 1 : 0, bolt: NovaTitle_Bolt, keeps: [NovaTitle_Bolt, 620],
+            theme: Time + 1, beyond: 660, words: back == undefined ? Time - NovaTitleWords_Comes : Time + 50, leaves: 0, skips: true, far: 0};
     }
     Waits = beyond_waited();
     PlaceIsThere = false;

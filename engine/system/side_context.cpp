@@ -1,5 +1,6 @@
 #include "system/side_context.h"
 
+#include <SDL.h>
 #include <type_traits>
 
 #include "system/window.h"
@@ -47,6 +48,18 @@ bool SideContext::open_for_programs() {
     const auto current = reinterpret_cast<void* (*)()>(Window::find_function("eglGetCurrentContext"));
     shared_ = current ? current() : nullptr;
     return shared_ != nullptr;
+#elif defined(_WIN64)
+    int profile = 0;
+    if (SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile) != 0 || profile != SDL_GL_CONTEXT_PROFILE_ES) return false;
+    // Read the handles on the window thread. Never release its context, even for an instant.
+    const auto dc = reinterpret_cast<void* (*)()>(Window::find_function("wglGetCurrentDC"));
+    const auto current = reinterpret_cast<void* (*)()>(Window::find_function("wglGetCurrentContext"));
+    create_ = reinterpret_cast<decltype(create_)>(Window::find_function("wglCreateContextAttribsARB"));
+    make_current_ = reinterpret_cast<decltype(make_current_)>(Window::find_function("wglMakeCurrent"));
+    destroy_ = reinterpret_cast<decltype(destroy_)>(Window::find_function("wglDeleteContext"));
+    display_ = dc ? dc() : nullptr;
+    shared_ = current ? current() : nullptr;
+    return display_ && shared_ && create_ && make_current_ && destroy_;
 #else
     return false;
 #endif
@@ -54,6 +67,17 @@ bool SideContext::open_for_programs() {
 
 // The same version as the window asks for: a driver gives the newest one that goes with it, so both get the same.
 bool SideContext::enter() {
+#if defined(_WIN64)
+    if (shared_) {
+        // WGL_ARB_create_context and WGL_EXT_create_context_es2_profile. Only offscreen targets are drawn here.
+        constexpr int kEs2[] = {0x2091, 2, 0x2092, 0, 0x9126, 4, 0};
+        context_ = create_(display_, shared_, kEs2);
+        if (context_ && make_current_(display_, context_)) return true;
+        if (context_) destroy_(context_);
+        context_ = nullptr;
+        return false;
+    }
+#endif
     const int32_t wanted[] = {kSurfaceType, kPbuffer, kRenderable, kVersion2, kRed, 8, kGreen, 8, kBlue, 8, kEnd};
     const int32_t size[] = {kWidth, 1, kHeight, 1, kEnd}, version[] = {kVersion, 2, kEnd};
     void* config = nullptr;
@@ -68,6 +92,14 @@ bool SideContext::enter() {
 
 void SideContext::leave() {
     if (!display_) return;
+#if defined(_WIN64)
+    if (shared_) {
+        make_current_(nullptr, nullptr);
+        destroy_(context_);
+        shared_ = display_ = context_ = nullptr;
+        return;
+    }
+#endif
     egl_.MakeCurrent(display_, nullptr, nullptr, nullptr);
     if (context_) egl_.DestroyContext(display_, context_);
     if (surface_) egl_.DestroySurface(display_, surface_);
