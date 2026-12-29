@@ -33,7 +33,7 @@ def capture(lines):
     for line in lines:
         kind, *args = line.split()
         if kind == 'paint':
-            paint, matter, colour, swatch = args
+            paint, matter, colour, swatch = line.split(maxsplit=1)[1].rsplit(maxsplit=3)
             paints.append(paint)
             palette.setdefault(paint, dict(matter=matter, colours=[colour], swatch=int(swatch), gloss=0))
             continue

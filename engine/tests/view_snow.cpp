@@ -246,6 +246,29 @@ Props build_on(const Room& room, bool fine, const Day& day) {
     return props;
 }
 
+void test_awnings() {
+    House house;
+    house.columns = 12, house.rows = 8, house.door = 40;
+    house.windows = {20, 76};
+    house.front = House::Front::kPlaster;
+    AllAround::set(true);
+    for (const bool fine : {false, true}) {
+        for (const bool winter : {false, true}) {
+            house.snows = winter;
+            Corners wall;
+            add_front(space_on_floor(0, 0, 0, 0, 0), house, fine, wall);
+            bool soft = true, found = false;
+            for (const Corner& corner : wall) {
+                if (corner.z < 17 || !shows(corner, PaintBox::kSnow)) continue;
+                found = true;
+                soft = soft && is_made_of(corner, Matter::kSand);
+            }
+            check(found == winter && soft, "only in winter the awnings have the same snow as the roof");
+        }
+    }
+    AllAround::set(false);
+}
+
 void test_houses() {
     constexpr int kColumn = 8, kRow = 6, kWide = 12, kHigh = 6;
     const double left = kLeft + kColumn * kTile, back = kTop + kRow * kTile, foot = back + kHigh * kTile;
@@ -451,6 +474,7 @@ void test_light() {
 int main() {
     test_cushions();
     test_hedges();
+    test_awnings();
     test_houses();
     test_hut();
     test_fence_posts();

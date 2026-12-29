@@ -19,8 +19,8 @@ class HeroFigure {
 public:
     explicit HeroFigure(Graphics& graphics) : graphics_(graphics) {}
 
-    // By the name of his file, or "" for the game's own, which takes nothing, for a picture with so many rows. False if there is none of that name, or if nobody here can
-    // draw him.
+    // By the name of his file, or "" for the game's own, which takes nothing, for a picture with so many rows, or 0 for the flat one. False if there is none of that name, or if
+    // nobody here can draw him.
     bool choose(const std::string& name, int rows);
     // The file of who is played instead of one of the game's own nine heroes, by the game's number for him, or "" (NovaOwn.gml)
     static const char* file_of(int character);
@@ -81,6 +81,7 @@ private:
     int shaders_[kShaders] = {-1, -1, -1, -1, -1, -1};  // Nobody else has them, so they are only made for him.
     std::vector<std::string> texts_;
     int mesh_ = 0, colour_ = 0, shape_ = 0, skin_ = 0;  // the textures of his skin, and how wide they are
+    bool is_small_ = false;                             // He has the skin with few corners.
     int worn_[3] = {};                                  // for which level of tunic and gloves it is coloured, and for which place
     int seen_[2] = {}, depths_[2] = {}, side_ = 0;     // on the way to his cell: his colours and the way of his surface
     int small_ = 0;                                    // and to the flat picture
