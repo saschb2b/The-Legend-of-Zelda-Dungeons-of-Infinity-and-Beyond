@@ -1,1 +1,0 @@
-- **The houses of the village run a little easier on small handhelds.** In Low nothing is drawn any more that lies hidden below the edge of a wall. The pictures are the same.

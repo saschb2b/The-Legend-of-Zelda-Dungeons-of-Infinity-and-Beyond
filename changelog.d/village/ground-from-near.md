@@ -1,1 +1,0 @@
-- **Behind Link, the village's ground holds up from near.** A row of timbers with earth and grass against it borders the village. Pebbles, small bones and fallen leaves lie on the ground instead of in its picture, sand and snow lie in soft drifts, and a low stone wears its snow like a cushion. Far away the ground no longer ends in long stripes. (HD-2D view)

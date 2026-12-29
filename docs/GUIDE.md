@@ -305,6 +305,6 @@ Handhelds come first: the Retroid Nova with 1280x960 and the Retroid Pocket Flip
 
 A release is made only when the owner has approved it. The skill `release` leads through it, `release --help` lists its steps, and [TESTING.md](TESTING.md#release-procedure) has their reasons. What is merged into `main` reaches nobody before that, not even the home page.
 
-**On the way to 3.0** there are regular [pre-releases](TESTING.md#pre-releases), `v3.0.0-beta.1` and so on. The owner has approved all of them. `v3.0.0` itself waits for their word.
+The seven [pre-releases of 3.0](releases/pre-releases.md) led to 3.0.0. A new release needs the owner's approval.
 
 Whoever changes something that players will notice writes an entry for it in the same pull request, `changelog.d/AREA/TOPIC.md`, in their words ([how](../changelog.d/README.md)). `python3 tools/changelog.py` prints what the next release holds, and [docs/releases/overview.md](releases/overview.md) says how its page is written from that.

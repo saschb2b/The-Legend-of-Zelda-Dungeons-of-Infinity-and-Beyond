@@ -40,7 +40,7 @@ class Request(http.server.SimpleHTTPRequestHandler):
             file = self.server.pages / path[1:].removesuffix('index.html') / 'index.html'
         if not file.is_file():
             return self.send_error(404)
-        data = file.read_bytes().replace(b'https://api.github.com', b'/nobody').replace(b'@@VERSION@@', b'1.2.3-beta.4')
+        data = re.sub(rb'https://(api\.github|www\.youtube-nocookie)\.com', b'/nobody', file.read_bytes()).replace(b'@@VERSION@@', b'1.2.3-beta.4')
         if path == '/test.html' and self.server.language == 'ja':
             data = data.replace(b'/index.html?from=here', b'/ja/index.html?from=here')
         if file.name == 'index.html':

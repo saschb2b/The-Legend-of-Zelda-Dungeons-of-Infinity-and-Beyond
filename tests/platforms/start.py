@@ -268,8 +268,8 @@ def play(program, out, original, saves, old, epic=False):
         time.sleep(0.1)
     if before.items() - hashes(data / 'savedata').items():
         raise SystemExit('The first start has changed the saves.')
-    # The same short walk took 440, 570 and more than 600 seconds on GitHub's Macs within one morning
-    code = run(start, ['--hidden', *(SHORT_WALK + SHORT_SHOTS if MAC else WALK + SHOTS)], 1800 if MAC else 600, out)
+    # On a Mac with software rendering the first picture alone took 19 minutes and the walk was still moving after 30
+    code = run(start, ['--hidden', *(SHORT_WALK + SHORT_SHOTS if MAC else WALK + SHOTS)], 2700 if MAC else 600, out)
     if code != 0:
         raise SystemExit('The game did not end.' if code is None else f'The game ended with {code}.')
     places = [line.split(':')[0].strip() for line in (out / 'log.txt').read_text(errors='replace').splitlines() if 'pictures a second' in line]

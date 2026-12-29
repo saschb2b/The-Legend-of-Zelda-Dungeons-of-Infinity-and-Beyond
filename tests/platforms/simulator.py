@@ -27,6 +27,7 @@ PACKAGE = 'io.github.saschb2b.beyond'
 # Apple's software renderer needs seconds for a picture, so they are few, and in the smallest quality: a single shader of the full one takes it 15 minutes
 FAST = ['--fast', '--impatient', '--every']
 LOW = '[Display]\r\nHD2D="1"\r\nHD2DQuality="1"\r\n[Statistics]\r\nSend="1"\r\n'
+SLOW = 2700  # seconds for each part of it, on the smallest Mac on a bad day: 7 minutes on one day were more than 15 on another
 UPRIGHT, ACROSS = 'Portrait', 'LandscapeRight'
 # What a new device does beside the app: news, health, photos, widgets, Siri and updates. On a small Mac that takes all processors for half an hour
 IDLE = '''MapKit.SnapshotService Maps.mapssyncd PosterBoard ScreenTimeAgent StatusKitAgent amsengagementd apsd assetsd assetsubscriptiond assistantd
@@ -174,6 +175,12 @@ class Phone:
         except ProcessLookupError:
             return False
 
+    def tell_where(self):
+        """What the app does while it shows nothing new: whether it still translates shaders or stands still."""
+        said = subprocess.run(['sample', str(self.process), '3', '-mayDie'], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False).stdout
+        (self.out / 'where.txt').write_text(said)
+        print('\n'.join(said.splitlines()[:90]), flush=True)
+
     def log(self):
         file = self.folder / 'log.txt'
         return file.read_text(errors='replace') if file.exists() else ''
@@ -194,6 +201,8 @@ class Phone:
                     self.kept += 1
                 last = seen
             if time.monotonic() - began > seconds or not self.runs() and not until():
+                if self.runs():
+                    self.tell_where()
                 raise SystemExit(f'{self.name}: {what} is not there after {time.monotonic() - began:.0f} s.')
             time.sleep(1)
 
@@ -230,7 +239,7 @@ def play(phone, original):
             raise SystemExit(f'{phone.name}: the original has not gone on where it stopped.')
     phone.wait('the game', lambda: 'The start: ' in phone.log(), 300, 'game')
     if is_iphone:
-        phone.wait('a title that moves', lambda: phone.kept > 3, 900, 'moves')  # a slow Mac translates the shaders for minutes before its first picture
+        phone.wait('a title that moves', lambda: phone.kept > 3, SLOW, 'moves')  # a slow Mac translates the shaders for minutes behind its first picture
     simctl('terminate', phone.number, PACKAGE)
     pixels = '4' if is_iphone else '1'  # one of the two is fine enough for the page of a release
     for way, name, words in ((UPRIGHT, 'upright', walk(880, 1200, 100, 1200)), (ACROSS, 'across', walk(0, 400, 50))):
@@ -238,11 +247,11 @@ def play(phone, original):
         shots.mkdir(exist_ok=True)
         number = phone.open(*words, '--pixels', pixels, '--shots-to', shots, way=way, server=server)
         if way == UPRIGHT:
-            phone.wait('the whole title', (shots / 'shot_1199.png').exists, 1200, 'whole', 20)
+            phone.wait('the whole title', (shots / 'shot_1199.png').exists, SLOW, 'whole', 20)
             phone.picture('title')
-            phone.wait('the pause', (shots / 'shot_2299.png').exists, 1200, 'pause', 20)
+            phone.wait('the pause', (shots / 'shot_2299.png').exists, SLOW, 'pause', 20)
             leave(phone, number, server)
-        phone.wait(f'the end of the walk {name}', lambda: not phone.runs(), 1200, name, 20)
+        phone.wait(f'the end of the walk {name}', lambda: not phone.runs(), SLOW, name, 20)
         (phone.out / f'log-{name}.txt').write_text(phone.log())
         if 'The program ends.' not in phone.log():
             raise SystemExit(f'{phone.name}: the app has not ended well.')

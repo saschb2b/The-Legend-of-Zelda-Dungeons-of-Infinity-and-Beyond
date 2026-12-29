@@ -1,1 +1,0 @@
-- **The game no longer closes when the light inviting a second player appears beside a button prompt in HD-2D.**

@@ -1,1 +1,0 @@
-- **Two who play over the internet stay together in the arcade, whatever view each of them has.** Its bell tower was wider in the HD-2D view than in the flat one, so a hero could be stopped by it on one device and walk past it on the other.
