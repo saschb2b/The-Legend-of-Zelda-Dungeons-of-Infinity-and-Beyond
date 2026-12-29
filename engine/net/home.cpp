@@ -19,6 +19,7 @@
 #include <SDL_platform.h>
 #include <SDL_timer.h>
 
+#include "net/broadcast.h"
 #include "net/home_packet.h"
 #include "net/nearby.h"
 #ifdef __ANDROID__
@@ -99,6 +100,7 @@ struct HomePort {
 #ifdef __IPHONEOS__
     std::unique_ptr<Bonjour> service;
 #else
+    Networks networks;
     double question = 0;
 #endif
     bool listening = false;
@@ -387,6 +389,7 @@ public:
 #else
                     if (!loop_) {
                         line_->send(host, kKnock);
+                        for (const auto ip : line_->networks.destinations(now)) line_->send(address(ip, port_), host.number, kKnock);
                         host.address = address(INADDR_BROADCAST, port_);
                     }
 #endif

@@ -50,9 +50,17 @@ msgid "You all need to be on the same home network."
 msgctxt "together.local"
 msgid "This code works on your home network."
 
-#. Under an invitation on Windows after ten seconds without a knock, one line
+#. Windows Security, one line of three under the invitation
 msgctxt "together.firewall"
-msgid "Windows may be asking if the game can use your network."
+msgid "If Windows asks, choose Allow for your home network."
+
+#. Windows Security, one line of three under the invitation
+msgctxt "together.firewall.path"
+msgid "Windows Security > Firewall & network protection"
+
+#. Windows Security, one line of three under the invitation
+msgctxt "together.firewall.allow"
+msgid "Allow an app through firewall"
 
 #. Button below the code, before Play and Back
 msgctxt "together.hint.online"

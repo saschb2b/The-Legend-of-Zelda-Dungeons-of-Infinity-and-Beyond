@@ -7232,10 +7232,20 @@ msgctxt "together.local"
 msgid "This code works on your home network."
 msgstr "Este código funciona en tu red local."
 
-#. Under an invitation on Windows after ten seconds without a knock, one line
+#. Windows Security, one line of three under the invitation
 msgctxt "together.firewall"
-msgid "Windows may be asking if the game can use your network."
-msgstr "Puede que Windows te pregunte si el juego puede usar tu red."
+msgid "If Windows asks, choose Allow for your home network."
+msgstr "Si Windows pregunta, elige Permitir para tu red de casa."
+
+#. Windows Security, one line of three under the invitation
+msgctxt "together.firewall.path"
+msgid "Windows Security > Firewall & network protection"
+msgstr "Seguridad de Windows > Firewall y protección de red"
+
+#. Windows Security, one line of three under the invitation
+msgctxt "together.firewall.allow"
+msgid "Allow an app through firewall"
+msgstr "Permitir una aplicación a través del firewall"
 
 #. Button below the code, before Play and Back
 msgctxt "together.hint.online"

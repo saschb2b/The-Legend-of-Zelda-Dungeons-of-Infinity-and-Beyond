@@ -1,3 +1,4 @@
+#include "net/broadcast.h"
 #include "net/home.h"
 #include "net/nearby.h"
 #include "tests/system_checks.h"
@@ -7,6 +8,17 @@ using namespace beyond;
 namespace {
 
 using State = Meeting::State;
+
+void interfaces() {
+    home::Broadcasts list;
+    list.add(0xc0a80207, 0xffffff00, true, true);
+    list.add(0xc0a80208, 0xffffff00, true, true);
+    list.add(0x0a030405, 0xfffffe00, true, true);
+    list.add(0x0a040001, 0xffffffff, true, true);
+    list.add(0x0a050001, 0xffffff00, false, true);
+    list.add(0x0a060001, 0xffffff00, true, false);
+    check(list.addresses == std::vector<uint32_t>{0xc0a802ff, 0x0a0305ff}, "one call on each network with broadcast");
+}
 
 void service() {
     using namespace home;
@@ -94,6 +106,7 @@ void several(bool loop) {
 }  // namespace
 
 int main() {
+    interfaces();
     service();
     auto host = loop_meeting(), guest = loop_meeting();
     if (!host || !guest) return 0;

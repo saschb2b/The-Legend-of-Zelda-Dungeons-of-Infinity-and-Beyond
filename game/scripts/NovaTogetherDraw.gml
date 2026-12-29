@@ -136,6 +136,7 @@ function NovaTogether_DrawCode() {
     var wheels = Together.page == "wheels", guest = Together.page == "guest", state = beyond_net_state();
     var names = SayAll("together.things"), middle = wheels ? 112 : 87;
     var shared = Together.page == "code";
+    var firewall = Together.page == "host" && state == "open" && beyond_net_firewall();
     NovaMenu_Heading([Say("together.title"), wheels || guest ? Say("together.join") : Say("together.invite")]);
     if (state == "asking") {
         NovaUI_Panel(60, 75, 280, 74);
@@ -166,8 +167,14 @@ function NovaTogether_DrawCode() {
         if (wheels) NovaMenu_Cursor(34 + Together.wheel * 84, 41, 80, 142);
         else if (!guest) {
             NovaUI_Line(50, 134, 300, 0.65, NovaGold);
-            var places = shared ? Together.places : beyond_net_told();
-            for (var i = 0; i < 4; i++) NovaTogether_DrawPlayer(places, i, 74 + 84 * i, 168, 77, false);
+            if (firewall) {
+                var help = [Say("together.firewall"), Say("together.firewall.path"), Say("together.firewall.allow")];
+                for (var i = 0; i < 3; i++)
+                    NovaUI_Text(200, 143 + 17 * i, help[i], NovaUI_Fitting(help[i], 320, 1), i == 0 ? NovaCream : NovaQuiet, 0.5);
+            } else {
+                var places = shared ? Together.places : beyond_net_told();
+                for (var i = 0; i < 4; i++) NovaTogether_DrawPlayer(places, i, 74 + 84 * i, 168, 77, false);
+            }
         } else {
             NovaUI_Line(50, 141, 300, 0.65, NovaGold);
             var words = Say("together.looking");
@@ -177,8 +184,7 @@ function NovaTogether_DrawCode() {
         }
     }
     var offer = NovaTogether_CanOffer();
-    if (Together.page == "host" && state == "open" && beyond_net_firewall()) NovaTogether_Note(Say("together.firewall"), 208);
-    else if (offer || (!shared && beyond_net_home() && !beyond_net_internet()))
+    if (offer || (!shared && beyond_net_home() && !beyond_net_internet()))
         NovaTogether_Note(wheels || guest ? Say("together.home") : Say("together.local"), 208);
     if (offer) NovaMenu_Hints([NovaHint_Item(Say("together.hint.online")), NovaHint_Select(Say("together.hint.play"))]);
     else if (guest) NovaMenu_Hints([]);
