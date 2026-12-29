@@ -27,18 +27,28 @@ bool extract(Files& files, const std::string& source, const std::string& path, s
 }
 
 // The drawing is private. It goes beside the working copy, never into it.
+const char* sprite_of(ModelFiles::Name model) {
+    if (model == kSign) return "sStoreSign";
+    if (const auto* drawing = drawing_of(model)) return drawing->sprite;
+    const auto* chest = chest_for(model);
+    return chest ? chest->sprite : nullptr;
+}
+
 Pixels drawing(const Game& game, ModelFiles::Name model) {
     int index = -1, width = 32, height = 32, x = 0, y = 0;
-    if (model == kPegged || model == kWaved) {
+    const TileDrawing piece = tile_drawing(model);
+    if (piece.width) {
         for (const auto& tiles : game.tilesets) {
             if (tiles.tiles != Sheet::kColumns * Sheet::kRows || tiles.tile_width != 8 || tiles.tile_height != 8) continue;
             index = tiles.picture;
-            x = (model == kPegged ? 62 : 50) * 8;
-            y = 76 * 8;
+            x = piece.column * 8;
+            y = piece.row * 8;
+            width = piece.width;
+            height = piece.height;
             break;
         }
-    } else {
-        const int sprite = find_sprite(game, model == kSign ? "sStoreSign" : kChestTable[model].sprite);
+    } else if (const auto* source = sprite_of(model)) {
+        const int sprite = find_sprite(game, source);
         if (sprite < 0) return {};
         const auto& picture = game.sprites[static_cast<size_t>(sprite)];
         if (picture.pictures.empty()) return {};
@@ -79,29 +89,30 @@ bool ModelWorkshop::open(const Options& options, Files& files, const Game& game,
             !extract(files, "models/palette.json", folder + "palette.json", error)) return false;
         const auto picture = folder + title.substr(0, title.size() - 4) + ".png";
         FileReader existing;
-        if (name_ != kStool && !existing.open(picture)) {
+        if (name_ != kPot && !existing.open(picture)) {
             const Pixels pixels = drawing(game, name_);
             if (pixels.width > 0) {
                 const auto png = write_png(pixels);
                 if (!write_file(picture, {png.data(), png.size()}, error)) return false;
             }
         }
-        // Give the new stool the vacant place of the waved table in this preview only.
-        if (which == kStool) name_ = kWaved;
+        // Give these pieces the vacant place of the waved table in this preview only.
+        if (furniture(which) && which != kGravestone && which != kPegged && which != kWaved && which != kSign) name_ = kWaved;
         // Keep the preview independent of the last adventure. Nothing in
         // this room should write a save that changes the next visit.
         files.seal(true);
         // A stage run can bring its own camera moves and shutter times.
         if (!files.exists("nova-stage.txt")) {
-            const bool village = name_ >= kPegged, large = name_ == kLarge;
-            const std::string room = large ? "10\n200 room 36" : name_ == kSign ? "6\n200 room 1" : village ? "6\n200 room 15" : "1\n200 room 7";
-            const std::string position = large ? "beside oTreasureLarge 8 32" : name_ == kSign ? "near 104 212" :
-                                         name_ == kPegged ? "near 128 84" : name_ == kWaved ? "near 72 198" : "beside oItem_Treasure -8 34";
+            const bool village = furniture(name_), large = name_ == kLarge;
+            const std::string room = name_ == kSpikes ? "7\n200 room 16" : name_ == kGravestone ? "4\n200 room 12" : (name_ == kTorch || name_ == kPot || name_ == kBlock) ? "1\n200 room 6" : large ? "10\n200 room 36" : name_ == kSign ? "6\n200 room 1" : village ? "6\n200 room 15" : "1\n200 room 7";
+            const std::string position = name_ == kSpikes ? "beside oEnemy_MovingSpikeBlock 52 24" : name_ == kGravestone ? "near 192 112" : large ? "beside oTreasureLarge 8 32" : name_ == kSign ? "near 104 212" :
+                                         name_ == kBlock ? "near 128 256\n241 spawn oPushBlock -24 -20" :
+                                         name_ == kPot ? "near 128 280\n241 spawn oPot -16 -18" : name_ == kTorch ? "beside oTorch 32 24" : name_ == kPegged ? "near 128 84" : name_ == kWaved ? "near 72 198" : "beside oItem_Treasure -8 34";
             files.set_stand_in("nova-stage.txt", "1 day 5 10\n1 bare\n1 safe\n2 play 0\n16 floor " + room +
-                               "\n204 clear\n240 " + position + "\n242 face up\n");
+                               (name_ == kSpikes ? "\n220 " : "\n204 clear\n240 ") + position + "\n242 face up\n");
         }
         if (which == kGolden || which == kGreen || which == kRed || which == kRibbon)
-            sprite_ = find_sprite(game, kChestTable[which].sprite);
+            sprite_ = find_sprite(game, sprite_of(which));
         original_ = get(which);
         // Keep the room on the same mesh as the inspection view even on a
         // machine that chooses low detail for the rest of the room.

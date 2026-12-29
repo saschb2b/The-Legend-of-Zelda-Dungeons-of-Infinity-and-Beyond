@@ -79,6 +79,11 @@ msgctxt "arcade.do.strike"
 msgid "Strike"
 msgstr "Schlagen"
 
+#. At the pool table: the hero has the white ball in his hand, and lays it down where he likes
+msgctxt "arcade.do.put_down"
+msgid "Place"
+msgstr "Hinlegen"
+
 #. On the cucco: it calls
 msgctxt "arcade.do.cluck"
 msgid "Cluck"
@@ -271,6 +276,11 @@ msgstr "PortMaster ist gerade überlastet. Bitte versuche es später noch einmal
 msgctxt "browser.broke_off"
 msgid "The connection broke off. Check your network and try again."
 msgstr "Die Verbindung ist abgebrochen. Prüfe sie und versuche es noch einmal."
+
+#. Above the retry button when neither download works. PortMaster supplies both packages
+msgctxt "browser.missing_game"
+msgid "Neither PortMaster package supplied the pictures and sounds the game needs."
+msgstr "Keines der beiden PortMaster-Pakete enthielt die Bilder und Töne, die das Spiel braucht."
 
 #. Something went wrong
 msgctxt "browser.wrong_file"
@@ -3739,35 +3749,35 @@ msgctxt "menus.pause.rows.5"
 msgid "Quit to title"
 msgstr "Zum Titel"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part"
 msgid "Step back"
 msgstr "Aussteigen"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part.ask"
 msgid "Step back?"
 msgstr "Aussteigen?"
 
-#. The pause menu of the second of two who play together: a row, its question, and what it means
+#. The pause menu of a player who joined on another controller: a row, its question, and what it means
 msgctxt "menus.pause.part.detail"
-msgid "You leave the adventure, and what you carry goes to your friend."
-msgstr "Du verlässt das Abenteuer. Was du trägst, bekommt der andere Held."
+msgid "You leave the adventure. The first player gets what you carry."
+msgstr "Du steigst aus. Was du trägst, bekommt der erste Spieler."
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone"
-msgid "Go on alone"
-msgstr "Allein weiterspielen"
+msgid "Send players home"
+msgstr "Spieler heimschicken"
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone.ask"
-msgid "Go on alone?"
-msgstr "Allein weiterspielen?"
+msgid "Send absent players home?"
+msgstr "Abwesende heimschicken?"
 
-#. The pause menu of the first of two, whose friend has put the controller away and is only a small light now
+#. The first player can send home those who put down their controllers and have become lights
 msgctxt "menus.pause.alone.detail"
-msgid "The light at your side goes out, and what it carried is yours."
-msgstr "Das Licht an deiner Seite erlischt, und was es trug, gehört dir."
+msgid "You keep what the absent players carried."
+msgstr "Du behältst, was die Abwesenden getragen haben."
 
 #. Below the picture of the hero stands what the row does.
 msgctxt "menus.pause.help.resume"
@@ -3893,10 +3903,10 @@ msgctxt "menus.saved.if_you_die"
 msgid "If you die, this save is lost."
 msgstr "Stirbst du, ist der Spielstand weg."
 
-#. The same page on the device of the second one of two who play over the internet, where the answers would be: the first one gives them. One line
+#. A guest waits on the save page for the first player to answer. One line
 msgctxt "menus.saved.waits"
-msgid "Waiting for your friend"
-msgstr "Gleich geht es weiter"
+msgid "Waiting for the first player"
+msgstr "Warte auf den ersten Spieler"
 
 #. The page in a Save Tent, after the game has been saved, or could not be.
 msgctxt "menus.saved.full"
@@ -4978,30 +4988,65 @@ msgctxt "options.frame_limit.help"
 msgid "How many pictures a second there are at most. At first as many as your display shows. Fewer keep your device cooler and quieter."
 msgstr "So viele Bilder pro Sekunde gibt es höchstens, anfangs so viele, wie dein Bildschirm zeigt. Mit weniger bleibt dein Gerät kühler und leiser."
 
-#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+#. How bright the picture is on a screen with a higher range of brightness (HDR). It opens a page with two numbers, options.hdr_page
 msgctxt "options.hdr_white"
 msgid "HDR brightness"
 msgstr "HDR-Helligkeit"
 
-#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+#. How bright the picture is on a screen with a higher range of brightness (HDR). It opens a page with two numbers, options.hdr_page
 msgctxt "options.hdr_white.help"
-msgid "How bright white is. All that shines goes above it. Automatic takes the brightness of your other games. In a dark room less is easier on the eyes."
-msgstr "Wie hell Weiß ist. Alles, was leuchtet, liegt darüber. „Automatisch“ übernimmt die Helligkeit deiner anderen Spiele. Im Dunkeln schont ein kleinerer Wert die Augen."
+msgid "How bright white is, and how bright a flame may be. The page behind this shows both. In a dark room less is easier on the eyes."
+msgstr "Wie hell Weiß ist und wie hell eine Flamme sein darf. Die Seite dahinter zeigt beides. Im Dunkeln schont weniger die Augen."
 
 #. This word itself is what one looks at: it is as white as it gets
 msgctxt "options.hdr_white.sample"
 msgid "White"
 msgstr "Weiß"
 
-#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+#. How bright the picture is on a screen with a higher range of brightness (HDR): as the screen itself says
 msgctxt "options.hdr_white.automatic"
 msgid "Automatic"
 msgstr "Automatisch"
 
-#. How bright white is on a screen with a higher range of brightness. "nits" is the unit
+#. The same, if the player has chosen a number
+msgctxt "options.hdr_white.custom"
+msgid "Custom"
+msgstr "Eigene"
+
+#. How bright white or the brightest light is on a screen with a higher range of brightness (HDR). "nits" is the unit
 msgctxt "options.hdr_white.nits"
 msgid "{number} nits"
 msgstr "{number} Nits"
+
+#. The page for the brightness of a screen with HDR: the first of its two rows, and the heading on a sheet of parchment above them. White paper and white
+#. words are as bright as this
+msgctxt "options.hdr_page.white"
+msgid "White"
+msgstr "Weiß"
+
+#. The page for the brightness of a screen with HDR: the second of its two rows, and the heading on a sheet of parchment above them. No flame and no lightning
+#. is brighter than this
+msgctxt "options.hdr_page.light"
+msgid "Brightest light"
+msgstr "Hellstes Licht"
+
+#. The page for the brightness of a screen with HDR: the value of a row that the player has not changed. The number is what the screen says of itself. One line
+#. between two arrows
+msgctxt "options.hdr_page.automatic"
+msgid "Automatic ({number} nits)"
+msgstr "Automatisch ({number} Nits)"
+
+#. The page for the brightness of a screen with HDR: what to look for while the first row is chosen. It stands on the sheet of parchment that is meant with
+#. "this page"
+msgctxt "options.hdr_page.white.help"
+msgid "This page should be easy to read, and never dazzle you. Automatic is as bright as your other programs."
+msgstr "Diese Seite soll gut lesbar sein und dich nie blenden. „Automatisch“ ist so hell wie deine anderen Programme."
+
+#. The page for the brightness of a screen with HDR: what to look for while the second row is chosen. Beside it there is a window full of light with a small
+#. sun in it, which one sees less and less
+msgctxt "options.hdr_page.light.help"
+msgid "Go up until the sun in the light has just disappeared. That is as bright as your display can be."
+msgstr "Geh so weit hoch, bis die Sonne im Licht gerade verschwunden ist. Heller kann dein Bildschirm nicht."
 
 msgctxt "options.frame_rate"
 msgid "Frame rate"
@@ -5205,6 +5250,51 @@ msgstr "Blitze"
 msgctxt "options.flashes.help"
 msgid "How bright lightning and explosions get. At 0 the storm leaves only a soft glow."
 msgstr "Wie hell Blitze und Explosionen sind. Bei 0 leuchten im Gewitter nur die Wolken sanft auf."
+
+#. A row in Accessibility, one line.
+msgctxt "options.between"
+msgid "Between rooms"
+msgstr "Zwischen Räumen"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.1"
+msgid "Slide"
+msgstr "Gleiten"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.2"
+msgid "Fade"
+msgstr "Abblenden"
+
+#. How one room gives way to the next, one short word.
+msgctxt "options.between.3"
+msgid "Fly"
+msgstr "Flug"
+
+#. Help below the option, two lines.
+msgctxt "options.between.help"
+msgid "Slide the rooms past each other, fade through black or fly over the doorway."
+msgstr "Die Räume gleiten vorbei, das Bild wird kurz dunkel oder die Kamera fliegt mit."
+
+#. A row in Accessibility, one line.
+msgctxt "options.fire"
+msgid "Flickering fire"
+msgstr "Flackerndes Feuer"
+
+#. Help below the option, two lines.
+msgctxt "options.fire.help"
+msgid "Turn off the flicker to keep the light steady. The flames still move."
+msgstr "Ohne Flackern bleibt das Licht gleichmäßig. Die Flammen bewegen sich weiter."
+
+#. A row in Accessibility, one line.
+msgctxt "options.dark"
+msgid "Light in dark rooms"
+msgstr "Licht im Dunkeln"
+
+#. Help below the option, two lines.
+msgctxt "options.dark.help"
+msgid "Brighten the shadows in dark rooms. At 0 they stay as they are."
+msgstr "Hellt Schatten in dunklen Räumen auf. Bei 0 bleibt alles wie bisher."
 
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
@@ -5735,24 +5825,24 @@ msgstr ""
 "Basiert auf Dungeons of Infinity {version}\n"
 "von Justin Bohemier"
 
-#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+#. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep"
 msgid "Keep HDR?"
 msgstr "HDR behalten?"
 
-#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+#. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep.wait"
 msgid "If anything looks wrong, just wait. It goes off in {count} second."
 msgid_plural "If anything looks wrong, just wait. It goes off in {count} seconds."
 msgstr[0] "Wenn etwas falsch aussieht, warte einfach. In {count} Sekunde geht es aus."
 msgstr[1] "Wenn etwas falsch aussieht, warte einfach. In {count} Sekunden geht es aus."
 
-#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+#. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep.yes"
 msgid "Keep it"
 msgstr "Behalten"
 
-#. A phone that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
+#. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep.no"
 msgid "Switch it off"
 msgstr "Ausschalten"
@@ -6500,6 +6590,16 @@ msgctxt "play.alert.waits_all"
 msgid "Waiting for your friends"
 msgstr "Hier geht es nur gemeinsam weiter"
 
+#. Four play at this screen, and somebody presses a button on a fifth controller. There is no place for him. {number} is 4. One line
+msgctxt "play.alert.places"
+msgid "All {number} places are taken"
+msgstr "Alle {number} Plätze sind belegt"
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. In the flat view there would be a place. One line
+msgctxt "play.alert.places_here"
+msgid "More than {number}? Switch to the flat view"
+msgstr "Mehr als {number}? Stell die klassische Ansicht ein"
+
 #. Words that show for a moment
 msgctxt "play.alert.secret_door"
 msgid "A secret door is near!"
@@ -6826,6 +6926,11 @@ msgctxt "start.wait"
 msgid "Loading"
 msgstr "Lädt"
 
+#. The player has just switched HDR on in the options, and the game gets its pictures ready for it. The title of a small window, and after a moment the small line under the light. "HDR" is a name and stays
+msgctxt "start.hdr"
+msgid "Preparing HDR"
+msgstr "HDR wird vorbereitet"
+
 #. The large line, over a bar that grows. The original game is the one that ours stands on. It comes from its own place at the very first start
 msgctxt "start.loading"
 msgid "Loading the original game"
@@ -6930,6 +7035,11 @@ msgstr "Ein anderes Fenster lädt das Spiel."
 msgctxt "start.busy.help"
 msgid "This one goes on when it is there."
 msgstr "Hier geht es weiter, sobald es da ist."
+
+#. On the first page when neither download works. One large line above the name of the folder for a manual installation
+msgctxt "start.missing_media"
+msgid "The pictures and sounds are missing."
+msgstr "Bilder und Töne fehlen."
 
 #. The large line
 msgctxt "start.wrong_file"
@@ -7060,7 +7170,7 @@ msgstr "{number} %"
 #. Main menu row and page heading
 msgctxt "together.title"
 msgid "Together"
-msgstr "Zu zweit"
+msgstr "Zusammen"
 
 #. Together and Pause, one row
 msgctxt "together.invite"
@@ -7077,10 +7187,20 @@ msgctxt "together.couch"
 msgid "On one screen"
 msgstr "An einem Bildschirm"
 
-#. The whole page for two players with two controllers
+#. How to join on one screen with another controller
 msgctxt "together.couch_detail"
-msgid "While you play, press a button on a second controller."
-msgstr "Drücke im Spiel einen Knopf auf einem zweiten Controller."
+msgid "While you play, press {@join} on another controller."
+msgstr "Drücke im Spiel {@join} auf einem anderen Controller."
+
+#. After that on the same page. {number} is 3 or 4
+msgctxt "together.couch_places"
+msgid "Up to {number} of you can play."
+msgstr "Bis zu {number} von euch können zusammen spielen."
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. {all} is 4
+msgctxt "together.couch_flat"
+msgid "Up to {number} of you can play, and {all} in the flat view."
+msgstr "Bis zu {number} von euch können zusammen spielen, in der klassischen Ansicht {all}."
 
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"
@@ -7117,14 +7237,14 @@ msgctxt "together.connecting"
 msgid "Connecting"
 msgstr "Verbindung wird aufgebaut"
 
-#. Below the invitation code, one line
-msgctxt "together.waiting"
-msgid "Waiting for your friend"
-msgstr "Warte auf Besuch"
+#. An unoccupied place on the invitation and pause pages, one short word
+msgctxt "together.empty"
+msgid "Open"
+msgstr "Frei"
 
 #. Looking up a code, one line
 msgctxt "together.looking"
-msgid "Looking for your friend"
+msgid "Looking for the adventure"
 msgstr "Suche nach dem Spiel"
 
 #. The adventure is being sent, one line
@@ -7140,7 +7260,37 @@ msgstr "Warte auf die Verbindung"
 #. Pause heading, one line. Your friend's name has up to twelve letters
 msgctxt "together.friend"
 msgid "Friend: {name}"
-msgstr "Zu zweit mit {name}"
+msgstr "Mit {name}"
+
+#. Host's pause menu and page heading, one word for the four pictures friends enter
+msgctxt "together.code"
+msgid "Code"
+msgstr "Code"
+
+#. Host's first pause row, one short line. A visitor's name can have twelve letters
+msgctxt "together.let_in"
+msgid "Let {name} in"
+msgstr "{name} einlassen"
+
+#. Host's question about a visitor, one line above No and Yes
+msgctxt "together.let_question"
+msgid "Let {name} in?"
+msgstr "{name} einlassen?"
+
+#. Last row under Say goodbye, for all friends at once
+msgctxt "together.all"
+msgid "Everyone"
+msgstr "Alle"
+
+#. Host's question about ending the game for all guests, one line
+msgctxt "together.all_question"
+msgid "Say goodbye to everyone?"
+msgstr "Alle verabschieden?"
+
+#. Below the question about one guest leaving, two lines
+msgctxt "together.others"
+msgid "The others can play on."
+msgstr "Die anderen können weiterspielen."
 
 #. Guest's pause menu, one row
 msgctxt "together.leave"
@@ -7194,13 +7344,13 @@ msgstr "Kein Spiel mit diesem Code."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.other_version"
-msgid "Your friend has another version."
-msgstr "Ihr braucht beide dieselbe Version."
+msgid "You need the same version."
+msgstr "Ihr braucht dieselbe Version."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.full"
-msgid "This game is full."
-msgstr "Dort spielen schon zwei."
+msgid "This adventure is full."
+msgstr "Dieses Abenteuer ist voll."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.refused"

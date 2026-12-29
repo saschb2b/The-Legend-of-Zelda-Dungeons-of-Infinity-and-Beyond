@@ -2,10 +2,15 @@
 """Takes the films and pictures of the home page from the running game and cuts them for the page.
 
   tools/site_media.py play [NAME…]   plays the scenes below with the program of build/ and keeps them in build/site
+  tools/site_media.py age            lists media older than the last release tag, failing for the header, pairs or gallery
   tools/site_media.py sheet          lays all of them on build/site/sheet.jpg, to look at before anything is cut
   tools/site_media.py cut [PART…]    makes web/media out of them: header, tall, pairs, loops, together, year, maps, world, shots, title
 
-Both know the pictures of the world one by one as well: play world-rain, cut world-rain. Without a name of one, world means all of them.
+Play and cut know the pictures of the world one by one as well: play world-rain, cut world-rain. Without a name of one, world means all of them.
+
+Play with a build of main. Each recording in build/site keeps the commit it was made from. Cutting only some scenes updates only those entries in
+web/media/filmed.json. For pictures taken separately (the Linux catalogue), keep their source commit in that file when replacing them.
+The age check needs the release tags and their history.
 
 After the looks of the game have changed all of it runs again, from a build with engine/tools/scene.py --build. BEYOND_ORIGINAL names the folder of the
 original game, as for scene.py. --draft plays everything four times smaller, and it can be cut as well. Everywhere it is a day in May, whatever the
@@ -14,6 +19,7 @@ calendar says: snow, fireworks and parcels belong to other days. Only the film o
 Everything on the page is the game itself. The first scene of the header is the way from the title into a new adventure, without the name and
 without the menu (engine/tools/stage/scripts/NovaStill.gml).
 """
+import json
 import math
 import re
 import shlex
@@ -22,7 +28,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+# Checking a release needs only Git and the standard library.
+try:
+    from PIL import Image, ImageDraw
+except ModuleNotFoundError:
+    if __name__ == '__main__' and sys.argv[1:] != ['age']:
+        raise
 
 ROOT = Path(__file__).resolve().parents[1]
 KEPT, OUT = ROOT / 'build/site', ROOT / 'web/media'
@@ -32,13 +43,16 @@ KEPT, OUT = ROOT / 'build/site', ROOT / 'web/media'
 ROOM, SCREEN = '2048x1536', '1280x960'
 # Whoever knows a button sees no hint for it. And the second one opens and closes the status, so a new sword is nothing new there
 KNOWN = '--do "210 call NovaKnown_Count STATUS hud" --do "211 call NovaKnown_Count STATUS hud" '
-SEEN = '204:11:208,240:11:244,'
 SQUARE = '--at 6:1 --do "202 place 232 430" '
 MAP = '--at 9 --do "200 give Map" --do "201 give Compass" --input 240:3:244 --seed '
 SCENES = {
     'journey': ('700:1230', '1920x1080', '--raw --do "690 page NovaStill_Journey"'),
     'journey-tall': ('700:1230', '1080x1560', '--raw --do "690 page NovaStill_Journey"'),
     'forest': ('250:514', ROOM, '--input 250:12:522,290:15:330'),
+    'bridge': ('340:604', ROOM, '--at 6:3 --do "2 hour 17 30" --do "202 place 272 352" --do "203 face up" --input 364:12:518'),
+    'road': ('340:634', ROOM, '--at 6:3 --do "2 hour 10 0" --do "150 set global NovaCamera 1" --do "203 place 274 300" --do "204 face up" '
+             '--do "300 set global NovaThirdTurn 0" --input 368:12:648'),
+    'falls': ('340:604', ROOM, '--at 10:6 --do "202 place 181 130" --do "203 face right" --input 380:15:507,514:13:535'),
     'sewers': ('250:514', ROOM, '--at 5:0 --do "201 place 100 128" --input 290:15:520'),
     'village': ('340:604', ROOM, '--at 6:1 --do "201 place 122 252" --input 352:15:610'),
     'mines': ('250:514', ROOM, '--at 10:1 --do "201 place 168 264 1" --input 300:15:490'),
@@ -57,15 +71,16 @@ SCENES = {
     'map-2': ('340', SCREEN, MAP + '4'),
     'map-3': ('340', SCREEN, MAP + '5'),
     # As a player sees it, with hearts and messages. The page does not show them: they are for README.md and for platforms/site.py
-    # Right after the lid has opened. From step 385 on mist hides everything but the chest
-    'shot-chest': ('380', SCREEN, '--at 1 --do "200 room 7" --do "202 place 120 98" --do "203 face up" --do "204 set oItem_Treasure ContentsObj 18" '
+    # The heart has risen clear of his cap, with the room still visible around the chest
+    'shot-chest': ('395', SCREEN, '--at 1 --do "200 room 7" --do "202 place 120 98" --do "203 face up" --do "204 set oItem_Treasure ContentsObj 18" '
                    '--input 352:12:366,372:1:376 ' + KNOWN),
     'shot-arcade': ('300', SCREEN, '--at 6:7 --do "203 place 278 408" --do "204 face up" ' + KNOWN),
     'shot-shop': ('262', SCREEN, '--at 6:14 ' + KNOWN),
-    'shot-armos': ('546', SCREEN, '--at 3:boss --do "199 give Sword 1" --do "202 place 128 170" --do "203 face up" '
-                   f'--input {SEEN}480:12:500,508:0:512,540:0:544,570:0:574 ' + KNOWN),
     'shot-temple': ('300', SCREEN, '--at 9:6 --do "202 place 100 150" ' + KNOWN),
 }
+# On a phone the title sits over the bottom quarter of the picture. Keep his feet above it.
+SCENES['road-tall'] = (SCENES['road'][0], '1080x1560', SCENES['road'][2] + ' --do "301 set global NovaThirdHigh 18"')
+
 # The world in the order of one day, from a rainy midnight to the next night. Each picture is a whole one of the game in the shape of its place, so many
 # columns and rows of a mosaic with twelve columns. One step is a picture. Two are a film that can be repeated, and its first picture stands on the page
 # before it moves. Beside each of them lies the same moment in the flat view, and an upright one for phones if it is as wide as the page
@@ -105,7 +120,7 @@ def shape(columns, rows, wide, high):
 
 # The largest sizes of a picture that fills a window, of one in its place by its columns, and of a film
 LARGE, MOVING = (2548, 1436), (1600, 1280)
-FILMS = {'rain': (650, 330), 'lake': (400, 170), 'forge': (560,), 'snow': (330,), 'night': (380, 160)}  # how many KB each may have, the upright one last
+FILMS = {'rain': (650, 330), 'lake': (399, 170), 'forge': (560,), 'snow': (321,), 'night': (368, 157)}  # how many KB each may have, the upright one last
 SMALL = {12: (1600, 900), 9: (1400, 940), 8: (1300, 900), 5: (1000, 1210), 4: (960, 1240), 3: (720, 1240)}
 
 
@@ -130,7 +145,8 @@ TOGETHER = ('392:762', '960x720', '--at 1:8 --seed 1 --do "1 day 5 10" --do "1 s
 EVERYTHING = [*SCENES, *(f'flat-{name}' for name in PAIRS), *(f'flat-world-{name}' for name in WORLD), *(f'flat-world-{name}-under' for name in STANDS), 'title', 'together']
 
 # The header: scenes of a film, how long they are and how far down the wide cut lies in them. The tall one goes along with the hero from there to there
-HEADER = [('journey', 480, 0, 0, 0), ('sewers', 240, 230, 640, 1130), ('village', 240, 230, 1024, 1200), ('mines', 240, 190, 1024, 1180)]
+HEADER = [('journey', 480, 0, 0, 0), ('sewers', 180, 230, 760, 1130), ('bridge', 180, 168, 1024, 1024),
+          ('road', 270, 334, 1024, 1024), ('falls', 240, 80, 1320, 960)]
 # The year: from which picture of a scene on, and how many
 YEAR = [('year-winter', 10, 230), ('year-evening', 0, 470), ('year-day', 0, 200)]
 # Pieces of a scene: left, top, width and height in it, width on the page
@@ -143,49 +159,117 @@ def run(*command):
     subprocess.run(['nice', *map(str, command)], check=True)
 
 
+def git(*args):
+    return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
+
+
+def main_commit():
+    # In a worktree HEAD also has the changes to the page. Record the game those changes started from.
+    for ref in ('origin/main', 'main'):
+        if subprocess.run(['git', 'rev-parse', '--verify', '--quiet', ref], cwd=ROOT, stdout=subprocess.DEVNULL).returncode == 0:
+            return git('merge-base', 'HEAD', ref)
+    return git('rev-parse', 'HEAD')
+
+
+def media():
+    return {path.relative_to(OUT).as_posix() for path in OUT.rglob('*') if path.is_file() and path != OUT / 'filmed.json'}
+
+
+def receipts():
+    path = OUT / 'filmed.json'
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def filmed(sources, *files):
+    """The date belongs to the recording, even when it is cut much later."""
+    commits = {(KEPT / f'{name}.commit').read_text().strip() for name in sources}
+    if len(commits) != 1:
+        raise ValueError(f'Play {", ".join(sources)} together before cutting them')
+    commit = commits.pop()
+    found = receipts()
+    found.update(dict.fromkeys(files, commit))
+    (OUT / 'filmed.json').write_text(json.dumps(found, indent=2, sort_keys=True) + '\n')
+
+
+def age():
+    tag = git('describe', '--tags', '--abbrev=0', '--first-parent', '--match', 'v*', 'HEAD')
+    current = set(git('rev-list', '--ancestry-path', f'{tag}..HEAD').splitlines())
+    current.add(git('rev-parse', f'{tag}^{{commit}}'))
+    found, files = receipts(), media()
+    failed = False
+    for name in sorted(files | found.keys()):
+        commit = found.get(name, 'unrecorded') if name in files else 'missing'
+        if commit in current:
+            continue
+        print(f'{name}  {commit}  (last tag {tag})')
+        if name.startswith(('header', 'both-', 'world/')) or name.endswith(('-deep.webp', '-flat.png')):
+            failed = True
+    return int(failed)
+
+
 def play(names, draft):
     KEPT.mkdir(parents=True, exist_ok=True)
     flat_saves = KEPT / 'flat-saves'
     flat_saves.mkdir(exist_ok=True)
     (flat_saves / 'options.ini').write_text('[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="0"\r\nSquarePixels="1"\r\n')
-    if names:
-        names = [one for name in names for one in ([known for known in EVERYTHING if known.removeprefix('flat-').startswith('world-')] if name == 'world' else [name])]
+    commit = main_commit()
+    for name in scenes(names):
+        stamp = KEPT / f'{name}.commit'
+        stamp.unlink(missing_ok=True)
+        record(name, draft, flat_saves)
+        stamp.write_text(commit + '\n')
+
+
+def scenes(names):
     for name in names or EVERYTHING:
-        if name == 'title':
-            run(sys.executable, ROOT / 'engine/tools/title_pictures.py', 'wide', KEPT)
-            continue
-        if name == 'together':
-            steps, size, how = TOGETHER
-            run(sys.executable, ROOT / 'engine/tools/two_windows.py', 'site-together', *shlex.split(how), '--size', size, '--quality', 4, '--film', steps)
-            shutil.copy(ROOT / 'build/scenes/site-together/film.mp4', KEPT / 'together.mp4')
-            shutil.rmtree(ROOT / 'build/scenes/site-together')
-            continue
-        flat = name.startswith('flat-')
-        steps, size, how = SCENES[name.removeprefix('flat-').removesuffix('-under')]
-        width, height = map(int, size.split('x'))
-        if flat:
-            width, height = 256 * 4, 224 * 4
-        elif draft:
-            width, height = width // 4, height // 4
-        call = [sys.executable, ROOT / 'engine/tools/scene.py', f'site-{name}', *shlex.split(how), '--size', f'{width}x{height}',
-                '--quality', 0 if flat else 3 if draft else 4, '--film' if ':' in steps else '--shots', steps, '--lines', 2]
-        if flat:
-            call += ['--saves', flat_saves]
-        if ' day ' not in how:
-            call += ['--do', '1 day 5 10']
-        if '--raw' not in how:
-            call += ['--do', '1 safe', *([] if name.startswith(('shot-', 'map-')) else ['--bare'])]
-        if 'world-' in name:
-            call += ['--do', '201 clear']
-        if name.endswith('-under'):
-            call += [word for step in (int(steps) - 1, steps) for word in ('--do', f'{step} set oLink sprite_index -1')]
-        if name.startswith('flat-world-'):
-            drawing(name, call, int(steps)).save(KEPT / f'{name}.png')
-            continue
-        run(*call)
-        made = ROOT / 'build/scenes' / f'site-{name}'
-        shutil.copy(made / ('film.mp4' if ':' in steps else f'shot_{steps}.png'), KEPT / f'{name}.{"mp4" if ":" in steps else "png"}')
-        shutil.rmtree(made)
+        if name == 'world':
+            yield from (known for known in EVERYTHING if known.removeprefix('flat-').startswith('world-'))
+        else:
+            yield name
+
+
+def record(name, draft, flat_saves):
+    if name == 'title':
+        run(sys.executable, ROOT / 'engine/tools/title_pictures.py', 'wide', KEPT)
+        return
+    if name == 'together':
+        steps, size, how = TOGETHER
+        run(sys.executable, ROOT / 'engine/tools/two_windows.py', 'site-together', *shlex.split(how), '--size', size, '--quality', 4, '--film', steps)
+        shutil.copy(ROOT / 'build/scenes/site-together/film.mp4', KEPT / 'together.mp4')
+        shutil.rmtree(ROOT / 'build/scenes/site-together')
+        return
+    flat = name.startswith('flat-')
+    steps, size, how = SCENES[name.removeprefix('flat-').removesuffix('-under')]
+    width, height = map(int, size.split('x'))
+    if flat:
+        width, height = 256 * 4, 224 * 4
+    elif draft:
+        width, height = width // 4, height // 4
+    call = [sys.executable, ROOT / 'engine/tools/scene.py', f'site-{name}', *shlex.split(how), '--size', f'{width}x{height}',
+            '--quality', 0 if flat else 3 if draft else 4, '--film' if ':' in steps else '--shots', steps, '--lines', 2]
+    if flat:
+        call += ['--saves', flat_saves]
+    if ' day ' not in how:
+        call += ['--do', '1 day 5 10']
+    if '--raw' not in how:
+        call += ['--do', '1 safe', *([] if name.startswith(('shot-', 'map-')) else ['--bare'])]
+    if 'world-' in name:
+        call += ['--do', '201 clear']
+    if name.endswith('-under'):
+        call += [word for step in (int(steps) - 1, steps) for word in ('--do', f'{step} set oLink sprite_index -1')]
+    if name.startswith('flat-world-'):
+        drawing(name, call, int(steps)).save(KEPT / f'{name}.png')
+        return
+    run(*call)
+    made = ROOT / 'build/scenes' / f'site-{name}'
+    shutil.copy(made / ('film.mp4' if ':' in steps else f'shot_{steps}.png'), KEPT / f'{name}.{"mp4" if ":" in steps else "png"}')
+    shutil.rmtree(made)
+
+
+def room_bounds(told):
+    # A door in the Doors array can have its own x and y before the room's coordinates.
+    room = re.sub(r'\[[^]]*\]', '', re.search('CurrentRoom .*', told)[0])
+    return tuple(float(re.search(rf'\b{word}\s*:\s*(-?[\d.]+)', room)[1]) for word in ('x', 'y', 'width', 'height'))
 
 
 def drawing(name, call, step):
@@ -202,8 +286,7 @@ def drawing(name, call, step):
 
     told = play_part(1, 1, *(f'{step - 1} get {what}' for what in ('global CurrentRoom', 'oCamera X', 'oCamera Y')))
     x, y = (float(re.search(rf'oCamera {side} (\S+)', told)[1]) for side in 'XY')
-    room = re.search('CurrentRoom .*', told)[0]
-    left, top, width, height = (float(re.search(rf'\b{word} ?: ?([\d.]+)', room)[1]) for word in ('x', 'y', 'width', 'height'))
+    left, top, width, height = room_bounds(told)
     left, top = round(256 + left - x), round(224 + top - y)
     box = max(0, left), max(0, top), min(768, left + round(width)), min(672, top + round(height) - 16)  # what is below that the game never shows
     if name.removeprefix('flat-world-') in OUTDOORS:
@@ -234,7 +317,7 @@ def still(film, number):
 
 
 def sheet():
-    names = [name for name in EVERYTHING if list(KEPT.glob(f'{name}.*'))]
+    names = [name for name in EVERYTHING if any((KEPT / f'{name}.{ext}').exists() for ext in ('mp4', 'png'))]
     whole = Image.new('RGB', (5 * 384, -(-len(names) // 5) * 288), (40, 0, 40))
     for i, name in enumerate(names):
         image = frame(name, 120)
@@ -281,37 +364,45 @@ def piece(first, frames, shape):
     return f'trim=start_frame={first}:end_frame={first + frames},setpts=PTS-STARTPTS,fps=60,{shape},format=yuv420p16le,setsar=1,settb=1/60'
 
 
-def chain(name, scenes, fade, quality):
-    """One film out of pieces of others: a scene, its first picture, how many, and the shape. Every piece fades into the next in its last pictures, the last
-    one into the first, so the film can be repeated and each piece begins with a whole picture."""
+def chain(name, scenes, fade, quality, cuts=()):
+    """One film out of pieces of others: a scene, its first picture, how many, and the shape. Each piece fades into the next, except where we cut to another angle. The last
+    fades into the first, so the film can be repeated and each piece begins with a whole picture."""
     inputs, parts, starts = [], [], [0]
     for i, (scene, first, length, shape) in enumerate([*scenes, scenes[0]]):
         inputs.append(KEPT / f'{scene}.mp4')
-        parts.append(f'[{i}:v]{piece(first, fade + (length if i < len(scenes) else 0), shape)}[s{i}]')
+        skip = fade if scene in cuts else 0
+        count = (length if i < len(scenes) else 0) + fade - skip
+        parts.append(f'[{i}:v]{piece(first + skip, count, shape)}[s{i}]')
         starts.append(starts[-1] + length)
     last = 's0'
     for i in range(1, len(scenes) + 1):
-        parts.append(f'[{last}][s{i}]xfade=transition=fade:duration={fade / 60}:offset={starts[i] / 60}[x{i}]')
+        if i < len(scenes) and scenes[i][0] in cuts:
+            parts.append(f'[{last}][s{i}]concat=n=2:v=1:a=0,fps=60,settb=1/60[x{i}]')
+        else:
+            parts.append(f'[{last}][s{i}]xfade=transition=fade:duration={fade / 60}:offset={starts[i] / 60}[x{i}]')
         last = f'x{i}'
     end = starts[len(scenes)]
     parts.append(f'[{last}]trim=start_frame={fade}:end_frame={fade + end},setpts=PTS-STARTPTS[out]')
     film = make_film(name, inputs, parts, quality, [start / 60 for start in starts[:len(scenes)]])
     save(still(film, 0), name, quality=82)
+    filmed([scene[0] for scene in scenes], f'{name}.mp4', f'{name}.webp')
 
 
 def header(tall):
     scenes = []
     for scene, length, down, left, right in HEADER:
-        if scene == 'journey':
-            scene, shape = 'journey-tall' if tall else 'journey', 'scale=720:1040:flags=lanczos' if tall else 'scale=1600:900:flags=lanczos'
+        if tall and scene in ('journey', 'road'):
+            scene, shape = f'{scene}-tall', 'scale=720:1040:flags=lanczos'
+        elif scene == 'journey':
+            shape = 'scale=1600:900:flags=lanczos'
         elif tall:
             # Twice as large while it moves, or it would jump from pixel to pixel
             move = f'(1-cos(PI*min(1,max(0,(n-40)/{length - 60}))))/2'
             shape = f"scale=4096:3072:flags=bicubic,crop=2128:3072:x='2*({left}-532+({right - left})*{move})':y=0:exact=1,scale=720:1040:flags=lanczos"
         else:
             shape = f'scale=2048:1536:flags=lanczos,crop=2048:1152:0:{down},scale=1600:900:flags=lanczos'
-        scenes.append((scene, 0, length, shape))
-    chain('header-tall' if tall else 'header', scenes, FADE, 30)
+        scenes.append((scene, 42 if scene == 'sewers' else 0, length, shape))
+    chain('header-tall' if tall else 'header', scenes, FADE, 31, cuts=('road-tall' if tall else 'road',))
 
 
 def year():
@@ -337,6 +428,7 @@ def pairs():
         save(frame(name, FADE), f'{name}-deep', (1280, 960), 78)
         flat = frame(f'flat-{name}', FADE).resize((256, 224), Image.BOX).quantize(160, dither=Image.Dither.NONE)
         flat.save(OUT / f'{name}-flat.png', optimize=True)
+        filmed([name, f'flat-{name}'], film.name, f'{name}-deep.webp', f'{name}-flat.png')
         print(film.name, 'and its first pictures')
 
 
@@ -345,18 +437,21 @@ def loops():
         shape = f'scale=2048:1536:flags=lanczos,crop={width}:{height}:{left}:{top},scale={wide}:{round(wide * height / width / 2) * 2}:flags=lanczos'
         film = make_film(name, [KEPT / f'{name}.mp4'], [f'[0:v]{piece(0, 210, shape)},split[a][b]', *repeat(180, 30)], 27, [0])
         save(still(film, 0), name, quality=78)
+        filmed([name], film.name, f'{name}.webp')
 
 
 def together():
     """Two windows side by side, with the narrow gap that is between them."""
     film = make_film('together', [KEPT / 'together.mp4'], [f'[0:v]{piece(0, 366, "scale=1440:540:flags=lanczos")},split[a][b]', *repeat(336, 30)], 27, [0])
     save(still(film, 110), 'together', quality=80)
+    filmed(['together'], film.name, 'together.webp')
 
 
 def maps():
     for number in (1, 2, 3):
         left, top, right, bottom = PAPER
         save(crop(frame(f'map-{number}'), left, top, right - left, bottom - top, 1280), f'map-{number}', (right - left, bottom - top), 82)
+        filmed([f'map-{number}'], f'map-{number}.webp')
 
 
 def save_within(image, name, size, limit):
@@ -407,6 +502,7 @@ def drawings(name):
         if not flat.getcolors(1000):  # the light of the lava has made thousands out of few
             flat = flat.quantize(160, dither=Image.Dither.NONE).convert('RGB')
         flat.save(OUT / f'world/{name}-{kind}.webp', lossless=True, quality=100, method=6)
+        filmed([f'flat-world-{name}{scene}'], f'world/{name}-{kind}.webp')
 
 
 def world(names=()):
@@ -419,21 +515,25 @@ def world(names=()):
         whole, target, wide = frame(f'world-{name}'), f'world/{name}', columns == 12
         save_within(whole, target, shape(columns, rows, *LARGE), 270 if wide else 210 if columns > 5 else 145)
         save_within(whole, f'{target}-small', shape(columns, rows, *SMALL[columns]), 210 if wide else 170 if columns > 5 else 118)
+        filmed([f'world-{name}'], f'{target}.webp', f'{target}-small.webp')
         drawings(name)
         films = [('', shape(columns, rows, *MOVING))]
         if wide:
             save_within(frame(f'world-{name}-phone'), f'{target}-phone', upright(name), 180)
+            filmed([f'world-{name}-phone'], f'{target}-phone.webp')
             films.append(('-phone', tuple(side * 2 // 3 for side in upright(name))))
         first, _, last = steps.partition(':')
         for (kind, size), limit in zip(films, FILMS[name]) if last else []:
             for codec, ending in ((DARK, ''), (AV1, '-av1')):
                 loop_within(f'{target}{kind}{ending}', KEPT / f'world-{name}{kind}-film.mp4', int(last) - int(first), size, limit, codec)
+                filmed([f'world-{name}{kind}-film'], f'{target}{kind}{ending}.mp4')
 
 
 def shots():
     for name in SCENES:
         if name.startswith('shot-'):
             save(frame(name), name, (1280, 960))
+            filmed([name], f'{name}.webp')
 
 
 def title():
@@ -444,6 +544,7 @@ def title():
     logo = Image.open(ROOT / 'game/pictures/sNovaLogo.png').convert('RGBA')
     logo = logo.crop(logo.getbbox())
     logo.resize((1200, round(1200 * logo.height / logo.width)), Image.LANCZOS).save(OUT / 'logo.webp', quality=86, method=6)
+    filmed(['title'], 'end.webp', 'share.jpg', 'logo.webp')
 
 
 PARTS = {'header': lambda: header(False), 'tall': lambda: header(True), 'pairs': pairs, 'loops': loops, 'together': together, 'year': year, 'maps': maps, 'world': world,
@@ -453,6 +554,8 @@ if __name__ == '__main__':
     words = [word for word in sys.argv[1:] if word != '--draft']
     if words[:1] == ['play']:
         play(words[1:], '--draft' in sys.argv)
+    elif words == ['age']:
+        sys.exit(age())
     elif words == ['sheet']:
         sheet()
     elif words[:1] == ['cut']:

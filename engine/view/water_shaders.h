@@ -311,6 +311,7 @@ vec3 pour(vec4 shore, vec3 below) {
     // Where two cells of the noise meet there is light, in some places more than in others. Those of a river are as small as its scales in the game.
     bool runs_by = Ground.a > 0.0 && Ground.a < 1.5;
     if (lies > 0.5) {
+        if (Ground.a < 0.0) return spread(below);
         // It is calm: small round meshes that rock a little, and no line goes all the way around one.
         vec4 mesh = noise((on_net + broad.rg * 3.0) / vec2(66.0, 50.0) + vec2(time * -0.0003, time * 0.0002));
         lines = 0.95 * mesh.b * (0.4 + 0.6 * mesh.b) * (0.2 + 0.8 * smoothstep(0.10, 0.62, abs(2.0 * fract(dot(mesh.rg, vec2(2.5, 1.5)) + time * 0.003) - 1.0))) - 0.42;

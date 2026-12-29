@@ -155,6 +155,7 @@ class Test:
         yield case('no package around it, it does not start', 'error | The new version does not start on this device, so this one stays.', new=self.old + b'BAD!', inside='')
         yield case('a beta for somebody without one', 'current | You have the newest version. | ', tag='v3.0.0-beta.10')
         yield self.from_beta_to_beta
+        yield self.from_beta_to_release
         yield self.two_windows
         yield self.left
         yield self.killed
@@ -163,6 +164,11 @@ class Test:
         one = Player(self, 'from beta to beta')
         one.version = '3.0.0-beta.9'
         one.update(['available |  | 3.0.0-beta.10', 'ready | The game starts again with the new version. | 3.0.0-beta.10'], tag='v3.0.0-beta.10', updated=True)
+
+    def from_beta_to_release(self):
+        one = Player(self, 'from beta to release')
+        one.version = '3.0.0-beta.7'
+        one.update(['available |  | 3.0.0', 'ready | The game starts again with the new version. | 3.0.0'], tag='v3.0.0', updated=True)
 
     def two_windows(self):
         one = Player(self, 'two windows')

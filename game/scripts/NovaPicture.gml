@@ -59,6 +59,15 @@ function NovaPicture_RoomGoes() {
     return global.FadeOut || global.RoomFadeBlackOut || instance_exists(oLinkDeath) || (instance_exists(oLink) && oLink.DescendingPhase > 0);
 }
 
+// The room from above occupies the stage. Behind the player it fills the window.
+function NovaPicture_PlaceView(layout) {
+    var behind = NovaThird_On();
+    NovaShownWidth = behind ? layout.world_width : layout.stage_width;
+    NovaShownHeight = behind ? layout.world_height : layout.stage_height;
+    NovaShownLeft = behind ? layout.world_left : layout.stage_left;
+    NovaShownTop = behind ? layout.world_top : layout.stage_top;
+}
+
 function NovaPicture_Draw() {
 
     NovaTouch_SayUse();
@@ -83,6 +92,7 @@ function NovaPicture_Draw() {
         NovaFrame = surface_create(1024, 896);
         NovaHD_Fit(NovaFrame);
     }
+    var pool = NovaPool_Paint();
     surface_set_target(NovaFrame);
     draw_clear_alpha(c_black, 1);
     draw_set_alpha(1);
@@ -104,18 +114,14 @@ function NovaPicture_Draw() {
     gpu_set_blendenable(true);
     if (status && !modal && !layout.docked && !NovaHD_On() && own > 0) NovaPicture_DrawPanels(layout);
     NovaArcade_DrawScreen();
+    NovaPool_DrawPicture(pool);
     surface_reset_target();
 
     var left = layout.world_left;
     var top = layout.world_top;
     var width = layout.world_width;
     var height = layout.world_height;
-    // The picture of the eye behind Link has all of the window, not only the stage in it (NovaWorldRect). With the shape of that he would be a third too wide.
-    var behind = NovaThird_On();
-    NovaShownWidth = behind ? width : layout.stage_width;
-    NovaShownHeight = behind ? height : layout.stage_height;
-    NovaShownLeft = behind ? left : layout.stage_left;
-    NovaShownTop = behind ? top : layout.stage_top;
+    NovaPicture_PlaceView(layout);
     var around = NovaHD_On() && NovaHD_DrawAround(0, 0, screen_w, screen_h);
     if (!around && (width < screen_w || height < screen_h)) {
         draw_set_color(c_black);
@@ -205,6 +211,7 @@ function NovaPicture_Draw() {
         NovaContextDraw(layout, status_left);
         draw_set_alpha(1);
     }
+    if (prompts) NovaPartyLight_Invite(layout);
     NovaArcade_Prompts(layout);
     if (!common) {
         if (NovaParty_IsOn() && !modal) NovaPartyCrystal_DrawHere(layout);
@@ -221,8 +228,10 @@ function NovaPicture_Draw() {
     NovaMenu_DrawLast(0, 0, screen_w, screen_h);
     if (!is_page && !plays) NovaDevice_ShowPlace();
 
+    if (!asks && !is_page && !modal && !ends && beyond_net_host() && beyond_party_most_apart() > 2) NovaTogether_DrawKnock();
+
     // The guest already sees the room, but may have to wait for the host to leave a doorway.
-    if (!asks && beyond_party_apart() && !NovaParty_IsOn() && !beyond_net_host()) {
+    if (!asks && beyond_party_apart() && !beyond_net_host() && !NovaParty_Has(beyond_net_place())) {
         NovaUI_BeginOver();
         var joining = Say("together.joining"), wide = clamp(NovaUI_TextWidth(joining, 1.1) + 24, 132, 334);
         NovaUI_Panel(200 - wide / 2, 165, wide, 51);

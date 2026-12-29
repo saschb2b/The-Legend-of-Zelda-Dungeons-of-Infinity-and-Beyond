@@ -268,14 +268,43 @@ function NovaMenu_DialogLines(detail, width) {
     return best > 0 && max(NovaUI_TextWidth(parts[0], 0.9), NovaUI_TextWidth(parts[1], 0.9)) <= width ? parts : lines;
 }
 
-// A question over the page it is about. The safe answer comes first. On the glass of a phone each answer is as high as a finger
+// The window of a question, with room for these lines and two answers. On the glass of a phone each answer is as high as a finger
+function NovaMenu_DialogBox(lines) {
+    var more = array_length(lines) > 1 ? 14 * array_length(lines) - 18 : 0, step = max(28, NovaMenu_Finger());
+    return {x: 70, y: 68 + (global.NovaUI.more - more) / 2 - step, width: 260, height: 76 + more + 2 * step, more: more, step: step};
+}
+function NovaMenu_DialogWindow(box, title) {
+    NovaMenu_Dim(0.62);
+    NovaUI_Panel(box.x, box.y, box.width, box.height);
+    NovaUI_Text(200, box.y + 10, title, NovaUI_Fitting(title, box.width - 16, 1.25), NovaWhite, 0.5);
+}
+function NovaMenu_DialogNow() {
+    if (global.NovaMenuDialog == undefined) global.NovaMenuDialog = {motion: NovaUI_NewMotion(), light: NovaUI_NewCursor(), time: -3000, picture: 0};
+    return global.NovaMenuDialog;
+}
+
+// The same window before its question can be asked, because something has to get ready first. The line below the title grows with that (NovaLoading.gml), and when the
+// question comes it is whole. All of it is there at once: often this is the last picture for a moment. Without a question it is only as high as its title and the line
+function NovaMenu_DialogWaits(title, detail) {
+    if (NovaClose_Covers()) return;
+    var box = NovaMenu_DialogBox(NovaMenu_DialogLines(detail, 228)), dialog = NovaMenu_DialogNow();
+    if (detail == "") {
+        box.y += (box.height - 50) / 2;
+        box.height = 50;
+    }
+    dialog.motion.part = 1;
+    dialog.motion.time = current_time;
+    NovaTap_Mark(dialog);
+    NovaMenu_DialogWindow(box, title);
+    global.NovaLoading_Line.there = 1;
+    NovaLoading_DrawLight(200, box.y + 34, 1, 1, box.width / 2 - 30);
+}
+
+// A question over the page it is about. The safe answer comes first
 function NovaMenu_Dialog(question, detail, focus, confirm = Say("options.restore.yes"), cancel = Say("menus.hint.cancel")) {
     if (NovaClose_Covers()) return;
     var lines = NovaMenu_DialogLines(detail, 228);
-    var more = array_length(lines) > 1 ? 14 * array_length(lines) - 18 : 0, step = max(28, NovaMenu_Finger());
-    var box = {x: 70, y: 68 + (global.NovaUI.more - more) / 2 - step, width: 260, height: 76 + more + 2 * step};
-    if (global.NovaMenuDialog == undefined) global.NovaMenuDialog = {motion: NovaUI_NewMotion(), light: NovaUI_NewCursor(), time: -3000, picture: 0};
-    var dialog = global.NovaMenuDialog;
+    var box = NovaMenu_DialogBox(lines), more = box.more, step = box.step, dialog = NovaMenu_DialogNow();
     // One that was not drawn for a moment is another one
     if (NovaTap_WasAway(dialog, 100)) {
         dialog.motion = NovaUI_NewMotion();
@@ -287,9 +316,7 @@ function NovaMenu_Dialog(question, detail, focus, confirm = Say("options.restore
     var ui = global.NovaUI;
     var before = ui.alpha;
     ui.alpha *= NovaUI_Move(dialog.motion, true, 6);
-    NovaMenu_Dim(0.62);
-    NovaUI_Panel(box.x, box.y, box.width, box.height);
-    NovaUI_Text(200, box.y + 10, question, NovaUI_Fitting(question, box.width - 16, 1.25), NovaWhite, 0.5);
+    NovaMenu_DialogWindow(box, question);
     NovaUI_Line(box.x + 30, box.y + 34, box.width - 60, 0.8, NovaGold);
     for (var i = 0; i < array_length(lines); i++) NovaUI_Text(200, box.y + (more == 0 ? 46 : 43) + i * 14, lines[i], 0.9, NovaCream, 0.5);
     var answers = [cancel, confirm];

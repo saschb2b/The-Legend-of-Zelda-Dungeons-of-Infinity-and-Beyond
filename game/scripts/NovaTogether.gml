@@ -2,9 +2,11 @@
 // A host opens the invitation in the adventure, when the pause page can first be shown.
 
 global.NovaTogetherInvite = false;
+// A reply travels back in the shared list of places a few steps later. Do not ask again in between.
+global.NovaTogetherAnswered = array_create(4, 0);
 
 function NovaTogether_New(paused) {
-    return {paused: paused, page: paused ? "" : "choose", choice: 0, answer: 0, delay: 0, why: "", code: [], wheel: 0, parent: "", visitor: ""};
+    return {paused: paused, page: paused ? "" : "choose", choice: 0, answer: 0, delay: 0, why: "", code: [], wheel: 0, parent: "", visitor: 0, visit: 0, places: 0};
 }
 
 function NovaTogether_Name() {
@@ -42,6 +44,7 @@ function NovaTogether_Start() {
         Together.wheel = 0;
         NovaTogether_Go("wheels");
     } else if (Together.paused) {
+        global.NovaTogetherAnswered = array_create(4, 0);
         beyond_net_invite(NovaTogether_Name());
         NovaTogether_Go("host");
     } else {
@@ -70,12 +73,26 @@ function NovaTogether_Join() {
     NovaTogether_Go("guest");
 }
 
+// The host's hero takes the question on every machine. Only the name on the glass comes from here.
+function NovaTogether_IsHost() {
+    return beyond_party_apart() ? beyond_party_now() == 0 : beyond_net_host();
+}
+
+// Each place has its own visit number. A second knock must neither replace a question nor cancel its answer.
+function NovaTogether_Visit(places, who) { return (places >> (8 * who)) & 255; }
+
+function NovaTogether_Knocking(places) {
+    for (var i = 1; i < 4; i++) {
+        if (NovaTogether_At(places, i) == NovaTogetherPlace.Knocking && NovaTogether_Visit(places, i) != global.NovaTogetherAnswered[i]) return i;
+    }
+    return 0;
+}
+
 // Called where the game would let the player pause. A knock may also arrive while a different page is open.
 function NovaTogether_Pause() {
+    if (NovaTogether_IsHost() && NovaTogether_Knocking(beyond_net_told()) != 0) return true;
     if (beyond_party_apart()) return false;
-    if (global.NovaTogetherInvite) return true;
-    var state = beyond_net_state();
-    return state == "failed" || state == "knocking";
+    return global.NovaTogetherInvite || beyond_net_state() == "failed";
 }
 
 // A failed search keeps the code ready to correct. If the host left, the engine brings the guest back to the menu.
@@ -90,22 +107,31 @@ function NovaTogether_Failed() {
 }
 
 function NovaTogether_Listen() {
-    if (beyond_party_apart()) return;
-    if (global.NovaTogetherInvite) {
-        global.NovaTogetherInvite = false;
-        NovaTogether_Start();
-    }
-    var state = beyond_net_state();
-    if (state == "failed") NovaTogether_Failed();
-    else if (state == "knocking") {
-        if (Together.page != "knock" || Together.visitor != beyond_net_friend()) {
-            Together.parent = Together.page == "host" ? "host" : "";
-            Together.visitor = beyond_net_friend();
-            NovaTogether_Go("knock");
-            audio_play_sound(Sound_TextDone, 1, false);
+    if (!beyond_party_apart()) {
+        if (global.NovaTogetherInvite) {
+            global.NovaTogetherInvite = false;
+            NovaTogether_Start();
         }
-    } else if (Together.page == "knock") NovaTogether_Go(Together.parent);
-    else if (Together.page == "host" && state == "together") NovaPause_Close();
+        if (beyond_net_state() == "failed") {
+            NovaTogether_Failed();
+            return;
+        }
+        if (Together.page == "code" && beyond_net_state() == "open") NovaTogether_Go("host");
+    }
+    if (!NovaTogether_IsHost()) return;
+    var places = beyond_net_told();
+    if (Together.page == "knock" && Together.visit == NovaTogether_Visit(places, Together.visitor)) return;
+    var who = NovaTogether_Knocking(places);
+    if (who != 0) {
+        if (Together.page != "knock") Together.parent = Together.page;
+        Together.visitor = who;
+        Together.visit = NovaTogether_Visit(places, who);
+        NovaTogether_Go("knock");
+        audio_play_sound(Sound_TextDone, 1, false);
+    } else if (Together.page == "knock") {
+        NovaTogether_Go(Together.parent);
+        NovaTap_AnswerOr(0);
+    }
 }
 
 function NovaTogether_Home() {
@@ -116,7 +142,7 @@ function NovaTogether_Home() {
 function NovaTogether_Back() {
     var page = Together.page;
     if (page == "wheels") NovaTogether_KeepCode();
-    if (page == "guest" || page == "host") beyond_net_leave();
+    if (page == "guest" || (page == "host" && !NovaTogether_Paired())) beyond_net_leave();
     if (Together.paused) {
         NovaTogether_Go("");
         Rows = NovaPause_RowsNow();
@@ -137,14 +163,19 @@ function NovaTogether_Question(close) {
         return;
     }
     if (!close && NovaTogether_Diagonal()) return;
-    var answer = NovaMenu_DialogStep(Together.answer, close);
+    var tap = knock ? NovaPartyWire_Tapped(beyond_party_now()) - NovaWireTap.Reply : -1;
+    var answer = !close && (tap == 0 || tap == 1) ? {focus: tap, result: tap == 1 ? "confirm" : "cancel"} : NovaMenu_DialogStep(Together.answer, close);
     Together.answer = answer.focus;
     if (answer.result == "") return;
     var yes = answer.result == "confirm";
     if (knock) {
-        beyond_net_answer(yes);
-        if (yes) NovaPause_Close();
-        else NovaTogether_Go(Together.parent);
+        var who = Together.visitor;
+        global.NovaTogetherAnswered[who] = Together.visit;
+        // A new visitor may already have the same seat while the change is still travelling.
+        if (beyond_net_host() && Together.visit == NovaTogether_Visit(NovaTogether_Word(), who)) beyond_net_answer(who, yes);
+        NovaTogether_Go(Together.parent);
+        if (NovaTogether_Knocking(beyond_net_told()) != 0) NovaTogether_Listen();
+        else if (yes) NovaPause_Close();
     } else {
         if (!close) NovaOption_Write("Together", "Internet", yes ? "1" : "0");
         if (yes) NovaTogether_Start();
@@ -203,7 +234,7 @@ function NovaTogether_Step(close) {
             if (Focus == 2) NovaTogether_Go("couch");
             else NovaTogether_Request();
             break;
-        case "host": NovaPause_Close(); break;
+        case "code": case "host": NovaPause_Close(); break;
         case "wheels": NovaTogether_Join(); break;
         case "failed": NovaTogether_Back(); break;
     }
@@ -213,4 +244,77 @@ function NovaTogether_Paired() {
     if (beyond_party_apart()) return true;
     var state = beyond_net_state();
     return state == "together" || state == "silent" || state == "joining";
+}
+
+// One byte per place, host first. Its low two bits say who is there, its other six distinguish visits to the same place.
+enum NovaTogetherPlace {
+    Free,
+    Knocking,
+    Joining,
+    Playing
+}
+
+function NovaTogether_At(places, place) { return (places >> (8 * place)) & 3; }
+
+// Read at the host only, to publish the next word or check who would receive an answer. Never choose a row with it.
+function NovaTogether_Word() {
+    var word = NovaTogetherPlace.Playing;
+    for (var i = 1; i < 4; i++) {
+        var state = beyond_net_state(i), value = NovaTogetherPlace.Free;
+        if (state == "knocking") value = NovaTogetherPlace.Knocking;
+        else if (state == "joining") value = NovaTogetherPlace.Joining;
+        else if (state == "together" || state == "silent") value = NovaTogetherPlace.Playing;
+        if (value != NovaTogetherPlace.Free) word |= (value + 4 * beyond_net_visit(i)) << (8 * i);
+    }
+    return word;
+}
+
+function NovaTogether_Places() {
+    if (beyond_party_most_apart() <= 2 || !NovaTogether_Paired()) return 0;
+    var word = beyond_net_told();
+    // A pair can be playing before the first word arrives.
+    return word != 0 ? word : NovaTogetherPlace.Playing | (NovaTogetherPlace.Playing << 8);
+}
+
+function NovaTogether_PlaceName(place) {
+    var name = beyond_net_friend(place);
+    return name == "" && beyond_net_place() == place ? NovaTogether_Name() : name;
+}
+
+function NovaTogether_First(places, kind) {
+    for (var i = 1; i < 4; i++) if (NovaTogether_At(places, i) == kind) return i;
+    return 0;
+}
+
+function NovaTogether_Count(places) {
+    var count = 0;
+    for (var i = 0; i < 4; i++) if (NovaTogether_At(places, i) == NovaTogetherPlace.Playing) count++;
+    return count;
+}
+
+// Every device runs the same page. Only the device of the player who answered sends anything.
+function NovaTogether_Rows(places) {
+    if (!NovaTogether_IsHost()) return [NovaPauseRow.Resume, NovaPauseRow.Leave];
+    var rows = [NovaPauseRow.Resume];
+    if (NovaTogether_First(places, NovaTogetherPlace.Free) != 0) array_push(rows, NovaPauseRow.Code);
+    if (NovaTogether_Count(places) > 2) {
+        for (var i = 1; i < 4; i++) {
+            if (NovaTogether_At(places, i) == NovaTogetherPlace.Playing) array_push(rows, NovaPauseRow.PartFirst + i - 1);
+        }
+    }
+    if (NovaTogether_First(places, NovaTogetherPlace.Playing) > 0) array_push(rows, NovaPauseRow.Goodbye);
+    return rows;
+}
+
+function NovaTogether_Reply(yes, back) {
+    if (Focus == NovaPauseRow.Leave) {
+        if (yes && (!beyond_party_apart() || beyond_net_place() == beyond_party_now())) beyond_net_leave();
+    } else if (beyond_net_host() && !back && Together.places == NovaTogether_Word()) {
+        // The visitor may already have gone, even if the change has not reached the shared page yet.
+        if (yes && Focus == NovaPauseRow.Goodbye) {
+            if (NovaTogether_Count(Together.places) > 2) beyond_net_leave();
+            else beyond_net_leave(NovaTogether_First(Together.places, NovaTogetherPlace.Playing));
+        } else if (yes && Focus >= NovaPauseRow.PartFirst) beyond_net_leave(Focus - NovaPauseRow.PartFirst + 1);
+    }
+    if (yes) NovaPause_Close();
 }

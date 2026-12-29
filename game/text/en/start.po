@@ -10,6 +10,10 @@ msgstr ""
 msgctxt "start.wait"
 msgid "Loading"
 
+#. The player has just switched HDR on in the options, and the game gets its pictures ready for it. The title of a small window, and after a moment the small line under the light. "HDR" is a name and stays
+msgctxt "start.hdr"
+msgid "Preparing HDR"
+
 #. The large line, over a bar that grows. The original game is the one that ours stands on. It comes from its own place at the very first start
 msgctxt "start.loading"
 msgid "Loading the original game"
@@ -93,6 +97,10 @@ msgid "Another window is loading the game."
 #. Below it. The page goes on by itself
 msgctxt "start.busy.help"
 msgid "This one goes on when it is there."
+
+#. On the first page when neither download works. One large line above the name of the folder for a manual installation
+msgctxt "start.missing_media"
+msgid "The pictures and sounds are missing."
 
 #. The large line
 msgctxt "start.wrong_file"

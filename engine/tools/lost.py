@@ -22,7 +22,7 @@ PLACES = {
     'title': ('640', '640,641,700', ['--raw']),
     'menu': ('760', '760,761,800', ['--raw', '--input', '700:9:704']),
     # Once the camera of the title has come to rest, and the small room beside the rows is finished
-    'options': ('930', '990', ['--raw', '--input', '700:9:704,830:13:834,845:13:849,860:1:864,900:5:904']),
+    'options': ('930', '990', ['--raw', '--input', '700:9:704,830:13:834,842:13:846,854:13:858,866:1:870,900:5:904']),
     'flight': ('930', '930,931,960,1100', ['--raw', '--input', NEW_GAME]),
     'storm': ('300', '300,301,360', ['--at', '0']),
     'room': ('270,271', '270,271,330', ['--at', '1:4']),  # again before all of it is back

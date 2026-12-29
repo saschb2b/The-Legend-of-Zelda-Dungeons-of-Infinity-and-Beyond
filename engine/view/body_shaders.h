@@ -90,7 +90,8 @@ uniform vec2 Wind;      // time and strength
 uniform vec3 Stands;    // where a thing stands whose corners start at 0. 0 for scenery
 uniform vec2 LentFrom;  // where the picture of a long one begins in the room, which has its colours from one place of that. 0 for all others
 uniform vec4 Tumbled;   // how it is turned (turn.h). 0 for whatever stands. Its last number is below 0 if one sees it from below: its faces point down then
-vec3 tumbled(vec3 way) { return Tumbled.xyz == vec3(0.0) ? way : way + 2.0 * cross(Tumbled.xyz, cross(Tumbled.xyz, way) + Tumbled.w * way); }
+bool is_tumbled() { return Tumbled.x > 0.0 || Tumbled.x < 0.0 || Tumbled.y > 0.0 || Tumbled.y < 0.0 || Tumbled.z > 0.0 || Tumbled.z < 0.0; }
+vec3 tumbled(vec3 way) { return is_tumbled() ? way + 2.0 * cross(Tumbled.xyz, cross(Tumbled.xyz, way) + Tumbled.w * way) : way; }
 uniform vec4 Vane;      // the pole of the weathercock (weathercock.h), how far the bird has turned on that, and its wheel around the axle. Or how something
                         // in the arcade moves (Motion): around which place and height it rocks, how far it has, and how much it has risen
 bool vane_moves() { return Vane.x > 0.0 || Vane.x < 0.0 || Vane.y > 0.0 || Vane.y < 0.0 || Vane.z > 0.0 || Vane.z < 0.0 || Vane.w > 0.0 || Vane.w < 0.0; }
@@ -285,7 +286,7 @@ void main() {
     gleam = vec3(0.0);
     small = vec4(0.0, 0.0, 1.0, 0.0);
     ends = 1.0;
-    bool pool = abs(form.z - 7.25) < 0.1;
+    bool pool = BodyFlags.z > 0.0 && abs(form.z - 7.25) < 0.1;
     if (!pool && form.z > 5.5) {
         light = form.z > 7.5 ? in_Colour.bbb * around * gleams_there(form.z, foot.xy) : vec3(Strength.x, 0.0, in_Colour.b);
         return;
@@ -316,9 +317,15 @@ void main() {
     vec2 polished = Shining[int(kind + 0.5)];
     polished.x = floor(polished.x) * 0.01;
     if (polished.x * is_narrow() > 0.0) {
-        mirrors = kind == 19.0 ? 1.0 : 0.0;
-        jewel = mirrors * step(191.5, flags);
-        globe = mirrors * step(127.5, flags) - jewel;
+        if (BodyFlags.x > 0.5) {
+            mirrors = kind == 19.0 ? 1.0 : 0.0;
+            jewel = mirrors * step(191.5, flags);
+            globe = BodyFlags.x > 1.5 ? mirrors * step(127.5, flags) - jewel : 0.0;
+        } else {
+            mirrors = 0.0;
+            jewel = 0.0;
+            globe = 0.0;
+        }
         // As in the better qualities (light_up), but of all lights together only one: the main light, and where that is not the lamps, each as much as it counts there.
         float day = min(dot(key_there(), vec3(0.6)) * key * on_whole() + of_room(open), 0.9) * (1.0 - globe), most = day;
         vec3 ways = as_drawn() * (day * day);

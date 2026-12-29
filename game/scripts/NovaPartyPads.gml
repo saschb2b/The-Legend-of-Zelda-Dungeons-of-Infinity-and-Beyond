@@ -17,6 +17,7 @@ function NovaPartyPads_Own() {
 // The hero of this moment plays with the controller in this slot from now on, or with the keys. -1: with none, nobody has him in his hands. No button that is
 // down now counts before it has been up
 function NovaPartyPads_Take(slot) {
+    if (slot >= 0 && slot != NovaPartyWire && !beyond_party_apart()) NovaPartyPads_Count(true);
     beyond_party_seat(slot);
     var keys = slot == NovaPartyKeys, library = __input_global(), source = undefined;
     if (keys) source = variable_struct_get(library, "__source_keyboard");
@@ -98,11 +99,38 @@ function NovaPartyPads_FindEmpty() {
     if (beyond_party_apart()) return -1; // each device has its place (NovaPartyWire_ComeAndGo)
     var before = beyond_party_now(), away = NovaParty_WhoIsAway(), types = -1;
     if (array_length(away) > 0) return away[0];
-    if (beyond_party_size() < beyond_party_most() || NovaPad_Lost() > 0) return -1;
+    if (beyond_party_size() < NovaParty_Places() || NovaPad_Lost() > 0) return -1;
     for (var i = beyond_party_next(0); i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         if (beyond_party_slot() == NovaPartyKeys) types = i;
     }
     beyond_party_turn(before);
     return types;
+}
+
+// A hint of this device, outside the adventure. Once for each of the first three adventures in which it was seen.
+global.NovaInvitation = {times: -1, counted: false, quiet: false, age: 0, spot: undefined};
+
+function NovaPartyPads_Count(joined) {
+    var light = global.NovaInvitation;
+    if (joined) light.counted = false;
+    if (light.times >= 3 || light.counted) return;
+    light.times = joined ? 3 : light.times + 1;
+    light.counted = !joined;
+    ini_open("nova-menu.ini");
+    ini_write_real("Together", "Invitations", light.times);
+    ini_close();
+}
+
+function NovaPartyPads_Quiet() {
+    if (NovaParty_IsOn() || NovaTogether_Paired() || global.NovaParty.wish >= 0) return false;
+    var light = global.NovaInvitation;
+    if (light.times < 0) {
+        ini_open("nova-menu.ini");
+        light.times = ini_read_real("Together", "Invitations", 0);
+        ini_close();
+    }
+    if ((!light.counted && light.times >= 3) || NovaContextBlocked() || !NovaParty_IsCalm() || NovaPartySight_Reads()) return false;
+    with (oEnemy) if (RoomIndex == global.CurrentRoomIndex && CanHurtLink) return false;
+    return true;
 }

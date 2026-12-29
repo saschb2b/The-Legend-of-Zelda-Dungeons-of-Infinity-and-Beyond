@@ -1,1 +1,0 @@
-- **The library, the pub and the last two houses of the village show who keeps them.** Old maps lie rolled up on the wall of the library, beside a pressed fern in a frame. A towel hangs behind the bar of the pub, and hams, onions and ladles from its beams. The lady with the garden has a straw hat, a basket and a wreath of dried roses on her wall, the farmer a rake and a scythe.

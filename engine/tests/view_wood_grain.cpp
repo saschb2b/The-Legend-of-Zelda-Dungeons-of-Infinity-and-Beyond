@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "tests/model_pack.h"
 #include "view/atlas.h"
 #include "view/furniture.h"
 #include "view/knotted_roots.h"
@@ -244,6 +245,7 @@ void test_picture() {
 }  // namespace
 
 int main() {
+    open_models();
     test_numbers();
     test_places();
     test_shapes();

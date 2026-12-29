@@ -2,7 +2,7 @@
 
 The pictures and sounds come from the original game, which the player's device downloads from PortMaster. The build reads the [room templates](../../game/base/rooms/README.md) and floor plans from `game/base/` and packs them with the additions. The scripts are not part of it, see [COMPILER.md](COMPILER.md). Neither are the corrections of the room templates and dungeon plans, they are a script, `game/scripts/NovaData.gml`, and so is [the one room that is ours](#rooms-of-our-own).
 
-`game/additions.txt` lists the additions, what the author changed and added after 1.1.6, which he allowed us to use, then what is ours. `tools/additions.py` checks it, also against the original, and packs it with its files into a ZIP: `additions.txt` first, pictures and sounds stored as they are, shader texts and models deflated. Beside them lie the [languages](TEXT.md) of `game/text`, one file for each. The program reads this file after the original game file and changes the structs of `data/game.h`. From then on nobody has to know what came from where.
+`game/additions.txt` lists the additions, what the author changed and added after 1.1.6, which he allowed us to use, then what is ours. `tools/additions.py` checks it, also against the original, and packs it with its files into a ZIP: `additions.txt` first, pictures and sounds stored as they are, shader texts and models deflated. Beside them lie the [languages](TEXT.md) of `game/text`, one file for each. The program reads this file after [the base tables](../../game/base/README.md) and changes the structs of `data/game.h`. From then on nobody has to know what came from where.
 
 ## The format
 
@@ -75,6 +75,18 @@ A room is the author's unless `NovaData_OwnRooms` (`game/scripts/NovaData.gml`) 
 2. Keep the order and the number of the things in the author's list, because the dice follow it. What is new gets no line in that list: a script makes it when the author's things stand (`NovaArcade_Furnish`), and nothing there may ask `random`.
 3. What one can buy, win and hear there stays, and so do the door and what the map shows. Two attractions of the arcade are ours, the tower with a bell and the cucco to ride. What they cost and give are the three numbers at the top of `NovaArcadeFair.gml`, and neither throws the dice.
 4. Add its door and its things to `PLACES` in `tests/walks.py`, which walks to all of them.
+
+## Pool in the pub
+
+The table in the back of the pub (6:19) is the author's furniture. Whoever stands before it can play, alone or with up to three friends, at any time and for nothing (`game/scripts/NovaPool.gml`):
+
+- **The rules.** Everybody has three balls in his colour. Whoever has sunk his own and then the golden one has won. Whoever sinks one of his goes on, the next one puts a white ball that has fallen back where he likes, and a golden one that falls too early comes back. Somebody who takes a cue later gets his balls when the next turn begins, and those of somebody who goes home are taken away. Alone one plays for as few strokes as possible. The best round stands beside the scores of the machines (`NovaScores_Read`), on the device of whoever has played it.
+- **One verb.** The stick turns the cue, holding the button draws it back, letting go strikes. A finger or the mouse does all of it in one go and pulls back from the ball. No dice are thrown: how hard and which way lies in the hand.
+- **The balls** (`NovaPoolBalls.gml`) slide first and roll soon, meet, and come off the cushions with plain numbers alone, so [two devices](ONLINE.md) see the same (`tests/native_numbers.py`).
+- **The heroes** (`NovaPoolHeroes.gml`) walk around the table on a track, out of the way of whoever plays, and hold their cues. Nobody strikes before he stands behind his.
+- **What one sees** without the HD-2D view is `NovaPoolLook.gml`: the table five times as large over the darker room. `tools/pool_paint.py` paints it, and `tools/pool_sounds.py` makes the sounds. The other view goes [down to the table](VIEW.md#the-arcade-of-the-village).
+
+`tests/pool.py` plays it. Nothing of it costs or gives anything. Keep it so: what one could win there is a question of balance.
 
 ## Shaders
 

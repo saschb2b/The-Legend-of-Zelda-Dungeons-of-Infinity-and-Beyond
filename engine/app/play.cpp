@@ -11,6 +11,7 @@
 #include "app/version.h"
 #include "core/log.h"
 #include "data/additions.h"
+#include "data/media.h"
 #include "library/device_report.h"
 #include "library/engine.h"
 #include "library/library.h"
@@ -133,17 +134,18 @@ struct Play::BackgroundPrograms {
 
 void Play::begin_programs(bool title) {
     ShaderSet& shaders = engine_->hd_view.shaders();
-    if (title) {
-        title_quality_ = static_cast<int>(shaders.requested());
-        if (environment("BEYOND_TITLE_SHADERS") == "0") return;
-    }
+    if (title) title_quality_ = static_cast<int>(shaders.requested());
     if (!begun_ || program_->options.crashed || keeping_ != Graphics::Keeping::kBySystem) return;
     const std::string& chip = engine_->about.chip;
 #if defined(_WIN64)
     if (chip.find("Radeon") == std::string::npos) return;
-    if (!title && environment("BEYOND_TITLE_SHADERS") == "0") return;
+    // A Radeon driver can offer parallel compilation on the desktop but block the window in ES.
+    // Ask the context we actually use, for the rooms as well as for the title.
+    const std::string trial = environment("BEYOND_TITLE_SHADERS");
+    if (trial == "0" || (trial != "1" && !drawing_.graphics.translates_on_the_side())) return;
 #else
     if (chip.find("Mesa") == std::string::npos) return;
+    if (title && environment("BEYOND_TITLE_SHADERS") == "0") return;
 #endif
     // Keep the extra context and compiler stack off small handhelds. Never retry a failed context every frame.
     if (memory_of_device() < 4096) return;
@@ -177,21 +179,37 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     // others, so it would take one button for another. Without its list it uses GameMaker's own numbers, which are right here.
     program.files.set_stand_in("data/controller_db/sdl2.txt", "# Controllers: the program knows them by itself.\n");
 
-    std::vector<uint8_t> file;
-    if (!program.files.read(options.game_file, file)) {
-        const bool damaged = program.files.exists(options.game_file);
-        error = (damaged ? "" : "there is no ") + options.game_file + " in " + program.files.game_folder() + (damaged ? " cannot be read" : "");
-        return false;
-    }
     Game game;
-    if (!load_game(std::move(file), game, error)) {
-        error = options.game_file + " cannot be used: " + error;
-        return false;
+    const NativeCode* const scripts = options.interpret ? nullptr : program.scripts;
+    if (scripts && options.game_file == "game.droid") {
+        size_t size = 0;
+        program.files.find_size(options.game_file, size);
+        if (!load_tables(program.pack.bytes(), program.files.find_parts(options.game_file), size, game, error)) return false;
+        for (const char* name : {"data/controller_db/controllerblacklist.csv", "data/controller_db/controllertypes.csv"}) {
+            std::vector<uint8_t> data;
+            if (!program.files.read(name, data)) {
+                error = std::string(name) + " is missing";
+                return false;
+            }
+            if (!check_media(name, {data.data(), data.size()}, error)) return false;
+            program.files.set_stand_in(name, std::string(data.begin(), data.end()));
+        }
+        program.files.only_sound_groups();
+    } else {
+        std::vector<uint8_t> file;
+        if (!program.files.read(options.game_file, file)) {
+            const bool damaged = program.files.exists(options.game_file);
+            error = (damaged ? "" : "there is no ") + options.game_file + " in " + program.files.game_folder() + (damaged ? " cannot be read" : "");
+            return false;
+        }
+        if (!load_game(std::move(file), game, error)) {
+            error = options.game_file + " cannot be used: " + error;
+            return false;
+        }
     }
     program.meanwhile();
     if (!has_additions(game) && !add_pack(program, game, error)) return false;
     if (!options.workshop.empty() && !workshop_.open(options, program.files, game, error)) return false;
-    const NativeCode* const scripts = options.interpret ? nullptr : program.scripts;
     if (scripts && !join(*scripts, game, error)) {
         error = options.game_file + " cannot be used: " + error;
         return false;
@@ -232,6 +250,7 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     engine.world.strict = options.strict;
     if (!options.counted()) knows_computer_ = recall_quality(engine);
     engine.hd_view.choice.keep_scale(options.pixels);
+    if (options.room_memory > 0) engine.hd_view.workshop().keep(static_cast<size_t>(options.room_memory) << 20);
     if (options.impatient) engine.hd_view.linger().switch_off();
     begun_ = true;
     engine.world.start(program.meanwhile);
@@ -298,6 +317,8 @@ void Play::resume() {
 bool Play::renew(std::string& error) {
     if (programs_) engine_->hd_view.prepare_in_forest(false);
     programs_.reset();
+    changes_light_ = false;
+    aside_ = 0;
     if (drawing_.graphics.largest_texture() == 0) return true;
     if (program_->window.hdr.may_come) drawing_.graphics.expect_bright();
     const bool is_there = drawing_.renew(Window::find_function, error);
@@ -305,13 +326,6 @@ bool Play::renew(std::string& error) {
     if (is_there) suspend();
     resume();
     return is_there;
-}
-
-bool Play::prepare_again() {
-    resume();
-    const bool goes_on = drawing_.graphics.prepare_again();
-    suspend();
-    return goes_on;
 }
 
 void Play::leave() {
@@ -483,7 +497,7 @@ bool Play::draw(const ShownPart& part) {
     engine_->passage.before();
     if (engine_->passage.is_drawn()) draw_rooms();
     engine_->passage.over(window.width(), window.height());
-    if (holds || window.hdr.needs_context) draw_sign();
+    if (holds || window.hdr.needs_context) draw_sign(holds ? "NovaLoading_Over" : "NovaHDR_Over");
     engine_->overlay.draw(window.width(), window.height());
     if (workshop_.active()) {
         drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());
@@ -509,7 +523,7 @@ bool Play::draw(const ShownPart& part) {
     else if (waits && keeping_ != Graphics::Keeping::kHere) drawing_.graphics.forget_programs();  // The quality is found, and nobody wants another one now.
     // One of them from time to time, if there is a new one: a context can also be lost in front of the player.
     constexpr int kEvery = 30;
-    if (++pictures_ % kEvery == 0) drawing_.graphics.save_pictures(1);
+    if (++pictures_ % kEvery == 0 && !aside_) drawing_.graphics.save_pictures(1);
     drawing_.graphics.end_rest();
     if (split_->is_on()) split_->get_ready();
     drawing_.graphics.suspend();
@@ -608,8 +622,8 @@ void Play::linger(int steps, double seconds, bool sample) {
 }
 
 // Over the picture of a game that stands still
-void Play::draw_sign() {
-    const int script = engine_->scripts.find_function("NovaLoading_Over");
+void Play::draw_sign(const char* name) {
+    const int script = engine_->scripts.find_function(name);
     if (script >= 0) engine_->passage.cover(Value::reference(Thing::kScript, script), program_->window.width(), program_->window.height());
 }
 

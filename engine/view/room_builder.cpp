@@ -59,6 +59,23 @@ GroundTrace chips_of(const WallCrack& crack) {
 // In this order: the joined ground has more faces, and a picture asks for the piece of each of them.
 void RoomModel::finish_relief() {
     if (AllAround::is_on()) join_ground(relief);
+    for (Relief::Part& part : relief.parts) {
+        part.has_trodden = part.has_bricks = part.has_hewn = false;
+        const size_t begin = size_t{part.first} * 4, end = std::min(begin + size_t{part.count} * 4, relief.corners.size());
+        for (size_t i = begin; i + 3 < end; i += 4) {
+            float min_a = 1.0f, max_a = 0.0f;
+            for (size_t j = 0; j < 4; j++) {
+                const Corner& corner = relief.corners[i + j];
+                const bool trodden = corner.u > Relief::kTrodden - Relief::kMatter;
+                if (trodden) part.has_trodden = true;
+                const float a = trodden ? 1.0f : static_cast<float>((corner.colour >> 24) & 255u) / 255.0f;
+                min_a = std::min(min_a, a);
+                max_a = std::max(max_a, a);
+            }
+            if (min_a < 0.71f && max_a > 0.53f) part.has_bricks = true;
+            if (min_a < 0.994f && max_a > 0.986f) part.has_hewn = true;
+        }
+    }
     ground_and_walls.measure(relief.corners, relief.corners.size() / 4);
 }
 
@@ -180,11 +197,13 @@ bool RoomBuilder::step(const RoomModel* old) {
             model.hall = model.relief.walls ? find_hall() : nullptr;
             find_door();
             if (model.relief.meadow && model.relief.walls) grass_ = find_grass(*model.relief.walls, level_.falls());
+            props_ = std::make_unique<PropBuilder>(model.props, fine_, sight_);
             if (!grass_.empty() && is_crag(model.relief.wall_kind)) {
                 const Level::Room& place = model.place;
-                Crest(grass_, {static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.right()), static_cast<float>(place.bottom())}).add_to(model.relief);
+                const Crest crest(grass_, {static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.right()), static_cast<float>(place.bottom())});
+                crest.add_to(model.relief);
+                if (model.snows) crest.add_snow(*props_, fine_.shapes, *model.relief.walls);
             }
-            props_ = std::make_unique<PropBuilder>(model.props, fine_, sight_);
             props_->stand_among(model.relief.wall_kind);
             if (around_ && around_->is_south()) props_->show_feet();
             if (model.is_house) props_->look_from((model.place.x + model.place.right()) / 2);
@@ -268,6 +287,37 @@ bool RoomBuilder::step(const RoomModel* old) {
             }
             model.shown.add(model.props);
             model.scenery.measure_scenery(model.props.corners);
+            model.props.crystal_quads.clear();
+            model.props.globe_quads.clear();
+            model.props.window_quads.clear();
+            model.props.pool_quads.clear();
+            for (size_t i = 0; i + 3 < model.props.corners.size(); i += 4) {
+                bool has_crystal = false, has_globe = false, has_window = false, has_pool = false;
+                for (size_t j = 0; j < 4; j++) {
+                    const Corner& corner = model.props.corners[i + j];
+                    const uint32_t flags = (corner.colour >> 24) & 255u;
+                    const uint32_t kind = flags & 31u;
+                    if (kind == Matter::kCrystal) {
+                        has_crystal = true;
+                        if ((flags & 0xc0u) == 0x80u) has_globe = true;
+                    } else if (kind == Matter::kWet && flags >= 128u) {
+                        has_pool = true;
+                    }
+                    if (corner.u >= 98304.0f) {
+                        float v = corner.v;
+                        if (v >= 32768.0f) {
+                            v -= 65536.0f;
+                            if (v >= 65536.0f) v -= std::floor(v / 65536.0f) * 65536.0f;
+                        }
+                        if (v >= static_cast<float>(Atlas::kPaints) - 0.5f && v <= static_cast<float>(Atlas::kPaints) + 2.5f) has_window = true;
+                    }
+                }
+                const uint32_t quad = static_cast<uint32_t>(i / 4);
+                if (has_crystal) model.props.crystal_quads.push_back(quad);
+                if (has_globe) model.props.globe_quads.push_back(quad);
+                if (has_window) model.props.window_quads.push_back(quad);
+                if (has_pool) model.props.pool_quads.push_back(quad);
+            }
             model.props_mesh = send(model.props.corners);
             if (model.hall) {
                 StoreySite site = site_of_storey();
@@ -407,7 +457,7 @@ bool RoomBuilder::add_to_walls() {
 }
 
 const Hall* RoomBuilder::find_hall() const {
-    return level_.is_arcade(model_->index) ? nullptr : Hall::of(model_->floor, model_->place.is_outdoors, model_->place.is_house);
+    return Hall::of(model_->floor, model_->place.is_outdoors, model_->place.is_house, level_.is_arcade(model_->index));
 }
 
 // What the floor of the game has at the feet of the walls of a hall
@@ -459,7 +509,8 @@ void RoomBuilder::read_tiles() {
     model_->floors = mark_of_ground(tiles);
     model_->grid = cells_.grid;
     model_->grid.is_seen_beside = is_seen_beside_;
-    const Hall* const around = Hall::of(model_->floor, model_->place.is_outdoors, model_->place.is_house);
+    model_->grid.snows = model_->snows;
+    const Hall* const around = find_hall();
     if (model_->grid.wall_kind == kLastWalls) model_->grid.over = CellGrid::kSky;  // The last floor hangs among the stars.
     else if (around && around->raise) model_->grid.over = around->closes ? CellGrid::kRoof : CellGrid::kStorey;
     if (model_->around) model_->waters = waters_of(model_->grid);

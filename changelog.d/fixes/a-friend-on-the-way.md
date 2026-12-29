@@ -1,1 +1,0 @@
-- **The forest stays visible when a friend joins on the way in.** Pressing a button on a second controller during the opening flight could turn the first player’s view white for the rest of the adventure.

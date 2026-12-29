@@ -36,7 +36,7 @@ function NovaTogether_DrawChoice() {
 function NovaTogether_DrawQuestion() {
     var knock = Together.page == "knock";
     var step = max(29, NovaMenu_Finger()), first = knock ? 108 : 212 - 2 * step;
-    var top = knock ? 56 : 8, question = knock ? Say("together.knock", {name: Together.visitor}) : Say("together.internet");
+    var top = knock ? 56 : 8, question = knock ? Say("together.knock", {name: NovaTogether_PlaceName(Together.visitor)}) : Say("together.internet");
     var side = knock ? 63 : 25;
     NovaUI_Panel(side, top, 400 - 2 * side, first + step * 2 + 6 - top);
     NovaUI_Text(200, top + 10, question, NovaUI_Fitting(question, 376 - 2 * side, 1.25), NovaWhite, 0.5);
@@ -50,7 +50,11 @@ function NovaTogether_DrawQuestion() {
     var answers = [Say("menus.no"), Say("menus.yes")];
     for (var i = 0; i < 2; i++) {
         var py = first + i * step;
-        var press = Together.delay > 0 ? NovaPress.None : NovaTap_Answer(i, Together.answer, 110, py, 180, step);
+        var press = NovaPress.None;
+        if (Together.delay <= 0) {
+            if (knock && beyond_party_apart()) press = NovaTap_Choose(NovaTap_Place(110, py, 180, step), NovaWireTap.Reply + i);
+            else press = NovaTap_Answer(i, Together.answer, 110, py, 180, step);
+        }
         NovaUI_Button(110, py + 3, 180, step - 6, answers[i], Together.answer == i, 1.05, 1, press);
     }
     NovaMenu_Cursor(110, first + 3 + Together.answer * step, 180, step - 6);
@@ -67,6 +71,18 @@ function NovaTogether_Wait() {
     NovaUI_End();
 }
 
+// While a room change or another page keeps the host from answering.
+function NovaTogether_DrawKnock() {
+    var places = beyond_net_told(), who = NovaTogether_Knocking(places);
+    if (who == 0 || NovaTogether_First(places, NovaTogetherPlace.Playing) == 0) return;
+    NovaUI_BeginOver();
+    var words = Say("together.knock", {name: NovaTogether_PlaceName(who)});
+    var wide = min(330, NovaUI_TextWidth(words, 1.05) + 32);
+    NovaUI_Panel(200 - wide / 2, 184, wide, 32);
+    NovaUI_Text(200, 192, words, NovaUI_Fitting(words, wide - 20, 1.05), NovaCream, 0.5);
+    NovaUI_End();
+}
+
 // A pulse of three diamonds below the word that says what is happening.
 function NovaTogether_DrawWait(text, y) {
     NovaUI_Text(200, y, text, NovaUI_Fitting(text, 310, 1.1), NovaCream, 0.5);
@@ -76,9 +92,43 @@ function NovaTogether_DrawWait(text, y) {
     }
 }
 
+// Keep the same head, colour and number of stones as in the room. When a friend goes nobody changes places.
+function NovaTogether_DrawPlayer(places, place, x, y, width, beside) {
+    var state = NovaTogether_At(places, place);
+    if (state == NovaTogetherPlace.Free || state == NovaTogetherPlace.Knocking) {
+        NovaPartyStatus_Stones(x, y + (place >= 2 ? 3.75 : 0) - (beside ? 3 : 0), place, 0.75);
+        NovaUI_Text(beside ? x + 23 : x, beside ? y - 10 : y + 11, Say("together.empty"), 1, NovaQuiet, beside ? 0 : 0.5);
+        return;
+    }
+    var name = NovaTogether_PlaceName(place);
+    // The map sprite is anchored at the hero's feet.
+    NovaUI_Sprite(NovaPartyLook_Head(place), 0, x, y + 16, 1.25, 1, c_white, 0.9);
+    NovaPartyStatus_Stones(x, y - 14, place, 1);
+    var size = NovaUI_Fitting(name, width, beside ? 1.2 : 1);
+    NovaUI_Text(beside ? x + 23 : x, beside ? y - 4 - 7 * size : y + 11, name, size, NovaPartyLook_Colour(place), beside ? 0 : 0.5);
+}
+
+function NovaTogether_DrawPlayers(layout) {
+    var left = layout.run_x + 14, width = layout.run_w - 28, top = layout.top + 1;
+    NovaUI_Panel(layout.run_x, layout.top, layout.run_w, layout.height);
+    // Keep each place in its row, even when somebody in the middle goes home.
+    var high = layout.help_y - 1 - top, step = min(47, high / 4);
+    var py = top + (high - step * 4) / 2 + step / 2 + 4;
+    for (var i = 0; i < 4; i++) {
+        NovaTogether_DrawPlayer(Together.places, i, left + 14, py, width - 37, true);
+        py += step;
+    }
+    if (NovaPad_Lost() > 0) NovaPause_DrawLost(left, left + width, layout.help_y);
+    else {
+        NovaUI_Line(left, layout.help_y - 6, width, 0.55, NovaGold);
+        NovaUI_Paragraph(left, layout.help_y, NovaPause_Help(), width, 0.85, NovaCream, 0, 1, 14);
+    }
+}
+
 function NovaTogether_DrawCode() {
     var wheels = Together.page == "wheels", guest = Together.page == "guest", state = beyond_net_state();
     var names = SayAll("together.things"), middle = wheels ? 112 : 87;
+    var shared = Together.page == "code";
     NovaMenu_Heading([Say("together.title"), wheels || guest ? Say("together.join") : Say("together.invite")]);
     if (state == "asking") {
         NovaUI_Panel(60, 75, 280, 74);
@@ -107,9 +157,13 @@ function NovaTogether_DrawCode() {
             NovaUI_Text(px, middle + 22, label, NovaUI_Fitting(label, 77, 1), chosen ? NovaGold : NovaCream, 0.5);
         }
         if (wheels) NovaMenu_Cursor(34 + Together.wheel * 84, 41, 80, 142);
-        else {
+        else if (!guest) {
+            NovaUI_Line(50, 134, 300, 0.65, NovaGold);
+            var places = shared ? Together.places : beyond_net_told();
+            for (var i = 0; i < 4; i++) NovaTogether_DrawPlayer(places, i, 74 + 84 * i, 168, 77, false);
+        } else {
             NovaUI_Line(50, 141, 300, 0.65, NovaGold);
-            var words = guest ? Say("together.looking") : Say("together.waiting");
+            var words = Say("together.looking");
             if (state == "joining" || state == "together") words = Say("together.joining");
             if (state == "silent") words = Say("together.silent");
             NovaTogether_DrawWait(words, 156);
@@ -121,13 +175,14 @@ function NovaTogether_DrawCode() {
 
 function NovaTogether_Draw() {
     switch (Together.page) {
-        case "host": case "guest": case "wheels": NovaTogether_DrawCode(); return;
+        case "code": case "host": case "guest": case "wheels": NovaTogether_DrawCode(); return;
     }
     NovaMenu_Heading(Say("together.title"));
     switch (Together.page) {
         case "choose": NovaTogether_DrawChoice(); break;
         case "couch":
-            var detail = Say("together.couch_detail");
+            var places = NovaParty_Places(), most = beyond_party_most();
+            var detail = Say("together.couch_detail") + " " + (places < most ? Say("together.couch_flat", {number: places, all: most}) : Say("together.couch_places", {number: places}));
             var high = array_length(NovaUI_Lines(detail, 290, 1.05)) * 16 * 1.05;
             var top = 112 - (high + 66) / 2;
             NovaUI_Panel(38, top, 324, high + 66);

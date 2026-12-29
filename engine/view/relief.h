@@ -41,6 +41,9 @@ struct Relief {
         // One face of a closed wall: which way it looks, and where it stands, as x or y. An eye behind it sees nothing of it.
         int across = 0, down = 0;
         float line = 0;
+        bool has_trodden = false;  // whether any quad carries Relief::kTrodden
+        bool has_bricks = false;   // whether any quad can satisfy is_a_brick()
+        bool has_hewn = false;     // whether any quad can satisfy is_hewn()
     };
 
     int width = 0, height = 0;        // tiles, with the rim

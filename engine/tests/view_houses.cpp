@@ -6,6 +6,7 @@
 #include <numeric>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "draw/tiles.h"
@@ -458,6 +459,90 @@ void test_pub() {
             check(stew(4) == (number == 19), number ? "the iron pan of the pub has red stew under its rim" : "no other kitchen has that");
         }
     }
+}
+
+// A stool has one cut that turns on the seat. A crate keeps its six
+// boards while the wood darkens and the shopkeeper changes the contents.
+void test_furniture_seeds() {
+    const auto draw = [](int column, int row, int seed, bool fine) {
+        std::vector<Corner> made;
+        Modeller to(space_on_floor(96, 64, 0, 0, 0), fine, made);
+        if (const auto* body = find_village_body(column, row)) body->model(to, seed);
+        return made;
+    };
+    const auto same_point = [](const Corner& a, const Corner& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
+    for (bool fine : {true, false}) {
+        const auto first = draw(50, 88, 1, fine), other = draw(50, 88, 4, fine);
+        const auto ends = std::mismatch(first.begin(), first.end(), other.begin(), other.end(), same_point);
+        check(!first.empty() && first.size() == other.size() &&
+              (fine ? ends.first != first.end() && ends.first->z > 8.3 : ends.first == first.end()), "only the split on the seat turns");
+    }
+    const auto plain = draw(48, 91, 1, false), shaded = draw(48, 91, 4, false);
+    check(std::equal(plain.begin(), plain.end(), shaded.begin(), shaded.end(), same_point) &&
+          !std::equal(plain.begin(), plain.end(), shaded.begin(), shaded.end(), [](const Corner& a, const Corner& b) { return a.colour == b.colour; }),
+          "the slats vary in colour without changing shape");
+    const auto straw = draw(48, 91, 0, true), bottles = draw(48, 91, 1, true), fruit = draw(48, 91, 4, true);
+    check(!straw.empty() && straw.size() != bottles.size() && bottles.size() != fruit.size() && straw.size() != fruit.size(), "the crate can still hold three different loads");
+    // A room may pull just one drawer forward a pixel. Its handle
+    // should travel with it while the frame and cornice stay put.
+    for (bool fine : {true, false}) {
+        const auto closed = draw(69, 85, 0, fine), open = draw(69, 85, 1, fine);
+        const auto* drawer = ModelFiles::get(ModelFiles::kDrawers).part("drawer 4", fine);
+        size_t moved = 0, expected = 0;
+        if (drawer) {
+            for (const auto& face : drawer->faces) if (face.surface[AllAround::is_on() ? 1 : 0] >= 0) expected += 4;
+        }
+        const bool right = std::equal(closed.begin(), closed.end(), open.begin(), open.end(), [&](const Corner& a, const Corner& b) {
+            if (same_point(a, b)) return true;
+            ++moved;
+            return a.x == b.x && a.z == b.z && std::abs(b.y - a.y - 1) < .00002;
+        });
+        check(right && moved && moved == expected, "only the bottom drawer stands out");
+    }
+    for (const auto& place : {std::pair{74, 81}, {58, 85}, {62, 80}, {68, 81}}) {
+        for (bool fine : {true, false}) {
+            const auto shelf = [&](int seed) { return draw(place.first, place.second, seed, fine); };
+            const auto first = shelf(6), second = shelf(1234), third = shelf(5), back = shelf(3);
+            const auto same = [&](const auto& a, const auto& b) { return std::equal(a.begin(), a.end(), b.begin(), b.end(), same_point); };
+            check(!first.empty() && same(first, back), "the first arrangement repeats after three");
+            check(!same(first, second) && !same(second, third) && !same(third, first), "three shelf arrangements");
+        }
+    }
+}
+
+// A room chooses one complete set in either camera and at either
+// quality. Changing detail must not put a second quilt on top.
+void test_bedding() {
+    const bool saved = AllAround::is_on();
+    for (const int column : {50, 54, 58}) {
+        const auto* bed = find_bed(column, 80);
+        check(bed != nullptr, "a bed belongs to this tile");
+        if (!bed) continue;
+        for (const bool around : {true, false}) {
+            AllAround::set(around);
+            for (const bool fine : {true, false}) {
+                const auto draw = [&](int seed) {
+                    std::vector<Corner> made;
+                    Modeller to(space_on_floor(96, 64, 0, 0, 0), fine, made);
+                    bed->model(to, seed);
+                    return made;
+                };
+                const auto first = draw(0), second = draw(1), third = draw(3);
+                const auto same_point = [](const Corner& a, const Corner& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
+                const auto same = [&](const auto& a, const auto& b) { return std::equal(a.begin(), a.end(), b.begin(), b.end(), same_point); };
+                check(!first.empty() && same(first, draw(0)), "the same room keeps its bedding");
+                check(!same(first, second) && !same(second, third) && !same(first, third), "three sets of bedding");
+                const auto name = column == 50 ? ModelFiles::kBlueBed : column == 54 ? ModelFiles::kOpenBed : ModelFiles::kLowBed;
+                std::vector<Corner> preview;
+                Modeller to(space_on_floor(96, 64, 0, 0, 0), fine, preview);
+                ModelFiles::put(to, name);
+                check(same(first, preview), "the workshop shows the first set alone");
+                // A fold can hide another fold from above. Only the complete meshes have the same size.
+                if (around) check(first.size() == second.size() && second.size() == third.size(), "one quilt from behind");
+            }
+        }
+    }
+    AllAround::set(saved);
 }
 
 void test_bodies() {
@@ -1161,6 +1246,8 @@ int main() {
     test_hut();
     test_fallen();
     test_bodies();
+    test_bedding();
+    test_furniture_seeds();
     test_pub();
     test_bones();
     test_weathercock();

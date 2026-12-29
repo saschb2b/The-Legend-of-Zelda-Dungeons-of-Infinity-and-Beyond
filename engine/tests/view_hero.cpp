@@ -121,6 +121,35 @@ void test_sizes(const HeroBody& body) {
     check(std::fabs(more(blade) + 0.2f) < 1e-4f && std::fabs(more(flame) - 0.3f) < 1e-4f, "both have the size that they should have at the same time");
 }
 
+// Small pictures have a skin with a quarter of the corners. It has the same parts in the same places, and only one of the two goes to the graphics chip.
+void test_two_skins(const HeroBody& body) {
+    HeroBody large = body, small = body;
+    large.keep_skin(false);
+    small.keep_skin(true);
+    check(large.corners.size() + small.corners.size() == body.corners.size() && 3 * small.corners.size() < large.corners.size(), "the skin for small pictures has less than a third of the corners");
+    bool are_same = large.parts.size() == small.parts.size();
+    double most = 0;
+    std::string who;
+    for (size_t i = 0; are_same && i < large.parts.size(); i++) {
+        are_same = large.parts[i].name == small.parts[i].name;
+        const auto ends = [&](const HeroBody& of) {
+            std::vector<double> to{1e9, 1e9, 1e9, 1e9, 1e9, 1e9};
+            for (size_t k = 4 * of.parts[i].first; k < 4 * (of.parts[i].first + of.parts[i].quads); k++) {
+                const Corner& corner = of.corners[k];
+                const double at[] = {static_cast<double>(corner.x), static_cast<double>(corner.y), static_cast<double>(corner.z)};
+                for (size_t axis = 0; axis < 3; axis++) to[axis] = std::min(to[axis], at[axis]), to[3 + axis] = std::min(to[3 + axis], -at[axis]);
+            }
+            return to;
+        };
+        const std::vector<double> one = ends(large), other = ends(small);
+        for (size_t k = 0; k < one.size(); k++) {
+            if (std::fabs(one[k] - other[k]) > most) most = std::fabs(one[k] - other[k]), who = large.parts[i].name;
+        }
+    }
+    check(are_same, "both skins have the same parts");
+    check(most < 0.75, "none of which ends elsewhere: " + who + " by " + std::to_string(most) + " pixels of the game");
+}
+
 // The shader gets the bones in another form: each has its things at the same places, and what lies between two of them keeps its distance from their joint.
 void test_skin(const HeroBody& body) {
     double worst = 0, least = 1, thinnest = 1;
@@ -502,6 +531,7 @@ int main() {
     test_sizes(taper);
     test_shares(taper);
     test_skin(taper);
+    test_two_skins(taper);
     test_face(taper);
     test_after(taper);
     test_blow(taper, 0, 25);

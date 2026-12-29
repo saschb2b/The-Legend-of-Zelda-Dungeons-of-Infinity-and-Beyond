@@ -389,7 +389,7 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
         put_ice(frame, stand, matter.in_ice);
         put_glass(graphics_, frame, stand, !plain && !shines && is_on_floor(stand));
         const double x = stand.middle + stand.spot.aside;
-        put(graphics_, "Edge", plain || shines ? Colour{} : frame.lighting.screens.on(x, stand.spot.y) * kEdge + frame.lighting.behind_figure(x, stand.spot.y, stand.spot.z, frame.shades.comes_in(x, stand.spot.y, stand.low, Lighting::kShoulders)));
+        put(graphics_, "Edge", plain || shines ? Colour{} : (frame.lighting.screens.on(x, stand.spot.y) + frame.lighting.spots.on(x, stand.spot.y)) * kEdge + frame.lighting.behind_figure(x, stand.spot.y, stand.spot.z, frame.shades.comes_in(x, stand.spot.y, stand.low, Lighting::kShoulders)));
     }
     // The flame at the player's belt burns as his light does. Turned down it only has its own colours.
     const float burns = stand.type->lantern ? frame.lighting.player_burns(stand.hero) : 1;

@@ -29,7 +29,7 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | `NovaSmooth` | The row *Smooth motion* of `Options > Display`: more pictures [between two steps](SYSTEM.md#pictures-between-two-steps), which only shows where the display is faster than the game |
 | `NovaLimit` | The row *Frame limit* beside it: [no more pictures a second than that](SYSTEM.md#no-more-pictures-than-wanted) |
 | `NovaThird` | *Camera* of `Options > Display`, and *Look speed* and *Invert look* of `Options > Controls`, which only show while it is [behind Link](VIEW.md#an-eye-behind-the-player). *Camera* says `runs slower` where 60 pictures a second would be too many from there even in *Low* (`NovaHD_Strains`). It is missing without a depth buffer (`NovaHD_Follows`), and where not even 30 would be there in time |
-| `NovaHDR` | Two rows of `Options > Display` for [displays with HDR](HDR.md#options), which only show where there is one. On a phone it is one row, and whoever switches it on is asked whether it can stay |
+| `NovaHDR` | Two rows of `Options > Display` for [displays with HDR](HDR.md#options), which only show where there is one. On a phone it is one row. There and on Windows whoever switches it on is asked whether it can stay |
 | `NovaBench`, `NovaBenchScenes`, `NovaBenchPage` | [The benchmark](PLATFORMS.md#the-benchmark): a journey through the game that shows how fast it runs here, its places with what the hero does there, and the page with the result |
 | `NovaMap`, `NovaMapSheet` | What the map knows, and the page: a sheet of parchment with the plan of the floor. The small map at the side is drawn by the same functions (`NovaSides`), and on a display so small that the pen is wider than a wall the page draws its rooms like that one (`NovaMapLeastPixels`) |
 | `NovaParchment` | The one parchment of the game: a sheet of any size, worn, folded and each another one, and the ink for it. For all that is drawn or written on something |
@@ -65,8 +65,13 @@ Both views show the same pages, except three that keep their classic drawing in 
 
 ## Accessibility
 
+On the first start only, before drawing the title, the game records the device's request for less motion (1) or dimmer flashes (2) under `[Accessibility] AtFirst`. Zero means neither. This is separate from the player's choices, so it leaves the first adventure alone. Reduced motion starts Between rooms at Fade and Shaking at zero. Either signal starts Flashes at zero with steady fire. Each choice in Options overrides that row, including a reset to the usual defaults.
+
 On the title and in pause, *Accessibility* takes the place of *Assist*. The headings in the list take space but never focus. *Play* still belongs to each player in `nova-menu.ini` under `[Assist]`. The picture belongs to the device in `options.ini` under `[Accessibility]`. Both views use it, including both halves of a shared screen. A friend joining over the wire reads it again on their device in `NovaOptions_ReadDevice`.
 
+- *Between rooms* calls `NovaHD_Between` on load and on change. Slide (0) is the default, Fade (1) goes through dark and Fly (2) follows the camera over the doorway.
+- *Flickering fire* keeps the lights of flames steady when off. The fire still burns and leans in a draught. The game still rolls each change of radius.
+- *Light in dark rooms* goes from 0 to 10. It lifts the visible shadows of a dark room after lighting, leaving black unchanged. It never opens a room, creates a light or changes what is drawn.
 - *Shaking* and *Flashes* go from 10 (the usual picture) down to 0. The previews never shake or flash.
 - Even at 0 the camera rolls both random numbers. Only the displacement of the picture changes. The storm also keeps its time and the game keeps its own light values. A quiet storm has one glow instead of the stroke and the dark after it. The explosions still show where they hit.
 
@@ -83,6 +88,12 @@ On every floor that begins, and in the room of a tent, the game writes down what
 - **Closing the window** by its cross, with ALT and F4 or on a Mac with Command and Q asks as *Quit game* does, if a part of the adventure would be lost (`NovaClose_Ask`). The game stands still below the question. No is the first answer, and closing it once more is a yes. The buttons on the glass answer it also while the player moves them (Options > Controls > Layout). In a browser [the page asks](PLATFORMS.md#the-first-start). On a handheld SELECT and START together end every program from outside. Nobody can be asked there, so the file is gone as long as one of the two is held, and is there again a second later if nothing has happened.
 
 `tests/stairs.py` kills the program in any moment on every floor and compares the floor of the next start with that of the first one.
+
+## Invitations during play
+
+A knock opens a question with No first on the host's screen. Each visitor gets a separate answer, even when two arrive together. While a place is free, *Invite a friend* on the pause page shows the same four things again. Back returns to Pause. The host can say goodbye to one friend or to everyone. The guest can only leave their own place.
+
+Every device computes each player's page. Only the host supplies the word with `beyond_net_tell`. All pages use `beyond_net_told` for their choices. Each place has a byte starting with place zero in the low byte. The low two bits mean free, knocking, joining or playing in that order. The upper six count visits to this place. A change to the visitor's byte cancels the question about that visitor. A change to the list cancels a goodbye. The host checks it again before sending an answer so that a new visitor cannot receive an old answer. The pictures alone read names.
 
 ## A new page
 
@@ -102,6 +113,8 @@ NovaUI_End();
 - The way out of the main menu ends in `NovaMenu_Leave(go)` for "Begin adventure" and "Continue". `NovaMenu_Dissolve(steps)` lets glass, letters and blur go away while the place goes on, `NovaMenu_Hero()` says who has been chosen.
 - The notes of a new version come from the program as text with a few signs (see `NovaUpdate_ReadNotes`). A part of them has a fine line behind its heading, a thing in it has none. No page begins with an empty line or ends with a heading, and a point or a paragraph that has room on one page stays on one.
 
+Leaving an adventure with Quit or pressing Back on the home page returns to the complete title. If the menu has its picture already, the camera and logo move back from there. Otherwise the title starts with the prompt, rain and main theme. The opening still plays on launch.
+
 ## The very first start
 
 Whoever has never played here is asked nothing: **the first touch on the title leads into the forest**, as Link and on the Hero's Path. That is every start in which there are no players, nothing that comes with them (`Users`, `nova-menu.ini`) and no option that somebody has chosen, on every system (`NovaFirst_Load`, before the game writes anything). What the program or the original itself has written into `options.ini` does not count.
@@ -114,6 +127,7 @@ Whoever has never played here is asked nothing: **the first touch on the title l
 
 ```
 engine/tools/tour.py                      every walk with a gamepad through the pages. It ends with "0 mistakes"
+engine/tools/tour.py together-four together-four-guest   three visitors, a place left empty, one goodbye and all of them
 engine/tools/tour.py together together-host together-keys taps-together   meeting a test friend without a network, with the controller, keys and a finger
 engine/tools/tour.py players --pictures   one of them, with pictures and a sheet in BUILD/tour/players
 engine/tools/tour.py evening --film       a film of it: from the items to a full bag, the map and the tent

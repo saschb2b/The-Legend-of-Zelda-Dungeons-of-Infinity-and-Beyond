@@ -21,7 +21,7 @@ The browser calls a function for each frame and must never be blocked. So the pr
 
 **A window may have every size and shape**, for a moment also a single pixel. On a PC nobody can pull it smaller than 320 x 240 (`Window::open`), but a window manager that lays windows side by side does not ask for that, and neither do a split screen and the browser. So nothing may divide by a side of the picture that could be 0, and nothing may be laid out for every pixel or cell of the window without a limit: in one of 1600 x 1 that has once filled the memory of a whole PC. `tests/smallest_windows.py` tries it ([TESTS.md](TESTS.md)).
 
-A handheld without a window system (SDL's driver `KMSDRM`) may have its display built in on its side. The program then draws into a texture and turns that. It takes the angle from Linux's text console, which has to be turned too. `BEYOND_TURN=90`, `180` or `270` (degrees clockwise) in the environment overrides that. `BEYOND_OPENGL=normal` skips OpenGL ES, to look for errors in drivers, and `BEYOND_OPENGL=old` also gives it the shaders of macOS. `BEYOND_OPENGL=srgb` asks for a window that bends what is drawn.
+A handheld without a window system (SDL's driver `KMSDRM`) may have its display built in on its side. The program then draws into a texture and turns that. It takes the angle from Linux's text console, which has to be turned too. `BEYOND_TURN=90`, `180` or `270` (degrees clockwise) in the environment overrides that. `BEYOND_OPENGL=normal` skips OpenGL ES, to look for errors in drivers, and `BEYOND_OPENGL=old` also gives it the shaders of macOS. `BEYOND_OPENGL=srgb` asks for a window that bends what is drawn. With `BEYOND_OPENGL=changes` each context that `--lose` brings is of the other kind, as on Windows [when HDR is switched on](HDR.md#windows), and with `BEYOND_OPENGL=hdr` that is what brings it.
 
 ## Time
 
@@ -90,7 +90,7 @@ Without `FOLDER` the program is [the app that a player opens](#the-app): it has 
 | `--language CODE` | The [language](TEXT.md) that the game speaks, whatever the options say. Without it that of the options counts, then that of the device. With `--steps` or `--fast` the device is not asked, and it is English |
 | `--screen WxH` | A window of this size, which nothing changes. Default: the whole display |
 | `--window` | Begin in a window, whatever the options say. The keys and the option for the full screen still change it |
-| `--together-test` | A friend without a network. When invited, Robin knocks after three seconds. To join, use 3-7-0-11. Any other code finds no game. With `BEYOND_TEST_FOUR=1`, Robin, Iris and Finn knock in turn, or the guest joins in place 2 with three friends |
+| `--together-test` | A friend without a network. When invited, Robin knocks after three seconds. To join, use 3-7-0-11. Any other code finds no game. With `BEYOND_TEST_FOUR=1` and the stage command `2 most 4`, Robin, Iris and Finn knock in turn, or the guest joins in place 2 with three friends |
 | `--seed N` | The random numbers begin with this seed, and `randomize()` uses it again |
 | `--steps N` | End after N steps, with the clock running on steps |
 | `--every N` | With `--steps` or `--fast`: draw only after every N steps, as a slow device does. `--shots` and `--film` only see the steps that are drawn |
@@ -173,7 +173,7 @@ So that picture goes out in portions while the light in the dark goes on breathi
 
 It has to be the real picture, with its canvases and its blending: a drawing of another kind would have the driver do some of the work twice. Nothing of it is lost either, because the measuring needs a first picture anyway that does not count.
 
-In between others draw what they like on other surfaces and in the window. What they remove stays until the queue is empty, and no new surface gets the place of one that may still be needed. Whoever reads a surface that waits, or changes what it is drawn with, sends the whole queue by that, so it is never wrong, only not in portions.
+In between others draw what they like on other surfaces and in the window. What they remove stays until the queue is empty, and no new surface gets the place of one that may still be needed. Whoever reads a surface that waits, or changes what it is drawn with, sends the whole queue by that, so it is never wrong, only not in portions. A surface that was made for this very picture has nothing on it yet and can still get another size or colours brighter than white. In a new OpenGL context every kind of drawing is one that the chip has not seen.
 
 ## The app
 
@@ -265,6 +265,16 @@ A acts and confirms, B swings the sword and goes back, X uses the item, Y opens 
 - **`--controllers FILE`** asks eleven questions on the program's own page, most of them for several buttons one after the other (`app/controller_tour.h`). The file gets all that came of each, on its way from the device to the game, and which programs have the device open (`system/controller_report.h`). It does not say whose device it is. With `--hidden --steps 600` nobody has to answer: ten seconds later the file tells whether the controller can be opened, and what it sends by itself.
 - **The pictures** are those of Kenney's *Input Prompts*, unchanged, with the names that he gave them (`game/buttons/`). `NovaGlyphs.gml` has a row for each kind. On the page of the controls and in the options `NovaPad.gml` draws the controller itself with lines (`Drawing::pen`). `NovaPadShapes.gml` has the shape of each kind: the corners of the right half of its body, which the line rounds, and the places of all buttons. They are ours, drawn from the shape of the real thing. No picture was traced, and the signs of the makers stay out.
 - **`log.txt`** has a line for each that comes or goes, see [PLATFORMS.md](PLATFORMS.md#what-a-device-says). On the Switch, where eight are always there, only for those on which somebody has pressed something.
+
+## First picture
+
+`NovaWindow_Calm` reads two bits on the first start only. See [Accessibility](MENUS.md#accessibility) for the initial choices.
+
+- Browsers read [prefers-reduced-motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/%40media/prefers-reduced-motion).
+- On Android, the [animation scale](https://developer.android.com/reference/android/provider/Settings.Global#ANIMATOR_DURATION_SCALE) is zero when animations are disabled.
+- Windows supplies [SPI_GETCLIENTAREAANIMATION](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfoa).
+- iOS has [Reduce Motion](https://developer.apple.com/documentation/UIKit/UIAccessibility/isReduceMotionEnabled) and macOS has [the same choice](https://developer.apple.com/documentation/appkit/nsworkspace/accessibilitydisplayshouldreducemotion) in NSWorkspace. Both also have [Dim Flashing Lights](https://developer.apple.com/documentation/mediaaccessibility/flashing-lights) from iOS 16.4 and macOS 13.3.
+- Other systems return zero.
 
 ## Touch screens
 

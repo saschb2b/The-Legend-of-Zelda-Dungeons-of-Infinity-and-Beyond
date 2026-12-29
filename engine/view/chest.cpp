@@ -15,13 +15,18 @@ namespace beyond {
 using Paint = ChestKind::Paint;
 
 const ChestKind kChestTable[kChestKinds] = {
-    {"sItem_Treasure", 16, 10, 11, ChestKind::kRed, ChestKind::kGold, ChestKind::kSilver},
-    {"sItem_Treasure_Key", 16, 10, 11, ChestKind::kGold, ChestKind::kSilver, ChestKind::kSilver},
-    {"sTreasureLarge", 32, 14, 17, ChestKind::kRed, ChestKind::kGold, ChestKind::kGold},
-    {"sItem_Treasure_Xmas1", 16, 10, 9, ChestKind::kGreen, ChestKind::kGold, ChestKind::kGreen, true, ChestKind::kScarlet},
-    {"sItem_Treasure_Xmas2", 16, 10, 9, ChestKind::kScarlet, ChestKind::kSilver, ChestKind::kScarlet, true, ChestKind::kGreen},
-    {"sItem_Treasure_XmasKey", 16, 10, 11, ChestKind::kGold, ChestKind::kSilver, ChestKind::kSilver, false, ChestKind::kGreen},
+    {ModelFiles::kChest, "sItem_Treasure", 16, 10, 11, ChestKind::kRed, ChestKind::kGold, ChestKind::kSilver},
+    {ModelFiles::kGolden, "sItem_Treasure_Key", 16, 10, 11, ChestKind::kGold, ChestKind::kSilver, ChestKind::kSilver},
+    {ModelFiles::kLarge, "sTreasureLarge", 32, 14, 17, ChestKind::kRed, ChestKind::kGold, ChestKind::kGold},
+    {ModelFiles::kGreen, "sItem_Treasure_Xmas1", 16, 10, 9, ChestKind::kGreen, ChestKind::kGold, ChestKind::kGreen, true, ChestKind::kScarlet},
+    {ModelFiles::kRed, "sItem_Treasure_Xmas2", 16, 10, 9, ChestKind::kScarlet, ChestKind::kSilver, ChestKind::kScarlet, true, ChestKind::kGreen},
+    {ModelFiles::kRibbon, "sItem_Treasure_XmasKey", 16, 10, 11, ChestKind::kGold, ChestKind::kSilver, ChestKind::kSilver, false, ChestKind::kGreen},
 };
+
+const ChestKind* chest_for(ModelFiles::Name model) {
+    for (const auto& chest : kChestTable) if (chest.model == model) return &chest;
+    return nullptr;
+}
 
 namespace {
 
@@ -169,11 +174,7 @@ void Maker::work_of(Paint paint, const Spot (&spots)[4], Corner (&corners)[4]) c
 
 ChestPieces Maker::make(ShapeFaces& to) {
     constexpr const char* kParts[] = {"lining", "body", "left", "left-grip", "right", "right-grip", "lid", "lock"};
-    ModelFiles::Name model = ModelFiles::kChest;
-    for (int i = 0; i < kChestKinds; i++) {
-        if (std::string_view(kind_.sprite) == kChestTable[i].sprite) model = static_cast<ModelFiles::Name>(i);
-    }
-    const auto& file = ModelFiles::get(model);
+    const auto& file = ModelFiles::get(kind_.model);
     const bool fine = file.workshop_detail.value_or(fine_);
     ChestPieces pieces;
     if (file.parts.empty()) return pieces;

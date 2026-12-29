@@ -2,7 +2,7 @@
 
 What this game wants to look and feel like, so that whoever works on it decides as its owner would. It is made of what the owner loved and refused while playing, in December 2026, and changes only when they say so.
 
-Nobody has to read all of it. `python3 tools/guide.py picture real world judge water` shows the sections that a task needs: always `picture`, `real`, `world` and `judge`, and the one of your topic. The three pictures in `docs/direction/` show a place as it was at first and as it was on 23 December 2026, each with the step that this document asks for. Open them. How the view works is in [VIEW.md](../engine/docs/VIEW.md) and not repeated here.
+Nobody has to read all of it. `python3 tools/guide.py picture real world judge water` shows the sections that a task needs: always `picture`, `real`, `world` and `judge`, and the one of your topic. The three pictures in `docs/direction/` show a place twice. The left side shows the first version and the right side shows the same scene on 29 December 2026. Open them. How the view works is in [VIEW.md](../engine/docs/VIEW.md) and not repeated here.
 
 ## Picture: what we want to see
 
@@ -229,7 +229,7 @@ The ground of the forest has grown as well. People have trodden the way, so its 
 
 ## Dungeons: walls, doors, floors and what is built in
 
-![Left: drawings smeared along the side walls, a blurred top, painted flames. Right: a wall with thickness and stones, cloth and shields as bodies, flames that light it](direction/castle.jpg)
+![Left: drawings smeared along the side walls, a blurred top, painted flames. Right: a stone wall with depth, cloth between the windows, firelight and two shafts of moonlight](direction/castle.jpg)
 
 On the right the bodies are there, but everything shows the squares of its drawing, and it is noon in the room. Skins (key `materials`) have since given floor and walls clean outlines. What comes next: cloth and furniture as clean, a floor that is laid and not printed, and the same night as outside, with islands of warm light.
 
@@ -318,13 +318,15 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **Two things there have no screen.** A tower with a bell at its top and a cucco to ride come from the same workshop: painted wood, brass, bulbs of coloured glass, leather. How far the puck flies lies in the player's hand, never in the dice, and a chicken, a soldier, a knight and the princess say how far that was, each with a higher note. It is quick at first and slow at the end, because the moment in which nobody knows yet is the joy of such a tower. The bell is a real one: the whole hall hears it, and somebody turns round and claps. The cucco wins nothing. It is only fun, and children watch.
 
+**Over the walls it goes on.** The hall is an old workshop that somebody has filled with machines and light: brick, posts of steel, a gallery over the heads, ducts for the air, and a roof that one only guesses. Whatever stands up there is carried by something and leads somewhere, and nobody gets there. It gets darker with every step up, and its lamps are as calm as the hall: they turn as slowly as somebody looks around, and nothing flashes.
+
 **It leads.** From the door one sees the stage, and from every place something that one wants to look at next. A way is 32 pixels wide everywhere, and what can be played is less than four seconds from the door. One bumps into what one sees, and into nothing else.
 
 **It lives, and it is calm.** Screens run small scenes from the game, bulbs go around a sign, balls fall, somebody wins and hops, somebody carries a pizza. Only the stage may be loud. One hears a machine when one stands near it, and never louder than the music.
 
 **Nobody lives twice.** Who stands in the village does not stand in the hall as well. The guests are people of the game with other hair, hats and clothes, and figures keep their own colours in every light.
 
-**Refused.** Names, figures, shapes or logos of real machines. Lamps that hang between us and the hero, and light whose source one does not see. Posts that hide somebody. A glow that lies over everything like fog. A thing that looks as if it could be played and cannot, right at the door.
+**Refused.** Names, figures, shapes or logos of real machines. Lamps that hang between us and the hero, and light whose source one does not see. Posts that hide somebody. A glow that lies over everything like fog: what we allow is haze that one sees coming, a breath now and then out of a small box behind the stage, thin on the carpet there and in the beams of the lamps that turn, and nowhere else. A thing that looks as if it could be played and cannot, right at the door.
 
 **Finished when** a picture from any place in it is one that somebody would send to a friend, in the flat view as well, and when it comes from the same hand as the forest.
 
@@ -344,15 +346,15 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **In the code.** `engine/view/staging.h` sees what the game does, `engine/view/stage.h` says what that does to light, lens and camera, `engine/view/staging_beginning.cpp` is a good example.
 
-## Together: two in one adventure
+## Together: up to four in one adventure
 
-**Wanted.** Two friends and one adventure, on one couch or each at home. It is the game that one knows alone and no second one beside it. Every thing in it is there once, so they talk about who takes the bow. Keys and maps belong to both, and whatever one carries or wears he can give away. They may go different ways. The stairs, the great doors and the tent wait for both, and say so.
+**Wanted.** Two, three or four friends and one adventure, on one couch or each at home. It is the game that one knows alone and no second one beside it. Every thing in it is there once, so they talk about who takes the bow. Keys and maps belong to all of them, and whatever one carries or wears he can give away. They may go different ways. The stairs, the great doors and the tent wait for everybody, and say so.
 
 **Refused.** Friends who hurt each other. A second one who only watches, or waits and does not know why. A rule that one has to read somewhere.
 
-**Finished when** somebody who has never played takes the second controller, and nobody has to explain anything.
+**Finished when** somebody who has never played takes another controller, and nobody has to explain anything.
 
-**In the code.** [PARTY.md](../engine/docs/PARTY.md) for two on one screen, [ONLINE.md](../engine/docs/ONLINE.md) for two at home.
+**In the code.** [PARTY.md](../engine/docs/PARTY.md) for one screen, [ONLINE.md](../engine/docs/ONLINE.md) for friends who are at home.
 
 ## Interface: messages, hearts, hints and menus
 
@@ -361,6 +363,8 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 **Wanted.** Dark glass over a living picture: clear at first sight, quiet, precious, quick. Everything is made of the same parts (`game/scripts/NovaUI.gml`): a glass panel with cut corners, a fine weave of diamonds and a thin golden line. Four corners of light glide to what is chosen. The game's letters in cream without an outline, key words in orange, headings in Cinzel. What stands in the room itself has no glass: prompts, prices and first words are written small in Alegreya Sans, with a soft rim, all of them equally large. Lines are thin and letters sharp on every screen, because they are drawn in its own pixels.
 
 **It belongs to the picture.** Behind a page stands the place or the game, out of focus. A message never covers the hero or who speaks. A hint stands at the thing that it is about. Hearts are polished glass and answer when something happens, low ones beat calmly.
+
+[Japanese](../engine/docs/TEXT.md#japanese-letters) keeps narrow Latin letters and numbers, with upright ！ and ？ in full cells.
 
 **What is written keeps its material.** Who speaks speaks on glass. A sign is read from its board, a grave from its stone, a letter and a book from parchment, with the name as a heading in ink on the same sheet. So one sees before reading whether somebody speaks. The map is a sheet of that parchment, too: rooms one has been in are washed in the colour of the area, the others are only drawn.
 

@@ -1,4 +1,4 @@
-# Two friends meet over the internet.
+# Friends meet over the internet.
 msgid ""
 msgstr ""
 "Language: en\n"
@@ -22,9 +22,17 @@ msgid "Join a friend"
 msgctxt "together.couch"
 msgid "On one screen"
 
-#. The whole page for two players with two controllers
+#. How to join on one screen with another controller
 msgctxt "together.couch_detail"
-msgid "While you play, press a button on a second controller."
+msgid "While you play, press {@join} on another controller."
+
+#. After that on the same page. {number} is 3 or 4
+msgctxt "together.couch_places"
+msgid "Up to {number} of you can play."
+
+#. The same on a device that is too slow for more than {number} pictures at once in HD-2D. {all} is 4
+msgctxt "together.couch_flat"
+msgid "Up to {number} of you can play, and {all} in the flat view."
 
 #. First visit to Together, question above No and Yes
 msgctxt "together.internet"
@@ -54,13 +62,13 @@ msgid "Play"
 msgctxt "together.connecting"
 msgid "Connecting"
 
-#. Below the invitation code, one line
-msgctxt "together.waiting"
-msgid "Waiting for your friend"
+#. An unoccupied place on the invitation and pause pages, one short word
+msgctxt "together.empty"
+msgid "Open"
 
 #. Looking up a code, one line
 msgctxt "together.looking"
-msgid "Looking for your friend"
+msgid "Looking for the adventure"
 
 #. The adventure is being sent, one line
 msgctxt "together.joining"
@@ -73,6 +81,30 @@ msgid "Waiting for a connection"
 #. Pause heading, one line. Your friend's name has up to twelve letters
 msgctxt "together.friend"
 msgid "Friend: {name}"
+
+#. Host's pause menu and page heading, one word for the four pictures friends enter
+msgctxt "together.code"
+msgid "Code"
+
+#. Host's first pause row, one short line. A visitor's name can have twelve letters
+msgctxt "together.let_in"
+msgid "Let {name} in"
+
+#. Host's question about a visitor, one line above No and Yes
+msgctxt "together.let_question"
+msgid "Let {name} in?"
+
+#. Last row under Say goodbye, for all friends at once
+msgctxt "together.all"
+msgid "Everyone"
+
+#. Host's question about ending the game for all guests, one line
+msgctxt "together.all_question"
+msgid "Say goodbye to everyone?"
+
+#. Below the question about one guest leaving, two lines
+msgctxt "together.others"
+msgid "The others can play on."
 
 #. Guest's pause menu, one row
 msgctxt "together.leave"
@@ -116,11 +148,11 @@ msgid "No game with this code."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.other_version"
-msgid "Your friend has another version."
+msgid "You need the same version."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.full"
-msgid "This game is full."
+msgid "This adventure is full."
 
 #. Together, one line when a connection fails
 msgctxt "together.error.refused"

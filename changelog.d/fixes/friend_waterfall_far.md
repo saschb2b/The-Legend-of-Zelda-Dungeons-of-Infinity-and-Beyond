@@ -1,1 +1,0 @@
-- **Over the internet you no longer hear a waterfall at which only your friend stands.** And while your friend looks into the bag, your strokes in the catacombs keep their echo.

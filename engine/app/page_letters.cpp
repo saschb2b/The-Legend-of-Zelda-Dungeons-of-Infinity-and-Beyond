@@ -1,6 +1,8 @@
 #include "app/page_letters.h"
 
 #include <algorithm>
+#include <cmath>
+#include <utility>
 
 #include "core/line_words.h"
 #include "core/text.h"
@@ -28,7 +30,7 @@ std::string read_shader(const Archive& pack, const std::string& name, bool verte
     return std::string(vertex ? kBeforeVertexShader : kBeforeFragmentShader).append(text.begin(), text.end());
 }
 
-bool PageLetters::start(Graphics& graphics, const Archive& pack, std::string& error) {
+bool PageLetters::start(Graphics& graphics, const Archive& pack, std::string& error, const std::string& language) {
     const std::string name = "pictures/sNovaLetters.png";
     const ArchiveEntry *const entry = pack.find(name), *const list = pack.find(LetterSheet::kFile);
     std::vector<uint8_t> file, signs;
@@ -53,6 +55,32 @@ bool PageLetters::start(Graphics& graphics, const Archive& pack, std::string& er
         int width = 0;
         while (width < kCell && pixels.rgba[at + 4 * static_cast<size_t>(width)] != 0) width++;
         letters_.push_back({sheet.letters[static_cast<size_t>(cell)], cell, width});
+    }
+    if (!language.empty() && pack.find("letters/" + language + "/pixels")) {
+        LetterPages extra;
+        extra.read(pack, language, true);
+        const int cells = count + static_cast<int>(extra.signs.size());
+        // The narrow Latin sheet would grow taller than a handheld's 2048-pixel texture limit.
+        const int old_columns = columns_;
+        columns_ = std::max(columns_, static_cast<int>(std::ceil(std::sqrt(cells))));
+        picture_ = {columns_ * kCell, (cells + columns_ - 1) / columns_ * kCell};
+        if (std::max(picture_.width, picture_.height) > graphics.largest_texture()) {
+            error = "too many letters for the first page";
+            return false;
+        }
+        Pixels wider{picture_.width, picture_.height, std::vector<uint8_t>(static_cast<size_t>(picture_.width * picture_.height * 4))};
+        for (int cell = 0; cell < count; cell++) {
+            for (int y = 0; y < kCell; y++) {
+                const auto offset = [=](int columns, int width) { return 4 * ((cell / columns * kCell + y) * width + cell % columns * kCell); };
+                std::copy_n(pixels.rgba.data() + offset(old_columns, pixels.width), kCell * 4, wider.rgba.data() + offset(columns_, wider.width));
+            }
+        }
+        pixels = std::move(wider);
+        for (size_t i = 0; i < extra.signs.size(); i++) {
+            const int cell = count + static_cast<int>(i);
+            extra.paint(pixels, cell % columns_ * kCell, cell / columns_ * kCell, i, "sNovaLetters");
+            letters_.push_back({extra.signs[i], cell, extra.advance(i, "sNovaLetters") + kOverlap});
+        }
     }
     std::stable_sort(letters_.begin(), letters_.end(), [](const Letter& a, const Letter& b) { return a.character < b.character; });
     vertex_ = read_shader(pack, "shd_NovaLetters", true);
@@ -91,14 +119,7 @@ std::vector<std::string> PageLetters::lines(std::string_view text, int most) con
     std::vector<std::string> lines;
     std::string line;
     const auto words = line_words(text);
-    for (auto word : words) {
-        if (!line.empty() && width(line) + width(word) > most) {
-            lines.push_back(line);
-            line.clear();
-            if (word.front() == ' ') word.remove_prefix(1);
-        }
-        line += word;
-    }
+    for (const auto part : wrap_words(words, most, [&](std::string_view one) { return width(one); })) lines.emplace_back(part);
     // A path on the first page may be wider than the screen, even without any spaces.
     while (words.empty() && !text.empty()) {
         const size_t end = std::min(text.find(' '), text.size());

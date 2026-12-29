@@ -23,7 +23,7 @@ A wish can need several rows of this table. The skills `look`, `bodies`, `engine
 | A mistake: a crash, a wrong step, a script error | `mistakes` `engine` | |
 | A function of GameMaker | `functions` | [LIBRARY.md](../engine/docs/LIBRARY.md) |
 | Sound, input, files, updates, speed | `engine` | [SYSTEM.md](../engine/docs/SYSTEM.md) |
-| Two heroes on one couch | `scripts` `engine` | [PARTY.md](../engine/docs/PARTY.md) |
+| Up to four heroes on one couch or online | `scripts` `engine` | [PARTY.md](../engine/docs/PARTY.md), [ONLINE.md](../engine/docs/ONLINE.md) |
 | A phone, a handheld, the browser | `platforms` | For phones [SYSTEM.md, Touch screens](../engine/docs/SYSTEM.md#touch-screens) |
 | Bringing finished work to `main` | `checks` `pull` | The skill `pr-description` |
 | The pull request of somebody else | `checks` | The skill `review-pr` |
@@ -153,7 +153,7 @@ One picture shows 256x224 pixels of the game. Most rooms have 256x256, some are 
 
 Everything that a player reads stands in `game/text`, English in `en/`, each other language in one file. [TEXT.md](../engine/docs/TEXT.md) says how it works, [TRANSLATING.md](TRANSLATING.md) what translators need.
 
-- **A new text** gets a key, a note and its English in `game/text/en`. The note says where one reads it, who says it and how much room there is. The script says `Say("play.curse.buy", {count: left})`, the program `texts.say(text::start_ready)`. The build stops if key or values do not fit.
+- **A new text** gets a key, a note and its English in `game/text/en`, and its words in every language of the game. The note says where one reads it, who says it and how much room there is. The script says `Say("play.curse.buy", {count: left})`, the program `texts.say(text::start_ready)`. The build stops if key or values do not fit.
 - **Another English** is changed there and nowhere else. `python3 tools/beyond.py text` lists what other languages lack or have from before. `text keep KEY` if the translations are still right, `text drop KEY` if the meaning has turned.
 - Whole sentences, never pieces that are put together. Room for words twice as long. No words in pictures.
 - What the game compares, saves, sends or writes into its log has a name of its own, which nobody reads.
@@ -305,6 +305,6 @@ Handhelds come first: the Retroid Nova with 1280x960 and the Retroid Pocket Flip
 
 A release is made only when the owner has approved it. The skill `release` leads through it, `release --help` lists its steps, and [TESTING.md](TESTING.md#release-procedure) has their reasons. What is merged into `main` reaches nobody before that, not even the home page.
 
-**On the way to 3.0** there are regular [pre-releases](TESTING.md#pre-releases), `v3.0.0-beta.1` and so on. The owner has approved all of them. `v3.0.0` itself waits for their word.
+The seven [pre-releases of 3.0](releases/pre-releases.md) led to 3.0.0. A new release needs the owner's approval.
 
 Whoever changes something that players will notice writes an entry for it in the same pull request, `changelog.d/AREA/TOPIC.md`, in their words ([how](../changelog.d/README.md)). `python3 tools/changelog.py` prints what the next release holds, and [docs/releases/overview.md](releases/overview.md) says how its page is written from that.

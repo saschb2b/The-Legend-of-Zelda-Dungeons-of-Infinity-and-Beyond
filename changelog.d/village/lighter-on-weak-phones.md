@@ -1,1 +1,0 @@
-- **Rebel Village takes less work to draw on slower phones.** In Low, the game skips empty patches above the roads. The houses, roofs and lights look the same.

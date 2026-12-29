@@ -51,10 +51,12 @@
 #include "view/plant_page_shaders.h"
 #include "view/plant_shaders.h"
 #include "view/polish_shaders.h"
+#include "view/pool_shaders.h"
 #include "view/rain_shaders.h"
 #include "view/relief_shaders.h"
 #include "view/roaming_shade_shaders.h"
 #include "view/screen_shaders.h"
+#include "view/spot_shaders.h"
 #include "view/shade_shaders.h"
 #include "view/shaft_shaders.h"
 #include "view/shaders.h"
@@ -204,9 +206,6 @@ std::string complete(Quality quality, bool is_bright, const std::string& text) {
     } kOfPots[] = {{"TEETH_END", PotLine::kTeeth}, {"GAPS_END", PotLine::kGaps}, {"BELT_ENDS", PotLine::kBelt}, {"NECK_AT", PotLine::kNeck}, {"LIP_BEGINS", PotLine::kLip},
                    {"LIP_ENDS", PotLine::kMouth}, {"HOLE_BEGINS", PotLine::kBlack}, {"GLEAM_AT", PotLine::kGleam}};
     for (const auto& [name, way] : kOfPots) define(name, true, " " + std::to_string(way));
-    constexpr PotLine::Round ball = PotLine::kBall, ring = PotLine::kRing;
-    define("POT_BALL", true, written({ball.high, ball.across, ball.across / ball.up}));
-    define("POT_RING", true, " vec4(" + std::to_string(ring.wide) + ", " + std::to_string(ring.high) + ", " + std::to_string(ring.across * ring.across) + ", " + std::to_string(ring.up * ring.up) + ")");
     define("BEAT_ACROSS", true, " " + std::to_string(StoreyGlow::Beat::kAcross));
     define("BEAT_UP", true, " " + std::to_string(StoreyGlow::Beat::kUp));
     define("BEAT_DOWN", true, " " + std::to_string(StoreyGlow::Beat::kDown));
@@ -301,6 +300,8 @@ void ShaderSet::add_all(Quality quality, bool around) {
     numbers[kGameFigure] = add_game_figure(kGameFigure, "game figure", quality, around, kFigureVertexMain, {kOwnColours, kShoulder, kGate, kBrighter, kFigurePlain, kGameFigureMain});
     if (!around) numbers[kPagedFigure] = add_game_figure(kPagedFigure, "figure on its page", quality, false, "void main() { drawn_by_the_game(); }\n", {kOwnColours, kPagedFigureMain});
     add(kPaintedThing, "painted things", {kLight, kGameLight, kNight, kLeastLight, "uniform vec3 FromGround;\n", kPaintedVertex}, {kShoulder, kPaintedFragment});
+    add(kPoolFlat, "pool table", {kLight, kGameLight, kPoolLight, kPoolFlatVertex}, {kShoulder, kPatternReads, kPoolShine, kPoolFlatFragment});
+    add(kPoolRound, "balls and cues", {kLight, kGameLight, kPoolLight, kPoolRoundVertex}, {kShoulder, kPoolShine, kPoolRoundFragment});
     if (const int original = graphics_.find_shader("shd_PixelRender"); original >= 0 && !has_all && !around) {
         numbers[kTiles] = add_shader(kTiles, original, "tiles", join({kPrecision, kGameLamps, kTileCorner}), join({kPrecision, kGameLamps, kTileFragment}));
     }
@@ -331,6 +332,7 @@ void ShaderSet::add_all(Quality quality, bool around) {
     add(kEmber, "ember", {kEmberVertex}, {kBrighter, kBurning, kRisingFlame, kCoals, kEmberFragment});
     add_flat(kGlow, "glow of a moment", {kBrighter, kGlowFragment});
     add_flat(kScreenLight, "light of a screen", {kScreenLightFragment});
+    add(kSpot, "light that turns", {kSpotVertex}, {kSpotFragment});
     add(kBodyOfLight, "body of light", {kGusts, kBodyCorner, kBodyOfLightVertex}, {kShoulder, kBrighter, kBodyOfLightFragment});
     if (is_lit) add_flat(kFringe, "mist at the edges", {kFringeMist, kFringeFragment});
     else add(kFringe, "mist at the edges", {kFringeMist, kFringeNetVertex}, {kFringeNetFragment});
@@ -437,6 +439,13 @@ int ShaderSet::add_game_figure(Kind kind, const char* name, Quality quality, boo
 void ShaderSet::want_bright(bool is_bright) {
     if (is_bright != wants_bright_) asked_since_ = Stopwatch::now();
     wants_bright_ = is_bright;
+}
+
+std::vector<int> ShaderSet::of_other_light() const {
+    std::vector<int> all;
+    const int first = wants_bright_ ? 0 : kQualities;
+    for (int set = first; set < first + kQualities; set++) all.insert(all.end(), all_[set].begin(), all_[set].end());
+    return all;
 }
 
 void ShaderSet::add_around(Quality quality) {

@@ -174,7 +174,7 @@ Effects::Effects(World& world, Drawing& drawing, const RoomModels& rooms, const 
     ray_hit_ = find_object(world.game, "oBeamosHit");
     medallion_ = find_object(world.game, "oMedallion");
     message_ = find_object(world.game, "oDialogueBox");
-    constexpr const char* kShowing[kShows] = {"oMedallion", "oFairy_Queen", "oZora", "oLinkDeath"};
+    constexpr const char* kShowing[kShows] = {"oMedallion", "oFairy_Queen", "oZora", "oLinkDeath", "oNovaPool"};
     for (int i = 0; i < kShows; i++) shows_[i] = find_object(world.game, kShowing[i]);
     waterfall_ = find_object(world.game, "oWaterfall");
     pond_ = find_object(world.game, "oGemPondWater");
@@ -238,7 +238,7 @@ bool Effects::is_still() const {
 bool Effects::is_christmas() const { return read_number(world_.scripts.globals().find(known_.christmas), 0) > 0.5; }
 
 // A medallion, the queen of the fairies, Zora, how he dies and comes back, the fire before his tent, two halves of a stone that become one, what he finds
-// in a chest and holds up, or his ride on a cucco in the arcade.
+// in a chest and holds up, his ride on a cucco in the arcade, or a game of pool.
 bool Effects::shows_something() const {
     constexpr int kOpensChest = 8, kHoldsUp = 9;  // LinkState
     constexpr int kFuses = 2;                     // from this state on, of such a stone

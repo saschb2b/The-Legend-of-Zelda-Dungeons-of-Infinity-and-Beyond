@@ -1,10 +1,12 @@
 // Looks at the first page.
 //
 //   test_app_first_page                                     where everything lies in windows of all sizes, without a window
-//   test_app_first_page PACK OUT.png WxH LEFT:TOP:RIGHT:BOTTOM PROGRESS SECONDS LINE DETAIL [HOW]
+//   test_app_first_page PACK OUT.png WxH LEFT:TOP:RIGHT:BOTTOM PROGRESS SECONDS LINE DETAIL [HOW [LANGUAGE]]
+//   test_app_first_page PACK OUT.png WxH light SECONDS WORD [PART [LANGUAGE]]
 //
 // The second draws it into a picture as it looks after some seconds. LEFT to BOTTOM are pixels that a notch covers. HOW is `stands`
 // when nothing goes on without the player, `done` when the game is there, or a number for how dark it is behind the name already.
+// The third is the light that waits (app/waiting_light.h). PART, from 0 to 1, is how far its line has grown.
 #define SDL_MAIN_HANDLED  // a plain main(), also on Windows
 #include <SDL.h>
 
@@ -16,6 +18,7 @@
 #include "app/scene_fires.h"
 #include "app/screen.h"
 #include "app/shrink.h"
+#include "app/waiting_light.h"
 #include "system/real_files.h"
 #include "tests/no_window.h"
 #include "tests/system_checks.h"
@@ -74,6 +77,35 @@ void check_shrink() {
 
 double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
+int draw_light(char** arguments, int count) {
+    show_nothing();
+    std::vector<uint8_t> pack;
+    Window window;
+    Screen screen;
+    WaitingLight light;
+    WindowSettings settings;
+    std::string error;
+    settings.title = "test";
+    settings.full_screen = false;
+    settings.hidden = settings.fixed = true;
+    const bool good = sscanf(arguments[2], "%dx%d", &settings.width, &settings.height) == 2 && read_file(arguments[0], pack) && window.open(settings, error) &&
+                      screen.start(window, error) && light.start({pack.data(), pack.size()}, error, false, count > 7 ? arguments[7] : "");
+    if (!good) return printf("it cannot be drawn: %s\n", error.c_str()), 1;
+    const int64_t steps = std::llround(atof(arguments[4]) * 60);
+    const double part = count > 6 ? atof(arguments[6]) : -1;
+    const Size size = {window.whole_width(), window.whole_height()};
+    for (int64_t step = 0; step <= steps; step++) {
+        screen.begin();
+        light.draw(size, {0, 0, size.width, size.height}, step, arguments[5], part < 0 ? part : part * static_cast<double>(step) / static_cast<double>(std::max<int64_t>(steps, 1)));
+    }
+    const std::vector<uint8_t> file = write_png(screen.read(), Packing::kQuick);
+    const bool written = write_file(arguments[1], {file.data(), file.size()}, error);
+    light.stop();
+    screen.stop();
+    window.close();
+    return written ? 0 : 1;
+}
+
 int draw(char** arguments, int count) {
     show_nothing();
     std::vector<uint8_t> pack;
@@ -90,7 +122,7 @@ int draw(char** arguments, int count) {
                       sscanf(arguments[3], "%d:%d:%d:%d", &left, &top, &right, &bottom) == 4 && read_file(arguments[0], pack) &&
                       window.open(settings, error) && screen.start(window, error);
     const double begin = now();
-    if (!good || !page.start({pack.data(), pack.size()}, error)) return printf("it cannot be drawn: %s\n", error.c_str()), 1;
+    if (!good || !page.start({pack.data(), pack.size()}, error, false, count > 9 ? arguments[9] : "")) return printf("it cannot be drawn: %s\n", error.c_str()), 1;
     const double started = now();
     const std::string how = count > 8 ? arguments[8] : "";
     const FirstStart::Page text = {arguments[6], arguments[7], atof(arguments[4]), how == "stands"};
@@ -117,6 +149,7 @@ int draw(char** arguments, int count) {
 }  // namespace
 
 int main(int count, char** arguments) {
+    if (count > 6 && std::strcmp(arguments[4], "light") == 0) return draw_light(arguments + 1, count - 1);
     if (count > 8) return draw(arguments + 1, count - 1);
     for (const Size window : {Size{320, 240}, Size{480, 320}, Size{640, 480}, Size{720, 720}, Size{800, 480}, Size{854, 480}, Size{1024, 768}, Size{1280, 720},
                               Size{1280, 800}, Size{1280, 960}, Size{1920, 1080}, Size{1920, 1152}, Size{2400, 1080}, Size{2560, 1080}, Size{2880, 1920},

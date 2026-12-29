@@ -30,6 +30,7 @@ function NovaUI_Check() {
     NovaUI_CheckTags();
     NovaUI_CheckThings();
     NovaUI_CheckNotes();
+    NovaUI_CheckMarker();
     NovaUI_CheckBeyond();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of the interface, " + string(global.NovaChecks.wrong) + " wrong");
 }
@@ -141,7 +142,10 @@ function NovaUI_CheckPeople() {
 function NovaUI_CheckPassing(lines, text) {
     if (array_length(lines) == 0) return;
     var words = lines[0];
-    if (array_length(lines) > 1) words += (string_char_at(text, string_length(words) + 1) == " " ? " " : "") + lines[1];
+    if (array_length(lines) > 1) {
+        var gap = string_char_at(text, string_length(words) + 1);
+        words += (gap == " " || gap == "　" ? gap : "") + lines[1];
+    }
     var last = lines[array_length(lines) - 1];
     NovaUI_CheckThat("\"" + words + "\" fits above a head", array_length(lines) < 3 && NovaPassing_Fits(lines[0]) && NovaPassing_Fits(last), true);
     var count = string_length(words);
@@ -152,24 +156,46 @@ function NovaUI_CheckPassing(lines, text) {
     NovaUI_CheckThat("\"" + words + "\" is a whole thought", count == string_length(text) || string_pos(after, falters ? ".!?。！？" : ",、") > 0, true);
 }
 
-// A page ends with a sentence where one ends in its last line, and no word is lost
+// A page takes whole sentences, and no word is lost
 function NovaUI_CheckBreaks() {
     NovaUI_CheckThat("no space after a sentence", string_join_ext("/", beyond_line_words("行く。「キー」を")), "行/く。/「キー」/を");
     NovaUI_CheckThat("a mark and its particle", string_join_ext("/", beyond_line_words("この{石}を取る")), "こ/の/{石}を/取/る");
     NovaUI_CheckThat("no space lost or added", NovaPassing_Join(NovaPassing_Words("村の門"), 0, 3), "村の門");
     NovaUI_CheckThat("a sentence in the middle of a line", string_join_ext("/", NovaWords_Thoughts("No! Is it lost? We")), "No!/ Is it lost?/ We");
+    NovaUI_CheckThat("a list of gems", array_length(NovaWords_Thoughts("水晶（桃色）\nトパーズ（オレンジ）\nトルコ石（水色）\nシトリン（黄）")), 4);
     NovaUI_CheckThat("a decimal", array_length(NovaWords_Thoughts("we have 1.5 of")), 1);
     NovaUI_CheckThat("an abbreviation", array_length(NovaWords_Thoughts("B.O. and bad breath.")), 1);
     draw_set_font(global.Font_Blue);
-    var mixed = "AA村AA村AA村AA", wide = string_width("AA村");
-    NovaUI_CheckThat("the first sign after a page turn", string_join_ext("/", NovaWords_Lines(mixed, global.Font_Blue, wide + 1)), "AA村/AA村/AA村/AA");
-    NovaUI_CheckThat("a sign that fits exactly", string_join_ext("/", NovaUI_Lines(mixed, NovaUI_TextWidth("AA村"))), "AA村/AA村/AA村/AA");
+    var mixed = "AA村AA村AA村AA村", wide = string_width("AA村");
+    NovaUI_CheckThat("the first sign after a page turn", string_join_ext("/", NovaWords_Lines(mixed, global.Font_Blue, wide + 1)), "AA村/AA村/AA村/AA村");
+    NovaUI_CheckThat("a sign that fits exactly", string_join_ext("/", NovaUI_Lines(mixed, NovaUI_TextWidth("AA村"))), "AA村/AA村/AA村/AA村");
+    if (beyond_language() == "ja") {
+        var guard = "反乱軍の村へようこそ！　悪さをしたら、サルラックの穴行きだぞ！";
+        NovaUI_CheckThat("the gate", string_join_ext("/", NovaWords_Lines(guard, global.Font_Blue, 186)),
+            "反乱軍の村へようこそ！/悪さをしたら、サルラックの/穴行きだぞ！");
+        NovaUI_CheckThat("the gate with answers", string_join_ext("/", NovaWords_Lines(guard, global.Font_Blue, 186, false, true)),
+            "反乱軍の村へようこそ！///悪さをしたら、サルラックの/穴行きだぞ！");
+        NovaUI_CheckThat("help on a phone", string_join_ext("/", NovaUI_Lines("道具を拾ったときにメッセージを表示します。", 127)),
+            "道具を拾ったときに/メッセージを/表示します。");
+        var bag = "敵の動きを止める。小さな敵なら倒せる。道具も引きよせる。";
+        NovaUI_CheckThat("the bag", string_join_ext("/", NovaUI_Lines(bag, 322, 0.92)), bag);
+    }
+    mixed = "AA村AA村AA村AA";
+    NovaUI_CheckThat("a short last line after a page turn", string_join_ext("/", NovaWords_Lines(mixed, global.Font_Blue, wide + 1)), "AA村/AA村/AA/村AA");
+    NovaUI_CheckThat("a short last line in a menu", string_join_ext("/", NovaUI_Lines(mixed, NovaUI_TextWidth("AA村"))), "AA村/AA村/AA/村AA");
     var texts = NovaUI_AllTexts();
     for (var i = 0; i < array_length(texts); i++) {
         if (string_count("\n", texts[i]) + string_count("^", texts[i]) > 0) continue;
         var lines = NovaWords_Lines(texts[i], global.Font_Blue, 186);
         if (beyond_line_words(texts[i]) != undefined) {
-            NovaUI_CheckThat("the signs of a message", string_replace_all(string_join_ext("", lines), " ", ""), string_replace_all(texts[i], " ", ""));
+            // Only a space at an actual break may have disappeared.
+            var joined = lines[0];
+            for (var j = 1; j < array_length(lines); j++) {
+                if (lines[j] == "") continue;
+                var gap = string_char_at(texts[i], string_length(joined) + 1);
+                joined += (gap == " " || gap == "　" ? gap : "") + lines[j];
+            }
+            NovaUI_CheckThat("the signs of a message", joined, texts[i]);
             continue;
         }
         var words = [];
@@ -199,7 +225,9 @@ function NovaUI_CheckItems() {
             var find = NovaFind_Picture(item_class, item_index);
             NovaUI_CheckThat("picture of " + name, find.width > 3 && find.width <= 18 && find.height > 3 && find.height <= 18, true);
             var lines = NovaWords_Lines(NovaWords_Plain(info), global.Font_Blue, DialogueBoxW - 14);
-            array_push(lines, NovaWords_Plain(Say("items.got", {item: Item_Got(item_class, item_index, 1)})));
+            var title = Say("items.got", {item: Item_Got(item_class, item_index, 1)});
+            if (beyond_line_words(title) == undefined) array_push(lines, NovaWords_Plain(title));
+            else lines = array_concat(lines, NovaWords_Lines(title, global.Font_Blue, DialogueBoxW - 14));
             for (var i = 0; i < array_length(lines); i++) NovaUI_CheckThat("\"" + lines[i] + "\" is readable", NovaMessageLine / NovaUI_TextWidth(lines[i]) >= 0.79, true);
             NovaUI_CheckThat("an offer of " + name + " has three lines at most", array_length(NovaUI_Offer(Say("play.shop.offer", {item: name, count: 20}), info).rows) <= 3, true);
         }
@@ -624,6 +652,24 @@ function NovaUI_CheckNotes() {
         }
         NovaUI_CheckThat("words of notes " + string(way), string_replace_all(told, " ", ""), string_replace_all(words, " ", ""));
     }
+}
+
+// Rows of Options > Display come and go with the display. The marker stays on its own, or in the list if that is the one that goes
+function NovaUI_CheckMarker() {
+    var state = NovaOptions_State("pause"), there = global.NovaSmooth.there;
+    global.NovaSmooth.there = 0;
+    state.tab = array_get_index(state.tabs, "display");
+    state.focus = array_get_index(NovaOptions_Rows(state), "frame_rate");
+    for (var i = 1; i >= 0; i--) {
+        global.NovaSmooth.there = i;
+        var rows = NovaOptions_Rows(state);
+        NovaUI_CheckThat("the marker after a row above it has " + (i == 1 ? "come" : "gone"), rows[state.focus], "frame_rate");
+    }
+    global.NovaSmooth.there = 1;
+    state.focus = array_get_index(NovaOptions_Rows(state), "smooth_motion");
+    global.NovaSmooth.there = 0;
+    NovaUI_CheckThat("the marker after its own row has gone", state.focus < array_length(NovaOptions_Rows(state)), true);
+    global.NovaSmooth.there = there;
 }
 
 // What a script draws behind the buttons of a phone, and after it, stays where its page is

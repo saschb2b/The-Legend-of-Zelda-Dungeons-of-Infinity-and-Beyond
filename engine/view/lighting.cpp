@@ -179,6 +179,7 @@ Lighting::Lighting(World& world, const RoomModels& rooms, const Draughts* draugh
       boss_room_(world.memory.names.number("RoomIndex_Boss")), dies_(world.memory.names.number("LinkDead")), arcade_(world.memory.names.number("NovaArcade")), hung_(world.memory.names.number("NovaArcadeLamps")),
       new_year_(world.memory.names.number("NovaFireworks")), midnight_(world.memory.names.number("NovaMidnight")),
       room_index_(world.memory.names.number("RoomIndex")), light_index_(world.memory.names.number("LightIndex")), flashes_(world.memory.names.number("NovaFlashes")),
+      flicker_(world.memory.names.number("NovaFlickeringFire")), dark_rooms_(world.memory.names.number("NovaDarkRooms")),
       link_(find_object(world.game, "oLink")), intro_(find_object(world.game, "oIntro")), bowl_(find_object(world.game, "oTorch")),
       flies_{find_object(world.game, "oEnemy_Guru"), find_object(world.game, "oEnemy_Bubble")}, draughts_(draughts), mood_(mood_of(1)), torches_(world, rooms) {}
 
@@ -186,6 +187,8 @@ const Value* Lighting::global(Name name) const { return rooms_.level().global(na
 
 // The title has a floor of its own with no settings. Ask the device in both places.
 float Lighting::flashes() const { return static_cast<float>(read_number(world_.scripts.globals().find(flashes_), 10) / 10); }
+
+float Lighting::lift() const { return (1 - open_) * static_cast<float>(read_number(world_.scripts.globals().find(dark_rooms_), 0) / 10); }
 
 void Lighting::clear() {
     shown_.clear();
@@ -218,6 +221,7 @@ void Lighting::update(double x, double y, int64_t time, const Stage& stage, int 
     constexpr float kShows = 3;
     for (int i = 0; i < Burning::kHomes; i++) homes_[i] = needs_lamps() > 0 ? kShows * (burning_.at(Burning::kBehindGlass, Burning::own_of_home(i), time_, 0, needs_lamps()).high - 1) : 0;
     mix_moods(x, y);
+    turn_spots(time);
     mood_.darker = both(mood_.darker, stage.tint);
     mood_.brighter = both(mood_.brighter, stage.tint);
     mood_.saturation *= stage.saturation;
@@ -296,6 +300,7 @@ void Lighting::update_night(int64_t time, int passed) {
     wet_ = rain_ ? 1.0f : 0.0f;
     time_ = static_cast<float>(time % kTimeAround);
     sun_ = kDay;
+    burning_.calm(read_number(world_.scripts.globals().find(flicker_), 1) > 0.5 ? 1 : 0);
     burning_.begin(time_, passed);
     torches_.update(rain_, time_, burning_);
     fireworks_.update({time, since_new_year()}, has_fireworks());
@@ -314,6 +319,14 @@ void Lighting::update_night(int64_t time, int passed) {
     sun_ = sun_from(strikes ? kStrokes[static_cast<size_t>(night_.strokes()) % std::size(kStrokes)] : kMoon);
     if (low_ > 0) sun_ = mix(sun_, sun_behind(strikes ? night_.aside() : kMoonAside), low_);
     clouds_ = brightness_of(Night::brightness(sky), night_.glow());
+}
+
+// Those over the arcade
+void Lighting::turn_spots(int64_t time) {
+    spots.update(nullptr, 0, 0, 0, 0);
+    rooms_.each([&](const RoomModel& model) {
+        if (model.hall && room(model.index).is_arcade) spots.update(&model.storey, model.left, model.top, stands_still() ? 0 : static_cast<double>(time), open_);
+    });
 }
 
 // The storm goes on behind the walls of a hall. One sees its lightning best where tall windows let it in.
@@ -449,7 +462,7 @@ void Lighting::let_go_by(int floor, int passed) {
     const int index = rooms_.level().here();
     const bool is_calm = rooms_.level().is_calm(), lair = is_lair(index);
     moment_.update({floor, index, is_dark(index), is_calm, habit.goes && rooms_.level().is_shop(index), lair}, is_hall ? &here->storey : nullptr, habit, passed);
-    glow_.update({floor, is_calm, lair}, passed);
+    glow_.update({floor, is_calm, lair, stands_still()}, passed);
     if (moment_.where() >= 0 && moment_.enters()) add(kPassing, moment_.lamp(), kWeight);
     carry_light();
     throw_from_above(is_hall ? here : nullptr, habit);
@@ -1101,8 +1114,8 @@ void Lighting::add_player_light(int passed, int hero, float draught) {
     Lamp lamp;
     if (needs > 0) {
         // He holds it before him. A gust makes its flame small and restless.
-        const float blow = Wind::gust(static_cast<float>(link->x), static_cast<float>(link->y), time_);
-        worn.burns = worn.flame = needs * (1 - 0.22f * blow) * Burning::course(Burning::kInWind, name, time_, blow).light;
+        const float blow = burning_.steady() ? 0 : Wind::gust(static_cast<float>(link->x), static_cast<float>(link->y), time_);
+        worn.burns = worn.flame = burning_.steady() ? needs : needs * (1 - 0.22f * blow) * Burning::course(Burning::kInWind, name, time_, blow).light;
         lamp.x = static_cast<float>(link->x) - 2 * blow;
         lamp.y = static_cast<float>(link->y + 5);
         lamp.z = here.rain ? 17 : floor_at(link->x, link->y) + 17;
@@ -1125,7 +1138,7 @@ void Lighting::add_player_light(int passed, int hero, float draught) {
         everywhere_ = everywhere_ + Colour{top, top, top} * kLeastLight;
         // How far one sees by it is the game's. It only breathes, and in air that comes through a wall beside him it ducks and is as restless as in the wind.
         const float calm = Burning::course(Burning::kInHand, name, time_).light, blown = Burning::course(Burning::kInWind, name, time_, draught).light;
-        worn.burns = 1 + 0.6f * (calm + (blown - calm) * draught - 1) - 0.15f * draught;
+        worn.burns = burning_.steady() ? 1 : 1 + 0.6f * (calm + (blown - calm) * draught - 1) - 0.15f * draught;
         lamp.colour = Colour{1.6f, 1.05f, 0.5f} * (top * worn.burns);
         lamp.halo = 0.2f * worn.burns;
     }

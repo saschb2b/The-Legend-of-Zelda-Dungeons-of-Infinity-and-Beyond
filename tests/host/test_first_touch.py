@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[2] / 'game/scripts'
-# The options.ini of the original has the first three from the beginning. The game writes the other two by itself
-NOT_CHOSEN = {'Audio MusicVol', 'Audio SFXVol', 'Preferences Gore', 'Controls SteamTold', 'Display HDRWhite'}
+# The options.ini of the original has the first three from the beginning. The game writes the others by itself
+NOT_CHOSEN = {'Audio MusicVol', 'Audio SFXVol', 'Preferences Gore', 'Controls SteamTold', 'Display HDR', 'Display HDRWhite', 'Display HDRLight'}
 
 
 class FirstTouchTests(unittest.TestCase):

@@ -1,7 +1,10 @@
 // The options, the same pages in the main menu and in the pause menu.
 
+global.NovaBetweenRooms = 0;
 global.NovaShaking = 10;
 global.NovaFlashes = 10;
+global.NovaFlickeringFire = true;
+global.NovaDarkRooms = 0;
 global.NovaSquarePixels = false;
 global.NovaIntegerScale = false;
 global.NovaHDView = true;
@@ -12,18 +15,26 @@ global.NovaAppList = true;  // the program puts the game into the list of apps, 
 // The settings of this device. A player's own are in their Prefs and under [Assist].
 function NovaOptions_Load() {
     ini_open("options.ini");
+    NovaFirst_Load();
+    // The device's first answer does not count as a choice by the player (NovaFirst_HasChosen).
+    if (global.NovaFirst) NovaFirst_Calm();
     NovaOptions_ReadDevice();
     NovaStatistics_Load();
     NovaSeasons_Start();
-    NovaFirst_Load();
     ini_close();
     NovaButtons_Apply();
 }
 
 // Those of them that no adventure ever notices: how it looks, and what one holds in one's hands. Out of the open file
 function NovaOptions_ReadDevice() {
-    global.NovaShaking = clamp(round(ini_read_real("Accessibility", "Shaking", 10)), 0, 10);
-    global.NovaFlashes = clamp(round(ini_read_real("Accessibility", "Flashes", 10)), 0, 10);
+    var calm = clamp(round(ini_read_real("Accessibility", "AtFirst", 0)), 0, 3);
+    var still = (calm & 1) != 0;
+    global.NovaBetweenRooms = clamp(round(ini_read_real("Accessibility", "BetweenRooms", still ? 1 : 0)), 0, 2);
+    NovaHD_Between(global.NovaBetweenRooms);
+    global.NovaShaking = clamp(round(ini_read_real("Accessibility", "Shaking", still ? 0 : 10)), 0, 10);
+    global.NovaFlashes = clamp(round(ini_read_real("Accessibility", "Flashes", calm ? 0 : 10)), 0, 10);
+    global.NovaFlickeringFire = ini_read_real("Accessibility", "FlickeringFire", calm ? 0 : 1) == 1;
+    global.NovaDarkRooms = clamp(round(ini_read_real("Accessibility", "DarkRooms", 0)), 0, 10);
     global.NovaVibration = clamp(round(ini_read_real("Audio", "Vibration", 5)), 0, 10);
     global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
     global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
@@ -124,9 +135,10 @@ function NovaOptions_State(context) {
     NovaLanguage_Find();
     var tabs = ["game", "display", "audio", "controls", "accessibility"];
     if (context == "title") array_push(tabs, "about");
-    return {context: context, origin: "options", tabs: tabs, tab: 0, focus: 0, memory: array_create(array_length(tabs), 0),
+    return {context: context, origin: "options", tabs: tabs, tab: 0,
+        rows: NovaOption_Rows(tabs[0], false, context == "title"), focus: 0, memory: array_create(array_length(tabs), ""),
         page: "list", list: NovaList_New(), confirm: "", confirm_focus: 0,
-        device: Input_Index.Gamepad, bind_focus: 1, bind_key: 0, bind_list: NovaList_New(), capture: false, chosen: false, notice: "", notice_time: 0, statistics: undefined};
+        device: Input_Index.Gamepad, bind_focus: 1, bind_key: 0, bind_list: NovaList_New(), capture: false, chosen: false, notice: "", notice_time: 0, statistics: undefined, hdr: undefined};
 }
 
 // The rows of a tab. Those that would change nothing at the moment are left out, unless `complete` is true. `title`: also those that leave the game
@@ -154,7 +166,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             var rows = ["gamepad", "keyboard", "button_layout", "button_pictures"];
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "look_speed", "look_invert");
             return NovaTouch_There() || complete ? array_concat(["touch_way", "touch_size", "touch_clear", "touch_layout"], rows) : rows;
-        case "accessibility": return ["shaking", "flashes", "assist_hearts", "assist_rupees"];
+        case "accessibility": return ["between", "shaking", "flashes", "fire", "dark", "assist_hearts", "assist_rupees"];
         case "about": return ["updates", "credits"];
     }
     return [];
@@ -167,8 +179,16 @@ function NovaOptions_TabNames(state) {
     return names;
 }
 
-// Those of the open tab
-function NovaOptions_Rows(state) { return NovaOption_Rows(state.tabs[state.tab], false, state.context == "title"); }
+// Those of the open tab. They come and go with the display, its HDR and the size of the window, and the marker stays on its row, whatever number that has then
+function NovaOptions_Rows(state) {
+    var rows = NovaOption_Rows(state.tabs[state.tab], false, state.context == "title");
+    if (!array_equals(rows, state.rows)) {
+        var at = array_get_index(rows, state.rows[state.focus]);
+        state.focus = at >= 0 ? at : min(state.focus, array_length(rows) - 1);
+        state.rows = rows;
+    }
+    return rows;
+}
 
 // kind: "toggle", "choice" between `names`, "volume" for a bar from 0 to 10, or "link" to another page. A bar can end at another number (`last`), say
 // something else than that (`first`, `step`), and leave more room for it (`space`). Two words about this device can stand after the label (`note`)
@@ -194,7 +214,7 @@ function NovaOption_Info(row) {
         case "smooth_motion": return {label: Say("options.smooth_motion"), kind: "choice", names: SayAll("options.smooth_motion"), fallback: 0, help: Say("options.smooth_motion.help")};
         case "frame_limit": return {label: Say("options.frame_limit"), kind: "choice", names: NovaLimit_Names(), fallback: 0, help: Say("options.frame_limit.help")};
         case "hdr": return NovaHDR_Info();
-        case "hdr_white": return {label: Say("options.hdr_white"), kind: "choice", names: NovaHDR_WhiteNames(), fallback: 0, help: Say("options.hdr_white.help")};
+        case "hdr_white": return {label: Say("options.hdr_white"), kind: "link", fallback: 0, help: Say("options.hdr_white.help")};
         case "frame_rate": return {label: Say("options.frame_rate"), kind: "choice", names: SayAll("options.frame_rate"), fallback: 0, help: Say("options.frame_rate.help")};
         case "benchmark": return {label: Say("options.benchmark"), kind: "link", fallback: 0, help: Say("options.benchmark.help")};
         case "music": return {label: Say("options.music"), kind: "volume", fallback: 7, help: Say("options.music.help")};
@@ -210,8 +230,11 @@ function NovaOption_Info(row) {
         case "button_pictures": return {label: Say("options.button_pictures"), kind: "choice", names: SayAll("options.button_pictures"), fallback: 0, help: Say("options.button_pictures.help")};
         case "look_speed": return {label: Say("options.look_speed"), kind: "volume", fallback: 5, help: Say("options.look_speed.help")};
         case "look_invert": return {label: Say("options.look_invert"), kind: "toggle", fallback: 0, help: Say("options.look_invert.help")};
+        case "between": return {label: Say("options.between"), kind: "choice", names: SayAll("options.between"), fallback: 0, help: Say("options.between.help")};
         case "shaking": return {label: Say("options.shaking"), kind: "volume", fallback: 10, help: Say("options.shaking.help")};
         case "flashes": return {label: Say("options.flashes"), kind: "volume", fallback: 10, help: Say("options.flashes.help")};
+        case "fire": return {label: Say("options.fire"), kind: "toggle", fallback: 1, help: Say("options.fire.help")};
+        case "dark": return {label: Say("options.dark"), kind: "volume", fallback: 0, help: Say("options.dark.help")};
         case "assist_hearts": return {label: Say("options.assist_hearts"), kind: "toggle", fallback: 0, help: Say("options.assist_hearts.help")};
         case "assist_rupees": return {label: Say("options.assist_rupees"), kind: "toggle", fallback: 0, help: Say("options.assist_rupees.help")};
         case "updates": return {label: Say("options.updates"), kind: "link", fallback: 0, help: Say("options.updates.help")};
@@ -240,7 +263,6 @@ function NovaOption_Get(row) {
         case "smooth_motion": return global.NovaSmooth.wish;
         case "frame_limit": return NovaLimit_Place();
         case "hdr": return NovaHDR_Get();
-        case "hdr_white": return array_get_index(NovaHDR_Whites(), global.NovaHDR.white);
         case "frame_rate": return global.NovaFrameRate;
         // Muted music keeps its volume for later
         case "music": return prefs[Pref.Music] ? round(global.MusicVol * 10) : 0;
@@ -253,8 +275,11 @@ function NovaOption_Get(row) {
         case "button_pictures": return global.NovaButtonPictures;
         case "look_speed": return global.NovaLookSpeed;
         case "look_invert": return global.NovaLookInvert ? 1 : 0;
+        case "between": return global.NovaBetweenRooms;
         case "shaking": return global.NovaShaking;
         case "flashes": return global.NovaFlashes;
+        case "fire": return global.NovaFlickeringFire ? 1 : 0;
+        case "dark": return global.NovaDarkRooms;
         case "assist_hearts": return NovaAssist_On(NovaAssist.Hearts) ? 1 : 0;
         case "assist_rupees": return NovaAssist_On(NovaAssist.Rupees) ? 1 : 0;
     }
@@ -320,7 +345,6 @@ function NovaOption_Set(row, value) {
         case "smooth_motion": NovaSmooth_Choose(value); break;
         case "frame_limit": NovaLimit_Choose(value); break;
         case "hdr": NovaHDR_Set(value); break;
-        case "hdr_white": NovaHDR_Choose(global.NovaHDR.wanted, NovaHDR_Whites()[value]); break;
         case "frame_rate":
             NovaPace_Set(value);
             NovaOption_Write("Display", "FrameRate", value);
@@ -359,6 +383,11 @@ function NovaOption_Set(row, value) {
             global.NovaLookInvert = value == 1;
             NovaOption_Write("Controls", "LookInvert", value);
             break;
+        case "between":
+            global.NovaBetweenRooms = value;
+            NovaHD_Between(value);
+            NovaOption_Write("Accessibility", "BetweenRooms", value);
+            break;
         case "shaking":
             global.NovaShaking = value;
             NovaOption_Write("Accessibility", "Shaking", value);
@@ -366,6 +395,14 @@ function NovaOption_Set(row, value) {
         case "flashes":
             global.NovaFlashes = value;
             NovaOption_Write("Accessibility", "Flashes", value);
+            break;
+        case "fire":
+            global.NovaFlickeringFire = value == 1;
+            NovaOption_Write("Accessibility", "FlickeringFire", value);
+            break;
+        case "dark":
+            global.NovaDarkRooms = value;
+            NovaOption_Write("Accessibility", "DarkRooms", value);
             break;
         case "assist_hearts": NovaAssist_Set(NovaAssist.Hearts, value == 1); break;
         case "assist_rupees": NovaAssist_Set(NovaAssist.Rupees, value == 1); break;
@@ -393,6 +430,7 @@ function NovaOptions_Reset(state) {
         NovaRemap_Reset(Input_Index.Keyboard);
         NovaTouch_ForgetLayouts();
     }
+    if (tab == "display") NovaHDRPage_Defaults();
     var rows = NovaOption_Rows(tab, true);
     for (var i = 0; i < array_length(rows); i++) {
         var info = NovaOption_Info(rows[i]);
@@ -459,6 +497,10 @@ function NovaOptions_Step(state, close) {
         if (NovaTouchPage_Step(close)) state.page = "list";
         return "";
     }
+    if (state.page == "hdr") {
+        if (NovaHDRPage_Step(state.hdr, close, way, defaults)) state.page = "list";
+        return "";
+    }
     if (state.page == "device") {
         if (!NovaRemap_Step(state, close, confirm, way, defaults)) return "";
         state.page = "list";
@@ -475,9 +517,9 @@ function NovaOptions_Step(state, close) {
     var tab_delta = NovaPage_Turned();
     if (tab_delta != 0) {
         var tabs = array_length(state.tabs);
-        state.memory[state.tab] = state.focus;
+        state.memory[state.tab] = state.rows[state.focus];
         state.tab = (state.tab + tab_delta + tabs) mod tabs;
-        state.focus = min(state.memory[state.tab], array_length(NovaOptions_Rows(state)) - 1);
+        state.focus = max(0, array_get_index(NovaOptions_Rows(state), state.memory[state.tab]));
         NovaList_Begin(state.list);
         audio_play_sound(Sound_Text, 1, false);
         return "";
@@ -489,9 +531,9 @@ function NovaOptions_Step(state, close) {
         NovaOptions_Ask(state, "hdr");
         return "";
     }
+    if (NovaHDR_Comes()) return "";
     var rows = NovaOptions_Rows(state);
     var count = array_length(rows);
-    state.focus = min(state.focus, count - 1);
     if (way.y != 0) {
         state.focus = (state.focus + way.y + count) mod count;
         audio_play_sound(Sound_Text, 1, false);
@@ -517,6 +559,9 @@ function NovaOptions_Step(state, close) {
     else if (row == "statistics") {
         state.statistics = NovaStatistics_New(false);
         state.page = "statistics";
+    } else if (row == "hdr_white") {
+        state.hdr = NovaHDRPage_New();
+        state.page = "hdr";
     } else if (row == "touch_layout") {
         NovaTouchPage_Open();
         state.page = "layout";
@@ -526,9 +571,9 @@ function NovaOptions_Step(state, close) {
 
 // On the glass of a phone rows are as high as a finger. Fewer of them have room then, so the list gets all of the height of the page, and the help, which
 // has a panel of its own below it otherwise, stands below the picture. There it may be so high: `low`. The same in a high window, whose rows get more room
-function NovaOptions_Layout(low = 106) {
+function NovaOptions_Layout(low = 106, beside = false) {
     var layout = {tabs_y: 5, list_x: 25, list_y: 28, list_w: 214, list_h: 134, row_x: 33, row_w: 198, picture_x: 247, picture_w: 128, picture_h: 134,
-        help_y: 170, help_h: 48, tall: NovaTouch_There() || global.NovaUI.more > 0, value_right: 220, value_center: 184};
+        help_y: 170, help_h: 48, tall: beside || NovaTouch_There() || global.NovaUI.more > 0, value_right: 220, value_center: 184};
     if (!layout.tall) return layout;
     var bottom = NovaMenu_Bottom();
     layout.list_y = 26;
@@ -542,6 +587,7 @@ function NovaOptions_Layout(low = 106) {
 function NovaOptions_Trail(state) {
     if (state.page == "device" || (state.page == "confirm" && state.confirm == "device"))
         return [state.origin == "controls" ? Say("menus.paused") : Say("menus.options"), state.device == Input_Index.Gamepad ? Say("options.gamepad") : Say("options.keyboard")];
+    if (state.page == "hdr") return [Say("menus.options"), Say("options.hdr_white")];
     return state.context == "pause" ? [Say("menus.paused"), Say("menus.options")] : [Say("menus.options")];
 }
 
@@ -554,6 +600,10 @@ function NovaOptions_DrawHints(state) {
         else if (beyond_device().copies) array_push(prompts, NovaHint_Item(Say("options.hint.copy")));
         if (info.kind == "link") array_push(prompts, NovaHint_Select());
         NovaMenu_Hints(prompts);
+        return;
+    }
+    if (state.page == "hdr") {
+        NovaMenu_Hints([NovaHint_Item(Say("options.hint.defaults"))]);
         return;
     }
     if (state.page == "device") {
@@ -598,7 +648,7 @@ function NovaOptions_DrawSlider(right, middle, info, value, focused) {
 function NovaOptions_NameWidth(info) {
     var layout = NovaOptions_Layout(), left = layout.row_x + 7;
     switch (info.kind) {
-        case "toggle": return layout.value_right - 30 - max(24, NovaOptions_SwitchWidth()) - left;
+        case "toggle": return layout.value_right - (beyond_line_words(info.label) == undefined ? 30 : 35) - max(24, NovaOptions_SwitchWidth()) - left;
         case "volume": return NovaOptions_Bar(info).left - 5 - left;
         case "choice": return layout.value_center - 38 - left;
         default: return layout.value_right - 78 - left;
@@ -621,6 +671,10 @@ function NovaOptions_DrawValue(row, info, middle, focused) {
             var said = "";
             var custom = false;
             if (row == "updates") said = global.NovaVersion;
+            if (row == "hdr_white") {
+                custom = NovaHDR_HasNumbers();
+                said = custom ? Say("options.hdr_white.custom") : Say("options.hdr_white.automatic");
+            }
             if (row == "statistics") said = global.NovaStatistics == true ? Say("options.toggle.2") : Say("options.toggle.1");
             if (row == "gamepad" || row == "keyboard" || row == "touch_layout") {
                 custom = row == "touch_layout" ? NovaTouch_HasLayouts() : NovaRemap_Custom(row == "gamepad" ? Input_Index.Gamepad : Input_Index.Keyboard);
@@ -633,7 +687,7 @@ function NovaOptions_DrawValue(row, info, middle, focused) {
 }
 
 function NovaOptions_DrawList(state) {
-    var layout = NovaOptions_Layout();
+    var layout = NovaOptions_Layout(106, state.tabs[state.tab] == "accessibility");
     // The last tab has something to say about the device, at the foot of the page
     var about = state.tabs[state.tab] == "about";
     var foot_w = layout.tall ? layout.list_w - 28 : 322;
@@ -663,7 +717,7 @@ function NovaOptions_DrawList(state) {
 // Group headings take space in the list, but never a tap or a turn of the cursor.
 function NovaOptions_Group(row) {
     switch (row) {
-        case "shaking": return Say("options.motion");
+        case "between": return Say("options.motion");
         case "flashes": return Say("options.light");
         case "assist_hearts": return Say("options.play");
     }
@@ -760,7 +814,7 @@ function NovaOptions_Draw(state, alpha = 1) {
     NovaUI_Keep();
     NovaMenu_Grow(NovaMenuList);
     var device = state.page == "device" || (state.page == "confirm" && state.confirm == "device");
-    NovaMenu_Appear(device ? "options device" : "options", alpha);
+    NovaMenu_Appear(device ? "options device" : state.page == "hdr" ? "options hdr" : "options", alpha);
     var moves = state.page == "layout", look = global.NovaOptionsLook, whole = global.NovaUI.alpha;
     if (moves) NovaOptions_Look("touch_layout", 100);
     var looks = moves || (state.page == "list" && current_time < look.until);
@@ -768,11 +822,13 @@ function NovaOptions_Draw(state, alpha = 1) {
     global.NovaUI.alpha = whole * (1 - NovaOptions_Away());
     NovaMenu_Heading(NovaOptions_Trail(state));
     if (device) NovaRemap_Draw(state);
+    else if (state.page == "hdr") NovaHDRPage_Draw(state.hdr);
     else {
         NovaMenu_Tabs(NovaOptions_TabNames(state), state.tab, NovaOptions_Layout().tabs_y);
         NovaOptions_DrawList(state);
     }
     if (state.page == "confirm") NovaOptions_DrawQuestion(state);
+    else if (NovaHDR_Comes()) NovaHDR_DrawComing();
     NovaOptions_DrawHints(state);
     if (moves) NovaTouchPage_Draw(whole * NovaOptions_Away());
     else {

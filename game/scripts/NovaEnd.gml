@@ -48,8 +48,8 @@ function NovaEnd_Draw(layout) {
     NovaEnd_DrawTriforce(0, stands - 38, 2);
     NovaEnd_DrawMotes(stands + 10, shines, strong);
 
-    NovaEnd_Write(20, string_replace_all(NovaEnd_Thanks(), "\n", " "), step - 50);
-    NovaEnd_Write(37, string_replace_all(Say("play.end.peace"), "\n", " "), step - 270);
+    NovaEnd_Write(20, string_replace_all(NovaEnd_Thanks(), "\n", " "), step - 50, width - 18);
+    NovaEnd_Write(37, string_replace_all(Say("play.end.peace"), "\n", " "), step - 270, width - 18);
     var written = step - 500;
     if (written > 0) {
         var end_width = NovaUI_HeadingWidth(Say("play.end.the_end"), 32);
@@ -74,11 +74,12 @@ function NovaEnd_Draw(layout) {
 }
 
 // A line that is written from the left to the right
-function NovaEnd_Write(y, words, step) {
+function NovaEnd_Write(y, words, step, room) {
     if (step <= 0) return;
-    var width = NovaUI_TextWidth(words, 1.15);
+    var size = NovaUI_Fitting(words, room, 1.15);
+    var width = NovaUI_TextWidth(words, size);
     global.NovaUI.written = step < 110 ? -width / 2 + (width + 30) * step / 110 : NovaWhole;
-    NovaUI_Text(0, y, words, 1.15, NovaCream, 0.5);
+    NovaUI_Text(0, y, words, size, NovaCream, 0.5);
     global.NovaUI.written = NovaWhole;
 }
 

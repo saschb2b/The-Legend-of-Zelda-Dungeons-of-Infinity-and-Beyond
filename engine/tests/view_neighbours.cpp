@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "system_checks.h"
+#include "tests/model_pack.h"
 #include "view/neighbours.h"
 #include "view/prop_builder.h"
 #include "view_scenery.h"
@@ -77,6 +78,7 @@ void test_a_kitchen() {
 }  // namespace
 
 int main() {
+    open_models();
     test_the_rule();
     test_a_kitchen();
     return result();

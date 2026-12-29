@@ -24,7 +24,8 @@ function NovaThing_Follow(motion, word, steps) {
         sign.thing = motion.found;
         sign.spot = NovaThing_NewSpot();
     }
-    if (word != "" && word == motion.shown_label && motion.found == sign.thing) {
+    motion.there = word != "" && word == motion.shown_label && motion.found == sign.thing;
+    if (motion.there) {
         sign.stand = NovaThing_Stand(sign.thing);
         motion.visibility = min(1, motion.visibility + steps / (sign.hops ? NovaThingArrives : NovaThingComes));
         if (motion.visibility >= 1) sign.hops = false;
@@ -98,12 +99,11 @@ function NovaThing_Places(stand, size, layout, scale) {
 function NovaThing_NewSpot() { return {place: -1, next: -1, look: 0, waits: 0, motion: NovaUI_NewMotion()}; }
 
 // Which of its places a word has, in `spot.place`. What only goes by behind it moves nothing. Answers how much of it is there now.
-// If none is free it has the first. `box` is one more that it keeps away from, or undefined
-function NovaThing_FollowSpot(spot, places, layout, scale, thing = noone, box = undefined) {
+// If none is free it has the first. `boxes` are more that it keeps away from
+function NovaThing_FollowSpot(spot, places, layout, scale, thing = noone, boxes = []) {
     if (spot.place < 0 || --spot.look <= 0) {
         spot.look = 6;
-        var taken = NovaThing_Taken(layout, scale, thing), wide = layout.world_width / scale, high = layout.world_height / scale, best = 0;
-        if (box != undefined) array_push(taken, box);
+        var taken = array_concat(NovaThing_Taken(layout, scale, thing), boxes), wide = layout.world_width / scale, high = layout.world_height / scale, best = 0;
         while (best < array_length(places) && !NovaThing_IsFree(places[best], taken, wide, high)) best++;
         if (best == array_length(places)) best = 0;
         if (spot.place < 0) {
@@ -159,3 +159,19 @@ function NovaThing_Middle(box) { return [box[0] + box[2] * 0.35, box[1] + box[3]
 function NovaThing_IsNear() { return point_distance(x, y, oLink.x, oLink.y) < 80; }
 
 function NovaThing_Hero(across, down) { with (oLink) return NovaStatus_Body(across, down); }
+
+// Of oRender. The invitation keeps clear of Link and the word at what he can use.
+function NovaThing_Join(layout, scale, slot, x, y, side, alpha) {
+    var hints = [NovaHint_Join(slot)], size = NovaHint_StripSize(hints), wide = size[0], high = size[1];
+    var left = clamp(x - wide / 2, 4, layout.world_width / scale - wide - 4);
+    var above = max(4, y - 10 - high), below = min(y + 10, layout.world_height / scale - high - 4);
+    var places = [[left, above, wide, high], [left, below, wide, high], [x + (side > 0 ? 10 : -10 - wide), y - high / 2, wide, high]];
+    var place = places[0];
+    if (NovaHD_On()) {
+        var spot = global.NovaInvitation.spot;
+        alpha *= NovaThing_FollowSpot(spot, places, layout, scale, noone, PromptBox == undefined ? [] : [PromptBox]);
+        place = places[spot.place];
+    }
+    global.NovaUI.alpha = alpha;
+    NovaHint_DrawStrip(hints, place[0] + wide, place[1] + high / 2, wide);
+}

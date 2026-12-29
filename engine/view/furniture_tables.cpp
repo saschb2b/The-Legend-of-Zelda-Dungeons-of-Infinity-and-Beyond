@@ -38,47 +38,12 @@ void add_rings(Modeller& to, double z, const Paint& paint, double wide, std::ini
 // Four boards with the same waves as those of the dungeons
 void add_waved_table(Modeller& to, int) { ModelFiles::put(to, ModelFiles::kWaved); }
 
-// One slice of an old tree, on two stubby feet. It has grown in waves, its rings follow them, and in its middle there was a branch.
-struct SlabTones {
-    Paint rim, top, ring, bark, knot;
-};
-constexpr double kSlabHigh = 13.2;
-void add_slab(Modeller& to, const SlabTones& tones) {
-    // As in the game's drawing
-    constexpr Dot kEdge[] = {{1, 3}, {2.4, 0.6}, {5.6, 0.2}, {8.6, 0.6}, {10.8, 2.2}, {13, 0.6}, {16, 0.2}, {19, 0.6}, {21.2, 2.2}, {23.4, 0.6}, {26.4, 0.2}, {29.6, 0.6},
-                             {31, 3}, {31.2, 6}, {30.2, 8.6}, {31.4, 12}, {30.2, 15.4}, {30.6, 17.4}, {31.2, 19.6}, {30.4, 21.8}, {28.2, 23.4}, {25.6, 24}, {23, 22.8}, {20.6, 20.8},
-                             {18.4, 22.8}, {16, 23.9}, {13.6, 22.8}, {11.4, 20.8}, {9, 22.8}, {6.4, 24}, {3.8, 23.4}, {1.6, 21.8}, {0.8, 19.6}, {1.4, 17.4}, {1.8, 15.4}, {0.6, 12}, {1.8, 8.6}, {0.8, 6}};
-    const auto around = [&](double part) {
-        Outline outline;
-        for (const Dot& dot : kEdge) outline.push_back({16 + (dot.x - 16) * part, drawn_line(12 + (dot.y - 12) * part, kSlabHigh)});
-        return outline;
-    };
-    const Dot middle{16, drawn_line(12, kSlabHigh)};
-    for (const double x : {7.2, 24.8}) {
-        to.block({x - 3.4, 9, 0}, {x + 3.4, 13, 5}, 0.8, tones.bark);
-        to.tapered({x - 2.6, 24.4, x + 2.6, 30.2, 0}, {x - 3.8, 23.4, x + 3.8, 30.6, 6}, 1.2, tones.bark);
-        to.ball({x, 29.2, 2.6}, {2.6, 1.7, 1.7}, tones.top);  // worn by many shoes
-    }
-    to.plate(around(0.955), middle, 4.6, 11, 1.2, tones.bark);
-    to.plate(around(1), middle, 9.8, kSlabHigh, 1.1, tones.rim);
-    to.plate(around(0.87), middle, 12.6, kSlabHigh + 0.12, 0.25, tones.top);
-    add_rings(to, kSlabHigh + 0.16, tones.ring, 0.055, {0.76, 0.58, 0.40, 0.24}, around);
-    to.plate(oval(middle, 2.1, 2.3, 10), middle, kSlabHigh, kSlabHigh + 0.24, 0.1, tones.knot);
-    if (!to.is_fine()) return;
-    // It has cracked while it dried.
-    const auto crack = [&](std::initializer_list<Dot> dots) {
-        std::vector<Dot> all;
-        for (const Dot& dot : dots) all.push_back({dot.x, drawn_line(dot.y, kSlabHigh)});
-        add_groove(to, all, kSlabHigh + 0.16, 0.6, tones.knot, tones.rim);
-    };
-    crack({{18.4, 11.2}, {21.6, 10.6}, {25.4, 11.4}, {28.6, 10.8}});
-    crack({{13.4, 13.4}, {10.4, 15.8}, {7.4, 16.8}});
-}
-void add_slab_table(Modeller& to, int) { add_slab(to, {wood(Box::kHoney, 0.92), wood(Box::kBrown, 1.02), wood(Box::kDark), wood(Box::kDark, 0.95), wood(Box::kUmber, 0.8)}); }
+void add_slab_table(Modeller& to, int) { ModelFiles::put(to, ModelFiles::kSlabTable); }
 
-// Dark, and somebody has not finished what is on the plate. Nobody else wants to.
+// The elder has left his meal on the dark table.
 void add_dark_table(Modeller& to, int) {
-    add_slab(to, {wood(Box::kOlive, 0.95), wood(Box::kBark, 0.95), wood(Box::kUmber, 0.72), wood(Box::kUmber, 0.72), wood(Box::kUmber, 0.5)});
+    ModelFiles::put(to, ModelFiles::kDarkTable);
+    constexpr double kSlabHigh = 13.2;
     add_elders_dish(to, {10.4, drawn_line(8.6, kSlabHigh), kSlabHigh}, 7.4);
     add_beer(to, {23, 24.2, kSlabHigh});
 }
@@ -190,32 +155,20 @@ void add_laid_trunk(Modeller& to, int seed) {
     add_cowboys_ham(to, {8.4, drawn_line(16, kHigh) - 4.2, kHigh});
 }
 
-// A round stool of staves. The other one is a piece of a trunk (trunk_stool.cpp), and both are as high as the game knows them (pieces.cpp).
-constexpr double kStoolHigh = 8.3;
-double stool_line(double row) { return (row - 2.74 + kStoolHigh * 0.559) / 0.829; }  // of a drawing with sixteen rows (drawn_line)
+// The split turns about the middle of the seat. The staves keep
+// their three light ridges at the front whichever way it runs.
 void add_round_stool(Modeller& to, int seed) {
-    const Paint honey = wood(Box::kHoney, 0.92), dark = wood(Box::kDark, 0.95), brown = wood(Box::kBrown), stave = upright(Box::kDark, 0.85);
-    const double line = stool_line(6);
-    const auto around = [&](double part) { return oval({8, line}, 6.4 * part, 5.9 * part, to.is_fine() ? 20 : 10); };
-    // Shave a bevel on each stave, keeping the three light ridges at the front.
-    constexpr int kStaves = 10;
-    for (int i = 0; i < kStaves; i++) {
-        const Paint colour = (i == 0 || i == 1 || i == kStaves - 1) ? upright(Box::kBrown, 0.97) : stave;
-        to.shell(to.is_fine() ? 3 : 1, 2, colour, [&](double u, double v) {
-            const bool joint = to.is_fine() && (u == 0 || u == 1);
-            const double arc = u == 0 || u == 1 ? u : u < 0.5 ? 0.13 : 0.87;
-            const double a = 2 * kPi * (0.25 - (i + arc - 0.5) / kStaves);
-            const double r = (v == 1 ? 5.8 : v == 0 ? 6.2 : 6.4) - (joint ? 0.36 : 0);
-            return Vector{8 + r * std::cos(a), line + 0.92 * r * std::sin(a), 6 * (1 - v)};
-        });
-    }
-    to.plate(around(1), {8, line}, 5.4, kStoolHigh, 0.9, honey);
-    add_rings(to, kStoolHigh + 0.04, dark, 0.13, {0.80}, around);
-    add_rings(to, kStoolHigh + 0.04, brown, 0.10, {0.50}, around);
-    if (!to.is_fine()) return;
-    add_rings(to, kStoolHigh + 0.04, brown, 0.04, {0.94, 0.62, 0.30}, around);
+    using namespace ModelFiles;
+    put(to, kRoundStool, 0, [](std::string_view part) { return part != "split"; });
+    const auto& stool = get(kRoundStool);
+    const Part* split = stool.part("split", stool.workshop_detail.value_or(to.is_fine()));
+    if (!split) return;
     const double turn = 6 * chance(seed, 0, 199);
-    add_groove(to, {{8 + std::cos(turn) * 1.2, line + std::sin(turn) * 1.1}, {8 + std::cos(turn + 0.2) * 3.6, line + std::sin(turn + 0.2) * 3.2}, {8 + std::cos(turn) * 5.4, line + std::sin(turn) * 5}}, kStoolHigh + 0.06, 0.4, dark, honey);
+    const Vector right{std::cos(turn), std::sin(turn), 0}, down{-right.y, right.x, 0};
+    const Vector pivot = split->pivot;
+    const Vector start = pivot - right * pivot.x - down * pivot.y - Vector{0, 0, pivot.z};
+    const Modeller turned = to.set(start, right, down, {0, 0, 1});
+    put(turned, kRoundStool, 0, [](std::string_view part) { return part == "split"; });
 }
 
 constexpr VillageBody kTables[] = {{50, 76, add_waved_table, 16, 19, 18, 14, false}, {54, 76, add_slab_table, 16, 18, 18, 15, true}, {58, 76, add_dark_table, 16, 18, 18, 15, true},

@@ -37,6 +37,7 @@ Umami has a script of its own for websites. We do not take it, nor any other fro
 | `play-failed` | No game came of it | `what`: `network`, `server` (PortMaster does not answer), `original` (it is not the file we know), `program` (one of our files is missing), `webgl`, `storage`, `stopped` (the program ended) or `other` |
 
 - `from` is `nav`, `hero`, `footer` or the `id` of the section in which the link stands. `platform` is what the visitor has chosen beside it. Both are found by what a link points to and by where it stands, so a new page needs no marks for them.
+- The trailer counts as `outbound` to `youtu.be`, `from` `hero` or `trailer`, though it plays on the page: a link to it is what stands there without JavaScript. Nothing is asked of YouTube before that click.
 - Umami lists every value that it has got. So times are one of 1, 2, 3, 5, 10, 20, 30, 60, 120, 300 and 600 seconds, rounded up.
 - A page tells something of its own with `window.tellUmami?.('play-open', {seconds: 4})`. The question mark matters: whoever blocks the script plays all the same.
 - No link waits for Umami's answer before it leads anywhere. The browser brings the message there after the page has gone, too.

@@ -47,6 +47,7 @@ struct Options {
     std::string controllers;           // no game, only questions about the controller. The file for what comes of them
     int width = 0, height = 0;         // of the window. 0 without --screen
     bool window = false;
+    bool tries_hdr = false;            // HDR that comes by itself is on trial (app/hdr_trial.h)
     HdrChoice hdr;                     // what the player has chosen before,
     int limit = 0;                     // and how many pictures a second at most (Window::limit)
     bool seeded = false;
@@ -83,6 +84,7 @@ struct Options {
     bool texts = false;                // the log says which lines of text are on every one of these, and where
     int hdr_white = 0, hdr_brightest = 0;  // candelas of a display with HDR for which the pictures are drawn, whatever is there. 0 for the one that is there
     int pixels = 0;                    // that the smallest quality of the HD-2D view has in a row for one of the game. 0 to leave that to the view
+    int room_memory = 0;               // megabytes for the rooms of that view that nobody sees. 0 to leave that to it
     Film film;
     std::vector<Change> changes;
     bool fast = false, hidden = false, mute = false, strict = false, time = false, count = false;

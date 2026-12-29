@@ -89,6 +89,25 @@ void check_drawing(const char* kind, bool embedded) {
     SDL_setenv("BEYOND_OPENGL", "", 1);
 }
 
+#if !defined(_WIN32) && !defined(__APPLE__)  // many computers have only one of them there
+void check_change() {
+    SDL_setenv("BEYOND_OPENGL", "changes", 1);
+    Window window;
+    WindowSettings settings = settings_for(640, 480);
+    settings.loses = true;
+    if (!open(window, settings, "open to change")) return;
+    for (const bool embedded : {true, false, true}) {
+        const auto text = find<const char*(GL_CALL*)(unsigned)>("glGetString");
+        const char* const version = text ? text(0x1F02) : nullptr;
+        const bool is_embedded = version && std::strncmp(version, "OpenGL ES", 9) == 0;
+        check(version && is_embedded == embedded, std::string("with =changes every new context is of the other kind: ") + (version ? version : "none"));
+        window.lose_context();
+    }
+    window.close();
+    SDL_setenv("BEYOND_OPENGL", "", 1);
+}
+#endif
+
 // Corners of the window as SDL gives them, and where they are in the picture that was turned clockwise.
 void check_turn(int degrees, bool swapped, const float (&corners)[4][2]) {
     const std::string name = "turned by " + std::to_string(degrees);
@@ -325,6 +344,9 @@ int main(int, char**) {
     show_nothing();
     check_drawing("OpenGL ES", true);
     check_drawing("a normal OpenGL", false);
+#if !defined(_WIN32) && !defined(__APPLE__)
+    check_change();
+#endif
     // Which corner of the picture lies in the window's corners: left top, right top, left bottom, right bottom.
     check_turn(0, false, {{0, 0}, {1, 0}, {0, 1}, {1, 1}});
     check_turn(90, true, {{0, 1}, {0, 0}, {1, 1}, {1, 0}});

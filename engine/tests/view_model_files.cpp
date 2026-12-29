@@ -8,6 +8,7 @@
 #include "view/all_around.h"
 #include "view/models.h"
 #include "view/chest.h"
+#include "view/thing_shapes.h"
 
 using namespace beyond;
 
@@ -26,6 +27,111 @@ int main() {
                 Modeller maker(space_on_floor(0, 0, 0, 0, 0), fine, made);
                 put(maker, i == -2 ? kPegged : i == -1 ? kWaved : kSign, i);
                 check(!made.empty() && made.size() % 4 == 0, "a complete piece of furniture or carving");
+            }
+        }
+    }
+    {
+        const auto& pot = get(kPot);
+        const auto& profile = PotLine::profile();
+        check(profile.knots.front().wide > 0 && profile.knots.back().wide == 0, "the pot ends at the centre of its floor");
+        for (const bool fine : {false, true}) {
+            check(pot.part("body", fine) && pot.part("paint", fine), "the pot has both body and paint");
+        }
+        auto broken = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kPot));
+        const std::string mark = "profile";
+        const auto at = std::search(broken.begin(), broken.end(), mark.begin(), mark.end());
+        if (at != broken.end()) *at = 'b';
+        std::string why;
+        check(!replace(kPot, view(broken), why) && why.find(mark) != std::string::npos && &PotLine::profile() == &profile,
+              "keep the old profile and meshes together on a bad save");
+    }
+    {
+        const auto& torch = get(kTorch);
+        for (const bool fine : {false, true}) {
+            const auto* cup = torch.part("cup", fine);
+            check(cup && !cup->faces.empty() && cup->faces[0].points[0].v > 0 && cup->faces[0].points[0].v < 1, "the cup shows the torch drawing");
+        }
+        const auto mark = torch_flame();
+        check(mark.x == 0 && mark.y == -6 && mark.z == 8, "the fire stands in its bowl");
+        auto broken = read_file(std::string(BEYOND_CHECKOUT) + "/game/" + path(kTorch));
+        const std::string name = "flame";
+        const auto at = std::search(broken.begin(), broken.end(), name.begin(), name.end());
+        if (at != broken.end()) *at = 'b';
+        std::string why;
+        check(!replace(kTorch, view(broken), why) && why.find(name) != std::string::npos && torch_flame().z == mark.z, "keep the old torch if the flame is missing");
+    }
+    {
+        const auto& block = get(kBlock);
+        for (const bool fine : {true, false}) {
+            const auto* body = block.part("body", fine);
+            const auto* foot = block.part("foot", fine);
+            check(body && !body->faces.empty() && foot && foot->faces.empty(), "the blocks share a body and foot");
+            if (body && !body->faces.empty()) {
+                check(paint(body->faces.front().paint).matter == Matter::kClay, "the push block has the finish of a wall block");
+            }
+        }
+    }
+    {
+        const auto& block = get(kSpikes);
+        const auto* drawing = drawing_of(kSpikes);
+        check(drawing && drawing->parts.size() == 15, "a base, a cap, a plate and twelve spikes");
+        if (drawing) for (const bool fine : {true, false}) {
+            for (const auto& name : drawing->parts) {
+                const auto* part = block.part(name, fine);
+                check(part && !part->faces.empty() && paint(part->faces.front().paint).matter == Matter::kBlade, "a blade surface on " + name);
+            }
+        }
+    }
+    // A named part is positioned relative to its own pivot. The two
+    // cameras can omit different faces and interleave parts differently.
+    const auto& slab = get(kSlabTable);
+    for (bool fine : {true, false}) {
+        const auto* foot = slab.part("left foot", fine);
+        check(foot && foot->pivot.z == 0 && !foot->faces.empty(), "the table foot turns at the floor");
+        for (bool around : {true, false}) {
+            AllAround::set(around);
+            std::vector<Corner> made;
+            Modeller builder(space_on_floor(96, 64, 0, 0, 0), fine, made);
+            put(builder, kSlabTable);
+            size_t visible = 0;
+            bool placed = true;
+            for (const auto& part : slab.parts) {
+                if ((part.name.find(".light") == std::string::npos) != fine) continue;
+                for (const auto& face : part.faces) {
+                    const float rank = face.surface[around ? 1 : 0];
+                    if (rank < 0) continue;
+                    visible += 4;
+                    const size_t first = static_cast<size_t>(rank) * 4;
+                    if (first >= made.size()) {
+                        placed = false;
+                        continue;
+                    }
+                    const auto p = builder.space().place(part.pivot + face.points[0].place());
+                    const auto& at = made[first];
+                    placed &= length(p - Vector{at.x, at.y, at.z}) < .0001;
+                }
+            }
+            check(visible == made.size() && visible && placed, "every visible cut keeps its place and order across parts");
+        }
+    }
+    {
+        const auto& grave = get(kGravestone);
+        for (const bool fine : {true, false}) {
+            for (const char* piece : {"body", "recess", "left pillar", "right pillar", "lintel", "seal"}) {
+                const auto* part = grave.part(piece, fine);
+                check(part && !part->faces.empty(), std::string("gravestone has ") + piece);
+            }
+            for (const bool around : {false, true}) {
+                AllAround::set(around);
+                ModelSpace space = space_on_floor(0, 0, 0, 128, 64);
+                space.aside = 0.45;
+                std::vector<Corner> made;
+                Modeller builder(space, fine, made);
+                put(builder, kGravestone);
+                const bool drawn = !made.empty() && std::all_of(made.begin(), made.end(), [](const Corner& c) {
+                    return c.u >= 128.f && c.u < 160.f && c.v >= static_cast<float>(Modeller::kPlain) + 64.f && c.v < static_cast<float>(Modeller::kPlain) + 96.f;
+                });
+                check(drawn, "gravestone samples its own tile drawing in both views");
             }
         }
     }
