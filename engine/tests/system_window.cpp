@@ -11,6 +11,7 @@
 #include "tests/no_window.h"
 #include "tests/system_checks.h"
 #include "tests/system_events.h"
+#include "system/windows_parts.h"  // last, because windows.h has short names of its own
 
 using namespace beyond;
 
@@ -294,6 +295,40 @@ SDL_Event press(SDL_Scancode key, int with = KMOD_NONE, int repeat = 0) {
     return event;
 }
 
+#if defined(_WIN32)
+// SDL sets the window style anew on each of these three paths. A popup here can leave desktop captures on an old frame.
+void check_desktop() {
+    Window window;
+    WindowSettings settings = settings_for(800, 600);
+    settings.hidden = false;
+    settings.full_screen = true;
+    if (!open(window, settings, "start in full screen")) return;
+    const HWND handle = handle_of(window.handle());
+    const auto full = [&](const std::string& when) {
+        take(window);
+        RECT client = {};
+        POINT corner = {};
+        const Display display = window.display();
+        check(handle && !(GetWindowLongW(handle, GWL_STYLE) & (WS_POPUP | WS_CAPTION | WS_THICKFRAME)), "full screen without a popup or a frame " + when);
+        check(GetClientRect(handle, &client) && ClientToScreen(handle, &corner) && corner.x == display.x && corner.y == display.y &&
+                  client.right == display.width && client.bottom == display.height,
+              "the window fills the display " + when);
+    };
+    full("at the start");
+    window.take_switch(press(SDL_SCANCODE_F11));
+    take(window);
+    check(window.width() == settings.width && window.height() == settings.height && (GetWindowLongW(handle, GWL_STYLE) & WS_CAPTION),
+          "the window has its size and frame again");
+    window.take_switch(press(SDL_SCANCODE_RETURN, KMOD_LALT));
+    full("after Alt+Enter");
+    SDL_MinimizeWindow(window.handle());
+    take(window);
+    SDL_RestoreWindow(window.handle());
+    full("after restoring the window");
+    window.close();
+}
+#endif
+
 // The keys that change between a window and the full screen, wherever there are windows.
 void check_switch() {
     Window window;
@@ -358,6 +393,9 @@ int main(int, char**) {
     check_end();
     check_fixed();
     check_switch();
+#if defined(_WIN32)
+    check_desktop();
+#endif
     check_messages();
     check_failure();
     SDL_Quit();
