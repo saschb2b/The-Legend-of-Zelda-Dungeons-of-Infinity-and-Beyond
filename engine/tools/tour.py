@@ -484,6 +484,8 @@ WALKS = {
     # How fast the game was, for somebody who plays and then goes to the options of the first menu
     'device': (None, play(1, 6), '''[room 3] [clear] +620 SELECT +8 up up =row_4 A down A +80 =Room A =menu_home up up A =options_Game L =options_About_row_0 =60_a_second
         @device X =says_Copied @device-copied B =menu_home'''),
+    # A mace can outlive its soldier while friends move between rooms. Draw it, then check contact with the player.
+    'loose-mace': (None, play(0, 12), '''[room 0] [clear] +20 [spawn oSoldierWeapon_Mace 24 0] +20 =playing [spawn oSoldierWeapon_Mace 0 0] +30 =playing'''),
     # A file with the players that nobody can read
     'broken': ('damaged', MENU, '''@told A +30 =menu_home @home'''),
     'cursed': (None, play(0, 2), '''[set global Cursed 1] [set global CurseEffectStr Slippery_ice] [set global CurseTaskStr Defeat_enemies] [set global CurseTaskCount 12] SELECT +8 @pause B +10
