@@ -50,6 +50,7 @@ struct AppListTalk {
 struct AboutProgram {
     std::string version = "dev";  // or "3.0.0", or "3.0.0-beta.2"
     UpdateState update;
+    bool can_replace = false;  // belongs to the installation, even when an update is cancelled
     std::vector<std::string> asked;
     Device device;
     std::string chip;   // that draws, as its driver calls it

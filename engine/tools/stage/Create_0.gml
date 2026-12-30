@@ -1008,9 +1008,10 @@ function MenuState() {
     if (oMenu.Page == "together") return "menu " + TogetherState(oMenu.Together);
     if (oMenu.Page == "options") return "menu " + OptionsState(oMenu.Options) + BehindState();
     if (oMenu.Page == "statistics") return "menu " + StatisticsState(oMenu.Statistics);
+    var notice = oMenu.Page == "home" && oMenu.Update.notice != "" ? " notice " + oMenu.Update.notice : "";
     return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Page == "home" ? " " + beyond_in_english(NovaHome_RowName(NovaMenu_HomeRows()[oMenu.Focus])) : "") + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
         + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "") + (oMenu.Page == "benchmark" ? " says " + beyond_in_english(global.NovaBenchTold.notice) : "")
-        + (oMenu.Page == "setup" || oMenu.Page == "challenges" ? " with " + DraftState(oMenu.Draft) : "") + " as " + global.Users[global.UserIndex].Name;
+        + (oMenu.Page == "setup" || oMenu.Page == "challenges" ? " with " + DraftState(oMenu.Draft) : "") + " as " + global.Users[global.UserIndex].Name + notice;
 }
 // Whoever drags the size of the buttons on the glass sees them over the title
 function BehindState() {

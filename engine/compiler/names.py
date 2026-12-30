@@ -132,7 +132,7 @@ for line in '''
     R percent
     T available installed message notes state
     A lines device places
-    B copies log_before ours preview
+    B copies log_before ours preview can_replace
     A picked
     B busy can_undo carried
     R better drawing longest picture_time rate shader_time slowest

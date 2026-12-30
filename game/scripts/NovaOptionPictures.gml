@@ -417,6 +417,7 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
         case "assist_rupees":
             for (var i = 0; i < 3; i++) NovaOptions_DrawThing(sItem_Rupee, i, px - 26 + i * 26, py + (i == 1 ? 5 : -2), 2, value ? c_white : #70667E);
             break;
+        case "check_updates":
         case "updates": NovaOptions_DrawThing(sItem_Treasure, 0, px, py, 2.4); break;
         case "credits":
             NovaOptions_DrawHero(LinkCharacter.Girl, NovaPose.Down, px - 27, py - 6, 1.7, #A89CB8);

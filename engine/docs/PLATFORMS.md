@@ -63,13 +63,15 @@ The browser is different: the page there has to have a button, because only a ta
 
 ## Updates
 
-`Options > About > Updates` asks GitHub for the newest release, shows what has changed and installs it. The scripts (`game/scripts/NovaUpdates.gml`) draw the page and call three functions of the program:
+The first menu offers **Options > Game > Check for updates** only when `can_replace` is true. It starts off. The first visit each local day with it on requests the usual release list. Only an unread version gets a mark. Errors stay quiet. The device keeps the day, installed version, unread version and last version read in `options.ini` under `[Updates]`. Only the player's confirmation on the notes page can start a download.
+
+**Updates** on the first menu or under **Options > About** asks GitHub for the newest release, shows what has changed and installs it. The scripts (`game/scripts/NovaUpdates.gml`) draw the page and call three functions of the program:
 
 | Function | |
 | --- | --- |
 | `beyond_version()` | `"3.0.0"`, `"3.0.0-beta.2"` or `"3.0.0-rc.1"`, or `"dev"` for a build that has no number |
 | `beyond_update(action)` | `"check"`, `"install"`, `"restart"`, `"cancel"`. Returns at once |
-| `beyond_update_state()` | A struct: `state`, `message` a sentence for the player or `""`, `percent`, `installed`, `available` a version or `""`, `preview` whether that one is a pre-release, `notes` what has changed since the installed version, newest first |
+| `beyond_update_state()` | A struct: `state`, `message` a sentence for the player or `""`, `percent`, `installed`, `available` a version or `""`, `preview` whether that one is a pre-release, `can_replace` whether this copy is configured for in-place updates and is not a guest, `notes` what has changed since the installed version, newest first |
 
 | State | Meaning | What the player can do |
 | --- | --- | --- |

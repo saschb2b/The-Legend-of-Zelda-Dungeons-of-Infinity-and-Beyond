@@ -507,6 +507,21 @@ void try_steady_fire(TestEngine& test) {
     check(light.burning().steady(), "the fire setting alone can keep the fire steady");
 }
 
+void try_update_state(TestEngine& test) {
+    AboutProgram& about = test.engine->about;
+    const auto can_replace = [&] { return part(test.call("beyond_update_state"), "can_replace"); };
+    check_value(can_replace(), false, "without an updater the program cannot replace itself");
+    about.can_replace = true;
+    check_value(can_replace(), true, "the first room can ask before an update check");
+    check(about.asked.empty() && about.update.state == "idle", "asking what is possible starts nothing");
+    test.engine->files.set_guest(true);
+    check_value(can_replace(), false, "guests cannot ask for updates");
+    test.engine->files.set_guest(false);
+    about.update = {};
+    check_value(can_replace(), true, "clearing an update leaves the capability intact");
+    about.can_replace = false;
+}
+
 // What Options > About says about the device, and what a player can send us.
 void try_device(TestEngine& test, const std::string& folder) {
     AboutProgram& about = test.engine->about;
@@ -769,6 +784,7 @@ int main(int count, char** arguments) {
     try_window(test);
     try_frame_rate(test);
     try_steady_fire(test);
+    try_update_state(test);
     try_device(test, arguments[2]);
     try_benchmark(test, arguments[2]);
     try_words(test, arguments[2]);

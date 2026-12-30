@@ -30,7 +30,8 @@ function NovaFirst_HasChosen() {
         Display: ["Camera", "FrameLimit", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "IntegerScale", "RunTimer", "Shoulder", "SmoothMotion", "SquarePixels"],
         Preferences: ["AppList", "CanSkipTitle", "Language", "Lantern", "Seasons"],
         Statistics: ["Send"],
-        Together: ["Internet"]
+        Together: ["Internet"],
+        Updates: ["Automatic"]
     };
     var sections = variable_struct_get_names(chosen);
     for (var i = 0; i < array_length(sections); i++) {

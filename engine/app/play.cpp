@@ -222,6 +222,7 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     Engine& engine = *engine_;
     start_online(scripts ? scripts->rules : 0);
     engine.about.version = version();
+    engine.about.can_replace = program.can_replace;
     engine.about.chip = chip;
     program.meanwhile();
 

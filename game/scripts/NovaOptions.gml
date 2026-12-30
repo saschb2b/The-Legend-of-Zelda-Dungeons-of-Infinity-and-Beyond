@@ -13,6 +13,7 @@ global.NovaHDView = true;
 global.NovaSlowDriver = false;
 global.NovaHDQuality = 0;  // chosen by the program, or 1 to 4
 global.NovaHDBlur = 5;
+global.NovaCheckUpdates = false;
 global.NovaAppList = true;  // the program puts the game into the list of apps, where it can
 
 // The settings of this device. A player's own are in their Prefs and under [Assist].
@@ -63,6 +64,7 @@ function NovaOptions_ReadDevice() {
     NovaPace_Set(clamp(round(ini_read_real("Display", "FrameRate", 0)), 0, 2));
     global.NovaButtonPictures = clamp(round(ini_read_real("Controls", "ButtonPictures", 0)), 0, NovaPadFamily.Steam);
     NovaTouch_Load();
+    global.NovaCheckUpdates = ini_read_real("Updates", "Automatic", 0) == 1;
     global.NovaAppList = ini_read_real("Preferences", "AppList", 1) == 1;
     global.NovaLantern = ini_read_real("Preferences", "Lantern", 1) == 1;
 }
@@ -161,6 +163,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (array_length(global.NovaLanguages) > 1) array_insert(rows, 0, "language");
             if (beyond_app_list()) array_push(rows, "app_list");
             if (beyond_statistics()) array_push(rows, "statistics");
+            if (title && beyond_update_state().can_replace) array_push(rows, "check_updates");
             return rows;
         case "display":
             var rows = ["hd2d"];
@@ -214,6 +217,7 @@ function NovaOption_Info(row) {
         case "skip_title": return {label: Say("options.skip_title"), kind: "toggle", fallback: 1, help: Say("options.skip_title.help")};
         case "seasons": return {label: Say("options.seasons"), kind: "toggle", fallback: 1, help: Say("options.seasons.help")};
         case "lantern": return {label: Say("options.lantern"), kind: "toggle", fallback: 1, help: Say("options.lantern.help")};
+        case "check_updates": return {label: Say("options.check_updates"), kind: "toggle", fallback: 0, help: Say("options.check_updates.help")};
         case "app_list": return {label: Say("options.app_list"), kind: "toggle", fallback: 1, help: Say("options.app_list.help")};
         case "statistics": return {label: Say("options.statistics"), kind: "link", fallback: 0, help: Say("options.statistics.help")};
         case "hd2d": return {label: Say("options.hd2d"), kind: "toggle", fallback: global.NovaSlowDriver ? 0 : 1, help: NovaVista_OnlySky() ? Say("options.hd2d_slow.help") : Say("options.hd2d.help")};
@@ -268,6 +272,7 @@ function NovaOption_Get(row) {
         case "crt": return prefs[Pref.CRT] ? 1 : 0;
         case "seasons": return global.NovaSeasons ? 1 : 0;
         case "lantern": return global.NovaLantern ? 1 : 0;
+        case "check_updates": return global.NovaCheckUpdates ? 1 : 0;
         case "app_list": return global.NovaAppList ? 1 : 0;
         case "gore": return global.Gore ? 1 : 0;
         case "hd2d": return global.NovaHDView ? 1 : 0;
@@ -324,6 +329,11 @@ function NovaOption_Set(row, value) {
         case "lantern":
             global.NovaLantern = value == 1;
             NovaOption_Write("Preferences", "Lantern", value);
+            break;
+        case "check_updates":
+            global.NovaCheckUpdates = value == 1;
+            NovaOption_Write("Updates", "Automatic", value);
+            if (!global.NovaCheckUpdates) NovaOption_Forget("Updates", "Unread");
             break;
         case "app_list":
             global.NovaAppList = value == 1;
@@ -464,7 +474,7 @@ function NovaOptions_Reset(state) {
         NovaTouch_ForgetLayouts();
     }
     if (tab == "display") NovaHDRPage_Defaults();
-    var rows = NovaOption_Rows(tab, true);
+    var rows = NovaOption_Rows(tab, true, tab == "game" && state.context == "title");
     for (var i = 0; i < array_length(rows); i++) {
         var info = NovaOption_Info(rows[i]);
         if (info.kind != "link") NovaOption_Set(rows[i], info.fallback);

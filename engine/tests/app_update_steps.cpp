@@ -2,7 +2,7 @@
 #include <string>
 #include <vector>
 
-#include "app/update_steps.h"
+#include "app/updates.h"
 #include "language/keys.h"
 #include "tests/system_checks.h"
 
@@ -43,6 +43,23 @@ UpdateSteps checked(const std::string& installed, const UpdateSteps::Platform& p
     check_state(steps, "checking", "Looking for a new version...", "while it looks");
     steps.listed(list);
     return steps;
+}
+
+void check_replacement() {
+    Updates::Request request{"2.3.0", "https://a.b/releases", "game", kPc};
+    check(request.can_replace(), "a PC can replace its program before asking for a list");
+    request.platform = kHandheld;
+    check(request.can_replace(), "a handheld can replace its program too");
+    for (const auto& platform : {kWebsite, kPhone, kStore, kLaunched}) {
+        request.platform = platform;
+        check(!request.can_replace(), "a page, a store or a launcher brings the new program");
+    }
+    request.platform = kPc;
+    request.program.clear();
+    check(!request.can_replace(), "there is no program to replace");
+    request.program = "game";
+    request.address.clear();
+    check(!request.can_replace(), "updates are disabled");
 }
 
 void check_choice() {
@@ -247,6 +264,7 @@ void check_problems() {
 }  // namespace
 
 int main() {
+    check_replacement();
     check_choice();
     check_previews();
     check_good_way();

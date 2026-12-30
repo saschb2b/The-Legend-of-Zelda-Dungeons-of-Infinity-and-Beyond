@@ -53,6 +53,7 @@ public:
         const Pack& pack;
         const NativeCode* scripts;  // the game's scripts as C++ code, nullptr to interpret those in the game file
         std::function<void()> meanwhile;  // called as often as possible while start() runs, so that something can go on
+        bool can_replace = false;  // the first room can ask before the first step
     };
 
     Play();
