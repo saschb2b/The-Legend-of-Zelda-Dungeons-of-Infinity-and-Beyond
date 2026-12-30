@@ -6,6 +6,19 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.1.1 (2026-12-30)
+
+Let the first menu tell you when a new version is ready. This update also clears up white menus when you join a friend and fixes stale screenshots on Windows. [Its page](docs/releases/v3.1.1.md) has pictures.
+
+### Highlights
+
+- **A little gold dot beside Updates can tell you when a new version is out.** If your copy can install updates, turn on Check for updates under Options > Game on the first menu. The game asks GitHub once a day and waits for you to choose when to install.
+- **Guests can read the menus when playing together online.** On some pairs of graphics cards, a guest saw bright white panels instead of the words and pictures in Pause and Items.
+
+### Fixes
+
+- **Fullscreen screenshots on Windows should show the current picture.** On some graphics cards Print Screen could show the last picture from before Alt+Tab and Game Bar could stay hidden.
+
 ## 3.1.0 (2026-12-30)
 
 Up to four friends can explore the same dungeon on separate devices at home. In Rebel Village, take a turn at the ice table or step onto the dance floor. Back in the dungeon, choose a shoulder or strike with the right stick from above. [Its page](docs/releases/v3.1.0.md) has pictures.

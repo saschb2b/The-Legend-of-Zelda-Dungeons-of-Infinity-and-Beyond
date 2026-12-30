@@ -18,6 +18,7 @@ Pictures are whole frames of the game as a player sees it, in `docs/images/TAG/`
 
 - [Playing on your system](../PLATFORMS.md): files, first start, updates, saves.
 - [Updating from a 3.0 beta](pre-releases.md)
+- [3.1.1](v3.1.1.md): Optional update reminders, readable guest menus and current screenshots on Windows.
 - [3.1.0](v3.1.0.md): Play together on your home network, try two arcade games, strike with the right stick and time your run.
 - [3.0.1](v3.0.1.md): Shop prices stay in view, the controls on an upright phone go back to their usual places, and the first start on Low is quicker.
 - [3.0.0](v3.0.0.md): A new dungeon every run in HD-2D. Up to four can play together on one screen or over the internet.
