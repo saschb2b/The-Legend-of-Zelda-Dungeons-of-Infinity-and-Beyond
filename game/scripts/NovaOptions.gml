@@ -38,6 +38,7 @@ function NovaOptions_Load() {
 
 // Those of them that no adventure ever notices: how it looks, and what one holds in one's hands. Out of the open file
 function NovaOptions_ReadDevice() {
+    NovaCustom_Settings();
     var calm = clamp(round(ini_read_real("Accessibility", "AtFirst", 0)), 0, 3);
     var still = (calm & 1) != 0;
     global.NovaBetweenRooms = clamp(round(ini_read_real("Accessibility", "BetweenRooms", still ? 1 : 0)), 0, 2);
@@ -151,7 +152,7 @@ function NovaOptions_State(context) {
     NovaLanguage_Find();
     var tabs = ["game", "display", "audio", "controls", "accessibility"];
     if (context == "title") array_push(tabs, "about");
-    return {context: context, origin: "options", tabs: tabs, tab: 0,
+    return {context: context, origin: "options", custom: false, tabs: tabs, tab: 0,
         rows: NovaOption_Rows(tabs[0], false, context == "title"), focus: 0, memory: array_create(array_length(tabs), ""),
         page: "list", list: NovaList_New(), confirm: "", confirm_focus: 0,
         device: Input_Index.Gamepad, bind_focus: 1, bind_key: 0, bind_list: NovaList_New(), capture: false, chosen: false, notice: "", notice_time: 0, statistics: undefined, hdr: undefined};
@@ -166,6 +167,11 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (beyond_app_list()) array_push(rows, "app_list");
             if (beyond_statistics()) array_push(rows, "statistics");
             if (title && beyond_update_state().can_replace) array_push(rows, "check_updates");
+            if (title && NovaCustom_Mode() > 0) array_push(rows, "custom_files");
+            return rows;
+        case "custom":
+            var rows = ["custom_reload", "custom_music", "custom_heroes"];
+            if (NovaCustom_Mode() == 2) array_insert(rows, 0, "custom_open");
             return rows;
         case "display":
             var rows = ["hd2d"];
@@ -179,7 +185,10 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             array_push(rows, "frame_rate");
             if (title) array_push(rows, "benchmark");
             return rows;
-        case "audio": return ["music", "sfx", "vibration"];
+        case "audio":
+            var rows = ["music", "sfx", "vibration"];
+            if (global.NovaCustom.songs > 0) array_push(rows, "custom_music");
+            return rows;
         case "controls":
             var rows = ["gamepad", "keyboard", "button_layout", "button_pictures"];
             if (complete || NovaHands_OptionShown()) array_push(rows, "right_stick");
@@ -204,7 +213,7 @@ function NovaOptions_TabNames(state) {
 
 // Those of the open tab. They come and go with the display, its HDR and the size of the window, and the marker stays on its row, whatever number that has then
 function NovaOptions_Rows(state) {
-    var rows = NovaOption_Rows(state.tabs[state.tab], false, state.context == "title");
+    var rows = NovaOption_Rows(state.custom ? "custom" : state.tabs[state.tab], false, state.context == "title");
     if (!array_equals(rows, state.rows)) {
         var at = array_get_index(rows, state.rows[state.focus]);
         state.focus = at >= 0 ? at : min(state.focus, array_length(rows) - 1);
@@ -223,6 +232,11 @@ function NovaOption_Info(row) {
         case "skip_title": return {label: Say("options.skip_title"), kind: "toggle", fallback: 1, help: Say("options.skip_title.help")};
         case "seasons": return {label: Say("options.seasons"), kind: "toggle", fallback: 1, help: Say("options.seasons.help")};
         case "lantern": return {label: Say("options.lantern"), kind: "toggle", fallback: 1, help: Say("options.lantern.help")};
+        case "custom_files": return {label: Say("options.custom_files"), kind: "link", fallback: 0, help: Say("options.custom_files.help")};
+        case "custom_open": return {label: Say("options.custom_open"), kind: "link", fallback: 0, help: Say("options.custom_open.help")};
+        case "custom_reload": return {label: Say("options.custom_reload"), kind: "link", fallback: 0, help: Say("options.custom_reload.help")};
+        case "custom_music": return {label: Say("options.custom_music"), kind: "toggle", fallback: 1, help: Say("options.custom_music.help")};
+        case "custom_heroes": return {label: Say("options.custom_heroes"), kind: "toggle", fallback: 1, help: Say("options.custom_heroes.help")};
         case "check_updates": return {label: Say("options.check_updates"), kind: "toggle", fallback: 0, help: Say("options.check_updates.help")};
         case "app_list": return {label: Say("options.app_list"), kind: "toggle", fallback: 1, help: Say("options.app_list.help")};
         case "statistics": return {label: Say("options.statistics"), kind: "link", fallback: 0, help: Say("options.statistics.help")};
@@ -279,6 +293,8 @@ function NovaOption_Get(row) {
         case "crt": return prefs[Pref.CRT] ? 1 : 0;
         case "seasons": return global.NovaSeasons ? 1 : 0;
         case "lantern": return global.NovaLantern ? 1 : 0;
+        case "custom_music": return global.NovaCustom.music ? 1 : 0;
+        case "custom_heroes": return global.NovaCustom.heroes ? 1 : 0;
         case "check_updates": return global.NovaCheckUpdates ? 1 : 0;
         case "app_list": return global.NovaAppList ? 1 : 0;
         case "gore": return global.Gore ? 1 : 0;
@@ -337,6 +353,15 @@ function NovaOption_Set(row, value) {
         case "lantern":
             global.NovaLantern = value == 1;
             NovaOption_Write("Preferences", "Lantern", value);
+            break;
+        case "custom_music":
+            global.NovaCustom.music = value == 1;
+            NovaOption_Write("Custom", "Music", value);
+            break;
+        case "custom_heroes":
+            global.NovaCustom.heroes = value == 1;
+            NovaOption_Write("Custom", "Characters", value);
+            LinkSprites_Load();
             break;
         case "check_updates":
             global.NovaCheckUpdates = value == 1;
@@ -479,7 +504,7 @@ function NovaOptions_Reset(state) {
         NovaRemap_Notice(state, Say("options.device.restored"));
         return;
     }
-    var tab = state.tabs[state.tab];
+    var tab = state.custom ? "custom" : state.tabs[state.tab];
     if (tab == "controls") {
         NovaRemap_Reset(Input_Index.Gamepad);
         NovaRemap_Reset(Input_Index.Keyboard);
@@ -561,6 +586,12 @@ function NovaOptions_Step(state, close) {
         state.page = "list";
         return state.origin == "controls" ? "close" : "";
     }
+    if (close && state.custom) {
+        NovaOptions_Custom(state, false);
+        audio_play_sound(Sound_Throw, 1, false);
+        input_clear_momentary(true);
+        return "";
+    }
     if (close) {
         NovaHDR_Leave();
         global.NovaOptionsLook = {row: "", until: 0, motion: undefined};
@@ -570,7 +601,7 @@ function NovaOptions_Step(state, close) {
     }
 
     var tab_delta = NovaPage_Turned();
-    if (tab_delta != 0) {
+    if (!state.custom && tab_delta != 0) {
         var tabs = array_length(state.tabs);
         state.memory[state.tab] = state.rows[state.focus];
         state.tab = (state.tab + tab_delta + tabs) mod tabs;
@@ -593,6 +624,7 @@ function NovaOptions_Step(state, close) {
         state.focus = (state.focus + way.y + count) mod count;
         audio_play_sound(Sound_Text, 1, false);
     }
+    if (state.custom && (way.x != 0 || way.y != 0)) state.notice = "";
     var row = rows[state.focus];
     var info = NovaOption_Info(row);
     if (way.x != 0 || way.y != 0 || confirm) NovaList_Return(state.list);
@@ -609,7 +641,14 @@ function NovaOptions_Step(state, close) {
     audio_play_sound(Sound_TextDone, 1, false);
     input_clear_momentary(true);
     if (info.kind == "toggle" || info.kind == "choice") NovaOption_Set(row, NovaOption_Next(info, NovaOption_Get(row), 1));
-    else if (row == "gamepad") NovaOptions_OpenDevice(state, Input_Index.Gamepad);
+    else if (row == "custom_files") NovaOptions_Custom(state, true);
+    else if (row == "custom_open") {
+        if (!NovaCustom_Open()) NovaRemap_Notice(state, Say("options.custom_failed"));
+    } else if (row == "custom_reload") {
+        NovaCustom_Reload(true);
+        var files = global.NovaCustom;
+        NovaRemap_Notice(state, files.skipped > 0 ? Say("options.custom_skipped", {count: files.skipped}) : Say("options.custom_ready"));
+    } else if (row == "gamepad") NovaOptions_OpenDevice(state, Input_Index.Gamepad);
     else if (row == "keyboard") NovaOptions_OpenDevice(state, Input_Index.Keyboard);
     else if (row == "statistics") {
         state.statistics = NovaStatistics_New(false);
@@ -639,7 +678,16 @@ function NovaOptions_Layout(low = 106, beside = false) {
     return layout;
 }
 
+function NovaOptions_Custom(state, opened) {
+    state.custom = opened;
+    state.notice = "";
+    var rows = NovaOptions_Rows(state);
+    state.focus = opened ? 0 : max(0, array_get_index(rows, "custom_files"));
+    NovaList_Begin(state.list);
+}
+
 function NovaOptions_Trail(state) {
+    if (state.custom) return [Say("menus.options"), Say("options.custom_files")];
     if (state.page == "device" || (state.page == "confirm" && state.confirm == "device"))
         return [state.origin == "controls" ? Say("menus.paused") : Say("menus.options"), state.device == Input_Index.Gamepad ? Say("options.gamepad") : Say("options.keyboard")];
     if (state.page == "hdr") return [Say("menus.options"), Say("options.hdr_white")];
@@ -764,6 +812,7 @@ function NovaOptions_DrawList(state) {
     NovaUI_Panel(layout.picture_x, layout.list_y, layout.picture_w, layout.picture_h);
     NovaOptions_DrawPicture(state, row, layout.picture_x + 5, layout.list_y + 5, layout.picture_w - 10, layout.picture_h - 10);
     var says = about && NovaRemap_HasNotice(state) ? {label: Say("options.about.device"), help: state.notice} : NovaOption_Info(row);
+    if (state.custom && NovaRemap_HasNotice(state)) says = {label: Say("options.custom_files"), help: state.notice};
     if (layout.tall) NovaMenu_HelpBeside(says.label, says.help, layout.picture_x, layout.help_y, layout.picture_w, layout.help_h);
     else NovaMenu_HelpPanel(says.label, says.help, layout.help_y, layout.help_h);
     if (about) NovaDevice_Draw(device, layout.list_x + 14, foot_w, layout.tall ? layout.list_y + layout.list_h : 218);
@@ -850,7 +899,7 @@ function NovaOptions_DrawQuestion(state) {
             question = Say("options.restore.controls");
             detail = NovaTouch_There() ? Say("options.restore.controls.touch") : Say("options.restore.controls.detail");
             break;
-        case "game": question = Say("options.restore.game"); break;
+        case "game": question = state.custom ? Say("options.restore.custom") : Say("options.restore.game"); break;
         case "display": question = Say("options.restore.display"); break;
         case "audio": question = Say("options.restore.audio"); break;
         case "accessibility": question = Say("options.restore.accessibility"); break;
@@ -859,7 +908,7 @@ function NovaOptions_DrawQuestion(state) {
 }
 
 // What is seen of them: another text means another page
-function NovaOptions_Shown(state) { return "options " + (state.page == "layout" ? "list" : state.page) + string(state.tab) + (state.page == "statistics" ? NovaStatistics_Shown(state.statistics) : ""); }
+function NovaOptions_Shown(state) { return "options " + (state.page == "layout" ? "list" : state.page) + string(state.tab) + (state.custom ? " custom" : "") + (state.page == "statistics" ? NovaStatistics_Shown(state.statistics) : ""); }
 
 function NovaOptions_Draw(state, alpha = 1) {
     NovaTouch_SetUse(NovaTouchUse.Page); // also over the room behind the page that moves the buttons
@@ -881,7 +930,11 @@ function NovaOptions_Draw(state, alpha = 1) {
     if (device) NovaRemap_Draw(state);
     else if (state.page == "hdr") NovaHDRPage_Draw(state.hdr);
     else {
-        NovaMenu_Tabs(NovaOptions_TabNames(state), state.tab, NovaOptions_Layout().tabs_y);
+        if (state.custom) {
+            var files = global.NovaCustom;
+            var found = Say("options.custom_found", {looks: files.pictures, songs: files.songs});
+            NovaUI_Text(200, NovaOptions_Layout().tabs_y, found, NovaUI_Fitting(found, 315, 0.95), NovaGold, 0.5);
+        } else NovaMenu_Tabs(NovaOptions_TabNames(state), state.tab, NovaOptions_Layout().tabs_y);
         NovaOptions_DrawList(state);
     }
     if (state.page == "confirm") NovaOptions_DrawQuestion(state);

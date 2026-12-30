@@ -425,6 +425,15 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
         case "assist_rupees":
             for (var i = 0; i < 3; i++) NovaOptions_DrawThing(sItem_Rupee, i, px - 26 + i * 26, py + (i == 1 ? 5 : -2), 2, value ? c_white : #70667E);
             break;
+        case "custom_music": NovaOptions_DrawBars(px, py - 30, value * 10, false); break;
+        case "custom_files":
+        case "custom_reload":
+        case "custom_open":
+        case "custom_heroes":
+            if (row != "custom_heroes" && global.NovaCustom.music) NovaOptions_DrawBars(px, py - 36, 7, false);
+            var hero = NovaCustom_Count() > LinkCharacters ? LinkCharacters : LinkCharacter.Monkey;
+            NovaOptions_DrawHero(hero, NovaFigure_Walking(), px, py + 4, 2.3);
+            break;
         case "check_updates":
         case "updates": NovaOptions_DrawThing(sItem_Treasure, 0, px, py, 2.4); break;
         case "credits":

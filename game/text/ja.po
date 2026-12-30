@@ -4851,6 +4851,81 @@ msgctxt "options.check_updates.help"
 msgid "Ask GitHub once a day from the main menu. You choose when to install."
 msgstr "メインメニューで1日1回、GitHubに更新があるか確認します。インストールするタイミングは自分で選べます。"
 
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_files"
+msgid "Custom files"
+msgstr "カスタムファイル"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_files.help"
+msgid "Add your own songs and hero outfits in the Custom folder beside your saves."
+msgstr "セーブフォルダーのとなりの Custom に好きな音楽や勇者の姿を追加できます。"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_open"
+msgid "Open folder"
+msgstr "フォルダーを開く"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_open.help"
+msgid "Put songs in Music and hero sheets in Characters. Then reload the files here."
+msgstr "音楽は Music に、勇者の画像は Characters に入れて、ここで読み込み直します。"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_reload"
+msgid "Reload files"
+msgstr "読み込み直す"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_reload.help"
+msgid "Check the Custom folder again after adding, changing or removing files."
+msgstr "ファイルを追加、変更、削除したら Custom を読み込み直します。"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_music"
+msgid "My music"
+msgstr "自分の音楽"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_music.help"
+msgid "Put Ogg or WAV songs in Music/Castle for the castle, or Music/Everywhere for most places."
+msgstr "城の音楽は Music/Castle に、共通の音楽は Music/Everywhere に Ogg か WAV で入れます。"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_heroes"
+msgid "My outfits"
+msgstr "勇者の姿"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_heroes.help"
+msgid "A 128 × 448 PNG in Characters adds a look. In Characters/Monkey it replaces Monkey."
+msgstr "128 × 448 の PNG を Characters に入れると姿が増え、Characters/Monkey ならサルの姿が変わります。"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_failed"
+msgid "Couldn’t open the folder. Look for Custom beside the saves folder."
+msgstr "開けませんでした。セーブフォルダーのとなりの Custom を探してください。"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_found"
+msgid "Outfits {looks}   Music tracks {songs}"
+msgstr "勇者の姿 {looks}　音楽 {songs}"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_skipped"
+msgid "Files skipped {count}. Check the picture size or song format."
+msgstr "{count} 件スキップ。画像サイズや音楽の種類を確認してください。"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.restore.custom"
+msgid "Use your music and outfits again?"
+msgstr "自分の音楽と勇者の姿を再び使いますか？"
+
+#. Confirmation after checking the Custom folder again.
+msgctxt "options.custom_ready"
+msgid "Files reloaded."
+msgstr "読み込み完了。"
+
 msgctxt "options.app_list"
 msgid "App list"
 msgstr "アプリ一覧"

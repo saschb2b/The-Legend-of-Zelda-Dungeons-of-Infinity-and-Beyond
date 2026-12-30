@@ -7,7 +7,7 @@ function NovaCharacter_Name(character) { return Say(["menus.setup.heroes.1", "me
 
 #macro NovaFigureW 24
 #macro NovaFigureH 30
-#macro NovaFigureRows LinkCharacter.Taper
+#macro NovaFigureRows (NovaCustom_Count() > LinkCharacters ? NovaCustom_Count() : LinkCharacter.Taper)
 
 enum NovaPose {
     Down,
@@ -59,7 +59,7 @@ function NovaFigures_Make() {
     gpu_set_texfilter(false);
     draw_clear_alpha(c_black, 0);
     for (var character = 0; character < NovaFigureRows; character++) {
-        var dressed = character == global.NovaFiguresDress[0];
+        var dressed = character == global.NovaFiguresDress[0] && global.LinkCharacterPal[character] != noone;
         if (dressed) PixelRender(false, false, true, global.LinkCharacterPal[character], global.NovaFiguresDress[1] + min(global.NovaFiguresDress[2], 1), false, []);
         for (var pose = 0; pose < NovaPose.Count; pose++) {
             var sheet = global.LinkCharacterSpr[character];

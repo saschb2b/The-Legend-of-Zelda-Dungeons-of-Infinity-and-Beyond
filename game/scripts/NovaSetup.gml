@@ -8,15 +8,17 @@ function NovaSetup_Key(player) { return "Player" + string(player); }
 
 // Each player's last setup is remembered as 14 plain numbers, because an ini file cannot hold the quotes of JSON
 function NovaSetup_Save() {
-    var text = string(Draft.character) + "," + string(Draft.bonus);
+    var text = string(Draft.character < LinkCharacters ? Draft.character : LinkCharacter.Link) + "," + string(Draft.bonus);
     for (var i = 0; i < NovaChallengeCount; i++) text += "," + string(Draft.challenges[i]);
     ini_open("nova-menu.ini");
+    NovaCustom_Remember(global.UserIndex, Draft.character);
     ini_write_string("Setup", NovaSetup_Key(global.UserIndex), text);
     ini_close();
 }
 
 function NovaSetup_Forget(player) {
     ini_open("nova-menu.ini");
+    NovaCustom_Remember(player, -1);
     ini_key_delete("Setup", NovaSetup_Key(player));
     ini_close();
 }
@@ -25,12 +27,13 @@ function NovaSetup_Forget(player) {
 function NovaSetup_Load(player) {
     var draft = NovaSetup_Empty();
     ini_open("nova-menu.ini");
+    var chosen = NovaCustom_Find(ini_read_string("Looks", NovaSetup_Key(player), ""));
     var parts = string_split(ini_read_string("Setup", NovaSetup_Key(player), ""), ",");
     ini_close();
     var valid = array_length(parts) == 2 + NovaChallengeCount;
     for (var i = 0; valid && i < array_length(parts); i++) valid = parts[i] != "" && string_digits(parts[i]) == parts[i];
     if (valid) {
-        draft.character = clamp(real(parts[0]), 0, LinkCharacters - 1);
+        draft.character = chosen >= 0 ? chosen : clamp(real(parts[0]), 0, LinkCharacters - 1);
         draft.bonus = clamp(real(parts[1]), 0, GearItems - 1);
         for (var i = 0; i < NovaChallengeCount; i++) draft.challenges[i] = clamp(real(parts[2 + i]), 0, i < ChallengeOptionCount ? 3 : 1);
     } else draft.character = NovaSave_Summary(player).character;
@@ -60,7 +63,8 @@ function NovaSetup_Begin() {
     NovaMenu_RememberPlayer();
     NovaSetup_Save();
     NovaPlayed_Mark();
-    global.LinkCharacterIndex = Draft.character;
+    NovaCustom_Choose(Draft.character);
+    global.LinkCharacterIndex = Draft.character < LinkCharacters ? Draft.character : LinkCharacter.Link;
     global.StartingGear = Draft.bonus;
     NovaChallenges_Apply(Draft.challenges);
     global.Continue = false;
@@ -71,7 +75,7 @@ function NovaSetup_Begin() {
 
 function NovaSetup_Cycle(delta) {
     switch (Focus) {
-        case 0: Draft.character = (Draft.character + delta + LinkCharacters) mod LinkCharacters; break;
+        case 0: Draft.character = (Draft.character + delta + NovaCustom_Count()) mod NovaCustom_Count(); break;
         case 1: Draft.bonus = (Draft.bonus + delta + GearItems) mod GearItems; break;
         case 2: NovaSetup_CyclePreset(delta); break;
     }
@@ -92,7 +96,7 @@ function NovaSetup_CyclePreset(delta) {
 
 // Another character, never the same one again
 function NovaSetup_Random() {
-    var pick = irandom(LinkCharacters - 2);
+    var pick = irandom(NovaCustom_Count() - 2);
     Draft.character = pick >= Draft.character ? pick + 1 : pick;
     audio_play_sound(Sound_Text, 1, false);
     input_clear_momentary(true);
@@ -131,7 +135,8 @@ function NovaSetup_Help() {
 // How many places this one stands from the light, on the shorter way around
 function NovaSetup_HeroBeside(character) {
     var beside = character - HeroPlace;
-    return beside - round(beside / LinkCharacters) * LinkCharacters;
+    var count = NovaCustom_Count();
+    return beside - round(beside / count) * count;
 }
 
 // Where somebody stands who is so many places from it. `near` is 1 in the light, `out` counts from the first place beside it, and y from the middle of the stage
@@ -160,19 +165,21 @@ function NovaSetup_DrawHeroes() {
     NovaSoft_Draw(NovaSoft.Pool, menu.left + 2, top + 2, menu.width - 4, 78 * part, #7C70BC, 0.42);
     NovaStage_Draw(200, middle_y, 330, 38 * part, 4, 0, 8 * part, 115);
     NovaStage_Beam(200, top + 1, middle_y + 13 * part, 130);
+    var count = NovaCustom_Count();
     for (var mirrored = 1; mirrored >= 0; mirrored--) {
-        for (var far = LinkCharacters div 2; far >= 0; far--) {
-            for (var i = 0; i < LinkCharacters; i++) {
+        for (var far = min(5, count div 2); far >= 0; far--) {
+            for (var i = 0; i < count; i++) {
                 var beside = NovaSetup_HeroBeside(i);
                 if (round(abs(beside)) == far) NovaSetup_DrawHero(i, NovaSetup_HeroPlace(beside, part), middle_y, mirrored);
             }
         }
     }
-    var name = NovaCharacter_Name(Draft.character);
-    var width = NovaUI_HeadingWidth(name, 13), name_y = top + layout.stage_h - 14;
-    NovaUI_Heading(200, name_y, name, 13, 0.5);
+    var name = NovaCustom_Name(Draft.character);
+    var size = min(13, 194 / max(1, NovaUI_HeadingWidth(name, 1)));
+    var width = NovaUI_HeadingWidth(name, size), name_y = top + layout.stage_h - 14;
+    NovaUI_Heading(200, name_y, name, size, 0.5);
     if (Focus == 0) NovaMenu_Arrows(200 - width / 2 - 12, 200 + width / 2 + 12, name_y + 4.5);
-    NovaUI_Text(menu.right - 20, name_y - 3, string(Draft.character + 1) + " / " + string(LinkCharacters), 0.85, NovaQuiet, 1);
+    NovaUI_Text(menu.right - 20, name_y - 3, string(Draft.character + 1) + " / " + string(count), 0.85, NovaQuiet, 1);
     if (SetupList.hears) NovaTap_Heroes(menu.left, top, menu.width, layout.stage_h, 78 * part, width / 2 + 12);
 }
 

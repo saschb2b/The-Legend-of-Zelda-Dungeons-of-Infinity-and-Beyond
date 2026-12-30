@@ -256,7 +256,11 @@ function User_LoadGame(){
 	global.ContinueLevel = global.Users[global.UserIndex].SaveData.Level;
 
 	global.LinkCharacterIndex = global.Users[global.UserIndex].SaveData.LinkCharacterIndex;
-	with(oLink) Link_LoadCharacterIndex();
+	with(oLink){
+		// The provisional hero may have worn a local sheet. No second set of his poses can stay behind for a later invitation.
+		if(global.NovaCustom.pictures > 0 && !NovaParty_IsOn() && sprite_exists(global.LinkSpr_Stand_Down)) LinkSprites_Destroy();
+		Link_LoadCharacterIndex();
+	}
 
 	global.ItemData = StructCopy(global.Users[global.UserIndex].SaveData.ItemData);
 

@@ -4949,6 +4949,81 @@ msgctxt "options.check_updates.help"
 msgid "Ask GitHub once a day from the main menu. You choose when to install."
 msgstr "Consulta GitHub una vez al día desde el menú principal. Tú decides cuándo instalar."
 
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_files"
+msgid "Custom files"
+msgstr "Archivos propios"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_files.help"
+msgid "Add your own songs and hero outfits in the Custom folder beside your saves."
+msgstr "Añade música y trajes en la carpeta Custom, junto a tus partidas."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_open"
+msgid "Open folder"
+msgstr "Abrir carpeta"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_open.help"
+msgid "Put songs in Music and hero sheets in Characters. Then reload the files here."
+msgstr "Pon las canciones en Music y las hojas en Characters. Luego recarga aquí."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_reload"
+msgid "Reload files"
+msgstr "Recargar"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_reload.help"
+msgid "Check the Custom folder again after adding, changing or removing files."
+msgstr "Vuelve a leer la carpeta Custom tras añadir, cambiar o quitar archivos."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_music"
+msgid "My music"
+msgstr "Mi música"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_music.help"
+msgid "Put Ogg or WAV songs in Music/Castle for the castle, or Music/Everywhere for most places."
+msgstr "Pon Ogg o WAV en Music/Castle para el castillo o Music/Everywhere para casi todo."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_heroes"
+msgid "My outfits"
+msgstr "Mis trajes"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_heroes.help"
+msgid "A 128 × 448 PNG in Characters adds a look. In Characters/Monkey it replaces Monkey."
+msgstr "Un PNG de 128 × 448 en Characters añade un traje. En Characters/Monkey sustituye al mono."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_failed"
+msgid "Couldn’t open the folder. Look for Custom beside the saves folder."
+msgstr "No se pudo abrir la carpeta. Busca Custom junto a las partidas guardadas."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_found"
+msgid "Outfits {looks}   Music tracks {songs}"
+msgstr "Trajes {looks}   Canciones {songs}"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_skipped"
+msgid "Files skipped {count}. Check the picture size or song format."
+msgstr "Archivos omitidos {count}. Revisa el tamaño de imagen o el formato de audio."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.restore.custom"
+msgid "Use your music and outfits again?"
+msgstr "¿Volver a usar tu música y tus trajes?"
+
+#. Confirmation after checking the Custom folder again.
+msgctxt "options.custom_ready"
+msgid "Files reloaded."
+msgstr "Archivos recargados."
+
 msgctxt "options.app_list"
 msgid "App list"
 msgstr "Lista de apps"

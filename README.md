@@ -36,6 +36,8 @@ The first start gets the original game from PortMaster by itself. After that you
 The game speaks English, French, Spanish, German and Brazilian Portuguese, and [your language is one file away](docs/TRANSLATING.md).
 [Playing on your system](docs/PLATFORMS.md) says what to open, where your saves lie and [how to update](docs/PLATFORMS.md#updates).
 
+On computers and handhelds you can [bring your own music and outfits](docs/CUSTOM-FILES.md).
+
 ## A look inside
 
 <table>

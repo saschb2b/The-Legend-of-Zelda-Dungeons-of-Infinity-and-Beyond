@@ -174,7 +174,7 @@ function NovaTell_Instead() {
 function NovaTell_Adventure(draft) {
     if (!NovaTell_On()) return;
     var gear = ["none", "rupees", "slot", "heart", "shield", "rod", "orbs", "antidote"];
-    NovaTell_Event("adventure", {hero: NovaTell_Word(global.NovaCharacterNames[draft.character]), bonus: gear[draft.bonus],
+    NovaTell_Event("adventure", {hero: NovaTell_Word(global.NovaCharacterNames[draft.character < LinkCharacters ? draft.character : LinkCharacter.Link]), bonus: gear[draft.bonus],
         challenges: NovaTell_Preset(draft.challenges), level: NovaChallenges_Level(draft.challenges), control: NovaTell_Control()});
 }
 
