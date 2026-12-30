@@ -7,6 +7,7 @@
 // Whatever does not exist (sprite, font, surface) is not drawn.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -72,6 +73,17 @@ public:
     const Sprite* find_sprite(int sprite) const;
     static const Picture& picture_of(const Sprite& sprite, double picture);
 
+    // A bank holds pictures for this display alone. While it is open new sprites go there. The game's
+    // sprite numbers and pages stay untouched, even if a bank is emptied and filled many times.
+    static constexpr int kLocalBanks = 4;
+    static bool local_sprite(int number) { return number >= kLocal; }
+    bool has_local(int bank) const {
+        return static_cast<size_t>(bank) < banks_.size() && !banks_[static_cast<size_t>(bank)].sprites.empty();
+    }
+    void begin_local(int bank);
+    void end_local();
+    void clear_local(int bank);
+
     // Asked before sprite(), sprite_ext() and sprite_stretched() draw, as long as it is set. The place is that of the sprite's origin. True
     // leaves the sprite out.
     struct Filter {
@@ -81,7 +93,8 @@ public:
     } filter;
 
     void sprite(int sprite, double picture, double x, double y);
-    void sprite_ext(int sprite, double picture, double x, double y, double xscale, double yscale, double angle, int colour, double alpha);
+    void sprite_ext(int sprite, double picture, double x, double y, double xscale, double yscale, double angle, int colour, double alpha,
+                    int costume = -1);
     void sprite_part(int sprite, double picture, double left, double top, double width, double height, double x, double y);
     void sprite_part_ext(int sprite, double picture, double left, double top, double width, double height, double x, double y,
                          double xscale, double yscale, int colour, double alpha);
@@ -278,6 +291,13 @@ private:
         int uses = 0;
         bool has_place(int width, int height);  // begins the next row if this one is full
     };
+    static constexpr int kLocal = 1 << 28, kBankSize = 4096;
+    struct Bank {
+        std::vector<Sprite> sprites;
+        std::vector<MadePage> pages;
+    };
+    std::array<Bank, kLocalBanks> banks_;
+    int local_ = -1;
     std::vector<MadePage> made_pages_;
     bool shares_pages_ = false;
     std::vector<Sprite> sprites_;

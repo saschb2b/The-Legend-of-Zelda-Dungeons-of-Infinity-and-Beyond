@@ -213,20 +213,32 @@ void Shader::keep(const OpenGL& open_gl, KeptPrograms& kept) const {
 }
 
 // One that is translated again after lose() has the same ones, and only OpenGL's places may be others.
+// Uniforms and samplers are numbered in the order of their names so different drivers assign identical handles.
 bool Shader::list_uniforms(const OpenGL& open_gl) {
     const int most = vertex.find("sampler2D") == vertex.npos ? kOfPixels : kStages;
     open_gl.UseProgram(program);
     if (samplers.empty()) samplers.push_back("gm_BaseTexture");
     int count = 0;
     open_gl.GetProgramiv(program, gl::kActiveUniforms, &count);
-    for (int i = 0; i < count; i++) {
-        char text[256] = "";
+    struct Active {
         Uniform uniform;
         uint32_t type = 0;
-        open_gl.GetActiveUniform(program, static_cast<uint32_t>(i), sizeof text, nullptr, &uniform.elements, &type, text);
-        uniform.name = text;
-        uniform.place = open_gl.GetUniformLocation(program, text);
-        if (const size_t bracket = uniform.name.find('['); bracket != std::string::npos) uniform.name.resize(bracket);
+    };
+    std::vector<Active> active;
+    active.reserve(static_cast<size_t>(std::max(count, 0)));
+    for (int i = 0; i < count; i++) {
+        char text[256] = "";
+        Active one;
+        open_gl.GetActiveUniform(program, static_cast<uint32_t>(i), sizeof text, nullptr, &one.uniform.elements, &one.type, text);
+        one.uniform.name = text;
+        one.uniform.place = open_gl.GetUniformLocation(program, text);
+        if (const size_t bracket = one.uniform.name.find('['); bracket != std::string::npos) one.uniform.name.resize(bracket);
+        active.push_back(std::move(one));
+    }
+    std::stable_sort(active.begin(), active.end(), [](const Active& a, const Active& b) { return a.uniform.name < b.uniform.name; });
+    for (Active& one : active) {
+        Uniform& uniform = one.uniform;
+        const uint32_t type = one.type;
         if (uniform.name == "gm_Matrices") {
             matrices = uniform.place;
         } else if (uniform.name == "ToScreen") {

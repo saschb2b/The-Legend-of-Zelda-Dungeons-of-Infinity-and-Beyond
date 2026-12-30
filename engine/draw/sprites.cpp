@@ -45,8 +45,15 @@ Drawing::Place Drawing::place_at(double x, double y, double angle, uint32_t colo
 }
 
 const Drawing::Sprite* Drawing::find_sprite(int sprite) const {
-    if (sprite < 0 || static_cast<size_t>(sprite) >= sprites_.size()) return nullptr;
-    const Sprite& one = sprites_[static_cast<size_t>(sprite)];
+    const auto* list = &sprites_;
+    if (local_sprite(sprite)) {
+        const int bank = (sprite - kLocal) / kBankSize;
+        if (bank >= kLocalBanks) return nullptr;
+        list = &banks_[static_cast<size_t>(bank)].sprites;
+        sprite = (sprite - kLocal) % kBankSize;
+    }
+    if (static_cast<size_t>(sprite) >= list->size()) return nullptr;
+    const Sprite& one = (*list)[static_cast<size_t>(sprite)];
     return one.pictures.empty() ? nullptr : &one;
 }
 
@@ -154,9 +161,12 @@ void Drawing::sprite(int sprite, double picture, double x, double y) {
 }
 
 void Drawing::sprite_ext(int sprite, double picture, double x, double y, double xscale, double yscale, double angle, int colour,
-                         double alpha) {
+                         double alpha, int costume) {
     if (filter.leaves_out && filter.leaves_out(filter.self, sprite, x, y)) return;
+    // HD identifies body parts and side views by their original numbers.
+    const int original = sprite;
     if (filter.instead) sprite = filter.instead(filter.self, sprite);
+    if (costume >= 0 && sprite == original) sprite = costume;
     const Sprite* one = find_sprite(sprite);
     if (one) sprite_around(sprite, picture, x, y, one->origin_x, one->origin_y, xscale, yscale, angle, colour, alpha);
 }

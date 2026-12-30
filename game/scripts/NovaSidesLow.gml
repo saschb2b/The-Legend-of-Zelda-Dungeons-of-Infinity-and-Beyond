@@ -75,5 +75,5 @@ function NovaSidesLow_PaintFloors(x) {
     }
     for (var i = 3; i <= 11; i += 2) NovaUI_Sprite(sHUD_DungeonIcons, 3, x + i * step - 4, thread + 15);
     NovaSides_PaintAgahnim(end_x + 1.5, thread - 7.5);
-    NovaUI_Sprite(global.LinkSpr_DungeonIcon, 0, here_x, 15.5, 0.75);
+    NovaUI_Sprite(NovaOutfit_Pose(beyond_party_now(), global.LinkSpr_DungeonIcon), 0, here_x, 15.5, 0.75);
 }

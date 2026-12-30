@@ -7,8 +7,9 @@
 
 namespace beyond {
 
-inline constexpr int kWireVersion = 4;
+inline constexpr int kWireVersion = 5;
 inline constexpr std::uint8_t kPackedState = 1;  // first byte of packets to send reliably where possible
+inline constexpr std::uint8_t kOutfitPacket = 0x80;  // optional, never a game or a heartbeat
 
 struct Wire {
     enum class State { kOpening, kOpen, kSilent, kClosed };

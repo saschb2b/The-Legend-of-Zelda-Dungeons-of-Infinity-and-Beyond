@@ -24,7 +24,7 @@ function NovaPartyLook_Colour(who) {
 }
 
 // Which column of his palette the hero of this moment wears
-function NovaPartyLook_Column() { return max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0) + (NovaPartyLook_HasDress() ? 1 : 0); }
+function NovaPartyLook_Column() { return max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0) + (NovaPartyLook_HasDress() && !NovaOutfit_Wearing() ? 1 : 0); }
 function NovaPartyLook_HasDress(who = beyond_party_now()) { return global.NovaPartyPalettes[who] != undefined; }
 global.NovaPartyPalettes = array_create(NovaPartyMost, undefined); // the sprite of each
 global.NovaPartyPainted = {}; // pictures of them in their clothes
@@ -65,8 +65,8 @@ function NovaPartyLook_Free(who) {
 }
 
 // How this one holds up what all of them have won, for the end (NovaEnd.gml), and his head on the maps: in the clothes that he came with
-function NovaPartyLook_Winner(who) { return NovaPartyLook_Painted("winner", global.LinkSpr_HoldingItem2, who); }
-function NovaPartyLook_Head(who) { return NovaPartyLook_Painted("head", global.LinkSpr_MapIcon, who); }
+function NovaPartyLook_Winner(who) { return NovaOutfit_Pose(who, global.LinkSpr_HoldingItem2, NovaPartyLook_Painted("winner", global.LinkSpr_HoldingItem2, who)); }
+function NovaPartyLook_Head(who) { return NovaOutfit_Pose(who, global.LinkSpr_MapIcon, NovaPartyLook_Painted("head", global.LinkSpr_MapIcon, who)); }
 
 function NovaPartyLook_Painted(what, sprite, who) {
     var painted = global.NovaPartyPainted, name = $"{what}{who}", left = sprite_get_xoffset(sprite), top = sprite_get_yoffset(sprite);

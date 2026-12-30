@@ -37,14 +37,15 @@ if(ShowMenu && !_HD){
 
 if(!ShowMenu || _HD){
 	var _TunicIndex = max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0);
+	var _Palette = NovaOutfit_Palette(oLink.PaletteSpr);
 
 	if(ReviveLink){
-		PixelRender(false, false, oLink.PaletteSpr != noone, oLink.PaletteSpr, _TunicIndex, true, oLink.StarColors[oLink.StarColorIndex]);
+		PixelRender(false, false, _Palette != noone, _Palette, _TunicIndex, true, oLink.StarColors[oLink.StarColorIndex]);
 		if(!NovaOwn_DrawDead()) draw_sprite(oLink.sprite_index, oLink.image_index, oLink.x, oLink.y);
 		shader_reset();
 	}else{
 		if(!FadeToGame){
-			PixelRender(false, false, oLink.PaletteSpr != noone, oLink.PaletteSpr, _TunicIndex, false, 0);
+			PixelRender(false, false, _Palette != noone, _Palette, _TunicIndex, false, 0);
 			if(!NovaOwn_DrawDead()) draw_sprite(oLink.sprite_index, oLink.image_index, oLink.x, oLink.y);
 			shader_reset();
 		}

@@ -39,7 +39,7 @@ function NovaOwn_Draw(character, pose, px, py, scale, alpha, colour, shade) {
 // For the end: he holds up what he has won, with both hands
 #macro NovaOwnWins 12
 function NovaOwn_DrawWinner(px, py, scale, colour, shade) {
-    if (!NovaOwn_Is(global.LinkCharacterIndex)) return false;
+    if (!NovaOwn_Is(global.LinkCharacterIndex) || NovaOutfit_Wearing(0)) return false;
     NovaOwn_Draw(global.LinkCharacterIndex, NovaOwnWins, px, py, scale, 1, colour, shade);
     return true;
 }
@@ -64,7 +64,7 @@ function NovaOwn_Paint(page, sprite, picture, px, py, lit, passed) { return fals
 #macro NovaOwnFeet 45  // The middle of his feet is a row below the hero's place
 
 // Whether his blade, shield and bow are in that picture already
-function NovaOwn_IsFlat() { return NovaOwn_Is(global.LinkCharacterIndex) && !NovaHD_On(); }
+function NovaOwn_IsFlat() { return NovaOwn_Is(global.LinkCharacterIndex) && !NovaHD_On() && !NovaOutfit_Wearing(); }
 
 // Now, for the hero himself. `goes`: he moves. Of his picture only so many rows are drawn, from the top
 function NovaOwn_DrawFlat(px, py, goes = !global.Paused, sprite = sprite_index, picture = image_index, rows = NovaOwnPage) {

@@ -501,7 +501,11 @@ void HdView::choose_heroes() {
     }
 }
 
-const char* HdView::own_hero() const { return HeroFigure::file_of(static_cast<int>(global(character_, 0))); }
+const char* HdView::own_hero() const {
+    // A personal sheet already supplies this hero. Keep the model of every other player.
+    if (drawing_.has_local(world_.party.now())) return "";
+    return HeroFigure::file_of(static_cast<int>(global(character_, 0)));
+}
 
 // A light only floats beside its friend.
 void HdView::find_heroes() {

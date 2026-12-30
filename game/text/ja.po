@@ -4901,6 +4901,36 @@ msgctxt "options.custom_heroes.help"
 msgid "A 128 × 448 PNG in Characters adds a look. In Characters/Monkey it replaces Monkey."
 msgstr "128 × 448 の PNG を Characters に入れると姿が増え、Characters/Monkey ならサルの姿が変わります。"
 
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_online"
+msgid "Online outfits"
+msgstr "オンラインの姿"
+
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_online.help"
+msgid "See friends’ outfits if the host agrees. Choose a look to share yours."
+msgstr "ホストもオンにすると仲間の姿が見えます。自分の姿を選ぶまでは何も送りません。"
+
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_outfit"
+msgid "My online look"
+msgstr "送る姿"
+
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_outfit.help"
+msgid "The host sends your look to all who opt in, even if they join later."
+msgstr "ホストは許可した仲間全員に画像を送ります。あとから参加した仲間にも届きます。"
+
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_none"
+msgid "None"
+msgstr "なし"
+
+#. Custom files. The player chose None for My online look.
+msgctxt "options.custom_none.help"
+msgid "You can see friends’ outfits. You send no picture of your own."
+msgstr "仲間の姿が見えます。自分の画像は送りません。"
+
 #. Custom files in Options. Keep the folder names exactly as written.
 msgctxt "options.custom_failed"
 msgid "Couldn’t open the folder. Look for Custom beside the saves folder."
@@ -4918,8 +4948,8 @@ msgstr "{count} 件スキップ。画像サイズや音楽の種類を確認し�
 
 #. Custom files in Options. Keep the folder names exactly as written.
 msgctxt "options.restore.custom"
-msgid "Use your music and outfits again?"
-msgstr "自分の音楽と勇者の姿を再び使いますか？"
+msgid "Reset settings and stop sharing?"
+msgstr "初期設定に戻して共有をやめますか？"
 
 #. Confirmation after checking the Custom folder again.
 msgctxt "options.custom_ready"

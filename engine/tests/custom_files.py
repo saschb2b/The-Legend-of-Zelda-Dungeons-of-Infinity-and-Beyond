@@ -1,5 +1,6 @@
 """Player files in a disposable copy. Run through tools/beyond.py run python3 engine/tests/custom_files.py."""
 import argparse
+from base64 import b64encode
 import os
 from pathlib import Path
 import re
@@ -167,13 +168,52 @@ def reload_and_share(home, build, data):
     print('The local switches leave the original pictures and music in place.')
 
 
+def online_choice(home, build, data):
+    fixtures(home)
+    looks = home / 'Custom/Characters'
+    settings = home / 'savedata/options.ini'
+
+    def scan():
+        log = start(home, build, data, """2 play 0
+16 floor 1
+166 get global NovaCustom
+167 call NovaCustom_Invite
+168 get global NovaCustom""", 180)
+        packed = read(log, 168, 'global NovaCustom')
+        assert 'online : 0, outfit : -1' in packed and 'Juniper' not in packed and 'sheets : [  ]' in packed
+        return read(log, 166, 'global NovaCustom')
+
+    assert 'online : 0, outfit : -1' in scan()
+    settings.write_text('[Custom]\nOnline="1"\n')
+    assert 'online : 1, outfit : -1' in scan()
+
+    # Choose the extra, even though a replacement in the Monkey folder has the same name.
+    name = b64encode(b'Characters/Juniper.png').decode()
+    share = f'[Custom]\nOnline="1"\nOutfit="{name}"\n'
+    settings.write_text(share)
+    chosen = int(re.search(r'outfit : (\d+)', scan())[1])
+    assert chosen >= 9
+    shutil.copyfile(SHEET, looks / 'Almond.png')
+    assert f'outfit : {chosen + 1},' in scan()
+    (looks / 'Juniper.png').unlink()
+    assert 'online : 1, outfit : -1' in scan() and name not in settings.read_text()
+    shutil.copyfile(SHEET, looks / 'Juniper.png')
+    assert 'online : 1, outfit : -1' in scan()
+
+    settings.write_text(share + 'Characters="0"\n')
+    assert 'online : 1, outfit : -1' in scan() and name not in settings.read_text()
+    settings.write_text(share.replace('Online="1"', 'Online="0"'))
+    assert 'online : 0, outfit : -1' in scan() and name not in settings.read_text()
+    print('Online outfits start off. Reordering keeps the chosen file. Removal or either switch clears it.')
+
+
 def main():
     fill_memory()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, default=ROOT / 'build')
     parser.add_argument('--data', type=Path, default=os.environ.get('BEYOND_ORIGINAL'), required=not os.environ.get('BEYOND_ORIGINAL'))
     args = parser.parse_args()
-    for check in (characters, music, reload_and_share):
+    for check in (characters, music, reload_and_share, online_choice):
         with tempfile.TemporaryDirectory(dir=args.build) as folder:
             check(Path(folder), args.build, args.data)
 

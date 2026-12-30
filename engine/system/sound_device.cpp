@@ -17,6 +17,10 @@ EM_JS(void, pause_worklet, (int on), { Module["sound"].pause(!!on); });
 EM_JS(void, close_worklet, (), { Module["sound"].close(); });
 
 constexpr int kBlocksPerSecond = 25;  // the browser only asks between two pictures, so it needs more at once
+#elif defined(__SWITCH__)
+// SDL's driver there has two buffers and waits until the new one plays, so about one block is left to mix the next.
+// Blocks of 512 frames can be too short for that, and the sound crackles.
+constexpr int kBlocksPerSecond = 50;
 #else
 constexpr int kBlocksPerSecond = 100;
 #endif

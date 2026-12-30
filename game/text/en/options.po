@@ -354,6 +354,30 @@ msgid "My outfits"
 msgctxt "options.custom_heroes.help"
 msgid "A 128 × 448 PNG in Characters adds a look. In Characters/Monkey it replaces Monkey."
 
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_online"
+msgid "Online outfits"
+
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_online.help"
+msgid "See friends’ outfits if the host agrees. Choose a look to share yours."
+
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_outfit"
+msgid "My online look"
+
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_outfit.help"
+msgid "The host sends your look to all who opt in, even if they join later."
+
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_none"
+msgid "None"
+
+#. Custom files. The player chose None for My online look.
+msgctxt "options.custom_none.help"
+msgid "You can see friends’ outfits. You send no picture of your own."
+
 #. Custom files in Options. Keep the folder names exactly as written.
 msgctxt "options.custom_failed"
 msgid "Couldn’t open the folder. Look for Custom beside the saves folder."
@@ -368,7 +392,7 @@ msgid "Files skipped {count}. Check the picture size or song format."
 
 #. Custom files in Options. Keep the folder names exactly as written.
 msgctxt "options.restore.custom"
-msgid "Use your music and outfits again?"
+msgid "Reset settings and stop sharing?"
 
 #. Confirmation after checking the Custom folder again.
 msgctxt "options.custom_ready"

@@ -33,6 +33,7 @@ Packets::Packets(std::unique_ptr<Wire> wire, bool host, double now, int guest, i
 }
 
 void Packets::add(int guest, std::unique_ptr<Wire> wire, double now) {
+    forget_outfits(guest);
     auto& line = lines_[guest];
     line = {};
     line.wire = std::move(wire);
@@ -50,6 +51,7 @@ void Packets::part(int guest) {
 
 // Only the missing player may have seen steps beyond this point. He gets a fresh copy on return.
 void Packets::withdraw(int index, bool gone) {
+    forget_outfits(index);
     const auto bit = static_cast<uint8_t>(1u << index);
     if (gone) {
         places_ &= static_cast<uint8_t>(~bit);
@@ -78,7 +80,9 @@ void Packets::name(int i, const std::string& value) {
     ++names_version_;
 }
 
-void Packets::begin(Line& line, uint32_t round, uint32_t start, size_t size) {
+void Packets::begin(int index, uint32_t round, uint32_t start, size_t size) {
+    forget_outfits(index);
+    auto& line = lines_[index];
     line.round = round;
     line.first = 0;
     line.pieces.assign((size + kPiece - 1) / kPiece, -1);
@@ -114,7 +118,7 @@ void Packets::give_game(Block bytes) {
     for (int i = 1; i < 4; i++) {
         auto& line = lines_[i];
         if (!line.needs) continue;
-        begin(line, line.round + 1, frame_, game->size());
+        begin(i, line.round + 1, frame_, game->size());
         line.game = game;
         for (auto f = frame_; f < frame_ + 2; f++) {
             auto& step = steps_[f % kHistory];
@@ -157,8 +161,15 @@ void Packets::step(double now, bool defer_if_ready) {
         Block packet;
         bool good = true;
         for (int n = 0; n < 128 && line.wire->take(packet); ++n) {
+            // Even a good picture says nothing about the next buttons. A bad one costs only the picture.
+            if (!packet.empty() && packet.front() == kOutfitPacket) {
+                if (pictures_ && line.playing && !line.sleeping && !line.needs) read_outfit(i, {packet.data(), packet.size()});
+                continue;
+            }
             good = read(i, {packet.data(), packet.size()});
             if (!good) break;
+            // A wake reply overtaken by the new copy says nothing about its progress.
+            if (!host_ && !line.playing && packet[0] == kHello) continue;
             // The guest can still send, but no longer hears us. Only his next buttons mean he is back.
             if (host_ && line.playing && packet[0] == kHello) {
                 if (line.sleeping && now - line.sent >= 0.1) {
@@ -200,6 +211,7 @@ void Packets::step(double now, bool defer_if_ready) {
         }
         transmit(i, now, false);
     }
+    if (pictures_ && !gone_) send_outfits();
 }
 
 bool Packets::flush(double now) {
@@ -349,7 +361,7 @@ bool Packets::read(int index, Bytes packet) {
     }
     const auto kind = packet.u8(0);
     const uint32_t round = packet.u32(2);
-    if (kind == kHello) return (host_ || line.playing) && !round && packet.size == kHead;
+    if (kind == kHello) return (host_ || line.playing || line.round > 1) && !round && packet.size == kHead;
     if (!round || round > line.round + 1) return false;
     if (round < line.round) return true;
     if (kind == kPackedState) {
@@ -359,7 +371,7 @@ bool Packets::read(int index, Bytes packet) {
             guest < 1 || guest >= most_ || start > 0x7fffffffu) return false;
         if (round > line.round) {
             place_ = guest;
-            begin(line, round, start, size);
+            begin(index, round, start, size);
             line.game = std::make_shared<Block>(size);
         }
         if (line.playing) return true;

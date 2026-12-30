@@ -41,6 +41,7 @@ void Play::start_online(uint32_t rules) {
 bool Play::take_game(const std::vector<uint8_t>& game, bool away, std::string& error) {
     Engine& engine = *engine_;
     split_->rest();
+    engine.outfits.clear(drawing_);
     engine.sight = {};
     engine.hd_view.leave_game();
     if (engine.vista.is_open()) engine.vista.close();
@@ -83,7 +84,10 @@ void Play::flush_online() {
 
 // The first room after a new version can need all its shaders, and that takes longer than a line may be silent.
 void Play::keep_line() {
-    if (meeting()) engine_->session.step(Clock::now());
+    if (meeting()) {
+        engine_->session.step(Clock::now());
+        engine_->outfits.connect(engine_->session.packets());
+    }
 }
 
 bool Play::before_input(int64_t number) {
@@ -103,6 +107,7 @@ bool Play::before_input(int64_t number) {
     }
 
     auto* packets = session.packets();
+    engine.outfits.connect(packets);
     if (packets && packets->differs() && !last_sum_.empty()) {
         log_line("Together: %s", last_sum_.c_str());
         last_sum_.clear();

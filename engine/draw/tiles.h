@@ -25,7 +25,14 @@ struct TileSet {
     const std::vector<uint32_t>* order = nullptr;  // at tile * frames + frame: which picture that is
     std::vector<bool> moving;                  // whether a tile has different pictures
 
-    int frame_at(int64_t time) const { return static_cast<int>(time / frame_length % frames); }
+    int frame_at(int64_t time) const {
+        if (frames <= 1) return 0;
+        const int64_t length = frame_length > 0 ? frame_length : 1;
+        int64_t step = time / length;
+        if (time < 0 && time % length != 0) step--;
+        const int frame = static_cast<int>(step % frames);
+        return frame < 0 ? frame + frames : frame;
+    }
     // The texture's place for each corner of a tile, from the top left around it like Graphics::quads wants them. False for no tile.
     bool find(uint32_t tile, int frame, float u[4], float v[4]) const;
 };

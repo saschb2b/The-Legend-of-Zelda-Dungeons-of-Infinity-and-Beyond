@@ -527,7 +527,9 @@ void WholeState::Packing::films() {
     if (game < Passage::kGoesOn || game > Passage::kStandsSeen) return fail("bad film");
     passage.game_ = static_cast<Passage::Game>(game);
     Picture& picture = engine.picture;
-    whole(picture.began_, picture.time_);
+    whole(picture.time_);
+    if (picture.time_ < 0 || picture.time_ > 1000000000000000LL) return fail("bad film");
+    if (reads) picture.has_began_ = false;
     plain(picture.shows_application_surface), plain(picture.gui_is_maximised_);
     plain(picture.maximised_);
 }

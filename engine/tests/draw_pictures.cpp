@@ -465,6 +465,26 @@ void Pictures::made() {
     graphics.reset_target();
     const int made = draw.add_sprite(s, {0, 0, 40, 24}, 5, 6), part = draw.add_sprite(s, {10, 5, 20, 12}, 0, 0);
     draw.add_picture(made, s, {10, 0, 40, 24});  // reaches beyond the surface
+    // Two displays of the same pose can have their own pixels and disappear independently.
+    draw.begin_local(0);
+    const int first = draw.add_sprite(s, {0, 0, 40, 24}, 5, 6);
+    draw.add_picture(first, s, {10, 0, 40, 24});
+    draw.end_local();
+    draw.begin_local(1);
+    const int second = draw.add_sprite(s, {10, 5, 20, 12}, 0, 0);
+    draw.end_local();
+    Pixels local, original;
+    const bool copied = draw.find_sprite(first) && draw.find_sprite(first)->pictures.size() == 2 &&
+                        draw.read_picture(first, 1, local) && draw.read_picture(made, 1, original) && local.rgba == original.rgba;
+    draw.clear_local(0);
+    const bool separate = !draw.find_sprite(first) && draw.read_picture(second, 0, local) &&
+                          draw.read_picture(part, 0, original) && local.rgba == original.rgba;
+    draw.clear_local(1);
+    const int next = draw.add_sprite(s, {0, 0, 1, 1}, 0, 0);
+    const bool private_ids = copied && separate && !draw.find_sprite(second) && next == part + 1;
+    draw.remove_sprite(next);
+    different_pictures += !private_ids;
+    printf("%-12s %s\n", "local poses", private_ids ? "good" : "WRONG");
     graphics.remove_texture(s);
     begin(128, 128, rgb(0x204060), 1);
     draw.sprite(made, 0, 10, 10);

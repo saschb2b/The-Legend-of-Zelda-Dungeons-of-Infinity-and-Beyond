@@ -4994,6 +4994,36 @@ msgctxt "options.custom_heroes.help"
 msgid "A 128 × 448 PNG in Characters adds a look. In Characters/Monkey it replaces Monkey."
 msgstr "Ein PNG mit 128 × 448 in Characters ergänzt die Wahl, in Characters/Monkey ersetzt es den Affen."
 
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_online"
+msgid "Online outfits"
+msgstr "Figuren online"
+
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_online.help"
+msgid "See friends’ outfits if the host agrees. Choose a look to share yours."
+msgstr "Sieh die Figuren deiner Freunde, wenn der Gastgeber zustimmt. Erst deine Wahl sendet ein Bild."
+
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_outfit"
+msgid "My online look"
+msgstr "Meine Figur online"
+
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_outfit.help"
+msgid "The host sends your look to all who opt in, even if they join later."
+msgstr "Der Gastgeber teilt das Bild mit allen, die zustimmen, auch wenn sie später dazukommen."
+
+#. Custom files in Options. Online sharing is optional.
+msgctxt "options.custom_none"
+msgid "None"
+msgstr "Keine"
+
+#. Custom files. The player chose None for My online look.
+msgctxt "options.custom_none.help"
+msgid "You can see friends’ outfits. You send no picture of your own."
+msgstr "Du siehst die Figuren deiner Freunde und sendest selbst kein Bild."
+
 #. Custom files in Options. Keep the folder names exactly as written.
 msgctxt "options.custom_failed"
 msgid "Couldn’t open the folder. Look for Custom beside the saves folder."
@@ -5011,8 +5041,8 @@ msgstr "Übersprungene Dateien {count}. Prüfe Bildgröße und Musikformat."
 
 #. Custom files in Options. Keep the folder names exactly as written.
 msgctxt "options.restore.custom"
-msgid "Use your music and outfits again?"
-msgstr "Wieder eigene Musik und Figuren verwenden?"
+msgid "Reset settings and stop sharing?"
+msgstr "Vorgaben laden und Teilen beenden?"
 
 #. Confirmation after checking the Custom folder again.
 msgctxt "options.custom_ready"

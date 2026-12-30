@@ -18,6 +18,7 @@
 #include "library/json_files.h"
 #include "library/languages.h"
 #include "library/options.h"
+#include "library/outfits.h"
 #include "library/program.h"
 #include "library/sound_files.h"
 #include "library/page_way.h"
@@ -98,6 +99,7 @@ struct Engine {
     std::vector<Value> said; // those of them that scripts have asked for and that are always the same (library/said.h)
     const Options& options;
     Session session;
+    Outfits outfits;
     // Both scripts count the same steps from the host's clock, wherever the guest lives.
     struct SharedTime {
         int64_t start = -1, date = 0, steps = 0;

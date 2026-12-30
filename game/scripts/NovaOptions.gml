@@ -170,7 +170,8 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (title && NovaCustom_Mode() > 0) array_push(rows, "custom_files");
             return rows;
         case "custom":
-            var rows = ["custom_reload", "custom_music", "custom_heroes"];
+            var rows = ["custom_reload", "custom_music", "custom_heroes", "custom_online"];
+            if (complete || (global.NovaCustom.online && global.NovaCustom.heroes && global.NovaCustom.pictures > 0)) array_push(rows, "custom_outfit");
             if (NovaCustom_Mode() == 2) array_insert(rows, 0, "custom_open");
             return rows;
         case "display":
@@ -237,6 +238,8 @@ function NovaOption_Info(row) {
         case "custom_reload": return {label: Say("options.custom_reload"), kind: "link", fallback: 0, help: Say("options.custom_reload.help")};
         case "custom_music": return {label: Say("options.custom_music"), kind: "toggle", fallback: 1, help: Say("options.custom_music.help")};
         case "custom_heroes": return {label: Say("options.custom_heroes"), kind: "toggle", fallback: 1, help: Say("options.custom_heroes.help")};
+        case "custom_online": return {label: Say("options.custom_online"), kind: "toggle", fallback: 0, help: Say("options.custom_online.help")};
+        case "custom_outfit": return {label: Say("options.custom_outfit"), kind: "choice", names: NovaOutfit_Names(), fallback: 0, help: global.NovaCustom.outfit < 0 ? Say("options.custom_none.help") : Say("options.custom_outfit.help")};
         case "check_updates": return {label: Say("options.check_updates"), kind: "toggle", fallback: 0, help: Say("options.check_updates.help")};
         case "app_list": return {label: Say("options.app_list"), kind: "toggle", fallback: 1, help: Say("options.app_list.help")};
         case "statistics": return {label: Say("options.statistics"), kind: "link", fallback: 0, help: Say("options.statistics.help")};
@@ -295,6 +298,8 @@ function NovaOption_Get(row) {
         case "lantern": return global.NovaLantern ? 1 : 0;
         case "custom_music": return global.NovaCustom.music ? 1 : 0;
         case "custom_heroes": return global.NovaCustom.heroes ? 1 : 0;
+        case "custom_online": return global.NovaCustom.online ? 1 : 0;
+        case "custom_outfit": return max(0, array_get_index(NovaOutfit_Choices(), global.NovaCustom.outfit));
         case "check_updates": return global.NovaCheckUpdates ? 1 : 0;
         case "app_list": return global.NovaAppList ? 1 : 0;
         case "gore": return global.Gore ? 1 : 0;
@@ -361,7 +366,17 @@ function NovaOption_Set(row, value) {
         case "custom_heroes":
             global.NovaCustom.heroes = value == 1;
             NovaOption_Write("Custom", "Characters", value);
+            if (!global.NovaCustom.heroes) NovaOutfit_Choose(-1);
             LinkSprites_Load();
+            break;
+        case "custom_online":
+            global.NovaCustom.online = value == 1;
+            NovaOption_Write("Custom", "Online", value);
+            NovaOutfit_Choose(-1);
+            break;
+        case "custom_outfit":
+            var choices = NovaOutfit_Choices();
+            NovaOutfit_Choose(choices[value]);
             break;
         case "check_updates":
             global.NovaCheckUpdates = value == 1;
