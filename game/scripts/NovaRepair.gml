@@ -104,6 +104,8 @@ function NovaRun_HasBags(bags, ours) {
             var slot = bag.Slots[j];
             if (!NovaShape_IsWhole(slot.ItemClass, -1, ItemClasses - 1) || !NovaShape_IsNumber(slot.Amount, 0, 9999)) return false;
             if (!NovaShape_IsWhole(slot.ItemIndex, -1, slot.ItemClass < 0 ? 9999 : NovaItem_Kinds(slot.ItemClass) - 1)) return false;
+            // A stack counts its items by this index. Only an empty slot can have no index for a stack.
+            if (slot.ItemIndex < 0 && slot.ItemClass >= 0 && global.ItemData[slot.ItemClass].Type == ItemType.Inv_Stk) return false;
         }
     }
     for (var i = 0; i < ItemClasses; i++) {

@@ -156,6 +156,8 @@ function NovaKeys_Update(profile) {
     if (NovaKeys_Saved(profile, NovaVerb_Confirm, 0) != vk_control) return; // it has the new ones, or cannot be read
     var used = [], changed = false, walks = true;
     for (var i = 0; i < array_length(verbs); i++) {
+        // A damaged old profile may lack one action. Supply its old default before migrating the other keys.
+        if (!variable_struct_exists(profile, verbs[i])) profile[$ verbs[i]] = [{__type: "key", __value: former[$ verbs[i]]}, {}];
         array_push(used, NovaKeys_Saved(profile, verbs[i], 0));
         changed = changed || used[i] != former[$ verbs[i]];
     }
