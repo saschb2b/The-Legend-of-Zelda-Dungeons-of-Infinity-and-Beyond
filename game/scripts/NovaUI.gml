@@ -57,15 +57,7 @@ enum NovaGlass {
 
 global.NovaUI = undefined;
 
-function NovaUI_Init() {
-    if (global.NovaUI != undefined) return;
-    var ui = {scale: 1, pixels: 1, x: 0, y: 0, more: 0, alpha: 1, written: NovaWhole, ink: undefined, smooth: false, stack: [], backdrop: -1, backdrop_ends: false};
-    ui.letters = font_add_letters(sNovaLetters, -5);
-    ui.serif = font_add_letters(sNovaSerif, -20);
-    ui.kerning = NovaUI_Kerning(NovaUI_SerifPairs());
-    ui.heading = {letters: ui.serif, kerning: ui.kerning, bold: 0.12, shades: 1, drop: 0.03, known: {}};
-    // Thin letters get lost over a picture. So these are a little bolder, and the shade lies all round them
-    ui.smooth_letters = {letters: font_add_letters(sNovaSans, -20), kerning: NovaUI_Kerning(NovaUI_SansPairs()), bold: 0.3, shades: 2, drop: 0, known: {}};
+function NovaUI_Uniforms(ui) {
     ui.letters_u = {size: shader_get_uniform(shd_NovaLetters, "u_Size"), pixel: shader_get_uniform(shd_NovaLetters, "u_Pixel"),
         written: shader_get_uniform(shd_NovaLetters, "u_Written")};
     ui.sprite_u = {size: shader_get_uniform(shd_NovaSprite, "u_Size"), pixel: shader_get_uniform(shd_NovaSprite, "u_Pixel"),
@@ -83,6 +75,18 @@ function NovaUI_Init() {
     ui.light = {box: shader_get_uniform(shd_NovaLight, "u_Box"), scale: shader_get_uniform(shd_NovaLight, "u_Scale"),
         look: shader_get_uniform(shd_NovaLight, "u_Look"), colour: shader_get_uniform(shd_NovaLight, "u_Colour"),
         glow: shader_get_uniform(shd_NovaLight, "u_Glow")};
+}
+
+function NovaUI_Init() {
+    if (global.NovaUI != undefined) return;
+    var ui = {scale: 1, pixels: 1, x: 0, y: 0, more: 0, alpha: 1, written: NovaWhole, ink: undefined, smooth: false, stack: [], backdrop: -1, backdrop_ends: false};
+    ui.letters = font_add_letters(sNovaLetters, -5);
+    ui.serif = font_add_letters(sNovaSerif, -20);
+    ui.kerning = NovaUI_Kerning(NovaUI_SerifPairs());
+    ui.heading = {letters: ui.serif, kerning: ui.kerning, bold: 0.12, shades: 1, drop: 0.03, known: {}};
+    // Thin letters get lost over a picture. So these are a little bolder, and the shade lies all round them
+    ui.smooth_letters = {letters: font_add_letters(sNovaSans, -20), kerning: NovaUI_Kerning(NovaUI_SansPairs()), bold: 0.3, shades: 2, drop: 0, known: {}};
+    NovaUI_Uniforms(ui);
     // glass: colour and opacity. line: the same. shape: cut of the corners, distance of the line from the edge, its width, reach of the
     // shade. shade: opacity, how far down it falls, opacity of the weave, light along the line. sheen: light from above
     ui.glasses = array_create(NovaGlass.Count);

@@ -1,0 +1,1 @@
+- **Guests can read the menus when playing together online.** On some pairs of graphics cards, a guest saw bright white panels instead of the words and pictures in Pause and Items.

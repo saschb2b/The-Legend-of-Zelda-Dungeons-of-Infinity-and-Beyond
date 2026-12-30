@@ -245,6 +245,9 @@ WALKS = {
         down =at_1 @fire A =at_0 @steady down =at_0 @dark right*10 =at_10 @lighter
         down =at_0 @hearts A =at_1 @hearts-on A down =at_0 @rupees A =at_1
         X =asks_row_0 @restore down A =at_0 up*2 =at_0 up =at_1 up =at_10 up =at_10 up =at_0 B =menu_home"""),
+    'guest-interface': ('new', play(0, 1), '''
+        [clear] [call NovaNet_CheckUI 1] SELECT +12 =pause_row_0 @pause B +20 =playing
+        [call NovaNet_CheckUI 0] START +12 =inventory_page_1_cell_0 @items B +20 =playing'''),
     # Set it with a controller, close the game and come back. The pause menu reads the same option and can restore its default.
     'run-timer': ('new', play(0, 1), '''
         [clear] SELECT +12 down A R down*7 =Display_row_7_at_0 @off A =Display_row_7_at_1 @on B B +20 =playing'''),

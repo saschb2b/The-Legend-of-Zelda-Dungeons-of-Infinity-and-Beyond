@@ -199,6 +199,11 @@ function NovaPartyWire_IsHere() { return beyond_party_only() < 0 || beyond_party
 // A copy skips the Create events that fit the game's canvas and start its sounds. Coming home skips them too.
 function NovaPartyWire_Restore(away) {
     global.NovaPartyWire.repeats = 0;
+    // The host's graphics driver may number the same uniforms differently.
+    if (global.NovaUI != undefined) NovaUI_Uniforms(global.NovaUI);
+    // Item lighting and the map keep their own numbers. Both look them up on the next draw.
+    global.NovaStage = undefined;
+    global.NovaParchment = undefined;
     if (away) NovaPartyWire_Arrive();
     // Behind another window the game is mute (AltTabCheck). The copy says that of the device it was made on, but how loud this one is stays with it
     global.AltTab = audio_get_master_gain(0) <= 0;
