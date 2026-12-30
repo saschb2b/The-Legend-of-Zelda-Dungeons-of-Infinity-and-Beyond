@@ -9,6 +9,7 @@
 namespace beyond {
 
 bool TileSet::find(uint32_t tile, int frame, float u[4], float v[4]) const {
+    if (!order || frame < 0 || frame >= frames) return false;
     const size_t place = static_cast<size_t>(tile & kTileNumber) * static_cast<size_t>(frames) + static_cast<size_t>(frame);
     if ((tile & kTileNumber) == 0 || place >= order->size()) return false;
     const int picture = static_cast<int>((*order)[place]);
