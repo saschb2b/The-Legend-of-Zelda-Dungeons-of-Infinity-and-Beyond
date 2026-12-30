@@ -19,6 +19,7 @@
 #include "system/platform.h"
 #include "system/real_files.h"
 #include "system/switch.h"
+#include "system/windows_parts.h"
 
 namespace beyond {
 
@@ -26,6 +27,18 @@ namespace {
 
 // The kinds of OpenGL to ask for, one after the other.
 enum Kind { kEmbedded, kNormal, kAnyColours, kKinds };
+
+#if defined(_WIN32)
+// Some OpenGL drivers take a popup the size of the display straight to the screen. Windows then captures the last picture
+// it saw before that, and its overlays disappear. Keep SDL's borderless desktop size and let it restore the frame on exit.
+void keep_on_desktop(SDL_Window* window) {
+    const HWND handle = handle_of(window);
+    if (!handle) return;
+    const LONG style = GetWindowLongW(handle, GWL_STYLE);
+    if (!(style & WS_POPUP) || !SetWindowLongW(handle, GWL_STYLE, style & ~WS_POPUP)) return;
+    SetWindowPos(handle, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+#endif
 
 // BEYOND_OPENGL, for tests and to look for errors in drivers
 bool is_wanted(const char* word) {
@@ -184,6 +197,9 @@ bool Window::open_with(int kind, unsigned flags, bool may_bend) {
     }
     window_ = SDL_CreateWindow(settings_.title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, across, down, flags);
     if (!window_) return false;
+#if defined(_WIN32)
+    if (settings_.full_screen && !settings_.hidden) keep_on_desktop(window_);
+#endif
     kind_ = kind;
     context_ = make_context();
     // A normal OpenGL may be too old to draw on surfaces.
@@ -432,6 +448,9 @@ void Window::set_full_screen(bool on) {
 #if !defined(__EMSCRIPTEN__)
     if (settings_.fixed || settings_.hidden) return;
     SDL_SetWindowFullscreen(window_, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+#if defined(_WIN32)
+    if (on) keep_on_desktop(window_);
+#endif
     measure();
 #endif
 }
@@ -588,8 +607,13 @@ void Window::handle(const SDL_Event& event) {
                     visible_ = settings_.hidden;
                     break;
                 case SDL_WINDOWEVENT_RESTORED:
-                case SDL_WINDOWEVENT_MAXIMIZED:
                 case SDL_WINDOWEVENT_SHOWN:
+#if defined(_WIN32)
+                    // SDL sets its fullscreen style again when it brings a minimised window back.
+                    if (full_screen_ && !settings_.hidden) keep_on_desktop(window_);
+#endif
+                    [[fallthrough]];
+                case SDL_WINDOWEVENT_MAXIMIZED:
                 case SDL_WINDOWEVENT_EXPOSED:
                     visible_ = true;
                     break;
