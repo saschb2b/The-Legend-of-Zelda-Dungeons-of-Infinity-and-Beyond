@@ -296,7 +296,7 @@ WALKS = {
     # Anything leads on from the title, and whoever goes on pressing has not read the question yet
     'statistics-title': (None, ('1 state', 100), '''=Room X =menu_statistics_row_0 right&A B =menu_statistics_row_0 +20 right =row_1 left =row_0 A =menu_home_row_0'''),
     'statistics-tapped': (None, MENU, '''=menu_statistics_row_0 200,202 =statistics_list_0 351,28 =list_1 292,28 =list_0 200,100 =list_1 200,100 =list_2 200,100 =statistics_row_2 270,177 =menu_home_row_0
-        110,171 =options_Game_row_0 110,148 =options_Game_row_5 110,148 =options_Game_statistics_row_1 200,202 =list_0 365,241 =row_2 120,177 =options_Game_row_5 @off'''),
+        110,171 =options_Game_row_0 110,130 =options_Game_row_5 110,130 =options_Game_statistics_row_1 200,202 =list_0 365,241 =row_2 120,177 =options_Game_row_5 @off'''),
     # At the very first start the question comes after the adventure, and what there was to tell has waited for it (TOLD). A No deletes that, and whoever ends the
     # program before is asked at the next start, which sends what the first one has left before its own
     'statistics-first': ('new', ('1 state', 100), '''=Room A +2 =menu_first +60 A +60 =playing SELECT +8 up up A down A +80 =Room A =menu_statistics_row_0 +30 right =row_1 A =menu_home_row_0_New
@@ -332,10 +332,10 @@ WALKS = {
     'updates': ('book', MENU, '''
         X =menu_updates_checking @checking +240 =updates_current @current A +60 =updates_available @available R @available-2 R @available-3 R @available-4
         A +60 =updates_downloading @downloading B =menu_home X +60 =updates_error @error B =menu_home'''),
-    # Up from the first row reaches the daily check on a copy that can replace itself.
+    # Go up past Custom files to the daily check on a desktop copy that can replace itself.
     # A second trip to the menu must keep the notice. Reading it uses the same answer.
     'update-notice': (None, MENU, '''
-        =menu_home_row_0 @before down*3 A up =Game_row @off A @on B up*3 +90 =notice_99.1.0 @after
+        =menu_home_row_0 @before down*3 A up*2 =Game_row @off A @on B up*3 +90 =notice_99.1.0 @after
         down*3 A B +30 =notice_99.1.0 X +30 =menu_updates_available @notes B +30 =menu_home @read'''),
     'buttons': ('book', MENU, '''
         up up A R R R =options_Controls_row_0 A =buttons_row_1 @gamepad down @gamepad-item A =waits @waiting +30 Y +10 @swapped up*2 =buttons_row_12 @gamepad-reset up*5 =buttons_row_6 @gamepad-map
