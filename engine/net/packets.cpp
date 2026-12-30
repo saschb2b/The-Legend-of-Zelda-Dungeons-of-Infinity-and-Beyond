@@ -38,6 +38,7 @@ void Packets::add(int guest, std::unique_ptr<Wire> wire, double now) {
     line = {};
     line.wire = std::move(wire);
     line.heard = now;
+    line.next = now;
     line.needs = host_;
 }
 
@@ -150,7 +151,7 @@ void Packets::send(Line& line, Block& packet) {
     line.wire->send(packet.data(), packet.size());
 }
 
-void Packets::step(double now) {
+void Packets::step(double now, bool defer_if_ready) {
     now_ = now;
     if (gone_) return;
     for (int i = 0; i < 4; ++i) {
@@ -198,37 +199,62 @@ void Packets::step(double now) {
         if (host_ && !line.sleeping && frame_ > line.frame + kHistory - 64) line.needs = true;
     }
     if (host_ && started_) plan(frame_);
+    const bool defer = defer_if_ready && ready() && !silent();
     for (int i = 0; i < 4; ++i) {
         auto& line = lines_[i];
         if (!line.wire || line.needs || line.sleeping) continue;
-        if (host_ && line.game) send_game(i);
-        if (now < line.next || (line.sent >= 0 && now - line.sent < 0.008)) continue;
-        line.next = now + line.wire->interval();
-        line.sent = now;
-        if (!host_ && line.playing && now - line.heard >= 0.5) {
-            auto hello = header(kHello, 0);
-            send(line, hello);
-        } else if (line.playing) send_buttons(i);
-        else if (!host_) {
-            auto receipt = header(line.round ? kReceived : kHello, line.round);
-            if (line.round) {
-                put(receipt, static_cast<uint32_t>(line.first));
-                for (size_t block = 0; block < 8; block++) {
-                    uint32_t mask = 0;
-                    for (size_t bit = 0; bit < 32; bit++) {
-                        const size_t n = line.first + block * 32 + bit;
-                        if (n < line.pieces.size() && line.pieces[n] == 0) mask |= 1u << bit;
-                    }
-                    put(receipt, mask);
-                }
-            }
-            send(line, receipt);
+        if (defer && line.playing) {
+            if (host_ && line.game) send_game(i);
+            continue;
         }
+        transmit(i, now, false);
     }
     if (pictures_ && !gone_) send_outfits();
 }
 
-void Packets::send_game(int index) {
+bool Packets::flush(double now) {
+    now_ = now;
+    if (gone_) return false;
+    if (host_ && started_) plan(frame_);
+    bool sent = false;
+    for (int i = 0; i < 4; ++i) if (transmit(i, now, true)) sent = true;
+    return sent;
+}
+
+bool Packets::transmit(int index, double now, bool fresh_only) {
+    auto& line = lines_[index];
+    if (!line.wire || line.needs || line.sleeping) return false;
+    bool sent = host_ && line.game && send_game(index);
+    if (fresh_only && (line.sent >= 0 || !line.playing)) return sent;
+    const double wait = line.playing && ready() ? 0.025 : 0.008;
+    if (now < line.next || (line.sent >= 0 && now - line.sent < wait)) return sent;
+    const double interval = line.wire->interval();
+    // Leaky-bucket pacing keeps the sustained rate within 1/interval while tolerating monitor refresh jitter (e.g. 75/144/165 Hz).
+    line.next = std::max(line.next, now - 0.75 * interval) + interval;
+    line.sent = now;
+    if (!host_ && line.playing && now - line.heard >= 0.5) {
+        auto hello = header(kHello, 0);
+        send(line, hello);
+    } else if (line.playing) send_buttons(index);
+    else if (!host_) {
+        auto receipt = header(line.round ? kReceived : kHello, line.round);
+        if (line.round) {
+            put(receipt, static_cast<uint32_t>(line.first));
+            for (size_t block = 0; block < 8; block++) {
+                uint32_t mask = 0;
+                for (size_t bit = 0; bit < 32; bit++) {
+                    const size_t n = line.first + block * 32 + bit;
+                    if (n < line.pieces.size() && line.pieces[n] == 0) mask |= 1u << bit;
+                }
+                put(receipt, mask);
+            }
+        }
+        send(line, receipt);
+    }
+    return true;
+}
+
+bool Packets::send_game(int index) {
     auto& line = lines_[index];
     auto& game = *line.game;
     int left = 32;
@@ -245,6 +271,7 @@ void Packets::send_game(int index) {
         send(line, packet);
         left--;
     }
+    return left < 32;
 }
 
 // Once offered to any guest, a step keeps its membership and its word.
@@ -453,10 +480,13 @@ double Packets::farthest(int except) const {
 
 void Packets::adapt(double trip) {
     // Half a round trip, in sixtieths of a second. Leave a step for a missed packet.
-    const int want = std::clamp(static_cast<int>(std::round(trip * 0.03)) + 1, 2, most_ == 2 ? 8 : 12);
-    if (want > delay_ || (want < delay_ && now_ >= next_change_)) {
-        delay_ += want > delay_ ? 1 : -1;
+    want_delay_ = std::clamp(static_cast<int>(std::round(trip * 0.03)) + 1, 2, most_ == 2 ? 8 : 12);
+    if (want_delay_ > delay_) {
+        ++delay_;
         next_change_ = now_ + 1;
+        shrink_at_ = -1;
+    } else if (want_delay_ >= delay_) {
+        shrink_at_ = -1;
     }
 }
 
@@ -468,6 +498,17 @@ bool Packets::ready() const {
 
 void Packets::finish(Buttons here) {
     if (!ready()) return;
+    // Shrink only on an unchanged step so quick taps and releases are never dropped.
+    if (want_delay_ < delay_ && now_ >= next_change_) {
+        if (shrink_at_ < 0) shrink_at_ = now_;
+        const Buttons previous = steps_[(end_ - 1) % kHistory].hands[place_];
+        const double waited = now_ - shrink_at_;
+        if (previous == here || (waited >= 0.1 && previous.down == here.down) || waited >= 0.25) {
+            --delay_;
+            next_change_ = now_ + 1;
+            shrink_at_ = -1;
+        }
+    }
     const uint32_t end = ++frame_ + static_cast<uint32_t>(delay_);
     while (end_ < end) steps_[end_++ % kHistory].hands[place_] = here;
     steps_[(frame_ + 32) % kHistory] = {};

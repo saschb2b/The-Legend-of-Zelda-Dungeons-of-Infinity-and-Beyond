@@ -66,12 +66,21 @@ static void stop_shaking(Controllers& controllers) {
     for (int slot = 0; slot < Controllers::kSlots; slot++) controllers.rumble(slot, 0, 0);
 }
 
+bool Play::behind() const {
+    const auto* packets = engine_->session.packets();
+    return packets && packets->behind();
+}
+
 bool Play::catching_up() const {
     const auto* packets = engine_->session.packets();
     return packets && packets->catching_up();
 }
 
 bool Play::meeting() const { return engine_->session.active(); }
+
+void Play::flush_online() {
+    if (meeting()) engine_->session.flush(Clock::now());
+}
 
 // The first room after a new version can need all its shaders, and that takes longer than a line may be silent.
 void Play::keep_line() {
@@ -92,7 +101,7 @@ bool Play::before_input(int64_t number) {
         if (wish == "invite") session.invite("Host", engine.world.party.most_apart);
         else if (Session::read_code(wish, code)) session.join(code, "Guest", engine.world.party.most_apart);
     }
-    session.step(Clock::now());
+    session.step(Clock::now(), true);
     if (wish == "invite") for (int i = 1; i < engine.world.party.most_apart; ++i) {
         if (std::string_view(session.state(i)) == "knocking") session.answer(i, true);
     }
@@ -180,6 +189,7 @@ bool Play::before_input(int64_t number) {
         }
         log_line("Together: sending %zu bytes at step %lld", game.size(), static_cast<long long>(engine.world.steps_taken));
         packets->give_game(std::move(game));
+        session.flush(Clock::now());
     }
     if (packets->has_game()) {
         std::string error;
@@ -197,6 +207,7 @@ bool Play::before_input(int64_t number) {
         room_ = engine.world.room.number;
         unsettled_ = engine.memory.unsettled();
         log_line("Together: received step %lld as place %d", static_cast<long long>(engine.world.steps_taken), session.place());
+        session.flush(Clock::now());
     }
     const double now = Clock::now();
     if (!packets->ready()) {

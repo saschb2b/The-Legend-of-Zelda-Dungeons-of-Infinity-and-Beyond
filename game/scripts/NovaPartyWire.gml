@@ -87,11 +87,25 @@ function NovaPartyWire_Step() {
         return;
     }
     NovaPartyWire_ComeAndGo();
-    var verbs = NovaPartyWire_Verbs(), pages = NovaPartyWire_PageVerbs(), down = 0, pushes = [0, 0, 0, 0];
+    var verbs = NovaPartyWire_Verbs(), pages = NovaPartyWire_PageVerbs(), down = 0, pushes = [0, 0, 0, 0], digital = false;
+    for (var i = 0; i < 4; i++) {
+        var state = variable_struct_get(wire.here, verbs[i]);
+        if (variable_struct_get(state, "__held") && !variable_struct_get(state, "__raw_analogue")) {
+            digital = true;
+            break;
+        }
+    }
     for (var i = 0; i < array_length(verbs); i++) {
         var state = variable_struct_get(wire.here, verbs[i]);
-        if (variable_struct_get(state, "__held")) down += 1 << i;
-        if (i < 4) pushes[i] = variable_struct_get(state, "__raw");
+        if (i < 4 && digital) {
+            if (variable_struct_get(state, "__held") && !variable_struct_get(state, "__raw_analogue")) {
+                down += 1 << i;
+                pushes[i] = 1;
+            }
+        } else {
+            if (variable_struct_get(state, "__held")) down += 1 << i;
+            if (i < 4) pushes[i] = variable_struct_get(state, "__raw");
+        }
     }
     for (var i = 0; i < 3; i++) if (NovaPage_DownHere(pages[i])) down += 1 << (array_length(verbs) + i);
     if (input_check("inventory") && NovaPage_Buttons().closes) down += 1 << (array_length(verbs) + 3);
@@ -102,7 +116,7 @@ function NovaPartyWire_Step() {
         down |= wire.tap << 23;
         wire.repeats--;
     }
-    var left = NovaHands_WireLeft(pushes), right = NovaHands_WireRight(NovaPlay_Finger());
+    var left = NovaHands_WireLeft(pushes, digital), right = NovaHands_WireRight(NovaPlay_Finger());
     // A small turn of the near end of the pole, for this picture alone. The block waits for both devices.
     if (instance_exists(oNovaIce)) wire.ice = [beyond_party_only(), left[0], left[1], right[0], right[1]];
     beyond_party_hold(down, left[0], left[1], right[0], right[1]);
@@ -148,14 +162,24 @@ function NovaPartyWire_Press() {
     variable_struct_set(__input_global(), "__cleared", false);
     for (var i = 0; i < array_length(verbs); i++) {
         var state = variable_struct_get(states, verbs[i]), is_down = (down >> i) & 1 == 1, was_down = (before >> i) & 1 == 1, waits = is_down && variable_struct_get(state, "__consumed");
-        var counts = is_down && !waits, much = i < 4 && ways[i] > 0 ? ways[i] : is_down;
+        var counts = is_down && !waits, much = i < 4 && ways[i] > 0 ? ways[i] : (is_down ? 1 : 0);
         variable_struct_set(state, "__consumed", waits);
         variable_struct_set(state, "__inactive", waits);
         variable_struct_set(state, "__press", counts && !was_down);
         variable_struct_set(state, "__held", counts);
         variable_struct_set(state, "__release", was_down && !is_down);
-        variable_struct_set(state, "__value", counts ? much : 0);
-        variable_struct_set(state, "__raw", much);
+        if (counts && !was_down) variable_struct_set(state, "__press_time", variable_struct_get(__input_global(), "__frame"));
+        if (i < 4) {
+            var value = clamp((much - INPUT_DEFAULT_AXIS_MIN_THRESHOLD) / (INPUT_DEFAULT_AXIS_MAX_THRESHOLD - INPUT_DEFAULT_AXIS_MIN_THRESHOLD), 0, 1);
+            variable_struct_set(state, "__value", counts ? value : 0);
+            variable_struct_set(state, "__raw", much);
+            variable_struct_set(state, "__raw_analogue", true);
+            variable_struct_set(state, "__min_threshold", INPUT_DEFAULT_AXIS_MIN_THRESHOLD);
+            variable_struct_set(state, "__max_threshold", INPUT_DEFAULT_AXIS_MAX_THRESHOLD);
+        } else {
+            variable_struct_set(state, "__value", counts ? much : 0);
+            variable_struct_set(state, "__raw", much);
+        }
     }
 }
 

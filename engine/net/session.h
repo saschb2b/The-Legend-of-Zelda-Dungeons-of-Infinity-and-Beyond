@@ -30,7 +30,8 @@ public:
     void answer(int guest, bool yes);
     void part(int guest);
     void leave();
-    void step(double now);
+    void step(double now, bool defer_if_ready = false);
+    void flush(double now);
     const char* state() const;
     const char* state(int guest) const;
     int visit(int guest) const;

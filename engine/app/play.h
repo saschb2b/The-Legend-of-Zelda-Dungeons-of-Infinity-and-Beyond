@@ -94,11 +94,13 @@ public:
     // One step of the game: its events and scripts in GameMaker's order, but not the drawing. `number` counts from 0. The input
     // and the game's time were taken right before. Options::changes and the voices' time come at the end of it.
     bool meeting() const;  // already while the code is open
+    bool behind() const;
     bool catching_up() const;
     bool online() const { return online_; }
     bool tells_silence() const { return tell_silence_; }
     void tell_silence(uint32_t canvas);
     bool before_input(int64_t number);  // false while the buttons from a friend are still on their way
+    void flush_online();  // sends freshly finished buttons right after steps, before rendering and vsync
     void keep_line();  // instead of it, while the game stands still for anything else: a friend has to hear that somebody is there
     void step(int64_t number);
     // The picture that belongs to the last step, into the framebuffer that is bound, into the part window.game() of the window.

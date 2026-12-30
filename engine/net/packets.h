@@ -21,7 +21,8 @@ public:
     void add(int guest, std::unique_ptr<Wire> wire, double now);
     void part(int guest);
     bool connected(int guest) const { return lines_[guest].wire != nullptr; }
-    void step(double now);  // seconds. Also when the game cannot go on
+    void step(double now, bool defer_if_ready = false);  // seconds. Also when the game cannot go on
+    bool flush(double now);  // sends fresh buttons or state pieces right after a step
     bool gone() const { return gone_; }
     bool silent() const;
     bool other_version() const { return version_; }
@@ -40,6 +41,7 @@ public:
     void tell(uint32_t word) { word_ = word; }
     uint32_t told() const { return current().word; }
     bool ready() const;
+    bool behind() const { return !host_ && lines_[0].playing && frame_ + 1 < lines_[0].frame && ready(); }
     bool catching_up() const { return !host_ && lines_[0].playing && frame_ + 1 < lines_[0].frame && (!plays(place_) || away(place_)); }
     bool plays(int i) const { return (current().places & (1u << i)) != 0; }
     bool away(int i) const { return (current().away & (1u << i)) != 0; }
@@ -66,8 +68,8 @@ private:
     };
     Line lines_[4];  // at a guest only line 0, to the host
     bool host_, gone_ = false, version_ = false, differs_ = false, started_ = false;
-    int place_, most_, delay_ = 2;
-    double now_, next_change_ = 0;
+    int place_, most_, delay_ = 2, want_delay_ = 2;
+    double now_, next_change_ = 0, shrink_at_ = -1;
     uint32_t frame_ = 0, end_ = 2, slow_until_ = 120, word_ = 0;
     uint8_t places_ = 1, away_ = 0;
     std::string names_[4];
@@ -85,8 +87,9 @@ private:
     void begin(int index, uint32_t round, uint32_t start, size_t size);
     bool read(int index, Bytes packet);
     void send(Line& line, Block& packet);
-    void send_game(int index);
+    bool send_game(int index);
     void send_buttons(int index);
+    bool transmit(int index, double now, bool fresh_only);
     bool available(uint32_t frame, int except) const;
     void plan(uint32_t frame);
     void withdraw(int index, bool gone);

@@ -381,8 +381,9 @@ bool App::frame() {
     const double stepped = Clock::now();
     const bool holds = window_.visible() && play_.holds();
     waits_ = window_.visible() && !holds && steps > 0 && linger(steps);
+    const bool catch_up = !options_.counted() && steps > 0 && play_.behind();
     // Keep serving the window between short runs of steps that the host has already taken.
-    for (int i = 0; (i < steps || (i > 0 && i < 32 && play_.catching_up())) && !holds && !waits_ && goes_on(); i++) {
+    for (int i = 0; (i < steps + (catch_up ? 1 : 0) || (i > 0 && i < 32 && play_.catching_up())) && !holds && !waits_ && goes_on(); i++) {
         if (i > 0) {
             take_events(window_, input_);
             if (!window_.visible()) break;
@@ -401,6 +402,7 @@ bool App::frame() {
         }
         step();
     }
+    play_.flush_online();
     settle();  // before the picture that says that something is saved
     judge_hdr();
     updates_.work(play_.about(), kPart);  // after the steps: a script that wants the new version to begin ends the game at once
@@ -433,7 +435,8 @@ int App::steps_due() {
         spent_.clear();
         const double now = Clock::now();
         if (now < next_hidden_step_) {
-            Clock::sleep(next_hidden_step_ - now);
+            if (!options_.together_test) play_.keep_line();
+            Clock::sleep(std::min(next_hidden_step_ - now, 0.002));
             return 0;
         }
         const double step = 1 / clock_.speed();
@@ -454,9 +457,11 @@ int App::steps_due() {
         between_.missed++;
     }
     if (steps == 0) {
+        const bool pump = begun_ && play_.meeting() && !options_.together_test;
+        if (pump) play_.keep_line();
         // The last picture was not kept if the window or its display just changed. Then it stays a little longer by itself.
-        if (clock_.rest() > 0) Clock::sleep(clock_.rest());
-        else if (!show_between() && !show_again()) Clock::sleep(0.005);
+        if (clock_.rest() > 0) Clock::sleep(pump ? std::min(clock_.rest(), 0.002) : clock_.rest());
+        else if (!show_between() && !show_again()) Clock::sleep(pump ? 0.002 : 0.005);
         return 0;
     }
     // In a test the pictures come after the same steps in every run.
