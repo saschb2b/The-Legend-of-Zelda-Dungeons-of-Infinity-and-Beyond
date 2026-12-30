@@ -1,2 +1,0 @@
-- **A missing key in an older keyboard profile no longer stops the menu from opening.** Your other key choices stay in place.
-- **A damaged stack of items now brings up a warning when you continue.** The game keeps the saved adventure untouched.

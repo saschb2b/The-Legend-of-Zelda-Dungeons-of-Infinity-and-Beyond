@@ -16,9 +16,9 @@ After a pull request’s engine build, CI runs [`python3 tools/package_checks.py
 
 [Package selection](../tools/systems.py) follows the files changed. Shared packaging changes build Linux. All systems build on a `release/…` pull request, a release tag, or overnight if `main` moved. To run all once by hand, use `gh workflow run ci.yml --ref main` (replace `main` for another branch). We share twenty runners. Fix platform failures promptly. Try other compilers locally with `python3 tools/beyond.py strict`.
 
-**A green [`CI gate`](../.github/workflows/ci.yml) means the required jobs passed or were skipped.** It can pass without building any package. It never waits for `mac`, `mac-arm`, `iphone` or `simulator`. Check those results separately. Long play runs separately too. Actions are pinned by commit and Dependabot checks monthly.
+**A green [`CI gate`](../.github/workflows/ci.yml) means the required jobs passed or were skipped.** It can pass without building any package. It never waits for `mac`, `mac-arm`, `iphone` or `simulator`. Check those results separately. Long play is optional and never holds up a release. Actions are pinned by commit and Dependabot checks monthly.
 
-**Long play** runs hours of games on GitHub. Start it with `gh workflow run play.yml --ref BRANCH -f minutes=20 -f seeds=1,2,3,4 -f adventures=2,6,9`. [Random play](../engine/tools/soak.py) tries every floor with uneven timing. [Whole adventures](../engine/tests/whole_game.py) run from title to end. Other jobs cover menus, village walks, rules and three thousand damaged saves. Hangs, crashes and script errors fail the job and leave logs and button presses. For a shorter run use `-f checks=true -f minutes=5 -f seeds=1,2 -f adventures=2` with [sanitizers](../engine/docs/TESTS.md#with-the-sanitizers) in the game and small tests. The first memory error stops the run and reports the lines. To test one floor across seeds on separate runners, use `-f floors=1 -f spread=true -f seeds=1,2,3,4,5,6,7,8 -f qualities=1,2,3,4 -f adventures=none`. Try other window sizes with `-f screens=1280x720,1080x2400,1024x1024`. Larger windows take longer.
+**Long play** is an optional GitHub stress test. Use it for extra coverage when investigating a problem. The [local release checks](#before-a-state-is-cut) are required even if Long play succeeds. Investigate any actual failures it uncovers. Start it with `gh workflow run play.yml --ref BRANCH -f minutes=20 -f seeds=1,2,3,4 -f adventures=2,6,9`. [Random play](../engine/tools/soak.py) tries every floor with uneven timing. [Whole adventures](../engine/tests/whole_game.py) run from title to end. Other jobs cover menus, village walks, rules and three thousand damaged saves. Hangs, crashes and script errors fail the job and leave logs and button presses. For a shorter run use `-f checks=true -f minutes=5 -f seeds=1,2 -f adventures=2` with [sanitizers](../engine/docs/TESTS.md#with-the-sanitizers) in the game and small tests. The first memory error stops the run and reports the lines. To test one floor across seeds on separate runners, use `-f floors=1 -f spread=true -f seeds=1,2,3,4,5,6,7,8 -f qualities=1,2,3,4 -f adventures=none`. Try other window sizes with `-f screens=1280x720,1080x2400,1024x1024`. Larger windows take longer.
 
 ## GitHub Pages
 
@@ -94,8 +94,23 @@ Use the previous tag as the base. The last two commands belong **after** the mer
 
 - **Test changes since the previous tag** with `python3 tools/beyond.py check --base v3.0.1`. Substitute your tag. The changed files determine which checks run. Run `python3 tools/beyond.py same` to check that identical inputs produce the same game in flat and HD-2D. Run `python3 tools/beyond.py tour` for menus and older saves. Repeat with `--quality 0` for flat. Record commands, results and every skip in the release request.
 - **Compare every room with the previous release** using `python3 tools/beyond.py world --base TAG`. Inspect and explain every difference. Run `tell` with the same base to find lost detail. See [reviewing combined changes](../.claude/skills/parts/SKILL.md).
-- **Hours of play:** [Long play](#what-github-checks) on GitHub, with whole adventures. Every job is right.
+- **Run the focused checks locally** on the combined build. Use the commands below, then add a short replay for each change a player will notice. Record the results, including any errors or timeouts. Repeat failures after a fix. No release needs a GitHub Long play dispatch or a wait for its queue.
 - **All packages except those built on Macs** must be checked before cutting the release. Use step 2 below.
+
+### Local release checks
+
+Use the staged build from `check` and set `BEYOND_ORIGINAL` to the original game folder. The tests use temporary profiles. Keep your own saves separate.
+
+```sh
+python3 engine/tests/legacy_keys.py build/beyond build/stage/beyond.pack "$BEYOND_ORIGINAL"
+python3 engine/tools/tour.py loose-mace --quality 0 --data "$BEYOND_ORIGINAL"
+python3 engine/tools/tour.py loose-mace --quality 3 --data "$BEYOND_ORIGINAL"
+python3 engine/tests/friends.py build/beyond build/stage/beyond.pack "$BEYOND_ORIGINAL" whole --jobs 1 --seeds 6 --steps 200000 --limit 30 --keep build/delayed-6
+```
+
+- **Older saves.** Check all 13 damaged cases, a valid profile and a custom key with and without a missing action. A missing key must leave the adventure playable. A broken stack must show a warning and preserve the save. Run the full [damaged-save suite](../engine/tests/broken_players.py) when the repair needs it, as for 3.1.0.
+- **Mace contact.** Both views must keep playing after a loose mace appears beside the player and again on top of them.
+- **Delayed co-op.** Use a fresh folder for `--keep` each time. Check both logs for a win, matching state checks and no script errors. Giving up or timing out leaves the result open. Keep strict checks and the normal input delay enabled.
 
 ### The steps
 

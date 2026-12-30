@@ -1,1 +1,0 @@
-- **The behind-Link camera stays steady when running and turning near dungeon walls and corners.** Running toward or alongside a wall no longer lifts the view up the wall, and turning or reversing near a corner holds a calm height instead of pumping up and down.

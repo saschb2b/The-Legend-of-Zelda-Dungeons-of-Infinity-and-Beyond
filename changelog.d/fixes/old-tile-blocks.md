@@ -1,1 +1,0 @@
-- **Switching graphics quality reuses old tile buffers instead of keeping them around.** Changing HD-2D quality repeatedly no longer builds up extra GPU tile memory.

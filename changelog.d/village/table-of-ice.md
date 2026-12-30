@@ -1,1 +1,0 @@
-- **Play at the new table of ice in the arcade hall, alone or with up to three friends on one screen or online.** Push the disc with the stick or a finger and bank it off the sides. Light five lamps to win. The boy in the green cap takes the spare pole.

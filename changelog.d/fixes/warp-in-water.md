@@ -1,1 +1,0 @@
-- **Teleporter tiles stay clearly visible in water.** Where a warp lies on a flooded floor, its gold diamond and dark rim remain legible while the water still moves around it.

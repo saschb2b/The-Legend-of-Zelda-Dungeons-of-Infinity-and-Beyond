@@ -1,1 +1,0 @@
-- **The arcade and rooms full of lamps run more smoothly on weak devices.** They look exactly as before.

@@ -1,1 +1,0 @@
-- **When the camera behind Link goes out over a wall, the walls you look at stay upright.** Only the wall below the camera gives way, and braziers, chests and other objects on the floor stay straight. Looking steeply down over an interior wall now shows a finished stone top instead of a dark blade across the room.

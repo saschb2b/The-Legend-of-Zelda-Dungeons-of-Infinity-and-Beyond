@@ -1,1 +1,0 @@
-- **A soldier’s mace disappears with him when friends move between rooms.** It could cause an error after he was gone.

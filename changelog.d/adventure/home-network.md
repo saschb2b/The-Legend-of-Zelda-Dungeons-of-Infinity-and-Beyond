@@ -1,1 +1,0 @@
-- **Up to four friends can play on separate devices on the same home network.** Choose **Together** and share the four pictures on the invitation. In the browser you can still play together on one screen.

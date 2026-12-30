@@ -1,1 +1,0 @@
-- **Fullscreen screenshots on Windows should show the current picture.** On some graphics cards Print Screen could show the last picture from before Alt+Tab and Game Bar could stay hidden.
