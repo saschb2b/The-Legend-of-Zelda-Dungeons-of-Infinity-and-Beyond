@@ -7,6 +7,7 @@
 //
 // A hint is {binding, label}, and if it needs them
 //   reserve     the longest label it can have there, so that the others stay where they are when it changes
+//   notice      the unread version beside Updates
 //   price       what the thing costs whose name the label is (NovaPrices_Of)
 //   pressed     whether a stick is down now that shows by moving how it is pressed (NovaUI_DrawGlyph)
 //   also        the buttons of others for whom it is there as well, as [whose, binding] (NovaPartyWords_Buttons)
@@ -60,6 +61,7 @@ function NovaHint_Width(hint, label = undefined) {
     label = label ?? hint.label;
     var width = NovaUI_GlyphWidth(hint.binding, NovaHint_Size(global.NovaUI.pixels)), price = hint[$ "price"];
     if (label != "") width += NovaHintBeside + NovaUI_TextWidth(label);
+    if (hint[$ "notice"] != undefined) width += 11 + NovaUI_TextWidth(hint.notice);
     if ((hint[$ "heart"] ?? 0) > 0) width += 17;
     if (hint[$ "who"] != undefined) width += NovaHintStones;
     var also = hint[$ "also"] ?? [];
@@ -86,6 +88,10 @@ function NovaHint_Draw(x, y, hint, colour = NovaCream, alpha = 1, words = 1) {
     }
     x += NovaHintBeside;
     if (hint.label != "") x = NovaUI_Text(x, y - 7.5, hint.label, 1, price == undefined ? colour : NovaGold, 0, alpha * words);
+    if (hint[$ "notice"] != undefined) {
+        NovaUI_Fill(x + 3, y - 2, 4, 4, NovaGold, alpha * words, 1.5);
+        NovaUI_Text(x + 11, y - 7.5, hint.notice, 1, NovaGold, 0, alpha * words);
+    }
     if ((hint[$ "heart"] ?? 0) > 0) NovaUI_Heart(x + 4, y - 6.5, 13, hint.heart, alpha * words);
     if (price != undefined) NovaPrices_DrawPrice(x + 5, y, price, 1, alpha * words);
     if (hint[$ "who"] != undefined) NovaPartyStatus_Stones(x + NovaHintStones / 2 + 2, y + (hint.who > 1 ? 3.5 : 0), hint.who, alpha * words);

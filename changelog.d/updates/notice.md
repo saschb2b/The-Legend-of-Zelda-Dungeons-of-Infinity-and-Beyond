@@ -1,0 +1,1 @@
+- **A little gold dot beside Updates can tell you when a new version is out.** If your copy can install updates, turn on Check for updates under Options > Game on the first menu. The game asks GitHub once a day and waits for you to choose when to install.

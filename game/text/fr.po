@@ -4926,6 +4926,14 @@ msgctxt "options.lantern.help"
 msgid "Link's lantern hangs on his belt while he carries it. His light stays the same either way."
 msgstr "La lanterne de Link pend à sa ceinture tant qu'il la porte. Sa lumière est la même dans les deux cas."
 
+msgctxt "options.check_updates"
+msgid "Check for updates"
+msgstr "Mises à jour"
+
+msgctxt "options.check_updates.help"
+msgid "Ask GitHub once a day from the main menu. You choose when to install."
+msgstr "Consulter GitHub une fois par jour depuis le menu principal. Tu choisis quand installer."
+
 msgctxt "options.app_list"
 msgid "App list"
 msgstr "Liste des applis"

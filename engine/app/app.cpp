@@ -117,6 +117,7 @@ int App::start(int count, char** arguments) {
     if (options_.touched) input_.touch.show();
     arguments_ = arguments;
     start_updates(by_player);
+    program_.can_replace = updates_.can_replace();
     start_statistics();
     if (by_player) {
         open_page();

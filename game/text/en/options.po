@@ -306,6 +306,14 @@ msgid "Lantern on belt"
 msgctxt "options.lantern.help"
 msgid "Link's lantern hangs on his belt while he carries it. His light stays the same either way."
 
+#. Main menu, Options > Game. Optional daily check. Short switch label.
+msgctxt "options.check_updates"
+msgid "Check for updates"
+
+#. Main menu, Options > Game. Optional daily check. Explain the network request before the player opts in.
+msgctxt "options.check_updates.help"
+msgid "Ask GitHub once a day from the main menu. You choose when to install."
+
 msgctxt "options.app_list"
 msgid "App list"
 

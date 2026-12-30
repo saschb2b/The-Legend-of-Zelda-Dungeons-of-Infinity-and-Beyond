@@ -12,13 +12,55 @@ enum NovaNote { Text, Version, Part, Heading, Point }
 global.NovaVersion = beyond_version();
 if (global.NovaVersion != "dev") global.NovaVersion = "v" + global.NovaVersion;
 
-// `now` is what the program says: state, message, percent, installed, available, preview, notes
-function NovaUpdate_State() { return {open: false, page: 0, notes: "", pages: [[]], now: beyond_update_state()}; }
+// `now` is what the program says: state, message, percent, installed, available, preview, notes, can_replace
+function NovaUpdate_State() {
+    var now = beyond_update_state();
+    ini_open("options.ini");
+    var day = ini_read_real("Updates", "LastCheck", -1), read = ini_read_string("Updates", "Read", "");
+    // A restart on the same day must neither ask again nor lose an unread notice.
+    var same = ini_read_string("Updates", "Installed", "") == now.installed && day == floor(date_current_datetime());
+    var notice = same && now.can_replace && global.NovaCheckUpdates ? ini_read_string("Updates", "Unread", "") : "";
+    ini_close();
+    return {open: false, page: 0, notes: "", pages: [[]], now: now, last_check: day, read_version: read,
+        watching: now.state == "checking" || now.state == "available", notice: notice};
+}
+
+// One quiet request per local calendar day. The normal updater chooses releases and files.
+// Keep its answer until the player opens the notes. Never ask it to install anything here.
+function NovaUpdate_Notice() {
+    if (!Update.now.can_replace || !global.NovaCheckUpdates) {
+        Update.notice = "";
+        if (Update.watching) beyond_update("cancel");
+        Update.watching = false;
+        return;
+    }
+    if (Update.watching) {
+        var now = beyond_update_state();
+        if (now.state == "checking") return;
+        Update.watching = false;
+        Update.notice = now.state == "available" && now.available != Update.read_version ? now.available : "";
+        if (Update.notice != "") NovaOption_Write("Updates", "Unread", Update.notice);
+    }
+    if (Page != "home") return;
+    var today = floor(date_current_datetime());
+    if (Update.last_check == today) return;
+    Update.last_check = today;
+    ini_open("options.ini");
+    ini_write_real("Updates", "LastCheck", today);
+    ini_write_string("Updates", "Installed", Update.now.installed);
+    ini_key_delete("Updates", "Unread");
+    ini_close();
+    Update.watching = true;
+    Update.notice = "";
+    beyond_update("check");
+}
 
 function NovaUpdate_Open() {
     Update.open = true;
     Update.page = 0;
-    beyond_update("check");
+    Update.now = beyond_update_state();
+    Update.watching = false;
+    if (Update.now.state != "checking" && Update.now.state != "available") beyond_update("check");
     input_clear_momentary(true);
 }
 
@@ -39,6 +81,12 @@ function NovaUpdate_Step(close) {
         return;
     }
     if (state == "available") {
+        if (Update.notice != "") NovaOption_Forget("Updates", "Unread");
+        Update.notice = "";
+        if (Update.now.can_replace && global.NovaCheckUpdates && Update.read_version != Update.now.available) {
+            Update.read_version = Update.now.available;
+            NovaOption_Write("Updates", "Read", Update.read_version);
+        }
         NovaUpdate_WrapNotes();
         var turn = clamp(NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous") + NovaWay().x, -1, 1);
         Update.page = clamp(Update.page + turn, 0, NovaUpdate_Pages() - 1);

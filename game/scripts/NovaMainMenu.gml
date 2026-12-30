@@ -255,6 +255,7 @@ function NovaMenu_Play(close) {
         return;
     }
     if (instance_exists(ErrorMsgInst) || global.AltTab) return;
+    NovaUpdate_Notice();
     if (Page == "home" && beyond_net_state() == "failed") {
         NovaTogether_Failed();
         return;
@@ -372,7 +373,9 @@ function NovaMenu_DrawHome() {
     var passed = PlaceFrom == undefined || PlaceTime > 75;
     var shown = NovaUI_Move(CardMotion, summary.saved && Focus == 0 && passed, 8);
     if (shown > 0) NovaHome_DrawCard(summary, fit, shown);
-    var hints = [NovaHint_Item(Say("menus.hint.updates")), NovaHint_Select()], strip = NovaHome_Strip(hints, fit);
+    var updates = NovaHint_Item(Say("menus.hint.updates"));
+    if (Update.notice != "") updates.notice = "v" + Update.notice;
+    var hints = [updates, NovaHint_Select()], strip = NovaHome_Strip(hints, fit);
     NovaHint_DrawStrip(hints, strip.right, strip.y, strip.width, 1, true);
     if (!NovaTouch_There()) NovaUI_Text(max(global.NovaScreen.left, -NovaHome_Widest) + 12, NovaHome_Layout().hints_y - 1, global.NovaVersion, 0.8, NovaQuiet, 0, 0.7);
     if (QuitAsked && NovaSaved_IsOnlyHere()) NovaMenu_Dialog(Say("menus.lost"), Say("menus.lost.detail"), DialogFocus, Say("menus.home.quit"));

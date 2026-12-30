@@ -324,6 +324,11 @@ WALKS = {
     'updates': ('book', MENU, '''
         X =menu_updates_checking @checking +240 =updates_current @current A +60 =updates_available @available R @available-2 R @available-3 R @available-4
         A +60 =updates_downloading @downloading B =menu_home X +60 =updates_error @error B =menu_home'''),
+    # Up from the first row reaches the daily check on a copy that can replace itself.
+    # A second trip to the menu must keep the notice. Reading it uses the same answer.
+    'update-notice': (None, MENU, '''
+        =menu_home_row_0 @before down*3 A up =Game_row @off A @on B up*3 +90 =notice_99.1.0 @after
+        down*3 A B +30 =notice_99.1.0 X +30 =menu_updates_available @notes B +30 =menu_home @read'''),
     'buttons': ('book', MENU, '''
         up up A R R R =options_Controls_row_0 A =buttons_row_1 @gamepad down @gamepad-item A =waits @waiting +30 Y +10 @swapped up*2 =buttons_row_12 @gamepad-reset up*5 =buttons_row_6 @gamepad-map
         down*5 =buttons_row_12 A =asks_row_0 @restore down A @restored
@@ -783,44 +788,45 @@ AS_IT_IS = 'Mira Wanderer Wander Bo Old fox BA dev discord doi pairs ' + NOTES
 class Versions(BaseHTTPRequestHandler):
     """In place of GitHub: nothing new, and this only after a while, then new versions whose file comes slowly, then an error. The newest one is a
     beta, which only a program hears of that is one itself (BEYOND_VERSION, engine/docs/PLATFORMS.md)."""
-    asked, package = 0, b''
 
     def log_message(self, *_):
         pass
 
     def do_GET(self):
+        self.server.requests.append(self.path)
         if self.path == '/file':
             self.send_response(200)
-            self.send_header('Content-Length', str(len(self.package)))
+            self.send_header('Content-Length', str(len(self.server.package)))
             self.end_headers()
             try:
-                for at in range(0, len(self.package), 100_000):
-                    self.wfile.write(self.package[at:at + 100_000])
+                for at in range(0, len(self.server.package), 100_000):
+                    self.wfile.write(self.server.package[at:at + 100_000])
                     time.sleep(0.05)
             except OSError:  # the player has left the page
                 pass
             return
-        Versions.asked += 1
-        file = {'state': 'uploaded', 'size': len(self.package), 'digest': 'sha256:' + '0' * 64, 'browser_download_url': f'http://localhost:{self.server.server_port}/file'}
+        answer_number = 2 if self.server.notice else self.server.requests.count('/versions')
+        file = {'state': 'uploaded', 'size': len(self.server.package), 'digest': 'sha256:' + '0' * 64, 'browser_download_url': f'http://localhost:{self.server.server_port}/file'}
         new = [{'tag_name': tag, 'body': NOTES, 'assets': [file | {'name': f'Dungeons-of-Infinity-and-Beyond-{end}'} for end in ('Linux.AppImage', 'Another.zip')]}
                for tag in ('v99.2.0-beta.10', 'v99.1.0')]
-        answer = json.dumps(new if Versions.asked == 2 else []).encode()
-        if Versions.asked == 1:
+        answer = json.dumps(new if answer_number == 2 else []).encode()
+        if answer_number == 1:
             time.sleep(1.5)
-        self.send_response(200 if Versions.asked < 3 else 500)
+        self.send_response(200 if answer_number < 3 else 500)
         self.send_header('Content-Length', str(len(answer)))
         self.end_headers()
         self.wfile.write(answer)
 
 
-def offer_versions(call, program, folder):
+def offer_versions(call, program, folder, notice=False):
     """The call with this server, in real time. On Linux only an AppImage loads new versions, so the program hears that it has come in one."""
     server = ThreadingHTTPServer(('localhost', 0), Versions)
+    server.requests, server.notice = [], notice
+    server.package = bytes(10_000_000)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    Versions.asked, Versions.package = 0, bytes(10_000_000)
     image = (folder / 'Game.AppImage').resolve()
     image.touch()
-    return ['env', f'APPIMAGE={image}', f'APPDIR={program.resolve().parent}', f'BEYOND_RELEASES=http://localhost:{server.server_port}/versions',
+    return server, ['env', f'APPIMAGE={image}', f'APPDIR={program.resolve().parent}', f'BEYOND_RELEASES=http://localhost:{server.server_port}/versions',
             *[word for word in call if word != '--fast']]
 
 
@@ -1087,8 +1093,8 @@ def walk(given, name, folder):
         call = ['env', 'BEYOND_TEST_FOUR=1', *call, '--together-test']
     if name == 'taps-phone-late':
         call += ['--every', '40']
-    if name == 'updates':
-        call = offer_versions(call, given.program, folder)
+    if name in ('updates', 'update-notice'):
+        server, call = offer_versions(call, given.program, folder, name == 'update-notice')
     if name == 'app-list':
         call = show_list(call, given, folder)
     if name == 'no-quit':
@@ -1111,9 +1117,20 @@ def walk(given, name, folder):
         code, told = film([*call, '--film', f'{seen[0]}:{seen[1]}', '-', str(given.data)], given.size, 1, folder)
     else:
         code, told, _ = play_and_listen(call, given.data)
+    if name in ('updates', 'update-notice'):
+        server.shutdown()
+        server.server_close()
     if needs_all(given, code):
         return walk(with_all(given), name, folder)
-    return judge(given, folder, code, told, answers, pictures, commands, presses) + (listed(folder, told) if name == 'app-list' else []), steps
+    mistakes = judge(given, folder, code, told, answers, pictures, commands, presses)
+    if name == 'app-list':
+        mistakes += listed(folder, told)
+    if name == 'update-notice':
+        if server.requests != ['/versions']:
+            mistakes.append(f'expected one check and no downloads, got {server.requests}')
+        if ' notice ' in told.rpartition('[state]')[2].partition('\n')[0]:
+            mistakes.append('notice still there after reading')
+    return mistakes, steps
 
 
 def can_send():

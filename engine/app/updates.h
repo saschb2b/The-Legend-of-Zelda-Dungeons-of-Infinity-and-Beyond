@@ -22,6 +22,8 @@ public:
         std::string address = kAddress;  // of the list. Empty if there is nothing to look for
         std::string program;             // the file of the running program, empty if it has none that it could replace
         UpdateSteps::Platform platform = this_platform();
+
+        bool can_replace() const { return platform.way == UpdateSteps::Way::kReplaces && !address.empty() && !program.empty(); }
     };
     // What a release has for the devices that this program was built for.
     static UpdateSteps::Platform this_platform();
@@ -29,6 +31,7 @@ public:
     ~Updates() { stop(); }
 
     void start(Request request);
+    bool can_replace() const { return steps_ && request_.can_replace(); }
     // In every turn of the program's loop: hears what the scripts have asked for, loads for so many seconds, and tells them how far it is.
     void work(AboutProgram& about, double seconds);
     void stop();

@@ -94,6 +94,8 @@ The adventure belongs to whoever invites. The friend's own saves, options and re
 
 **Updates** in the first menu says what is new. Handhelds, Windows, Linux and the Switch install it from there, the browser loads the page again, and Android and macOS open the page with the file. On an iPhone or iPad SideStore and AltStore bring it. Your saves stay.
 
+On a copy that can install its own updates, you can turn on **Options > Game > Check for updates** from the first menu. The game then asks GitHub once a day when you visit that menu. A gold dot and the new version appear beside **Updates** until you read the notes. You decide when to install. The switch starts off.
+
 ## Where your saves lie
 
 In the folder `savedata` of the game's own folder:
