@@ -764,9 +764,19 @@ function NovaBot_Play(bot, limit, quick, runs = false) {
 function NovaBot_Did(bot, spot, before) {
     var map = bot.map, name = spot.name;
     var moves = spot.kind == "door" || spot.kind == "warp" || spot.kind == "edge" || spot.kind == "house", right = moves ? global.CurrentRoomIndex != spot.room : NovaBot_IsDone(spot, before), driven = false;
+    var found = noone, least = 100000;
     if (right && NovaBot_Level() == map.level) {
-        if (spot.kind == "door") driven = spot.to >= 0 && global.CurrentRoomIndex != spot.to;
-        else if (spot.kind == "warp") with (oDoor) if (RoomIndex == global.CurrentRoomIndex && ConnectedRoomIndex == spot.room && Position >= 0 && Status != DoorStatus.Unused && point_distance(x + 16, y + 16, oLink.x, oLink.y) < 48) driven = true;
+        if (spot.kind == "door" && spot.to >= 0) {
+            driven = global.CurrentRoomIndex != spot.to;
+            if (!driven) {
+                with (oDoor) if (RoomIndex == spot.to && ConnectedRoomIndex == spot.room && Position >= 0 && Status != DoorStatus.Unused) {
+                    var away = point_distance(x + 16, y + 16, oLink.x, oLink.y);
+                    if (away < least) { least = away; found = id; }
+                }
+                // Two doors may lead to the same room. If he came back through a known pair, he still has the other door to try.
+                if (found != noone) driven = (map.beside[$ string(real(found))] ?? name) != name;
+            }
+        } else if (spot.kind == "warp") with (oDoor) if (RoomIndex == global.CurrentRoomIndex && ConnectedRoomIndex == spot.room && Position >= 0 && Status != DoorStatus.Unused && point_distance(x + 16, y + 16, oLink.x, oLink.y) < 48) driven = true;
     }
     if (driven) {
         // Out through another door, away from somebody: the next time he walks through, whatever it costs
@@ -801,15 +811,8 @@ function NovaBot_Did(bot, spot, before) {
         return;
     }
     // The other side of the door, or the other warp
-    var found = noone, least = 100000;
     if (spot.kind == "door" && spot.to < 0) {  // out of a house
         with (oHouseDoor) if (NovaBot_IsHere(id) && House_RoomIndex == spot.room) found = id;
-    } else if (spot.kind == "door") {
-        if (global.CurrentRoomIndex != spot.to) return;
-        with (oDoor) if (RoomIndex == spot.to && ConnectedRoomIndex == spot.room && Position >= 0 && Status != DoorStatus.Unused) {
-            var away = point_distance(x + 16, y + 16, oLink.x, oLink.y);
-            if (away < least) { least = away; found = id; }
-        }
     } else if (spot.kind == "house") {
         with (oDoor) if (RoomIndex == global.CurrentRoomIndex && Status != DoorStatus.Unused) found = id;
     }
