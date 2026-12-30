@@ -352,7 +352,10 @@ bool Play::renew(std::string& error) {
     if (program_->window.hdr.may_come) drawing_.graphics.expect_bright();
     const bool is_there = drawing_.renew(Window::find_function, error);
     if (is_there) room_drawings_.stop();
-    if (is_there && engine_) engine_->surfaces.clear();  // script surfaces went with the context
+    if (is_there && engine_) {
+        engine_->surfaces.clear();  // script surfaces went with the context
+        engine_->outfits.clear(drawing_);  // the visit still has the sheets, even if a page was not saved yet
+    }
     if (is_there) suspend();
     resume();
     return is_there;
@@ -601,6 +604,7 @@ bool Play::draw(const ShownPart& part) {
     engine_->world.bodies.look(engine_->input.plays_apart());  // the other device draws something else, or nothing at all
     drawing_.graphics.resume();
     drawing_.graphics.forget_rest();
+    engine_->outfits.prepare(*engine_, online_ ? engine_->session.packets() : nullptr);
     if (seen_) drawing_.graphics.begin_picture(*seen_);
     drawing_.graphics.set_window_framebuffer(canvas_);
     drawn_on_ = canvas_;
@@ -642,6 +646,7 @@ bool Play::draw(const ShownPart& part) {
         if (holds || window.hdr.needs_context) draw_sign(holds ? "NovaLoading_Over" : "NovaHDR_Over");
     }
     engine_->overlay.draw(window.width(), window.height());
+    engine_->outfits.finish();
     if (workshop_.active()) {
         drawing_.graphics.set_window_place(window.game().x, window.whole_height() - window.game().y - window.height());
         workshop_.draw(*engine_, window.width(), window.height());

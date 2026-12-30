@@ -69,7 +69,36 @@ Area Drawing::area_of(const Picture& picture) const {
     return {pixel(picture.u1 * width), pixel(picture.v1 * height), pixel(picture.width), pixel(picture.height)};
 }
 
+void Drawing::begin_local(int bank) {
+    local_ = bank;
+    made_pages_.swap(banks_[static_cast<size_t>(bank)].pages);
+}
+
+void Drawing::end_local() {
+    made_pages_.swap(banks_[static_cast<size_t>(local_)].pages);
+    local_ = -1;
+}
+
+void Drawing::clear_local(int bank) {
+    begin_local(bank);
+    auto& list = banks_[static_cast<size_t>(bank)].sprites;
+    for (const Sprite& one : list) {
+        if (one.made) for (const Picture& picture : one.pictures) remove_copy(picture.texture);
+    }
+    list.clear();
+    end_local();
+}
+
 int Drawing::add_sprite(Sprite sprite) {
+    if (local_ >= 0) {
+        auto& list = banks_[static_cast<size_t>(local_)].sprites;
+        if (list.size() >= kBankSize) {
+            for (const Picture& picture : sprite.pictures) remove_copy(picture.texture);
+            return -1;
+        }
+        list.push_back(std::move(sprite));
+        return kLocal + local_ * kBankSize + static_cast<int>(list.size()) - 1;
+    }
     sprites_.push_back(std::move(sprite));
     return static_cast<int>(sprites_.size()) - 1;
 }
@@ -105,11 +134,17 @@ int Drawing::duplicate_sprite(int sprite) {
 void Drawing::add_picture(int sprite, int surface, const Area& part) {
     const Sprite* one = find_sprite(sprite);
     if (!one || !one->made || !graphics.is_surface(surface) || part.width < 1 || part.height < 1) return;
-    sprites_[static_cast<size_t>(sprite)].pictures.push_back(copy_part(surface, part));
+    if (local_ >= 0) {
+        const int slot = sprite - kLocal - local_ * kBankSize;
+        auto& list = banks_[static_cast<size_t>(local_)].sprites;
+        if (static_cast<size_t>(slot) < list.size()) list[static_cast<size_t>(slot)].pictures.push_back(copy_part(surface, part));
+    } else if (!local_sprite(sprite)) {
+        sprites_[static_cast<size_t>(sprite)].pictures.push_back(copy_part(surface, part));
+    }
 }
 
 void Drawing::remove_sprite(int sprite) {
-    if (!find_sprite(sprite)) return;
+    if (local_sprite(sprite) || !find_sprite(sprite)) return;
     Sprite& one = sprites_[static_cast<size_t>(sprite)];
     if (one.made) {
         for (const Picture& picture : one.pictures) remove_copy(picture.texture);

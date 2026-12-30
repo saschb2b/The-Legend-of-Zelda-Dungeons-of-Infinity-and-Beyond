@@ -20,6 +20,18 @@ const SpriteFacts* facts(Call& call) { return sprites(call).find(call.whole(0));
 
 template <auto kField>
 Value sprite_get(Call& call) {
+    const int number = call.whole(0);
+    if (Drawing::local_sprite(number)) {
+        const auto* local = drawing(call).find_sprite(number);
+        if (!local) return 0;
+        SpriteFacts own;
+        own.width = local->width;
+        own.height = local->height;
+        own.origin_x = local->origin_x;
+        own.origin_y = local->origin_y;
+        own.pictures = static_cast<int>(local->pictures.size());
+        return own.*kField;
+    }
     const SpriteFacts* sprite = facts(call);
     return sprite ? sprite->*kField : 0;
 }
@@ -29,7 +41,11 @@ Value sprite_get_bbox(Call& call) {
     return sprite ? sprite->shape.*kSide : 0;
 }
 
-Value sprite_exists(Call& call) { return facts(call) ? 1 : 0; }
+Value sprite_exists(Call& call) {
+    const int number = call.whole(0);
+    if (Drawing::local_sprite(number)) return drawing(call).find_sprite(number) ? 1 : 0;
+    return facts(call) ? 1 : 0;
+}
 
 // The file's own description of a sprite, nullptr for one that was made while the game runs.
 const Game::Sprite* of_the_file(Call& call) {
@@ -81,6 +97,7 @@ Value sprite_get_uvs(Call& call) {
 Value new_sprite(Call& call, int number) {
     const Drawing::Sprite* sprite = drawing(call).find_sprite(number);
     if (!sprite) return -1;
+    if (Drawing::local_sprite(number)) return Value::reference(Thing::kSprite, number);
     SpriteFacts facts;
     facts.exists = true;
     facts.width = sprite->width;
@@ -119,16 +136,32 @@ Value custom_sheet(Call& call) {
     return new_sprite(call, drawing(call).add_sprite(sheet, 1, 0, 0));
 }
 
+Value offer(Call& call) {
+    call.engine().outfits.offer(call.engine(), call.yes(0), call.whole(1), call.whole(2));
+    return {};
+}
+
+Value wearing(Call& call) { return call.engine().outfits.wearing(call.whole(0)); }
+
+Value local_picture(int number) {
+    return number < 0 ? Value(kNoone) : Value::reference(Thing::kSprite, number);
+}
+
+Value palette(Call& call) { return local_picture(call.engine().outfits.palette(call.whole(0))); }
+Value pose(Call& call) { return local_picture(call.engine().outfits.pose(call.whole(0), call.whole(1))); }
+
 Value sprite_add_from_surface(Call& call) {
-    const SpriteFacts* sprite = facts(call);
-    if (!sprite) return {};
-    drawing(call).add_picture(call.whole(0), call.whole(1), {call.whole(2), call.whole(3), call.whole(4), call.whole(5)});
-    const int pictures = static_cast<int>(drawing(call).find_sprite(call.whole(0))->pictures.size());
+    const int number = call.whole(0);
+    const SpriteFacts* sprite = sprites(call).find(number);
+    if (!sprite && !Drawing::local_sprite(number)) return {};
+    drawing(call).add_picture(number, call.whole(1), {call.whole(2), call.whole(3), call.whole(4), call.whole(5)});
+    if (!sprite) return {};  // drawing-only poses have no facts or masks in the world
+    const int pictures = static_cast<int>(drawing(call).find_sprite(number)->pictures.size());
     if (pictures == sprite->pictures) return {};
     SpriteFacts changed = *sprite;
     changed.pictures = pictures;
     changed.measured = false;
-    sprites(call).set(call.whole(0), std::move(changed));
+    sprites(call).set(number, std::move(changed));
     return {};
 }
 
@@ -200,6 +233,10 @@ const Function sprite_functions[] = {
     {"sprite_create_from_surface", 9, 9, sprite_create_from_surface},
     {"sprite_add", 6, 6, sprite_add},
     {"NovaCustom_Sheet", 1, 1, custom_sheet},
+    {"NovaCustom_Offer", 3, 3, offer},
+    {"NovaCustom_Wearing", 1, 1, wearing},
+    {"NovaCustom_Palette", 1, 1, palette},
+    {"NovaCustom_Pose", 2, 2, pose},
     {"sprite_add_from_surface", 8, 8, sprite_add_from_surface},
     {"sprite_duplicate", 1, 1, sprite_duplicate},
     {"sprite_delete", 1, 1, sprite_delete},
