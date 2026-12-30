@@ -2,6 +2,10 @@
 // game itself. In the first menu a small room on a table shows them, and the others have a stage with things from the game.
 
 function NovaOptions_DrawPicture(state, row, x, y, width, height) {
+    if (row == "menu_text") {
+        NovaOptions_DrawMenuText(x, y, width, height);
+        return;
+    }
     var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "camera", "shoulder", "crt", "square_pixels", "integer_scale"], row);
     if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
     else if (row == "run_timer") NovaTimer_DrawSample(x, y, width, height);
@@ -11,6 +15,20 @@ function NovaOptions_DrawPicture(state, row, x, y, width, height) {
     else if (row == "hdr" || row == "hdr_white") NovaHDR_DrawSample(x, y, width, height);
     else if ((shown && (row != "camera" || global.NovaCamera == 0)) || row == "full_screen" || row == "app_list") NovaOptions_DrawModel(row, x, y, width, height);
     else NovaOptions_DrawScene(row, x, y, width, height);
+}
+
+// Each choice in its own letters. The line marks the one in use even without the colour.
+function NovaOptions_DrawMenuText(x, y, width, height) {
+    var names = SayAll("options.menu_text"), middle = x + width / 2, step = min(29, height / 2);
+    var ui = global.NovaUI, chosen = ui.lettering;
+    for (var i = 0; i < array_length(names); i++) {
+        ui.lettering = i;
+        var name = names[i], size = min(step / 20, NovaUI_Fitting(name, width - 12, 1.4));
+        var top = y + height / 2 + (i - 0.5) * step - 8 * size;
+        var right = NovaUI_Text(middle, top, name, size, i == chosen ? NovaGold : NovaQuiet, 0.5);
+        if (i == chosen) NovaUI_Line(2 * middle - right, top + 16 * size, 2 * (right - middle), 1, NovaGold);
+    }
+    ui.lettering = chosen;
 }
 
 // The picture of the game as it is now: around Link in its own size, or all of it where the edges matter

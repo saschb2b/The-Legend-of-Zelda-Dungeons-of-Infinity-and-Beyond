@@ -352,9 +352,11 @@ function NovaHome_DrawCard(summary, fit, alpha) {
     NovaUI_Panel(left, top, layout.card_w, layout.card_h, alpha);
     NovaPostcard_Draw(global.UserIndex, summary, left + 4, top + 4 + more / 2, 60, 45, alpha);
     var right = left + layout.card_w - 8;
-    NovaUI_Text(left + 72, top + lines[0], summary.name, 1, c_white, 0, alpha);
-    NovaUI_Text(right, top + lines[0] + 1, NovaPlayTime(summary.time), 0.85, NovaQuiet, 1, alpha);
-    NovaUI_Text(left + 72, top + lines[1], NovaFloor_Name(summary.floor), 0.9, NovaGold, 0, alpha);
+    var time = NovaPlayTime(summary.time), width = right - left - 72, place = NovaFloor_Name(summary.floor);
+    var size = min(1, (width - 5) / max(1, NovaUI_TextWidth(summary.name) + NovaUI_TextWidth(time, 0.85)));
+    NovaUI_Text(left + 72, top + lines[0], summary.name, size, c_white, 0, alpha);
+    NovaUI_Text(right, top + lines[0] + 1, time, size * 0.85, NovaQuiet, 1, alpha);
+    NovaUI_Text(left + 72, top + lines[1], place, NovaUI_Fitting(place, width, 0.9), NovaGold, 0, alpha);
     NovaUI_Hearts(left + 71, top + lines[2], summary.health, summary.hearts, 8.6, 8.8, 10, alpha);
     if (of_floor) NovaUI_Text(left + 72, top + lines[3], Say("menus.home.floor_start"), 0.85, NovaCream, 0, alpha);
     else if (summary.level > 0 && summary.hearts <= 14) NovaUI_Text(right, top + 38.5, Say("menus.level", {number: summary.level}), 0.85, NovaGold, 1, alpha);
@@ -489,6 +491,7 @@ function NovaMenu_Draw() {
         if (Page != "home" || Update.open) NovaMenu_Fit();
         var shown = Page == "together" ? NovaMenu_Shown() : Page;
         NovaMenu_Appear(Update.open ? "updates" : (Page == "options" ? global.NovaMenuPage : shown), 1 - NovaMenu_Dissolved());
+        global.NovaUI.lettering = global.NovaMenuText;
         if (Update.open) NovaUpdate_Draw();
         else switch (Page) {
             case "home": NovaMenu_DrawHome(); break;
@@ -505,6 +508,7 @@ function NovaMenu_Draw() {
             case "benchmark": NovaBenchPage_Draw(); break;
             case "save-error": NovaMenu_DrawSaveError(); break;
         }
+        global.NovaUI.lettering = NovaLettering.Classic;
     }
     NovaMessage_DrawMenu();
     NovaUI_End();

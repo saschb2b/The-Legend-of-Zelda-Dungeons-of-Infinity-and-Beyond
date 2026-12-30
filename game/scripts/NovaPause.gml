@@ -321,11 +321,16 @@ function NovaPause_DrawRun() {
     NovaFigures_Dress(global.LinkCharacterIndex, max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0));
     NovaFigure_Ground(left + 16 + 5 * air, down + 64 + 17 * air, 29 + 9 * air);
     NovaFigure_Draw(global.LinkCharacterIndex, NovaPose.Down, left + 16 + 5 * air, down + 65 + 17 * air, 1.9 + 0.6 * air);
-    NovaUI_Text(beside, down + 18 + 4 * air, name == "" ? "Link" : name, 1.25, c_white);
+    var width = right - beside;
+    if (name == "") name = "Link";
+    NovaUI_Text(beside, down + 18 + 4 * air, name, NovaUI_Fitting(name, width, 1.25), c_white);
     var floor_index = is_struct(global.Level) ? global.Level.Index : 0;
-    NovaUI_Text(beside, down + 38 + 8 * air, NovaFloor_Name(floor_index), 0.9, NovaGold);
-    if (floor_index > 0) NovaUI_Text(beside, down + 52 + 12 * air, Say("menus.floor", {number: floor_index}), 0.85, NovaQuiet);
-    NovaUI_Text(right, down + 52 + 12 * air, NovaPlayTime(TimePlayed), 0.85, NovaQuiet, 1);
+    var place = NovaFloor_Name(floor_index);
+    NovaUI_Text(beside, down + 38 + 8 * air, place, NovaUI_Fitting(place, width, 0.9), NovaGold);
+    var number = floor_index > 0 ? Say("menus.floor", {number: floor_index}) : "", time = NovaPlayTime(TimePlayed);
+    var size = min(0.85, (width - 4) / max(1, NovaUI_TextWidth(number) + NovaUI_TextWidth(time)));
+    NovaUI_Text(beside, down + 52 + 12 * air, number, size, NovaQuiet);
+    NovaUI_Text(right, down + 52 + 12 * air, time, size, NovaQuiet, 1);
     var hearts = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
     var step = hearts > 10 ? 13.2 : 13.6;
     NovaUI_Hearts(left - 1, down + 73 + 22 * air, LinkHealth, hearts, 12.5, step, 10);
@@ -345,8 +350,10 @@ function NovaPause_DrawRun() {
     if (level > 0) {
         var preset = NovaChallenges_Preset(values);
         py += line;
-        NovaUI_Text(left, py, preset < 0 ? Say("menus.custom_challenges") : NovaChallenges_Label(preset), 0.9, NovaGold);
-        NovaUI_Text(right, py, Say("menus.level", {number: level}), 0.9, NovaGold, 1);
+        var challenge = preset < 0 ? Say("menus.custom_challenges") : NovaChallenges_Label(preset), rank = Say("menus.level", {number: level});
+        size = min(0.9, (right - left - 5) / max(1, NovaUI_TextWidth(challenge) + NovaUI_TextWidth(rank)));
+        NovaUI_Text(left, py, challenge, size, NovaGold);
+        NovaUI_Text(right, py, rank, size, NovaGold, 1);
     }
     if (NovaPad_Lost() > 0) {
         NovaPause_DrawLost(left, right, layout.help_y);
@@ -360,7 +367,8 @@ function NovaPause_DrawRun() {
         return;
     }
     NovaUI_Line(left, layout.help_y - 6, right - left, 0.55, NovaGold);
-    NovaUI_Paragraph(left, layout.help_y, NovaPause_Help(), right - left, 0.85, NovaCream, 0, 1, 14);
+    var help = NovaMenu_Block(NovaPause_Help(), right - left, layout.top + layout.height - layout.help_y - 4, 0.85);
+    NovaMenu_DrawBlock(help, left, layout.help_y);
 }
 
 // The controller that has gone, in the place of the help. NovaLost.gml has stopped the game for it
@@ -430,6 +438,7 @@ function NovaPause_DrawOver() {
     NovaMenu_Backdrop(oRender.NovaFrame, NovaUI_Ease(Alpha) * (OptionsOpen ? 1 - NovaOptions_Away() : 1));
     NovaUI_BeginOver();
     NovaMenu_Fit();
+    global.NovaUI.lettering = global.NovaMenuText;
     if (OptionsOpen) NovaOptions_Draw(Options, Alpha);
     else if (Together.page != "") {
         NovaMenu_Appear("pause" + Together.page, Alpha);

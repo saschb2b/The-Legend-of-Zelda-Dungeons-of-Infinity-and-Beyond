@@ -192,9 +192,11 @@ function NovaMenu_Tabs(names, open, py, active = true, size = 0.95) {
     }
     var tall = clamp(NovaMenu_Finger(), 29, 37); // for a finger
     var room = layout.right - layout.left - 2 * max(22, wide + 5), gaps = max(1, array_length(names) - 1);
-    size = NovaUI_Fitting(string_join_ext("", names), room - 9 * gaps, size);
+    // A tab with missing letters uses the game font alone. Measure the same separate labels that we draw.
     var total = 0;
-    for (var i = 0; i < array_length(names); i++) total += NovaUI_TextWidth(names[i], size);
+    for (var i = 0; i < array_length(names); i++) total += NovaUI_TextWidth(names[i]);
+    size = min(size, (room - 9 * gaps) / max(1, total));
+    total *= size;
     var gap = min(26, (room - total) / gaps);
     var px = 200 - (total + gap * (array_length(names) - 1)) / 2;
     for (var i = 0; i < array_length(names); i++) {
@@ -205,24 +207,42 @@ function NovaMenu_Tabs(names, open, py, active = true, size = 0.95) {
 }
 
 // The lower panel of a page: a name and what it does, in up to two lines
-function NovaMenu_HelpPanel(name, text, py = 170, height = 48, size = 0.88) {
+function NovaMenu_HelpPanel(name, text, py = 170, height = 48, size = 0.88, foot = 0) {
     var layout = NovaMenu_Layout();
     NovaUI_Panel(layout.left, py, layout.width, height);
-    NovaMenu_Help(name, text, layout.left + 14, py + 4, layout.width - 28, size);
+    NovaMenu_Help(name, text, layout.left + 14, py + 4, layout.width - 28, height - 8 - foot, size);
 }
 
 // The same beside a list that needs all of the height
 function NovaMenu_HelpBeside(name, text, x, y, width, height) {
     NovaUI_Panel(x, y, width, height);
-    NovaMenu_Help(name, text, x + 10, y + 4, width - 20, 0.85);
+    NovaMenu_Help(name, text, x + 10, y + 4, width - 20, height - 8, 0.85);
 }
 
-function NovaMenu_Help(name, text, px, py, width, size = 0.88) {
-    if (name != "") {
-        NovaUI_Text(px, py, name, 1, NovaGold);
-        py += 14.5;
+// A paragraph that leaves the next control free. Break the lines again whenever their size changes.
+function NovaMenu_Block(text, width, height, size, step = 14) {
+    var lines = NovaUI_Lines(text, width, size);
+    while (array_length(lines) * step * size > height && size > 0.65) {
+        size = max(0.65, size - 0.04);
+        lines = NovaUI_Lines(text, width, size);
     }
-    NovaUI_Paragraph(px, py, text, width, size, NovaCream, 0, 1, 13);
+    return {lines: lines, size: size, step: step * size, height: array_length(lines) * step * size};
+}
+
+function NovaMenu_DrawBlock(block, x, y, colour = NovaCream, align = 0) {
+    for (var i = 0; i < array_length(block.lines); i++) NovaUI_Text(x, y + i * block.step, block.lines[i], block.size, colour, align);
+}
+
+// Let a long explanation use the space of the repeated name before making any letters smaller.
+function NovaMenu_Help(name, text, px, py, width, height, size) {
+    var clear = global.NovaUI.lettering == NovaLettering.Clear;
+    var heading = clear ? 15 : 14.5;
+    var block = NovaMenu_Block(text, width, height, size, clear ? 14 : 13);
+    if (name != "" && heading + block.height <= height) {
+        NovaUI_Text(px, py, name, NovaUI_Fitting(name, width), NovaGold);
+        py += heading;
+    }
+    NovaMenu_DrawBlock(block, px, py);
 }
 
 // Small arrows beside a value that left and right change

@@ -39,12 +39,37 @@ function NovaUI_Check() {
 function NovaUI_CheckText() {
     NovaUI_Init();
     global.NovaChecks = {count: 0, wrong: 0};
+    NovaUI_CheckLettering();
     NovaUI_CheckMarks();
     NovaUI_CheckLiftedButtons();
     NovaUI_CheckLines();
     NovaUI_CheckPages();
     NovaUI_CheckBreaks();
     show_debug_message("[check] " + string(global.NovaChecks.count) + " rules of messages, " + string(global.NovaChecks.wrong) + " wrong");
+}
+
+// Measuring a menu and drawing it must agree. Neither a sample nor a world prompt can change the lettering outside it.
+function NovaUI_CheckLettering() {
+    NovaUI_Begin(0, 0, 1);
+    var ui = global.NovaUI, sample = "Menu", classic = NovaUI_GameWidth(sample);
+    NovaUI_CheckThat("dialogue letters", NovaUI_TextWidth(sample), classic);
+    ui.lettering = NovaLettering.Clear;
+    var clear = NovaUI_TextWidth(sample);
+    NovaUI_CheckThat("the menu letters have a different width", clear != classic, true);
+    NovaUI_CheckThat("a sign outside the smooth font", NovaUI_TextWidth("Aあ"), NovaUI_GameWidth("Aあ"));
+    NovaUI_BeginPixels(0, 0, 2);
+    NovaUI_CheckThat("a menu hint", ui.lettering, NovaLettering.Clear);
+    NovaUI_End();
+    NovaUI_Begin(0, 0, 1);
+    NovaUI_CheckThat("a message over a menu", NovaUI_TextWidth(sample), classic);
+    NovaUI_End();
+    NovaUI_CheckThat("back to the menu", NovaUI_TextWidth(sample), clear);
+    ui.lettering = NovaLettering.Classic;
+    NovaUI_BeginWorld(0, 0, 1);
+    NovaUI_CheckThat("a prompt keeps its larger letters when menus are Classic", NovaUI_TextWidth(sample) > clear, true);
+    NovaUI_End();
+    NovaUI_CheckThat("back to pixel letters", NovaUI_TextWidth(sample), classic);
+    NovaUI_End();
 }
 
 // What stands out in a text does so in its lines, too, wherever they end

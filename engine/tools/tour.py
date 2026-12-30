@@ -236,20 +236,27 @@ WALKS = {
     'names': ('book', MENU, '''
         down down A X right right A down =asks_row_1 A =menu_players_row_0 @deleted down A down down A X right A L*8 =typed @empty-name
         up*7 down*5 right right A @no-name up*7 A R A =typed_A_A down*6 A =menu_player_row_1 @renamed B =menu_players'''),
+    # Choose Classic during play and reopen the game at its menu. Defaults belong to one tab.
+    'menu-text': ('new', play(0, 1), '''
+        [clear] SELECT +12 down A L =options_Accessibility_row_0_at_0_menu_text @clear left =at_1_menu_text @classic
+        L X down A R =options_Accessibility_row_0_at_1_menu_text B =pause_row_1 @pause B +12 =playing'''),
+    'menu-text-again': ('menu-text', MENU, '''
+        @home up up A R*4 =options_Accessibility_row_0_at_1_menu_text @kept
+        X B =at_1_menu_text X down A =at_0_menu_text @reset B =menu_home @clear-home'''),
     'accessibility-pause': (None, play(0, 1), '''
-        [clear] [call NovaAccessibilityCheck] SELECT +12 =pause_row_0 down A =pause_options_Game L =options_Accessibility_row_0_at_0 right =at_1 down =row_1_at_0 @still
-        down =row_2_at_10 left*5 =at_5 @half B =pause_row_1 B +12 =playing'''),
+        [clear] [call NovaAccessibilityCheck] SELECT +12 =pause_row_0 down A =pause_options_Game L down =options_Accessibility_row_1_at_0_between right =at_1 down =row_2_at_0 @still
+        down =row_3_at_10 left*5 =at_5 @half B =pause_row_1 B +12 =playing'''),
     'accessibility': ('book', MENU, """
-        up up A R*4 =options_Accessibility_row_0_at_0 @between A =row_0_at_1 @fade A =row_0_at_2 @fly down =row_1_at_10 @shaking
+        up up A R*4 =options_Accessibility_row_0_at_0_menu_text down =row_1_at_0 @between A =row_1_at_1 @fade A =row_1_at_2 @fly down =row_2_at_10 @shaking
         left*10 =at_0 @still down =at_10 @flashes left*10 =at_0 @glow
         down =at_1 @fire A =at_0 @steady down =at_0 @dark right*10 =at_10 @lighter
-        up*6 =at_0 @hearts A =at_1 @hearts-on A down =at_0 @rupees A =at_1
-        X =asks_row_0 @restore down A =at_0 down =row_0_at_0 down =at_10 down =at_10 down =at_1 down =at_0 B =menu_home"""),
+        up*7 =at_0_assist_hearts @hearts A =at_1 @hearts-on A down =at_0 @rupees A =at_1
+        X =asks_row_0 @restore down A =at_0 down =row_0_at_0_menu_text down =at_0_between down =at_10 down =at_10 down =at_1 down =at_0 B =menu_home"""),
     'door-light': ('new', play(0, 1), '''
-        [clear] SELECT +12 down A L down*5 =options_Accessibility_row_5_at_1_door_light @door A =at_0_door_light @off B B +12 =playing'''),
+        [clear] SELECT +12 down A L down*6 =options_Accessibility_row_6_at_1_door_light @door A =at_0_door_light @off B B +12 =playing'''),
     'door-light-again': ('door-light', play(0, 1), '''
-        [clear] SELECT +12 down A L down*5 =options_Accessibility_row_5_at_0 @kept
-        X =asks_row_0 down A =options_Accessibility_row_5_at_1 @reset B B +12 =playing'''),
+        [clear] SELECT +12 down A L down*6 =options_Accessibility_row_6_at_0 @kept
+        X =asks_row_0 down A =options_Accessibility_row_6_at_1 @reset B B +12 =playing'''),
     'guest-interface': ('new', play(0, 1), '''
         [clear] [call NovaNet_CheckUI 1] SELECT +12 =pause_row_0 @pause B +20 =playing
         [call NovaNet_CheckUI 0] START +12 =inventory_page_1_cell_0 @items B +20 =playing'''),
@@ -354,11 +361,12 @@ WALKS = {
     'taps': ('book', MENU, '''
         110,197 =menu_options_Game_row_0 169,13 =options_Audio_row_0_at_0 @audio 166,45 =Audio_row_0_at_5 @music-half 60,45 =Audio_row_0_at_5 166,97 =Audio_row_2_at_5 @still 180,97 =Audio_row_2_at_7
         166,97>166,45~20 =Audio_row_2_at_7 180,97>209,97~30 =Audio_row_2_at_10 @dragged 202,97>137,99~30 =Audio_row_2_at_1 180,45>209,45~30 =Audio_row_0_at_5
-        278,13 =options_Accessibility_row_0_at_0 170,91 =row_0_at_0 60,74 =row_1_at_10 130,74 =row_1_at_0 60,182 =at_0_assist_hearts 210,182 =at_1_assist_hearts @hearts-on 210,202 =at_0_assist_rupees 210,202 =at_1_assist_rupees 210,202 =at_0_assist_rupees
+        278,13 =options_Accessibility_row_0_at_0_menu_text 216,38 =at_1_menu_text 150,38 =at_0_menu_text 170,53 =row_0_at_0
+        60,83 =row_2_at_10 130,83 =row_2_at_0 60,198 =at_0_assist_hearts 210,198 =at_1_assist_hearts @hearts-on 210,215 =at_0_assist_rupees 210,215 =at_1_assist_rupees 210,215 =at_0_assist_rupees
         28,13 =options_Controls 28,13 =options_Audio 372,13 =options_Controls 329,13 =options_About 60,71 =About_row_1 60,71 =menu_credits 229,207 @credits-2 365,241 =menu_options
         222,13 =options_Controls 218,71 =Controls_buttons_row_1 365,241 =Controls_row_1 60,45 =Controls_row_0 60,45 =Controls_buttons_row_1 80,60 =buttons_row_2 80,60 =waits 365,241 =row_2_says_Cancelled 108,162 @further 108,162 108,162 @end 108,13 @up 108,13 108,13 =buttons_row_2 80,120>80,40 +20 =buttons_row_2 @pulled 365,241 =Controls_row_0
         215,241>215,200~20 =Controls_row_0 215,241 =asks_row_0 @asks 40,45 =asks_row_0 200,149>200,190~20 =asks_row_0 200,122>200,149~20 =asks_row_0 200,149 =options_Controls_row_0 365,241 =menu_home_row_4
-        110,145 =menu_players_row_0 200,110 =players_row_1 @card 200,110 =menu_home_row_0 110,119 =menu_players_row_1 @edit 235,241 =menu_player_row_0 200,183 =menu_rename_row_0_typed_Wanderer
+        110,145 =menu_players_row_0 200,110 =players_row_1 @card 200,110 =menu_home_row_0 110,119 =menu_players_row_1 @edit 190,241 =menu_player_row_0 200,183 =menu_rename_row_0_typed_Wanderer
         76,192 52,68 =typed_WandereA @typed 224,192 =menu_player_row_1 320,183>320,120~20 =menu_player_row_1 320,183 =asks_row_0 200,122 =menu_player_row_2 365,241 =menu_players 200,45 200,45 =menu_home_row_0_Continue
         110,119 =menu_setup_row_3_with_1-0-0000 344,60 =menu_setup_row_0_with_5-0-0000 @hero 89,70 =setup_row_0_with_2-0-0000 200,50 =setup_row_0_with_2-0-0000 89,70>89,150~8 =setup_row_0_with_2-0-0000
         262,127 =menu_setup_row_1_with_2-0-0000 @gear 262,127>262,60~20 =setup_row_1_with_2-0-0000 200,190>200,120~8 =menu_setup_row_1 262,127 =setup_row_1_with_2-1-0000 206,127 =setup_row_1_with_2-2-0000 150,127 =setup_row_1_with_2-1-0000 60,127 =setup_row_1_with_2-1-0000
@@ -790,7 +798,7 @@ The [changelog](https://example.org/CHANGELOG.md) has every entry in full.
 - The letter Z is there in the names of items."""
 
 # What stands on the pages of the made-up language as it is, too: names of players, what this runs on, a hand of the poker machine, and the notes of a version
-AS_IT_IS = 'Mira Wanderer Wander Bo Old fox BA dev discord doi pairs ' + NOTES
+AS_IT_IS = 'Mira Robin Iris Finn Wanderer Wander Bo Old fox BA dev discord doi pairs ' + NOTES
 
 
 class Versions(BaseHTTPRequestHandler):
@@ -1173,7 +1181,11 @@ def judge(given, folder, code, told, answers, pictures, commands, presses):
     mistakes += [f'step {step}: the program is still there, "{said[step]}"' for step, text in answers if text is None and step in said]
     if given.language:
         translators = [language.field(name) for language in map(po.read, translations.files()) for name in ('X-Language-Name', 'X-Translators')]  # in the credits
-        chip = re.findall(re.escape(os.environ['DEVICE_NAME']) + ' +(.*)', told)  # its name stands behind that of the device
+        # Clear draws a device name in pieces at kerning pairs. Read the joined line, as judge does.
+        chip = []
+        if given.language == 'xx':
+            device = os.environ['DEVICE_NAME'] + ' '
+            chip = [line.text.partition(device)[2] for line in seen_texts.lines(told) if device in line.text]
         written = [AS_IT_IS, os.environ['CFW_NAME'], os.environ['DEVICE_NAME'], *chip, *translators, *(word for command in commands for word in command.split() if '_' in word)]
         known = set(re.split(r'[\W\d_]+', ' '.join(written)))
         mistakes += seen_texts.judge(told, {step: name for name, step in pictures.items()}, tuple(map(int, given.size.split('x'))), given.language == 'xx', known, said, presses)

@@ -1,6 +1,5 @@
 // Text of our pages and over the HD-2D picture (NovaUI.gml): the game's own letters without their outline, headings in a serif font,
-// and the buttons between them. After NovaUI_BeginWorld the same functions write smooth letters instead of the game's: they are sharp where they are small, and as quiet as
-// the picture around them.
+// and the buttons between them. In Clear menus and over the world the same functions use the smooth letters wherever they have all the signs.
 //
 //   NovaUI_Text(x, y, text, size, colour, align, alpha)       one line. align: 0 left of it, 0.5 in its middle, 1 right. Answers where it ends
 //   NovaUI_Paragraph(x, y, text, width, size, colour, …)      several lines, answers their height
@@ -11,12 +10,16 @@
 // y is the top of a line of 16 units: capitals begin 2 units below it and are 11 high, times the size.
 
 #macro NovaSerifSize 56  // of the letters in the pictures of both smooth fonts
-#macro NovaSmoothSize 17 // with which their capitals are as high as those of the game's letters
+// The denser menu pages use smaller letters than the prompts in the room. Keep their centres on the same line.
+#macro NovaSmoothSize (global.NovaUI.lettering == NovaLettering.Clear ? 15 : 17)
 #macro NovaButtonWhite #F8F2E4 // as warm as the words beside them
 
 // ---- The game's letters
 
-function NovaUI_TextWidth(text, size = 1) { return (NovaUI_IsSmooth(text) ? NovaUI_SmoothWidth(text) : NovaUI_GameWidth(text)) * size; }
+function NovaUI_TextWidth(text, size = 1) {
+    var width = NovaUI_SmoothWidth(text);
+    return (width >= 0 ? width : NovaUI_GameWidth(text)) * size;
+}
 
 function NovaUI_GameWidth(text) {
     draw_set_font(global.NovaUI.letters);
@@ -39,8 +42,9 @@ function NovaUI_Text(x, y, text, size = 1, colour = NovaCream, align = 0, alpha 
 // One line in one colour from a place on. The shade comes first, so that it lies on no letter. What is carved catches light below instead
 function NovaUI_Letters(x, y, text, size, colour, alpha) {
     var ui = global.NovaUI;
-    if (NovaUI_IsSmooth(text)) {
-        NovaUI_DrawDistances(ui.smooth_letters, x, y + 2 * size, text, NovaSmoothSize * size, colour, alpha);
+    if (NovaUI_SmoothWidth(text) >= 0) {
+        var top = ui.lettering == NovaLettering.Clear ? 2.65 : 2;
+        NovaUI_DrawDistances(ui.smooth_letters, x, y + top * size, text, NovaSmoothSize * size, colour, alpha);
         return;
     }
     var texture = sprite_get_texture(sNovaLetters, 0);
@@ -213,12 +217,10 @@ function NovaUI_Heading(x, y, text, size = 18, align = 0, alpha = 1, colour = No
 
 // How wide a text is in the smooth letters of the world, or -1 if they lack one of its signs. They have those of Western Europe
 function NovaUI_SmoothWidth(text) {
+    if (global.NovaUI.lettering == NovaLettering.Classic || text == "") return -1;
     var known = NovaUI_Distances(global.NovaUI.smooth_letters, text);
     return known.whole ? known.width * NovaSmoothSize : -1;
 }
-
-// A text that they cannot write has the game's letters there, too
-function NovaUI_IsSmooth(text) { return global.NovaUI.smooth && text != "" && NovaUI_SmoothWidth(text) >= 0; }
 
 // ---- Buttons
 
@@ -247,15 +249,15 @@ function NovaUI_DrawKey(binding, x, y, size, width, alpha) {
     var letters = NovaUI_KeyPixels(size) / ui.pixels;
     var edge = size / 8;
     var top = y - 7.5 * letters;
-    var ink = ui.ink, smooth = ui.smooth;
+    var ink = ui.ink, lettering = ui.lettering;
     var colour = ink == undefined ? NovaButtonWhite : ink.colour;
     NovaUI_Fill(x + edge, top, width - 2 * edge, 16 * letters, merge_color(colour, c_black, 0.4), alpha, 2 * letters);
     NovaUI_Fill(x + edge, top, width - 2 * edge, 15 * letters, colour, alpha, 2 * letters);
     ui.ink = {colour: colour, edge: 0};
-    ui.smooth = false;
+    ui.lettering = NovaLettering.Classic;
     NovaUI_Text(x + width / 2, top, NovaKeyLabel(binding), letters, ink == undefined ? NovaInk : #E6D2A6, 0.5, alpha);
     ui.ink = ink;
-    ui.smooth = smooth;
+    ui.lettering = lettering;
 }
 
 // What one sees of a button, for pictures that are painted again only when something on them changes
