@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace beyond {
@@ -33,7 +34,7 @@ public:
     ~FirstWindow() { stop(); }
     FirstWindow(const FirstWindow&) = delete;
     FirstWindow& operator=(const FirstWindow&) = delete;
-    bool start(const WindowSettings& settings, FirstDisplay& display);
+    bool start(const WindowSettings& settings, FirstDisplay& display, std::string headline = {}, std::string detail = {});
     void show(int percent);
     bool closed() const;
     bool failed() const;

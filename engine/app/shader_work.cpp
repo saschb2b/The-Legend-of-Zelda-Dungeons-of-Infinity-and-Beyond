@@ -55,11 +55,14 @@ struct Piece {
 std::vector<Piece> order(EarlyShaders& early, const Task& task, Quality quality) {
     Graphics& graphics = early.graphics();
     std::vector<Piece> pieces;
-    for (const int shader : early.for_start(quality, task.bright != 0)) {
+    for (const int shader : early.for_start(quality, task.bright != 0, true)) {
         const size_t cost = graphics.vertex_text(shader).size() + graphics.fragment_text(shader).size();
         pieces.push_back({shader, cost});
     }
-    const auto first = [&](const Piece& piece) { return graphics.shader_name(piece.shader) == "relief inside"; };
+    const auto first = [&](const Piece& piece) {
+        const std::string_view name = graphics.shader_name(piece.shader);
+        return name == "relief inside" || name == "body inside";
+    };
     std::stable_sort(pieces.begin(), pieces.end(), [&](const Piece& a, const Piece& b) {
         return first(a) != first(b) ? first(a) : a.cost > b.cost;
     });
@@ -120,7 +123,7 @@ bool make(EarlyShaders& early, Task task) {
         const Piece& piece = pieces[index];
         if (!graphics.shader_works(piece.shader)) return false;
         const std::vector<int> one = {piece.shader};
-        for (const auto place : {FirstUses::kTitle, FirstUses::kForest, FirstUses::kRooms}) {
+        for (const auto place : {FirstUses::kTitle, FirstUses::kForest, FirstUses::kRooms, FirstUses::kAround}) {
             while (surface.work(quality, place, one, 0.025, task.bright != 0)) {}
             // Under HDR both use a half-float surface. In SDR the helper also has the actual back buffer.
             if (!task.bright) while (window.work(quality, place, one, 0.025)) {}

@@ -74,7 +74,7 @@ int App::start(int count, char** arguments) {
     pack_.open(options_);
     choose_language();
     if (by_player && pack_.bytes().size == 0) error = pack_.missing();
-    if (by_player && error.empty() && !prelude_.start(options_, home_, window_settings(), pack_)) {
+    if (by_player && error.empty() && !prelude_.start(options_, home_, window_settings(), pack_, languages_.texts)) {
         prelude_.stop();
         log_line("%s", kProgramEnds);
         home_.close();
@@ -200,7 +200,7 @@ void App::try_driver() {
 void App::start_head() {
     HeadStart::Request request;
     request.pack = pack_.bytes();
-    request.version = version();
+    request.version = "2";
     if (!options_.keep.empty()) request.mark = options_.keep + "/making-shaders";
     request.route = options_.head_start;
     request.has_chip = has_graphics_chip(screen_.chip());

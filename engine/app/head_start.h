@@ -92,7 +92,7 @@ private:
     };
     // What is done in the window's context, one after the other
     struct Part {
-        enum Does { kMakes, kDrawsTitle, kDrawsRooms } does;  // all shaders of this quality, or it lets them draw for the first time
+        enum Does { kMakes, kDrawsTitle, kDrawsRooms, kMakesAround, kDrawsAround } does;  // all shaders of this quality, or it lets them draw for the first time
         Quality quality;
     };
     static int run(void* argument);

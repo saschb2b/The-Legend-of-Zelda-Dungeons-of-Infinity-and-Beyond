@@ -36,7 +36,9 @@ Value beyond_title_stood(Call& call) { return std::exchange(call.engine().about.
 Value beyond_loaded(Call& call) {
     Engine& engine = call.engine();
     if (engine.window.hdr.needs_context) return 0.0;
-    return engine.vista.waits() ? engine.vista.loaded() : engine.hd_view.shaders().share();
+    if (engine.vista.waits()) return engine.vista.loaded();
+    const double shaders = engine.hd_view.shaders().share();
+    return engine.about.room_loaded >= 0 ? 0.7 * shaders + 0.3 * engine.about.room_loaded : shaders;
 }
 
 Value beyond_update(Call& call) {

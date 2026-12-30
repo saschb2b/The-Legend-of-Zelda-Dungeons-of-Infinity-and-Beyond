@@ -19,7 +19,7 @@ function NovaLoading_Stairs(says = 0) {
     var width = window_get_width(), height = window_get_height();
     NovaUI_Begin(width / 2, height / 2, min(width / 400, height / 300));
     NovaLoading_DrawLight(0, 0, 0.75 + 0.25 * cos(get_timer() * 2 * pi / 2800000), says);
-    NovaLoading_DrawWord(0, 0, says);
+    NovaLoading_DrawWord(0, 0, says, says > 0 ? "preparing" : "");
     NovaUI_End();
 }
 
@@ -33,7 +33,7 @@ function NovaLoading_Over() {
     draw_set_alpha(1);
     draw_set_color(c_white);
     NovaLoading_DrawLight(0, 0, 1, 1);
-    NovaLoading_DrawWord(0, 0, 1);
+    NovaLoading_DrawWord(0, 0, 1, "view");
     NovaUI_End();
 }
 
@@ -62,9 +62,9 @@ function NovaLoading_DrawLight(x, y, alpha, says = 0, long = 72) {
     }
     NovaUI_DrawLight(x - 3 - grown, y - 3, 6 + 2 * grown, 6, 0, grown > 0 ? 0.7 : 0, NovaGold, NovaGold, 0.6, alpha);
 }
-function NovaLoading_DrawWord(x, y, alpha) {
+function NovaLoading_DrawWord(x, y, alpha, kind = "") {
     if (alpha <= 0) return;
-    var longStart = room == Room_Title && get_timer() - global.NovaLoading_Line.began >= 10000000;
-    var words = longStart ? Say("start.preparing") : Say("start.wait");
+    var longStart = room == Room_Title && get_timer() - global.NovaLoading_Line.began >= 2000000;
+    var words = kind == "view" ? Say("start.preparing.view") : (kind == "preparing" || longStart) ? Say("start.preparing") : Say("start.wait");
     NovaUI_Text(x, y + 14, words, NovaUI_Fitting(words, 350, 0.95), NovaQuiet, 0.5, 0.8 * alpha);
 }

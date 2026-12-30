@@ -507,9 +507,12 @@ std::vector<int> ShaderSet::for_rooms() const {
     if (!is_added(quality)) return missing;
     const int set = set_of(quality);
     const auto add_missing = [&](const auto& kinds) {
-        for (const Kind kind : kinds) {
-            const int shader = numbers_[set][kind];
+        const auto add_one = [&](int shader) {
             if (shader >= 0 && !graphics_.is_prepared(shader) && std::find(missing.begin(), missing.end(), shader) == missing.end()) missing.push_back(shader);
+        };
+        for (const Kind kind : kinds) {
+            add_one(numbers_[set][kind]);
+            if (goes_around_[set]) add_one(around_[set][kind]);
         }
     };
     if (is_full(quality)) add_missing(kInRooms);
@@ -660,10 +663,16 @@ double ShaderSet::share() const {
         there += graphics_.is_prepared(shader) ? length : 0;
     };
     for (const std::vector<int>* const some : {&first_pages_, &pages_, &more_}) std::for_each(some->begin(), some->end(), count);
-    const int number = asked_ < 0 ? 0 : set_of(static_cast<Quality>(asked_));
-    if (!added_[number]) return 0;
-    if (title_) std::for_each(wanted(requested()).begin(), wanted(requested()).end(), count);
-    else std::for_each(std::begin(numbers_[number]), std::end(numbers_[number]), count);
+    if (asked_ >= 0) {
+        const Quality quality = requested();
+        if (!is_added(quality)) return 0;
+        const std::vector<int>& list = wanted(quality);
+        std::for_each(list.begin(), list.end(), count);
+        if (!title_ || forest_around_) std::for_each(more_around_.begin(), more_around_.end(), count);
+    } else {
+        if (!added_[0]) return 0;
+        std::for_each(std::begin(numbers_[0]), std::end(numbers_[0]), count);
+    }
     if (on_side_ > 0) there += (all - there) * on_side_;
     return all > 0 ? there / all : 0;
 }

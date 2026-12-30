@@ -4,6 +4,7 @@
 #include <SDL.h>
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <string>
@@ -16,8 +17,20 @@ namespace beyond {
 
 namespace {
 
+std::wstring to_wide(const std::string& utf8) {
+    if (utf8.empty()) return {};
+    const int length = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
+    if (length <= 0) return {};
+    std::wstring wide(static_cast<size_t>(length), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), wide.data(), length);
+    return wide;
+}
+
 struct Picture {
     FirstLight light;
+    std::wstring headline, detail;
+    HFONT headline_font = nullptr, detail_font = nullptr;
+    double unit = 1, text_alpha = 0;
     DWORD game_thread = 0;
     bool closed = false, painted = false;
 };
@@ -51,6 +64,26 @@ LRESULT CALLBACK paint(HWND window, UINT message, WPARAM w, LPARAM l) {
         const int rows = SetDIBitsToDevice(dc, (client.right - light.width) / 2, (client.bottom - light.height) / 2, static_cast<DWORD>(light.width),
                                            static_cast<DWORD>(light.height), 0, 0, 0, static_cast<UINT>(light.height), light.pixels.data(), &info, DIB_RGB_COLORS);
         picture->painted = rows > 0;
+        if (picture->text_alpha > 0.01 && (!picture->headline.empty() || !picture->detail.empty())) {
+            const int top = client.bottom / 2 + static_cast<int>(std::lround(12 * picture->unit));
+            const int line_high = static_cast<int>(std::lround(16 * picture->unit));
+            RECT band = {0, top, client.right, std::min(static_cast<int>(client.bottom), top + 3 * line_high)};
+            FillRect(dc, &band, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+            SetBkMode(dc, TRANSPARENT);
+            const auto draw_line = [&](const std::wstring& text, HFONT font, int y, int r, int g, int b, double opacity) {
+                if (text.empty()) return;
+                const HGDIOBJ previous = font ? SelectObject(dc, font) : nullptr;
+                const auto channel = [&](int value) { return static_cast<int>(std::lround(value * std::clamp(opacity, 0.0, 1.0))); };
+                SetTextColor(dc, RGB(channel(r), channel(g), channel(b)));
+                RECT box = {static_cast<int>(std::lround(24 * picture->unit)), y,
+                            std::max(static_cast<int>(client.right - std::lround(24 * picture->unit)), 1), y + line_high};
+                DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &box, DT_CENTER | DT_NOPREFIX | DT_SINGLELINE | DT_END_ELLIPSIS);
+                if (previous) SelectObject(dc, previous);
+            };
+            // NovaCream (244, 238, 224) and NovaQuiet (206, 198, 206), matching FirstPage and NovaLoading.
+            draw_line(picture->headline, picture->headline_font, top, 244, 238, 224, 0.9 * picture->text_alpha);
+            draw_line(picture->detail, picture->detail_font, top + line_high, 206, 198, 206, 0.78 * picture->text_alpha);
+        }
         EndPaint(window, &area);
         return 0;
     }
@@ -74,7 +107,7 @@ struct FirstWindow::State {
     std::atomic<int> percent_{0};
     DWORD game_thread_ = 0;
     bool full_ = false, hidden_ = false;
-    std::string title_;
+    std::string title_, headline_, detail_;
     int width_ = 0, height_ = 0;
 };
 
@@ -116,11 +149,24 @@ bool FirstWindow::State::open() {
     const int y = place.top + (place.bottom - place.top - height_) / 2 + box.top;
     Picture picture;
     picture.game_thread = game_thread_;
+    picture.unit = std::min(width_ / 400.0, height_ / 300.0);
+    picture.headline = to_wide(headline_);
+    picture.detail = to_wide(detail_);
+    const auto make_font = [&](double units, int weight) {
+        return CreateFontW(-std::max(12, static_cast<int>(std::lround(units * picture.unit))), 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+    };
+    if (!picture.headline.empty()) picture.headline_font = make_font(9.5, FW_SEMIBOLD);
+    if (!picture.detail.empty()) picture.detail_font = make_font(8.0, FW_NORMAL);
     picture.light.draw(width_, height_, 0, 0);
-    const std::wstring name(title_.begin(), title_.end());
+    const std::wstring name = to_wide(title_);
     HWND window = CreateWindowExW(0, type.lpszClassName, name.c_str(), style, x, y, box.right - box.left, box.bottom - box.top,
                                   nullptr, nullptr, type.hInstance, &picture);
-    if (!window) return false;
+    if (!window) {
+        if (picture.headline_font) DeleteObject(picture.headline_font);
+        if (picture.detail_font) DeleteObject(picture.detail_font);
+        return false;
+    }
     if (!stops_) {
         ShowWindow(window, SW_SHOW);
         UpdateWindow(window);
@@ -137,16 +183,28 @@ bool FirstWindow::State::open() {
         const double now = Clock::now();
         if (now - last >= 1.0 / 60) {
             part += (percent_ * 0.01 - part) * (1 - std::pow(0.92, (now - last) * 60));
+            const double fade = std::clamp(now - began - 1.0, 0.0, 1.0);
+            const double alpha = fade * fade * (3 - 2 * fade);
+            const bool text_changed = std::abs(alpha - picture.text_alpha) > 0.002;
+            picture.text_alpha = alpha;
             picture.light.draw(width_, height_, now - began, part);
             const RECT change = {(width_ - picture.light.width) / 2, (height_ - picture.light.height) / 2,
                                  (width_ + picture.light.width) / 2, (height_ + picture.light.height) / 2};
             InvalidateRect(window, &change, FALSE);
+            if (text_changed && (!picture.headline.empty() || !picture.detail.empty())) {
+                const int top = height_ / 2 + static_cast<int>(std::lround(12 * picture.unit));
+                const int line_high = static_cast<int>(std::lround(16 * picture.unit));
+                const RECT band = {0, top, width_, std::min(height_, top + 3 * line_high)};
+                InvalidateRect(window, &band, FALSE);
+            }
             UpdateWindow(window);
             last = now;
         }
         MsgWaitForMultipleObjects(0, nullptr, FALSE, 8, QS_ALLINPUT);
     }
     closed_ = picture.closed;
+    if (picture.headline_font) DeleteObject(picture.headline_font);
+    if (picture.detail_font) DeleteObject(picture.detail_font);
     DestroyWindow(window);
     UnregisterClassW(type.lpszClassName, type.hInstance);
     return picture.painted;
@@ -159,10 +217,12 @@ int FirstWindow::State::run(void* data) {
     return 0;
 }
 
-bool FirstWindow::start(const WindowSettings& settings, FirstDisplay& display) {
+bool FirstWindow::start(const WindowSettings& settings, FirstDisplay& display, std::string headline, std::string detail) {
     state_ = std::make_shared<State>();
     state_->game_thread_ = GetCurrentThreadId();
     state_->title_ = settings.title;
+    state_->headline_ = std::move(headline);
+    state_->detail_ = std::move(detail);
     state_->full_ = settings.full_screen;
     state_->hidden_ = settings.hidden;
     state_->width_ = settings.width;
@@ -200,7 +260,7 @@ void FirstWindow::stop() {
 
 namespace beyond {
 
-bool FirstWindow::start(const WindowSettings& settings, FirstDisplay& display) {
+bool FirstWindow::start(const WindowSettings& settings, FirstDisplay& display, std::string, std::string) {
     display.width = settings.width > 0 ? settings.width : 960;
     display.height = settings.height > 0 ? settings.height : 540;
     return true;

@@ -24,7 +24,8 @@ public:
     FirstUses& operator=(const FirstUses&) = delete;
 
     // Where one sees them: on the title and on every page of ours, or only later. What both have belongs to the title.
-    enum Place { kTitle, kForest, kRooms };
+    // kAround covers shaders and depth-only passes used only by the camera behind Link.
+    enum Place { kTitle, kForest, kRooms, kAround };
     // Lets some of these shaders draw in all their ways, and waits until the driver is through with that: for about so many seconds, but at least one of them.
     // False if none is left. They have to be prepared. For another quality or another place it begins anew.
     bool work(Quality quality, Place place, const std::vector<int>& shaders, double seconds, bool bright = false);
@@ -37,6 +38,7 @@ public:
     };
     const Done& done() const { return done_; }
     size_t count() const { return uses_.size(); }
+    double share() const { return uses_.empty() ? 0 : static_cast<double>(next_) / static_cast<double>(uses_.size()); }
     // All names in the list, for a test
     static std::vector<std::string_view> names(bool title_only = false);
 
@@ -59,7 +61,7 @@ private:
     Place place_ = kTitle;
     std::vector<Use> uses_;
     size_t next_ = 0;                  // of them
-    int canvas_ = 0, small_ = 0, light_ = 0, mesh_ = 0;
+    int canvas_ = 0, small_ = 0, light_ = 0, depth_canvas_ = 0, depth_light_ = 0, mesh_ = 0;
     Done done_;
 };
 

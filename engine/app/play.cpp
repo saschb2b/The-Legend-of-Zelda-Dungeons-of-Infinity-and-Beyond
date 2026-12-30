@@ -336,7 +336,7 @@ void Play::resume() {
 
 // It may come at any time while start() runs, so afterwards everybody can go on.
 bool Play::renew(std::string& error) {
-    drawn_rooms_ = title_quality_ = -1;
+    drawn_rooms_ = drawn_around_ = title_quality_ = -1;
     shared_title_ = false;
     rooms_since_ = -1;
     if (engine_) {
@@ -416,7 +416,11 @@ bool Play::prepare() {
 bool Play::at_stairs() const {
     const HdView& view = engine_->hd_view;
     const ShaderSet& shaders = engine_->hd_view.shaders();
-    if (!whole_ || !shaders.is_asked() || drawn_rooms_ == static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright()) return false;
+    if (!whole_ || !shaders.is_asked()) return false;
+    const int key = static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright();
+    const bool needs_rooms = drawn_rooms_ != key;
+    const bool needs_around = shaders.is_seeing_around() && drawn_around_ != key;
+    if (!needs_rooms && !needs_around) return false;
     // After taking a friend's game, exchange the first buttons before a long shader link can keep us from answering.
     if (!online_ && !own_game_.empty()) return false;
     if (view.rooms().level().floor() <= 0) return false;
@@ -450,12 +454,30 @@ void Play::rooms_before_title() {
 
 void Play::draw_for_rooms(bool before_title) {
     const ShaderSet& shaders = engine_->hd_view.shaders();
+    const int key = static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright();
     constexpr double kPortion = 0.025;
     const double began = Clock::now();
-    const bool more = room_drawings_.work(shaders.requested(), FirstUses::kRooms, shaders.all_asked_for(before_title), kPortion, shaders.wants_bright());
-    program_->spent.add(TimeSpent::kDrawing, "first drawings", Clock::now() - began);
-    if (more) return;
-    drawn_rooms_ = static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright();
+    const auto asked = shaders.all_asked_for(before_title);
+    const bool wants_rooms = drawn_rooms_ != key;
+    const bool wants_around = !before_title && shaders.is_seeing_around() && drawn_around_ != key;
+    if (wants_rooms) {
+        const bool more = room_drawings_.work(shaders.requested(), FirstUses::kRooms, asked, kPortion, shaders.wants_bright());
+        program_->spent.add(TimeSpent::kDrawing, "first drawings", Clock::now() - began);
+        if (!before_title) {
+            const double part = wants_around ? 0.5 * room_drawings_.share() : room_drawings_.share();
+            engine_->about.room_loaded = std::max(engine_->about.room_loaded, part);
+        }
+        if (more) return;
+        drawn_rooms_ = key;
+    }
+    if (wants_around) {
+        const bool more = room_drawings_.work(shaders.requested(), FirstUses::kAround, asked, kPortion, shaders.wants_bright());
+        program_->spent.add(TimeSpent::kDrawing, "first drawings", Clock::now() - began);
+        const double part = engine_->about.room_loaded >= 0.49 ? 0.5 + 0.5 * room_drawings_.share() : room_drawings_.share();
+        engine_->about.room_loaded = std::max(engine_->about.room_loaded, part);
+        if (more) return;
+        drawn_around_ = key;
+    }
     const FirstUses::Done& done = room_drawings_.done();
     if (before_title) {
         log_line("First drawings before the title: %d in %.3f seconds, the longest %.3f. With links %.3f seconds",
@@ -464,6 +486,7 @@ void Play::draw_for_rooms(bool before_title) {
         engine_->vista.helper(1);
         rooms_since_ = -1;
     } else {
+        engine_->about.room_loaded = 1;
         log_line("First drawings on the stairs: %d in %.3f seconds, the longest %.3f. On the stairs altogether %.3f seconds",
                  done.count, done.seconds, done.longest, Clock::now() - stairs_since_);
     }
@@ -493,7 +516,8 @@ void Play::recall_shaders() {
     std::vector<uint8_t> file;
     if (read_file(path, file)) remove_file(path);
     if (program_->options.crashed) file.clear();  // they may have been the reason
-    keeping_ = drawing_.graphics.keep_programs(std::move(file), version(), wish == "1");
+    // Individual entries are keyed by the hash of their GLSL sources, so unchanged programs survive game updates.
+    keeping_ = drawing_.graphics.keep_programs(std::move(file), "2", wish == "1");
 }
 
 // A part of them. False if nothing is missing.
@@ -601,10 +625,14 @@ bool Play::draw(const ShownPart& part) {
     }
     const bool stairs = entering || (holds && at_stairs());
     if (stairs) {
-        if (stairs_since_ < 0) stairs_since_ = begin;
+        if (stairs_since_ < 0) {
+            stairs_since_ = begin;
+            engine_->about.room_loaded = 0;
+        }
         draw_sign(begin - stairs_since_ > 1 ? "NovaLoading_LongStairs" : "NovaLoading_Stairs");
     } else {
         stairs_since_ = -1;
+        engine_->about.room_loaded = -1;
         if (holds || window.hdr.needs_context) draw_sign(holds ? "NovaLoading_Over" : "NovaHDR_Over");
     }
     engine_->overlay.draw(window.width(), window.height());

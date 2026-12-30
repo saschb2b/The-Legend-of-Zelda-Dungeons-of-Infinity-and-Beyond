@@ -211,7 +211,8 @@ private:
     double rooms_since_ = -1;
     FirstUses room_drawings_{drawing_.graphics};
     double stairs_since_ = -1;  // when the second black picture began
-    int drawn_rooms_ = -1;  // quality and light of the last complete set
+    int drawn_rooms_ = -1;  // quality and light of the last complete indoor set
+    int drawn_around_ = -1;  // quality and light of the last complete Behind Link set
     bool has_head_start_ = false;                              // Some were made while the original came.
     bool knows_computer_ = false;
     uint32_t drawn_on_ = 0;  // the framebuffer of the last picture

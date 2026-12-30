@@ -11,6 +11,7 @@
 #include "view/first_uses.h"
 #include "view/grove.h"
 #include "view/heights.h"
+#include "view/horizon.h"
 #include "view/shader_set.h"
 #include "view/vista.h"
 
@@ -19,12 +20,14 @@ using namespace beyond;
 namespace {
 
 struct Shaders {
-    explicit Shaders(Drawing& drawing) : set(drawing.graphics, false), heights(drawing, set, -1), grove(drawing.graphics, set) {}
+    explicit Shaders(Drawing& drawing) : set(drawing.graphics, false), heights(drawing, set, -1), grove(drawing.graphics, set), horizon(drawing, set, -1) {}
     ShaderSet set;
     Heights heights;
     Grove grove;
+    Horizon horizon;
 
-    std::vector<int> of(Quality quality) {
+    std::vector<int> of(Quality quality, bool around = false) {
+        if (around) set.see_around(horizon.shaders(quality));
         set.choose(quality);
         set.ask_for(quality, Vista::shaders_of(heights, grove, quality));
         return set.all_asked_for();
@@ -40,7 +43,7 @@ void test_names(Drawing& drawing) {
     for (int quality = 0; quality < kQualities; quality++) {
         std::string missing;
         int count = 0, all = 0;
-        for (const int shader : shaders.of(static_cast<Quality>(quality))) {
+        for (const int shader : shaders.of(static_cast<Quality>(quality), true)) {
             const std::string_view name = drawing.graphics.shader_name(shader);
             known.insert(name);
             all++;

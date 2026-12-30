@@ -69,6 +69,7 @@ public:
     // The view from behind the player is wanted. It has shaders of its own for the scene, which nobody else has to wait for, and which cost the game's own view
     // nothing. `more` are those that others need for it. Whether the next picture is one of those:
     void see_around(const std::vector<int>& more = {});
+    bool is_seeing_around() const { return sees_around_; }
     void go_around(bool does);
     bool is_around() const { return is_around_; }
 

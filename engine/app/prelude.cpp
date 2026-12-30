@@ -5,16 +5,16 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
-#include <filesystem>
-#include <system_error>
 #include <vector>
 
 #include "app/arrival.h"
+#include "app/early_shaders.h"
 #include "app/home.h"
 #include "app/pack.h"
 #include "app/shader_work.h"
-#include "app/version.h"
 #include "core/log.h"
+#include "language/keys.h"
+#include "language/texts.h"
 #include "system/clock.h"
 #include "system/own_program.h"
 #include "system/platform.h"
@@ -44,16 +44,9 @@ FirstDisplay display_for(const Options& options) {
 #endif
 }
 
-std::string stamp(const std::string& program, const FirstDisplay& display, int quality, bool bright) {
-    namespace fs = std::filesystem;
-    const auto path = fs::u8path(program);
-    std::error_code error;
-    const auto date = fs::last_write_time(path, error);
-    if (error) return {};
-    const auto size = fs::file_size(path, error);
-    if (error || !size) return {};
-    return std::string(version()) + " " + std::to_string(size) + " " + std::to_string(static_cast<long long>(date.time_since_epoch().count())) + " " +
-           std::to_string(display.device) + " " + std::to_string(display.driver) + " " + std::to_string(quality) + (bright ? " HDR\n" : " SDR\n");
+std::string stamp(Bytes pack, const FirstDisplay& display, int quality, bool bright) {
+    return EarlyShaders::fingerprint(pack, bright) + " " + std::to_string(display.device) + " " + std::to_string(display.driver) + " " +
+           std::to_string(quality) + (bright ? " HDR\n" : " SDR\n");
 }
 
 struct Child {
@@ -130,7 +123,7 @@ bool prepare(const std::string& program, const std::string& pack, const FirstDis
 
 }  // namespace
 
-bool Prelude::start(const Options& options, const Home& home, const WindowSettings& settings, const Pack& pack) {
+bool Prelude::start(const Options& options, const Home& home, const WindowSettings& settings, const Pack& pack, const Texts& texts) {
     const int quality = home.quality();
     if (quality < 0 || options.crashed || options.keep.empty() || !pack.bytes().size || options.head_start == "none") return true;
     const FirstDisplay device = display_for(options);
@@ -145,7 +138,7 @@ bool Prelude::start(const Options& options, const Home& home, const WindowSettin
 
     const bool bright = device.hdr && settings.hdr.wanted && !settings.hdr.is_away;
     const std::string program = program_file(), mark = options.keep + "/prepared-shaders.txt";
-    const std::string wanted = stamp(program, device, quality, bright);
+    const std::string wanted = stamp(pack.bytes(), device, quality, bright);
     if (wanted.empty()) return true;
     std::vector<uint8_t> previous;
     if (file_size(mark) == wanted.size() && read_file(mark, previous) && std::equal(previous.begin(), previous.end(), wanted.begin(), wanted.end())) {
@@ -162,7 +155,8 @@ bool Prelude::start(const Options& options, const Home& home, const WindowSettin
     began_ = Clock::now();
     FirstDisplay display = device;
     const std::string file = pack.bytes().data == own_pack().data ? std::string() : pack.name();
-    const bool ready = light_.start(settings, display) && prepare(program, file, display, home, count, bright, light_, began_ + 40);
+    const bool ready = light_.start(settings, display, texts.say(text::start_prepares), texts.say(text::start_prepares_help)) &&
+                       prepare(program, file, display, home, count, bright, light_, began_ + 40);
     log_line("Prelude: %.3f seconds, %s", Clock::now() - began_, ready ? "prepared" : light_.closed() ? "cancelled" : "leaving it to the game");
     if (light_.closed()) return false;
     // Even after a failure the ordinary start fills the driver's cache. Never impose the same timeout at every start.

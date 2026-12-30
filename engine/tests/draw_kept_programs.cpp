@@ -110,6 +110,13 @@ int main() {
 
     kept.forget();
     check(kept.find(1).code.size == 0 && kept.is_open() && kept.has_news(), "all of it is thrown away when the driver does not want it");
+    kept.add(10, 7, {small.data(), small.size()});
+    kept.add(10, 7, {small.data(), small.size()});
+    check(kept.count() == 1, "the same shader key is not stored twice");
+    for (uint64_t key = 100; key < 705; key++) kept.add(key, 7, {small.data(), small.size()});
+    const std::vector<uint8_t> crowded = kept.take();
+    next.open(crowded, "a driver");
+    check(next.count() == 0 && next.is_open() && next.has_news(), "an overgrown cache clears itself cleanly");
     check(KeptPrograms::key_of("ab", "c") != KeptPrograms::key_of("a", "bc") && KeptPrograms::key_of("a", "b") == KeptPrograms::key_of("a", "b"),
           "every pair of texts has a key of its own");
     return result();
