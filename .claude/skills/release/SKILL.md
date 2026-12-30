@@ -1,6 +1,6 @@
 ---
 name: release
-description: Use it to prepare, test, publish or resume a release or pre-release, including a Mac package that finishes later.
+description: Use it to prepare, test, publish or resume a release or pre-release, including Apple packages that finish later.
 ---
 
 # From a frozen game to a release
@@ -37,7 +37,7 @@ Read the logs under `logs/` and inspect the pictures under `tried/`. Look for a 
 python3 tools/beyond.py release publish "$version" --publish
 ```
 
-If the Mac disk image and ZIP were missing, add both [after the Mac job passes](../../../docs/TESTING.md#the-steps) with `python3 tools/beyond.py release mac "$version" --publish`. Leave the other downloads alone.
+Publish when the required non-Apple checks pass. Mac and iPhone builds, Apple silicon checks and simulator runs finish independently. The [Apple workflow](../../../docs/TESTING.md#the-steps) attaches each successful build automatically. Check the last available downloads until the new ones arrive, then verify the refreshed checksums and store listing.
 
 ## As a visitor
 

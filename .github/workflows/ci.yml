@@ -268,8 +268,7 @@ jobs:
             start/*/*.txt
           retention-days: 7
 
-  # GitHub has few Macs and sometimes none for hours. So no pull request waits for this job, it does not belong to the gate, but a release
-  # needs it. If there was none, it can be started again for a week.
+  # GitHub has few Macs and sometimes none for hours. So no pull request waits for this job, it does not belong to the gate, and a release can go out without it.
   mac:
     needs: systems
     if: needs.systems.outputs.apple
@@ -309,6 +308,7 @@ jobs:
           path: |
             dist/*-macOS.dmg
             dist/*-macOS.zip
+            dist/rules.txt
           if-no-files-found: error
           retention-days: 7
       - run: python tests/platforms/start.py dist/*-macOS.zip launcher --version "$VERSION" ${ONLINE:+--epic}
@@ -376,7 +376,7 @@ jobs:
             ~/Library/Logs/DiagnosticReports
           retention-days: 7
 
-  # The app for iPhone and iPad. Like `mac` it does not belong to the gate, but a release needs it. SideStore and AltStore sign it for whoever installs it.
+  # The app for iPhone and iPad. Like `mac` it does not belong to the gate, and can arrive later. SideStore and AltStore sign it for whoever installs it.
   # Its Xcode has to be older than 27: what that one builds only starts if it is made of Apple's scenes, which SDL2 does not know.
   iphone:
     needs: systems
@@ -473,7 +473,7 @@ jobs:
   # The files of a release, for the one who makes it by hand (docs/TESTING.md). It also comes when a job before it has failed, and says itself whether
   # that was only a trial.
   release:
-    needs: [unit, engine, systems, packages, start, mac, iphone]
+    needs: [unit, engine, systems, packages, start]
     if: ${{ !cancelled() && github.event.created && github.ref_type == 'tag' }}
     permissions:
       actions: read
@@ -484,3 +484,31 @@ jobs:
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
+  add-mac:
+    needs: mac
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - run: gh workflow run apple.yml --ref main -f tag="$GITHUB_REF_NAME"
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+
+  add-iphone:
+    needs: iphone
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - run: gh workflow run apple.yml --ref main -f tag="$GITHUB_REF_NAME"
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}

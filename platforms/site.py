@@ -5,12 +5,13 @@ language as it is now, and new.po to begin another one with (docs/TRANSLATING.md
   python3 platforms/site.py VERSION GAME [APP]
 
 VERSION is the one that the home page names, and GAME is what platforms/build.py web has made of it. A page of web/play stays where it is, beside
-the game. APP is the file for iPhone and iPad of the same version. With it altstore.json is there too, from which AltStore and SideStore install the
+the game. APP is the file for iPhone and iPad of the newest available version. With it altstore.json is there too, from which AltStore and SideStore install the
 app and learn about new versions (https://faq.altstore.io/developers/make-a-source).
 """
 import datetime
 import html
 import json
+import os
 import plistlib
 import re
 import shutil
@@ -33,6 +34,7 @@ def source(version, app, day):
     # The published release can be older than the pages.
     with ZipFile(app) as package:
         about = plistlib.loads(package.read(f'Payload/{build.TITLE}.app/Info.plist'))
+    version = about.get('CFBundleShortVersionString', version)
     privacy = {key: value for key, value in about.items() if key.endswith('UsageDescription')}
     icon = build.HOME + 'play/icon-512.png'
     newest = {'version': version, 'buildVersion': str(build.one_number(version)), 'marketingVersion': version, 'date': day,
@@ -91,7 +93,7 @@ def homes(site, version):
         for key in ('rain', 'water', 'fire', 'leaves', 'lava'):
             values[key] = re.sub(r'\*([^*]+)\*', r'<b>\1</b>', values[key])
         values['noscript'] = re.sub(r'\*([^*]+)\*', rf'<a href="{RELEASES}">\1</a>', values['noscript'])
-        values.update(LANG=code, ROOT=root, VERSION=html.escape(version), CANONICAL=build.HOME + paths[code], ALTERNATES=alternatives,
+        values.update(LANG=code, ROOT=root, VERSION=html.escape(version), MAC_VERSION=html.escape(os.environ.get("MAC_VERSION", version)), CANONICAL=build.HOME + paths[code], ALTERNATES=alternatives,
                       DETECT=f'<script data-languages="{" ".join(pages)}">\n{detect}</script>' if code == 'en' else '',
                       NOTICE='' if code in game else f'<p class="notice">{values["runs.not_yet"]}</p>',
                       SWITCH='\n        '.join(links), CONTROLS=json.dumps(controls, ensure_ascii=False).replace('<', r'\u003c'))
