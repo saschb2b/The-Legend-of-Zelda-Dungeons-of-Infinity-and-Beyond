@@ -168,6 +168,8 @@ void Packets::step(double now, bool defer_if_ready) {
             }
             good = read(i, {packet.data(), packet.size()});
             if (!good) break;
+            // A wake reply overtaken by the new copy says nothing about its progress.
+            if (!host_ && !line.playing && packet[0] == kHello) continue;
             // The guest can still send, but no longer hears us. Only his next buttons mean he is back.
             if (host_ && line.playing && packet[0] == kHello) {
                 if (line.sleeping && now - line.sent >= 0.1) {
@@ -359,7 +361,7 @@ bool Packets::read(int index, Bytes packet) {
     }
     const auto kind = packet.u8(0);
     const uint32_t round = packet.u32(2);
-    if (kind == kHello) return (host_ || line.playing) && !round && packet.size == kHead;
+    if (kind == kHello) return (host_ || line.playing || line.round > 1) && !round && packet.size == kHead;
     if (!round || round > line.round + 1) return false;
     if (round < line.round) return true;
     if (kind == kPackedState) {

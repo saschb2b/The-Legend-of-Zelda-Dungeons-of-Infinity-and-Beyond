@@ -259,7 +259,43 @@ void coming_back(bool one_way) {
     check(!side[0]->connected(2) && side[0]->connected(1) && side[0]->connected(3), "only the missing guest leaves after ten seconds");
 }
 
-void outfits() {
+// Deliver a wake reply after the next copy, before the guest has taken it.
+void late_wake() {
+    Line line;
+    Packets host(std::make_unique<End>(line, 0), true, 0), guest(std::make_unique<End>(line, 1), false, 0);
+    guest.step(0);
+    const Block game(42, 7);
+    host.give_game(game);
+    host.step(0);
+    if (line.to[0].empty() || line.to[1].empty()) return check(false, "missing hello or copy");
+    auto hello = line.to[0].front(), copy = line.to[1].front();
+    line.tick = 10;
+    guest.step(1);
+    check(guest.take_game() == game, "first copy before silence");
+
+    auto seal = [](Block& packet) {
+        packet.resize(packet.size() - 4);
+        sets::put(packet, crc32({packet.data(), packet.size()}));
+    };
+    copy.bytes[2] = 2;
+    seal(copy.bytes);
+    line.to[1] = {copy, hello};
+    guest.step(2);
+    check(!guest.gone() && guest.has_game() && !guest.ready(), "a late wake leaves the copy waiting");
+    line.to[1] = {hello};
+    guest.step(2.6);
+    check(guest.silent() && guest.take_game() == game, "a repeated wake does not count as progress");
+
+    copy.bytes[2] = 3;
+    seal(copy.bytes);
+    hello.bytes.push_back(0);
+    seal(hello.bytes);
+    line.to[1] = {copy, hello};
+    guest.step(3);
+    check(guest.gone(), "a wake with extra data is still malformed");
+}
+
+void outfits(bool defer) {
     Line lines[4];
     std::unique_ptr<Packets> side[4];
     int tick = 0, copies[4]{};
@@ -275,7 +311,8 @@ void outfits() {
             for (auto& line : lines) line.tick = tick;
             for (int i = 0; i < 4; ++i) if (side[i]) {
                 auto& game = *side[i];
-                game.step(tick / 60.0);
+                const double now = tick / 60.0;
+                game.step(now, defer);
                 if (game.wants_game()) game.give_game(Block(42, 0));
                 if (game.has_game()) {
                     game.take_game();
@@ -285,6 +322,7 @@ void outfits() {
                     game.finish({});
                     if (!game.catching_up()) break;
                 }
+                if (defer) game.flush(now + 0.001);
             }
         }
     };
@@ -327,7 +365,8 @@ void outfits() {
     check(side[2]->silent() && !host.outfit(2) && !viewer.outfit(2), "picture messages cannot keep a place alive");
     lines[2].quiet = false;
     play(480);
-    check(copies[2] == 2 && copies[1] == 1 && viewer.outfit(2) && *viewer.outfit(2) == dyed, "share again after a new copy");
+    check(!side[2]->gone() && copies[2] == 2 && copies[1] == 1, "only the returning guest gets a new copy");
+    check(viewer.outfit(2) && *viewer.outfit(2) == dyed, "share again after a new copy");
 
     side[2]->share_outfit(false);
     check(!side[2]->outfit(0) && !side[2]->outfit(2), "opting out clears both pictures here");
@@ -719,7 +758,9 @@ int main() {
     delays(130, 0, 0, 8, 8, 0, 0, 2);
     coming_back(false);
     coming_back(true);
-    outfits();
+    late_wake();
+    outfits(false);
+    outfits(true);
     slow_start();
     first_picture();
     two_only();
