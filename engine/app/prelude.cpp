@@ -46,9 +46,12 @@ FirstDisplay display_for(const Options& options) {
 #endif
 }
 
-std::string stamp(Bytes pack, const FirstDisplay& display, int quality, bool bright) {
-    return EarlyShaders::fingerprint(pack, bright) + " " + std::to_string(display.device) + " " + std::to_string(display.driver) + " " +
-           std::to_string(quality) + (bright ? " HDR\n" : " SDR\n");
+std::string stamp(const std::string& program, Bytes pack, const FirstDisplay& display, int quality, bool bright) {
+    // AMD's Windows OpenGL cache keys entries by executable path, so an in-place update keeps the cache while a moved copy starts cold.
+    uint64_t path_hash = 14695981039346656037ull;
+    for (const unsigned char ch : program) path_hash = (path_hash ^ ch) * 1099511628211ull;
+    return EarlyShaders::fingerprint(pack, bright) + " " + std::to_string(path_hash) + " " + std::to_string(display.device) + " " +
+           std::to_string(display.driver) + " " + std::to_string(quality) + (bright ? " HDR\n" : " SDR\n");
 }
 
 struct Child {
@@ -167,7 +170,7 @@ bool Prelude::start(const Options& options, const Home& home, const WindowSettin
 
     const bool bright = device.hdr && settings.hdr.wanted && !settings.hdr.is_away;
     const std::string program = program_file(), mark = options.keep + "/prepared-shaders.txt";
-    const std::string wanted = stamp(pack.bytes(), device, quality, bright);
+    const std::string wanted = stamp(program, pack.bytes(), device, quality, bright);
     if (wanted.empty()) return true;
     std::vector<uint8_t> previous;
     if (file_size(mark) == wanted.size() && read_file(mark, previous) && std::equal(previous.begin(), previous.end(), wanted.begin(), wanted.end())) {
