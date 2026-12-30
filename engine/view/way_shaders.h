@@ -69,6 +69,7 @@ varying vec3 from, way;
 varying vec3 light;
 #ifndef AROUND
 varying float ends;
+uniform vec3 Threshold; // the light on the ground at the mouth, without the lamps of this room
 #endif
 uniform vec4 Side, Out;
 uniform vec2 Post;      // where the door's drawing starts beside the way, and its rows for a pixel of height
@@ -295,12 +296,17 @@ void main() {
     float corner = lies ? min(across - Side.x, Side.y - across) : max(high, 0.0);
     float open = 0.45 + 0.55 * smoothstep(0.0, 5.0, corner);
 #ifndef AROUND
-    // It is the ground of the room and nearly black. As in the drawing only the last two of its sixteen rows are lit: the far ones where light falls in from the next room, and
+    // Without a spill it is the ground of the room and nearly black. As in the drawing only the last two of its sixteen rows are lit: the far ones where light falls in from the next room, and
     // else the near ones, by this one. So a door tells whether it is lit behind it, and nobody takes a way for a pane or for a leaf in the floor's colour.
     bool lit_there = Out.z > 0.5;
     float part = min(deep / ends, 1.0), row = lit_there ? part : 1.0 - part;
     vec3 here = light / max(max(light.r, max(light.g, light.b)), 1.0), comes = lit_there ? Next : here;
     vec3 lit = mix(here, comes, row) * mix(kDeep, kHalf, smoothstep(0.48, 0.64, row)) + comes * (smoothstep(0.83, 0.92, row) * (lies ? mix(1.0, 1.0 / open, 0.5) : 0.40));
+    if (lies && lit_there && Out.w < 0.5) {
+        // On the floor the light at the mouth runs back to the far sill. The joints and the shade under the posts still belong to the stone.
+        vec3 sill = min(Threshold * 1.8, comes * (1.0 + kHalf));
+        lit = max(lit, mix(Threshold * 0.84, sill, smoothstep(0.0, 1.0, part)));
+    }
 #else
     // An eye that is as low as he is sees all of the way, and the floor behind it. That is half as light as it will be, or the opening would be a pane. Where light falls
     // through, the near end stays dark.

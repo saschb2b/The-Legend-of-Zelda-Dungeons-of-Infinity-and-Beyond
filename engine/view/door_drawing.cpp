@@ -237,10 +237,15 @@ void DoorDrawing::draw_way(const Frame& frame, const RoomModel& room, const Door
     const Mood& mood = there.index == door.beyond && door.gate ? there.mood : here.mood;
     const double across = (door.across ? Door::kDeep : Door::kWide) / 2.0, down = (door.across ? Door::kWide : Door::kDeep) / 2.0;
     Colour next = door.lit ? both((mood.ambient + mood.key * 0.55f) * mood.exposure, frame.stage.tint_at(door.x + across, door.y + down)) : Colour{};
+    Colour threshold;
     bool is_lit = next.red > 0;
     float falls = 0;  // how much of that light falls through into this room, for an eye that sees all of the way
     for (const Stage::Way& way : frame.stage.ways) {
-        if (way.door == door.id) next = next + way.light, is_lit = true, falls = std::min(way.light.green * 1.2f, 1.0f);
+        if (way.door != door.id) continue;
+        threshold = way.threshold;
+        next = next + way.light;
+        is_lit = true;
+        falls = std::min(way.light.green * 1.2f, 1.0f);
     }
     const Colour outside = AllAround::is_on() ? daylight_behind(frame, room, door) : Colour{};
     if (outside.green > 0) next = outside, is_lit = true, falls = 1;
@@ -265,6 +270,7 @@ void DoorDrawing::draw_way(const Frame& frame, const RoomModel& room, const Door
     put(graphics_, "Lintel", {static_cast<float>(doorway.lintel.out), static_cast<float>(doorway.lintel.up)});
     put(graphics_, "Post", {static_cast<float>(start), static_cast<float>(Door::kDeep / (top.z - foot.z))});
     put(graphics_, "Next", next);
+    if (!AllAround::is_on()) put(graphics_, "Threshold", doorway.look == DoorLook::kFramed ? threshold * room.present : Colour{});
     // The game's pictures are dark in a dark room, and stairs have none.
     const float shown = frame.lighting.shown_at(foot.x - 4 * door.across, foot.y - 4 * door.down);
     const uint32_t stone = wall_colour(doorway.kind, 2);

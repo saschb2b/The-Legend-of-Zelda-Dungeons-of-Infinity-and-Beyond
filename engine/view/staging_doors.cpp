@@ -139,10 +139,8 @@ void Staging::tell_of_next(const Door& door, const WallFrame& frame, const Behin
     const bool threshold = global("NovaDoorLight", 1) > 0.5 && behind_.shows_threshold(door, behind);
     const Colour floor = threshold ? behind.threshold * (part * kMuch) : light;
     const float peak = std::max({floor.red, floor.green, floor.blue});
-    if (std::max(most, peak) < 0.03f) return;
-    const float burns = behind_.breath(behind);
-    if (most >= 0.03f) stage_.ways.push_back({door.id, light * burns});
     if (peak < 0.03f) return;
+    const float burns = behind_.breath(behind);
     const WallFrame::Place foot = frame.at((kFirst + kLast) / 2, kFoot, 0);
     const float strength = std::min(burns / std::max(peak, 1.0f), 1 / peak);  // Above 1 it would be drawn twice (Glows::draw).
     // Reach over the dark trim to the first stones. The mouth stays as wide as the opening.
@@ -151,6 +149,7 @@ void Staging::tell_of_next(const Door& door, const WallFrame& frame, const Behin
     stripe.begins = (kLast - kFirst) / (2 * wide) - kSoft;
     stripe.aside = door.across != 0;
     stripe.spared = !threshold;
+    stage_.ways.push_back({door.id, most >= 0.03f ? light * burns : Colour{}, threshold ? stripe.colour : Colour{}});
     if (threshold) stripe.soft = 0.19f;  // the part still visible over black stone (Glows::draw)
     stage_.glows.push_back(stripe);
 }
