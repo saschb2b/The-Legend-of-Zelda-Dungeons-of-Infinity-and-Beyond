@@ -193,6 +193,7 @@ Nothing of it says who the player is. There are no numbers of a single device, n
 | Function | |
 | --- | --- |
 | `beyond_statistics()` | Whether this program would send any, so that the player has to be asked |
+| `beyond_letter_keys()` | Whether this is a phone with letters on real keys. It never gets buttons on its glass |
 | `beyond_statistics_answer(yes)` | What the player has answered, now or at an earlier start. Until then nothing is sent, only kept, and a No deletes it |
 | `beyond_tell(place, name, data)` | The player has come to a place, `"/title"`, or something with a name has happened there. `data` is a struct of numbers and short words |
 

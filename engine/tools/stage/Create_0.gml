@@ -951,7 +951,7 @@ function Signs() {
 function Keys() {
     var items = NovaRemap_Items(Input_Index.Keyboard), text = "keys";
     for (var i = 0; i < array_length(items); i++) {
-        if (items[i].kind != "action" && items[i].kind != "fixed") continue;
+        if (!NovaRemap_HasKeys(items[i]) && items[i].kind != "fixed") continue;
         text += " " + string_replace_all(items[i].verb, "_", " ");
         for (var j = 0; j < 2; j++) {
             var binding = input_binding_get(items[i].verb, 0, j, "keyboard");

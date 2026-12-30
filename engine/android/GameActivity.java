@@ -4,6 +4,7 @@ import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.net.wifi.WifiManager;
 import android.os.Build;
@@ -141,11 +142,55 @@ public final class GameActivity extends SDLActivity {
         SDLControllerManager.nativeAddJoystick(device.getId(), device.getName(), device.getDescriptor(), device.getVendorId(), device.getProductId(), false, buttons, 0, 0, 1, 0);
     }
 
+    /**
+     * Whether the phone itself has a keyboard with letters, and it is not folded away. One that is only connected does not count: whoever takes it away needs the buttons
+     * on the glass. Neither does one with F1, as a PC has it: tablets that fold and every emulator say that they have one inside.
+     */
+    public boolean hasLetterKeys() {
+        Configuration now = getResources().getConfiguration();
+        if (Build.VERSION.SDK_INT < 29 || now.keyboard != Configuration.KEYBOARD_QWERTY || now.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_NO) return false;
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice device = InputDevice.getDevice(id);
+            if (device == null || device.isVirtual() || device.isExternal() || device.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC) continue;
+            boolean hasAll = true;
+            for (boolean has : device.hasKeys(KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_J, KeyEvent.KEYCODE_K)) hasAll &= has;
+            if (hasAll && !device.hasKeys(KeyEvent.KEYCODE_F1)[0]) return true;
+        }
+        return false;
+    }
+
+    /** Keys of Japanese keyboards. SDL knows them, no phone with letters on its keys has them, and system/keyboard.cpp gives them numbers of their own. */
+    private static final int[] CARRIERS = {KeyEvent.KEYCODE_YEN, KeyEvent.KEYCODE_HENKAN, KeyEvent.KEYCODE_MUHENKAN, KeyEvent.KEYCODE_KATAKANA_HIRAGANA, KeyEvent.KEYCODE_ZENKAKU_HANKAKU};
+
+    /**
+     * Phones with real keys have some that SDL throws away, because it has no name for them: SYM, FN, and those that only their maker knows (the Titan has AGUI_SYM and
+     * FUNC3). One of these goes on as a key that SDL knows. 0 for all others, and for those that belong to the system.
+     */
+    private static int carrierOf(KeyEvent event) {
+        int key = event.getKeyCode();
+        if (key == KeyEvent.KEYCODE_SYM || key == KeyEvent.KEYCODE_PICTSYMBOLS || key == KeyEvent.KEYCODE_SWITCH_CHARSET) return CARRIERS[0];
+        if (key == KeyEvent.KEYCODE_FUNCTION) return CARRIERS[1];
+        boolean isOfMaker = key > LAST_KEY || (key == KeyEvent.KEYCODE_UNKNOWN && event.getScanCode() > 0);
+        if (!isOfMaker) return 0;
+        String name = KeyEvent.keyCodeToString(key);
+        if (name.contains("SYM") || event.getScanCode() == 253) return CARRIERS[0];
+        if (name.contains("FUNC3") || name.endsWith("_FN") || event.getScanCode() == 251) return CARRIERS[1];
+        return CARRIERS[2 + event.getScanCode() % 3];
+    }
+    private static final int LAST_KEY = 337; // of Android itself, KEYCODE_F24
+
     /** Buttons of a gamepad that belong to no device: an app or another computer sends them, and SDL has no use for those. */
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int key = event.getKeyCode();
         boolean isCross = key >= KeyEvent.KEYCODE_DPAD_UP && key <= KeyEvent.KEYCODE_DPAD_RIGHT;
-        if (!KeyEvent.isGamepadButton(key) && !(isCross && sendsPadKeys)) return super.dispatchKeyEvent(event);
+        if (!KeyEvent.isGamepadButton(key) && !(isCross && sendsPadKeys)) {
+            int carrier = carrierOf(event);
+            if (carrier == 0) return super.dispatchKeyEvent(event);
+            if (event.getRepeatCount() > 0) return true;
+            if (event.getAction() == KeyEvent.ACTION_DOWN) onNativeKeyDown(carrier);
+            else if (event.getAction() == KeyEvent.ACTION_UP) onNativeKeyUp(carrier);
+            return true;
+        }
         if (SDLControllerManager.isDeviceSDLJoystick(event.getDeviceId())) return super.dispatchKeyEvent(event);
         sendsPadKeys = true;
         if (event.getRepeatCount() > 0) return true;

@@ -35,6 +35,10 @@ constexpr Place kSingle[] = {
     {SDL_SCANCODE_PERIOD, 190}, {SDL_SCANCODE_SLASH, 191}, {SDL_SCANCODE_GRAVE, 192}, {SDL_SCANCODE_LEFTBRACKET, 219},
     {SDL_SCANCODE_BACKSLASH, 220}, {SDL_SCANCODE_NONUSHASH, 220}, {SDL_SCANCODE_RIGHTBRACKET, 221},
     {SDL_SCANCODE_APOSTROPHE, 222}, {SDL_SCANCODE_NONUSBACKSLASH, 226},
+#if defined(__ANDROID__)
+    // SYM, FN and three others of a phone with real keys, as GameActivity.carrierOf() sends them. Windows has nothing at these numbers.
+    {SDL_SCANCODE_INTERNATIONAL3, 230}, {SDL_SCANCODE_INTERNATIONAL4, 231}, {SDL_SCANCODE_INTERNATIONAL5, 232}, {SDL_SCANCODE_LANG3, 233}, {SDL_SCANCODE_LANG5, 234},
+#endif
 };
 
 // The numbers that follow each other like their places.

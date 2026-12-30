@@ -8,7 +8,7 @@
 function NovaPad_Draw(state, item, x, y, width, height) {
     var middle_x = x + width / 2;
     var middle_y = y + height / 2;
-    var chosen = item.kind == "action" ? NovaRemap_Shown(item.verb, state.device, NovaRemap_Index(state)) : undefined;
+    var chosen = NovaRemap_HasKeys(item) ? NovaRemap_Shown(item.verb, state.device, NovaRemap_Index(state)) : undefined;
     var stick_sword = item.kind == "action" && item.verb == "sword" && NovaHands_RightOn();
     var screen = NovaPad_Look().shape.screen;
     if (state.device == Input_Index.Keyboard) {
@@ -48,7 +48,7 @@ function NovaPad_DrawScreen(state, chosen, x, y, width, height) {
 function NovaPad_Used(value, device) {
     var items = NovaRemap_Items(device);
     for (var i = 0; i < array_length(items); i++) {
-        if (items[i].kind != "action" && items[i].kind != "fixed") continue;
+        if (!NovaRemap_HasKeys(items[i]) && items[i].kind != "fixed") continue;
         var binding = NovaRemap_Binding(items[i].verb, device);
         if (binding.__type != undefined && binding.__value == value) return true;
     }
@@ -159,7 +159,7 @@ function NovaPad_DrawKeyboard(x, y, size, item = undefined, index = 0) {
     var ranks = {}, items = NovaRemap_Items(Input_Index.Keyboard);
     for (var i = 0; i < 2 * array_length(items); i++) {
         var one = items[i div 2];
-        var key = one.kind == "action" || one.kind == "fixed" ? NovaRemap_Key(NovaRemap_Binding(one.verb, Input_Index.Keyboard, i mod 2)) : "none";
+        var key = NovaRemap_HasKeys(one) || one.kind == "fixed" ? NovaRemap_Key(NovaRemap_Binding(one.verb, Input_Index.Keyboard, i mod 2)) : "none";
         ranks[$ key] = max(ranks[$ key] ?? 0, one == item ? (i mod 2 == index ? 4 : 3) : 2 - i mod 2);
     }
     var unit = 8.6 * size;

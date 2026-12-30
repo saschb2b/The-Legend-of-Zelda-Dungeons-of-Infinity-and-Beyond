@@ -39,6 +39,8 @@ Open the app's file on the phone, and allow your browser or file manager to inst
 
 You can play upright or across. Connecting a controller hides the [touch buttons](#with-friends). **Options > Controls** makes them larger, smaller or clearer, and has a D-pad instead of the stick.
 
+A phone with a built-in letter keyboard never shows them. **Options > Controls > Keyboard** puts every button on the key you like, also on SYM and FN.
+
 ## iPhone and iPad
 
 An app that is not from Apple's own store needs a helper, which installs it with your own Apple Account: [SideStore](https://sidestore.io/), which you [set up once](https://docs.sidestore.io/docs/installation/install) with a computer, or [AltStore Classic](https://altstore.io/). AltStore PAL cannot install it.
