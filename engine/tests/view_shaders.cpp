@@ -303,12 +303,17 @@ void test_share(Graphics& graphics) {
     shaders.see_around();
     check(shaders.share() < 1, "Behind Link lowers share indoors before its shaders are prepared");
     double around_last = shaders.share();
+    bool saw_incomplete = false;
     while (shaders.work()) {
         const double now = shaders.share();
         check(now >= around_last && now <= 1, "Behind Link share grows monotonically indoors");
+        const ShaderSet::Progress current = shaders.progress();
+        if (current.all > 0 && current.done < current.all) saw_incomplete = true;
         around_last = now;
     }
-    check(shaders.share() == 1, "Behind Link share reaches 1 when all shaders are ready");
+    const ShaderSet::Progress after_around = shaders.progress();
+    check(saw_incomplete, "progress counts missing Behind Link shaders while preparing");
+    check(shaders.share() == 1 && after_around.done == after_around.all && after_around.all > 0, "Behind Link share and progress reach completion");
 }
 
 // How long somebody has waited for shaders says how slow the driver is. What goes by while another one needs the time does not, nor what goes by while the

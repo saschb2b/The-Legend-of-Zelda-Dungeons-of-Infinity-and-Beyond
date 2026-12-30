@@ -129,8 +129,8 @@ for line in '''
     RB Lighting
     RT value
     T Level Location name type
-    R percent
-    T available installed message notes state
+    R percent done total
+    T available installed message notes stage state
     A lines device places
     B copies log_before ours preview can_replace
     A picked

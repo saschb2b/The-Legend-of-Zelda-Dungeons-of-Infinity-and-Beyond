@@ -29,14 +29,14 @@ public:
     // Into the framebuffer that is bound, for the picture after so many steps, 60 in a second. After one second `word` comes and says what it waits for.
     // `game` is the part of the window that the title measures by (NovaTouch_Part). If somebody knows how much of that is there, from 0 to 1, a line grows out
     // of the light together with the word.
-    void draw(Size window, const Area& game, int64_t steps, std::string_view word, double part = -1);
+    void draw(Size window, const Area& game, int64_t steps, std::string_view word, double part = -1, std::string_view detail = {});
 
 private:
     void draw_box(float left, float top, float right, float bottom, uint32_t colour);
     void draw_light(float opacity, float grown);
     void draw_track(float half, float opacity);
     void draw_shape(const float (&box)[4], float reach, float opacity, float thick, const float (&colour)[4]);
-    void draw_word(std::string_view word, float opacity);
+    void draw_word(std::string_view word, float opacity, float below, float scale, uint32_t colour);
 
     bool started_ = false;
     enum { kUnknown, kThere, kMissing } letters_are_ = kUnknown;  // only a start that takes its time needs them
