@@ -471,6 +471,7 @@ void PropBuilder::add_piece(int plane, int column, int row, int number) {
         // The smith's board hangs in front of the projecting teeth of the mine wall.
         const double front = AllAround::is_on() && piece.left == 80 && piece.top == 90 ? y + 4.4 : y;
         const bool fence = AllAround::is_on() && piece.top == 84 && piece.left >= 26 && piece.left <= 29;
+        order.is_barrier = fence;
         add_village_body(*body, piece, order, x, front, z, mirrored, fence ? fence_at(plane, column, row) : Fence{});
         if (!at_edge) return;
         copies_ = true;
@@ -940,6 +941,7 @@ void PropBuilder::put_wholes(const std::vector<uint32_t>& begins) {
         }
         part.is_deck = face.own >= kDecks && face.own < kTrees;
         part.stays = face.own == kStays;
+        part.is_barrier = face.order.is_barrier;
         part.hangs = face.order.hangs;
         if (face.own >= 0) part.own = static_cast<int>(props_.houses.size()) + face.own;
         else if (house != props_.houses.end()) part.own = part.house = static_cast<int>(house - props_.houses.begin());

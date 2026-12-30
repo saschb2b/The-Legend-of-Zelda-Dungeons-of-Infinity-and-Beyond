@@ -43,20 +43,27 @@ float after(Thinning& thinning, const Thinning::Piece& piece, float wanted, int 
 
 void test_going() {
     const RoomModel room;
-    const Thinning::Piece hedge = whole(room, 3, kHedge);
+    Thinning::Piece hedge = whole(room, 3, kHedge);
+    hedge.far = 40;
     Thinning thinning;
     check(after(thinning, hedge, 0, 1) == 0 && thinning.all().empty(), "what is not in the way is nothing to think of");
+    // Things in the way clear quickly so close-shoulder camera turns never hang behind a prop (3.5 steps at far >= 24, 1.5 steps closer than 24).
     float before = 0;
-    for (int step = 1; step <= 15; step++) {
+    for (int step = 1; step <= 4; step++) {
         const float much = after(thinning, hedge, 1, 1);
-        check(much > before && much - before < 0.11f, "it goes a little in every step");
+        check(much > before, "it clears promptly in every step");
         before = much;
     }
-    check(before > 0.999f, "and is gone after a quarter of a second");
+    check(before > 0.999f, "and is gone within a few steps");
+    Thinning near_thinning;
+    Thinning::Piece near_hedge = whole(room, 3, kHedge);
+    near_hedge.far = 16;
+    const float near_one = after(near_thinning, near_hedge, 1, 1);
+    check(near_one > 0.5f && after(near_thinning, near_hedge, 1, 1) > 0.999f, "something right before the eye clears within two steps");
     check(after(thinning, hedge, 0, 9) > 0.999f, "nothing comes back at once");
     check(after(thinning, hedge, 1, 1) > 0.999f && after(thinning, hedge, 0, 9) > 0.999f, "and once more in the way it waits as long again");
     const float some = after(thinning, hedge, 0, 8);
-    check(some > 0.1f && some < 0.9f, "it comes back as softly");
+    check(some > 0.1f && some < 0.9f, "it comes back softly");
     check(after(thinning, hedge, 0, 8) == 0 && thinning.all().empty(), "until it is there and forgotten");
     check(after(thinning, hedge, 1, 1, true) == 1 && after(thinning, hedge, 0, 1, true) == 0, "after a jump all is as it has to be");
 }
@@ -74,7 +81,9 @@ void test_new_room() {
     // The new room may lie at the same place of the memory, but its third thing is another one.
     thinning.clear();
     after(thinning, whole(room, 3, kHedge), 1, 15);
-    check(after(thinning, whole(room, 3, kPot), 1, 1) < 0.1f, "another thing with the same number begins from the start");
+    Thinning::Piece pot = whole(room, 3, kPot);
+    pot.far = 40;
+    check(after(thinning, pot, 1, 1) < 0.25f, "another thing with the same number begins from the start");
 }
 
 void test_two() {

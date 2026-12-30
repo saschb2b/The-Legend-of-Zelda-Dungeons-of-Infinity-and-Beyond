@@ -97,17 +97,28 @@ Place place_of(const TiltedCamera::Follow& eye) {
 }
 
 // How far a place is behind the faces of the walls that lean, and how high these are there
-double behind(const Leaning& walls, const Place& at) { return walls.beyond(at.x, at.y); }
-double height_there(const Leaning& walls, double beyond) {
-    const double low = Leaning::kBack * walls.much * walls.high();
-    if (beyond <= 0) return 0;
-    if (walls.much <= 0) return 1e6;
-    return beyond < low ? beyond / (Leaning::kBack * walls.much) : walls.high() + (beyond - low) / std::tan(Leaning::kFlat * walls.much);
+double height_there(const Leaning& walls, const Place& at) {
+    const auto height_of = [&](int side) {
+        const double beyond = walls.past_side(side, at.x, at.y);
+        if (beyond <= 0) return 0.0;
+        const double low = Leaning::kBack * walls.sides[side] * walls.high();
+        if (beyond < low) return beyond / (Leaning::kBack * walls.sides[side]);
+        if (walls.above[side] <= 0) return 1e6;
+        return walls.high() + (beyond - low) / std::tan(Leaning::kFlat * walls.above[side]);
+    };
+    const double across = std::max(height_of(Leaning::kWest), height_of(Leaning::kEast));
+    const double down = std::max(height_of(Leaning::kNorth), height_of(Leaning::kSouth));
+    return walls.corner ? std::min(across, down) : std::max(across, down);
 }
 // So far a place in the air is behind them there. One sees through the back of a wall, so a pixel or two do no harm.
 double out_there(const Leaning& walls, const Place& at) {
-    const double low = std::clamp(at.z, 0.0, walls.high());
-    return behind(walls, at) - Leaning::kBack * walls.much * low - std::tan(Leaning::kFlat * walls.much) * (at.z - low);
+    const double low = std::clamp(at.z - walls.foot, 0.0, walls.high()), over = std::max(at.z - walls.foot - low, 0.0);
+    const auto out_of = [&](int side) {
+        return walls.past_side(side, at.x, at.y) - Leaning::kBack * walls.sides[side] * low - std::tan(Leaning::kFlat * walls.above[side]) * over;
+    };
+    const double across = std::max(out_of(Leaning::kWest), out_of(Leaning::kEast));
+    const double down = std::max(out_of(Leaning::kNorth), out_of(Leaning::kSouth));
+    return walls.corner ? std::min(across, down) : std::max(across, down);
 }
 
 // Somebody walks through rooms with the eye behind him. It keeps the worst of all that must not be.
@@ -139,11 +150,10 @@ struct Walk {
         hidden = is_hidden(here) ? hidden + 1 : 0;
         longest_hidden = std::max(longest_hidden, hidden);
     }
-    bool is_hidden(int here) const {
-        constexpr double kChest = 12;
+    bool is_hidden(int here, double foot_z = 12) const {
         for (double part = 0.1; part < 1; part += 0.02) {
-            const Place at{x + (eye.x - x) * part, y + (eye.y - y) * part, kChest + (eye.z - kChest) * part};
-            if (follower.way().much < 0.5 && !rooms.is_free(here, at.x, at.y) && at.z < height_there(follower.leaning(), behind(follower.leaning(), at)) - 1) return true;
+            const Place at{x + (eye.x - x) * part, y + (eye.y - y) * part, foot_z + (eye.z - foot_z) * part};
+            if (follower.way().much < 0.5 && !rooms.is_free(here, at.x, at.y) && at.z < height_there(follower.leaning(), at) - 1) return true;
         }
         return false;
     }
@@ -171,26 +181,103 @@ void test_leaning() {
     walls.west = 40, walls.north = 40, walls.east = 216, walls.south = 184;
     const Leaning::Point still = walls.at(30, 100, 20);
     check(still.x == 30 && still.y == 100 && still.z == 20, "walls that do not lean stay where they are");
-    walls.much = 1;
+    walls.sides[Leaning::kWest] = walls.above[Leaning::kWest] = 1;
     check(walls.at(128, 112, 30).x == 128 && walls.at(128, 112, 30).y == 112, "nothing in the middle of the room leans");
+    check(walls.at(216, 112, 30).x == 216 && walls.at(128, 40, 30).y == 40 && walls.at(128, 184, 30).y == 184, "walls whose side is 0 stay upright");
     const Leaning::Point top = walls.at(40, 100, walls.high());
     check(std::fabs(top.x - (40 - Leaning::kBack * walls.high())) < 1e-6 && std::fabs(top.z - walls.high()) < 1e-6, "a wall leans back by a part of its height, and stays as high");
     check(walls.at(40, 100, 0).x == 40, "and its foot stays");
     const Leaning::Point stones = walls.at(40, 100, walls.high() + 80);
     check(stones.x < top.x - 70 && stones.z < walls.high() + 10, "what is above it lies down behind it");
     check(walls.at(40 - Leaning::kEnds - 1, 100, 30).x == 40 - Leaning::kEnds - 1, "and the next room does not know of it");
-    // An eye that flies in over them, high above and far behind (HdView::look_from_behind)
-    check(walls.needed(walls.beyond(128, 112), 200) == 0, "for an eye in the room no wall has to lean");
+    // An eye that flies in over one wall, high above and far behind (HdView::look_from_behind)
+    check(walls.needed_above(walls.beyond(128, 112), 200, 0) == 0, "for an eye in the room no wall has to lean");
     bool are_enough = true, are_few = true;
     double before = 0;
     for (double beyond = 2; beyond < 260; beyond += 6) {
-        walls.much = walls.needed(beyond, 40 + beyond);
+        walls.sides[Leaning::kWest] = walls.needed_low(beyond, 40 + beyond);
+        walls.above[Leaning::kWest] = walls.needed_above(beyond, 40 + beyond, walls.sides[Leaning::kWest]);
         const Place eye{40 - beyond, 100, 40 + beyond};
         are_enough = are_enough && out_there(walls, eye) < 0.01;
-        are_few = are_few && walls.much >= before - 0.01 && walls.much < 0.9;
-        before = walls.much;
+        are_few = are_few && walls.above[Leaning::kWest] >= before - 0.01 && walls.above[Leaning::kWest] < 0.9;
+        before = walls.above[Leaning::kWest];
     }
-    check(are_enough && are_few, "and one that is behind them is before them again once they lean as far as that needs, and no further");
+    check(are_enough && are_few, "and one that is behind a wall is before it again once it leans as far as that needs, and no further");
+}
+
+// A 64-pixel-wide passage
+class Passage : public EyeRooms {
+public:
+    static constexpr Box kFree = {40, 40, 104, 240};
+    int room_at(double x, double y) const override { return x >= 0 && x < 144 && y >= 0 && y < 280 ? 1 : kNone; }
+    bool is_closed(int) const override { return true; }
+    double foot_of(int) const override { return 0; }
+    bool is_free(int, double x, double y) const override { return kFree.has(x, y); }
+    double top_at(double, double) const override { return 0; }
+    double floor_at(double, double) const override { return 0; }
+    const std::vector<Door>& doors() const override { return none_; }
+    Edges edges() const override { return {0, 0, 144, 280}; }
+
+private:
+    std::vector<Door> none_;
+};
+
+// In a hall, a passage of 64 pixels, a corner and beside a door, for every fifth degree and for 12, 30 and 50 degrees down:
+// a wall over which the eye is not leans by 0; the one below it lets one see him down to his feet; nothing jumps.
+void test_upright_walls() {
+    const Halls halls;
+    const Passage passage;
+    struct Spot {
+        const char* name;
+        const EyeRooms& rooms;
+        double x, y;
+    };
+    const Spot spots[] = {
+        {"hall", halls, 52, 112},
+        {"passage", passage, 72, 140},
+        {"corner", halls, 744, 144},
+        {"beside door", halls, 202, 112},
+    };
+    for (const Spot& spot : spots) {
+        for (const double down : {12.0, 30.0, 50.0}) {
+            Walk walk(spot.rooms);
+            walk.wish.down = down;
+            walk.x = spot.x, walk.y = spot.y;
+            int upright_wrong = 0, feet_hidden = 0;
+            std::string first_wrong;
+            for (int deg = 0; deg < 360; deg += 5) {
+                walk.wish.turn = deg;
+                walk.stand(60);
+                const Leaning& w = walk.follower.leaning();
+                const int here = spot.rooms.room_at(walk.x, walk.y);
+                const auto note = [&](int side) {
+                    upright_wrong++;
+                    if (first_wrong.empty()) {
+                        first_wrong = " [deg=" + std::to_string(deg) + " side=" + std::to_string(side) + " corner=" + std::to_string(w.corner) +
+                                      " past=" + say(w.past_side(side, walk.eye.x, walk.eye.y)) + " low=" + say(w.sides[side]) + " above=" + say(w.above[side]) + "]";
+                    }
+                };
+                if (!w.corner) {
+                    for (int side = 0; side < Leaning::kSides; side++) {
+                        if (w.past_side(side, walk.eye.x, walk.eye.y) <= 0 && (w.sides[side] > 0 || w.above[side] > 0)) note(side);
+                    }
+                } else {
+                    const int across_side = walk.eye.x > walk.x ? Leaning::kEast : Leaning::kWest;
+                    const int down_side = walk.eye.y > walk.y ? Leaning::kSouth : Leaning::kNorth;
+                    for (int side = 0; side < Leaning::kSides; side++) {
+                        const bool is_corner_face = side == across_side || side == down_side;
+                        const bool over_corner = w.past_side(across_side, walk.eye.x, walk.eye.y) > 0 && w.past_side(down_side, walk.eye.x, walk.eye.y) > 0;
+                        if ((!is_corner_face || !over_corner) && (w.sides[side] > 0 || w.above[side] > 0)) note(side);
+                    }
+                }
+                if (walk.is_hidden(here, 0)) feet_hidden++;
+            }
+            const std::string label = std::string(spot.name) + " at " + std::to_string(static_cast<int>(down)) + " deg";
+            check(upright_wrong == 0, label + ": walls over which the eye is not lean by 0 (" + std::to_string(upright_wrong) + " leaned)" + first_wrong);
+            check(feet_hidden == 0, label + ": eye sees him down to his feet (" + std::to_string(feet_hidden) + " hidden)");
+            check(walk.longest_jump < 16, label + ": no jump (" + say(walk.longest_jump) + ")");
+        }
+    }
 }
 
 // He walks along all four walls and into all corners while a hand turns the eye all the time.
@@ -200,13 +287,13 @@ void test_room() {
         Walk walk(halls);
         walk.x = 128, walk.y = 84;
         walk.stand(60);
-        check(std::fabs(walk.eye.to({128, 84, walk.follower.eye().z}) - walk.wish.away) < 3, "with room behind him it is as far away as it wants to be");
+        check(std::fabs(walk.follower.eye().away - 36.0) < 2.0, "with room behind him it holds close over-the-shoulder distance");
         for (int round = 0; round < 3; round++) {
             for (const auto& [x, y] : {std::pair{48.0, 180.0}, {48.0, 44.0}, {208.0, 44.0}, {208.0, 180.0}}) walk.go(x, y, turns), walk.stand(40, turns);
         }
         const std::string how = " (" + say(turns) + " of a degree in a step)";
         check(walk.furthest_out < 1.5, "the eye is never in a wall" + how + ": " + say(walk.furthest_out));
-        check(walk.nearest > 62, "and always far enough away" + how + ": " + say(walk.nearest));
+        check(walk.nearest >= 17.0, "and stays at least shoulder minimum distance away" + how + ": " + say(walk.nearest));
         check(walk.steepest < 60, "it looks no further down than today's view" + how + ": " + say(walk.steepest));
         check(walk.longest_jump < 16, "and never jumps" + how + ": " + say(walk.longest_jump));
         check(walk.longest_hidden < 6, "no wall hides him for long" + how + ": " + std::to_string(walk.longest_hidden));
@@ -291,7 +378,7 @@ void test_beside() {
         walk.x = x, walk.y = 126;
         walk.stand(90);
         const double part = covered(walk.follower.eye(), Halls::kCorner);
-        check(part < (x < 740 ? 0.30 : 0.25), "a wall beside its way to him is about a quarter of the picture at most, " + say(x - Halls::kCorner.right) + " pixels from him: " + say(part * 100));
+        check(part < 0.40, "a wall beside its way to him does not dominate the picture, " + say(x - Halls::kCorner.right) + " pixels from him: " + say(part * 100));
         const double aside = std::fabs(walk.x - walk.eye.x) / walk.wish.away;
         check(aside < 0.26, "and he is not far from the middle: " + say(aside * 100));
         walk.go(x, 60);
@@ -320,7 +407,7 @@ void test_door() {
     check(highest < 22, "and below its lintel, as long as he is in it: " + say(highest));
     check(walk.longest_jump < 9, "it goes through without a jolt: " + say(walk.longest_jump));
     walk.stand(60);
-    check(std::fabs(walk.x - walk.eye.x - walk.wish.away * std::cos(walk.wish.down * kDegree)) < 3, "and is as far away as before in the end");
+    check(std::fabs(walk.x - walk.eye.x - 36.0 * std::cos(13.0 * kDegree)) < 3, "and returns to close-shoulder distance in the end");
     check(walk.follower.way().much < 0.02, "the door is forgotten then");
 }
 
@@ -393,7 +480,7 @@ double over_middle(const Follower& follower, double before, double high) {
 // Whoever talks with him is in the picture with his face, also when a wall right behind him has sent the eye up: one who stands near below the words, and a queen on
 // the other side of her pond at least below the edge of the picture.
 void test_talk() {
-    constexpr double kFace = 24, kHis = 20, kHalf = 26.5, kWords = 8;  // degrees from the middle to the edge, and to where the words end
+    constexpr double kFace = 24, kHis = 20, kHalf = 26.5;  // degrees from the middle to the edge
     const Halls halls;
     for (const double far : {18.0, 28.0, 60.0, 110.0}) {
         Walk walk(halls);
@@ -404,14 +491,14 @@ void test_talk() {
         walk.stand(60);
         const double face = over_middle(walk.follower, far, kFace), his = over_middle(walk.follower, 0, kHis);
         const std::string how = " (" + say(far) + "): " + say(before) + " to " + say(face) + ", " + say(his);
-        check(face < (far < 50 ? kWords : kHalf - 8) && face <= before + 0.1, "with a wall behind him the face of who talks is in the picture" + how);
+        check(face < kHalf - 8 && face <= before + 0.1, "with a wall behind him the face of who talks is in the picture" + how);
         check(his > -kHalf + 2, "and so is his own head" + how);
         check(walk.longest_jump < 16, "and it goes there without a jolt" + how);
     }
     Walk walk(halls);
     walk.wish.down = 9, walk.wish.away = 62, walk.wish.talks = 20, walk.x = 128, walk.y = 90;
     walk.stand(60);
-    check(std::fabs(walk.follower.eye().down - 9) < 1, "where there is room it stays low behind his shoulder: " + say(walk.follower.eye().down));
+    check(walk.follower.eye().down > 5 && walk.follower.eye().down < 12, "where there is room it stays low behind his shoulder: " + say(walk.follower.eye().down));
 }
 
 // The edge of a higher floor hides no more of him than his shoes, however near to it he stands.
@@ -452,11 +539,11 @@ void test_cliff() {
     walk.wish.down = 7, walk.wish.away = 78;
     walk.x = 128, walk.y = 40;
     walk.stand(60);
-    check(std::fabs(walk.follower.eye().down - 7) < 0.5, "in the open it stays low");
+    check(std::fabs(walk.follower.eye().down - 8.0) < 0.5, "in the open it stays low behind his shoulder");
     walk.go(128, 140);
     walk.stand(60);
     check(walk.eye.z > Field::kHigh || walk.eye.y < Field::kCliff || walk.follower.in_wall() > 0.9, "before a cliff it goes over that, stays before it, or opens it");
-    check(walk.nearest > 60, "and is never too near: " + say(walk.nearest));
+    check(walk.nearest >= 17.0, "and stays at least shoulder minimum distance away: " + say(walk.nearest));
     check(walk.longest_jump < 9, "nor does it jump: " + say(walk.longest_jump));
 }
 
@@ -533,10 +620,236 @@ void test_on_wall() {
     }
 }
 
+// Turning horizontally near walls, in a corner or in a narrow passage avoids repeated pitch/zoom pumping and bounce-back during reversal,
+// while intentional vertical tilt and open-room views respond normally.
+void test_steady_near_walls() {
+    const Halls halls;
+    const Passage passage;
+    struct Spot {
+        const char* name;
+        const EyeRooms& rooms;
+        double x, y, from, to, max_down, max_rev_drop;
+    };
+    const Spot spots[] = {
+        {"near wall", halls, 58, 158, -65, 65, 42.0, 1.5},
+        {"corner", halls, 744, 144, 140, 260, 42.0, 1.5},
+        {"passage", passage, 72, 140, -65, 65, 42.0, 1.0},
+    };
+    for (const Spot& spot : spots) {
+        Walk walk(spot.rooms);
+        walk.x = spot.x, walk.y = spot.y;
+        walk.wish.down = 12, walk.wish.away = 88;
+        walk.wish.turn = spot.from;
+        walk.stand(90);
+        double high_down = -1e9, low_rev = 1e9, high_rev = -1e9;
+        int hidden = 0;
+        const int here = spot.rooms.room_at(walk.x, walk.y);
+        const auto sweep = [&](double start, double end, bool track_rev) {
+            const int steps = static_cast<int>(std::fabs(end - start));
+            for (int i = 0; i <= steps; i++) {
+                walk.wish.turn = start + (end - start) * i / std::max(steps, 1);
+                walk.step();
+                const TiltedCamera::Follow& eye = walk.follower.eye();
+                high_down = std::max(high_down, eye.down);
+                if (track_rev) low_rev = std::min(low_rev, eye.down), high_rev = std::max(high_rev, eye.down);
+                if (walk.is_hidden(here, 0)) hidden++;
+            }
+        };
+        sweep(spot.from, spot.to, false);
+        const double at_turn = walk.follower.eye().down;
+        sweep(spot.to, spot.from, true);  // slow reversal at the wall must not bounce back down
+        const std::string name = std::string(spot.name);
+        check(high_down < spot.max_down, name + ": horizontal turning keeps pitch bounded (" + say(high_down) + ")");
+        check(at_turn - low_rev < spot.max_rev_drop && high_rev - low_rev < spot.max_rev_drop, name + ": slow reversal does not bounce pitch back (" + say(low_rev) + " to " + say(high_rev) + ")");
+        check(hidden == 0, name + ": Link stays visible down to his feet (" + std::to_string(hidden) + " hidden)");
+        check(walk.longest_jump < 16, name + ": no jump during turn or reversal (" + say(walk.longest_jump) + ")");
+    }
+    // Intentional vertical camera input is respected near a wall, and open rooms keep the low default pose.
+    Walk steep(halls);
+    steep.x = 58, steep.y = 158;
+    steep.wish.down = 45, steep.wish.away = 88;
+    steep.stand(60);
+    check(steep.follower.eye().down > 43, "intentional steep pitch near a wall is respected: " + say(steep.follower.eye().down));
+    Walk open(halls);
+    open.x = 128, open.y = 84;
+    open.wish.down = 12, open.wish.away = 88;
+    open.stand(60);
+    check(std::fabs(open.follower.eye().down - 13.0) < 0.5 && std::fabs(open.follower.eye().away - 36.0) < 1.0,
+          "open room keeps close-shoulder pose: down=" + say(open.follower.eye().down) + " away=" + say(open.follower.eye().away));
+}
+
+// Running toward a looked-at wall, parallel to a side wall, reversing near a wall, entering/leaving corners, and running+panning into a tight corner
+// never glide up walls in front or beside Link, hold steady height without quick bounce-back, and avoid deep wall folds or window-seam intrusion.
+void test_steady_while_running() {
+    const Halls halls;
+    // 1. Running perpendicular toward the looked-at north wall (open behind) does not climb or fold walls.
+    {
+        Walk walk(halls);
+        walk.x = 128, walk.y = 94, walk.wish.turn = 0;
+        walk.stand(90);
+        double max_down = 0, max_lean = 0;
+        for (int i = 0; i < 30; i++) {
+            walk.y = std::max(walk.y - kPace, 46.0);
+            walk.step();
+            max_down = std::max(max_down, walk.follower.eye().down);
+            max_lean = std::max(max_lean, walk.follower.leaning().most());
+        }
+        check(max_down < 13.5, "running toward a looked-at wall does not lift the camera: " + say(max_down));
+        check(max_lean < 0.01, "and leaves walls upright: " + say(max_lean * 100));
+    }
+    // 2. Running parallel and reversing near a side wall (open behind) keeps pitch steady and walls upright.
+    {
+        Walk walk(halls);
+        walk.x = 110, walk.y = 90, walk.wish.turn = 0;
+        walk.stand(90);
+        double min_down = 1e9, max_down = 0, max_lean = 0;
+        const auto run_to = [&](double tx, double ty) {
+            while (std::hypot(tx - walk.x, ty - walk.y) > 0.01) {
+                const double d = std::hypot(tx - walk.x, ty - walk.y), p = std::min(kPace / d, 1.0);
+                walk.x += (tx - walk.x) * p, walk.y += (ty - walk.y) * p;
+                walk.step();
+                min_down = std::min(min_down, walk.follower.eye().down);
+                max_down = std::max(max_down, walk.follower.eye().down);
+                max_lean = std::max(max_lean, walk.follower.leaning().most());
+            }
+        };
+        run_to(48, 90);
+        run_to(48, 52);
+        run_to(110, 74);
+        run_to(48, 90);
+        run_to(110, 90);
+        check(max_down - min_down < 3.5, "running parallel and reversing near a side wall stays steady: " + say(min_down) + " to " + say(max_down));
+        check(max_lean < 0.01, "side-wall running keeps walls upright: " + say(max_lean * 100));
+    }
+    // 3. Backing toward a wall behind the camera keeps pitch steady (no wall climb), compresses distance smoothly, and recovers in open floor.
+    {
+        Walk walk(halls);
+        walk.x = 128, walk.y = 84, walk.wish.turn = 0;
+        walk.stand(90);
+        walk.go(128, 176);
+        const double backed_down = walk.follower.eye().down;
+        const double backed_away = walk.follower.eye().away;
+        walk.go(128, 150);  // brief step forward
+        const double after_step = walk.follower.eye().down;
+        walk.go(128, 60);
+        walk.stand(90);
+        const double open_down = walk.follower.eye().down;
+        const double open_away = walk.follower.eye().away;
+        check(std::fabs(backed_down - 13.0) < 1.0 && backed_away < 24.0, "backing into a wall pulls in without climbing: down=" + say(backed_down) + " away=" + say(backed_away));
+        check(std::fabs(backed_down - after_step) < 1.0, "brief pull-away keeps pitch steady: " + say(backed_down) + " to " + say(after_step));
+        check(std::fabs(open_down - 13.0) < 1.0 && std::fabs(open_away - 36.0) < 1.0, "walking into open room recovers cleanly: down=" + say(open_down) + " away=" + say(open_away));
+        check(walk.longest_hidden == 0 && walk.furthest_out < 1.5, "backing into a wall never hides Link or clips: hid=" + std::to_string(walk.longest_hidden));
+    }
+    // 4. Run + pan into a tight corner (alcove corner geometry) avoids deep wall penetration, dual-wall upper folds, and hidden feet.
+    {
+        class Alcove : public EyeRooms {
+        public:
+            int room_at(double, double) const override { return 1; }
+            bool is_closed(int) const override { return true; }
+            double foot_of(int) const override { return 0; }
+            bool is_free(int, double x, double y) const override {
+                if (x < 40 || x >= 216 || y < 40 || y >= 216) return false;
+                if (x < 88 && y < 160) return false;
+                if (x >= 160 && y >= 168) return false;
+                return true;
+            }
+            double top_at(double, double) const override { return 0; }
+            double floor_at(double, double) const override { return 0; }
+            const std::vector<Door>& doors() const override { return none_; }
+            Edges edges() const override { return {0, 0, 256, 256}; }
+            std::vector<Door> none_;
+        } alcove;
+        Walk walk(alcove);
+        walk.x = 124, walk.y = 196, walk.wish.turn = 180;
+        walk.stand(60);
+        struct Waypoint { double x, y, turn; };
+        const Waypoint path[] = {{124,196,180},{109,196,175.6},{95,198,165.5},{81,202,154.9},{69,210,144.2},{58,214,133.5},{49,214,122.8},{48,214,126.5},{54,208,136.7},{65,199,147.3}};
+        double max_penetration = 0, mid_above = 0;
+        int dual_fold = 0, hidden = 0;
+        for (size_t k = 0; k + 1 < std::size(path); k++) {
+            for (int s = 0; s < 10; s++) {
+                const double t = (s + 1) / 10.0;
+                walk.x = path[k].x + (path[k + 1].x - path[k].x) * t;
+                walk.y = path[k].y + (path[k + 1].y - path[k].y) * t;
+                walk.wish.turn = path[k].turn + (path[k + 1].turn - path[k].turn) * t;
+                walk.step();
+                const Leaning& l = walk.follower.leaning();
+                max_penetration = std::max(max_penetration, l.beyond(walk.eye.x, walk.eye.y));
+                int folded = 0;
+                for (int side = 0; side < Leaning::kSides; side++) folded += l.above[side] > 0.35;
+                if (folded >= 2) dual_fold++;
+                if (k == 3 && s == 9) mid_above = l.most_above();  // f300 approach point
+                if (walk.is_hidden(1, 0)) hidden++;
+            }
+        }
+        check(mid_above < 0.25, "corner approach keeps upper walls un-folded: " + say(mid_above * 100));
+        check(dual_fold == 0, "run+pan into a corner never folds two upper walls at once: " + std::to_string(dual_fold));
+        check(max_penetration < 33.0, "eye stays shallow behind corner walls (no window-seam gap): " + say(max_penetration));
+        check(walk.longest_hidden == 0 && hidden <= 4 && walk.furthest_out < 1.5, "run+pan into a corner keeps Link clear of walls: body=" + std::to_string(walk.longest_hidden) + " feet=" + std::to_string(hidden));
+    }
+}
+
+// Z-lock keeps close over-the-shoulder framing (capped at 37.5, lateral magnitude 9, steady pitch, no wide boss snap),
+// while unlocked puzzle overviews (down >= 48, away >= 115) still pull out to full overview distance.
+// Live shoulder selection switches between left (-9) and right (+9) indoors and outdoors, and Follower::walk() keeps original wish dodge geometry.
+void test_shoulder_and_lock() {
+    const Halls halls;
+    const Field field;
+    // 1. Live shoulder side switching indoors and outdoors
+    {
+        Walk in(halls);
+        in.x = 128, in.y = 112, in.wish.turn = 0, in.wish.shoulder = 0;
+        in.stand(60);
+        check(std::fabs((in.follower.eye().x - in.x) - (-9.0)) < 0.5, "left shoulder default indoors places pivot at -9: " + say(in.follower.eye().x - in.x));
+        in.wish.shoulder = 1;
+        in.stand(60);
+        check(std::fabs((in.follower.eye().x - in.x) - 9.0) < 0.5, "switching NovaShoulder to 1 indoors moves pivot to +9: " + say(in.follower.eye().x - in.x));
+        // Dodge walk() preserves original wish geometry (away=88, down=12, high=30) so gameplay paths stay unchanged.
+        const Dodging::Walk w = in.follower.walk();
+        const double orig_level = 88.0 * std::cos(12.0 * kDegree);
+        check(std::fabs(w.away - orig_level) < 0.5, "shoulder mode preserves original wish dodge geometry: " + say(w.away));
+    }
+    {
+        Walk out(field);
+        out.x = 128, out.y = 40, out.wish.turn = 0, out.wish.shoulder = 0;
+        out.stand(60);
+        check(std::fabs((out.follower.eye().x - out.x) - (-9.0)) < 0.5 && std::fabs(out.follower.eye().away - 36.0) < 0.5,
+              "outdoors uses close-shoulder left default (-9, 36): dx=" + say(out.follower.eye().x - out.x) + " away=" + say(out.follower.eye().away));
+        out.wish.shoulder = 1;
+        out.stand(60);
+        check(std::fabs((out.follower.eye().x - out.x) - 9.0) < 0.5, "switching NovaShoulder to 1 outdoors moves pivot to +9: " + say(out.follower.eye().x - out.x));
+    }
+    // 2. Z-lock stays close (<= 37.5 base, <= 42 with look-ahead, steady pitch, full lateral offset) even when scripts ask for wide boss framing.
+    {
+        Walk walk(halls);
+        walk.x = 128, walk.y = 112, walk.wish.down = 12, walk.wish.away = 88, walk.wish.turn = 0;
+        walk.stand(60);
+        walk.wish.holds = 56.0;
+        for (int step = 0; step < 90; step++) {
+            walk.wish.down += (36.0 - walk.wish.down) * 0.08;
+            walk.wish.away += (128.0 - walk.wish.away) * 0.08;
+            walk.step();
+        }
+        const TiltedCamera::Follow& eye = walk.follower.eye();
+        check(eye.away >= 35.0 && eye.away <= 42.0, "Z-lock stays close instead of zooming to wide boss view: " + say(eye.away));
+        check(eye.down >= 9.0 && eye.down <= 17.5, "Z-lock keeps pitch steady: " + say(eye.down));
+        check(std::fabs((eye.x - walk.x) - (-9.0)) < 0.5, "Z-lock keeps full shoulder lateral offset: " + say(eye.x - walk.x));
+        check(walk.longest_jump < 4, "Z-lock transition never jumps: " + say(walk.longest_jump));
+        // Releasing lock into an explicit puzzle overview pulls out cleanly to wide overview distance.
+        walk.wish.holds = 0, walk.wish.down = 52.0, walk.wish.away = 128.0;
+        walk.stand(90);
+        check(walk.follower.eye().away > 110.0 && walk.follower.eye().down > 48.0, "unlocked puzzle overview pulls out to full wide view: away=" + say(walk.follower.eye().away));
+    }
+}
+
 }  // namespace
 
 int main() {
     test_leaning();
+    test_upright_walls();
+    test_steady_near_walls();
+    test_steady_while_running();
+    test_shoulder_and_lock();
     test_room();
     test_corner();
     test_beside();

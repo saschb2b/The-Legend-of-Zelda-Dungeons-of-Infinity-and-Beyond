@@ -226,6 +226,18 @@ msgid "Above shows the whole room, as the original does. Behind follows Link thr
 msgctxt "options.camera.slower"
 msgid "runs slower"
 
+msgctxt "options.shoulder"
+msgid "Shoulder"
+
+msgctxt "options.shoulder.1"
+msgid "Left"
+
+msgctxt "options.shoulder.2"
+msgid "Right"
+
+msgctxt "options.shoulder.help"
+msgid "Choose which shoulder the camera looks over behind Link."
+
 #. A row of Options > Controls with a number, only while the camera is behind the hero
 msgctxt "options.look_speed"
 msgid "Look speed"

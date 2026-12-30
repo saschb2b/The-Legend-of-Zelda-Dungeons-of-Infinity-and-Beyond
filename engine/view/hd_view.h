@@ -359,7 +359,7 @@ private:
     bool is_fine_ = true;               // with more pixels than the largest screens have,
     double aspect_ = 16.0 / 9;          // in a picture so much wider than high
     const Name wanted_, wanted_quality_, wanted_eye_, motion_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, speed_, frame_, shown_width_, shown_height_, shown_left_, shown_top_, around_, leaves_, curtain_, width_, height_, palette_,
-        third_, third_turn_, third_down_, third_away_, third_high_, third_view_, third_flight_, third_x_, third_y_, third_through_, third_door_, character_, third_holds_, third_side_, third_talks_, third_off_;
+        third_, third_turn_, third_down_, third_away_, third_high_, third_view_, third_flight_, third_x_, third_y_, third_through_, third_door_, character_, third_holds_, third_side_, third_talks_, third_off_, third_shoulder_;
     const int pond_;                    // the object of water that is not made of tiles, or -1
     bool on_ = false;
     bool is_expecting_ = false;         // Everything is open for a game that has not begun yet,

@@ -141,6 +141,57 @@ function NovaThird_TurnBack(_own) {
 // The game works out for one side where the sword lies in his hand. In every step of it this lets it do so once for each of the four (oSword).
 function NovaThird_IsPlacing() { return global.NovaThirdPlacing; }
 
+// The renderer already turns a soldier and the weapon sprite. Choose the hand
+// and drawing order on the side that the eye sees. Leave the hit object in place.
+function NovaThird_SoldierSide() {
+    if (!NovaThird_On()) return Dir;
+    return NovaThird_SideOf(NovaThird_WayOf(Dir) - 90 * NovaHD_Quarter(x, y));
+}
+
+function NovaThird_SoldierWeapon(_side) {
+    if (!NovaThird_On()) {
+        with (WeaponInst) event_perform(ev_draw, 0);
+        return;
+    }
+    if (global.LinkDead || !instance_exists(WeaponInst)) return;
+    var slash = object_index == oEnemy_Soldier_Slasher;
+    var frame = floor(image_index) mod 4;
+    var across = 0, high = 0, squish = 1, angle = 0;
+    switch (_side) {
+        case UP:
+            across = slash ? -9 : 7;
+            high = slash ? 14 : (frame == 3 ? 14 : 8);
+            squish = 0.54;
+            angle = slash ? 25 : -25;
+            break;
+        case DOWN:
+            across = slash ? 7 : (frame == 0 ? -8 : -9);
+            high = slash ? 14 : (frame == 3 ? 6 : (frame == 2 ? 8 : 7));
+            squish = slash ? 0.65 : 0.49;
+            angle = slash ? 29 : -21;
+            break;
+        default:
+            across = slash ? 0 : (_side == LEFT ? -1 : 1) * (frame == 3 ? 7 : 4);
+            high = slash ? 11 : (frame == 3 ? 4 : (frame == 1 ? 3 : 2));
+            break;
+    }
+    static suffix = ["", "_Up", "_Down", "_Left", "_Right"];
+    var blade = asset_get_index("sSoldierWeapon_" + global.SoldierWeaponStr[Weapon] + suffix[_side]);
+    if (blade < 0) return;
+    var tall = sprite_get_height(blade), wide = sprite_get_width(blade);
+    var ox = sprite_get_xoffset(blade), oy = sprite_get_yoffset(blade);
+    var left = x + across - ox, top = y - high;
+    if (_side == LEFT || _side == RIGHT) {
+        draw_sprite_part_ext(blade, WeaponInst.image_index, 0, 0, wide, tall, left, top - oy, 1, 1, c_white, 1);
+        return;
+    }
+    // Project the point a little toward the edge of the picture as it comes closer.
+    var lean = dsin(angle) * squish;
+    for (var row = 0; row < tall; row++) {
+        draw_sprite_part_ext(blade, WeaponInst.image_index, 0, row, wide, 1, left + (row - oy) * lean, top + (row - oy) * squish, 1, squish, c_white, 1);
+    }
+}
+
 function NovaThird_PlaceSword() {
     if (NovaThird_IsPlacing() || !NovaThird_On()) return;
     var facing = oLink.Facing, spin = SwordSpinSparkle_Dir, sparkle = CreateSparkle;
@@ -165,6 +216,21 @@ function NovaThird_LaySword() {
 
 function NovaThird_DrawSword() {
     if (!NovaThird_On() || !variable_instance_exists(id, "NovaPoses")) return false;
+    // A regular slash passes across the floor in front of him.
+    // Keep the original poses, sword instance, collision frames and depths for the game.
+    if (oLink.State == LinkState.Sword && NovaThird_Seen(oLink.Facing) == UP) {
+        var phase = clamp(oLink.image_index, 0, 11);
+        var sweep = phase < 5 ? lerp(87, 0, phase / 5) : -clamp((phase - 8) / 3, 0, 1) * 86;
+        var reach = dcos(sweep), sideways = dsin(sweep) * (oLink.Facing == RIGHT ? -1 : 1);
+        // Perspective makes an outstretched blade shorter and draws its point toward the vanishing point.
+        var projection = 1 / (1 + 0.35 * reach);
+        var dx = (sideways + 0.40 * reach) * projection;
+        var dy = 0.34 * reach * projection;
+        var grip = clamp(sideways * 7 + reach * 5.5, -7, 6.0);
+        draw_sprite_ext(sprite_index, 0, oLink.x + grip, oLink.y - 9 - 2 * reach, 1, point_distance(0, 0, dx, dy),
+            point_direction(0, 0, dx, -dy) - 90, image_blend, image_alpha);
+        return true;
+    }
     var pose = NovaPoses[NovaThird_Seen(oLink.Facing)];
     draw_sprite_ext(sprite_index, pose.image, oLink.x + pose.left, oLink.y + pose.top, pose.wide, pose.high, pose.turned, image_blend, image_alpha);
     return true;
@@ -407,7 +473,11 @@ function NovaThird_Step() {
     NovaThird_Hold(eye, look);
     // Keep the same view through a dive, until he lets go or the fight ends.
     eye.lanmola = eye.held && (eye.target == noone ? eye.lanmola && instance_exists(oBoss_Lanmola_C) && oBoss_Lanmola_C.BossCount > 0 : eye.target.object_index == oBoss_Lanmola);
-    eye.door = NovaThird_Door(eye);
+    // If he stops with just a toe on the threshold, let him look around again.
+    // The automatic view still takes him through an actual passage.
+    var looks_around = look.across != 0 || look.turns != 0;
+    var at_edge = oLink.InDoor && !oLink.InDoor_Full && !oLink.InDoorPassage && oCamera.RoomTransition == NONE;
+    eye.door = looks_around && at_edge && oLink.State == LinkState.Standing && !eye.held ? -1 : NovaThird_Door(eye);
     global.NovaThirdDoor = eye.door;
     var before = eye.turn;
     eye.free = by_hand ? 0 : eye.free + walked;
@@ -556,8 +626,10 @@ function NovaThird_IsForTwo() { return NovaParty_IsOn() || beyond_party_apart();
 // the title into the forest goes on like that, too. Who comes back into an adventure finds it behind him.
 function NovaThird_Switch() {
     static steps = 48;
-    // As soon as a friend is there the picture is that of both, at once
-    var behind = NovaThird_IsChosen() && !NovaThird_IsForTwo(), flies = global.NovaFlight != undefined;
+    // A table or the dance floor needs its whole picture from the first step through the walk back.
+    // Cabinets have a screen of their own. Keep the chosen camera for when the room returns.
+    var above = NovaThird_IsForTwo() || instance_exists(oNovaPlay);
+    var behind = NovaThird_IsChosen() && !above, flies = global.NovaFlight != undefined;
     if (!global.NovaThird) {
         if (instance_exists(oLink) && (!behind || flies)) oLink.NovaSeenFromAbove = true;
         if (!behind || flies || !NovaThird_Can()) return;
@@ -566,7 +638,7 @@ function NovaThird_Switch() {
         global.NovaThirdEye = undefined;
     }
     global.NovaThirdLeaves = !behind;
-    global.NovaThirdFlight = NovaThird_IsForTwo() ? 0 : clamp(global.NovaThirdFlight + (global.NovaThirdLeaves ? -1 : 1) / steps, 0, 1);
+    global.NovaThirdFlight = above ? 0 : clamp(global.NovaThirdFlight + (global.NovaThirdLeaves ? -1 : 1) / steps, 0, 1);
     if (!global.NovaThirdLeaves || global.NovaThirdFlight > 0) return;
     if (global.NovaThirdEye != undefined) NovaThird_ShowStatus(global.NovaThirdEye.status);
     global.NovaThird = false;

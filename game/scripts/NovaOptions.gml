@@ -7,6 +7,7 @@ global.NovaFlickeringFire = true;
 global.NovaDarkRooms = 0;
 global.NovaSquarePixels = false;
 global.NovaRunTimer = false;
+global.NovaShoulder = 0;
 global.NovaIntegerScale = false;
 global.NovaHDView = true;
 global.NovaSlowDriver = false;
@@ -51,6 +52,7 @@ function NovaOptions_ReadDevice() {
     global.NovaHDQuality = clamp(round(ini_read_real("Display", "HD2DQuality", 0)), 0, 4);
     global.NovaHDBlur = clamp(round(ini_read_real("Display", "HD2DBlur", 5)), 0, 10);
     global.NovaCamera = ini_read_real("Display", "Camera", 0) == 1 ? 1 : 0;
+    global.NovaShoulder = ini_read_real("Display", "Shoulder", 0) == 1 ? 1 : 0;
     global.NovaLookSpeed = clamp(round(ini_read_real("Controls", "LookSpeed", 5)), 0, 10);
     global.NovaLookInvert = ini_read_real("Controls", "LookInvert", 0) == 1;
     global.NovaRightStick = ini_read_real("Controls", "RightStick", 0) == 1 ? 1 : 0;
@@ -163,6 +165,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
         case "display":
             var rows = ["hd2d"];
             if (complete || (global.NovaHDView && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "camera");
+            if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "shoulder");
             if (global.NovaHDView || complete) array_push(rows, "hd2d_quality", "hd2d_blur");
             if (!global.NovaHDView || complete) array_push(rows, "crt");
             array_push(rows, "square_pixels", "integer_scale", "gore", "run_timer");
@@ -214,6 +217,7 @@ function NovaOption_Info(row) {
         case "app_list": return {label: Say("options.app_list"), kind: "toggle", fallback: 1, help: Say("options.app_list.help")};
         case "statistics": return {label: Say("options.statistics"), kind: "link", fallback: 0, help: Say("options.statistics.help")};
         case "hd2d": return {label: Say("options.hd2d"), kind: "toggle", fallback: global.NovaSlowDriver ? 0 : 1, help: NovaVista_OnlySky() ? Say("options.hd2d_slow.help") : Say("options.hd2d.help")};
+        case "shoulder": return {label: Say("options.shoulder"), kind: "choice", names: SayAll("options.shoulder"), fallback: 0, help: Say("options.shoulder.help")};
         case "camera": return {label: Say("options.camera"), kind: "choice", names: SayAll("options.camera"), fallback: 0, help: Say("options.camera.help"), note: NovaHD_Strains() > 0 ? Say("options.camera.slower") : ""};
         case "hd2d_quality": return {label: Say("options.hd2d_quality"), kind: "choice", names: SayAll("options.hd2d_quality"), fallback: 0, help: Say("options.hd2d_quality.help")};
         case "hd2d_blur": return {label: Say("options.hd2d_blur"), kind: "volume", fallback: 5, help: Say("options.hd2d_blur.help")};
@@ -268,6 +272,7 @@ function NovaOption_Get(row) {
         case "gore": return global.Gore ? 1 : 0;
         case "hd2d": return global.NovaHDView ? 1 : 0;
         case "camera": return global.NovaCamera;
+        case "shoulder": return global.NovaShoulder;
         case "hd2d_quality": return global.NovaHDQuality;
         case "hd2d_blur": return global.NovaHDBlur;
         case "square_pixels": return global.NovaSquarePixels ? 1 : 0;
@@ -337,6 +342,10 @@ function NovaOption_Set(row, value) {
         case "camera":
             global.NovaCamera = value;
             NovaOption_Write("Display", "Camera", value);
+            break;
+        case "shoulder":
+            global.NovaShoulder = value;
+            NovaOption_Write("Display", "Shoulder", value);
             break;
         case "hd2d_quality":
             global.NovaHDQuality = value;

@@ -42,10 +42,8 @@ void Shafts::begin(const Frame& frame) {
 void Shafts::draw(const Frame& frame, const Water& water) {
     if (!shaders_.has(ShaderSet::kShaft)) return;
     const double eye = frame.camera.leaning().between(static_cast<double>(frame.camera.eye().x));
-    // Where the walls lean back before an eye behind the player their windows go with them, and a shaft would be left standing in the air.
+    // Where a wall leans back before an eye behind the player its windows go with it, and a shaft would be left standing in the air.
     constexpr double kGone = 0.4;
-    const double leans = std::min(frame.camera.leaning().much / kGone, 1.0), stays = 1 - leans * leans * (3 - 2 * leans);
-    if (stays <= 0) return;
     bool begun = false;
     rooms_.each([&](const RoomModel& room) {
         const Lighting::Room& light = frame.lighting.room(room.index);
@@ -65,6 +63,8 @@ void Shafts::draw(const Frame& frame, const Water& water) {
             const Sunlight::Pane& pane = light.sunlight.panes[i];
             const RoomWindow& window = pane.window;
             if (pane.daylight <= 0 || !UpperStorey::is_seen(window.side, window.middle.x, eye, room.passes)) continue;
+            const double leans = std::min(frame.camera.leaning().of(window.side) / kGone, 1.0), stays = 1 - leans * leans * (3 - 2 * leans);
+            if (stays <= 0) continue;
             // On the way to a room beside this one the eye goes over the wall of its window. It comes little by little.
             constexpr double kSoon = 40;
             const bool comes = room.passes && window.side != WallFrame::kNorth;

@@ -39,7 +39,7 @@ void main() {
     way = vec3(dot(ray, Along), dot(ray, Down), dot(ray, Out));
 #ifdef AROUND
     // Its wall has turned back before that eye (leaning.h). So the ray goes in there as steeply as it meets that.
-    float turned = 1.5 * Leaning.x;
+    float turned = leaned_fold(world);
     way.yz = vec2(way.y * cos(turned) + way.z * sin(turned), way.z * cos(turned) - way.y * sin(turned));
 #endif
 #ifndef FULL

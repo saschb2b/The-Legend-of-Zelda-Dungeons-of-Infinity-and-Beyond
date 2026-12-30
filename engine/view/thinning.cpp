@@ -125,7 +125,8 @@ void Thinning::go(const Piece& piece, float wanted, int passed, bool jumped) {
     own->box = piece.box;
     own->unasked = wanted > 0 ? 0 : own->unasked + passed;
     if (wanted > 0 || own->unasked > kWaits || jumped) own->wanted = wanted;
-    const float far = static_cast<float>(passed) / kLong;
+    const float speed = own->wanted > own->on_way ? (own->far < 24.0 ? 1.5f : 3.5f) : kLong;
+    const float far = static_cast<float>(passed) / speed;
     own->on_way = jumped ? own->wanted : own->on_way + std::clamp(own->wanted - own->on_way, -far, far);
     own->much = own->on_way * own->on_way * (3 - 2 * own->on_way);
 }
@@ -230,7 +231,13 @@ void Thinning::update(const RoomModels& rooms, const SolidThings& bodies, const 
                 continue;
             }
             if (is_over_him(rooms.doors(), box, x, y)) {
-                go(piece, near && touches(now_, box, kThing.touches), passed, jumped);
+                go(piece, near && (touches(now_, box, 18.0) || goes_for(piece)), passed, jumped);
+                continue;
+            }
+            // Keep low dungeon rails, parapets and village fences visible while turning unless the lens itself is right inside them.
+            if (thing.is_barrier) {
+                if (matters(box)) dodging.add(box);
+                go(piece, near && touches(now_, box, 4.5), passed, jumped);
                 continue;
             }
             // Below the crown of a tree one sees him, beside its trunk.
@@ -360,8 +367,8 @@ void Thinning::leave_out(const RoomModels& rooms, const SolidThings& bodies, con
     const auto sees = [&](const Rectangle& part, double low, double high, float more) {
         return TiltedCamera::sees(to, {part.left - more, part.top - more, part.right + more, part.bottom + more}, low, high);
     };
-    const auto leans = [&](double high) { return kSways + static_cast<float>(walls.much > 0 ? walls.back(high) : 0); };
-    const auto shows_box = [&](const Rectangle& place, double low, double high) { return sees(place, walls.much > 0 ? std::min(low, walls.foot) : low, high + static_cast<double>(kSways), leans(high)); };
+    const auto leans = [&](double high) { return kSways + static_cast<float>(walls.most() > 0 ? walls.back(high) : 0); };
+    const auto shows_box = [&](const Rectangle& place, double low, double high) { return sees(place, walls.most() > 0 ? std::min(low, walls.foot) : low, high + static_cast<double>(kSways), leans(high)); };
     beside_.assign(stands.size(), false);
     for (size_t i = 0; i < stands.size(); i++) {
         if (!stands[i].form || stands[i].cell.width <= 0 || stands[i].hung || stands[i].borne || stands[i].type->held) continue;

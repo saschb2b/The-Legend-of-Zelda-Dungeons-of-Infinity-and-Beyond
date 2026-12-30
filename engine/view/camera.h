@@ -147,7 +147,8 @@ public:
     Matrix ground(double height = 0) const;        // for what is drawn flat, spread over the floor at a height
     // For what is drawn flat, upright at a place. An eye that turns has to know where its middle is.
     // `before`: so many pixels nearer to an eye that goes around the player than it stands, for its depth only.
-    Matrix standing(const Spot& spot, double middle, double before = 0) const;
+    // `leans`: true only for what hangs on a wall and goes with it when that wall leans back.
+    Matrix standing(const Spot& spot, double middle, double before = 0, bool leans = false) const;
     // So many are enough for something `half` as wide that stands `out` of a wall, which looks this way: it turns to that eye, and one side of it would go into the wall. 0 from above.
     double clear_of_wall(double half, double out, double across, double down) const;
     Matrix mirrored(const Spot& spot, double middle, double below) const;  // the same upside down under its feet, which are `below` its spot

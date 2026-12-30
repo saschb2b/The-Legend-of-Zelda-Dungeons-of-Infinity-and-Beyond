@@ -54,7 +54,7 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
       third_view_(world.memory.names.number("NovaThirdView")), third_flight_(world.memory.names.number("NovaThirdFlight")),
       third_x_(world.memory.names.number("NovaThirdAtX")), third_y_(world.memory.names.number("NovaThirdAtY")),
       third_through_(world.memory.names.number("NovaThirdThrough")), third_door_(world.memory.names.number("NovaThirdDoor")),
-      character_(world.memory.names.number("LinkCharacterIndex")), third_holds_(world.memory.names.number("NovaThirdHolds")), third_side_(world.memory.names.number("NovaSide")), third_talks_(world.memory.names.number("NovaThirdTalks")), third_off_(world.memory.names.number("NovaThirdOff")), pond_(find_object(world.game, "oGemPondWater")), forest_(drawing.graphics, shaders_), window_(drawing.graphics), between_(drawing.graphics) {
+      character_(world.memory.names.number("LinkCharacterIndex")), third_holds_(world.memory.names.number("NovaThirdHolds")), third_side_(world.memory.names.number("NovaSide")), third_talks_(world.memory.names.number("NovaThirdTalks")), third_off_(world.memory.names.number("NovaThirdOff")), third_shoulder_(world.memory.names.number("NovaShoulder")), pond_(find_object(world.game, "oGemPondWater")), forest_(drawing.graphics, shaders_), window_(drawing.graphics), between_(drawing.graphics) {
     game_view_.aim(1);
     scene_.camera = game_view_;
     watch_.on = true;
@@ -622,9 +622,9 @@ bool HdView::take_instance(Layer& layer, const Element& element) {
     Stand guest;
     guest_ = things_.find_guest(instance, stand, guest);
     cutting_ = things_.cut_at_switch(instance);
-    // He turns himself in his own event, with all that he holds.
+    // He turns himself in his own event, with all that he holds. 3D modeled solid forms (`stand.form`) keep their own meshes, while standing billboard actors (villagers, enemies) remap their directional sprites via Sides.
     const Instance* const holder = type.held ? world_.first(things_.link()) : &instance;
-    quarter_ = from_behind_ && !type.hero && type.kind == ThingType::kStanding && !type.solid && holder ? quarter_of(holder->id, holder->x, holder->y) : 0;
+    quarter_ = from_behind_ && !type.hero && type.kind == ThingType::kStanding && !stand.form && holder ? quarter_of(holder->id, holder->x, holder->y) : 0;
     const auto draw = [&] {
         type_ = &type;
         const Graphics::Recording last = record(layer, element);
@@ -1024,7 +1024,7 @@ void HdView::show_side() {
 
 // Whether a stand's 3D body (or its reflection below the floor) can touch any pixel of the camera.
 bool is_screen_seen(const Stand& stand, const SolidThings& bodies, const TiltedCamera& camera, bool can_slide, bool mirrored) {
-    if (can_slide || camera.leaning().much > 0) return true;
+    if (can_slide || camera.leaning().most() > 0) return true;
     float low[3], top[3];
     bodies.bounds(stand, camera, mirrored, low, top);
     if (!camera.is_around()) return camera.may_show(low, top);
@@ -1341,6 +1341,8 @@ void HdView::look_from_behind() {
     wish.door = global(third_door_, wish.door);
     wish.holds = global(third_holds_, 0);
     wish.talks = global(third_talks_, 0);
+    const double shoulder = global(third_shoulder_, -1.0);
+    wish.shoulder = shoulder < -0.5 ? -1 : (shoulder >= 0.5 ? 1 : 0);
     // A scene can let it go around something else, straight through walls.
     wish.through = global(third_through_, 0) > 0.5;
     const double other_x = global(third_x_, 0), other_y = global(third_y_, 0);
@@ -1383,12 +1385,20 @@ void HdView::look_from_behind() {
     if (jumped_) strikes_.clear();
     strikes_.update(eye, flown, passed_);
     scene_.camera.take(flown >= 1 ? eye : TiltedCamera::between(game_view_.as_follow(aspect_), eye, flown * flown * (3 - 2 * flown)));
-    // Over the wall of a room it comes in, so all of them lie down before it, and rise around him while it sinks.
+    // Over the wall of a room it comes in, so that wall lies down before it and rises while it sinks.
     Leaning walls = follower_.leaning();
     if (flown < 1 && walls.there) {
         constexpr double kBefore = 4;
         const TiltedCamera::Way from = scene_.camera.eye();
-        walls.much = std::max(walls.much, walls.needed(walls.beyond(static_cast<double>(from.x), static_cast<double>(from.y)) + kBefore * (1 - flown), static_cast<double>(from.z) - walls.foot));
+        const double fx = static_cast<double>(from.x), fy = static_cast<double>(from.y), up = static_cast<double>(from.z) - walls.foot;
+        const double pad = kBefore * (1 - flown);
+        for (int side = 0; side < Leaning::kSides; side++) {
+            const double beyond = walls.past_side(side, fx, fy);
+            if (beyond <= 0) continue;
+            const double need_low = walls.needed_low(beyond + pad, up);
+            walls.sides[side] = std::max(walls.sides[side], need_low);
+            walls.above[side] = std::max({walls.above[side], walls.sides[side], walls.needed_above(beyond + pad, up, walls.sides[side])});
+        }
     }
     scene_.camera.lean(walls);
     scene_.look_through_doors();

@@ -659,16 +659,19 @@ void Horizon::draw_sky(const Frame& frame) {
         stars_.prepare(graphics_);
     }
     const TiltedCamera& camera = frame.camera;
-    const double turned_sine = static_cast<double>(camera.ahead().x), turned_cosine = -static_cast<double>(camera.ahead().y), down = camera.cosine(), level = camera.sine();
-    const double wide = camera.width() / 2 / camera.focal(), high = wide * camera.height() / camera.width();
+    const TiltedCamera::Places rays = camera.places(1, 1);
+    const double ahead[3] = {rays.at[0][1] + 0.5 * (rays.at[0][2] + rays.at[0][3]), rays.at[1][1] + 0.5 * (rays.at[1][2] + rays.at[1][3]), rays.at[2][1] + 0.5 * (rays.at[2][2] + rays.at[2][3])};
+    const double right[3] = {0.5 * rays.at[0][2], 0.5 * rays.at[1][2], 0.5 * rays.at[2][2]};
+    const double up[3] = {-0.5 * rays.at[0][3], -0.5 * rays.at[1][3], -0.5 * rays.at[2][3]};
+    const double high = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
     const Matrix projection = graphics_.matrix(Graphics::kProjection);
     Afloat::put(graphics_, Heights::kSky);
     graphics_.set_blending(false);
     graphics_.set_filter(true);
     graphics_.set_shader(sky_shaders_[is_full(shaders_.quality())]);
-    put(graphics_, "Ahead", {number(turned_sine * level), number(-turned_cosine * level), number(-down)});
-    put(graphics_, "Aside", {number(turned_cosine * wide), number(turned_sine * wide), 0});
-    put(graphics_, "Above", {number(turned_sine * down * high), number(-turned_cosine * down * high), number(level * high)});
+    put(graphics_, "Ahead", {number(ahead[0]), number(ahead[1]), number(ahead[2])});
+    put(graphics_, "Aside", {number(right[0]), number(right[1]), number(right[2])});
+    put(graphics_, "Above", {number(up[0]), number(up[1]), number(up[2])});
     const Lighting& lighting = frame.lighting;
     const Hour& hour = lighting.is_last_evening() ? hour_at(20.25, 0, true) : lighting.hour();
     const SkyWeather sky = sky_weather(hour, lighting.season(), forest_, frame.time);

@@ -153,7 +153,7 @@ struct UpperStorey {
         bool is_before(const Run& run) const {
             constexpr double kPosts = 5, kRoof = 36, kRafters = 8, kSlope = 0.11;  // so far that is, up to the roof and from there on (storey_house.cpp)
             const double in_roof = up - leaning.high() - kRoof, stands_out = column < run.from || column > run.to ? 0 : in_roof < 0 ? kPosts : kRafters + kSlope * in_roof;
-            return run.out() * (row - run.at - leaning.goes_down(run.at) * leaning.reach(leaning.much, up)) > stands_out;
+            return run.out() * (row - run.at - leaning.reach_y(run.at, up)) > stands_out;
         }
         // From 0 to 1: how much it is among what hangs there. From below that is a ceiling. Whoever climbs into it would see nothing else. The wall may lean back, but the further out something
         // hangs the less it goes with that (Leaning::goes). So what counts is where the wall stands upright.
@@ -165,6 +165,7 @@ struct UpperStorey {
     };
     static bool is_seen(const Run& run, const Eye& eye, bool passes) {
         if (eye.among(run) >= 1) return false;
+        if (run.side == WallFrame::kNorth && eye.leaning.cut_much > 0.001 && eye.row < run.at) return false;
         return run.side == WallFrame::kSouth || (run.is_across() && run.between) ? eye.is_before(run) : is_seen(run.side, run.at, eye.column, passes);
     }
     // Calls `draw(first, last)` for all quads from one to another that such an eye sees.
