@@ -637,7 +637,8 @@ WALKS = {
         w w k =options_Game_row_0 e e e =options_Controls_row_0 s @keyboard k =buttons_row_1_says @first d =row_1_second a a =row_1_second k =waits @waiting +30 i +10 =says_Up_changed._Inventory_took_its_old_key.
         =keys_up_W_I, =keys_inventory_ENTER_UP, @swapped l =says_Up_restored._Inventory_took_its_old_key. =keys_up_W_UP, =keys_inventory_ENTER_I, k +30 ESCAPE =says_Cancelled s*8 =row_11_second @empty
         k +30 SHIFT +10 =says_SHIFT_is_the_only_key_for_Strafe. =keys_map_M_none, @only k +30 j +10 =says_Map_changed._Sword_keeps_its_other_key. =keys_map_M_J, =keys_sword_none_CTRL, @moved
-        s*4 a =row_16_says k +30 k +10 =says_Next_bag_changed._Interact_took_its_old_key. =keys_action_E_ALT, =keys_nova_bag_next_K_PGDN, =keys_nova_confirm_none_CTRL, @confirm s =row_17 ENTER =asks_row_0 DOWN ENTER
+        s*4 a =row_16_says k +30 k +10 =says_Next_bag_changed._Interact_took_its_old_key. =keys_action_E_ALT, =keys_nova_bag_next_K_PGDN, =keys_nova_confirm_none_CTRL, @confirm
+        s =row_17 @menu-keys s s s =row_20 @restore-all ENTER =asks_row_0 DOWN ENTER
         =says_Every_action_uses =keys_action_K_ALT, =keys_sword_J_CTRL, =keys_map_M_none, =keys_nova_confirm_K_CTRL, @table j =Controls_row_1 j =menu_home'''),
     # What becomes of the keys of 3.0.0-beta.2. Whoever has changed none gets the new ones besides them, and whoever has keeps theirs and gets what is free
     'former-keys': ('3.0.0-beta.2/players', MENU, '''
