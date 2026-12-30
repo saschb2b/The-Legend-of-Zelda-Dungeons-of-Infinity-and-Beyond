@@ -13,6 +13,8 @@ class Packets {
 public:
     using Block = std::vector<uint8_t>;
     using Buttons = Hands;
+    using Outfit = std::shared_ptr<const Block>;
+    static constexpr size_t kOutfitSheet = 128 * 448 * 4, kOutfitPalette = 4 * 15 * 4;
     static constexpr size_t kLimit = 32 * 1024 * 1024;
 
     Packets(std::unique_ptr<Wire> wire, bool host, double now, int guest = 1, int most = 4);
@@ -28,6 +30,10 @@ public:
     bool has_game() const;
     Block take_game();
 
+    // Off at first. An empty picture with yes lets others show theirs. Invalid sizes turn sharing off.
+    bool share_outfit(bool yes, Block picture = {});
+    // The local selection, or a complete picture from a friend. Keep the handle while drawing it.
+    Outfit outfit(int seat) const;
     int place() const { return place_; }
     void name(int i, const std::string& value);
     const std::string& name(int i) const { return names_[i]; }
@@ -70,7 +76,13 @@ private:
     Sum ours_{};
 
     const StepSet& current() const { return steps_[frame_ % kHistory]; }
-    void begin(Line& line, uint32_t round, uint32_t start, size_t size);
+    struct Pictures;
+    std::shared_ptr<Pictures> pictures_;
+    void forget_outfits(int index);
+    void read_outfit(int index, Bytes packet);
+    void send_outfits();
+
+    void begin(int index, uint32_t round, uint32_t start, size_t size);
     bool read(int index, Bytes packet);
     void send(Line& line, Block& packet);
     void send_game(int index);

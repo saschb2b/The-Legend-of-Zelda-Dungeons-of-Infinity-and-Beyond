@@ -22,6 +22,10 @@ struct Line {
     int buttons[2]{};
     size_t largest = 0;
     bool quiet = false, deaf = false;
+    int reports[2]{}, pieces[2]{};
+    bool hold = false;
+    Block offer[2];
+    std::vector<Block> held;
 };
 
 struct End final : Wire {
@@ -32,6 +36,26 @@ struct End final : Wire {
     double interval() const override { return line.paced ? 1.0 / 64 : 0; }
     void send(const uint8_t* bytes, size_t size) override {
         line.largest = std::max(line.largest, size);
+        if (bytes[0] == kOutfitPacket && size > 6) {
+            Block packet(bytes, bytes + size);
+            auto& queue = line.to[1 - me];
+            if (bytes[6] == 4) {
+                ++line.reports[me];
+                line.offer[me] = packet;
+            } else {
+                const int n = ++line.pieces[me];
+                if (line.hold && me) {
+                    line.held.push_back(std::move(packet));
+                    return;
+                }
+                // Lose the first piece, then reverse and repeat pairs.
+                if (n % 7 == 1) return;
+                if (n % 2 && !queue.empty()) queue.push_front({line.tick, packet});
+                if (n % 3 == 0) queue.push_back({line.tick + 4, packet});
+            }
+            queue.push_back({line.tick + 4, std::move(packet)});
+            return;
+        }
         if (bytes[0] != kPackedState) ++line.buttons[me];
         if (line.quiet || (!me && line.deaf) || ++line.count % 20 == 0) return;
         const int time = line.tick + (line.latency ? line.latency : line.tick < 800 ? 5 : 1);
@@ -235,6 +259,142 @@ void coming_back(bool one_way) {
     check(!side[0]->connected(2) && side[0]->connected(1) && side[0]->connected(3), "only the missing guest leaves after ten seconds");
 }
 
+void outfits() {
+    Line lines[4];
+    std::unique_ptr<Packets> side[4];
+    int tick = 0, copies[4]{};
+    auto join = [&](int i) {
+        const double now = tick / 60.0;
+        auto wire = std::make_unique<End>(lines[i], 0);
+        if (!side[0]) side[0] = std::make_unique<Packets>(std::move(wire), true, now);
+        else side[0]->add(i, std::move(wire), now);
+        side[i] = std::make_unique<Packets>(std::make_unique<End>(lines[i], 1), false, now);
+    };
+    auto play = [&](int steps) {
+        for (int end = tick + steps; tick < end; ++tick) {
+            for (auto& line : lines) line.tick = tick;
+            for (int i = 0; i < 4; ++i) if (side[i]) {
+                auto& game = *side[i];
+                game.step(tick / 60.0);
+                if (game.wants_game()) game.give_game(Block(42, 0));
+                if (game.has_game()) {
+                    game.take_game();
+                    ++copies[i];
+                }
+                while (game.ready()) {
+                    game.finish({});
+                    if (!game.catching_up()) break;
+                }
+            }
+        }
+    };
+    for (int i = 1; i < 4; ++i) join(i);
+    auto& host = *side[0];
+    auto& viewer = *side[1];
+    Block plain(Packets::kOutfitSheet, 63), dyed(Packets::kOutfitSheet + Packets::kOutfitPalette, 129);
+    for (size_t i = 0; i < 8192; ++i) dyed[i] = static_cast<uint8_t>(i * i / 33 + 1);
+    for (size_t i = 3; i < 8192; i += 4) dyed[i] = 255;
+    dyed[3] = dyed.back() = 0;
+    check(side[2]->share_outfit(true, dyed), "choose a drawing before getting a place");
+    const auto own = side[2]->outfit(side[2]->place());
+    play(180);
+    check(side[2]->place() == 2 && own && own == side[2]->outfit(2), "the drawing follows the assigned place");
+    check(!lines[2].reports[0] && !lines[2].reports[1] && !lines[2].pieces[1], "the host has not opted in");
+    check(viewer.share_outfit(true) && host.share_outfit(true, plain), "one viewer, two wearers");
+    play(480);
+    check(side[2]->share_outfit(true, dyed) && own == side[2]->outfit(2), "choosing the same picture keeps its handle");
+    std::fill_n(dyed.begin(), 4, uint8_t{0});
+    std::fill_n(dyed.end() - 4, 4, uint8_t{0});
+    for (int i = 0; i < 3; ++i) {
+        auto a = side[i]->outfit(0), b = side[i]->outfit(2);
+        check(a && *a == plain && b && *b == dyed && !side[i]->outfit(1), "only visible colours in sheet and palette");
+    }
+    check(!host.outfit(-1) && !host.outfit(4) && !side[3]->outfit(0) && !side[3]->outfit(2), "no drawing outside consent");
+    check(!lines[3].pieces[0] && !lines[3].reports[1] && !lines[1].pieces[1], "no pictures to a fourth player or from the viewer");
+    check(lines[2].pieces[1] > 4 && lines[1].pieces[0] > 4, "pieces lost on both legs");
+    for (int i = 1; i < 4; ++i) {
+        auto& line = lines[i];
+        check(line.largest <= 1100 && line.pieces[0] + line.reports[0] <= 240, "pictures fit and are paced");
+        check(copies[i] == 1 && side[i]->frame() > 200, "all play on during sharing");
+    }
+    const auto old = lines[2].offer[1];
+    if (old.empty()) return check(false, "no guest offer");
+    lines[2].quiet = true;
+    for (int i = 0; i < 13; ++i) {
+        lines[2].to[0].push_back({tick, old});
+        play(10);
+    }
+    check(side[2]->silent() && !host.outfit(2) && !viewer.outfit(2), "picture messages cannot keep a place alive");
+    lines[2].quiet = false;
+    play(480);
+    check(copies[2] == 2 && copies[1] == 1 && viewer.outfit(2) && *viewer.outfit(2) == dyed, "share again after a new copy");
+
+    side[2]->share_outfit(false);
+    check(!side[2]->outfit(0) && !side[2]->outfit(2), "opting out clears both pictures here");
+    play(90);
+    check(!host.outfit(2) && !viewer.outfit(2) && viewer.outfit(0), "the host passes the withdrawal on");
+    side[2]->share_outfit(true, plain);
+    play(240);
+    check(viewer.outfit(2) && *viewer.outfit(2) == plain, "a new choice after opting out");
+    host.part(2);
+    side[2].reset();
+    lines[2] = {};
+    play(90);
+    check(!host.outfit(2) && !viewer.outfit(2), "a guest leaves with the drawing");
+    join(2);
+    play(90);
+    lines[2].to[0].push_back({tick, old});
+    play(90);
+    check(!lines[2].pieces[0] && !host.outfit(2), "an old yes cannot give a new guest pictures");
+
+    // Hold back this guest's drawing while trying damaged pieces on the same line.
+    auto& line = lines[2];
+    line.hold = true;
+    side[2]->share_outfit(true, plain);
+    play(120);
+    if (line.held.empty() || line.held.front().size() < 30) return check(false, "no drawing to test");
+    auto inject = [&](Block packet) {
+        packet.resize(packet.size() - 4);
+        sets::put(packet, crc32({packet.data(), packet.size()}));
+        line.to[0].push_back({tick, std::move(packet)});
+    };
+    auto claim = line.offer[1];
+    if (claim.size() < 15 + 3 * 37 + 4) return check(false, "no report of the new drawing");
+    // Each place has a row in a report. A guest may only fill in their own drawing.
+    std::copy_n(claim.begin() + 15 + 2 * 37, 4, claim.begin() + 15 + 37);
+    inject(claim);
+    for (auto piece : line.held) {
+        piece[6] = 1;
+        inject(piece);
+    }
+    for (int at : {22, 23, 24}) {
+        auto bad = line.held.front();
+        bad[at] = 255;
+        inject(bad);
+    }
+    auto damaged = line.held.front();
+    damaged.back() ^= 1;
+    line.to[0].push_back({tick, damaged});
+    auto short_stream = line.held.front();
+    short_stream.resize(19);
+    sets::put(short_stream, 4);
+    short_stream.resize(25 + 4 + 4);
+    inject(short_stream);
+    play(60);
+    check(!host.outfit(1) && !host.outfit(2) && !viewer.outfit(2), "a broken or misplaced picture never travels further");
+    line.hold = false;
+    side[2]->share_outfit(true, dyed);
+    play(480);
+    check(viewer.outfit(2) && *viewer.outfit(2) == dyed && copies[2] == 3, "a new drawing works on the same line");
+    side[2]->share_outfit(true);
+    play(90);
+    check(!viewer.outfit(2) && side[2]->outfit(0), "a wearer can become a viewer");
+    for (size_t size : {Packets::kOutfitSheet - 1, Packets::kOutfitSheet + 1, Packets::kOutfitSheet + Packets::kOutfitPalette + 1})
+        check(!host.share_outfit(true, Block(size)) && !host.outfit(0), "reject any other sheet size");
+    play(90);
+    check(!viewer.outfit(0) && !side[2]->outfit(0), "the host has stopped sharing");
+}
+
 void slow_start() {
     Line line;
     line.quiet = true;
@@ -363,6 +523,7 @@ int main() {
     delays(130, 0, 0, 8, 8, 0, 0, 2);
     coming_back(false);
     coming_back(true);
+    outfits();
     slow_start();
     first_picture();
     two_only();
