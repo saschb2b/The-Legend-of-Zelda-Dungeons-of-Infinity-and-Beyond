@@ -1,5 +1,9 @@
 // A small room without files or a display. The player can always take it back after a broken copy.
+#include <cstdint>
+#include <string_view>
+
 #include "core/zip.h"
+#include "draw/gl.h"
 #include "language/keys.h"
 #include "library/said.h"
 #include "library/whole_state.h"
@@ -12,6 +16,111 @@ using namespace beyond;
 namespace {
 
 using Block = WholeState::Block;
+
+namespace stub_gl {
+
+uint32_t next_id = 1;
+
+template <typename Pointer>
+struct Noop;
+template <typename Result, typename... Args>
+struct Noop<Result(BEYOND_GL_CALL*)(Args...)> {
+    static Result BEYOND_GL_CALL call(Args...) { return Result{}; }
+};
+template <typename... Args>
+struct Noop<void(BEYOND_GL_CALL*)(Args...)> {
+    static void BEYOND_GL_CALL call(Args...) {}
+};
+
+template <typename Pointer>
+void* as_pointer(Pointer fn) {
+    return reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(fn));
+}
+
+uint32_t BEYOND_GL_CALL check_framebuffer(uint32_t) { return gl::kFramebufferComplete; }
+uint32_t BEYOND_GL_CALL make_id() { return next_id++; }
+uint32_t BEYOND_GL_CALL make_shader(uint32_t) { return next_id++; }
+void BEYOND_GL_CALL gen_ids(int count, uint32_t* ids) {
+    for (int i = 0; i < count; i++) ids[i] = next_id++;
+}
+void BEYOND_GL_CALL get_integer(uint32_t what, int* value) {
+    *value = what == gl::kMaxTextureSize ? 2048 : what == gl::kMaxTextures ? 16 : what == gl::kMaxCornerTextures ? 4 : 0;
+}
+void BEYOND_GL_CALL get_program(uint32_t, uint32_t what, int* value) { *value = what == gl::kLinkStatus ? 1 : 0; }
+GlText BEYOND_GL_CALL get_text(uint32_t what) {
+    return reinterpret_cast<GlText>(what == gl::kVersion ? "OpenGL ES 2.0" : "");
+}
+
+void* find(const char* name) {
+    const std::string_view one = name;
+    if (one == "glCheckFramebufferStatus") return as_pointer(check_framebuffer);
+    if (one == "glCreateProgram") return as_pointer(make_id);
+    if (one == "glCreateShader") return as_pointer(make_shader);
+    if (one == "glGenBuffers" || one == "glGenFramebuffers" || one == "glGenTextures") return as_pointer(gen_ids);
+    if (one == "glGetIntegerv") return as_pointer(get_integer);
+    if (one == "glGetProgramiv") return as_pointer(get_program);
+    if (one == "glGetString") return as_pointer(get_text);
+#define BEYOND_STUB_GL(result, function, arguments) \
+    if (one == "gl" #function) return as_pointer(Noop<result(BEYOND_GL_CALL*) arguments>::call);
+    BEYOND_GL_FUNCTIONS(BEYOND_STUB_GL)
+#undef BEYOND_STUB_GL
+    return nullptr;
+}
+
+}  // namespace stub_gl
+
+void room_clock() {
+    TestEngine host_test;
+    Engine& host = net_room(host_test);
+    std::string error;
+    if (!host.drawing.start(host.game, stub_gl::find, error)) return check(false, "start host drawing: " + error);
+    host.picture.start(320, 240);
+    host.picture.draw(60000000);
+    check_same(host.picture.time(), int64_t{0}, "host starts the room clock at 0");
+    host.picture.draw(60375000);
+    check_same(host.picture.time(), int64_t{375000}, "host advances the room clock");
+    const Block packed = WholeState::pack(host, error);
+    check(!packed.empty(), "pack host room clock: " + error);
+
+    TestEngine guest_test;
+    Engine& guest = net_room(guest_test);
+    if (!guest.drawing.start(guest.game, stub_gl::find, error)) return check(false, "start guest drawing: " + error);
+    guest.picture.start(320, 240);
+    if (!WholeState::unpack(guest, packed, error)) return check(false, "unpack onto guest: " + error);
+    // The guest started after the host, so its process clock is smaller than the host's first frame time.
+    guest.picture.draw(5000000);
+    check_same(guest.picture.time(), int64_t{375000}, "guest keeps the room time on its own clock");
+    guest.picture.draw(5125000);
+    check_same(guest.picture.time(), int64_t{500000}, "guest advances from the unpacked room time");
+
+    // Even when the guest started less ago than the room has been open, room time stays positive and moves on.
+    host.picture.draw(70000000);
+    const Block older = WholeState::pack(host, error);
+    if (!WholeState::unpack(guest, older, error)) return check(false, "unpack older room: " + error);
+    guest.picture.draw(100000);
+    check_same(guest.picture.time(), int64_t{10000000}, "guest younger than room age keeps room time");
+    guest.picture.draw(225000);
+    check_same(guest.picture.time(), int64_t{10125000}, "guest younger than room age advances");
+
+    // Unpacking a saved snapshot much later (going home) resumes from the saved room time without jumping.
+    if (!WholeState::unpack(guest, packed, error)) return check(false, "unpack home snapshot: " + error);
+    guest.picture.draw(90000000);
+    check_same(guest.picture.time(), int64_t{375000}, "going home resumes the saved room time");
+    guest.picture.draw(90100000);
+    check_same(guest.picture.time(), int64_t{475000}, "going home advances normally");
+
+    // Opening a new room starts its clock anew, and a backward clock step never produces a negative room time.
+    guest.world.room.drawn = false;
+    guest.picture.draw(90200000);
+    check_same(guest.picture.time(), int64_t{0}, "a new room resets the room clock");
+    guest.picture.draw(90100000);
+    check(guest.picture.time() >= 0, "a backward clock never yields a negative room time");
+
+    guest.picture.stop();
+    guest.drawing.stop();
+    host.picture.stop();
+    host.drawing.stop();
+}
 
 void back_home() {
     TestEngine test;
@@ -110,6 +219,7 @@ void try_game() {
 
 int main() {
     back_home();
+    room_clock();
     words();
     try_game();
     return result();

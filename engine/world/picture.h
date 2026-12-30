@@ -135,6 +135,7 @@ private:
     Drawing& drawing_;
     int64_t began_ = 0;               // when the first picture of this room was drawn
     int64_t time_ = 0;                // since then
+    bool has_began_ = false;          // whether began_ is anchored to this process's clock
     int window_width_ = 1, window_height_ = 1;
     Whole whole_;
     bool is_bright_ = false;

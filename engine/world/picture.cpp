@@ -55,8 +55,15 @@ void Picture::set_window(int width, int height) {
 // --- The frame -------------------------------------------------------------------------------------------------------
 
 void Picture::draw(int64_t time) {
-    if (!world_.room.drawn) began_ = time;
-    world_.room.drawn = true;
+    if (!world_.room.drawn) {
+        began_ = time;
+        world_.room.drawn = true;
+        has_began_ = true;
+    } else if (!has_began_) {
+        began_ = time - std::max<int64_t>(time_, 0);
+        has_began_ = true;
+    }
+    if (time < began_) began_ = time;
     time_ = time - began_;
     view_window();
     drawing_.graphics.clear(kBlack);
