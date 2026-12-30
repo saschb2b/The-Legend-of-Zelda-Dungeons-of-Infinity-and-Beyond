@@ -67,7 +67,7 @@ bool MovingShade::body_of(const Frame& frame, const Stand& stand, Body& body) {
     }
     const Stand::Figure& figure = stand.figure;
     if (figure.cell.width == 0) return false;
-    const Rectangle place = FigurePage::place_of(stand), part = frame.figures.part_of(stand);
+    const Rectangle place = FigurePage::place_of(stand), part = FigurePage::part_of(stand);
     const float across = (part.right - part.left) / (place.right - place.left), down = (part.bottom - part.top) / (place.bottom - place.top);
     const float middle = static_cast<float>(stand.touch.x), lowest = static_cast<float>(lowest_of(stand)), half = static_cast<float>(std::max(stand.touch.half, 2.0));
     body.x = middle + static_cast<float>(stand.spot.aside);
@@ -152,7 +152,7 @@ void MovingShade::draw_shadows(const Frame& frame, bool upper) {
 void MovingShade::draw_large(const Frame& frame, bool upper) {
     if (frame.lighting.open() <= 0) return;
     graphics_.set_shader(shaders_[ShaderSet::kShape]);
-    put(graphics_, "Canvas", {1.0f / static_cast<float>(frame.figures.width()), 1.0f / static_cast<float>(frame.figures.height())});
+    put(graphics_, "Canvas", {1.0f / FigurePage::kWidth, 1.0f / FigurePage::kHeight});
     for (const Stand& stand : frame.stands) {
         if (stand.form || stand.figure.cell.width > 0 || stand.touch.half <= 0 || !throws_shade(stand, upper)) continue;
         const float seen = grounded(stand) * kept_by(frame, stand);
@@ -281,12 +281,12 @@ void MovingShade::draw_marks(const Frame& frame, bool upper) {
 void MovingShade::draw_shapes(const Frame& frame, bool upper) {
     if (std::none_of(frame.stands.begin(), frame.stands.end(), AirMarks::lies)) return;
     graphics_.set_shader(shaders_[ShaderSet::kShapeBelow]);
-    put(graphics_, "Canvas", {1.0f / static_cast<float>(frame.figures.width()), 1.0f / static_cast<float>(frame.figures.height())});
+    put(graphics_, "Canvas", {1.0f / FigurePage::kWidth, 1.0f / FigurePage::kHeight});
     for (const Stand& stand : frame.stands) {
         AirMarks::Mark mark;
         if (!AirMarks::lies(stand) || !AirMarks::find(frame.bodies, stand, mark) || !(upper ? mark.on_upper : mark.on_lower)) continue;
         constexpr uint32_t kSoft = 0x30;
-        const Rectangle place = FigurePage::place_of(stand), part = frame.figures.part_of(stand);
+        const Rectangle place = FigurePage::place_of(stand), part = FigurePage::part_of(stand);
         const float aside = static_cast<float>(stand.spot.aside), below = static_cast<float>(stand.spot.y - stand.spot.foot + stand.touch.air);
         put_part(graphics_, frame.figures.colours(), {place.left + aside, place.top + below, place.right + aside, place.bottom + below}, part, channel_of(3, mark.dark) | kSoft);
     }

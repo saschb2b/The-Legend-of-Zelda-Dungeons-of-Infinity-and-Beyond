@@ -89,7 +89,6 @@ scripts/NovaFigures.gml
   Rabbit
   Wolf
   Mouse
-  Taper
 
 scripts/NovaKnown.gml
    on glass

@@ -20,7 +20,6 @@ constexpr const char* kBodies[] = {"oLink", "oEnemy", "oNPC", "oShopKeeper", "oH
                                    "oKeyBlock", "oCrystalSwitch", "oBush", "oEnemy_Guru_Bar", "oLinkDeath", "oNovaArcade", "oDwarfWorker"};
 constexpr const char* kShading[] = {"oSword"};  // and is nothing solid
 constexpr const char* kStaying[] = {"oEnemy"};  // though some fly over walls
-constexpr const char* kFinds[] = {"oItem"};
 constexpr const char* kStatues[] = {"oEnemy_Armos", "oEnemy_Eyegore", "oBoss_Armos"};
 constexpr const char* kFalling[] = {"oRainDrop", "oRainSplash", "oLeaf_Outside"};
 constexpr const char* kHeroes[] = {"oLink"};
@@ -192,23 +191,18 @@ Things::Known::Known(Names& names)
       ring(names.number("InWaterSprW")),
       screen(names.number("MiniScreen_Sprite")), front(names.number("Front")), prizes(names.number("Prizes")), timer(names.number("Timer")),
       blinks(names.number("HitFlashingStatus")), shield(names.number("ShieldDir")), rod(names.number("RodIndex")), facing(names.number("Facing")),
-      picked_up(names.number("PickedUp")), spawns(names.number("SpawnType")), high(names.number("z")), holds(names.number("ItemHolding")), thrown(names.number("Thrown")), cape(names.number("Cape")), sits(names.number("NovaSits")), moved(names.number("NovaMoved")), up(names.number("NovaUp")),
-      drawn_at(names.number("SpriteY")), flashes(names.number("Flashing")), stopped(names.number("StopWatch")), stoned(names.number("Stoned")), party_act(names.number("NovaDoes")) {}
+      picked_up(names.number("PickedUp")), spawns(names.number("SpawnType")), high(names.number("z")), holds(names.number("ItemHolding")), moved(names.number("NovaMoved")), up(names.number("NovaUp")),
+      drawn_at(names.number("SpriteY")), flashes(names.number("Flashing")), stopped(names.number("StopWatch")), stoned(names.number("Stoned")) {}
 
 Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
-    : world_(world), rooms_(rooms), known_(world.memory.names), low_walls_(world.memory.names), games_(games), types_(world.game.objects.size()), hero_sprites_(world.memory.names) {
+    : world_(world), rooms_(rooms), known_(world.memory.names), low_walls_(world.memory.names), games_(games), types_(world.game.objects.size()) {
     const Game& game = world.game;
     link_ = find_object(game, "oLink");
-    sword_ = find_object(game, "oSword");
-    cane_ = find_object(game, "oRod_Cane");
-    hookshot_ = find_object(game, "oHookshot");
-    boomerang_ = find_object(game, "oBoomerang");
     camera_ = find_object(game, "oCamera");
     renderer_ = find_object(game, "oRender");
     intro_ = find_object(game, "oIntro");
     fairy_queen_ = find_object(game, "oFairy_Queen");
     death_ = find_object(game, "oLinkDeath");
-    talk_ = find_object(game, "oDialogueBox");
     ring_ = find_object(game, "oSwitchBlock");
     roller_ = find_object(game, "oEnemy_RollingSpike");
     torch_ = find_object(game, "oTorch");
@@ -236,7 +230,6 @@ Things::Things(World& world, const RoomModels& rooms, const ArcadeScenes& games)
     mark(kBuilt, &ThingType::built);
     mark(kBreathing, &ThingType::breathes);
     mark(kStaying, &ThingType::stays);
-    mark(kFinds, &ThingType::found);
     mark(kStatues, &ThingType::statue);
     mark(kFalling, &ThingType::falls);
     mark(kHeroes, &ThingType::hero);

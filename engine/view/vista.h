@@ -102,7 +102,6 @@ public:
     void keep_still(bool still) { lighting_.keep_still(still); }  // as HdView's
     // Between these two the hero is drawn as in a flat picture, where the game has him at this place, with his light there (Lighting::hang_on_player).
     void begin_hero();
-    void set_hero(int character, bool walks, bool is_lit);  // before the end, and nothing for the game's own ones
     void end_hero(double x, double y, const Value& light);
     float lantern() const { return lighting_.lantern(); }  // how large the flame in his lantern is, from 0 to 1
 
@@ -186,7 +185,6 @@ private:
         Graphics::Recording drawing;
         Things::Piece piece = Things::kItself;
     };
-    HeroMoment shown_;                  // if he is one of ours: what he does,
     std::vector<Drawn> hero_;           // himself and what he has on him,
     Things::Piece piece_ = Things::kItself;  // and which of these is being drawn
 };

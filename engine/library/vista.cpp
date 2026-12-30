@@ -76,11 +76,6 @@ Value hero(Call& call) {
     return {};
 }
 
-Value own(Call& call) {
-    place(call).set_hero(call.whole(0), call.real(1) >= 0, call.real(2) >= 0);
-    return {};
-}
-
 Value lantern(Call& call) { return Value(static_cast<double>(place(call).lantern())); }
 
 Value wall(Call& call) {
@@ -154,7 +149,6 @@ const Function place_functions[] = {
     {"NovaVista_Expect", 5, 5, expect},
     {"NovaVista_Begin", 0, 0, begin},
     {"NovaVista_Hero", 3, 3, hero},
-    {"NovaVista_Own", 3, 3, own},
     {"NovaVista_Lantern", 0, 0, lantern},
     {"NovaVista_OpenWall", 1, 1, wall},
     {"NovaVista_IsWallOpen", 0, 0, is_wall_open},

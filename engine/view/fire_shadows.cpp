@@ -454,14 +454,14 @@ void FireShadows::find_bodies(const Frame& frame) {
             body.deep = hull.deep;
             body.tall = hull.tall;
         } else {
-            add_figure(frame, stand, body);
+            add_figure(stand, body);
         }
         if (body.tall > 1 && body.there > 0) bodies_.push_back(body);
     }
     join_boxes();
 }
 
-void FireShadows::add_figure(const Frame& frame, const Stand& stand, LitBody& body) {
+void FireShadows::add_figure(const Stand& stand, LitBody& body) {
     body.x = static_cast<float>(stand.touch.x + stand.spot.aside);
     body.y = static_cast<float>(stand.spot.y + stand.touch.y - stand.spot.foot);
     // The row of his picture that is next to his shadow: the lowest one, or that at the surface which he stands in.
@@ -476,7 +476,7 @@ void FireShadows::add_figure(const Frame& frame, const Stand& stand, LitBody& bo
         body.tall = extent.part.bottom > extent.part.top ? std::max(lowest - extent.part.top, 0.0f) * kRise * 0.8f : 0;
         return;
     }
-    const Rectangle place = FigurePage::place_of(stand), part = frame.figures.part_of(stand);
+    const Rectangle place = FigurePage::place_of(stand), part = FigurePage::part_of(stand);
     const float middle = static_cast<float>(stand.touch.x), tall = lowest - place.top;
     const int row = static_cast<int>(rows_.size() / 4);
     if (row >= kRows || tall < 2) return;
@@ -530,7 +530,7 @@ void FireShadows::draw_outlines(const Frame& frame) {
     if (!rows_.empty()) {
         graphics_.set_blending(false);
         graphics_.set_shader(shaders_[ShaderSet::kOutline]);
-        put(graphics_, "Canvas", {1.0f / static_cast<float>(frame.figures.width()), 1.0f / static_cast<float>(frame.figures.height()), kRise});
+        put(graphics_, "Canvas", {1.0f / FigurePage::kWidth, 1.0f / FigurePage::kHeight, kRise});
         std::copy(rows_.begin(), rows_.end(), graphics_.quads(static_cast<int>(rows_.size() / 4), frame.figures.colours()));
         graphics_.set_shader(-1);
         graphics_.set_blending(true);

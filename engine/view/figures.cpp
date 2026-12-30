@@ -174,8 +174,8 @@ void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, floa
     graphics_.set_blend_factors(2, 6, 1, 2);
     if (shaders_.has_rows()) graphics_.set_alpha_mark(mark);
     graphics_.set_shader(shaders_[ShaderSet::kCard]);
-    put(graphics_, "Canvas", {1.0f / static_cast<float>(frame.figures.width()), 1.0f / static_cast<float>(frame.figures.height()), dense.across, dense.down});
-    const double thick = figure.own ? 0 : fine * static_cast<double>(stand.type->thick);
+    put(graphics_, "Canvas", {1.0f / FigurePage::kWidth, 1.0f / FigurePage::kHeight, dense.across, dense.down});
+    const double thick = fine * static_cast<double>(stand.type->thick);
     put(graphics_, "Side", {static_cast<float>(aside * thick), static_cast<float>(kThick * thick), 0.42f});
     const Area& cell = figure.cell;
     put(graphics_, "Cell", {static_cast<float>(cell.x), static_cast<float>(cell.y), static_cast<float>(cell.x + cell.width), static_cast<float>(cell.y + cell.height)});
@@ -189,7 +189,7 @@ void Figures::draw_card(const Frame& frame, const Stand& stand, float mark, floa
     put_wading(frame, stand);
     put_texture(graphics_, "Shapes", frame.figures.shapes(), Graphics::kFiltered);
     put_light(frame, stand, shade);
-    const Rectangle part = frame.figures.part_of(stand);
+    const Rectangle part = FigurePage::part_of(stand);
     // So far to each side of its middle, as far as it is there
     const auto put_rows = [&](float top, float bottom, double far) {
         const float left = std::max(place.left, static_cast<float>(stand.middle - far)), right = std::min(place.right, static_cast<float>(stand.middle + far));
@@ -402,11 +402,6 @@ void Figures::put_light(const Frame& frame, const Stand& stand, float shade) {
         if (room.walls) put(graphics_, "Pool", {0, 1});  // `shade` has it already
         put(graphics_, "Strength", {room.mood.exposure * clear, 0.35f + room.mood.gloss, 0.08f + 0.92f * room.open, room.dusk});
         put(graphics_, "Matter", {plain ? own : gleams, matter.sharp, plain ? kPlain : matter.metal, stand.type->round});
-        put(graphics_, "Own", stand.figure.own ? 1.0f : 0.0f);
-        if (stand.figure.own) {
-            put(graphics_, "Matter", {0.22f * frame.lighting.shown_at(stand.middle, stand.spot.y), 0.35f, 0.0f, 1.0f});
-            put(graphics_, "Grey", {0, 0});
-        }
         put(graphics_, "Clear", matter.clear);
         put(graphics_, "Weave", matter.grain);
         put(graphics_, "Facing", {static_cast<float>(frame.camera.cosine()), static_cast<float>(frame.camera.sine())});

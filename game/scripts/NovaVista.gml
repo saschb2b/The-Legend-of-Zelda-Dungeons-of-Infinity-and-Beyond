@@ -28,7 +28,6 @@ function NovaVista_IsWallOpen(){ return false; }
 function NovaVista_HasPicture(){ return false; }
 function NovaVista_Begin(){}
 function NovaVista_Hero(X, Y, Light){}
-function NovaVista_Own(Who, Walk, Lamp){}
 function NovaVista_Lantern(){ return 0; }
 function NovaVista_Draw(view){}
 function NovaVista_Show(X, Y, W, H){}
@@ -113,7 +112,6 @@ function NovaVista_DrawHero(x, y, walk = -1, who = global.NovaVista_Who, looks_u
     NovaVista_Begin();
     draw_sprite_part(sheet, 0, body[0], body[1], 16, 16, left, top + low);
     draw_sprite_part(sheet, 0, 32, 0, 16, 16, left, top + down);
-    NovaVista_Own(who < LinkCharacters ? who : LinkCharacter.Link, walk, lamp);
     NovaVista_Hero(floor(x), floor(y), NovaLantern_DrawBefore(floor(x), floor(y), walk, lamp, swing));
 }
 

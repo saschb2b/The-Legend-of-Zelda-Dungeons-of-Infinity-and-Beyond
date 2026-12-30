@@ -93,7 +93,6 @@ function Shield_InitData(){
 function Shield_Draw(){
 
 	if(global.Inventory.ItemData[ItemClass.Shield].Index < 0) exit;
-	if(NovaOwn_IsFlat()) exit;
 
 	if(AghanimTakingItems) return false;
 

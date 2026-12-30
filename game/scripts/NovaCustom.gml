@@ -40,7 +40,7 @@ function NovaCustom_Skip(path) {
 
 function NovaCustom_ReadHeroes() {
     var looks = array_create(LinkCharacters, undefined);
-    for (var i = 0; i < LinkCharacter.Taper; i++) {
+    for (var i = 0; i < LinkCharacters; i++) {
         var places = [global.NovaCharacterNames[i], string(i + 1)];
         for (var j = 0; j < array_length(places) && looks[i] == undefined; j++) {
             var folder = "Characters/" + places[j], files = NovaCustom_List(folder);

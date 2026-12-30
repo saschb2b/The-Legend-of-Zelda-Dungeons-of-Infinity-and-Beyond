@@ -197,8 +197,6 @@ The ground of the forest has grown as well. People have trodden the way, so its 
 
 **Wanted.** Everybody is a small painted figure that stands in the room and is lit by it. They keep their drawings: the same outline, the same frames, every pixel a square. The owner has decided it (26 December 2026): the pixels of heroes, people, animals and enemies are "the charm of the game", and "we should keep it and embrace it". So nobody smooths them or makes bodies of them. Where they seem to stand out too much, the room around them is too empty: give it light, depth and something that lives, and a floor in which they lie mirrored in their own pixels. Every part is round in itself, head, arm, shield, and the whole is as thick as a toy of clay. The black line around a drawing takes part in the light: a darker tone of the colour beside it where light falls, dark in the shade. Who walks past a torch shows it.
 
-**Taper and a load.** The lamplighter tips her head forward and sets the pot in the hollow of her hat with both hands. The crown cups its foot. Her arms are free to balance her while she walks. Her hands come back for the throw. The owner asked for this on 29 December 2026.
-
 **On the ground.** Dark contact under the feet, a shadow of their own shape that climbs a wall. In grass blades stand before the feet. What flies tells its height by its shadow.
 
 **Loved.** The frog in the storm, who opens one eye. Small things that only happen for who looks.

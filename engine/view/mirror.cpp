@@ -191,7 +191,7 @@ bool Mirror::is_seen(const Frame& frame, const Stand& stand) const {
 
 // Of who stands in water it is what looks out of it.
 void Mirror::draw_figure(const Frame& frame, const Stand& stand) {
-    Rectangle place = FigurePage::place_of(stand), part = frame.figures.part_of(stand);
+    Rectangle place = FigurePage::place_of(stand), part = FigurePage::part_of(stand);
     const float surface = static_cast<float>(stand.spot.foot - stand.wading.deep);
     if (stand.wading.deep > 0 && place.bottom > surface) {
         part.bottom -= (part.bottom - part.top) * (place.bottom - surface) / (place.bottom - place.top);
