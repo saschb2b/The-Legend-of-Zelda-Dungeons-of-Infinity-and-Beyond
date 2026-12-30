@@ -1,4 +1,5 @@
 if(global.LinkDead) exit;
+if(!instance_exists(SoldierInst) && is_undefined(variable_instance_get(SoldierInst, "id"))) exit;
 
 Enemy_PixelRender(true, sEnemy_Soldier_Palette, SoldierInst.ColorIndex);
 //PixelRender(true, true, true, sEnemy_Soldier_Palette, SoldierInst.ColorIndex, false, 0);

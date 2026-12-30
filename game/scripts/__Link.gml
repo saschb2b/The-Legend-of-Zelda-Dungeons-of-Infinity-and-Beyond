@@ -2139,7 +2139,7 @@ function CheckEnemies(){
 	with(HitBox){
 		var Inst = instance_place(x, y, oSoldierWeapon);
 	}
-	if(Inst != noone){
+	if(Inst != noone && (instance_exists(Inst.SoldierInst) || !is_undefined(variable_instance_get(Inst.SoldierInst, "id")))){
 
 		if(Inst.FloorLevel == FloorLevel && (Inst.CanHurtLinkWhenSoldierHurt || EnemyCanHurtLink(Inst.SoldierInst))){
 			NovaTell_Hurt(Inst.SoldierInst.object_index);
