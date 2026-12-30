@@ -37,7 +37,7 @@ If nothing happens when you open it, your system has no FUSE. Start the file in 
 
 Open the app's file on the phone, and allow your browser or file manager to install it. If Play Protect does not know it, choose **More details > Install anyway**. [Obtainium](https://obtainium.imranr.dev/) can follow this repository for you.
 
-The game can be held upright or across, and shows buttons on the screen until a controller is there. **Options > Controls** makes them larger, smaller or clearer, and has a D-pad instead of the stick.
+You can play upright or across. Connecting a controller hides the [touch buttons](#with-friends). **Options > Controls** makes them larger, smaller or clearer, and has a D-pad instead of the stick.
 
 ## iPhone and iPad
 
@@ -50,7 +50,7 @@ An app that is not from Apple's own store needs a helper, which installs it with
 
 With a free Apple Account an app runs for seven days. SideStore and AltStore renew it before that, and offer each new version. If you miss it, renew it there: your saves are still in it.
 
-The game can be held upright or across, and shows buttons on the screen until a controller is there. So far it has only been tried in the Simulator of a Mac, so tell us how it goes.
+You can play upright or across. Connecting a controller hides the [touch buttons](#with-friends). So far it has only been tried in the Simulator of a Mac, so tell us how it goes.
 
 **Without a helper** open [the page for the browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) in Safari and choose **Share > Add to Home Screen**. Always start the game from its icon, because Safari and the icon do not share their saves.
 
@@ -72,17 +72,30 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 ## With friends
 
-**On one screen**, on every system, up to four can play: press a button on another controller while you play, and another hero steps out of Link, with a colour and a sign of their own. In one room you share the picture. In different rooms each room gets its part of it, and with three the map of the floor stands in the fourth. HD-2D draws all these rooms at once, so on a slow device it has fewer places, but always two. The flat view has four everywhere.
+**On one screen**, up to four can play on any system. Press a button on another controller while you play. Another hero steps out of Link, with a colour and a sign of their own. In one room you share the picture. In different rooms each room gets its part of it, and with three the map of the floor stands in the fourth. HD-2D draws all these rooms at once, so on a slow device it has fewer places, but always two. The flat view has four everywhere.
 
-**On your home network**, up to four can play on separate devices with the same version of the game. This works in the installed game on every system. The browser only offers one screen. Choose **Together > Invite a friend** and tell your friends which four things appear. Each picks them under **Join a friend**. You decide who comes in, one at a time. If Windows asks, allow the game on your private network. On an iPhone or iPad, allow access to the local network.
+**Touch buttons with a controller.** During a shared-screen adventure, touching the game can bring the buttons back. Pressing one while the controller is in use can add a second player. You can tap a menu without bringing the buttons back.
 
-If the code finds no game, check the four pictures and choose **Try again**. Both devices need to be able to reach each other. Guest Wi-Fi often keeps devices apart, even when both show the same network name. Try the main home network. On an iPhone or iPad, **Settings** opens the game's page. Turn on **Local Network** and come back to search again.
+**On separate devices**, up to four of you can play. Everyone needs the same version. On the same home network, use the installed game. Over the internet, use the Windows, macOS or Linux download.
+
+**Together goes straight to On one screen?** That copy has no network play. In the browser, download the game for each device first. If you already have the game installed, check the version on each device and get the [latest release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest).
+
+1. **Invite a friend.** In the main menu, choose **Together > Invite a friend**. Your adventure starts or continues. Already playing alone? Pause and choose **Invite a friend**.
+2. **Share the code.** If you’re in different homes, look below the four pictures for **Over the internet too**. If it appears, press the button beside it and answer **Yes** to **Play over the internet?** The game remembers your answer. Tell your friends the four picture names from left to right. Keep the invitation open while you wait.
+3. **Join a friend.** Each friend chooses **Together > Join a friend** in the main menu. Move left or right to pick a picture and up or down to change it. Match all four in order and choose **Join**. The game searches at home first. To play online, answer **Yes** to **Play over the internet?** if asked.
+4. **Let your friends in.** When the game says a friend wants to join, the host checks the name and chooses **Yes** for each friend. **No** is selected first.
+
+**No game with this code.** If you declined internet play earlier, choose **Over the internet too** on this page to search online. To fix a wrong picture, choose **Try again**, correct the code and choose **Join**.
+
+**No connection.** If the host sees this on the invitation, **Try again** keeps the same code and everyone already playing at home.
+
+**Over the internet**, nobody has to sign in. The game explains what Epic Online Services gets before you agree. On Windows this needs the *Microsoft Visual C++ Redistributable*, which most PCs have. The game says so if it is missing.
+
+**At home**, guest Wi-Fi often keeps devices apart, even when both show the same network name. Try the main home network. On an iPhone or iPad, allow access to the local network. If asked, choose **Settings**, turn on **Local Network** and come back to search again.
 
 A guest looks on each local network, even when a virtual adapter comes before Wi-Fi. Friends using a VPN that carries local broadcasts may also find each other. We have not tried playing over a VPN.
 
 If the host has a firewall, the game listens on **UDP port 43877**. Check the game's permission on the private network, including on Linux. On Windows, choose **Allow** when Windows Security asks about the game on your home network. If you cannot see the question in full screen, use Alt+Tab to look behind the game. To change a previous answer, open [Windows Security > Firewall & network protection > Allow an app through firewall](https://support.microsoft.com/en-us/windows/security/windows-security/firewall-and-network-protection-in-the-windows-security-app), choose **Change settings** and allow the game on private networks. Keep your firewall on. No port forwarding on the router is needed.
-
-**Over the internet**, friends on Windows, macOS and Linux can use those same four things. Choose **Over the internet too** on your invitation. Friends joining from outside your home network can agree to play online when the game asks. Nobody has to sign in. The game explains what Epic Online Services gets before you agree. On Windows this needs the *Microsoft Visual C++ Redistributable*, which most PCs have. The game says so if it is missing.
 
 If a friend loses the connection, the others play on. The same four things let that friend knock again.
 
