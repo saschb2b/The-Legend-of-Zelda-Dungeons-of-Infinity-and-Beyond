@@ -56,7 +56,7 @@ enemies and the people stay the pixel drawings of the game. One switch in the op
 <td colspan="2" valign="top"><img src="web/media/together.webp" alt="Two windows side by side: Link lifts a friend with a red cap and throws them over a pit in the castle" /><br>
 <b>Take your friends along.</b> Up to four of you can share one adventure. Play on one screen with extra controllers, use separate devices on your home network,
 or play over the internet on Windows, macOS and Linux. Each of you sees your own hero, even in different rooms. In the browser you share one screen.
-Playing together is still experimental.</td>
+Playing together is still experimental. <a href="docs/PLATFORMS.md#with-friends">How to invite or join a friend</a>.</td>
 </tr>
 </table>
 
