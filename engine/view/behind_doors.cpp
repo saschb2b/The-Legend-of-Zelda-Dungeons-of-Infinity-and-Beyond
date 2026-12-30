@@ -22,6 +22,26 @@ Colour falls_in(const Colour& behind, const Colour& here) {
     return {std::max(behind.red - kOwn * here.red, 0.0f), std::max(behind.green - kOwn * here.green, 0.0f), std::max(behind.blue - kOwn * here.blue, 0.0f)};
 }
 
+Colour threshold_light(const Colour& difference, const Colour& source, const Colour& ambient) {
+    // When the lamps on this side are brighter, keep a little of the other room's light. The floor multiplies it by its own colour.
+    const Colour shared = source * 0.78f + ambient * 0.96f;
+    constexpr float kMost = 0.46f;
+    const Colour light = shared * (kMost / std::max({kMost, shared.red, shared.green, shared.blue}));
+    return {std::max(difference.red, light.red), std::max(difference.green, light.green), std::max(difference.blue, light.blue)};
+}
+
+bool BehindDoors::Light::open_to(const Door& door) const {
+    return is_known && !into_dark && here >= 0 && next >= 0 && next != here && next == door.beyond &&
+           door.status == Door::kOpen && door.lit && !door.secret && !door.veiled && !door.hole;
+}
+
+bool BehindDoors::shows_threshold(const Door& door, const Light& light) const {
+    // The sample lasts longer than the door's state. Check both rooms again before using it, even while the old light fades.
+    const Level& level = rooms_.level();
+    return light.open_to(door) && level.can_show_light(light.here) && level.can_show_light(light.next) &&
+           !lighting_.is_lair(light.here) && !lighting_.is_lair(light.next) && !lighting_.is_camp();
+}
+
 Colour tint_of(const Colour& light) {
     constexpr float kMost = 0.85f, kHalf = 0.18f;  // of its colour at most, and light that has half of that
     const float bright = brightness(light);
@@ -73,8 +93,8 @@ BehindDoors::Shining BehindDoors::shines_in(const RoomModel& room, double x, dou
         }
     }
     const float most = std::max({all.red, all.green, all.blue});
-    if (most <= 0) return {};
-    return {all * ((1 - std::exp(-most)) / most), fires / brightness(all), own};
+    if (most <= 0) return {{}, 0, 0, source.mood.ambient};
+    return {all * ((1 - std::exp(-most)) / most), fires / brightness(all), own, source.mood.ambient};
 }
 
 BehindDoors::Light BehindDoors::look(const Door& door) const {
@@ -97,7 +117,13 @@ BehindDoors::Light BehindDoors::look(const Door& door) const {
     const bool tells = door.lit && next >= 0 && next != here && !lighting_.is_dark(next) && !lighting_.is_lair(next);
     const RoomModel* const room = tells ? rooms_.find_ready(next) : nullptr;
     const Shining behind = room ? shines_in(*room, x + door.across * kInside, y + door.down * kInside) : Shining{};
-    return {falls_in(behind.colour, is_here), behind.fires, behind.own, into_dark, room || !tells};
+    Light result{falls_in(behind.colour, is_here), behind.fires, behind.own, into_dark, room || !tells};
+    if (own && room && !into_dark && !own->is_house && !room->is_house && !own->place.is_outdoors && !room->place.is_outdoors) {
+        result.here = here;
+        result.next = next;
+        result.threshold = threshold_light(result.colour, behind.colour, behind.ambient);
+    }
+    return result;
 }
 
 }  // namespace beyond

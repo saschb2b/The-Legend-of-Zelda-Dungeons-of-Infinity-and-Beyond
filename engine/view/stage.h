@@ -124,6 +124,7 @@ struct Stage {
     struct Way {
         int door;                // the game's number
         Colour light;            // that comes through it from the next room
+        Colour threshold = {};   // the light on the floor alone, all the way to its spill in the room
     };
     std::vector<Way> ways;
     // The lamps that the game itself has at a place are grey. This is the colour of what shines there, as bright as grey.

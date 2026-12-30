@@ -127,22 +127,30 @@ void Staging::shine_through(const Door& door, const WallFrame& frame, const Colo
 // A little of the light behind it lies in the way and on the floor before it. There it begins as wide as the opening, and gets a little wider and softer. In a dark room the game has
 // lamps of its own at such a door. They and the way behind it only take its colour, or that would be the brightest spot of the room.
 void Staging::tell_of_next(const Door& door, const WallFrame& frame, const BehindDoors::Light& behind, float part) {
-    constexpr float kWide = 26, kFar = 44, kMuch = 1.5f, kSoft = 0.09f;  // the last one as at the beginning of a carpet (kGlowFragment)
+    constexpr float kMuch = 1.5f, kSoft = 0.09f;  // the last one as at the beginning of a carpet (kGlowFragment)
     const Colour light = behind.colour * (part * kMuch);
     const float most = std::max({light.red, light.green, light.blue});
-    if (most < 0.03f) return;
     if (behind.into_dark) {
+        if (most < 0.03f) return;
         const double across = (door.across ? Door::kDeep : Door::kWide) / 2.0, down = (door.across ? Door::kWide : Door::kDeep) / 2.0;
         stage_.tints.push_back({static_cast<float>(door.x + across), static_cast<float>(door.y + down), tint_of(light)});
         return;
     }
+    const bool threshold = global("NovaDoorLight", 1) > 0.5 && behind_.shows_threshold(door, behind);
+    const Colour floor = threshold ? behind.threshold * (part * kMuch) : light;
+    const float peak = std::max({floor.red, floor.green, floor.blue});
+    if (peak < 0.03f) return;
+    const float burns = behind_.breath(behind);
     const WallFrame::Place foot = frame.at((kFirst + kLast) / 2, kFoot, 0);
-    const float burns = behind_.breath(behind), strength = std::min(burns / std::max(most, 1.0f), 1 / most);  // Above 1 it would be drawn twice (Glows::draw).
-    stage_.ways.push_back({door.id, light * burns});
-    Glow stripe{Glow::kCarpet, {static_cast<float>(foot.x), static_cast<float>(foot.y), static_cast<float>(foot.z)}, kWide, -kFar * static_cast<float>(door.across ? door.across : door.down), light * strength};
-    stripe.begins = (kLast - kFirst) / (2 * kWide) - kSoft;
+    const float strength = std::min(burns / std::max(peak, 1.0f), 1 / peak);  // Above 1 it would be drawn twice (Glows::draw).
+    // Reach over the dark trim to the first stones. The mouth stays as wide as the opening.
+    const float wide = threshold ? 32.0f : 26.0f, far = threshold ? 56.0f : 44.0f;
+    Glow stripe{Glow::kCarpet, {static_cast<float>(foot.x), static_cast<float>(foot.y), static_cast<float>(foot.z)}, wide, -far * static_cast<float>(door.across ? door.across : door.down), floor * strength};
+    stripe.begins = (kLast - kFirst) / (2 * wide) - kSoft;
     stripe.aside = door.across != 0;
-    stripe.spared = true;
+    stripe.spared = !threshold;
+    stage_.ways.push_back({door.id, most >= 0.03f ? light * burns : Colour{}, threshold ? stripe.colour : Colour{}});
+    if (threshold) stripe.soft = 0.19f;  // the part still visible over black stone (Glows::draw)
     stage_.glows.push_back(stripe);
 }
 

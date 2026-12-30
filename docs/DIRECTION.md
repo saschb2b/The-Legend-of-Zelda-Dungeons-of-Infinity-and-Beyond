@@ -239,7 +239,7 @@ On the right the bodies are there, but everything shows the squares of its drawi
 
 **Wanted.** Straight thick walls of real stones with worn edges, tops that belong to the floor of the dungeon, and things that hang on them as bodies: cloth with folds, shields of metal, round roots, windows that sit deep and glow. The stones of a floor differ a little in tone and height, and some are cracked. A pit is a hole: at its top the stones of its shaft have the light of the room, on the way down they get dark, and below that there is nothing but black. No haze is down there, and no rim shines.
 
-**Doors** are openings in a thick wall, with a frame, a depth and a leaf that sits back in it. One knows at a glance where a door is and whether it is open, on all four walls.
+**Doors** have deep frames in thick walls and recessed leaves. On all four walls you see at a glance which are open. Light crosses the sill only from a lit room beyond. Secrets stay hidden.
 
 **Each floor has the walls of the game,** built as bodies: the crown that breaks up into thorns of stone in the fortress, folds and points of stone that hang down in the temple, blocks with a square eye on top in sewers and ruins, long smooth golden steps in the castle, large round sandstones, rows of pointed rocks. What is smooth there is quiet here. The table in `floors` has all of them.
 

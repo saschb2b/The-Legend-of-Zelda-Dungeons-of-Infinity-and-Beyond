@@ -78,7 +78,7 @@ def play(character, floor):
 
 # Walks that are another one in the flat view, or none. Chance builds other floors there
 FLAT = {'items': 'items-flat', 'hurry': 'hurry-flat', 'taps-game': 'taps-items-flat', 'taps-answers': 'taps-answers-flat', 'first-press': 'first-press-flat',
-        'keys': 'keys-flat', 'ways': 'ways-flat', 'taps-display': None, 'look': None, 'run-timer': None, 'run-timer-again': None,
+        'keys': 'keys-flat', 'ways': 'ways-flat', 'taps-display': None, 'look': None, 'run-timer': None, 'run-timer-again': None, 'door-light': None, 'door-light-again': None,
         'evening': None, 'hints': None, 'taps-phone-answers': 'taps-phone-answers-flat', 'taps-phone-sign': 'taps-phone-sign-flat', 'taps-phone': None,
         'taps-phone-layout-title': None, 'taps-phone-layout-upright': 'taps-phone-layout-upright-flat'}
 # And from 10:11 on, where the bag has its parts one below the other, so there is something above its first row
@@ -243,8 +243,13 @@ WALKS = {
         up up A R*4 =options_Accessibility_row_0_at_0 @between A =row_0_at_1 @fade A =row_0_at_2 @fly down =row_1_at_10 @shaking
         left*10 =at_0 @still down =at_10 @flashes left*10 =at_0 @glow
         down =at_1 @fire A =at_0 @steady down =at_0 @dark right*10 =at_10 @lighter
-        down =at_0 @hearts A =at_1 @hearts-on A down =at_0 @rupees A =at_1
-        X =asks_row_0 @restore down A =at_0 up*2 =at_0 up =at_1 up =at_10 up =at_10 up =at_0 B =menu_home"""),
+        up*6 =at_0 @hearts A =at_1 @hearts-on A down =at_0 @rupees A =at_1
+        X =asks_row_0 @restore down A =at_0 down =row_0_at_0 down =at_10 down =at_10 down =at_1 down =at_0 B =menu_home"""),
+    'door-light': ('new', play(0, 1), '''
+        [clear] SELECT +12 down A L down*5 =options_Accessibility_row_5_at_1_door_light @door A =at_0_door_light @off B B +12 =playing'''),
+    'door-light-again': ('door-light', play(0, 1), '''
+        [clear] SELECT +12 down A L down*5 =options_Accessibility_row_5_at_0 @kept
+        X =asks_row_0 down A =options_Accessibility_row_5_at_1 @reset B B +12 =playing'''),
     'guest-interface': ('new', play(0, 1), '''
         [clear] [call NovaNet_CheckUI 1] SELECT +12 =pause_row_0 @pause B +20 =playing
         [call NovaNet_CheckUI 0] START +12 =inventory_page_1_cell_0 @items B +20 =playing'''),
@@ -349,7 +354,7 @@ WALKS = {
     'taps': ('book', MENU, '''
         110,197 =menu_options_Game_row_0 169,13 =options_Audio_row_0_at_0 @audio 166,45 =Audio_row_0_at_5 @music-half 60,45 =Audio_row_0_at_5 166,97 =Audio_row_2_at_5 @still 180,97 =Audio_row_2_at_7
         166,97>166,45~20 =Audio_row_2_at_7 180,97>209,97~30 =Audio_row_2_at_10 @dragged 202,97>137,99~30 =Audio_row_2_at_1 180,45>209,45~30 =Audio_row_0_at_5
-        278,13 =options_Accessibility_row_0_at_0 170,91 =row_0_at_0 60,74 =row_1_at_10 130,74 =row_1_at_0 60,182 =Accessibility_row_5_at_0 210,182 =Accessibility_row_5_at_1 @hearts-on 210,202 =Accessibility_row_6_at_0 210,202 =Accessibility_row_6_at_1 210,202 =Accessibility_row_6_at_0
+        278,13 =options_Accessibility_row_0_at_0 170,91 =row_0_at_0 60,74 =row_1_at_10 130,74 =row_1_at_0 60,182 =at_0_assist_hearts 210,182 =at_1_assist_hearts @hearts-on 210,202 =at_0_assist_rupees 210,202 =at_1_assist_rupees 210,202 =at_0_assist_rupees
         28,13 =options_Controls 28,13 =options_Audio 372,13 =options_Controls 329,13 =options_About 60,71 =About_row_1 60,71 =menu_credits 229,207 @credits-2 365,241 =menu_options
         222,13 =options_Controls 218,71 =Controls_buttons_row_1 365,241 =Controls_row_1 60,45 =Controls_row_0 60,45 =Controls_buttons_row_1 80,60 =buttons_row_2 80,60 =waits 365,241 =row_2_says_Cancelled 108,162 @further 108,162 108,162 @end 108,13 @up 108,13 108,13 =buttons_row_2 80,120>80,40 +20 =buttons_row_2 @pulled 365,241 =Controls_row_0
         215,241>215,200~20 =Controls_row_0 215,241 =asks_row_0 @asks 40,45 =asks_row_0 200,149>200,190~20 =asks_row_0 200,122>200,149~20 =asks_row_0 200,149 =options_Controls_row_0 365,241 =menu_home_row_4

@@ -108,6 +108,12 @@ void Glows::draw(const Frame& frame, const Glow& glow, const Matrix& view, float
         if (is_carpet) lay_carpet(glow);
         else put_picture(graphics_, texture, whole);
     }
+    if (is_carpet && glow.soft > 0) {
+        // Over the dark sill the floor has little colour to multiply. Screen a little of the same light there, leaving bright stone alone.
+        graphics_.set_blend_factors(2, 4, 1, 2);
+        put(graphics_, "Shine", glow.colour * (seen * glow.soft));
+        lay_carpet(glow);
+    }
     if (shaders_.are_bright() && !lies(glow) && !takes) {
         // With HDR its middle can be above 1. That much of it would take away light that is as bright behind it, so it is only added.
         graphics_.set_blend_factors(2, 2, 1, 2);

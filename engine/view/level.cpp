@@ -183,9 +183,9 @@ bool Level::read_door(Instance& instance, Door& door) const {
     const int light = read_whole(instance.find(known_.light), 1);
     door.lit = light == kFromLightToLight || light == kFromDarkToLight;
     door.id = instance.id;
-    if (AllAround::is_on() && instance.object == door_ && !door.secret && !door.veiled && floor() > 0) {
+    if (instance.object == door_ && !door.secret && !door.veiled && floor() > 0) {
         door.beyond = read_whole(instance.find(known_.connected), -1);
-        door.vaulted = door.beyond >= 0 && (door.status <= Door::kLocked || door.status == Door::kHalfClosed || door.status == Door::kHalfLocked || door.status == Door::kFound);
+        door.vaulted = AllAround::is_on() && door.beyond >= 0 && (door.status <= Door::kLocked || door.status == Door::kHalfClosed || door.status == Door::kHalfLocked || door.status == Door::kFound);
     }
     return true;
 }

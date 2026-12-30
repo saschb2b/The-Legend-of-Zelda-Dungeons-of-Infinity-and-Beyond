@@ -1,5 +1,5 @@
 // Whether one sees at a glance that a door is open, and whether there is light behind it (view/way_shaders.h). As in the game's drawing its way is nearly black, and lit
-// at one end only: at the far one if light falls in from the next room, else at the near one, by this room. No game.
+// at one end only unless the light of a known room falls all the way to the threshold. No game.
 #include <algorithm>
 #include <array>
 #include <numeric>
@@ -25,7 +25,7 @@ constexpr int kWide = 21, kHigh = 26;  // of an opening
 using Rows = std::array<int, kHigh>;
 
 // How bright the middle of a way to the north is, from the threshold up to the lintel. One looks into it from above, as in the game.
-Rows look_into(Graphics& graphics, const ShaderSet& shaders, int target, int mesh, int floor, int skin, bool lit_there) {
+Rows look_into(Graphics& graphics, const ShaderSet& shaders, int target, int mesh, int floor, int skin, bool lit_there, float threshold = 0, float aside = 0) {
     graphics.set_target(target);
     graphics.clear(0);
     graphics.set_view(0, 0, kWide, kHigh, {0, 0, kWide, kHigh});
@@ -34,11 +34,12 @@ Rows look_into(Graphics& graphics, const ShaderSet& shaders, int target, int mes
     put(graphics, "Canvas", {1, 1, 1, 1});
     put(graphics, "Strength", {1, 0, 1});
     put(graphics, "Ambient", {0.7f, 0.7f, 0.7f});
-    put(graphics, "EyeAt", {kWide / 2.0f, 200, 230});
+    put(graphics, "EyeAt", {kWide / 2.0f + aside, 200, 230});
     put(graphics, "Side", {0, kWide, 0, 0});
     put(graphics, "Out", {0, -1, lit_there ? 1.0f : 0.0f, 0});
     put(graphics, "Lintel", {0, kHigh});
     put(graphics, "Post", {0, 1});
+    put(graphics, "Threshold", {threshold, threshold, threshold});
     if (lit_there) put(graphics, "Next", {0.6f, 0.6f, 0.6f});
     put_texture(graphics, "Structure", skin, Graphics::kFiltered);
     put(graphics, "OnSkin", {0, 0, 1, 1});
@@ -81,6 +82,19 @@ void test_ends(Graphics& graphics, Quality quality) {
         const int plates = std::accumulate(rows.begin(), rows.begin() + kHigh / 2, 0), between = std::accumulate(joints.begin(), joints.begin() + kHigh / 2, 0);
         if (quality > Quality::kSmallest) check(between * 4 < plates * 3, where + " shows the joints of its ground in the dark too: " + std::to_string(between) + " beside " + std::to_string(plates));
     }
+    const Rows spill = look_into(graphics, shaders, target, mesh, floor, plate, true, 0.60f);
+    const Rows seams = look_into(graphics, shaders, target, mesh, floor, joint, true, 0.60f);
+    const Rows dark = look_into(graphics, shaders, target, mesh, floor, plate, false, 0.60f);
+    check(dark == look_into(graphics, shaders, target, mesh, floor, plate, false), "no light from a dark room even with a previous sample");
+    check(spill.front() > 32 && spill.front() + 8 < spill[kHigh / 2] && spill[kHigh / 2] + 8 < spill.back(), "light reaches the mouth and grows towards the far sill");
+    bool even = true;
+    for (size_t i = 1; i < spill.size(); i++) even = even && spill[i] >= spill[i - 1] - 1 && spill[i] <= spill[i - 1] + 8;
+    check(even, "no dark band between the far sill and the floor of the room");
+    if (quality > Quality::kSmallest) check(seams[kHigh / 2] * 4 < spill[kHigh / 2] * 3, "the light still shows the joints of the recessed floor");
+    // From far to one side the same column shows the floor at its foot and the wall further in.
+    const Rows side = look_into(graphics, shaders, target, mesh, floor, plate, true, 0, 400);
+    const Rows beside = look_into(graphics, shaders, target, mesh, floor, plate, true, 0.60f, 400);
+    check(beside.front() > side.front() && std::equal(side.begin() + kHigh / 2, side.end(), beside.begin() + kHigh / 2), "the light stays off the sides of the passage");
     graphics.remove_block(mesh);
     for (const int one : {floor, plate, joint, target}) graphics.remove_texture(one);
 }
