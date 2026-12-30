@@ -29,8 +29,8 @@ needs --publish. Without it a step only says what it would do there. `tag,files,
   check     lets GitHub build this state and start it on every system, before anybody cuts it (--publish)
   pictures  plays the scenes of the plan for its pictures and films, where it says so with the version before beside them. NAMES: only these
   cut       the commits by area and the one of the release, and the words of its pull request, which --publish opens
-  tag       waits for the checks of the merged release, but not for a Mac that GitHub has yet to find, and tags it (--publish)
-  files     fetches the packages of the tag. With --publish asks GitHub to assemble them while the Mac is still busy
+  tag       waits for the checks of the merged release, except for Apple jobs, and tags it (--publish)
+  files     fetches the packages of the tag. With --publish asks GitHub to assemble them without waiting for Apple
   try       uses them as their players do, on every system that this PC has. NAMES: only these of sums, signature, mac-zip, linux, old-saves, setup, switch, android
   publish   the release on GitHub, the website as a visitor finds it, and the update from the version before (--publish)
   mac       adds the late Mac disk image and ZIP and updates the checksums, page and website (--publish)
@@ -85,7 +85,7 @@ def check(it):
     try:
         workflows.github('workflow', 'run', 'ci.yml', '--ref', branch)
         run = workflows.run_of('ci.yml', '--branch', branch)
-        wrong = workflows.ended(run)
+        wrong = workflows.ended(run, enough=workflows.only_needs_a_mac)
     finally:
         git('push', '-q', 'origin', '--delete', branch)
     return [f'GitHub takes {name} on every system, {run["url"]}', *(f'but {job}' for job in wrong)]
@@ -343,6 +343,9 @@ def tag(it):
 
 SUMS = 'SHA256SUMS.txt'
 MAC = {trials.MAC_DMG, trials.MAC_ZIP}
+IPA = trials.NAME + '-iOS.ipa'
+MAC_NOTE = '**The disk image and ZIP for macOS will follow.**'
+IOS_NOTE = '**The iPhone and iPad app will follow.**'
 REQUIRED = MAC | {trials.NAME + '-' + end for end in ('Android.apk', 'Linux.AppImage', 'PortMaster.zip', 'Switch.nro', 'Windows-Setup.exe', 'Windows.zip', 'iOS.ipa')}
 
 
@@ -355,12 +358,10 @@ def tag_run(it):
 
 
 def ready_without_mac(jobs):
-    """The gate covers builds and starts, but does not wait for the iPhone package."""
-    results = {job['name']: job['conclusion'] for job in jobs}
-    return (results.get('CI gate') == results.get('iphone') == 'success'
-            and results.get('mac') not in ('failure', 'timed_out')
-            and all(result == 'success' or name in ('mac', 'mac-arm') or name.startswith(('simulator', 'release'))
-                    for name, result in results.items()))
+    """Only Apple and assembly jobs may still be pending."""
+    return (any(job['name'] == 'CI gate' and job['conclusion'] == 'success' for job in jobs)
+            and all(job['conclusion'] == 'success' or workflows.apple_job(job['name']) or job['name'].startswith('release')
+                    for job in jobs))
 
 
 def files(it):
@@ -372,13 +373,15 @@ def files(it):
         return any(not item['expired'] for item in json.loads(answer)['artifacts'])
 
     def enough(jobs):
-        failed = any(job['conclusion'] in ('failure', 'timed_out') for job in jobs)
-        waiting = any(job['name'] == 'mac' and job['conclusion'] in ('', 'cancelled') for job in jobs)
-        return failed or (waiting and ready_without_mac(jobs)) or made()
+        core = [job for job in jobs if not workflows.apple_job(job['name'])]
+        if any(job['conclusion'] in ('failure', 'timed_out', 'cancelled') for job in core):
+            return True
+        assembling = any(job['name'].startswith('release') and not job['conclusion'] for job in core)
+        return made() or (not assembling and ready_without_mac(jobs))
 
     late = workflows.ended(run, needed=False, enough=enough)
-    idle = [job for job in late if job.startswith(workflows.TRIALS) and job.endswith(('cancelled', 'not begun', 'still running'))]
-    wrong = [job for job in late if job not in idle and job not in ('mac: not begun', 'mac: cancelled', 'release: not begun', 'release / release: not begun')]
+    idle = [job for job in late if workflows.apple_job(job.split(':')[0])]
+    wrong = [job for job in late if job not in idle]
     if wrong:
         raise Problem('\n'.join(['The tag needs another look before publication.', *wrong]))
     if not made():
@@ -397,7 +400,7 @@ def files(it):
     has_mac = check_packages(it.files)
     there = list(it.files.iterdir())
     return [f'{len(there)} files, {sum(file.stat().st_size for file in there) >> 20} MB, in {near(it.files)}',
-            *([f'After publication: release mac {it.version}'] if not has_mac else []),
+            *([f'Apple downloads follow automatically. For older tags: release mac {it.version}'] if not has_mac else []),
             *(NOT_PLAYED.format(job) for job in idle if job.startswith('simulator'))]
 
 
@@ -405,7 +408,9 @@ def check_packages(folder):
     """The Mac can finish later. As soon as either file is there, require both and their checksums."""
     files = list(folder.iterdir())
     has_mac = any(path.name in MAC for path in files)
-    required = REQUIRED if has_mac else REQUIRED - MAC
+    required = REQUIRED - {IPA}
+    if not has_mac:
+        required -= MAC
     missing = (required | {SUMS}) - {path.name for path in files if path.is_file() and path.stat().st_size}
     if missing:
         raise Problem('Missing files: ' + ', '.join(sorted(missing)))
@@ -457,11 +462,9 @@ def publish(it):
     git('fetch', '-q', 'origin', 'main')
     title, words = as_published(it, 'origin/main')
     notes, out = it.place / 'words.md', it.place / 'published'
-    if not has_mac:
-        words = words.replace('</h2>', '</h2>\n\n**The disk image and ZIP for macOS will follow.**', 1)
-        it.next = 'mac'
-    else:
-        it.next = 'back'
+    for note in ([MAC_NOTE] if not has_mac else []) + ([IOS_NOTE] if not (it.files / IPA).exists() else []):
+        words = words.replace('</h2>', '</h2>\n\n' + note, 1)
+    it.next = 'back'
     notes.write_text(words, encoding='utf-8')
     every = sorted(it.files.iterdir())
     about = ['--title', title, '--notes-file', notes, *(['--prerelease', '--latest=false'] if it.is_pre else ['--latest'])]
@@ -474,8 +477,8 @@ def publish(it):
     except Problem:
         workflows.github('release', 'create', it.tag, *every, '--verify-tag', *about)
     else:  # its files never change, but the last time may have ended among them
-        if MAC.intersection(there) and not has_mac:
-            raise Problem('At least one Mac file is already online. Use the mac step to finish.')
+        if (set(there) & (MAC | {IPA})) - {file.name for file in every}:
+            raise Problem('Apple files have already been added. Check the published downloads before resuming.')
         for file in every:
             if file.name in there and there[file.name] != 'sha256:' + shared.digest(file):
                 raise Problem(f'{file.name} differs from the public release.')
@@ -496,6 +499,8 @@ def mac(it):
     has_files(it)
     if check_packages(it.files):
         return ['The Mac disk image and ZIP were already included.']
+    if not (it.files / IPA).is_file():
+        return [f'Apple downloads follow automatically. To resume: gh workflow run apple.yml --ref main -f tag={it.tag}']
     run = tag_run(it)
     jobs = json.loads(workflows.github('run', 'view', run['databaseId'], '--json', 'jobs'))['jobs']
     if not any(job['name'] == 'mac' and job['conclusion'] == 'success' for job in jobs):

@@ -37,7 +37,7 @@ jobs:
           [ "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$commit" ] || { echo '::error::The tag is somewhere else now'; exit 1; }
           gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | "\(.conclusion // .status) \(.name)"' > jobs.txt
           cat jobs.txt
-          wrong=$(grep -v -E '^success |^(failure|cancelled) start \(|^[a-z_]+ (mac|mac-arm|simulator \(.*|CI gate|release( / release)?)$' jobs.txt || true)
+          wrong=$(grep -v -E '^success |^(failure|cancelled) start \(|^[a-z_]+ (mac|iphone|add-mac|add-iphone|mac-arm|simulator \(.*|CI gate|release( / release)?)$' jobs.txt || true)
           [ -z "$wrong" ] || { echo "::error::Not right: $wrong"; exit 1; }
           failed=$(grep -E '^(failure|cancelled) (start|mac$|simulator)|^failure mac-arm' jobs.txt | paste -sd ,)
           [ -z "$failed" ] || echo "::warning::Find out why before you publish these files: $failed"
@@ -62,13 +62,13 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: '{android,handheld,linux,switch,windows}'
           path: packages
           run-id: ${{ inputs.run }}
           github-token: ${{ github.token }}
       - name: Check that the games can play together
         run: |
-          files=(packages/{android,handheld,ios,linux,switch,windows}/rules.txt)
-          if [ -d packages/macos ]; then files+=(packages/macos/rules.txt); fi
+          files=(packages/{android,handheld,linux,switch,windows}/rules.txt)
           grep -H -E '^[0-9a-f]{8}$' "${files[@]}"
           for file in "${files[@]}"; do cmp packages/linux/rules.txt "$file"; done
           rm "${files[@]}"
@@ -80,13 +80,7 @@ jobs:
       - name: Put the files together with their checksums
         run: |
           mkdir release
-          mv packages/{android,handheld,ios,linux,switch,windows}/* release
-          # GitHub's Macs are the slowest machines, and nobody on another system has to wait for one that stands still or has lost its network.
-          if [ -d packages/macos ]; then
-            mv packages/macos/Dungeons-of-Infinity-and-Beyond-macOS.{dmg,zip} release
-          else
-            echo '::warning::The Mac disk image and ZIP are missing. Add both later with the new checksums.'
-          fi
+          mv packages/{android,handheld,linux,switch,windows}/* release
           cd release
           sha256sum Dungeons-* > SHA256SUMS.txt
           cat SHA256SUMS.txt

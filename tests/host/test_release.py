@@ -367,8 +367,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('workflow run files.yml --ref main -f run=5', self.asked)
         self.assertIn('run download 6 --name release-v', ' '.join(self.asked))
         self.assertIn('Wait for the Mac', self.step('mac', VERSION))
+        self.answers['api'] = json.dumps({'artifacts': [{'expired': False}]})
         self.answers['run view'] = json.dumps(right | {'jobs': [{'name': 'simulator (iPad)', 'conclusion': 'failure'}]})
-        self.assertIn('simulator (iPad): failure', self.step('files', VERSION))
+        self.assertIn('8 files', self.step('files', VERSION))
         self.answers['run view'] = json.dumps(right)
         self.asked.clear()
 
@@ -460,14 +461,17 @@ class ReleaseTests(unittest.TestCase):
         gate, mac = {'name': 'CI gate', 'status': 'completed', 'conclusion': 'success'}, {'name': 'mac', 'status': 'queued', 'conclusion': ''}
         phone, failed = {'name': 'simulator (iPhone)', 'status': 'queued', 'conclusion': ''}, {'status': 'completed', 'conclusion': 'failure'}
         works, idle = {'status': 'in_progress', 'conclusion': ''}, [{'name': 'version', 'status': 'completed', 'conclusion': 'success'}, {'name': 'release', 'status': 'completed', 'conclusion': 'skipped'}]
-        for jobs, is_enough in (([gate, mac, *idle], True), ([gate, mac, {'name': 'mac-arm', 'status': 'waiting', 'conclusion': ''}], True), ([gate, mac | works], False), ([gate | works, mac], False), ([mac], False),
+        for jobs, is_enough in (([gate, mac, *idle], True), ([gate, mac, {'name': 'mac-arm', 'status': 'waiting', 'conclusion': ''}], True), ([gate, mac | works], True), ([gate | works, mac], False), ([mac], False),
                                 ([gate, mac, {'name': 'start (linux)'} | works], False), ([gate, mac, {'name': 'unit'} | failed], False), ([gate, *idle], False),
-                                ([gate, *idle, phone], True), ([gate, *idle, phone | works], True), ([gate, mac, phone | failed], True), ([gate, mac | works, phone | works], False), ([gate, phone | {'name': 'iphone'} | works], False)):
+                                ([gate, *idle, phone], True), ([gate, *idle, phone | works], True), ([gate, mac, phone | failed], True), ([gate, mac | works, phone | works], True), ([gate, phone | {'name': 'iphone'} | works], True)):
             with self.subTest(jobs=jobs):
                 self.assertIs(workflows.only_needs_a_mac(jobs), is_enough)
         # Its Mac comes at last and finds a mistake, or none comes
         run, ends = {'databaseId': 5, 'url': 'there'}, {**failed, 'jobs': [gate, mac | failed, phone | failed]}
-        for views, wanted in (([[gate | works, mac], [gate, mac | works], ends], None), ([[gate | works, mac], [gate, mac]], ['mac: not begun']), ([[gate, mac | works], [gate, phone | works]], ['simulator (iPhone): still running']),
+        for views, wanted in (([[gate | works, mac], [gate, mac | works]], ['mac: still running']),
+                              ([[gate | works, mac], [gate, mac]], ['mac: not begun']),
+                              ([[gate, phone | works]], ['simulator (iPhone): still running']),
+                              ([ends], ['mac: failure', 'simulator (iPhone): failure']),
                               ([[gate | works], ends | {'jobs': [gate, phone | failed]}], ['simulator (iPhone): failure'])):
             answers = iter([view if isinstance(view, dict) else {'status': 'in_progress', 'conclusion': '', 'jobs': view} for view in views])
             self.answers['run view'] = lambda _: json.dumps(next(answers))
@@ -518,9 +522,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(self.git('branch', '--show-current'), 'look')
         self.assertIn('request numbers', self.step('ahead', VERSION, 'main'))
 
-    def test_the_gate_alone_cannot_replace_the_phone_or_a_failed_start(self):
+    def test_only_apple_jobs_can_finish_after_the_gate(self):
         jobs = [{'name': name, 'conclusion': 'success'} for name in ('CI gate', 'iphone')]
-        self.assertFalse(release.ready_without_mac(jobs[:1]))
+        self.assertTrue(release.ready_without_mac(jobs[:1]))
         self.assertFalse(release.ready_without_mac(jobs + [{'name': 'start (linux)', 'conclusion': 'failure'}]))
         self.assertTrue(release.ready_without_mac(jobs + [{'name': 'mac', 'conclusion': ''}]))
 
@@ -575,6 +579,10 @@ class TrialTests(unittest.TestCase):
                     release.check_packages(folder)
             write_packages(root / 'late', release.REQUIRED - release.MAC)
             self.assertFalse(release.check_packages(root / 'late'))
+            write_packages(root / 'neither', release.REQUIRED - release.MAC - {release.IPA})
+            self.assertFalse(release.check_packages(root / 'neither'))
+            write_packages(root / 'mac-only', release.REQUIRED - {release.IPA})
+            self.assertTrue(release.check_packages(root / 'mac-only'))
             write_packages(root / 'ready', release.REQUIRED)
             self.assertTrue(release.check_packages(root / 'ready'))
             (root / 'ready' / trials.MAC_ZIP).write_bytes(b'changed')

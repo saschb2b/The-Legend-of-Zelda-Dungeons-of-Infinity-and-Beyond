@@ -223,7 +223,8 @@ const systems = {
 };
 // The version of this page, until GitHub says which one is the newest that has the file
 const named = $('script[data-version]').dataset.version;
-const newest = {};
+const mac = $('script[data-version]').dataset.mac || named;
+const newest = {[systems.macos.file]: `https://github.com/${repo}/releases/download/v${mac}/${systems.macos.file}`};
 const address = file => newest[file] || `https://github.com/${repo}/releases/download/v${named}/${file}`;
 const pickers = $$('[name=platform]');
 function choose() {

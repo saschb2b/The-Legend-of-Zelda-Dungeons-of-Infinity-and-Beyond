@@ -1,6 +1,10 @@
 # The home page, and the newest version of the game in play/ (platforms/site.py). It goes online only when it is started by hand on
 # main, for a release or a pre-release: nothing reaches players before one. Anywhere else it takes the game as it is there and publishes nothing.
 name: Website
+# Keep an older site build from deploying over the one with the new Apple files.
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: false
 on:
   workflow_dispatch:
   pull_request:
@@ -41,12 +45,18 @@ jobs:
           version=${version#v}
           git worktree add --detach .build/game "$tag"
           python3 .build/game/platforms/build.py web --version "$version"
-          # The app for iPhone and iPad is made on a Mac. As long as nobody has published the release, only the checks of its tag have it
+          # Keep each Apple link on the last published package until its replacement arrives.
           if [ "$tag" != HEAD ]; then
-            gh release download "$tag" --pattern '*-iOS.ipa' --dir .build/ios || {
-              checks=$(gh run list --workflow ci.yml --branch "$tag" --json databaseId --jq '.[0].databaseId')
-              gh run download "$checks" --name "release-$tag" --dir .build/ios
-            } || echo "::warning::$tag has no app for iPhone and iPad"
+            gh api 'repos/{owner}/{repo}/releases?per_page=100' > .build/releases.json
+            newest() {
+              jq -er --arg file "Dungeons-of-Infinity-and-Beyond-$1" '
+                [.[] | select(.draft == false and .prerelease == false)
+                 | select(any(.assets[]; .name == $file and .state == "uploaded"))][0].tag_name' .build/releases.json
+            }
+            ios=$(newest iOS.ipa)
+            mac=$(newest macOS.dmg)
+            gh release download "$ios" --pattern '*-iOS.ipa' --dir .build/ios
+            export MAC_VERSION="${mac#v}"
           fi
           app=$(find .build/ios -name '*-iOS.ipa' 2> /dev/null || true)
           python3 platforms/site.py "$version" .build/game/dist/web ${app:+"$app"}

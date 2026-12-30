@@ -76,6 +76,15 @@ class SiteTest(unittest.TestCase):
         self.assertEqual((newest['version'], newest['buildVersion']), ('3.0.0', '3000099'))
         self.assertTrue(newest['downloadURL'].endswith(f'/releases/download/v3.0.0/{app.name}'))
 
+    def test_the_store_keeps_the_last_download_while_the_new_iphone_app_builds(self):
+        app = self.folder / f'{build.NAME}-iOS.ipa'
+        with ZipFile(app, 'w') as package:
+            package.writestr(f'Payload/{build.TITLE}.app/Info.plist', plistlib.dumps({'CFBundleShortVersionString': '3.0.1'}))
+        item = site.source('3.1.0', app, '2026-12-30')['apps'][0]
+        self.assertEqual(item['version'], '3.0.1')
+        self.assertEqual(item['versions'][0]['buildVersion'], str(build.one_number('3.0.1')))
+        self.assertIn('/download/v3.0.1/', item['downloadURL'])
+
     def test_the_home_page_leads_to_files_that_a_release_has(self):
         text = (site.ROOT / 'web/home.js').read_text()
         named = {f'{build.NAME}-{file}' for file in re.findall(r"own\('([\w.-]+)'\)", text)}
