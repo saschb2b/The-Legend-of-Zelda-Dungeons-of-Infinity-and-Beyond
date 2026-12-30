@@ -29,7 +29,7 @@ private:
     void draw_walls(const Frame& frame, bool upper);
     enum Scenery { kEverything, kForest, kOthers };  // all that grows there by itself, and everything else
     void draw_scenery(const Frame& frame, bool upper, const float (&from)[4], const float (&shade)[4], double top, double bottom, Scenery which = kEverything);
-    void use_shapes(const Frame& frame);
+    void use_shapes();
     void draw_things(const Frame& frame, bool upper);
     void draw_lamp(const Frame& frame, bool upper, int number);
     void draw_shape(const Frame& frame, const Stand& stand, const Matrix& move, uint32_t colour);

@@ -183,7 +183,7 @@ void test_ghosts() {
 void test_cells() {
     Stand stand;
     stand.figure = {{128, 96, 64, 96}, 200.5f, 40.25f, 4};
-    const Rectangle part = FigurePage::part_of(stand, FigurePage::kWidth, FigurePage::kHeight), place = FigurePage::place_of(stand);
+    const Rectangle part = FigurePage::part_of(stand), place = FigurePage::place_of(stand);
     check(is_near(part.left, 128.0 / FigurePage::kWidth) && is_near(part.bottom, 192.0 / FigurePage::kHeight), "a cell is a part of the page");
     check(is_near(place.left, 200.5) && is_near(place.top, 40.25), "whose corner is a place in the flat picture");
     check(is_near(place.right - place.left, 16) && is_near(place.bottom - place.top, 24), "a fine one has more pixels for the same size");

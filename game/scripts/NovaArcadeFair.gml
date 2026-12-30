@@ -320,7 +320,6 @@ function NovaFair_Ride() {
     hero.x = lerp(FromX, x + 4 + 3.5 * NovaMoved, Up); // and rocks with it
     hero.y = lerp(FromY, y + 1.6, Up);
     hero.NovaUp = NovaFairSaddle * Up + 9 * sin(pi * Up);
-    hero.NovaSits = Up == 1;
     if (Up == 0) {
         hero.x = FromX;
         hero.y = FromY;
@@ -368,7 +367,6 @@ function NovaFair_DrawRider() {
     if (!variable_instance_exists(id, "NovaUp") || NovaUp <= 0) return false;
     var left = x - sprite_xoffset, top = y - sprite_yoffset - (NovaHD_On() ? 0 : round(0.74 * NovaUp)), sits = false;
     with (oNovaFairCucco) if (State == NovaFairState.Rides && Up == 1) sits = true;
-    if (NovaOwn_DrawFlat(x, top + sprite_yoffset, true, sprite_index, image_index, sits ? NovaOwnFeet - 6 : NovaOwnPage)) return true;
     Link_PixelRender();
     if (sits) {
         // The wing does not hide all of him that is below his belt, and further back even less

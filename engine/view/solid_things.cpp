@@ -522,9 +522,7 @@ void SolidThings::draw(const Stand& stand, const TiltedCamera& camera, int flat,
     const uint32_t depth = graphics_.depth();
     if (how == kSeen && (model.is_painted || is_one_sided(model.chest))) graphics_.set_depth(depth | Graphics::kOneSided);
     if (model.is_painted) {
-        // The hero is already painted into a cell. Let the rolled edge of the crown hide the foot of the pot.
-        constexpr float kFold = 1.32f;
-        put(graphics_, "Phase", {static_cast<float>(8.0 * pot_of(stand).turned / PotForm::kSides) + stand.spun, stand.on_hat ? kFold : 0.0f});
+        put(graphics_, "Phase", static_cast<float>(8.0 * pot_of(stand).turned / PotForm::kSides));
         put(graphics_, "Middle", {static_cast<float>(kPotX), static_cast<float>(kPotY), static_cast<float>(PotLine::profile().middle)});
     }
     if (opens && how != kShaded) {

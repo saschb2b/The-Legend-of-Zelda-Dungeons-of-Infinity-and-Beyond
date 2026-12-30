@@ -16,7 +16,6 @@
 #include "view/all_around.h"
 #include "view/figures.h"
 #include "view/forms.h"
-#include "view/pots.h"
 #include "view/pumpkins.h"
 #include "view/solid_things.h"
 #include "view/thing_shapes.h"
@@ -67,7 +66,7 @@ struct Room {
         thing.lifting = lifting;
         thing.lifting.x = static_cast<int8_t>(way.x), thing.lifting.y = static_cast<int8_t>(way.y);
         const Vector there = SolidThings::seen_at(thing, camera);
-        tossing.move(stands, camera, passed, crowns);
+        tossing.move(stands, camera, passed);
         at = SolidThings::seen_at(thing, camera);
         return at - there;
     }
@@ -129,7 +128,6 @@ struct Room {
     Vector way{1, 0, 0}, side{1, 0, 0};  // where he looks to, and stands before the pot, and how his drawing has that
     TiltedCamera camera;
     Tossing tossing;
-    Tossing::Crowns crowns{};
     Vector him{100, 100, 0}, at;
 };
 
@@ -367,26 +365,6 @@ void carry() {
     check(length(room.step(Room::kBorne, 400, 300, 18)) == 0, "it is with him wherever he comes to");
 }
 
-// A load stands by its axis in the hollow, even when the eye circles the player or his feet take uneven steps.
-void on_hat() {
-    for (const double turn : {-1.0, 0.0, 90.0, 195.0}) {
-        Room room;
-        if (turn >= 0) room.look({1, 0, 0}, turn, 15);
-        for (int step = 1; step <= 40; step++) {
-            const double across = std::sin(step * 0.2), up = 19 + std::cos(step * 0.4);
-            room.crowns[0] = {across, up, step > 30 ? 90.0 : 0.0};
-            if (step > 24) room.him.x += 1.5;
-            room.lifts(step);
-            if (step < 24) continue;
-            check(room.seen().spun == (step > 30 ? 2 : 0), "the painted teeth go round with her");
-            const Vector axis = room.at + Vector{kPotX, kPotY, 0} + SolidThings::in_hands(room.seen(), kPotY, room.camera);
-            const Vector right{-room.camera.ahead().y, room.camera.ahead().x, 0};
-            const Vector seat = room.him + Vector{0, Room::kFeet, 0} + right * across + SolidThings::leaning(room.camera) * up;
-            check(room.seen().on_hat && length(axis - seat) < 0.01 && room.seen().turn.is_none(), "the pot stands upright in the hollow");
-        }
-    }
-}
-
 void fly() {
     Room room;
     room.step(Room::kStands, 100, 104);
@@ -537,7 +515,6 @@ int main() {
     drop();
     put_down();
     carry();
-    on_hat();
     fly();
     breaks();
     hide();

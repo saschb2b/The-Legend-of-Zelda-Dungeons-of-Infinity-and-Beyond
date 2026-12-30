@@ -24,7 +24,7 @@ uniform mat4 gm_Matrices[5];
 uniform vec3 Stands;    // as in kBodyCorner: where something stands whose corners start at 0, and how it is turned
 uniform vec4 Tumbled;
 uniform vec3 Middle;    // of that, from there
-uniform vec2 Phase;     // how many eighths it is turned away from the south, and how much of its foot is in a hat
+uniform float Phase;    // so many eighths its own first one is turned away from the south
 uniform vec2 Shaded;    // as in kBodyVertex
 uniform vec3 PotBall;
 uniform vec4 PotRing;
@@ -75,10 +75,6 @@ void main() {
         vec3 moves = (to + leads * wide) * near;
         place += moves;
         inside = dot(to - moves, leads);
-        if (Phase.y > 0.0) {
-            place.z = max(place.z, Phase.y);
-            inside = min(inside, place.z - Phase.y - wide);
-        }
         // The ring of its lip is small. So that one sees from above how round it is, it leans outwards for the light.
         front = normalize(front + vec3(from.xy * (0.45 * step(NECK_AT, high) / max(length(from.xy), 0.01)), 0.0));
     }
@@ -107,7 +103,7 @@ void main() {
     // A little to the left of its middle, as the game draws it
     const float kEighths = 1.2732395, kAside = 0.44;
     float eighth = atan(own_eye.x, own_eye.y + 0.0001) * kEighths - kAside;
-    on = vec4(in_TextureCoord.x - Phase.x, high, kind > 0.5 ? 4.0 : in_TextureCoord.x - eighth, kind > 0.5 && kind < 1.5 ? -max(left, 0.01) : left);
+    on = vec4(in_TextureCoord.x - Phase, high, kind > 0.5 ? 4.0 : in_TextureCoord.x - eighth, kind > 0.5 && kind < 1.5 ? -max(left, 0.01) : left);
     faces = vec2(dot(facing, way), inside);
 }
 )";

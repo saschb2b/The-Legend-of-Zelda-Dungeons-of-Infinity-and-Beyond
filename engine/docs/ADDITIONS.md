@@ -45,7 +45,7 @@ file touch/controls.png         comes along as it is. Scripts read it like a fil
 file models/lanmola/tortoise.glb      and these, too: figures that are carved (VIEW.md, "Carved")
 ```
 
-- What comes piece by piece and is not whole yet stands in `game/later.txt`, in the same form. No release has it, only the copy that `tools/stage.py` makes for tests and pictures. Scripts ask with `file_exists` whether it is there, as `NovaOwn.gml` does. It is switched on by moving its lines into `additions.txt`.
+- What comes piece by piece and is not whole yet stands in `game/later.txt`, in the same form. No release has it, only the copy that `tools/stage.py` makes for tests and pictures. Scripts ask with `file_exists` whether it is there. It is switched on by moving its lines into `additions.txt`.
 - An object's events are the scripts in `game/objects/NAME/`. They take the place of all events the object has in the original. An object without such a folder keeps the original's, that is how the Input library stays.
 - Everything not named stays as GameMaker's defaults: visible, depth 0, not persistent, not solid, collides with its sprite.
 - A picture with a size of its own has to come with all pictures of its sprite.

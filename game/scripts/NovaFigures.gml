@@ -2,12 +2,12 @@
 // once and drawn in clean steps at any size.
 
 // The characters in the order of LinkCharacter
-global.NovaCharacterNames = ["Link", "Girl", "Monkey", "Frog", "Fox", "Penguin", "Rabbit", "Wolf", "Mouse", "Taper"];
-function NovaCharacter_Name(character) { return Say(["menus.setup.heroes.1", "menus.setup.heroes.2", "menus.setup.heroes.3", "menus.setup.heroes.4", "menus.setup.heroes.5", "menus.setup.heroes.6", "menus.setup.heroes.7", "menus.setup.heroes.8", "menus.setup.heroes.9", "menus.setup.heroes.10"][character]); }
+global.NovaCharacterNames = ["Link", "Girl", "Monkey", "Frog", "Fox", "Penguin", "Rabbit", "Wolf", "Mouse"];
+function NovaCharacter_Name(character) { return Say(["menus.setup.heroes.1", "menus.setup.heroes.2", "menus.setup.heroes.3", "menus.setup.heroes.4", "menus.setup.heroes.5", "menus.setup.heroes.6", "menus.setup.heroes.7", "menus.setup.heroes.8", "menus.setup.heroes.9"][character]); }
 
 #macro NovaFigureW 24
 #macro NovaFigureH 30
-#macro NovaFigureRows (NovaCustom_Count() > LinkCharacters ? NovaCustom_Count() : LinkCharacter.Taper)
+#macro NovaFigureRows NovaCustom_Count()
 
 enum NovaPose {
     Down,
@@ -105,7 +105,6 @@ function NovaFigure_Shader(scale) {
 
 // (px, py) is the ground between the feet. `scale` is units for a pixel of the figure
 function NovaFigure_Draw(character, pose, px, py, scale, alpha = 1, colour = c_white, shade = 0.5) {
-    if (NovaOwn_Is(character)) return NovaOwn_Draw(character, pose, px, py, scale, alpha, colour, shade);
     NovaFigures_Make();
     px = NovaUI_SnapX(px - NovaFigureW / 2 * scale);
     py = NovaUI_SnapY(py - (NovaFigureH - 2) * scale);
@@ -123,7 +122,6 @@ function NovaFigure_Draw(character, pose, px, py, scale, alpha = 1, colour = c_w
 
 // The same hero upside down in a polished ground, that ends `depth` units further down
 function NovaFigure_Mirror(character, pose, px, py, scale, depth, alpha = 0.3, colour = c_white) {
-    if (NovaOwn_Is(character)) return NovaOwn_Mirror(character, pose, px, py, scale, depth, alpha, colour);
     NovaFigures_Make();
     px = NovaUI_SnapX(px - NovaFigureW / 2 * scale);
     NovaFigure_Shader(scale);

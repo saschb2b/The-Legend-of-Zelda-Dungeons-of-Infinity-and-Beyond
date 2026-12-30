@@ -4,7 +4,7 @@ draw_set_alpha(Alpha);
 
 if(ShowShadow) draw_sprite(ShadowSpr, 0, x + ShadowOffsetX, y_base + ShadowOffsetY);
 
-var _y = floor(y) + NovaOwn_LowersFind();
+var _y = floor(y);
 
 draw_sprite(sprite_index, image_index, x, _y);
 

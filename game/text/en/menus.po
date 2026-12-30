@@ -539,10 +539,6 @@ msgid "Wolf"
 msgctxt "menus.setup.heroes.9"
 msgid "Mouse"
 
-#. A hero of our own: a wandering lamp lighter with a wide hat and a long knife. Taper is their name, after the thin candle that lights others, and after the way a blade runs to its point
-msgctxt "menus.setup.heroes.10"
-msgid "Taper"
-
 #. Its rows.
 msgctxt "menus.pause.rows.1"
 msgid "Resume"
