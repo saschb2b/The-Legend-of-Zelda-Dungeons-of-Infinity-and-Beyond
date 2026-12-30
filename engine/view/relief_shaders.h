@@ -82,9 +82,9 @@ varying vec4 light;         // on what is not level, and how much of that of win
 #ifndef RELIEF_WALL
 uniform float Level;        // whether this is, and has its light from a canvas. Above 1: Relief::goes_on
 #endif
+#endif
+#endif
 uniform float Floor;        // the height of the floor that it belongs to
-#endif
-#endif
 #ifdef AROUND
 uniform vec4 Viewer;        // where the eye is that goes around the player. The last is 0: there is none
 uniform vec4 Nearby;        // of ground with a body (near_ground.h): where he is, how far away from him it begins to sink, and 1 / how much further it is gone. 0: it is something else
@@ -105,8 +105,15 @@ void main() {
     }
 #endif
 #ifdef AROUND
-    // Further down than anything of it is high. Then one sees what is painted on the floor instead.
-    if (Nearby.w > 0.0) stands.z -= 3.4 * smoothstep(0.0, 1.0, (distance(in_Position.xy, Nearby.xy) - Nearby.z) * Nearby.w);
+    // A side loses its shadow and its glint before the top goes under. Its picture slides back onto the joint below.
+    if (Nearby.w > 0.0) {
+        float settled = smoothstep(0.0, 1.0, (distance(in_Position.xy, Nearby.xy) - Nearby.z) * Nearby.w);
+        stands.z -= clamp(stands.z - Floor + 0.12, 0.0, 3.4) * settled;
+        world.z = stands.z;
+        face = mix(face, vec3(0.0, 0.0, 1.0), settled);
+        shade.xy = mix(shade.xy, vec2(1.0), settled);
+        at.xy += (in_Position.xy - drawn.xy) * settled;
+    }
 #endif
     gl_Position = gm_Matrices[4] * vec4(stands, 1.0);
 #ifdef FULL

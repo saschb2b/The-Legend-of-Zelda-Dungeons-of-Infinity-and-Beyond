@@ -18,7 +18,7 @@ class TiltedCamera;
 class NearGround {
 public:
     // So many pixels away from him it begins to sink, and there nothing is left of it.
-    static constexpr float kFrom = 118, kTill = 160;
+    static constexpr float kFrom = 34, kTill = 160;
 
     explicit NearGround(Graphics& graphics) : graphics_(graphics) {}
     ~NearGround() { clear(); }
