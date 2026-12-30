@@ -27,6 +27,7 @@ function NovaFirst_HasChosen() {
         Accessibility: ["BetweenRooms", "Shaking", "Flashes", "FlickeringFire", "DarkRooms", "DoorLight"],
         Audio: ["Vibration"],
         Controls: ["ButtonPictures", "LookInvert", "LookSpeed", "RightStick", "TouchOpacity", "TouchSize", "TouchStick"],
+        Custom: ["Characters", "Music"],
         Display: ["Camera", "FrameLimit", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "IntegerScale", "RunTimer", "Shoulder", "SmoothMotion", "SquarePixels"],
         Preferences: ["AppList", "CanSkipTitle", "Language", "Lantern", "Seasons"],
         Statistics: ["Send"],
