@@ -45,7 +45,8 @@ for(var i = 0; i < array_length(Symbols); i++) draw_sprite(Symbols[i].sprite, Sy
 MapSprite = sprite_create_from_surface(global.MapSurface, 0, 0, 256, 256, false, false, 0, 0);
 
 draw_clear_alpha(c_black, 0.0);
-draw_sprite(NovaPartyLook_Head(beyond_party_now()), 0, (oLink.House_Inside ? oLink.House_OldX : oLink.x) / 8, ((oLink.House_Inside ? oLink.House_OldY : oLink.y) / 8) + 12);
+// The map sprite can go into a copy of the game. Keep this marker ordinary and draw the visitor's choice on top at draw time.
+draw_sprite(NovaPartyLook_Painted("head", global.LinkSpr_MapIcon, beyond_party_now()), 0, (oLink.House_Inside ? oLink.House_OldX : oLink.x) / 8, ((oLink.House_Inside ? oLink.House_OldY : oLink.y) / 8) + 12);
 LinkSprite = sprite_create_from_surface(global.MapSurface, 0, 0, 256, 256, false, false, 0, 0);
 
 surface_reset_target();

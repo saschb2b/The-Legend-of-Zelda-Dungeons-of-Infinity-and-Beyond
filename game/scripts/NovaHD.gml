@@ -128,8 +128,10 @@ function NovaHD_DrawInMosaic(){
 	NovaLantern_Draw(true);
 	if(HasSword && Facing == UP) draw_sprite(Sword, Image, x, y - 16);
 	if(HasShield && Facing == UP) draw_sprite(ShieldSprite[ShieldIndex][UP], 0, ShieldX, ShieldY);
-	if(IsShock) PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, NovaPartyLook_Column(), image_index > 1, KB_In);
-	else Link_PixelRender();
+	if(IsShock){
+		var _Palette = NovaOutfit_Palette(PaletteSpr);
+		PixelRender(Lighting, Lighting, _Palette != noone, _Palette, NovaPartyLook_Column(), image_index > 1, KB_In);
+	}else Link_PixelRender();
 	draw_sprite(sprite_index, image_index, x, y);
 	shader_reset();
 	NovaLantern_Draw(false);

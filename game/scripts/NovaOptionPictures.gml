@@ -425,6 +425,14 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
         case "assist_rupees":
             for (var i = 0; i < 3; i++) NovaOptions_DrawThing(sItem_Rupee, i, px - 26 + i * 26, py + (i == 1 ? 5 : -2), 2, value ? c_white : #70667E);
             break;
+        case "custom_online":
+            NovaOptions_DrawHero(LinkCharacter.Link, NovaFigure_Walking(), px - 18, py + 1, 1.65);
+            NovaOptions_DrawHero(LinkCharacter.Monkey, NovaFigure_Walking(), px + 18, py + 1, 1.65, value ? c_white : #70667E);
+            break;
+        case "custom_outfit":
+            if (global.NovaCustom.outfit >= 0) NovaOptions_DrawHero(global.NovaCustom.outfit, NovaFigure_Walking(), px, py + 4, 2.3);
+            else NovaStage_Shade(px, py, 38, 0.6);
+            break;
         case "custom_music": NovaOptions_DrawBars(px, py - 30, value * 10, false); break;
         case "custom_files":
         case "custom_reload":

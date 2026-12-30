@@ -405,7 +405,7 @@ function NovaSides_PaintFloors(y) {
     // Shelters between two floors
     for (var i = 3; i <= 11; i += 2) if (i >= first && i < last) NovaUI_Sprite(sHUD_DungeonIcons, 3, thread + 16, y + i * step - 4);
     if (whole || first == 11) NovaSides_PaintAgahnim(thread - 17, y + 12 * step + 1.5);
-    NovaUI_Sprite(global.LinkSpr_DungeonIcon, 0, 9.5, here_y + 7, 0.75);
+    NovaUI_Sprite(NovaOutfit_Pose(beyond_party_now(), global.LinkSpr_DungeonIcon), 0, 9.5, here_y + 7, 0.75);
 }
 
 // Its diamond, with its middle at (x, y)

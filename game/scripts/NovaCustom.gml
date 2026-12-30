@@ -1,6 +1,6 @@
 // The game knows only its usual character numbers. New looks are choices on the stage, and use the first hero's rules in an adventure.
 // A file is remembered by its name on this device. Neither an index into a changing list nor the name goes into the adventure.
-global.NovaCustom = {heroes: true, music: true, sheets: [], chosen: -1, shared: false, pictures: 0, skipped: 0, songs: 0, tracks: {}, next_song: {}};
+global.NovaCustom = {heroes: true, music: true, sheets: [], chosen: -1, shared: false, online: false, outfit: -1, pictures: 0, skipped: 0, songs: 0, tracks: {}, next_song: {}};
 
 function NovaCustom_Settings() {
     global.NovaCustom.heroes = ini_read_real("Custom", "Characters", 1) == 1;
@@ -30,7 +30,7 @@ function NovaCustom_Picture(folder, filename, colours, extra) {
         NovaCustom_Skip(folder + "/Pal/" + colours[i]);
     }
     global.NovaCustom.pictures++;
-    return {sheet: sheet, palette: palette, filename: filename};
+    return {sheet: sheet, palette: palette, folder: folder, filename: filename};
 }
 
 function NovaCustom_Skip(path) {
@@ -80,6 +80,7 @@ function NovaCustom_Reload(check = false) {
     global.NovaCustom.shared = false;
     global.NovaCustom.skipped = 0;
     NovaCustom_ReadHeroes();
+    NovaOutfit_Read();
     NovaSongs_Scan(check);
     LinkSprites_Load();
 }
@@ -144,8 +145,12 @@ function NovaCustom_Menu() {
 // remake the hero from the game's pictures. The original hero stays until the next visit to the menu.
 function NovaCustom_Invite() {
     var custom = global.NovaCustom;
-    if (custom.shared || custom.pictures == 0) return;
+    if (custom.shared || (custom.pictures == 0 && !custom.online)) return;
     custom.shared = true;
+    // The local offer lives outside this copy, even when a second guest joins later.
+    custom.online = false;
+    custom.outfit = -1;
+    if (custom.pictures == 0) return;
     var changed = custom.heroes && (custom.chosen >= 0 || (array_length(custom.sheets) > 0 && custom.sheets[global.LinkCharacterIndex] != undefined));
     NovaCustom_Free();
     if (changed) {

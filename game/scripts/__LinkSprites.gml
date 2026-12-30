@@ -44,10 +44,10 @@ function LinkSprites_Load(){
 	NovaCustom_Dress();
 }
 
-function LinkSprites_Construct(_CharacterIndex){
+function LinkSprites_Construct(_CharacterIndex, _Outfit = undefined){
 
-
-	var SpriteSheet = global.LinkCharacterSpr[_CharacterIndex];
+	// A friend's picture uses the same poses in a separate drawing pass.
+	var SpriteSheet = _Outfit == undefined ? global.LinkCharacterSpr[_CharacterIndex] : _Outfit;
 
 
 	#region Stand
