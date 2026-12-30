@@ -49,7 +49,7 @@ FirstDisplay display_for(const Options& options) {
 std::string stamp(const std::string& program, Bytes pack, const FirstDisplay& display, int quality, bool bright) {
     // AMD's Windows OpenGL cache keys entries by executable path, so an in-place update keeps the cache while a moved copy starts cold.
     uint64_t path_hash = 14695981039346656037ull;
-    for (const unsigned char ch : program) path_hash = (path_hash ^ ch) * 1099511628211ull;
+    for (const char ch : program) path_hash = (path_hash ^ static_cast<unsigned char>(ch)) * 1099511628211ull;
     return EarlyShaders::fingerprint(pack, bright) + " " + std::to_string(path_hash) + " " + std::to_string(display.device) + " " +
            std::to_string(display.driver) + " " + std::to_string(quality) + (bright ? " HDR\n" : " SDR\n");
 }
