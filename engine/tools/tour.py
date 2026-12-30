@@ -347,7 +347,7 @@ WALKS = {
     'buttons': ('book', MENU, '''
         up up A R R R =options_Controls_row_0 A =buttons_row_1 @gamepad down @gamepad-item A =waits @waiting +30 Y +10 @swapped up*2 =buttons_row_12 @gamepad-reset up*5 =buttons_row_6 @gamepad-map
         down*5 =buttons_row_12 A =asks_row_0 @restore down A @restored
-        B =Controls_row_0 down A =buttons_row_1 @keyboard down*6 @keyboard-middle down*7 @keyboard-end A SELECT B B =menu_home'''),
+        B =Controls_row_0 down A =buttons_row_1 @keyboard down*6 @keyboard-middle down*7 @keyboard-end A =waits +30 @keyboard-capture SELECT B B =menu_home'''),
     # Somebody puts "Item" on Back, then on Confirm, and then "Previous bag" on Confirm. In every page X still does what the hint says, and L and R turn it
     'third': ('book', MENU, '''
         up up A R R R =options_Controls_row_0 A down A =waits +30 B +10 =says_Item_changed @on-b X =says_Item_restored A =waits +30 B +10 =says_Item_changed
