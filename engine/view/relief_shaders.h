@@ -82,13 +82,10 @@ varying vec4 light;         // on what is not level, and how much of that of win
 #ifndef RELIEF_WALL
 uniform float Level;        // whether this is, and has its light from a canvas. Above 1: Relief::goes_on
 #endif
+#endif
+#endif
 uniform float Floor;        // the height of the floor that it belongs to
-#endif
-#endif
 #ifdef AROUND
-#if defined(FULL) || defined(RELIEF_FLOOR_DRY)
-uniform float Floor;
-#endif
 uniform vec4 Viewer;        // where the eye is that goes around the player. The last is 0: there is none
 uniform vec4 Nearby;        // of ground with a body (near_ground.h): where he is, how far away from him it begins to sink, and 1 / how much further it is gone. 0: it is something else
 #endif
