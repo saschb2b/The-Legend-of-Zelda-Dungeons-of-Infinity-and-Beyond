@@ -50,7 +50,7 @@ bool has_clipboard();
 // Whether the player probably has nothing but fingers: a phone, a tablet, or the browser on one.
 bool made_for_fingers();
 
-// Whether the device always has buttons beside its touch screen, so that none have to be drawn on that: the Switch.
+// Whether the device always has buttons beside its touch screen, so that none have to be drawn on that: the Switch, and phones with letters on real keys.
 bool has_buttons_beside_screen();
 
 // Whether a game can have a window here: on computers. On handhelds, phones and in the browser the picture always fills the display.

@@ -288,6 +288,10 @@ bool made_for_fingers() {
 bool has_buttons_beside_screen() {
 #if defined(__SWITCH__)
     return true;
+#elif defined(__ANDROID__)
+    const Activity activity;
+    const jmethodID method = activity.find("hasLetterKeys", "()Z");
+    return method && activity.java->CallBooleanMethod(activity.self, method);
 #else
     return false;
 #endif

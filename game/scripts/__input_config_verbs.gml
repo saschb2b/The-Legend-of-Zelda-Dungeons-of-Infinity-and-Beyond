@@ -28,7 +28,7 @@ function __input_config_verbs()
 
 			menu_input: [input_binding_key(vk_enter), input_binding_key(vk_control)],
 
-			hud: [input_binding_key(vk_tab), input_binding_key(vk_f1)],
+			hud: beyond_letter_keys() ? [NovaKey_Letter("H"), input_binding_key(vk_tab)] : [input_binding_key(vk_tab), input_binding_key(vk_f1)], //a phone with letters on its keys has neither TAB nor F1
 
 			nova_bag_previous: [NovaKey_At("Q"), input_binding_key(vk_pageup)],
 			nova_bag_next: [NovaKey_At("E"), input_binding_key(vk_pagedown)],

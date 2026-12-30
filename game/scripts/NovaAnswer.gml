@@ -27,8 +27,8 @@ function NovaAnswer_Begin() {
 
 function NovaAnswer_Takes() {
     var tapped = NovaAltTapped();
-    if (keyboard_check(vk_alt) || keyboard_check_released(vk_alt)) return tapped && NovaKeys_Has("action", vk_alt);
-    return input_check_pressed("action") || input_check_pressed(NovaVerb_Confirm) || keyboard_check_pressed(vk_enter);
+    if (keyboard_check(vk_alt) || keyboard_check_released(vk_alt)) return tapped && (NovaKeys_Has("action", vk_alt) || (NovaMenuKeys_Own(NovaVerb_Confirm) && NovaMenuKeys_Has(NovaVerb_Confirm, vk_alt)));
+    return input_check_pressed("action") || input_check_pressed(NovaVerb_Confirm) || (keyboard_check_pressed(vk_enter) && !NovaMenuKeys_Leaves(vk_enter));
 }
 
 // What Link acts with does not say no, although it goes back on a page: ALT, or B if the player has put it there

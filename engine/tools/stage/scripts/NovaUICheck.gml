@@ -417,7 +417,7 @@ function NovaUI_CheckKeys(after) {
     NovaKeys_SettleNow();
     var items = NovaRemap_Items(Input_Index.Keyboard), seen = ["none"];
     for (var i = 0; i < array_length(items); i++) {
-        if (items[i].kind != "action") continue;
+        if (items[i].kind != "action") continue; // Confirm, Back and Pause: NovaMenuKeys_Check
         var first = NovaRemap_Key(NovaRemap_Binding(items[i].verb, Input_Index.Keyboard)), second = NovaRemap_Key(NovaRemap_Binding(items[i].verb, Input_Index.Keyboard, 1));
         NovaUI_CheckThat(items[i].label + " has a key after " + after, first != "none" || second != "none", true);
         NovaUI_CheckThat(items[i].label + " shares no key after " + after, (first != "none" && array_contains(seen, first)) || (second != "none" && (first == second || array_contains(seen, second))), false);

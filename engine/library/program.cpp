@@ -190,6 +190,9 @@ Value beyond_tell(Call& call) {
     return {};
 }
 
+// Whether this is a phone with letters on real keys, which has neither TAB nor F1.
+Value beyond_letter_keys(Call&) { return made_for_fingers() && has_buttons_beside_screen(); }
+
 const Function program_functions[] = {
     {"beyond_version", 0, 0, beyond_version},
     {"beyond_can_quit", 0, 0, beyond_can_quit},
@@ -204,6 +207,7 @@ const Function program_functions[] = {
     {"beyond_device", 0, 0, beyond_device},
     {"beyond_copy_device", 0, 0, beyond_copy_device},
     {"beyond_statistics", 0, 0, beyond_statistics},
+    {"beyond_letter_keys", 0, 0, beyond_letter_keys},
     {"beyond_statistics_answer", 1, 1, beyond_statistics_answer},
     {"beyond_tell", 1, 3, beyond_tell},
     {"beyond_app_list", 0, 0, beyond_app_list},

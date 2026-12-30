@@ -59,6 +59,7 @@ function NovaPartyPads_Step() {
     if (slot == NovaPartyKeys) NovaKeys_Step(); // which has run in the moment of the first one, who feels no key now
     else if (slot < array_length(pads) && is_struct(pads[slot])) NovaPartyPads_Tick(pads[slot], gamepad_is_connected(slot));
     NovaPartyPads_Tick(NovaPartyPads_Player());
+    if (slot == NovaPartyKeys) NovaMenuKeys_Step();
 }
 
 function NovaPartyPads_Tick(one, connected = undefined) {

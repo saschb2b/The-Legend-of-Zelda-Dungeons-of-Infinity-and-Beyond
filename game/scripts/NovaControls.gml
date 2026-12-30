@@ -1,5 +1,6 @@
 // Which button does what in menus, and how hints show buttons and keys.
-// Confirm and Back are verbs of their own that cannot be changed, so nobody can lock themselves out of a menu by remapping.
+// Confirm and Back are verbs of their own. On a controller they cannot be changed, and on a keyboard NovaMenuKeys.gml looks after them, so nobody can lock
+// themselves out of a menu by remapping.
 #macro NovaVerb_Confirm "nova_confirm"
 #macro NovaVerb_Back "nova_back"
 
@@ -10,9 +11,9 @@ function NovaProfile() { return NovaTouch_There() || NovaPad_Expected() ? "gamep
 
 function NovaBinding(verb, profile = NovaProfile()) {
     var binding = input_binding_get(verb, 0, 0, profile), other = input_binding_get(verb, 0, 1, profile);
-    if (binding.__type == undefined || (other.__type == "key" && NovaKeys_Named(verb))) binding = other;
-    // Three keys go back, and all signs name ESC
-    if (verb == NovaVerb_Back && binding.__type == "key") return input_binding_get("menu_access", 0, 0, profile);
+    if (binding.__type == undefined || (other.__type == "key" && !(NovaMenuKeys_Is(verb) && NovaMenuKeys_Own(verb)) && NovaKeys_Named(verb))) binding = other;
+    // Three keys go back, and all signs name ESC, unless the player has chosen one
+    if (verb == NovaVerb_Back && binding.__type == "key" && !NovaMenuKeys_Own(verb)) return input_binding_key(vk_escape);
     return NovaBinding_Here(verb, binding);
 }
 
@@ -44,6 +45,12 @@ function NovaKeyLabel(binding) {
             case vk_pagedown: return Say("options.keys.page_down");
             case vk_space: return Say("options.keys.space");
             case vk_tab: return Say("options.keys.tab");
+            case 20: return "CAPS";
+            case 93: return "MENU";
+            case 230: return "SYM";
+            case 231: return "FN";
+            case 232: case 233: case 234: return "KEY " + string(binding.__value - 231);
+            case 226: return "< >";
             case vk_backspace: return Say("options.keys.backspace");
             case vk_delete: return Say("options.keys.delete");
             case vk_insert: return Say("options.keys.insert");
@@ -171,15 +178,20 @@ function NovaDirectionBinding(verb) {
 // START and A both confirm, hints show A. And of the four keys ENTER, but not in the bag: that is the key that closes it
 function NovaConfirmBinding() {
     if (instance_exists(oInventory)) return NovaBinding(NovaVerb_Confirm);
+    if (NovaMenuKeys_Own(NovaVerb_Confirm) && NovaBinding(NovaVerb_Confirm).__type == "key") return NovaBinding(NovaVerb_Confirm);
     var first = input_binding_get("menu_input", 0, 0, NovaProfile()), second = input_binding_get("menu_input", 0, 1, NovaProfile());
     return first.__type == "key" || second.__type == undefined ? first : second;
 }
 
-// ALT is Back, and ALT+ENTER changes to a window
-function NovaConfirmPressed() { return !keyboard_check(vk_alt) && (input_check_pressed("menu_input") || input_check_pressed(NovaVerb_Confirm)); }
+// ALT is Back, and ALT+ENTER changes to a window. The player may also confirm with ALT
+function NovaConfirmPressed() {
+    if (NovaMenuKeys_Own(NovaVerb_Confirm) && NovaMenuKeys_Has(NovaVerb_Confirm, vk_alt) && NovaAltTapped()) return true;
+    return !keyboard_check(vk_alt) && (input_check_pressed("menu_input") || input_check_pressed(NovaVerb_Confirm));
+}
 function NovaBackPressed() {
     if (keyboard_check_pressed(vk_escape)) return true;
     if (!keyboard_check(vk_alt) && !keyboard_check_released(vk_alt)) return input_check_pressed(NovaVerb_Back);
+    if (NovaMenuKeys_Own(NovaVerb_Back) && !NovaMenuKeys_Has(NovaVerb_Back, vk_alt)) return false;
     return NovaAltTapped();
 }
 

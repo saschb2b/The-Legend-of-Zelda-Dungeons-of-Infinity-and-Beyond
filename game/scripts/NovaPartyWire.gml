@@ -301,6 +301,8 @@ function NovaPartyWire_Arrive() {
         if (input_profile_verify(mine.InputProfile_Gamepad, "gamepad")) input_profile_import(mine.InputProfile_Gamepad, "gamepad");
         if (input_profile_verify(mine.InputProfile_Keyboard, "keyboard")) input_profile_import(mine.InputProfile_Keyboard, "keyboard");
         NovaKeys_GiveWay();
+        global.Users[global.UserIndex].MenuKeys = mine[$ "MenuKeys"] ?? {};
+        NovaMenuKeys_Put();
     }
     NovaButtons_Select(player);
     NovaPage_Forget();

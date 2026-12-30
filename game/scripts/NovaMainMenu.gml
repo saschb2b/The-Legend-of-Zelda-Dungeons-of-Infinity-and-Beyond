@@ -63,6 +63,7 @@ function NovaMenu_SelectPlayer(player) {
     input_profile_import(global.Users[player].InputProfile_Gamepad, "gamepad");
     input_profile_import(global.Users[player].InputProfile_Keyboard, "keyboard");
     NovaKeys_GiveWay();
+    NovaMenuKeys_Put();
     NovaButtons_Select(player);
     NovaPage_Forget();
     NovaMenu_RememberPlayer();

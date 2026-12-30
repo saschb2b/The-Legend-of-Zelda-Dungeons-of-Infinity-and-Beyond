@@ -726,11 +726,11 @@ function NovaOptions_DrawHints(state) {
     }
     if (state.page == "device") {
         if (state.capture) {
-            NovaMenu_Hints([{binding: NovaBinding("menu_access"), label: Say("menus.hint.cancel")}], "");
+            NovaMenu_Hints([{binding: state.device == Input_Index.Keyboard ? input_binding_key(vk_escape) : NovaBinding("menu_access"), label: Say("menus.hint.cancel")}], "");
             return;
         }
         var item = NovaRemap_Items(state.device)[state.bind_focus];
-        if (item.kind == "action" && NovaRemap_Changed(item.verb, state.device)) array_push(prompts, NovaHint_Item(Say("options.hint.reset")));
+        if (NovaRemap_HasKeys(item) && NovaRemap_Changed(item.verb, state.device)) array_push(prompts, NovaHint_Item(Say("options.hint.reset")));
         array_push(prompts, NovaHint_Select(item.kind == "reset" ? undefined : Say("options.hint.remap")));
     } else array_push(prompts, NovaHint_Select());
     NovaMenu_Hints(prompts);

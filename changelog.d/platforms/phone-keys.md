@@ -1,0 +1,1 @@
+- **A phone with real keys gets the whole screen.** On a phone with a built-in letter keyboard, such as the Titan 2, no touch buttons cover the game any more. Every button can go on SYM, FN and the other keys of the phone.
