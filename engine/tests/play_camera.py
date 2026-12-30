@@ -5,6 +5,8 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
 
 GAMES = {
     'ice': (7, ['340 place 211 280', '342 face right', '440 auto ice 1 0']),
@@ -43,6 +45,7 @@ def play(program, pack, original, name, behind):
 
 
 if __name__ == '__main__':
+    fill_memory()
     if len(sys.argv) != 4:
         sys.exit(__doc__)
     for game in GAMES:
