@@ -88,3 +88,29 @@ function NovaNet_Likes(frame) {
     array_sort(globals, true);
     for (var i = 0; i < array_length(globals); i++) show_debug_message("[like] " + string(frame) + " global " + globals[i] + " " + NovaNet_Short(variable_instance_get(global, globals[i])));
 }
+
+// A copy from another graphics driver can have different numbers for the same uniforms.
+// Give the copy wrong numbers even when the tour runs on one device.
+function NovaNet_CheckUI(away) {
+    NovaUI_Init();
+    var ui = global.NovaUI, letters = ui.letters;
+    ui.panel.glass = -2;
+    ui.letters_u.size = -2;
+    ui.sprite_u.body = -2;
+    ui.serif_edge = -2;
+    NovaStage_Init();
+    NovaParchment_Init();
+    global.NovaStage.tone = -2;
+    global.NovaParchment.sheet = -2;
+    NovaPartyWire_Restore(away);
+    NovaStage_Init();
+    NovaParchment_Init();
+    ui = global.NovaUI;
+    if (ui.panel.glass != shader_get_uniform(shd_NovaPanel, "u_Glass") ||
+        ui.letters_u.size != shader_get_uniform(shd_NovaLetters, "u_Size") ||
+        ui.sprite_u.body != shader_get_uniform(shd_NovaSprite, "u_Body") ||
+        ui.serif_edge != shader_get_uniform(shd_NovaSerif, "u_Edge") ||
+        global.NovaStage.tone != shader_get_uniform(shd_NovaSoft, "u_Tone") ||
+        global.NovaParchment.sheet != shader_get_uniform(shd_NovaParchment, "u_Sheet")) throw "the menu kept the other device's uniform numbers";
+    if (ui.letters != letters) throw "the menu made its font again";
+}
