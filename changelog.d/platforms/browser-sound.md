@@ -1,1 +1,0 @@
-- **In the browser you hear the sword as it swings.** On browsers with their own sound thread, the music keeps playing even while the next picture takes a moment.

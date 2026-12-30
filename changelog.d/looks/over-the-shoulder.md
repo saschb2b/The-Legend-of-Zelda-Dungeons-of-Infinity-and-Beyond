@@ -1,1 +1,0 @@
-- **Look over either shoulder in Behind Link.** Choose the side under Display. Locking on stays close, low fences stay visible and shop prices sit above the goods. The sky stays level as you turn. Ice, pool and Cucco Hop switch to a view from above until you leave.

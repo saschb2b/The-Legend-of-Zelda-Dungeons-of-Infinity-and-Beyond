@@ -1,1 +1,0 @@
-- **Window light** casts the shadow of the throne's back onto its seat and the stone fairy's wing across her pool.

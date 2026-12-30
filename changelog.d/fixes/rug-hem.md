@@ -1,1 +1,0 @@
-- **The gold border on the merchant’s rug is whole again.** Where the rug touches a red pool in the fortress, the ends of its fringe darken in the liquid.

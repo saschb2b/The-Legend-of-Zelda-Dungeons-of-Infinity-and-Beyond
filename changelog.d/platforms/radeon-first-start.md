@@ -1,1 +1,0 @@
-- **A Radeon on Windows prepares several parts of the picture at once.** After an update the opening light shows how far the first start has come.

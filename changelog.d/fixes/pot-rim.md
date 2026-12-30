@@ -1,1 +1,0 @@
-- **The gold rim of a clay pot stays whole.** A black band could appear across it when the pot rocked or you carried it.

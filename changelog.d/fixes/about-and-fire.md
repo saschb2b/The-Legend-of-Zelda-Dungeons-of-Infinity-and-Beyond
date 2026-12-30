@@ -1,1 +1,0 @@
-- **About** shows the picture quality and speed in the language of the game. Firelight stays steady while the device asks for less motion, even with *Flickering fire* on.

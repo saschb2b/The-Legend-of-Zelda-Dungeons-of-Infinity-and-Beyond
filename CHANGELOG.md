@@ -6,6 +6,70 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.1.0 (2026-12-30)
+
+Up to four friends can explore the same dungeon on separate devices at home. In Rebel Village, take a turn at the ice table or step onto the dance floor. Back in the dungeon, choose a shoulder or strike with the right stick from above. [Its page](docs/releases/v3.1.0.md) has pictures.
+
+### Highlights
+
+- **Up to four friends can play on separate devices on the same home network.** Choose **Together** and share the four pictures on the invitation. In the browser you can still play together on one screen.
+- **You can try an internet invitation again.** If the connection fails, the four pictures still work at home. Choose **Try again** to invite friends online while everyone at home keeps playing.
+- **Play at the new table of ice in the arcade hall, alone or with up to three friends on one screen or online.** Push the disc with the stick or a finger and bank it off the sides. Light five lamps to win. The boy in the green cap takes the spare pole.
+- **Cucco Hop for two.** Follow the arrows in the arcade hall and hop onto the plate that lights up. Dance with the girl or with a friend. With three or four, take turns every round.
+- **Strike with the right stick while you walk on.** Push it from above to strike in that direction, and hold it to keep striking while B keeps charging and spinning as on the SNES. Link now looks where the left stick points most across eight even directions, while D-pads and keys stay unchanged. A new **Right stick** row under **Options > Controls** switches it off.
+- **Look over either shoulder in Behind Link.** Choose the side under Display. Locking on stays close, low fences stay visible and shop prices sit above the goods. The sky stays level as you turn. Ice, pool and Cucco Hop switch to a view from above until you leave.
+- **The behind-Link camera stays steady when running and turning near dungeon walls and corners.** Running toward or alongside a wall no longer lifts the view up the wall, and turning or reversing near a corner holds a calm height instead of pumping up and down.
+- **When the camera behind Link goes out over a wall, the walls you look at stay upright.** Only the wall below the camera gives way, and braziers, chests and other objects on the floor stay straight. Looking steeply down over an interior wall now shows a finished stone top instead of a dark blade across the room.
+- **Show your time beneath the hearts.** Turn on Run timer in Options > Display to follow the same clock that records your best time.
+
+### Rebel Village and its arcade
+
+- **The cobbles at the east end of the village now give way to a worn sandy path.**
+  A few loose stones lie in the grass on either side.
+- **More village furniture to change in Blender.** Try the square stool, three kinds of barrel and two tree stump tables.
+
+### Looks and sound
+
+- **The view behind Link stays steadier when you target a sandworm.** The gold arrow sits closer to its head. Link can turn to strike as it passes without swinging the whole room around him.
+- **The dark line that moved ahead of Link on stone roads has faded away.**
+  From behind him, the sides of each stone now catch less light as the road recedes.
+
+### Handhelds, PCs, phones and the browser
+
+- **In the browser you hear the sword as it swings.** On browsers with their own sound thread, the music keeps playing even while the next picture takes a moment.
+- **The game gets the forest and castle ready before the title opens.** After installing an update or starting for the first time, you may see the opening light for half a minute. After ten seconds it says “Getting ready. The first start takes longest.” A fast graphics card can now start at Best straight away. Continue and joining a friend also give the game time to finish the first room in the dark.
+- **The forest opens without waiting for the castle.** If the graphics driver still has work to do, a small light stays on the dark stairs until the entrance is ready. After a second it says “Loading”. After an update on Windows the old game has time to close so the new one can use what the driver has saved.
+- **The arcade and rooms full of lamps run more smoothly on weak devices.** They look exactly as before.
+- **Dungeons and open areas run more smoothly on weak devices in Low quality.** Everything looks exactly as before.
+- **The very first start after an install or graphics driver update is much shorter.** Floors, walls, water, windows, figures and the forest look exactly as before.
+- **A Radeon on Windows prepares several parts of the picture at once.** After an update the opening light shows how far the first start has come.
+- **The game leaves room for other programs on a Radeon PC.** It starts fewer copies when memory is short and shares the remaining work as each copy finishes a shader.
+
+### Installing and updates
+
+- **RecompLauncher can install the game on a Mac from a ZIP.** On all three desktop systems the game uses the launcher's folder even when you turn off its command line. The launcher handles updates and leaves caches out of your backups.
+
+### Fixes
+
+- **About** shows the picture quality and speed in the language of the game. Firelight stays steady while the device asks for less motion, even with *Flickering fire* on.
+- **Window light** casts the shadow of the throne's back onto its seat and the stone fairy's wing across her pool.
+- **The cliffs of the village look like rock.** Behind the statues at the gate and along the other edges they now break into uneven ledges, in summer and in
+  winter.
+- **A short look at the title no longer switches HDR off on Windows.** Whoever closed the game within the first half minute of play started without HDR the next
+  time, on a good display, too. Now the game looks for itself whether its pictures get to the display. If they do, HDR stays for two more starts, and for good as
+  soon as somebody plays on. A screen that stays black still switches it off.
+- **A soldier’s mace disappears with him when friends move between rooms.** It could cause an error after he was gone.
+- **The title could take minutes to appear on some Macs after an update.** Even if you played an earlier version, the game now checks once how long your Mac
+  takes to draw the rooms. If it takes too long, the game starts in the flat view. You can turn HD-2D back on in Options.
+- **Switching graphics quality reuses old tile buffers instead of keeping them around.** Changing HD-2D quality repeatedly no longer builds up extra GPU tile memory.
+- **A missing key in an older keyboard profile no longer stops the menu from opening.** Your other key choices stay in place.
+- **A damaged stack of items now brings up a warning when you continue.** The game keeps the saved adventure untouched.
+- **The gold rim of a clay pot stays whole.** A black band could appear across it when the pot rocked or you carried it.
+- **The stonework above the prison cells goes on into the dark.** In a tall window a black patch used to cut it short between two alcoves.
+- **The gold border on the merchant’s rug is whole again.** Where the rug touches a red pool in the fortress, the ends of its fringe darken in the liquid.
+- **The upper walls now meet at both corners of a pillar between two alcoves.** From either end of a long hall you can see the stonework wrap around the pillar. This also closes a black gap above the red pools in the fortress.
+- **Teleporter tiles stay clearly visible in water.** Where a warp lies on a flooded floor, its gold diamond and dark rim remain legible while the water still moves around it.
+
 ## 3.0.1 (2026-12-29)
 
 Walk right up to a shop counter. You can read the prices even when a friend is about to join. This small update also puts the buttons back where you want them on a phone and gets you into the game sooner on Low.
