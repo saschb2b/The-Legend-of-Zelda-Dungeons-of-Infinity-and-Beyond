@@ -216,7 +216,7 @@ bool Session::waiting_for_knock(double now) const {
     return host_ && reported_ && !played_ && at_home() && now - opened_ >= 10 && meeting_->visit(1) == first_visit_;
 }
 
-void Session::step(double now) {
+void Session::step(double now, bool defer_if_ready) {
     if (!meeting_) return;
     meeting_->step(now);
     if (host_ && !reported_ && code(0) >= 0) {
@@ -241,7 +241,7 @@ void Session::step(double now) {
         if (auto wire = meeting_->take_wire()) packets_ = std::make_unique<Packets>(std::move(wire), false, now, 1, most_);
     }
     if (!packets_) return;
-    packets_->step(now);
+    packets_->step(now, defer_if_ready);
     if (host_) {
         bool any = false;
         for (int i = 1; i < most_; ++i) {
@@ -259,6 +259,10 @@ void Session::step(double now) {
         }
     }
     if (packets_->gone()) lost(packets_->other_version() ? Meeting::Why::kOtherVersion : Meeting::Why::kGone);
+}
+
+void Session::flush(double now) {
+    if (packets_ && packets_->flush(now) && meeting_) meeting_->step(now);
 }
 
 void Session::lost(Meeting::Why reason) {

@@ -349,6 +349,202 @@ void broken() {
     check(two.has_game() && two.take_game() == Block(1024, 33), "a whole packet, twice");
 }
 
+void flush_immediate() {
+    Line line;
+    line.latency = 1;
+    Packets host(std::make_unique<End>(line, 0), true, 0), guest(std::make_unique<End>(line, 1), false, 0);
+    for (; line.tick < 200; ++line.tick) {
+        const double now = line.tick / 1000.0;
+        for (auto* side : {&host, &guest}) {
+            side->step(now);
+            if (side->wants_game()) side->give_game(Block(42, 7));
+            if (side->has_game()) side->take_game();
+        }
+        if (host.ready() && guest.ready()) break;
+    }
+    check(host.ready() && guest.ready(), "both ready before flush check");
+    // Align past any packet already in flight.
+    for (int k = 0; k < 20; ++k) {
+        ++line.tick;
+        const double now = line.tick / 1000.0;
+        host.step(now);
+        guest.step(now);
+    }
+    line.count = 0;  // keep the single flushed packet from hitting the synthetic 1-in-20 drop
+    const int before = line.buttons[0];
+    const double now = line.tick / 1000.0;
+    host.step(now, true);
+    check(line.buttons[0] == before, "defer skips sending stale buttons when ready");
+    const uint32_t mark = 0x12345u;
+    host.finish({mark, 0, 0, 0, 0});
+    check(host.flush(now + 0.001), "flush sends freshly finished buttons right away");
+    check(line.buttons[0] == before + 1, "flush wrote one packet immediately");
+    // Deliver 1 ms later and confirm the guest receives it without waiting a full frame.
+    line.tick += 2;
+    guest.step(line.tick / 1000.0);
+    while (guest.ready() && guest.held(0).down != mark) guest.finish({});
+    check(guest.ready() && guest.held(0).down == mark, "guest received flushed input right away");
+
+    // When not ready (stalled), step(now, true) must still transmit.
+    while (host.ready()) host.finish({});
+    check(!host.ready(), "host stalled waiting for guest");
+    line.tick += 30;
+    const int stalled = line.buttons[0];
+    host.step(line.tick / 1000.0, true);
+    check(line.buttons[0] == stalled + 1, "defer still sends when stalled");
+}
+
+void pacing_jitter() {
+    // Real monitor cadences on an Epic-paced wire (64 pkt/s): average <= 62.5 Hz, but individual steps arrive in 12-14 ms.
+    const std::vector<std::vector<double>> cadences = {
+        {13.89, 13.89, 20.83, 13.89, 20.83},              // 144 Hz (avg 60 Hz)
+        {12.12, 18.18, 18.18, 18.18},                     // 165 Hz (avg 60 Hz)
+        {13.33, 13.33, 13.33, 13.33, 26.67},              // 75 Hz (avg 62.5 Hz)
+    };
+    for (size_t c = 0; c < cadences.size(); ++c) {
+        Line line;
+        line.paced = true;
+        line.latency = 1;
+        Packets host(std::make_unique<End>(line, 0), true, 0), guest(std::make_unique<End>(line, 1), false, 0);
+        double ms = 0;
+        for (int n = 0; n < 40; ++n) {
+            ms += 16.0;
+            line.tick = static_cast<int>(ms);
+            host.step(ms / 1000.0);
+            guest.step(ms / 1000.0);
+            if (host.wants_game()) host.give_game(Block(42, 0));
+            if (guest.has_game()) guest.take_game();
+            if (host.ready()) host.finish({});
+            if (guest.ready()) guest.finish({});
+        }
+        const auto& pattern = cadences[c];
+        const double window_start = ms;
+        const int sent_start = line.buttons[0];
+        int held_back = 0;
+        for (int step = 0; step < 300; ++step) {
+            ms += pattern[static_cast<size_t>(step) % pattern.size()];
+            line.tick = static_cast<int>(ms);
+            const double now = ms / 1000.0;
+            guest.step(now, true);
+            if (guest.ready()) {
+                guest.finish({});
+                guest.flush(now + 0.0005);
+            }
+            host.step(now, true);
+            if (host.ready()) {
+                host.finish({static_cast<uint32_t>(step + 1)});
+                const bool sent = host.flush(now + 0.0005);
+                if (step >= 10 && !sent) ++held_back;
+            }
+        }
+        const double seconds = (ms - window_start) / 1000.0;
+        const int sent = line.buttons[0] - sent_start;
+        check(held_back == 0, "cadence " + std::to_string(c) + " held back " + std::to_string(held_back) + " steps");
+        check(sent <= static_cast<int>(seconds * 64) + 1, "cadence " + std::to_string(c) + " stayed within 64 pkt/s (" + std::to_string(sent) + ")");
+    }
+}
+
+void lossless_shrink() {
+    Line line;
+    line.latency = 4;  // ~133 ms RTT at 60 Hz ticks -> delay grows to 5+
+    Packets host(std::make_unique<End>(line, 0), true, 0), guest(std::make_unique<End>(line, 1), false, 0);
+    int peak = 0;
+    int sent_taps = 0, host_taps = 0, guest_taps = 0;
+    bool prev_host = false, prev_guest = false;
+    bool shrinking = false;
+    for (; line.tick < 2400; ++line.tick) {
+        const double now = line.tick / 60.0;
+        if (line.tick == 600) {
+            line.latency = 1;  // drop RTT so delay shrinks back to 2
+            shrinking = true;
+        }
+        for (auto* side : {&host, &guest}) {
+            side->step(now, true);
+            if (side->wants_game()) side->give_game(Block(64, 5));
+            if (side->has_game()) side->take_game();
+            if (!side->ready()) continue;
+            const bool tap_now = (side->held(0).down & (1u << 15)) != 0;
+            if (side == &host) {
+                if (tap_now && !prev_host) ++host_taps;
+                prev_host = tap_now;
+            } else {
+                if (tap_now && !prev_guest) ++guest_taps;
+                prev_guest = tap_now;
+            }
+            uint32_t down = 0;
+            if (side == &host && shrinking && line.tick % 4 == 0) {
+                down = 1u << 15;
+                ++sent_taps;
+            }
+            side->finish({down, 0, 0, 0, 0});
+            side->flush(now + 0.001);
+            peak = std::max(peak, side->delay());
+        }
+    }
+    // Drain the remaining delay buffer so all sent taps execute.
+    for (int extra = 0; extra < 40; ++extra) {
+        ++line.tick;
+        const double now = line.tick / 60.0;
+        for (auto* side : {&host, &guest}) {
+            side->step(now, true);
+            if (!side->ready()) continue;
+            const bool tap_now = (side->held(0).down & (1u << 15)) != 0;
+            if (side == &host) {
+                if (tap_now && !prev_host) ++host_taps;
+                prev_host = tap_now;
+            } else {
+                if (tap_now && !prev_guest) ++guest_taps;
+                prev_guest = tap_now;
+            }
+            side->finish({});
+            side->flush(now + 0.001);
+        }
+    }
+    check(peak >= 5 && host.delay() == 2 && guest.delay() == 2, "delay peaked at " + std::to_string(peak) + " and shrank to " + std::to_string(host.delay()));
+    check(sent_taps > 100 && host_taps == sent_taps && guest_taps == sent_taps,
+          "no 1-step taps dropped during shrink: sent " + std::to_string(sent_taps) + ", host " + std::to_string(host_taps) + ", guest " + std::to_string(guest_taps));
+}
+
+void behind_catchup() {
+    Line line;
+    line.latency = 1;
+    Packets host(std::make_unique<End>(line, 0), true, 0), guest(std::make_unique<End>(line, 1), false, 0);
+    bool synced = false;
+    for (; line.tick < 200 && !synced; ++line.tick) {
+        const double now = line.tick / 60.0;
+        for (auto* side : {&host, &guest}) {
+            side->step(now, true);
+            if (side->wants_game()) side->give_game(Block(42, 3));
+            if (side->has_game()) side->take_game();
+            if (side == &guest && guest.ready() && guest.frame() >= 10 && guest.plays(1) && !guest.away(1) && !guest.behind()) {
+                synced = true;
+                break;
+            }
+            if (side->ready()) {
+                side->finish({});
+                if (side == &guest && side->behind()) side->finish({});
+                side->flush(now + 0.001);
+            }
+        }
+    }
+    check(synced && guest.plays(1) && !guest.away(1) && !guest.behind(), "guest playing in sync");
+    // Host advances 3 steps while guest pauses stepping (e.g. hitch or clock drift), still receiving packets.
+    const uint32_t paused_at = guest.frame();
+    for (int k = 0; k < 12; ++k) {
+        ++line.tick;
+        const double now = line.tick / 60.0;
+        host.step(now, true);
+        if (host.ready() && host.frame() < paused_at + 3) {
+            host.finish({});
+            host.flush(now + 0.001);
+        }
+        guest.step(now);
+    }
+    check(guest.behind() && !guest.catching_up(), "active guest lagging behind host signals behind()");
+    while (guest.behind()) guest.finish({});
+    check(!guest.behind(), "guest caught up within one step of host");
+}
+
 }  // namespace
 
 int main() {
@@ -368,5 +564,9 @@ int main() {
     two_only();
     home_packets();
     broken();
+    flush_immediate();
+    pacing_jitter();
+    lossless_shrink();
+    behind_catchup();
     return result();
 }
