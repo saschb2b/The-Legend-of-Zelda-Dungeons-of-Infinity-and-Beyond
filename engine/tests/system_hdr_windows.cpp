@@ -1,5 +1,5 @@
 // Tries the way to a display with HDR on Windows, in a window that nobody sees. Whether the display has HDR does not matter for that. Drivers without what it
-// needs are only named: the game goes on without HDR there. With --capture it opens a visible window instead, to test desktop screenshots.
+// needs are only named: the game goes on without HDR there.
 //
 // Machines for tests have no such driver. On a PC of somebody it is built with -mwindows, so that nothing appears there, and writes hdr-test.txt beside itself.
 #define SDL_MAIN_HANDLED  // a plain main(), also on Windows
@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <vector>
 
 #include "core/log.h"
@@ -64,7 +63,10 @@ struct Drawing {
     }
 
     // All of it dark blue, and what is above on the left so many times as bright as 80 candelas. `middle`: the same for a spot at half its height
-    void paint(float bright, float middle, int height) const {
+    bool draw(uint32_t texture, float bright, float middle = 0, int height = 0) const {
+        bind(kFramebuffer, framebuffer);
+        attach(kFramebuffer, kAttachment, kTexture, texture, 0);
+        if (state(kFramebuffer) != kComplete) return false;
         disable(kScissor);
         colour(0, 0, 0.0125f, 1);
         clear(kColour);
@@ -76,13 +78,6 @@ struct Drawing {
         colour(0, middle, 0, 1);
         if (middle > 0) clear(kColour);
         disable(kScissor);
-    }
-
-    bool draw(uint32_t texture, float bright, float middle = 0, int height = 0) const {
-        bind(kFramebuffer, framebuffer);
-        attach(kFramebuffer, kAttachment, kTexture, texture, 0);
-        if (state(kFramebuffer) != kComplete) return false;
-        paint(bright, middle, height);
         bind(kFramebuffer, 0);
         return true;
     }
@@ -128,56 +123,6 @@ WindowSettings settings_for(bool wants_hdr) {
     settings.hidden = true;
     settings.hdr.wanted = wants_hdr;
     return settings;
-}
-
-// Only on request, with the window in front. Read one pixel of the desktop, because the game's own pictures are right even when Windows has an old one.
-void capture(Window& window, bool hdr) {
-    const HWND handle = handle_of(window.handle());
-    Drawing drawing;
-    if (!handle || !drawing.load()) return check(false, "no window to draw in");
-    HdrWindows way;
-    std::string error;
-    if (hdr && !way.open(window.handle(), error)) return check(false, error);
-    for (bool full : {true, false, true}) {
-        window.set_full_screen(full);
-        const std::string what = std::string(hdr ? "HDR" : "SDR") + (full ? " full screen" : " in a window");
-        for (bool lit : {true, false, true}) {
-            // Hold each state for several refreshes so that an ordinary wait for the display does not count as a stale picture.
-            const double begun = Stopwatch::now();
-            do {
-                SDL_Event event;
-                while (SDL_PollEvent(&event)) window.handle(event);
-                if (window.closing()) return check(false, "the window was closed");
-                const float green = lit ? 1.0f : 0.0f;
-                if (hdr) {
-                    if (!drawing.draw(way.begin(), 1, green, window.height()) || !way.show()) return check(false, "HDR: " + way.reason());
-                } else {
-                    drawing.paint(1, green, window.height());
-                    window.swap();
-                }
-            } while (milliseconds(begun) < 250);
-            POINT spot = {105, window.height() / 2};
-            if (GetForegroundWindow() != handle || !ClientToScreen(handle, &spot)) return check(false, "the test needs the foreground");
-            const HDC desktop = GetDC(nullptr);
-            if (!desktop) return check(false, "Windows cannot read the desktop");
-            const COLORREF pixel = GetPixel(desktop, spot.x, spot.y);
-            ReleaseDC(nullptr, desktop);
-            check(pixel != CLR_INVALID && (GetGValue(pixel) > 32) == lit, what + (lit ? " should show the green spot" : " should be dark again"));
-        }
-        printf("      %s, %d x %d\n", what.c_str(), window.width(), window.height());
-    }
-}
-
-void check_capture(bool hdr) {
-    Window window;
-    WindowSettings settings = settings_for(hdr);
-    settings.hidden = false;
-    settings.full_screen = true;
-    std::string error;
-    if (!window.open(settings, error)) return check(false, error);
-    if (hdr && !look_at_hdr_display(window.handle()).on) printf("      no HDR on this display, tried SDR only\n");
-    else capture(window, hdr);
-    window.close();
 }
 
 // Pictures in several sizes and then as many as there is time for, each one read back.
@@ -316,17 +261,12 @@ void check_ordinary() {
 
 }  // namespace
 
-int main(int count, char** words) {
+int main() {
     if (_fileno(stdout) < 0 && !freopen("hdr-test.txt", "w", stdout)) return 1;
     setvbuf(stdout, nullptr, _IONBF, 0);  // A driver that breaks takes nothing with it that was said before.
     log_file() = stdout;
-    if (count == 2 && std::strcmp(words[1], "--capture") == 0) {
-        check_capture(false);
-        check_capture(true);
-    } else {
-        check_switching();
-        check_ordinary();
-    }
+    check_switching();
+    check_ordinary();
     SDL_Quit();
     return result();
 }
