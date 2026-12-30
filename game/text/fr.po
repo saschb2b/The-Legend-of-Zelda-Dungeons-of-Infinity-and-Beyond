@@ -6993,10 +6993,15 @@ msgctxt "setup.other_things"
 msgid "There are other things in {folder}, so the folder savedata is still there. Please delete it yourself if it belongs to this game."
 msgstr "Il y a d'autres choses dans {folder}, le dossier savedata est donc toujours là. Supprimez-le vous-même s'il appartient à ce jeu."
 
-#. One line under the opening light if the game needs more than ten seconds to prepare its pictures
+#. One line under the opening light if the game needs more than two seconds to prepare its pictures, or on the dark stairs
 msgctxt "start.preparing"
 msgid "Getting ready. The first start takes longest."
 msgstr "Préparation du jeu. Le premier lancement est le plus long."
+
+#. One line under the light when the player switches camera or HD-2D quality for the first time
+msgctxt "start.preparing.view"
+msgid "Preparing this view. Only the first time takes this long."
+msgstr "Préparation de cette vue. Seule la première fois est aussi longue."
 
 #. One word in small letters under a little light, while the game opens or a floor is made
 msgctxt "start.wait"

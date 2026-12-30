@@ -260,6 +260,7 @@ void test_waiting(Graphics& graphics, Quality quality) {
     shaders.go_around(false);
     shaders.ask_for(quality);
     check(shaders.are_missing() == (deferred > 0), name + ": even behind him the castle waits until the stairs");
+    check(shaders.for_rooms().size() == deferred, name + ": for_rooms names the missing indoor Behind Link shaders too");
     while (shaders.work()) {}
     check(shaders.ready(quality) && shaders[ShaderSet::kRelief] == own && !shaders.has(ShaderSet::kAroundPlant), name + ": and then it is there, and the game's own view has what it had");
     shaders.go_around(true);
@@ -298,6 +299,16 @@ void test_share(Graphics& graphics) {
         last = now;
     }
     check(shaders.share() == 1 && longer > 5, "it has grown " + std::to_string(longer) + " times until all were there");  // a slow driver has several ready at once
+    // Switching to Behind Link indoors must report real progress instead of staying at 1.
+    shaders.see_around();
+    check(shaders.share() < 1, "Behind Link lowers share indoors before its shaders are prepared");
+    double around_last = shaders.share();
+    while (shaders.work()) {
+        const double now = shaders.share();
+        check(now >= around_last && now <= 1, "Behind Link share grows monotonically indoors");
+        around_last = now;
+    }
+    check(shaders.share() == 1, "Behind Link share reaches 1 when all shaders are ready");
 }
 
 // How long somebody has waited for shaders says how slow the driver is. What goes by while another one needs the time does not, nor what goes by while the

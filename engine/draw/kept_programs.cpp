@@ -50,7 +50,10 @@ void KeptPrograms::open(std::vector<uint8_t> file, std::string_view maker) {
         at = entry.at + entry.size;
     }
     file_.resize(at);
-    has_news_ = !entries_.empty();
+    // Prune if many releases have accumulated stale program binaries.
+    constexpr size_t kMostEntries = 600;
+    if (entries_.size() > kMostEntries) forget();
+    has_news_ = has_news_ || !entries_.empty();
 }
 
 void KeptPrograms::close() { *this = {}; }
@@ -67,7 +70,7 @@ KeptPrograms::Program KeptPrograms::find(uint64_t key) const {
 }
 
 void KeptPrograms::add(uint64_t key, uint32_t format, Bytes code) {
-    if (!is_open_ || code.size == 0) return;
+    if (!is_open_ || code.size == 0 || find(key).code.size > 0) return;
     const uint32_t numbers[] = {format, static_cast<uint32_t>(code.size), sum_of(code)};
     const auto append = [&](const void* bytes, size_t count) {
         const auto* const from = static_cast<const uint8_t*>(bytes);

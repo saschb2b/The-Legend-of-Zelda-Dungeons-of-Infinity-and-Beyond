@@ -11,6 +11,7 @@
 #include "view/first_uses.h"
 #include "view/grove.h"
 #include "view/heights.h"
+#include "view/horizon.h"
 #include "view/shader_set.h"
 #include "view/vista.h"
 
@@ -33,13 +34,17 @@ public:
     // Whether it says that it gives them out, and then does not.
     bool gives_none() const;
 
-    // The full list, including the pages, without submitting any of it to the driver.
-    std::vector<int> for_start(Quality quality, bool bright);
+    // The full list, including the pages and (when depths are available) Behind Link, without submitting any of it to the driver.
+    std::vector<int> for_start(Quality quality, bool bright, bool around = false);
+    // Pure-CPU hash of all shader sources in this build and pack, so routine updates without shader changes keep their cache.
+    static std::string fingerprint(Bytes pack, bool bright);
 
     // A portion of what a quality needs. False if all of that is there.
     bool work(Quality quality, bool title = false);
+    bool work_around(Quality quality);
     // And when all of that is there: lets them draw for the first time, for about so many seconds (view/first_uses.h). False if all have.
     bool use(Quality quality, FirstUses::Place place, double seconds);
+    bool use_around(Quality quality, double seconds);
     const FirstUses::Done& used() const { return uses_.done(); }
     // Whether nothing can be done now but wait, because the driver works on the side.
     bool waits() const { return drawing_.graphics.count_under_way() > 0; }
@@ -59,6 +64,7 @@ private:
     ShaderSet shaders_{drawing_.graphics, false};
     Heights heights_{drawing_, shaders_, -1};
     Grove grove_{drawing_.graphics, shaders_};
+    Horizon horizon_{drawing_, shaders_, -1};
     FirstUses uses_{drawing_.graphics};
 };
 

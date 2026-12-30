@@ -85,7 +85,33 @@ const FirstUses::Way FirstUses::kWays[] = {
     {kRooms, 2, "9191", "shade on the skins", 15, Way::kSmall},
     {kRooms, 2, "9212", "glow of a moment|light of a screen|light that turns", 15, Way::kScene},
     {kRooms, 2, "most", "shade of lamps that go about|shadow of a lamp (box)|shadow of a lamp (round)|shadow of a lamp (figure)"},
+    // Shaders and thinning depth-only passes used by the eye behind Link (AROUND).
+    {kAround, 2, "", "air around him"},
+    {kAround, 2, "", "dark around a room|lens behind him|staged lens behind him|sky around|sky around, small", 15, Way::kScene},
+    {kAround, 3, "", "land around", 15, Way::kScene},
+    {kAround, 3, "2426", "shade of plants from all sides"},
+    {kAround, 3, "2612", "trees around|plant from all sides|meadow from all sides", 15, Way::kScene},
+    {kAround, 3, "2626", "trees from the side"},
+    {kAround, 3, "26m6", "plant from all sides", 15, Way::kScene},
+    {kAround, 3, "2612", "body|body inside|plant|plant from all sides|relief|relief inside", 0, Way::kScene},
+    {kAround, 2, "2612", "card", 0, Way::kScene},
+    {kAround, 2, "5612", "figure|game figure", 0, Way::kScene},
 };
+
+namespace {
+
+bool is_around_shader(const Graphics& graphics, int shader) {
+    const std::string_view fragment = graphics.fragment_text(shader);
+    return fragment.find("uniform float CutAt;") != std::string_view::npos || fragment.find("#define AROUND") != std::string_view::npos;
+}
+
+bool uses_depth(const Graphics& graphics, FirstUses::Place place, int shader) {
+    const std::string_view name = graphics.shader_name(shader);
+    if (name == "lens behind him" || name == "staged lens behind him" || name == "dark around a room") return false;
+    return place == FirstUses::kAround || is_around_shader(graphics, shader);
+}
+
+}  // namespace
 
 std::vector<std::string_view> FirstUses::names_of(const Way& way) {
     std::vector<std::string_view> names;
@@ -116,6 +142,8 @@ void FirstUses::find(Quality quality, Place place, const std::vector<int>& shade
         for (const std::string_view name : names_of(way)) {
             for (const int shader : shaders) {
                 if (graphics_.shader_name(shader) != name) continue;
+                // Only AROUND shaders draw depth-only thinning passes.
+                if (place == kAround && way.writes == 0 && !is_around_shader(graphics_, shader)) continue;
                 if (way.canvas == Way::kWindow) {
                     uses_.push_back({&way, shader, bright_});
                     continue;
@@ -170,9 +198,23 @@ void FirstUses::draw(const Use& use) {
     const Way& way = *use.way;
     // With HDR the window too is a half-float framebuffer. Under SDR only the helper has a real window that nobody sees.
     const bool window = hidden_window_ && !use.bright && way.canvas == Way::kWindow;
-    const int canvas = window ? 0 : use.bright ? light_ : way.canvas == Way::kSmall ? small_ : canvas_, white = graphics_.plain().texture;
+    const bool with_depth = !window && way.canvas == Way::kScene && uses_depth(graphics_, way.place, use.shader) && graphics_.has_depths();
+    constexpr int kSide = 16;
+    if (with_depth) {
+        if (use.bright && !depth_light_) {
+            depth_light_ = graphics_.add_surface(kSide, kSide);
+            graphics_.set_bright(depth_light_, true);
+            graphics_.add_depth(depth_light_);
+        } else if (!use.bright && !depth_canvas_) {
+            depth_canvas_ = graphics_.add_surface(kSide, kSide);
+            graphics_.add_depth(depth_canvas_);
+        }
+    }
+    const int canvas = window ? 0 : with_depth ? (use.bright ? depth_light_ : depth_canvas_) : use.bright ? light_ : way.canvas == Way::kSmall ? small_ : canvas_;
+    const int white = graphics_.plain().texture;
     const auto factor = [&](size_t i) { return way.mixes[i] - '0'; };
     if (!window) graphics_.set_target(canvas);
+    graphics_.set_depth(with_depth ? Graphics::kTested | Graphics::kHiding : 0);
     graphics_.set_blending(!way.mixes.empty());
     if (way.mixes == "most") graphics_.set_blend_most();
     else if (!way.mixes.empty()) graphics_.set_blend_factors(factor(0), factor(1), factor(2), factor(3));
@@ -191,8 +233,10 @@ void FirstUses::draw(const Use& use) {
 void FirstUses::stop() {
     if (canvas_) graphics_.remove_texture(canvas_), graphics_.remove_texture(small_);
     if (light_) graphics_.remove_texture(light_);
+    if (depth_canvas_) graphics_.remove_texture(depth_canvas_);
+    if (depth_light_) graphics_.remove_texture(depth_light_);
     if (mesh_) graphics_.remove_block(mesh_);
-    canvas_ = small_ = light_ = mesh_ = 0;
+    canvas_ = small_ = light_ = depth_canvas_ = depth_light_ = mesh_ = 0;
     is_found_ = false;
 }
 

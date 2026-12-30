@@ -95,8 +95,8 @@ HdView::Step HdView::next_step(const Size& shown) {
     const Quality best = choice.best();
     const Quality asked = is_chosen ? best : quality_;
     ask_around(asked);
-    // No window in the forest, whether or not a second context is preparing the castle.
-    if (rooms_.level().floor() == 0) shaders_.ask_for_forest(asked, goes_around_);
+    // No window in the forest from above. Once Behind Link is chosen, prepare the indoor variants too so entering the castle never waits again.
+    if (rooms_.level().floor() == 0 && !goes_around_) shaders_.ask_for_forest(asked, false);
     else shaders_.ask_for(asked);
     const bool is_there = can_draw(best);
     if (is_there) own_ = own;

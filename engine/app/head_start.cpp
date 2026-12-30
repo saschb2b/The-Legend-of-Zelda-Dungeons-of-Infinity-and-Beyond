@@ -199,9 +199,10 @@ void HeadStart::begin_here() {
     here_ = std::make_unique<EarlyShaders>();
     if (!here_->start(request_.pack, request_.bright)) return here_.reset();
     state_ = kHere;
-    parts_ = {{Part::kMakes, qualities_[0]}, {Part::kDrawsTitle, qualities_[0]}, {Part::kDrawsRooms, qualities_[0]}, {Part::kMakes, qualities_[1]}};
+    parts_ = {{Part::kMakes, qualities_[0]}, {Part::kDrawsTitle, qualities_[0]}, {Part::kDrawsRooms, qualities_[0]},
+              {Part::kMakesAround, qualities_[0]}, {Part::kDrawsAround, qualities_[0]}, {Part::kMakes, qualities_[1]}};
     // The list of the ways to draw is one for a display without HDR.
-    if (request_.bright) parts_ = {parts_.front(), parts_.back()};
+    if (request_.bright) parts_ = {{Part::kMakes, qualities_[0]}, {Part::kMakesAround, qualities_[0]}, {Part::kMakes, qualities_[1]}};
 }
 
 void HeadStart::begin_aside() {
@@ -230,7 +231,7 @@ void HeadStart::translate(Beside beside) {
 
 // While the game is read somebody waits already, so there is only time for what the title needs in any case.
 bool HeadStart::is_wanted(const Part& part, Beside beside) const {
-    return beside != kGame || (part.quality == qualities_[0] && part.does != Part::kDrawsRooms);
+    return beside != kGame || (part.quality == qualities_[0] && (part.does == Part::kMakes || part.does == Part::kDrawsTitle));
 }
 
 // False if that part is done.
@@ -238,6 +239,8 @@ bool HeadStart::work_on(const Part& part) {
     // Give the title its first picture before the large shaders for rooms. With HDR there are no first drawings here,
     // so work goes through the whole list (which also begins with the title) at once.
     if (part.does == Part::kMakes) return here_->work(part.quality, !request_.bright && part.quality == qualities_[0]);
+    if (part.does == Part::kMakesAround) return here_->work_around(part.quality);
+    if (part.does == Part::kDrawsAround) return here_->use_around(part.quality, kPortion);
     if (part.does == Part::kDrawsRooms && here_->work(part.quality)) return true;
     return here_->use(part.quality, part.does == Part::kDrawsTitle ? FirstUses::kTitle : FirstUses::kRooms, kPortion);
 }
@@ -248,7 +251,9 @@ bool HeadStart::work_on(const Part& part) {
 void HeadStart::watch(double longest) {
     if (!pace_.is_held_up(longest) || !request_.route.empty()) return;
     if (kOfThisSystem == Route::kHere) {
-        if (parts_.back().quality != qualities_[0]) parts_.pop_back();
+        while (parts_.size() > done_ + 1 && (parts_.back().quality != qualities_[0] || parts_.back().does == Part::kMakesAround || parts_.back().does == Part::kDrawsAround)) {
+            parts_.pop_back();
+        }
         return;
     }
     const bool is_other_way_left = state_ == kHere && kOfThisSystem == Route::kAsTheDriverSays;
