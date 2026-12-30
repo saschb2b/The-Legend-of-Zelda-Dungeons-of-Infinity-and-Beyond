@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The HD-2D view shows two moments for longer than the game has time for, and the game must not notice: lingers.py PROGRAM PACK ORIGINAL [--quality 1,3]
+"""The HD-2D view shows three moments for longer than the game has time for, and the game must not notice: lingers.py PROGRAM PACK ORIGINAL [--quality 1,3]
 
 The same buttons lead Link down a stair and let him spend a night in a tent, and then he goes down every stair of the game, from the castle to the last
-floor: in the flat view, and then in the HD-2D view as it is, with --impatient, on a device that shows one of three steps, and with an OpenGL context
-that gets lost in the middle. Every time the game has to say the same of itself in each step, make the same next floor and save the same. And a film
+floor and the flight over its roof. Try the flat view, then HD-2D, with --impatient, on a device that shows one of three steps and with an OpenGL
+context that gets lost in the middle. Every time the game has to say the same of itself in each step, make the same next floor and save the same. And a film
 has to be as much longer as the view lingers.
 PACK has to have the staging commands: `tools/scene.py --build` makes one in its folder `stage`.
 """
@@ -18,14 +18,15 @@ from scene import fill_memory  # noqa: E402
 
 WIDE, HIGH = 320, 240
 STAIR, NIGHT = 43, 95       # sixtieths of a second (kLingers in view/stairwell.h and view/staging_places.cpp)
+ROOF = 370                  # kFlight in view/staging.cpp, once on arriving from floor 12
 FLOORS = [f'{"save" if saves else "floor"} {floor}' for floor in range(2, 14) for saves in ((True, False) if floor in (4, 6, 8, 10, 12) else (False,))]
 EVERY = 230                 # steps for each of them
-# What happens there, the buttons, how many steps, those of the film, one in the middle of the moment, and how many pictures the film gets more.
+# What happens there, the buttons, how many steps, those of the film, one in the middle of the moment, and the separate waits in sixtieths.
 MOMENTS = {
-    'the stair': (['16 floor 1', '199 safe', '200 room exit', '201 clear', '202 place 128 96', '440 rooms'], '212:12:340,400:13:440,450:15:500,510:0:516', 540, (290, 370), 312, STAIR),
-    'the night': (['16 save 4', '200 place 136 60', '201 face right'], '212:15:250,260:1:264,330:1:334,440:1:444,480:13:500', 540, (320, 400), 362, NIGHT),
+    'the stair': (['16 floor 1', '199 safe', '200 room exit', '201 clear', '202 place 128 96', '440 rooms'], '212:12:340,400:13:440,450:15:500,510:0:516', 540, (290, 370), 312, (STAIR,)),
+    'the night': (['16 save 4', '200 place 136 60', '201 face right'], '212:15:250,260:1:264,330:1:334,440:1:444,480:13:500', 540, (320, 400), 362, (NIGHT,)),
     'every floor': (['16 floor 1', '199 safe', *(line for i, way in enumerate(FLOORS, 1) for line in (f'{EVERY * i} {way}', f'{EVERY * i + 200} rooms'))], '', EVERY * (len(FLOORS) + 1),
-                    (220, EVERY * (len(FLOORS) + 1) - 1), EVERY + 60, STAIR * len(FLOORS)),
+                    (220, EVERY * (len(FLOORS) + 1) - 1), EVERY + 60, (STAIR,) * len(FLOORS) + (ROOF,)),
 }
 
 
@@ -60,7 +61,7 @@ def main():
     wrong = []
     with tempfile.TemporaryDirectory() as passing:
         base = Path(given.keep or passing)
-        for moment, (_, _, _, film, middle, longer) in MOMENTS.items():
+        for moment, (_, _, _, film, middle, waits) in MOMENTS.items():
             flat = {every: play(given, base / f'{moment}, flat, {every}', moment, 0, every, [], film) for every in (1, 3)}
             for quality in map(int, given.quality.split(',')):
                 for name, every, more, lingers in (('as it is', 1, [], True), ('impatient', 1, ['--impatient'], False), ('a slow device', 3, [], True),
@@ -73,8 +74,10 @@ def main():
                     if saved != flat[every][1]:
                         wrong.append(f'{what}: it saves something else')
                     more_pictures = length - flat[every][2]
-                    if abs(more_pictures - longer / every * lingers) >= (1 if every == 1 else 2 + longer / 20):
-                        wrong.append(f'{what}: the film has {more_pictures:g} pictures more')
+                    # A slow display rounds each wait up independently, including the last flight.
+                    expected = sum((wait + every - 1) // every for wait in waits) if lingers else 0
+                    if more_pictures != expected:
+                        wrong.append(f'{what}: the film has {more_pictures:g} extra pictures, expected {expected}')
             print(f'{moment}: {len(flat[1][0])} answers of the game, {flat[1][2]:g} pictures')
     for text in wrong:
         print('  wrong:', text)
