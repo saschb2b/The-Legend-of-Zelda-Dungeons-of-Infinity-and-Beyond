@@ -52,7 +52,13 @@ Already have a numbered pack? You can put its numbered folders in `Custom/Charac
 
 ## Playing together
 
-The files stay on your own device. Everyone hears their own music. Starting an online invitation puts the usual outfits back until you return to the main menu. You can use your outfits while playing together on one screen.
+Everyone hears their own music. On one screen you can use your outfits as usual.
+
+When playing on separate devices, **Online outfits** starts off. To see the looks your friends pick, turn it on in **Options > Game > Custom files** before inviting or joining. The host needs to turn it on too.
+
+Leave **My online look** on **None** to send nothing. To show an outfit, choose it here and check the preview. The host passes the chosen picture and its optional palette to friends who opted in, including anyone joining later. Only share pictures you are happy for them to keep. The game holds received outfits in memory for the visit. Your filenames, music and other looks stay on your device.
+
+While an outfit is on its way, or if it cannot be shown, you see the usual hero. Turning off Online outfits clears your choice.
 
 ## If something is missing
 
