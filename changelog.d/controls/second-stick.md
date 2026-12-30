@@ -1,0 +1,1 @@
+- **Strike with the right stick while you walk on.** Push it from above to strike in that direction, and hold it to keep striking while B keeps charging and spinning as on the SNES. Link now looks where the left stick points most across eight even directions, while D-pads and keys stay unchanged. A new **Right stick** row under **Options > Controls** switches it off.

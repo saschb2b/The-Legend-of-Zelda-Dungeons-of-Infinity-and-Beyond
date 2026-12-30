@@ -9,16 +9,17 @@ function NovaPad_Draw(state, item, x, y, width, height) {
     var middle_x = x + width / 2;
     var middle_y = y + height / 2;
     var chosen = item.kind == "action" ? NovaRemap_Shown(item.verb, state.device, NovaRemap_Index(state)) : undefined;
+    var stick_sword = item.kind == "action" && item.verb == "sword" && NovaHands_RightOn();
     var screen = NovaPad_Look().shape.screen;
     if (state.device == Input_Index.Keyboard) {
         NovaPad_DrawKeyboard(middle_x, middle_y + 27, 0.96, item, state.bind_key);
         NovaPad_DrawScreen(state, chosen, middle_x, middle_y - 37, 96, 46);
     } else if (NovaTouch_There()) NovaPadGlass_Draw(state, chosen, middle_x, middle_y, width - 16, height - 16);
     else if (screen != undefined) { // of its own
-        NovaPad_DrawGamepad(middle_x, middle_y + 10, 0.98, chosen, true);
+        NovaPad_DrawGamepad(middle_x, middle_y + 10, 0.98, chosen, true, stick_sword);
         NovaPad_DrawScreen(state, chosen, middle_x, middle_y + 10, screen[0] * 0.98 - 5, screen[1] * 0.98 - 5);
     } else {
-        NovaPad_DrawGamepad(middle_x, middle_y + 17, 0.93, chosen, true);
+        NovaPad_DrawGamepad(middle_x, middle_y + 17, 0.93, chosen, true, stick_sword);
         NovaPad_DrawScreen(state, chosen, middle_x, middle_y - 62, 130, 20);
     }
 }
@@ -57,7 +58,7 @@ function NovaPad_Used(value, device) {
 // ---- The controller
 
 // (x, y) is the middle of its body, which has 150 to 160 units and up to 120 at a `size` of 1. The shoulders stand out over it by 14 more
-function NovaPad_DrawGamepad(x, y, size, chosen = undefined, with_signs = false) {
+function NovaPad_DrawGamepad(x, y, size, chosen = undefined, with_signs = false, with_stick = false) {
     var look = NovaPad_Look();
     var width = 0.5 + 0.5 * size;
     for (var i = 0; i < array_length(look.lines); i++) NovaPen_Stroke(look.lines[i].path, x, y, size, look.lines[i].side, width, NovaPadInk, look.lines[i].alpha);
@@ -71,7 +72,7 @@ function NovaPad_DrawGamepad(x, y, size, chosen = undefined, with_signs = false)
         for (var i = 0; i < array_length(look.signs); i++) NovaPad_DrawSign(look.signs[i], x, y, size, chosen);
     }
     NovaPad_DrawStick(look.shape.stick_l, gp_stickl, gp_axislh, x, y, size, chosen);
-    NovaPad_DrawStick(look.shape.stick_r, gp_stickr, gp_axisrh, x, y, size, chosen);
+    NovaPad_DrawStick(look.shape.stick_r, gp_stickr, gp_axisrh, x, y, size, chosen, with_stick);
     NovaPad_DrawWay(look.cross, x, y, size, chosen);
     for (var value = gp_face1; value <= gp_face4; value++) NovaPad_DrawLetter(look.shape.faces, value, x, y, size, chosen);
 }
@@ -99,11 +100,11 @@ function NovaPad_DrawSign(sign, x, y, size, chosen) {
 }
 
 // It shines when it is pressed for the chosen action, or pushed to a side. Some can only be pushed
-function NovaPad_DrawStick(stick, value, axis, x, y, size, chosen) {
+function NovaPad_DrawStick(stick, value, axis, x, y, size, chosen, also = false) {
     if (!NovaPad_Has(value) && !NovaPad_Has(axis)) return;
     var px = x + stick[0] * size, py = y + stick[1] * size;
     var width = 0.5 + 0.5 * size;
-    var pressed = NovaPad_Is(chosen, value), pushed = NovaPad_Is(chosen, axis) || NovaPad_Is(chosen, axis + 1);
+    var pressed = NovaPad_Is(chosen, value), pushed = NovaPad_Is(chosen, axis) || NovaPad_Is(chosen, axis + 1) || also;
     NovaPen_Stroke(NovaPen_Circle(0, 0, stick[2]), px, py, size, 1, pushed ? 1.8 * width : width, pushed ? NovaGold : NovaPadInk, pushed ? 1 : 0.6);
     if (pressed) NovaPen_Dot(px, py, (stick[3] > 0 ? stick[3] : stick[2] - 3) * size, NovaGold);
     else if (stick[3] > 0) NovaPen_Stroke(NovaPen_Circle(0, 0, stick[3]), px, py, size, 1, width, NovaPadInk, 0.85);

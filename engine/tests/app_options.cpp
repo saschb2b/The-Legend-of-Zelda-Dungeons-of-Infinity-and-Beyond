@@ -68,9 +68,9 @@ void check_right() {
     check(read({"--sticks", "10:0:0.5:20,30:3:-1:31", "game"}, options, error) && options.scripted && options.input.empty(), "the sticks of a controller: " + error);
     check(options.sticks.size() == 2 && options.sticks[0].value == 0.5 && options.sticks[1].begin == 30 && options.sticks[1].axis == 3 && options.sticks[1].value == -1 &&
               options.sticks[1].end == 31, "where they are");
-    check(read({"--second", "3:1:4", "--keys", "5:27:6,7:162:9", "game"}, options, error) && !options.scripted, "another controller and keys: " + error);
+    check(read({"--second", "3:1:4", "--second-sticks", "10:2:1:20", "--keys", "5:27:6,7:162:9", "game"}, options, error) && !options.scripted, "another controller and keys: " + error);
     check(options.third.empty() && options.fourth.empty(), "and no further ones");
-    check(options.second.size() == 1 && options.second[0].button == 1 && options.keys.size() == 2 && options.keys[1].button == 162 && options.keys[1].end == 9,
+    check(options.second.size() == 1 && options.second[0].button == 1 && options.second_sticks.size() == 1 && options.second_sticks[0].axis == 2 && options.keys.size() == 2 && options.keys[1].button == 162 && options.keys[1].end == 9,
           "what they press");
     check(!options.touched && options.fingers.empty() && options.mouse.empty(), "no touch screen, and no mouse");
     check(read({"--third", "3:1:4", "--fourth", "5:2:6,7:3:9", "game"}, options, error) && options.third.size() == 1 && options.fourth.size() == 2 && options.fourth[1].button == 3 && options.second.empty(),

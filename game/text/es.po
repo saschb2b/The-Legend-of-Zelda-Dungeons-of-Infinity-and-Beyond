@@ -4858,6 +4858,26 @@ msgctxt "options.look_invert.help"
 msgid "Up looks down and down looks up while the camera is behind Link."
 msgstr "Arriba mira hacia abajo y abajo mira hacia arriba mientras la cámara está detrás de Link."
 
+#. A row of Options > Controls, only while the camera is above Link and the controller has a right stick
+msgctxt "options.right_stick"
+msgid "Right stick"
+msgstr "Stick derecho"
+
+#. First choice for the right stick: pushing it swings the sword that way
+msgctxt "options.right_stick.1"
+msgid "Sword"
+msgstr "Espada"
+
+#. Second choice for the right stick: pushing it does nothing (clicking it still opens Status)
+msgctxt "options.right_stick.2"
+msgid "Nothing"
+msgstr "Nada"
+
+#. Below the rows
+msgctxt "options.right_stick.help"
+msgid "Push it to strike that way. Hold it to keep striking."
+msgstr "Muévelo para atacar así. Mantenlo para seguir atacando."
+
 #. What stands beside a switch.
 msgctxt "options.toggle.1"
 msgid "Off"

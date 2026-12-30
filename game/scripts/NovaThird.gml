@@ -269,13 +269,7 @@ function NovaThird_PictureTurn() {
 }
 
 // Where a stick of the controller is. Between its own steps the game has it so that nothing counts up to half of the way, on each of its two axes.
-function NovaThird_Axes(_device, _across, _down) {
-    var zone = gamepad_get_axis_deadzone(_device);
-    gamepad_set_axis_deadzone(_device, 0);
-    var place = {x: gamepad_axis_value(_device, _across), y: gamepad_axis_value(_device, _down)};
-    gamepad_set_axis_deadzone(_device, zone);
-    return place;
-}
+function NovaThird_Axes(_device, _across, _down) { return NovaHands_Axes(_device, _across, _down); }
 
 // What turns the eye: the right stick says how fast, from -1 to 1 to the right and down and soft in its middle (across, down). The mouse and a finger say how far, in
 // degrees (turns, sinks). `flick` is how hard it is pushed aside, whatever speed one has chosen. A scene can lay a hand of its own on the stick.

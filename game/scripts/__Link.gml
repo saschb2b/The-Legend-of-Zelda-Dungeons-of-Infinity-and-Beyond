@@ -992,7 +992,7 @@ function Facing_Check(){
 
 	if(NovaParty_IsOn() && NovaRaises == 1) exit;
 
-	if(MoveAssistDir != NONE || BounceBack || Action[ActionKey.Strafe] || NovaThird_Faces()) exit;
+	if(MoveAssistDir != NONE || BounceBack || Action[ActionKey.Strafe] || NovaThird_Faces() || NovaHands_Faces()) exit;
 
 	//As on the SNES: Link keeps facing a direction that is part of the diagonal, otherwise the vertical one wins
 	if((Facing == UP && vy < 0) || (Facing == DOWN && vy > 0) || (Facing == LEFT && vx < 0) || (Facing == RIGHT && vx > 0)) exit;
@@ -1437,6 +1437,7 @@ function CheckStairs(){
 			if(FloorLevel == 0)	FloorLevel = 1;
 
 
+			if(NovaHands_Leads()){ Facing = (vy < 0 ? UP : DOWN); UpdateSprites(); }
 			if( (_OnStairs == TOP && Facing == UP) || (_OnStairs == BOTTOM && Facing == DOWN)){
 				//Going Up
 				StairsFloorLevelDir = UPPER;

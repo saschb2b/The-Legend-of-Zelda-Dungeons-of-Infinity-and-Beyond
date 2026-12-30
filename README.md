@@ -73,9 +73,10 @@ Playing together is still experimental.</td>
 | L, R | Q, E or Page Up, Page Down | | Change the page |
 | Start | Enter or I | Inventory | Close |
 | Select | Escape | Pause | Close |
+| Right stick | | Strike while you walk, hold to keep striking | |
 | Right stick, pressed | Tab or F1 | Show or hide Status | |
 
-Hold B after a swing to poke while you walk. With a sword of level three or better, hold it until the blade flashes and let go to spin.
+Hold B after a swing to poke while you walk. With a sword of level three or better, hold until the blade flashes and let go to spin. **Options > Controls** can switch off the right stick.
 In menus Enter confirms and Escape goes back, as K and J do. **Options > Controls** changes every button and every key. Phones have buttons on the glass.
 There you also choose how large and how clear they are, and whether you walk with a stick or a D-pad.
 

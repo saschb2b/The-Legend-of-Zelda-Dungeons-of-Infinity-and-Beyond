@@ -53,6 +53,7 @@ function NovaOptions_ReadDevice() {
     global.NovaCamera = ini_read_real("Display", "Camera", 0) == 1 ? 1 : 0;
     global.NovaLookSpeed = clamp(round(ini_read_real("Controls", "LookSpeed", 5)), 0, 10);
     global.NovaLookInvert = ini_read_real("Controls", "LookInvert", 0) == 1;
+    global.NovaRightStick = ini_read_real("Controls", "RightStick", 0) == 1 ? 1 : 0;
     global.NovaFullScreen = ini_read_real("Display", "FullScreen", 1) == 1;
     NovaSmooth_Load();
     NovaLimit_Load();
@@ -173,6 +174,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
         case "audio": return ["music", "sfx", "vibration"];
         case "controls":
             var rows = ["gamepad", "keyboard", "button_layout", "button_pictures"];
+            if (complete || NovaHands_OptionShown()) array_push(rows, "right_stick");
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "look_speed", "look_invert");
             return NovaTouch_There() || complete ? array_concat(["touch_way", "touch_size", "touch_clear", "touch_layout"], rows) : rows;
         case "accessibility": return ["between", "shaking", "flashes", "fire", "dark", "assist_hearts", "assist_rupees"];
@@ -238,6 +240,7 @@ function NovaOption_Info(row) {
         case "keyboard": return {label: Say("options.keyboard"), kind: "link", fallback: 0, help: Say("options.keyboard.help")};
         case "button_layout": return {label: Say("options.button_layout"), kind: "choice", names: SayAll("options.button_layout"), fallback: 0, help: Say("options.button_layout.help")};
         case "button_pictures": return {label: Say("options.button_pictures"), kind: "choice", names: SayAll("options.button_pictures"), fallback: 0, help: Say("options.button_pictures.help")};
+        case "right_stick": return {label: Say("options.right_stick"), kind: "choice", names: SayAll("options.right_stick"), fallback: 0, help: Say("options.right_stick.help")};
         case "look_speed": return {label: Say("options.look_speed"), kind: "volume", fallback: 5, help: Say("options.look_speed.help")};
         case "look_invert": return {label: Say("options.look_invert"), kind: "toggle", fallback: 0, help: Say("options.look_invert.help")};
         case "between": return {label: Say("options.between"), kind: "choice", names: SayAll("options.between"), fallback: 0, help: Say("options.between.help")};
@@ -284,6 +287,7 @@ function NovaOption_Get(row) {
         case "touch_clear": return global.NovaTouchWish.clear;
         case "button_layout": return global.NovaButtonsByPlace ? 1 : 0;
         case "button_pictures": return global.NovaButtonPictures;
+        case "right_stick": return global.NovaRightStick;
         case "look_speed": return global.NovaLookSpeed;
         case "look_invert": return global.NovaLookInvert ? 1 : 0;
         case "between": return global.NovaBetweenRooms;
@@ -391,6 +395,10 @@ function NovaOption_Set(row, value) {
         case "touch_clear": NovaTouch_SetWish("clear", value); break;
         case "button_layout": NovaButtons_SetByPlace(value == 1); break;
         case "button_pictures": NovaButtons_SetPictures(value); break;
+        case "right_stick":
+            global.NovaRightStick = value;
+            NovaOption_Write("Controls", "RightStick", value);
+            break;
         case "look_speed":
             global.NovaLookSpeed = value;
             NovaOption_Write("Controls", "LookSpeed", value);
