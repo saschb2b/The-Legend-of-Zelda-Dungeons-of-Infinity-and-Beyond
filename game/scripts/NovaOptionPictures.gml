@@ -409,6 +409,14 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
             NovaSoft_Draw(NovaSoft.Pool, px - 49, py - 72, 98, 84, #ACC1F4, 0.08 + 0.55 * lift);
             NovaOptions_DrawThing(sPot, 0, px, py, 2.4, merge_color(#514967, c_white, lift), false);
             break;
+        case "door_light":
+            NovaStage_Shade(px, py, 50, 0.7);
+            NovaOptions_DrawGate(px - 22, py - 44, 44);
+            if (value) {
+                NovaSoft_Draw(NovaSoft.Pool, px - 26, py - 12, 52, 32, #FFBE62, 0.55);
+                for (var i = 0; i < 13; i++) NovaUI_Fill(px - 6 - i / 2, py + i, 12 + i, 1, #FFF0B8, sqr(1 - i / 13));
+            }
+            break;
         case "assist_hearts":
             var beat = value ? 1 + 0.05 * power(0.5 + 0.5 * sin(current_time / 260), 4) : 1;
             NovaStage_Shade(px, py, 34, 0.7);

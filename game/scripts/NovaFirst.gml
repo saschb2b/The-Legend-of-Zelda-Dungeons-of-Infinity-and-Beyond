@@ -24,7 +24,7 @@ function NovaFirst_Calm(answer = undefined) {
 // the Off of HDR after a start that nobody has seen (engine/app/hdr_trial.h)
 function NovaFirst_HasChosen() {
     var chosen = {
-        Accessibility: ["BetweenRooms", "Shaking", "Flashes", "FlickeringFire", "DarkRooms"],
+        Accessibility: ["BetweenRooms", "Shaking", "Flashes", "FlickeringFire", "DarkRooms", "DoorLight"],
         Audio: ["Vibration"],
         Controls: ["ButtonPictures", "LookInvert", "LookSpeed", "RightStick", "TouchOpacity", "TouchSize", "TouchStick"],
         Display: ["Camera", "FrameLimit", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "IntegerScale", "RunTimer", "Shoulder", "SmoothMotion", "SquarePixels"],

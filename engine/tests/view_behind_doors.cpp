@@ -1,4 +1,4 @@
-// What an open door tells of the room behind it (view/behind_doors.h): the colour of the light there, and nothing where that is the same as here.
+// What an open door tells of the room behind it (view/behind_doors.h): the colour of the light there, and what falls on the threshold.
 #include <algorithm>
 #include <cmath>
 
@@ -23,6 +23,55 @@ void test_light() {
     check(most(falls_in(kNothing, kFire)) <= 0, "nothing comes from a room without light");
     const Colour all = falls_in(kWindow, kNothing);
     check(all.red == kWindow.red && all.green == kWindow.green && all.blue == kWindow.blue, "into the dark falls all that is there");
+}
+
+void test_threshold() {
+    const Colour ambient{0.38f, 0.35f, 0.32f};
+    const Colour none = threshold_light(kNothing, kNothing, kNothing);
+    check(most(none) == 0, "a threshold has no light of its own");
+    const Colour plain = threshold_light(kNothing, kNothing, ambient);
+    check(plain.red > 0.3f && plain.red < ambient.red && plain.red > plain.blue, "a quiet room lends some of its own colour");
+    const Colour fire = threshold_light(falls_in(kFire, kFire), kFire, ambient);
+    check(fire.red > fire.green && fire.green > fire.blue && most(fire) < 0.47f, "a fire stays warm without making a bright strip");
+    const Colour pool = threshold_light(falls_in(kWater, kWindow), kWater, ambient);
+    check(pool.blue > pool.green && pool.green > pool.red, "the brighter room does not take away the colour of the water beyond");
+
+    const Colour strong = threshold_light(kFire, kFire, ambient);
+    check(strong.red >= kFire.red && strong.green >= kFire.green && strong.blue >= kFire.blue, "nothing is taken from a stronger light");
+
+    Door door;
+    door.lit = true;
+    door.beyond = 4;
+    BehindDoors::Light light;
+    light.here = 3;
+    light.next = 4;
+    check(!light.open_to(door), "nothing before the other room is known");
+    light.is_known = true;
+    check(light.open_to(door), "an open way to the room that was measured");
+    for (const auto status : {Door::kClosed, Door::kLocked, Door::kHalfClosed, Door::kHalfLocked, Door::kSecret, Door::kFound, Door::kCurtain, Door::kExit}) {
+        door.status = status;
+        check(!light.open_to(door), "a change of the door takes effect before the next measurement");
+    }
+    door.status = Door::kOpen;
+    door.secret = true;
+    check(!light.open_to(door), "no false wall gives itself away");
+    door.secret = false;
+    door.veiled = true;
+    check(!light.open_to(door), "nothing through a curtain");
+    door.veiled = false;
+    door.hole = true;
+    check(!light.open_to(door), "no threshold where a wall was blown open");
+    door.hole = false;
+    door.lit = false;
+    check(!light.open_to(door), "the destination went dark");
+    door.lit = true;
+    light.into_dark = true;
+    check(!light.open_to(door), "in the dark the game's own lamps suffice");
+    light.into_dark = false;
+    door.beyond = 5;
+    check(!light.open_to(door), "no old light from a different room");
+    door.beyond = light.next = -1;
+    check(!light.open_to(door), "no light when both leave the destination unknown");
 }
 
 // The game's two lamps at the door of a dark room stay as bright as they are, or he would see further there.
@@ -60,6 +109,7 @@ void test_breath() {
 
 int main() {
     test_light();
+    test_threshold();
     test_tint();
     test_breath();
     return result();

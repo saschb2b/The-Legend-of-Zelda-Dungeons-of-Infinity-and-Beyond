@@ -14,6 +14,7 @@ function NovaFirstCalmCheck() {
         var still = (answer & 1) != 0;
         if (global.NovaRoomMotion != (still ? 1 : 0) || global.NovaBetweenRooms != global.NovaRoomMotion || global.NovaShaking != (still ? 0 : 10)) throw "wrong initial motion";
         if (global.NovaFlashes != (answer ? 0 : 10) || global.NovaFlickeringFire != (answer == 0)) throw "wrong initial light";
+        if (!global.NovaDoorLight) throw "doorway light must start on";
         ini_write_real("Accessibility", "BetweenRooms", 2);
         ini_write_real("Accessibility", "Shaking", 4);
         ini_write_real("Accessibility", "Flashes", 5);

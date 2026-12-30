@@ -5383,6 +5383,16 @@ msgctxt "options.dark.help"
 msgid "Brighten the shadows in dark rooms. At 0 they stay as they are."
 msgstr "Aclara las sombras en las salas oscuras. Con 0, se quedan como están."
 
+#. A row in Accessibility, one line.
+msgctxt "options.door_light"
+msgid "Doorway light"
+msgstr "Luz en las puertas"
+
+#. Help below the option, two lines.
+msgctxt "options.door_light.help"
+msgid "Let more light spill through open doors from lit rooms."
+msgstr "Deja pasar más luz por las puertas abiertas de salas iluminadas."
+
 msgctxt "options.assist_hearts"
 msgid "Infinite hearts"
 msgstr "Corazones infinitos"

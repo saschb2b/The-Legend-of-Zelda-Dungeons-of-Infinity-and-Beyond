@@ -5,6 +5,7 @@ global.NovaShaking = 10;
 global.NovaFlashes = 10;
 global.NovaFlickeringFire = true;
 global.NovaDarkRooms = 0;
+global.NovaDoorLight = true;
 global.NovaSquarePixels = false;
 global.NovaRunTimer = false;
 global.NovaShoulder = 0;
@@ -44,6 +45,7 @@ function NovaOptions_ReadDevice() {
     global.NovaShaking = clamp(round(ini_read_real("Accessibility", "Shaking", still ? 0 : 10)), 0, 10);
     global.NovaFlashes = clamp(round(ini_read_real("Accessibility", "Flashes", calm ? 0 : 10)), 0, 10);
     global.NovaFlickeringFire = ini_read_real("Accessibility", "FlickeringFire", calm ? 0 : 1) == 1;
+    global.NovaDoorLight = ini_read_real("Accessibility", "DoorLight", 1) == 1;
     global.NovaDarkRooms = clamp(round(ini_read_real("Accessibility", "DarkRooms", 0)), 0, 10);
     global.NovaVibration = clamp(round(ini_read_real("Audio", "Vibration", 5)), 0, 10);
     global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
@@ -183,7 +185,11 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (complete || NovaHands_OptionShown()) array_push(rows, "right_stick");
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "look_speed", "look_invert");
             return NovaTouch_There() || complete ? array_concat(["touch_way", "touch_size", "touch_clear", "touch_layout"], rows) : rows;
-        case "accessibility": return ["between", "shaking", "flashes", "fire", "dark", "assist_hearts", "assist_rupees"];
+        case "accessibility":
+            var rows = ["between", "shaking", "flashes", "fire", "dark"];
+            if (complete || global.NovaHDView) array_push(rows, "door_light");
+            array_push(rows, "assist_hearts", "assist_rupees");
+            return rows;
         case "about": return ["updates", "credits"];
     }
     return [];
@@ -256,6 +262,7 @@ function NovaOption_Info(row) {
         case "flashes": return {label: Say("options.flashes"), kind: "volume", fallback: 10, help: Say("options.flashes.help")};
         case "fire": return {label: Say("options.fire"), kind: "toggle", fallback: 1, help: Say("options.fire.help")};
         case "dark": return {label: Say("options.dark"), kind: "volume", fallback: 0, help: Say("options.dark.help")};
+        case "door_light": return {label: Say("options.door_light"), kind: "toggle", fallback: 1, help: Say("options.door_light.help")};
         case "assist_hearts": return {label: Say("options.assist_hearts"), kind: "toggle", fallback: 0, help: Say("options.assist_hearts.help")};
         case "assist_rupees": return {label: Say("options.assist_rupees"), kind: "toggle", fallback: 0, help: Say("options.assist_rupees.help")};
         case "updates": return {label: Say("options.updates"), kind: "link", fallback: 0, help: Say("options.updates.help")};
@@ -305,6 +312,7 @@ function NovaOption_Get(row) {
         case "flashes": return global.NovaFlashes;
         case "fire": return global.NovaFlickeringFire ? 1 : 0;
         case "dark": return global.NovaDarkRooms;
+        case "door_light": return global.NovaDoorLight ? 1 : 0;
         case "assist_hearts": return NovaAssist_On(NovaAssist.Hearts) ? 1 : 0;
         case "assist_rupees": return NovaAssist_On(NovaAssist.Rupees) ? 1 : 0;
     }
@@ -446,6 +454,10 @@ function NovaOption_Set(row, value) {
         case "dark":
             global.NovaDarkRooms = value;
             NovaOption_Write("Accessibility", "DarkRooms", value);
+            break;
+        case "door_light":
+            global.NovaDoorLight = value == 1;
+            NovaOption_Write("Accessibility", "DoorLight", value);
             break;
         case "assist_hearts": NovaAssist_Set(NovaAssist.Hearts, value == 1); break;
         case "assist_rupees": NovaAssist_Set(NovaAssist.Rupees, value == 1); break;
@@ -770,12 +782,14 @@ function NovaOptions_Group(row) {
 function NovaOptions_DrawRows(state, layout) {
     var ui = global.NovaUI, before = ui.alpha, list = state.list;
     var rows = NovaOptions_Rows(state), count = array_length(rows), room = layout.list_h - 8;
-    var heading = 18, groups = 0, above = 0;
+    // Let all eight Accessibility rows fit by taking space from the headings, never the buttons.
+    var groups = 0, above = 0;
     for (var i = 0; i < count; i++) {
         if (NovaOptions_Group(rows[i]) != "") groups++;
-        if (i == state.focus) above = groups * heading;
+        if (i == state.focus) above = groups;
     }
-    var height = NovaList_RowHeight(count, room - groups * heading), focus = state.focus * height + above;
+    var heading = groups > 0 ? clamp(floor((room - count * 18) / groups), 13, 18) : 0;
+    var height = NovaList_RowHeight(count, room - groups * heading), focus = state.focus * height + above * heading;
     NovaList_Move(list, layout.list_x, layout.list_y + 4, layout.list_w, room, count * height + groups * heading, focus, height);
     var top = list.y - list.shown;
     for (var i = 0; i < count; i++) {
@@ -783,7 +797,7 @@ function NovaOptions_DrawRows(state, layout) {
         if (group != "") {
             ui.alpha = before * NovaList_Seen(list, py, heading);
             if (ui.alpha > 0) {
-                var after = NovaUI_Text(layout.row_x + 2, py + 2, group, 0.82, NovaGold);
+                var after = NovaUI_Text(layout.row_x + 2, py + heading / 2 - 7, group, 0.82, NovaGold);
                 NovaUI_Line(after + 6, py + heading / 2, layout.value_right - after - 6, 0.38, NovaGold);
             }
             ui.alpha = before;
