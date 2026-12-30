@@ -1726,7 +1726,8 @@ function Item_CheckPondWater(){
 				break;
 			case oWishStone:
 				if(PondInst.GID == TemplateObjGID.WishPond){// && !PondInst.WishStone){
-					instance_create_layer(PondInst.x + (PondInst.W / 2), PondInst.y + (PondInst.H / 2), "System", oFairy_Queen, {RoomIndex});
+					var _Queen = instance_create_layer(PondInst.x + (PondInst.W / 2), PondInst.y + (PondInst.H / 2), "System", oFairy_Queen, {RoomIndex});
+					NovaPartyScene_Begin(_Queen);
 					with(oLink) UpdateState(LinkState.Idle);
 					global.Paused = true;
 					//PondInst.WishStone = true;

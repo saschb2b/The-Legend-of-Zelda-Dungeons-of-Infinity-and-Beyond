@@ -2,7 +2,7 @@ if(Transformed) exit;
 
 var inst = instance_place(x, y, oVillager_Treeman);
 if(inst != noone){
-	if(!global.Paused && !inst.Transform && !inst.Transformed){
+	if(!global.Paused && !inst.Transform && !inst.Transformed && NovaPartyScene_IsFree(inst)){
 		inst.TransformInit = true;
 	}
 	Transformed = true;

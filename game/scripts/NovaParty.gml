@@ -187,7 +187,7 @@ function NovaParty_Begin() {
     for (var i = 0; i < array_length(plays); i++) beyond_party_object(plays[i]);
     beyond_party_turns(oGame, oRender, oHUD);
     // What he makes of these is his. All else that lies in a room or runs around there is everybody's
-    var tools = [oLink_HitBox, oSword, oSwordBeam, oBoomerang, oHookshot, oRod_Cane, oRodBeam, oCaneBeam, oCape, oArrow, oPowder, oMedallion, oNovaDraught];
+    var tools = [oLink_HitBox, oSword, oSwordBeam, oBoomerang, oHookshot, oRod_Cane, oRodBeam, oCaneBeam, oCape, oArrow, oPowder, oMedallion, oFireTower_MultiExplosion, oFireTower, oMultiExplosion_Large, oNovaDraught];
     for (var i = 0; i < array_length(tools); i++) beyond_party_tools(tools[i]);
     objects = array_concat(objects, tools);
     for (var i = 0; i < array_length(objects); i++) with (objects[i]) beyond_party_give(id, 0);

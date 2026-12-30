@@ -39,7 +39,7 @@ switch(State){
 	case LinkState.Powder:
 		UpdateState(LinkState.Standing);
 		with(oVillager_Treeman){
-			if(TransformInit){
+			if(TransformInit && NovaPartyScene_IsMine(id)){
 				global.Paused = true;
 				with(oLink){
 					UpdateState(LinkState.Idle);
