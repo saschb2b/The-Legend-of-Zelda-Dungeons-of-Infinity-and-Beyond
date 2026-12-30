@@ -14,7 +14,7 @@ if(EndGraphics){
 	var _Aside = NovaParty_IsOn() ? 9 : 0;
 	var _Beside = [-1, 1, -2.7, 2.7];
 	for(var i = NovaPartyMost - 1; i > 0; i--) if(NovaParty_Has(i)) draw_sprite(NovaPartyLook_Winner(i), 0, _LinkX + _Aside * _Beside[i], _LinkY);
-	if(!NovaOwn_DrawFlat(_LinkX - _Aside, _LinkY, true, global.LinkSpr_HoldingItem2, 0)) draw_sprite(global.LinkSpr_HoldingItem2, 0, _LinkX - _Aside, _LinkY);
+	if(!NovaOwn_DrawFlat(_LinkX - _Aside, _LinkY, true, global.LinkSpr_HoldingItem2, 0)) draw_sprite(NovaPartyLook_Winner(0), 0, _LinkX - _Aside, _LinkY);
 	draw_sprite(sTriforce, 0, _LinkX, _LinkY - 19);
 
 	draw_set_font(global.MenuFont);

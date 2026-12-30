@@ -2732,13 +2732,13 @@ function Link_PixelRender(){
 		}
 	}
 
-	var _TunicIndex = NovaPartyLook_Column();
+	var _TunicIndex = NovaPartyLook_Column(), _Palette = NovaOutfit_Palette(PaletteSpr);
 	if (State == LinkState.Star)
-		PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, _TunicIndex, true, StarColors[StarColorIndex], NovaPartyLight_Least());
+		PixelRender(Lighting, Lighting, _Palette != noone, _Palette, _TunicIndex, true, StarColors[StarColorIndex], NovaPartyLight_Least());
 	else if(global.Cursed)
-		PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, _TunicIndex, true, KB_Gr, NovaPartyLight_Least());
+		PixelRender(Lighting, Lighting, _Palette != noone, _Palette, _TunicIndex, true, KB_Gr, NovaPartyLight_Least());
 	else
-		PixelRender(Lighting, Lighting, PaletteSpr != noone, PaletteSpr, _TunicIndex, false, [], NovaPartyLight_Least());
+		PixelRender(Lighting, Lighting, _Palette != noone, _Palette, _TunicIndex, false, [], NovaPartyLight_Least());
 
 }
 

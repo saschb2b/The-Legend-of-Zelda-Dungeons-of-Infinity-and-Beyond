@@ -96,7 +96,7 @@ for(var i = 5; i <= 9; i++){
 }
 
 //Dungeon Link
-draw_sprite(global.LinkSpr_DungeonIcon, 0, DungeonLinkX, DungeonLinkY);
+draw_sprite(NovaOutfit_Pose(beyond_party_now(), global.LinkSpr_DungeonIcon), 0, DungeonLinkX, DungeonLinkY);
 
 //small map
 if(!global.MapHidden){

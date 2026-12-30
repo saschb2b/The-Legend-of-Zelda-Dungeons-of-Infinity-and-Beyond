@@ -55,6 +55,10 @@ Each guest opens a Beyond socket to the host. Guests do not open connections to 
 
 The host can refuse each knock separately. Only after Yes and its receipt does the host send the adventure. The guest receives the running game, including the host's game settings. Only the host owns the save. Packed state travels in reliable ordered pieces. Button packets may arrive out of order or go missing. Each carries recent button history too. On Epic each end sends at most 64 such packets per second to each friend. Each packet from the host carries the buttons of all the other players.
 
+[Online outfits](../../docs/CUSTOM-FILES.md#playing-together) is off by default. With it on, each player can receive pictures and can choose one outfit to send. The host must take part too. The host can pass a picture to any consenting guest, including later arrivals. There is no way to take back a copy another person has kept.
+
+Version 5 has a separate optional packet for outfits (`net/outfits.cpp`). The two ends must agree for this visit before any pixels go out. Each picture is the 128 × 448 sheet and optionally a 4 × 15 palette in RGBA, with the colours under fully transparent pixels cleared. The game sends no PNG file, path, other sheet or song. It keeps received pictures in memory. The host accepts a picture only for the sender's own place, checks its size, then packs it anew for each consenting friend. The transfer yields to the game copy and the buttons. If it does not finish, play continues with the usual hero.
+
 ## Lifetime
 
 Use one meeting for the life of the program. Step it every picture with time in seconds, even after leaving. The meeting and all its wires share a single SDK tick for that time. A canceled operation may still finish. If it made a lobby or joined one, the meeting first destroys or leaves it. A new request waits for this cleanup. The guest cannot inherit the lobby when the host disappears.

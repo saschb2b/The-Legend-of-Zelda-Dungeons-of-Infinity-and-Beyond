@@ -17,6 +17,10 @@ if(global.MapHidden){
 
 draw_sprite_ext(MapSprite, 0, MapX, MapY, MapScale, MapScale, 0, c_white, Alpha);
 
-draw_sprite_ext(LinkSprite, 0, MapX, MapY, MapScale, MapScale, 0, c_white, abs(dsin(LinkAlpha)) * Alpha);
+if(NovaOutfit_Wearing()){
+	var _HereX = (oLink.House_Inside ? oLink.House_OldX : oLink.x) / 8;
+	var _HereY = (oLink.House_Inside ? oLink.House_OldY : oLink.y) / 8 + 12;
+	draw_sprite_ext(NovaPartyLook_Head(beyond_party_now()), 0, MapX + _HereX * MapScale, MapY + _HereY * MapScale, MapScale, MapScale, 0, c_white, abs(dsin(LinkAlpha)) * Alpha);
+}else draw_sprite_ext(LinkSprite, 0, MapX, MapY, MapScale, MapScale, 0, c_white, abs(dsin(LinkAlpha)) * Alpha);
 
 draw_set_alpha(1);
