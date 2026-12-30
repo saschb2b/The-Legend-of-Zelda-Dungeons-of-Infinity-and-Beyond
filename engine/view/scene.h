@@ -214,8 +214,9 @@ private:
     void draw_dark();
     void draw_floors(const Frame& frame, const Contents& contents);
     bool is_before(const Relief::Part& face) const;
+    double above_gone(const RoomModel& room) const;
     void draw_storeys(const Frame& frame);
-    void drape(const Frame& frame, Relief::Pass first, Relief::Pass last);
+    void drape(const Frame& frame, Relief::Pass first, Relief::Pass last, bool thin_above = false);
     void drape_room(const Frame& frame, const RoomModel& room, Relief::Pass pass);
     void put_wet(const Frame& frame, const RoomModel& room, Relief::Pass pass, bool is_near);
     const LiquidLook& liquid_on(const RoomModel& room, Relief::Pass pass) const;
@@ -270,6 +271,7 @@ private:
     bool lays_anew_ = false;
     bool is_cut_ = false;  // the shaders know put_cut()
     bool has_cut_ = false;  // and have done so in the picture before
+    bool has_thin_above_ = false;  // an interior wall's dark storey is fading out in this picture
     std::unique_ptr<LastRoof> last_roof_, crown_;
     float stars_ = 0;  // how bright they are
     int passed_ = 1;   // steps since the last picture

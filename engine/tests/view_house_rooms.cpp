@@ -283,7 +283,10 @@ void check_between_two_halves() {
         bool is_last = false;
         for (double part = 0; part <= 2; part += 0.02) {  // once so close to it that it would touch them, and once not
             const double goes = std::fmod(part, 1), y = face + away * (40 - 60 * goes), z = 50 + 60 * goes;
-            walls.much = walls.needed(walls.beyond(kInMiddle, y) + (part < 1 ? 4 : 14), z);
+            const int side = which == south ? Leaning::kNorth : Leaning::kSouth;
+            const double need = walls.beyond(kInMiddle, y) + (part < 1 ? 4 : 14);
+            walls.sides[side] = walls.needed_low(need, z);
+            walls.above[side] = walls.needed_above(need, z, walls.sides[side]);
             const UpperStorey::Eye eye(walls, kInMiddle, y, z);
             if (part > 1.5) is_last = seen(eye, which) && !seen(eye, which == south ? north : south);
             for (const UpperStorey::Part& one : storey.parts) {
@@ -375,7 +378,9 @@ void check_all_four_sides() {
         bool is_seen = false;
         for (double part = 0; part <= 1; part += 0.01) {
             const double y = 385 + (110 - 385) * part, z = 381 + (62 - 381) * part;
-            walls.much = walls.needed(walls.beyond(middle, y) + 4 * (1 - part), z);
+            const double need = walls.beyond(middle, y) + 4 * (1 - part);
+            walls.sides[Leaning::kSouth] = walls.needed_low(need, z);
+            walls.above[Leaning::kSouth] = walls.needed_above(need, z, walls.sides[Leaning::kSouth]);
             is_seen = seen(UpperStorey::Eye(walls, middle, y, z)) == storey.quads - storey.mass;
             for (const UpperStorey::Part& one : storey.parts) {
                 if (!is_seen || one.first < storey.mass || storey.runs[one.run].side != WallFrame::kSouth || storey.runs[one.run].at < last->at) continue;

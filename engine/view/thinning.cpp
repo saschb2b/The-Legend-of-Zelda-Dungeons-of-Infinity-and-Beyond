@@ -360,8 +360,8 @@ void Thinning::leave_out(const RoomModels& rooms, const SolidThings& bodies, con
     const auto sees = [&](const Rectangle& part, double low, double high, float more) {
         return TiltedCamera::sees(to, {part.left - more, part.top - more, part.right + more, part.bottom + more}, low, high);
     };
-    const auto leans = [&](double high) { return kSways + static_cast<float>(walls.much > 0 ? walls.back(high) : 0); };
-    const auto shows_box = [&](const Rectangle& place, double low, double high) { return sees(place, walls.much > 0 ? std::min(low, walls.foot) : low, high + static_cast<double>(kSways), leans(high)); };
+    const auto leans = [&](double high) { return kSways + static_cast<float>(walls.most() > 0 ? walls.back(high) : 0); };
+    const auto shows_box = [&](const Rectangle& place, double low, double high) { return sees(place, walls.most() > 0 ? std::min(low, walls.foot) : low, high + static_cast<double>(kSways), leans(high)); };
     beside_.assign(stands.size(), false);
     for (size_t i = 0; i < stands.size(); i++) {
         if (!stands[i].form || stands[i].cell.width <= 0 || stands[i].hung || stands[i].borne || stands[i].type->held) continue;

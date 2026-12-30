@@ -462,6 +462,55 @@ void test_light_in_air() {
     check(outside == 0, std::to_string(outside) + " of its sides are only seen from outside, where the eye is not");
 }
 
+// An interior wall standing in a room separates its dark upper storey (`part.above`) and closes its crown with finished stone (zero gaps when `above` is gone),
+// while outer walls and an outer corner block keep their upper storey intact so no void opens behind them.
+void test_inner_wall_crown() {
+    Room room = make_hall(1, false);
+    add_wall(room, 1, kWall);
+    const BuiltHall built(room);
+    const double base = built.relief.walls->base(), crown = base + kHigh;
+    const double left = kWall.left() * kTile, right = (kWall.left() + kWall.wide) * kTile;
+    const double top = kWall.top() * kTile, bottom = (kWall.top() + kWall.tall) * kTile;
+    int above_parts = 0, high_kept_inner = 0;
+    for (const Relief::Part& part : built.relief.parts) {
+        if (part.above) {
+            above_parts++;
+            continue;
+        }
+        for (uint32_t at = part.first * 4; at < (part.first + part.count) * 4; at++) {
+            const Corner& c = built.relief.corners[at];
+            const bool on_inner = c.x > left - 2 && c.x < right + 2 && c.y > top - 2 && c.y < bottom + 2;
+            high_kept_inner += on_inner && c.z > crown + 3;
+        }
+    }
+    check(above_parts >= 4, "an interior wall separates its upper storey on all four sides: " + std::to_string(above_parts));
+    check(high_kept_inner == 0, "when its upper storey is gone no corner of the interior wall rises above its crown: " + std::to_string(high_kept_inner));
+
+    // Looking down onto the interior wall's crown without `part.above` shows a closed stone top with no gaps.
+    Sight sight({(left + right) / 2, bottom + 30, crown + 60}, 0);
+    for (const Relief::Part& part : built.relief.parts) {
+        if (part.above) continue;
+        for (uint32_t q = 0; q < part.count; q++) sight.add(&built.relief.corners[(part.first + q) * 4]);
+    }
+    constexpr double kIn = 4;
+    const int bare = sight.bare([&](const Vector& eye, const Vector& way) {
+        if (way.z >= -1e-6) return false;
+        const Vector at = eye + way * ((crown - 2 - eye.z) / way.z);
+        return at.x > left + kIn && at.x < right - kIn && at.y > top + kIn && at.y < bottom - kIn;
+    });
+    check(bare < 20, "its finished stone crown has no gaps from above: " + std::to_string(bare));
+
+    // A hall with no interior wall (only outer walls and an outer L-corner) never marks any upper storey as `above`.
+    Room l_room = make_hall(1, false);
+    for (int row = 18; row < kHallSize; row++) {
+        for (int column = 18; column < kHallSize; column++) l_room.at(Map::kCeiling, column, row) = sheet_tile(left_of(1) + 8, top_of(1) + 2);
+    }
+    const BuiltHall l_built(l_room);
+    int l_above = 0;
+    for (const Relief::Part& part : l_built.relief.parts) l_above += part.above;
+    check(l_above == 0, "an outer L-corner never drops its upper storey: " + std::to_string(l_above));
+}
+
 }  // namespace
 
 int main() {
@@ -470,6 +519,7 @@ int main() {
     test_gaps();
     test_outside();
     test_under_the_sky();
+    test_inner_wall_crown();
     for (int kind = 0; kind < kWallKinds; kind++) {
         if (!is_crag(kind)) continue;
         test_cliffs(kind);

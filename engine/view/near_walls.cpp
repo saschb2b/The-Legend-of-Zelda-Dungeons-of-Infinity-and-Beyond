@@ -12,7 +12,7 @@ NearWalls::NearWalls(const TiltedCamera& camera, double x, double y) {
     // An eye right behind a wall leans that back (leaning.h), and then its stones lie where one would see what is outside.
     constexpr double kClimbs = 66, kOver = 112, kLeft = 56, kBegins = 10, kLong = 50;
     const TiltedCamera::Way ahead = camera.ahead();
-    const double climbed = std::clamp((static_cast<double>(camera.eye().z) - kClimbs) / (kOver - kClimbs), 0.0, 1.0), sinks = climbed * climbed * (3 - 2 * climbed) * (1 - camera.leaning().much);
+    const double climbed = std::clamp((static_cast<double>(camera.eye().z) - kClimbs) / (kOver - kClimbs), 0.0, 1.0), sinks = climbed * climbed * (3 - 2 * climbed) * (1 - camera.leaning().most_above());
     const double along_x = static_cast<double>(ahead.x) / kLong, along_y = static_cast<double>(ahead.y) / kLong;
     across = static_cast<float>(along_x);
     down = static_cast<float>(along_y);

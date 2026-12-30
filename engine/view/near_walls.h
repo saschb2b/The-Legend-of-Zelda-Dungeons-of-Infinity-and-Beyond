@@ -37,8 +37,7 @@ bool NearWalls::hide(const TiltedCamera::Way& eye, const Leaning& leaning, doubl
         const double part = std::min(way / far, 1.0), at_x = x + to_x * part, at_y = y + to_y * part, high = z + rises * part;
         const Stone stone = stone_at(at_x, at_y);
         // One that leans back for the eye is behind that.
-        const double past = leaning.much > 0 ? leaning.beyond(at_x, at_y) : 0;
-        const bool is_open = stone == kNone || (past > 0 && past <= leaning.back(high));
+        const bool is_open = stone == kNone || leaning.clears(at_x, at_y, high);
         if (is_open ? is_inside : stone == kLedge && high < 0) return true;
         is_inside = !is_open && stone == kWall && high < ends_at(at_x, at_y);
     }

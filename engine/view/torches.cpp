@@ -85,7 +85,7 @@ void Torches::draw(Graphics& graphics, const ShaderSet& shaders, const TiltedCam
         spot.y = torch.y;
         spot.z = torch.z;
         spot.foot = torch.y;
-        graphics.set_matrix(Graphics::kView, camera.standing(spot, torch.x, camera.clear_of_wall(kWide, static_cast<double>(kOut) - kStones, 0, 1)));
+        graphics.set_matrix(Graphics::kView, camera.standing(spot, torch.x, camera.clear_of_wall(kWide, static_cast<double>(kOut) - kStones, 0, 1), true));
         graphics.set_matrix(Graphics::kProjection, camera.projection());
         graphics.set_matrix(Graphics::kWorld, {});
         // In a gust it lies over the rim, and its tip is torn away to the side. But it stays half as high at least: nobody shall think that these two go out.

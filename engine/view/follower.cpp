@@ -102,9 +102,10 @@ void Follower::follow_outside(const EyeRooms& rooms, const Wish& wish, bool jump
     eye_.away = std::max(way_.at, kNearest);
     eye_.x = x_ + std::cos(wish.turn * kDegree) * aside_.at;
     eye_.y = y_ + std::sin(wish.turn * kDegree) * aside_.at;
-    lean_.go(0, 1, passed, true);
+    for (int side = 0; side < Leaning::kSides; side++) lean_low_[side].go(0, 1, passed, true);
     door_.go(0, 1, passed, true);
-    leaning_.much = 0, leaning_.there = false;
+    for (int side = 0; side < Leaning::kSides; side++) leaning_.sides[side] = leaning_.above[side] = 0;
+    leaning_.there = false;
     way_there_.much = 0, way_there_.leads = 0;
 }
 
@@ -237,12 +238,14 @@ Follower::Reach Follower::reach_to(const EyeRooms& rooms, int here, double x, do
     return {corner ? near_x : across, corner ? near_y : down, corner};
 }
 
-// Around him are these walls. As long as they lean none of them jumps to another place.
+// Around him are these walls. Only a wall over which the eye has gone gives way, each of the four for itself, while every wall at which one looks
+// stands upright. As long as a wall leans it does not jump.
 void Follower::lean_walls(const EyeRooms& rooms, int here, bool jumped, int passed) {
     constexpr double kMost = 400, kStep = 9, kBegins = 26, kSteepEnough = 40, kBesideIt = 9;
     const double sine = std::sin(eye_.turn * kDegree), cosine = std::cos(eye_.turn * kDegree), level = eye_.away * std::cos(eye_.down * kDegree);
     double eye_x = eye_.x - sine * level, eye_y = eye_.y + cosine * level;
     const double door = std::clamp(door_.at, 0.0, 1.0);
+    bool is_east = eye_x > free_x_, is_south = eye_y > free_y_;
     if (rooms.is_free(here, free_x_, free_y_)) {
         const Leaning now = leaning_;
         Reach reach = reach_to(rooms, here, eye_x, eye_y);
@@ -254,26 +257,43 @@ void Follower::lean_walls(const EyeRooms& rooms, int here, bool jumped, int pass
             reach = beside;
             eye_x = beside_x, eye_y = beside_y;
         }
-        const auto place = [&](double was, double at, double out, double far) {
+        is_east = eye_x > free_x_, is_south = eye_y > free_y_;
+        const auto place = [&](int side, double was, double at, double out, double far) {
             const double face = std::round((at + out * far) / kTile) * kTile;
-            return now.much > 0.02 && !jumped ? was + std::clamp(face - was, -kStep * passed, kStep * passed) : face;
+            return std::max(now.sides[side], now.above[side]) > 0.02 && !jumped ? was + std::clamp(face - was, -kStep * passed, kStep * passed) : face;
         };
-        const bool is_east = eye_x > free_x_, is_south = eye_y > free_y_;
-        leaning_.west = place(now.west, free_x_, -1, is_east ? free_to(rooms, here, free_x_, free_y_, -1, 0, kMost) : reach.across);
-        leaning_.north = place(now.north, free_y_, -1, is_south ? free_to(rooms, here, free_x_, free_y_, 0, -1, kMost) : reach.down);
-        leaning_.east = place(now.east, free_x_, 1, is_east ? reach.across : free_to(rooms, here, free_x_, free_y_, 1, 0, kMost));
-        leaning_.south = place(now.south, free_y_, 1, is_south ? reach.down : free_to(rooms, here, free_x_, free_y_, 0, 1, kMost));
+        leaning_.west = place(Leaning::kWest, now.west, free_x_, -1, is_east ? free_to(rooms, here, free_x_, free_y_, -1, 0, kMost) : reach.across);
+        leaning_.north = place(Leaning::kNorth, now.north, free_y_, -1, is_south ? free_to(rooms, here, free_x_, free_y_, 0, -1, kMost) : reach.down);
+        leaning_.east = place(Leaning::kEast, now.east, free_x_, 1, is_east ? reach.across : free_to(rooms, here, free_x_, free_y_, 1, 0, kMost));
+        leaning_.south = place(Leaning::kSouth, now.south, free_y_, 1, is_south ? reach.down : free_to(rooms, here, free_x_, free_y_, 0, 1, kMost));
         leaning_.foot = rooms.foot_of(here);
         leaning_.corner = reach.corner;
     }
     leaning_.there = true;
-    const double much = smooth(-3, 9, leaning_.beyond(eye_x, eye_y)) * smooth(kBegins, kSteepEnough, eye_.down) * (1 - smooth(0.6, 0.95, door));
-    lean_.go(much, 0.42, passed, jumped);
-    leaning_.much = std::clamp(std::max(lean_.at, lean_for_eye(rooms, here) * (1 - smooth(0.5, 0.95, door))), 0.0, 1.0);
+    double raw[Leaning::kSides] = {leaning_.west - eye_x, leaning_.north - eye_y, eye_x - leaning_.east, eye_y - leaning_.south};
+    if (leaning_.corner) {
+        const int across_side = is_east ? Leaning::kEast : Leaning::kWest, down_side = is_south ? Leaning::kSouth : Leaning::kNorth;
+        const double both = std::min(raw[across_side], raw[down_side]);
+        raw[across_side] = raw[down_side] = both;
+    }
+    const double steep = smooth(kBegins, kSteepEnough, eye_.down), open_door = 1 - smooth(0.6, 0.95, door), open_eye = 1 - smooth(0.5, 0.95, door);
+    double need_low[Leaning::kSides] = {}, need_above[Leaning::kSides] = {};
+    lean_for_eye(rooms, here, need_low, need_above);
+    const double eps = 1e-3;
+    for (int side = 0; side < Leaning::kSides; side++) {
+        const double beyond = raw[side];
+        const double target = smooth(0, 9, beyond) * steep * open_door;
+        lean_low_[side].go(target, 0.42, passed, jumped);
+        if (target <= 0 && lean_low_[side].at < eps && std::fabs(lean_low_[side].speed) < eps) lean_low_[side].at = lean_low_[side].speed = 0;
+        const double floor_low = need_low[side] * open_eye;
+        leaning_.sides[side] = std::clamp(std::max(lean_low_[side].at, floor_low), 0.0, 1.0);
+        const double floor_above = std::max(leaning_.sides[side], need_above[side] * open_eye);
+        leaning_.above[side] = std::clamp(floor_above, 0.0, 1.0);
+    }
 }
 
-// How far they have to lean at least, so that an eye that is behind the face of one of them is before it again, with all that its picture begins with
-double Follower::lean_for_eye(const EyeRooms& rooms, int here) const {
+// How far each wall has to lean at least, so that an eye that is behind its face is before it again, with all that its picture begins with
+void Follower::lean_for_eye(const EyeRooms& rooms, int here, double (&low)[Leaning::kSides], double (&above)[Leaning::kSides]) const {
     constexpr double kAhead = 6, kEnough = 1;  // where the picture begins (TiltedCamera), and a little more than that
     const double sine = std::sin(eye_.turn * kDegree), cosine = std::cos(eye_.turn * kDegree), level = eye_.away * std::cos(eye_.down * kDegree);
     const double eye_x = eye_.x - sine * level, eye_y = eye_.y + cosine * level, up = eye_.z + eye_.away * std::sin(eye_.down * kDegree) - leaning_.foot;
@@ -281,10 +301,27 @@ double Follower::lean_for_eye(const EyeRooms& rooms, int here) const {
     // In a wide room beside the narrow part where he is it may be further away than his walls, and is behind none.
     double deep = deep_in(rooms, here, eye_x, eye_y);
     for (const double side : {-aside, aside}) deep = std::max(deep, deep_in(rooms, here, eye_x + sine * ahead + cosine * side, eye_y - cosine * ahead + sine * side));
-    if (deep <= 0 || up <= 0) return 0;
-    const auto past = [&](double beyond, double across, double down) { return beyond + std::max((sine * across - cosine * down) * ahead + std::fabs(cosine * across + sine * down) * aside, 0.0) + kEnough; };
-    const double across = std::max(past(leaning_.west - eye_x, -1, 0), past(eye_x - leaning_.east, 1, 0)), down = std::max(past(leaning_.north - eye_y, 0, -1), past(eye_y - leaning_.south, 0, 1));
-    return leaning_.needed(leaning_.corner ? std::min(across, down) : std::max(across, down), up) * smooth(0, 3, deep);
+    if (deep <= 0 || up <= 0) return;
+    const double fade = smooth(0, 3, deep);
+    const auto past = [&](double beyond, double across, double down) {
+        return beyond <= 0 ? 0.0 : beyond + std::max((sine * across - cosine * down) * ahead + std::fabs(cosine * across + sine * down) * aside, 0.0) + kEnough;
+    };
+    double p[Leaning::kSides] = {
+        past(leaning_.west - eye_x, -1, 0),
+        past(leaning_.north - eye_y, 0, -1),
+        past(eye_x - leaning_.east, 1, 0),
+        past(eye_y - leaning_.south, 0, 1),
+    };
+    if (leaning_.corner) {
+        const int across_side = eye_x > free_x_ ? Leaning::kEast : Leaning::kWest, down_side = eye_y > free_y_ ? Leaning::kSouth : Leaning::kNorth;
+        const double both = std::min(p[across_side], p[down_side]);
+        p[across_side] = p[down_side] = both;
+    }
+    for (int side = 0; side < Leaning::kSides; side++) {
+        if (p[side] <= 0) continue;
+        low[side] = leaning_.needed_low(p[side], up) * fade;
+        above[side] = leaning_.needed_above(p[side], up, low[side]) * fade;
+    }
 }
 
 // Who goes into a door from the side is in it before the eye is behind him. It comes down in time to see him under the lintel all the same.

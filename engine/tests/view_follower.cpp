@@ -97,17 +97,28 @@ Place place_of(const TiltedCamera::Follow& eye) {
 }
 
 // How far a place is behind the faces of the walls that lean, and how high these are there
-double behind(const Leaning& walls, const Place& at) { return walls.beyond(at.x, at.y); }
-double height_there(const Leaning& walls, double beyond) {
-    const double low = Leaning::kBack * walls.much * walls.high();
-    if (beyond <= 0) return 0;
-    if (walls.much <= 0) return 1e6;
-    return beyond < low ? beyond / (Leaning::kBack * walls.much) : walls.high() + (beyond - low) / std::tan(Leaning::kFlat * walls.much);
+double height_there(const Leaning& walls, const Place& at) {
+    const auto height_of = [&](int side) {
+        const double beyond = walls.past_side(side, at.x, at.y);
+        if (beyond <= 0) return 0.0;
+        const double low = Leaning::kBack * walls.sides[side] * walls.high();
+        if (beyond < low) return beyond / (Leaning::kBack * walls.sides[side]);
+        if (walls.above[side] <= 0) return 1e6;
+        return walls.high() + (beyond - low) / std::tan(Leaning::kFlat * walls.above[side]);
+    };
+    const double across = std::max(height_of(Leaning::kWest), height_of(Leaning::kEast));
+    const double down = std::max(height_of(Leaning::kNorth), height_of(Leaning::kSouth));
+    return walls.corner ? std::min(across, down) : std::max(across, down);
 }
 // So far a place in the air is behind them there. One sees through the back of a wall, so a pixel or two do no harm.
 double out_there(const Leaning& walls, const Place& at) {
-    const double low = std::clamp(at.z, 0.0, walls.high());
-    return behind(walls, at) - Leaning::kBack * walls.much * low - std::tan(Leaning::kFlat * walls.much) * (at.z - low);
+    const double low = std::clamp(at.z - walls.foot, 0.0, walls.high()), over = std::max(at.z - walls.foot - low, 0.0);
+    const auto out_of = [&](int side) {
+        return walls.past_side(side, at.x, at.y) - Leaning::kBack * walls.sides[side] * low - std::tan(Leaning::kFlat * walls.above[side]) * over;
+    };
+    const double across = std::max(out_of(Leaning::kWest), out_of(Leaning::kEast));
+    const double down = std::max(out_of(Leaning::kNorth), out_of(Leaning::kSouth));
+    return walls.corner ? std::min(across, down) : std::max(across, down);
 }
 
 // Somebody walks through rooms with the eye behind him. It keeps the worst of all that must not be.
@@ -139,11 +150,10 @@ struct Walk {
         hidden = is_hidden(here) ? hidden + 1 : 0;
         longest_hidden = std::max(longest_hidden, hidden);
     }
-    bool is_hidden(int here) const {
-        constexpr double kChest = 12;
+    bool is_hidden(int here, double foot_z = 12) const {
         for (double part = 0.1; part < 1; part += 0.02) {
-            const Place at{x + (eye.x - x) * part, y + (eye.y - y) * part, kChest + (eye.z - kChest) * part};
-            if (follower.way().much < 0.5 && !rooms.is_free(here, at.x, at.y) && at.z < height_there(follower.leaning(), behind(follower.leaning(), at)) - 1) return true;
+            const Place at{x + (eye.x - x) * part, y + (eye.y - y) * part, foot_z + (eye.z - foot_z) * part};
+            if (follower.way().much < 0.5 && !rooms.is_free(here, at.x, at.y) && at.z < height_there(follower.leaning(), at) - 1) return true;
         }
         return false;
     }
@@ -171,26 +181,103 @@ void test_leaning() {
     walls.west = 40, walls.north = 40, walls.east = 216, walls.south = 184;
     const Leaning::Point still = walls.at(30, 100, 20);
     check(still.x == 30 && still.y == 100 && still.z == 20, "walls that do not lean stay where they are");
-    walls.much = 1;
+    walls.sides[Leaning::kWest] = walls.above[Leaning::kWest] = 1;
     check(walls.at(128, 112, 30).x == 128 && walls.at(128, 112, 30).y == 112, "nothing in the middle of the room leans");
+    check(walls.at(216, 112, 30).x == 216 && walls.at(128, 40, 30).y == 40 && walls.at(128, 184, 30).y == 184, "walls whose side is 0 stay upright");
     const Leaning::Point top = walls.at(40, 100, walls.high());
     check(std::fabs(top.x - (40 - Leaning::kBack * walls.high())) < 1e-6 && std::fabs(top.z - walls.high()) < 1e-6, "a wall leans back by a part of its height, and stays as high");
     check(walls.at(40, 100, 0).x == 40, "and its foot stays");
     const Leaning::Point stones = walls.at(40, 100, walls.high() + 80);
     check(stones.x < top.x - 70 && stones.z < walls.high() + 10, "what is above it lies down behind it");
     check(walls.at(40 - Leaning::kEnds - 1, 100, 30).x == 40 - Leaning::kEnds - 1, "and the next room does not know of it");
-    // An eye that flies in over them, high above and far behind (HdView::look_from_behind)
-    check(walls.needed(walls.beyond(128, 112), 200) == 0, "for an eye in the room no wall has to lean");
+    // An eye that flies in over one wall, high above and far behind (HdView::look_from_behind)
+    check(walls.needed_above(walls.beyond(128, 112), 200, 0) == 0, "for an eye in the room no wall has to lean");
     bool are_enough = true, are_few = true;
     double before = 0;
     for (double beyond = 2; beyond < 260; beyond += 6) {
-        walls.much = walls.needed(beyond, 40 + beyond);
+        walls.sides[Leaning::kWest] = walls.needed_low(beyond, 40 + beyond);
+        walls.above[Leaning::kWest] = walls.needed_above(beyond, 40 + beyond, walls.sides[Leaning::kWest]);
         const Place eye{40 - beyond, 100, 40 + beyond};
         are_enough = are_enough && out_there(walls, eye) < 0.01;
-        are_few = are_few && walls.much >= before - 0.01 && walls.much < 0.9;
-        before = walls.much;
+        are_few = are_few && walls.above[Leaning::kWest] >= before - 0.01 && walls.above[Leaning::kWest] < 0.9;
+        before = walls.above[Leaning::kWest];
     }
-    check(are_enough && are_few, "and one that is behind them is before them again once they lean as far as that needs, and no further");
+    check(are_enough && are_few, "and one that is behind a wall is before it again once it leans as far as that needs, and no further");
+}
+
+// A 64-pixel-wide passage
+class Passage : public EyeRooms {
+public:
+    static constexpr Box kFree = {40, 40, 104, 240};
+    int room_at(double x, double y) const override { return x >= 0 && x < 144 && y >= 0 && y < 280 ? 1 : kNone; }
+    bool is_closed(int) const override { return true; }
+    double foot_of(int) const override { return 0; }
+    bool is_free(int, double x, double y) const override { return kFree.has(x, y); }
+    double top_at(double, double) const override { return 0; }
+    double floor_at(double, double) const override { return 0; }
+    const std::vector<Door>& doors() const override { return none_; }
+    Edges edges() const override { return {0, 0, 144, 280}; }
+
+private:
+    std::vector<Door> none_;
+};
+
+// In a hall, a passage of 64 pixels, a corner and beside a door, for every fifth degree and for 12, 30 and 50 degrees down:
+// a wall over which the eye is not leans by 0; the one below it lets one see him down to his feet; nothing jumps.
+void test_upright_walls() {
+    const Halls halls;
+    const Passage passage;
+    struct Spot {
+        const char* name;
+        const EyeRooms& rooms;
+        double x, y;
+    };
+    const Spot spots[] = {
+        {"hall", halls, 52, 112},
+        {"passage", passage, 72, 140},
+        {"corner", halls, 744, 144},
+        {"beside door", halls, 202, 112},
+    };
+    for (const Spot& spot : spots) {
+        for (const double down : {12.0, 30.0, 50.0}) {
+            Walk walk(spot.rooms);
+            walk.wish.down = down;
+            walk.x = spot.x, walk.y = spot.y;
+            int upright_wrong = 0, feet_hidden = 0;
+            std::string first_wrong;
+            for (int deg = 0; deg < 360; deg += 5) {
+                walk.wish.turn = deg;
+                walk.stand(60);
+                const Leaning& w = walk.follower.leaning();
+                const int here = spot.rooms.room_at(walk.x, walk.y);
+                const auto note = [&](int side) {
+                    upright_wrong++;
+                    if (first_wrong.empty()) {
+                        first_wrong = " [deg=" + std::to_string(deg) + " side=" + std::to_string(side) + " corner=" + std::to_string(w.corner) +
+                                      " past=" + say(w.past_side(side, walk.eye.x, walk.eye.y)) + " low=" + say(w.sides[side]) + " above=" + say(w.above[side]) + "]";
+                    }
+                };
+                if (!w.corner) {
+                    for (int side = 0; side < Leaning::kSides; side++) {
+                        if (w.past_side(side, walk.eye.x, walk.eye.y) <= 0 && (w.sides[side] > 0 || w.above[side] > 0)) note(side);
+                    }
+                } else {
+                    const int across_side = walk.eye.x > walk.x ? Leaning::kEast : Leaning::kWest;
+                    const int down_side = walk.eye.y > walk.y ? Leaning::kSouth : Leaning::kNorth;
+                    for (int side = 0; side < Leaning::kSides; side++) {
+                        const bool is_corner_face = side == across_side || side == down_side;
+                        const bool over_corner = w.past_side(across_side, walk.eye.x, walk.eye.y) > 0 && w.past_side(down_side, walk.eye.x, walk.eye.y) > 0;
+                        if ((!is_corner_face || !over_corner) && (w.sides[side] > 0 || w.above[side] > 0)) note(side);
+                    }
+                }
+                if (walk.is_hidden(here, 0)) feet_hidden++;
+            }
+            const std::string label = std::string(spot.name) + " at " + std::to_string(static_cast<int>(down)) + " deg";
+            check(upright_wrong == 0, label + ": walls over which the eye is not lean by 0 (" + std::to_string(upright_wrong) + " leaned)" + first_wrong);
+            check(feet_hidden == 0, label + ": eye sees him down to his feet (" + std::to_string(feet_hidden) + " hidden)");
+            check(walk.longest_jump < 16, label + ": no jump (" + say(walk.longest_jump) + ")");
+        }
+    }
 }
 
 // He walks along all four walls and into all corners while a hand turns the eye all the time.
@@ -537,6 +624,7 @@ void test_on_wall() {
 
 int main() {
     test_leaning();
+    test_upright_walls();
     test_room();
     test_corner();
     test_beside();
