@@ -14,6 +14,22 @@ msgid "Getting ready. The first start takes longest."
 msgctxt "start.preparing.view"
 msgid "Preparing this view. Only the first time takes this long."
 
+#. Live shader preparation progress on the title or castle stairs
+msgctxt "start.preparing.progress"
+msgid "Preparing graphics · {percent}% ({done} of {all})"
+
+#. Live warming-up progress after shaders are linked
+msgctxt "start.preparing.warming"
+msgid "Warming up graphics · {percent}% ({done} of {all})"
+
+#. Live progress when switching camera or HD-2D quality for the first time
+msgctxt "start.preparing.view_progress"
+msgid "Preparing this view · {percent}% ({done} of {all})"
+
+#. Quiet reassurance below the view-preparation progress line
+msgctxt "start.preparing.view.help"
+msgid "Only the first time takes this long."
+
 #. One word in small letters under a little light, while the game opens or a floor is made
 msgctxt "start.wait"
 msgid "Loading"
@@ -37,6 +53,14 @@ msgid "Preparing the game for this device"
 #. Below it
 msgctxt "start.prepares.help"
 msgid "Only the first start takes this long."
+
+#. Below the bar during first-start shader preparation
+msgctxt "start.prepares.count"
+msgid "{percent}% · {done} of {all}"
+
+#. Shown below the bar if a single complex shader takes longer than usual
+msgctxt "start.prepares.still"
+msgid "Still working on complex graphics. Please wait."
 
 #. Below the bar: so many megabytes have come
 msgctxt "start.amount"

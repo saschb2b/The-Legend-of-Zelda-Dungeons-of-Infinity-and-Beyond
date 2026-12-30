@@ -12,7 +12,7 @@ namespace beyond {
 namespace {
 
 constexpr float kGold[4] = {0xf8 / 255.0f, 0xd0 / 255.0f, 0x60 / 255.0f, 0.6f};  // NovaGold, and the strength of the glow around it
-constexpr uint32_t kQuiet = 0xcec6ce;                                            // NovaQuiet. The lowest byte is red
+constexpr uint32_t kCream = 0xe0eef4, kQuiet = 0xcec6ce;                         // NovaCream and NovaQuiet. The lowest byte is red
 constexpr float kTrack[4] = {0xce / 255.0f, 0xc6 / 255.0f, 0xce / 255.0f, 0};    // the same without a glow
 constexpr uint32_t kBlack = 0xff000000, kWhite = 0xffffffff;
 
@@ -51,7 +51,7 @@ bool WaitingLight::renew(std::string& error) {
 }
 
 // As NovaTitle_Draw has it at the same step.
-void WaitingLight::draw(Size window, const Area& game, int64_t steps, std::string_view word, double part) {
+void WaitingLight::draw(Size window, const Area& game, int64_t steps, std::string_view word, double part, std::string_view detail) {
     constexpr float kBreath = 170, kTurn = 6.2831853f;
     const float waited = static_cast<float>(steps), wide = static_cast<float>(window.width), high = static_cast<float>(window.height);
     graphics_.resume();
@@ -68,7 +68,10 @@ void WaitingLight::draw(Size window, const Area& game, int64_t steps, std::strin
         if (part >= 0 && says > 0) draw_track(kWide * says, 0.30f * says);
         draw_light(0.75f + 0.25f * std::cos(waited * kTurn / kBreath), part >= 0 ? kWide * says * line_ : 0);
     }
-    if (says > 0) draw_word(word, 0.8f * says);
+    if (says > 0) {
+        draw_word(word, (detail.empty() ? 0.8f : 0.92f) * says, 14, 0.95f, detail.empty() ? kQuiet : kCream);
+        if (!detail.empty()) draw_word(detail, 0.78f * says, 29, 0.85f, kQuiet);
+    }
     graphics_.suspend();
 }
 
@@ -104,15 +107,17 @@ void WaitingLight::draw_shape(const float (&box)[4], float reach, float opacity,
 }
 
 // NovaLoading_DrawWord
-void WaitingLight::draw_word(std::string_view word, float opacity) {
+void WaitingLight::draw_word(std::string_view word, float opacity, float below, float scale, uint32_t colour) {
     if (letters_are_ == kUnknown) {
         std::string error;
         letters_are_ = letters_.start(graphics_, archive_, error, language_) ? kThere : kMissing;
         if (letters_are_ == kMissing) log_line("beyond: the first page has no text: %s", error.c_str());
     }
     if (letters_are_ == kMissing) return;
-    const float size = 0.95f * unit_, half = static_cast<float>(letters_.width(word)) * size / 2;
-    letters_.write(graphics_, std::nearbyint(x_ - half), std::nearbyint(y_ + 14 * unit_), word, size, kQuiet, opacity);
+    const float raw = static_cast<float>(letters_.width(word)) * scale;
+    const float size = (raw > 350 ? scale * 350 / raw : scale) * unit_;
+    const float half = static_cast<float>(letters_.width(word)) * size / 2;
+    letters_.write(graphics_, std::nearbyint(x_ - half), std::nearbyint(y_ + below * unit_), word, size, colour, opacity);
 }
 
 }  // namespace beyond

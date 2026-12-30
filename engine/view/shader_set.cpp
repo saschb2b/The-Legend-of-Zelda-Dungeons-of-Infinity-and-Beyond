@@ -677,6 +677,28 @@ double ShaderSet::share() const {
     return all > 0 ? there / all : 0;
 }
 
+ShaderSet::Progress ShaderSet::progress() const {
+    Progress result;
+    const auto count = [&](int shader) {
+        if (shader < 0) return;
+        result.all++;
+        result.done += graphics_.is_prepared(shader);
+    };
+    for (const std::vector<int>* const some : {&first_pages_, &pages_, &more_}) std::for_each(some->begin(), some->end(), count);
+    if (asked_ >= 0) {
+        const Quality quality = requested();
+        if (!is_added(quality)) return {};
+        const std::vector<int>& list = wanted(quality);
+        std::for_each(list.begin(), list.end(), count);
+        if (!title_ || forest_around_) std::for_each(more_around_.begin(), more_around_.end(), count);
+    } else {
+        if (!added_[0]) return {};
+        std::for_each(std::begin(numbers_[0]), std::end(numbers_[0]), count);
+    }
+    if (on_side_ > 0) result.done = std::min(result.all, result.done + static_cast<int>(std::lround((result.all - result.done) * on_side_)));
+    return result;
+}
+
 // Does the next part of one that is not there yet. False if there is nothing to do for it now.
 bool ShaderSet::prepare(int shader) {
     constexpr int kAtOnce = 6;  // so many the system may have on the side

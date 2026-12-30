@@ -302,13 +302,16 @@ void test_share(Graphics& graphics) {
     // Switching to Behind Link indoors must report real progress instead of staying at 1.
     shaders.see_around();
     check(shaders.share() < 1, "Behind Link lowers share indoors before its shaders are prepared");
+    const ShaderSet::Progress before_around = shaders.progress();
+    check(before_around.all > 0 && before_around.done < before_around.all, "progress counts missing Behind Link shaders");
     double around_last = shaders.share();
     while (shaders.work()) {
         const double now = shaders.share();
         check(now >= around_last && now <= 1, "Behind Link share grows monotonically indoors");
         around_last = now;
     }
-    check(shaders.share() == 1, "Behind Link share reaches 1 when all shaders are ready");
+    const ShaderSet::Progress after_around = shaders.progress();
+    check(shaders.share() == 1 && after_around.done == after_around.all && after_around.all > 0, "Behind Link share and progress reach completion");
 }
 
 // How long somebody has waited for shaders says how slow the driver is. What goes by while another one needs the time does not, nor what goes by while the

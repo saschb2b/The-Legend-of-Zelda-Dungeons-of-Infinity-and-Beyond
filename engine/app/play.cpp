@@ -466,6 +466,8 @@ void Play::draw_for_rooms(bool before_title) {
         if (!before_title) {
             const double part = wants_around ? 0.5 * room_drawings_.share() : room_drawings_.share();
             engine_->about.room_loaded = std::max(engine_->about.room_loaded, part);
+            engine_->about.room_done = static_cast<int>(room_drawings_.done_count());
+            engine_->about.room_total = static_cast<int>(room_drawings_.count());
         }
         if (more) return;
         drawn_rooms_ = key;
@@ -475,6 +477,8 @@ void Play::draw_for_rooms(bool before_title) {
         program_->spent.add(TimeSpent::kDrawing, "first drawings", Clock::now() - began);
         const double part = engine_->about.room_loaded >= 0.49 ? 0.5 + 0.5 * room_drawings_.share() : room_drawings_.share();
         engine_->about.room_loaded = std::max(engine_->about.room_loaded, part);
+        engine_->about.room_done = static_cast<int>(room_drawings_.done_count());
+        engine_->about.room_total = static_cast<int>(room_drawings_.count());
         if (more) return;
         drawn_around_ = key;
     }
@@ -628,11 +632,13 @@ bool Play::draw(const ShownPart& part) {
         if (stairs_since_ < 0) {
             stairs_since_ = begin;
             engine_->about.room_loaded = 0;
+            engine_->about.room_done = engine_->about.room_total = 0;
         }
         draw_sign(begin - stairs_since_ > 1 ? "NovaLoading_LongStairs" : "NovaLoading_Stairs");
     } else {
         stairs_since_ = -1;
         engine_->about.room_loaded = -1;
+        engine_->about.room_done = engine_->about.room_total = 0;
         if (holds || window.hdr.needs_context) draw_sign(holds ? "NovaLoading_Over" : "NovaHDR_Over");
     }
     engine_->overlay.draw(window.width(), window.height());

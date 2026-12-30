@@ -98,6 +98,11 @@ public:
     // How many seconds it probably takes until all is there that was asked for. 0 if nobody knows.
     double time_left() const;
     double share() const;  // of all that was asked for so much is there, from 0 to 1, and a long shader is more than a short one
+    struct Progress {
+        int done = 0;
+        int all = 0;
+    };
+    Progress progress() const;  // how many asked-for shaders are prepared out of the total
     // Whether each of them means a long wait here. And so many seconds one takes in the mean, 0 if nobody knows.
     bool are_slow() const { return translating_ > kSlow * translated_; }
     double each() const { return translated_ > 0 ? translating_ / translated_ : 0; }

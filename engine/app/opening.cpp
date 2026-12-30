@@ -97,7 +97,8 @@ void Opening::draw_page(Window& window, uint32_t canvas, double now, float darkn
 void Opening::draw_light(const Window& window, const Input& input, uint32_t canvas, double now) {
     const int64_t steps = waited(now);
     light_.set_canvas(canvas);
-    light_.draw(size_of(window), game_part(window, input.touch), steps, texts_->say(steps >= 120 ? text::start_preparing : text::start_wait));
+    if (steps >= 120) light_.draw(size_of(window), game_part(window, input.touch), steps, texts_->say(text::start_prepares), -1, texts_->say(text::start_prepares_help));
+    else light_.draw(size_of(window), game_part(window, input.touch), steps, texts_->say(text::start_wait));
 }
 
 int64_t Opening::waited(double now) const { return light_.started() ? std::llround((now - lit_) * 60) : 0; }

@@ -115,6 +115,8 @@ bool make(EarlyShaders& early, Task task) {
     if (!shader_answer(task.pipe, static_cast<uint8_t>(task.quality))) return false;
     const auto quality = static_cast<Quality>(task.quality - 1);
     const auto pieces = order(early, task, quality);
+    const uint16_t total = static_cast<uint16_t>(std::min<size_t>(pieces.size(), 65535));
+    if (!shader_answer(task.pipe, static_cast<uint8_t>(total & 0xff)) || !shader_answer(task.pipe, static_cast<uint8_t>(total >> 8))) return false;
     size_t done = 0, all = 0;
     for (const Piece& piece : pieces) all += piece.cost;
     if (!all) return false;
