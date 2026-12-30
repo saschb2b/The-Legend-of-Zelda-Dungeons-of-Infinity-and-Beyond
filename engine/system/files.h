@@ -27,6 +27,8 @@
 
 namespace beyond {
 
+struct Pixels;
+
 class Files {
 public:
     const Archive& pack() const { return pack_; }
@@ -50,6 +52,16 @@ public:
     // After the compiled game has read its pictures and controller tables, only the sound groups
     // may still come from the download. In particular, use the player's settings or the defaults.
     void only_sound_groups() { sounds_only_ = true; }
+    // Private to this device, beside the save folder. 0 unsupported, 1 manual, 2 the desktop can open it.
+    int custom_mode() const;
+    bool open_custom() const;
+    // Names relative to Custom, never part of the ordinary search. Scanning creates only the named folders.
+    std::vector<std::string> list_custom(std::string_view folder) const;
+    bool read_custom(std::string_view relative, std::vector<uint8_t>& out, size_t limit) const;
+    // For checking a track before playing it. At most limit bytes and no files larger than 16 MiB.
+    bool read_custom_prefix(std::string_view relative, std::vector<uint8_t>& out, size_t limit) const;
+    bool read_custom_sheet(std::string_view relative, Pixels& picture) const;
+
     // A prepared JSON file from the pack. Empty contents if this pack has none for that name.
     bool read_level(std::string_view name, std::vector<uint8_t>& contents, std::string& error) const;
     // In the browser the saves come from a database, which takes a moment. Nothing may be read or written before.

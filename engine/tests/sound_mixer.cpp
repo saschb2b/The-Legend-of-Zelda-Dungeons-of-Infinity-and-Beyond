@@ -449,6 +449,88 @@ void try_loud_sums() {
     near(measure(sounds.left(44100), 0, 441, kMixRate).loudness, 0.5, 0.001, "loudness after thousands of orders");
 }
 
+// Replace the encoder comment of our tone with two loop marks, keeping the rest of the packets.
+std::vector<uint8_t> with_loop(std::vector<uint8_t> file) {
+    OggPage page;
+    if (!page.read(view(file), 0) || !page.read(view(file), page.end)) return {};
+    const size_t start = page.sizes + size_t(page.pieces);
+    std::vector<uint8_t> tags{3, 'v', 'o', 'r', 'b', 'i', 's', 0, 0, 0, 0, 2, 0, 0, 0};
+    for (const std::string mark : {"loopstart=9111", "LOOPLENGTH=6300"}) {
+        tags.insert(tags.end(), {uint8_t(mark.size()), 0, 0, 0});
+        tags.insert(tags.end(), mark.begin(), mark.end());
+    }
+    tags.push_back(1);
+    file.erase(file.begin() + ptrdiff_t(start), file.begin() + ptrdiff_t(start + file[page.sizes]));
+    file.insert(file.begin() + ptrdiff_t(start), tags.begin(), tags.end());
+    file[page.sizes] = uint8_t(tags.size());
+    if (!page.read(view(file), page.begin)) return {};
+    uint32_t sum = 0;
+    for (size_t i = page.begin; i < page.end; ++i) {
+        if (i < page.begin + 22 || i >= page.begin + 26) sum ^= uint32_t(file[i]) << 24;
+        for (int bit = 0; bit < 8; ++bit) sum = sum << 1 ^ (sum >> 31) * 0x04c11db7;
+    }
+    memcpy(file.data() + page.begin + 22, &sum, sizeof sum);
+    return file;
+}
+
+// A song belongs to the player. Its bytes and decoder must outlive a stop that has not reached the sound thread yet.
+void try_music(const std::vector<uint8_t>& ogg, const std::vector<uint8_t>& wav) {
+    Sounds sounds;
+    Mixer& mixer = sounds.mixer;
+    check(music_header(view(wav).part(0, kMusicHeader)), "a WAV header was refused");
+    check(music_header(view(ogg).part(0, kMusicHeader)), "a Vorbis header was refused");
+    check(!music_header(view(ogg).part(0, 58)) && !music_header(view(wav).part(0, 24)), "a broken music header was accepted");
+    auto unsupported = wav;
+    unsupported[34] = 24;
+    check(!music_header(view(unsupported)), "a 24-bit WAV was offered");
+    const int first = mixer.play_music(wav, 2);
+    check(first >= Mixer::kFirstVoice && mixer.is_playing(first), "music has no voice");
+    near(mixer.length(first), 22000.0 / kMixRate, 1e-6, "length of local music");
+    mixer.set_group_gain(2, 0.5);
+    near(measure(sounds.left(44100), 1000, 441, kMixRate).loudness, 0.1875, 0.001, "the song loops at the music group's gain");
+    mixer.pause(first);
+    sounds.left(500);
+    const double paused = mixer.position(first);
+    sounds.left(400);
+    near(mixer.position(first), paused, 1e-6, "paused music moved");
+    mixer.resume(first);
+    mixer.set_gain(first, 0);
+    sounds.left(600);
+    check(loudest(sounds.left(200)) == 0, "music did not mute");
+    check(mixer.play_music({}, 2) == -1, "an empty song played");
+    auto cut = wav;
+    cut.pop_back();
+    check(mixer.play_music(cut, 2) == -1, "an incomplete WAV played");
+    cut = ogg;
+    cut.pop_back();
+    check(mixer.play_music(cut, 2) == -1, "an incomplete Ogg played");
+    check(mixer.is_playing(first), "a bad file stopped the music");
+    mixer.stop(first);
+    const int second = mixer.play_music(ogg, 2);
+    check(second > first && !mixer.is_playing(first), "a second song did not replace the first");
+    check(mixer.play_music(wav, 2) == -1, "an unconsumed stop gave the bytes back");
+    near(measure(sounds.left(44100), 1000, 441, kMixRate).loudness, 0.1875, 0.012, "looping Ogg music");
+    mixer.stop_all();
+    sounds.left(500);
+    check(!mixer.is_playing(second) && loudest(sounds.left(200)) == 0, "the old song is still playing");
+    const int marked = mixer.play_music(with_loop(ogg), 2);
+    check(marked > second, "could not play music with loop marks");
+    const auto heard = sounds.left(44100);
+    near(measure(heard, 1000, 441, kMixRate).rest, 0, 0.012, "the loop marks broke the wave");
+    near(measure(heard, 1000, 441, kMixRate).loudness, 0.1875, 0.012, "a marked loop went silent");
+    near(mixer.position(marked), 12600.0 / kMixRate, 0.001, "a marked loop went back to the intro");
+    mixer.stop(marked);
+    mixer.advance(0);
+    for (int i = 0; i < 12; ++i) {
+        const int voice = mixer.play_music(i % 2 ? ogg : wav, 2);
+        check(voice > second, "could not reload the music");
+        mixer.advance(2);
+        check(mixer.is_playing(voice), "the music ended without a device");
+        mixer.stop(voice);
+        mixer.advance(0);
+    }
+}
+
 // Files with wrong bytes play something, or they are refused. Nothing may break, best seen with -DBEYOND_CHECKS=ON.
 void try_damage(const std::vector<uint8_t>& ogg, const std::vector<uint8_t>& wav) {
     constexpr size_t kSound = 3513;  // where the headers of the Ogg file end
@@ -539,6 +621,7 @@ int main() {
     try_rates(wav, "WAV", 0);
     try_rates(ogg, "Ogg", 0.0088);
     try_loud_sums();
+    try_music(ogg, wav);
     printf("the next messages belong to files that are damaged on purpose\n");
     fflush(stdout);
     try_damage(ogg, wav);

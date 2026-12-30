@@ -112,6 +112,13 @@ Value sprite_add(Call& call) {
     return new_sprite(call, drawing(call).add_sprite(strip, call.whole(1), call.whole(4), call.whole(5)));
 }
 
+// As with sprite_add, the caller owns the sprite and releases it with sprite_delete on reload.
+Value custom_sheet(Call& call) {
+    Pixels sheet;
+    if (!call.engine().files.read_custom_sheet(call.text(0), sheet)) return -1;
+    return new_sprite(call, drawing(call).add_sprite(sheet, 1, 0, 0));
+}
+
 Value sprite_add_from_surface(Call& call) {
     const SpriteFacts* sprite = facts(call);
     if (!sprite) return {};
@@ -192,6 +199,7 @@ const Function sprite_functions[] = {
     {"sprite_get_uvs", 2, 2, sprite_get_uvs},
     {"sprite_create_from_surface", 9, 9, sprite_create_from_surface},
     {"sprite_add", 6, 6, sprite_add},
+    {"NovaCustom_Sheet", 1, 1, custom_sheet},
     {"sprite_add_from_surface", 8, 8, sprite_add_from_surface},
     {"sprite_duplicate", 1, 1, sprite_duplicate},
     {"sprite_delete", 1, 1, sprite_delete},

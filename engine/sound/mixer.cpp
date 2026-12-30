@@ -1,6 +1,7 @@
 #include "sound/mixer.h"
 
 #include <cmath>
+#include <utility>
 #ifdef BEYOND_SOUND_PROBE
 #include <emscripten.h>
 EM_JS(int, sound_probe, (int number), { return Module["soundProbe"] ? Module["soundProbe"](number) : 0; });
@@ -123,6 +124,43 @@ int Mixer::make_room(double priority) {
 int Mixer::play(int number, double priority, bool loops, double gain, double start, double pitch, double side) {
     Sound* sound = this->sound(number);
     if (!sound || sound->frames == 0) return -1;
+    return begin_voice(sound, number, priority, loops, gain, start, pitch, side, nullptr);
+}
+
+int Mixer::play_music(std::vector<uint8_t> file, int group) {
+#if defined(__EMSCRIPTEN__)
+    if (worklet_) return -1;  // local files do not cross the browser's message port
+#endif
+    if (file.empty() || file.size() > kMusicLimit || group < 0 || group >= SoundOutput::kGroups) return -1;
+    for (auto& place : music_) {
+        if (place && !place->released.load(std::memory_order_acquire)) continue;
+        place.reset();
+        auto song = std::make_unique<Music>();
+        song->bytes = std::move(file);
+        Sound& track = song->sound;
+        track.released = &song->released;
+        track.group = group;
+        track.gain = track.heard_gain = fixed(0.75f);
+        std::vector<uint8_t> setup;
+        if (read_sound({song->bytes.data(), song->bytes.size()}, track, setup, true)) return -1;
+        if (track.vorbis.bytes.size) {
+            if (!valid_music(track.vorbis)) return -1;
+            song->stream = VorbisStream::make(track.vorbis, true);
+            if (!song->stream) return -1;
+            track.frames = track.vorbis.frames;
+            song->stream->play(track.vorbis);
+            if (!song->stream->prepare_music()) return -1;
+        } else if (track.memory) {
+            std::vector<uint8_t>().swap(song->bytes);  // the WAV already has its own deinterleaved samples
+        }
+        const int voice = begin_voice(&track, next_voice_, 1, true, 1, 0, 1, 0, song->stream.get());
+        if (voice >= 0) place = std::move(song);
+        return voice;
+    }
+    return -1;
+}
+
+int Mixer::begin_voice(Sound* sound, int number, double priority, bool loops, double gain, double start, double pitch, double side, VorbisStream* music) {
     const int slot = make_room(priority);
     if (slot < 0) return -1;
 
@@ -130,6 +168,7 @@ int Mixer::play(int number, double priority, bool loops, double gain, double sta
     booking.number = next_voice_++;
     booking.serial = next_serial_++;
     booking.sound = number;
+    booking.source = sound;
     booking.priority = priority;
     booking.start = to_frame(*sound, start);
     booking.gain = fixed(to_gain(gain));
@@ -145,14 +184,14 @@ int Mixer::play(int number, double priority, bool loops, double gain, double sta
 #if defined(__EMSCRIPTEN__)
     if (worklet_) stream = false;  // the stream belongs to the memory where the voice plays
 #endif
-    if (stream) order.stream = take_stream(*sound);
+    if (stream) order.stream = music ? music : take_stream(*sound);
     order.loops = loops;
     order.frame = booking.start;
     order.step = step(booking);
     order.gain = booking.gain.to;
     order.side = static_cast<float>(within(side, -1, 1));
     send(order);
-    if (order.stream) prepare_samples(*sound);
+    if (order.stream && !music) prepare_samples(*sound);
 #ifdef BEYOND_SOUND_PROBE
     if (sound_probe(number)) set_heard(booking.number, false);
 #endif
@@ -195,7 +234,7 @@ bool Mixer::is_playing(int what) {
 double Mixer::length(int what) {
     if (const Sound* sound = this->sound(what)) return sound->seconds();
     for (int slot = 0; slot < kVoices; slot++)
-        if (is_meant(slot, what)) return sounds_[size_t(bookings_[slot].sound)].seconds();
+        if (is_meant(slot, what)) return bookings_[slot].source->seconds();
     return 0;
 }
 
@@ -206,7 +245,7 @@ double Mixer::position(int voice) {
         const Report& report = output_.report(slot);
         const bool known = report.begun.load(std::memory_order_acquire) == booking.serial;
         const int64_t frame = known ? report.frame.load(std::memory_order_relaxed) : booking.start;
-        return double(frame) / sounds_[size_t(booking.sound)].rate;
+        return double(frame) / booking.source->rate;
     }
     return 0;
 }
@@ -216,7 +255,7 @@ void Mixer::set_position(int voice, double seconds) {
         if (!is_meant(slot, voice)) continue;
         Booking& booking = bookings_[slot];
         booking.serial = next_serial_++;
-        booking.start = to_frame(sounds_[size_t(booking.sound)], seconds);
+        booking.start = to_frame(*booking.source, seconds);
         SoundOrder order;
         order.kind = SoundOrder::kMove;
         order.slot = slot;
@@ -248,7 +287,7 @@ void Mixer::set_pitch(int what, double pitch) {
 
 // How far a voice gets in its sound with each frame of the mixer.
 uint64_t Mixer::step(const Booking& booking) const {
-    const Sound& sound = sounds_[size_t(booking.sound)];
+    const Sound& sound = *booking.source;
     const double speed = double(sound.rate) / kMixRate * sound.pitch * booking.pitch;
     return uint64_t(within(speed, kLowestPitch, kHighestPitch) * double(Voice::kOneFrame));
 }

@@ -40,6 +40,15 @@ Value save_trouble(Call& call) {
     return trouble == Files::Trouble::kFull ? "full" : "refused";
 }
 
+// Player files never join the ordinary search, even in the middle of a file_find_first loop.
+Value custom_mode(Call& call) { return call.engine().files.custom_mode(); }
+Value custom_open(Call& call) { return !call.engine().options.hidden && call.engine().files.open_custom(); }
+Value custom_list(Call& call) {
+    const Ref<Array> found = call.memory().make_array();
+    for (const std::string& name : call.engine().files.list_custom(call.text(0))) found->values.emplace_back(name);
+    return found;
+}
+
 // --- Searching -------------------------------------------------------------------------------------------------------
 
 // The names come without their folder, "" when there are no more.
@@ -190,6 +199,9 @@ const Function file_functions[] = {
     {"file_rename", 2, 2, file_rename},
     {"file_copy", 2, 2, file_copy},
     {"NovaSave_Trouble", 0, 0, save_trouble},
+    {"NovaCustom_Mode", 0, 0, custom_mode},
+    {"NovaCustom_Open", 0, 0, custom_open},
+    {"NovaCustom_List", 1, 1, custom_list},
 
     {"file_find_first", 2, 2, file_find_first},
     {"file_find_next", 0, 0, file_find_next},

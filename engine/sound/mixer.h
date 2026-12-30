@@ -47,6 +47,10 @@ public:
     // no such sound or all voices are more important.
     // `side`: from the left (-1) over the middle to the right (1), where the other ear hears nothing of it.
     int play(int sound, double priority, bool loops, double gain = 1, double start = 0, double pitch = 1, double side = 0);
+    // Local music has a voice but no asset number. Only the game thread owns and frees its bytes.
+    static constexpr size_t kMusicLimit = 16 * 1024 * 1024;
+    int play_music(std::vector<uint8_t> file, int group);
+
     void stop(int what);
     void stop_all();
     void pause(int what);
@@ -98,6 +102,7 @@ private:
         int number = 0;       // 0 while the place is free
         uint32_t serial = 0;  // see SoundOrder
         int sound = 0;
+        const Sound* source = nullptr;
         double priority = 0;
         int64_t start = 0;    // the frame where it began or jumped to
         Glide gain;
@@ -117,6 +122,13 @@ private:
     VorbisStream* take_stream(const Sound& sound);
     void prepare_samples(Sound& sound);
 
+    struct Music {
+        std::vector<uint8_t> bytes;
+        Sound sound;
+        std::unique_ptr<VorbisStream> stream;
+        std::atomic<bool> released{false};
+    };
+    int begin_voice(Sound* source, int number, double priority, bool loops, double gain, double start, double pitch, double side, VorbisStream* music);
     bool plays(int slot);
     bool is_meant(int slot, int what);
     int make_room(double priority);
@@ -132,6 +144,7 @@ private:
 
     std::deque<Sound> sounds_;  // they never move
     std::vector<Decoders> decoders_;
+    std::unique_ptr<Music> music_[2];  // the current song and one whose stop may still be in the queue
     Booking bookings_[kVoices];
     Glide groups_[SoundOutput::kGroups], master_;
     int next_voice_ = kFirstVoice;

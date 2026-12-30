@@ -19,11 +19,14 @@ namespace beyond {
 class VorbisStream {
 public:
     // Allocates all the memory a stream ever needs, about a quarter of a megabyte. nullptr if the headers are damaged.
-    static std::unique_ptr<VorbisStream> make(const VorbisFile& file);
+    static std::unique_ptr<VorbisStream> make(const VorbisFile& file, bool local = false);
     ~VorbisStream();
 
     // Plays this file from now on. It has to stay where it is and to have the setup that the stream was made for.
     void play(const VorbisFile& file);
+
+    // Locate the two packets at a local song's loop point once, on the game thread.
+    bool prepare_music();
 
     // Frames count on when the file starts over: the first frame of the second round is file.frames.
     // Goes to a frame. After a jump that takes a few calls, each short enough for the sound thread. False: not there yet.
@@ -40,7 +43,7 @@ private:
     VorbisStream() = default;
     float at(int channel, int64_t frame) const;
     void go_on();
-    void jump(int64_t frame);
+    void jump(int64_t frame, OggPackets* previous = nullptr);
     void start(size_t place);
     int decode(size_t size, int64_t position = 0);
     void reset();
@@ -48,9 +51,13 @@ private:
     static constexpr size_t kPageHeader = 27;            // of an Ogg page, without the sizes of its pieces
     static constexpr size_t kBefore = kPageHeader + 255;
 
+    std::unique_ptr<char[]> storage_;  // fixed budget for a user-supplied decoder
     stb_vorbis* decoder_ = nullptr;
     const VorbisFile* file_ = nullptr;
     OggPackets packets_;
+    OggPackets repeat_;
+    int skip_ = 0;  // frames to skip in the first block after the intro
+    float* loop_rows_[2] = {};
     float** ready_ = nullptr;         // rows with the frames from begin_ to end_, null for silence. They belong to decoder_
     int64_t begin_ = 0, end_ = 0;
     int64_t round_end_ = 0;           // where the file ends in this round
