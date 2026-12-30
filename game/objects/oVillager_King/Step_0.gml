@@ -34,7 +34,7 @@ if(Sleep){
 	exit;
 }
 if(!AwakeInit && !Revealed){
-	if(instance_exists(oMedallion)){
+	if(instance_exists(oMedallion) && NovaPartyScene_IsFree(id)){
 		AwakeInit = true;
 	}
 }

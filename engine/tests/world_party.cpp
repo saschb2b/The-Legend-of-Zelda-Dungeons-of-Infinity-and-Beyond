@@ -269,6 +269,22 @@ void check_things() {
     party.turn_to(1);
     party.engage(-1);
     check(party.engaged(shop.id) == -1 && place.moment_of(shop) == 0, "until it has let go of him");
+
+    // A paused hero's child tool and engaged world object stay in his moment even with an unpaused friend in the same room.
+    Instance *first_tool = nullptr, *child_tool = nullptr;
+    place.in_event_of(*place.heroes[1], [&] {
+        place.all.set("Paused", 1);
+        first_tool = &place.make(kSword, 200, 100);
+        party.engage(shop.id);
+    });
+    place.in_event_of(*first_tool, [&] { child_tool = &place.make(kSword, 200, 100); });
+    check_same(child_tool->bearer, 1, "a tool made by a hero's tool stays his");
+    check_same(place.in_event_of(*child_tool, [&] { check(party.sees(*first_tool), "and sees the first tool while its caster is paused"); }), 1, "and runs in his moment");
+    check_same(place.moment_of(shop), 1, "an engaged thing stays with a paused hero even when an unpaused friend is nearer");
+    party.turn_to(1);
+    place.all.set("Paused", 0);
+    party.engage(-1);
+
     party.turn_to(1);
     place.in_event_of(foe, [&] { place.make(kPage, 0, 0); });
     check_same(party.engaged(foe.id), 1, "whatever opens a box with words for him is busy with him by itself");

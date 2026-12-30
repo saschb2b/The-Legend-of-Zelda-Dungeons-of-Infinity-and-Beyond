@@ -8,3 +8,8 @@ global.Paused = true;
 if(instance_exists(oSword)) instance_destroy(oSword);
 if(instance_exists(oRod_Cane)) instance_destroy(oRod_Cane);
 with(oLink) UpdateState(LinkState.Idle);
+with(oVillager_King){
+	if(RoomIndex == global.CurrentRoomIndex && !AwakeInit && !Revealed && NovaPartyScene_IsFree(id)){
+		AwakeInit = true;
+	}
+}

@@ -580,6 +580,9 @@ def together(lab):
     home = goes(110, '0 rules friend 48 0 left', '20 call NovaMinds_Parts')
     hall()
     star = lab.trial(200, '0 rules through 40 none 0 12', '90 rules hold none', '90 as 1 rules hold none', '105 rules thing Star 0 0 1', sees='oLink.State friend:oLink.State global.Paused')
+    medallion = lab.trial(400, beside, '0 as 1 give Magic 0 64', '0 as 1 give Medallion 0 1', '1 as 1 equip Medallion',
+                          '2 as 1 rules hold X', '4 as 1 rules hold none', '20 as 1 rules read #oMedallion',
+                          '399 as 1 rules read #oMedallion oLink.State global.Paused', sees='oLink.State friend:oLink.State')
     both = goes(100, beside, '1 as 1 call HealthAdd -16', '40 call HealthAdd -16', '30 rules read #oLinkDeath', '99 rules read #oLinkDeath')  # nobody comes in after that
     yield
 
@@ -654,6 +657,7 @@ def together(lab):
     out = caught.of('friend:oLink.x')
     yield 'something comes out of the floor where the friend stands: steps until he is beside it, and how far he goes', f'{next(step for step, x in enumerate(out) if x == out[-1]) - 10}, {short(out[-1] - out[0])}'
     yield 'a star lies where the first of two still walks in through a door: steps until the room goes on for him, and until one of them has the star', starry(star, 105)
+    yield 'the friend uses the medallion in the same room: steps he stands still, and afterwards medallion, state and paused', f'{medallion.count("friend:oLink.State", lambda state: state != STANDING)}, {" ".join(short(v) for v in (*medallion.told[20], *medallion.told[399]))}'
 
 
 def several(lab):

@@ -57,3 +57,4 @@ the ball of a soldier flies over the border of a room that falls asleep behind t
 fifteen enemies with a key fall one after the other while the friend comes in through the door: keys that lie there afterwards, and that somebody has = 15 0
 something comes out of the floor where the friend stands: steps until he is beside it, and how far he goes = 10, 2.121
 a star lies where the first of two still walks in through a door: steps until the room goes on for him, and until one of them has the star = 5, 3
+the friend uses the medallion in the same room: steps he stands still, and afterwards medallion, state and paused = 303, 1 0 1 0

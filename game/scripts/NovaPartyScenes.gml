@@ -29,7 +29,7 @@ function NovaPartyScene_Step() {
 // ---- What holds one of them. Functions of oLink
 
 function NovaPartyScene_IsHeld(state) {
-    return state == LinkState.Idle || state == LinkState.Dialogue || state == LinkState.VideoGame || state == LinkState.TreasureOpening || state == LinkState.HoldingItem;
+    return state == LinkState.Idle || state == LinkState.Dialogue || state == LinkState.VideoGame || state == LinkState.TreasureOpening || state == LinkState.HoldingItem || state == LinkState.Powder;
 }
 
 // Interact: whether he can turn to this one. `looks`: he only asks. Otherwise it is his from here on
