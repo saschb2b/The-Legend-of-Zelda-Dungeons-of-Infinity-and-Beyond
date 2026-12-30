@@ -146,7 +146,7 @@ EVERYTHING = [*SCENES, *(f'flat-{name}' for name in PAIRS), *(f'flat-world-{name
 
 # The header: scenes of a film, how long they are and how far down the wide cut lies in them. The tall one goes along with the hero from there to there
 HEADER = [('journey', 480, 0, 0, 0), ('sewers', 180, 230, 760, 1130), ('bridge', 180, 168, 1024, 1024),
-          ('road', 270, 334, 1024, 1024), ('falls', 240, 80, 1320, 960)]
+          ('road', 270, 384, 1024, 1024), ('falls', 240, 80, 1320, 960)]
 # The year: from which picture of a scene on, and how many
 YEAR = [('year-winter', 10, 230), ('year-evening', 0, 470), ('year-day', 0, 200)]
 # Pieces of a scene: left, top, width and height in it, width on the page
