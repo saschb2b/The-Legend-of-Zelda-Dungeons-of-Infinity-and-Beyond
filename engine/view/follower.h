@@ -24,6 +24,7 @@ public:
         double holds = 0;               // so far before him is the one he holds on to. 0: he holds on to nobody
         double talks = 0;               // and so far who talks with him
         bool through = false;           // walls do not matter
+        int shoulder = -1;              // global.NovaShoulder: 0 (or undefined) left default, 1 right
     };
     // Before a picture: he is there, on a floor of that height. `jumped`: nothing eases over.
     void update(const EyeRooms& rooms, double x, double y, double floor, const Wish& wish, double aspect, bool jumped, int passed);
@@ -73,6 +74,13 @@ private:
         double across, down;
         bool corner;
     };
+    struct ShoulderPose {
+        double away, down, high, right;
+        bool locked;
+    };
+    struct ShoulderSpace {
+        double aside, back;
+    };
     static double ways_apart(double from, double to);
     static double free_to(const EyeRooms& rooms, int here, double x, double y, double across, double down, double most);
     static Pose climbed(const Wish& wish, double back);
@@ -80,13 +88,17 @@ private:
     Sight sight(const EyeRooms& rooms, double x, double y, const Wish& wish, double down) const;
     double off_houses(const EyeRooms& rooms, const Wish& wish) const;
     double room_behind(const EyeRooms& rooms, int here, double x, double y, const Wish& wish, double least, double most) const;
+    double wall_obstruction(const EyeRooms& rooms, int here, double from_x, double from_y, double eye_x, double eye_y) const;
+    ShoulderPose shoulder_pose(const Wish& wish, bool jumped, int passed);
+    ShoulderSpace shoulder_space_inside(const EyeRooms& rooms, int here, double turn_deg, double sh_right, double sh_level, double sh_min_level) const;
+    ShoulderSpace shoulder_space_outside(const EyeRooms& rooms, double turn_deg, double sh_right, double sh_level, double sh_min_level, double eye_z) const;
     void look_for_door(const EyeRooms& rooms, double x, double y, const Wish& wish, double furthest);
     bool can_see(const EyeRooms& rooms, int here, double x, double y) const;
     void lean_for_eye(const EyeRooms& rooms, int here, double (&low)[Leaning::kSides], double (&above)[Leaning::kSides]) const;
     Reach reach_to(const EyeRooms& rooms, int here, double x, double y) const;
     void look_under_lintel(double his, double level, double much);
-    void lean_walls(const EyeRooms& rooms, int here, bool jumped, int passed);
-    void look_ahead(const Wish& wish, double climbs, bool jumped, int passed);
+    void lean_walls(const EyeRooms& rooms, int here, bool jumped, int passed, bool allow_lean = true);
+    void look_ahead(const Wish& wish, double climbs, bool jumped, int passed, double most_ahead = 64.0, double head_high = 26.0);
     void look_into_room(const EyeRooms& rooms, int here, const Wish& wish, double much, bool jumped, int passed);
     void follow_inside(const EyeRooms& rooms, int here, double his_x, double his_y, const Wish& wish, bool jumped, int passed);
     void follow_outside(const EyeRooms& rooms, const Wish& wish, bool jumped, int passed);
@@ -103,8 +115,11 @@ private:
     double walks_x_ = 0, walks_y_ = 0;                          // so far he walks in a step
     double turned_ = 0, turns_ = 0;                             // which way the eye looked in the last picture, and so far it turns in a step
     double free_x_ = 0, free_y_ = 0;  // the last place of his with room around it: in a door, or with his back to a wall, there is none
-    double floor_ = 0, high_ = 30, in_wall_ = 0, back_hold_ = 0;
-    Soft way_, more_;                  // Outside: from him to the eye, and so much further down than it wants to it looks by now
+    double floor_ = 0, high_ = 30, in_wall_ = 0, back_hold_ = 0, aside_hold_ = 0;
+    double cut_much_ = 0, cut_hold_ = 0, lock_blend_ = 0, dodge_away_ = 0, dodge_rises_ = 0;
+    bool dodge_own_ = false;
+    int last_sh_sign_ = 0;
+    Soft way_, more_, ledge_pitch_;    // Outside: from him to the eye, and so much further down than it wants to it looks by now
     Soft aside_;                       // It goes around a place so far beside him.
     Soft back_, door_;                                      // Inside: so far behind him it is, from 0 to 1 how much of a door there is,
     Soft lean_low_[Leaning::kSides];  // how much each of the four walls leans back,

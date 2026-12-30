@@ -78,7 +78,8 @@ void find_wholes(const std::vector<WholePart>& parts, Props& to) {
         for (const size_t part : its) all.add(parts[part].place, parts[part].low, parts[part].high);
         const WholePart& first = parts[its.front()];
         if (all.high - all.low < kLeast && !first.is_deck) continue;
-        Props::Whole& whole = to.wholes.emplace_back(Props::Whole{all.place, all.low, all.high, static_cast<uint32_t>(to.quads.size()), 0, first.house, 0, first.is_deck, first.stays});
+        const bool all_barrier = std::all_of(its.begin(), its.end(), [&](size_t part) { return parts[part].is_barrier; });
+        Props::Whole& whole = to.wholes.emplace_back(Props::Whole{all.place, all.low, all.high, static_cast<uint32_t>(to.quads.size()), 0, first.house, 0, first.is_deck, first.stays, all_barrier});
         for (const size_t part : its) {
             to.quads.push_back(parts[part].quads);
             if (parts[part].shades.count > 0) to.quads.push_back(parts[part].shades);

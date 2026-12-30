@@ -125,7 +125,8 @@ void Thinning::go(const Piece& piece, float wanted, int passed, bool jumped) {
     own->box = piece.box;
     own->unasked = wanted > 0 ? 0 : own->unasked + passed;
     if (wanted > 0 || own->unasked > kWaits || jumped) own->wanted = wanted;
-    const float far = static_cast<float>(passed) / kLong;
+    const float speed = own->wanted > own->on_way ? (own->far < 24.0 ? 1.5f : 3.5f) : kLong;
+    const float far = static_cast<float>(passed) / speed;
     own->on_way = jumped ? own->wanted : own->on_way + std::clamp(own->wanted - own->on_way, -far, far);
     own->much = own->on_way * own->on_way * (3 - 2 * own->on_way);
 }
@@ -230,7 +231,13 @@ void Thinning::update(const RoomModels& rooms, const SolidThings& bodies, const 
                 continue;
             }
             if (is_over_him(rooms.doors(), box, x, y)) {
-                go(piece, near && touches(now_, box, kThing.touches), passed, jumped);
+                go(piece, near && (touches(now_, box, 18.0) || goes_for(piece)), passed, jumped);
+                continue;
+            }
+            // Keep low dungeon rails, parapets and village fences visible while turning unless the lens itself is right inside them.
+            if (thing.is_barrier) {
+                if (matters(box)) dodging.add(box);
+                go(piece, near && touches(now_, box, 4.5), passed, jumped);
                 continue;
             }
             // Below the crown of a tree one sees him, beside its trunk.

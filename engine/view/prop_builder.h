@@ -45,6 +45,7 @@ public:
         bool stays = false;  // a low fixture in use right at his feet
         bool is_part = false;  // of a body that is built of several ones (wholes.h), however few faces it has
         bool hangs = false;    // on the wall of a house, where furniture may touch it. That makes way without it.
+        bool is_barrier = false;  // low dungeon rail, parapet or village fence
     };
     static Order on_house_wall(int row) {
         Order order{Props::kHungUpper, row};
