@@ -7028,6 +7028,22 @@ msgctxt "start.preparing.view"
 msgid "Preparing this view. Only the first time takes this long."
 msgstr "Preparando esta vista. Solo la primera vez tarda tanto."
 
+msgctxt "start.preparing.progress"
+msgid "Preparing graphics · {percent}% ({done} of {all})"
+msgstr "Preparando gráficos · {percent}% ({done} de {all})"
+
+msgctxt "start.preparing.warming"
+msgid "Warming up graphics · {percent}% ({done} of {all})"
+msgstr "Ajustando gráficos · {percent}% ({done} de {all})"
+
+msgctxt "start.preparing.view_progress"
+msgid "Preparing this view · {percent}% ({done} of {all})"
+msgstr "Preparando esta vista · {percent}% ({done} de {all})"
+
+msgctxt "start.preparing.view.help"
+msgid "Only the first time takes this long."
+msgstr "Solo la primera vez tarda tanto."
+
 #. One word in small letters under a little light, while the game opens or a floor is made
 msgctxt "start.wait"
 msgid "Loading"
@@ -7057,6 +7073,14 @@ msgstr "Preparando el juego para este dispositivo"
 msgctxt "start.prepares.help"
 msgid "Only the first start takes this long."
 msgstr "Solo el primer inicio tarda tanto."
+
+msgctxt "start.prepares.count"
+msgid "{percent}% · {done} of {all}"
+msgstr "{percent}% · {done} de {all}"
+
+msgctxt "start.prepares.still"
+msgid "Still working on complex graphics. Please wait."
+msgstr "Preparando gráficos complejos. Espera un momento."
 
 #. Below the bar: so many megabytes have come
 msgctxt "start.amount"

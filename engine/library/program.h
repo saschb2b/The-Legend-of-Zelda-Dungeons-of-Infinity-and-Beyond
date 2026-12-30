@@ -58,6 +58,7 @@ struct AboutProgram {
     double opened = 0;  // the same in seconds, until the first picture of the game
     int64_t waited = 0;  // so many steps, with this one, the player has already seen the small light with which the title begins (app/opening.h)
     double room_loaded = -1;  // progress of first drawings on the stairs, or -1 outside of them
+    int room_done = 0, room_total = 0;  // completed and total first drawings on the stairs
     bool title_stood = false;  // they have seen the finished title instead, and no script has asked for that yet
     Pace pace;
     StatisticsTalk statistics;

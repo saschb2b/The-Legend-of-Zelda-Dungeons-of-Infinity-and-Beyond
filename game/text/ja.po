@@ -6905,6 +6905,22 @@ msgctxt "start.preparing.view"
 msgid "Preparing this view. Only the first time takes this long."
 msgstr ""
 
+msgctxt "start.preparing.progress"
+msgid "Preparing graphics · {percent}% ({done} of {all})"
+msgstr ""
+
+msgctxt "start.preparing.warming"
+msgid "Warming up graphics · {percent}% ({done} of {all})"
+msgstr ""
+
+msgctxt "start.preparing.view_progress"
+msgid "Preparing this view · {percent}% ({done} of {all})"
+msgstr ""
+
+msgctxt "start.preparing.view.help"
+msgid "Only the first time takes this long."
+msgstr ""
+
 #. One word in small letters under a little light, while the game opens or a floor is made
 msgctxt "start.wait"
 msgid "Loading"
@@ -6934,6 +6950,14 @@ msgstr "この端末で遊ぶ準備をしています"
 msgctxt "start.prepares.help"
 msgid "Only the first start takes this long."
 msgstr "こんなに時間がかかるのは初回だけです。"
+
+msgctxt "start.prepares.count"
+msgid "{percent}% · {done} of {all}"
+msgstr "{percent}% · {done} / {all}"
+
+msgctxt "start.prepares.still"
+msgid "Still working on complex graphics. Please wait."
+msgstr ""
 
 #. Below the bar: so many megabytes have come
 msgctxt "start.amount"

@@ -23,5 +23,42 @@ int main() {
         check(std::equal(light.pixels.begin(), light.pixels.end(), light.pixels.rbegin()), "the two sides match");
         check(light.pixels.front() == 0 && middle(light.width / 2 - 1) == 0, "the edges are black");
     }
+
+    // Atmospheric CPU backdrop used by Prelude: fills bar with gold, animates rain/sheen while stalled, and stays still under reduced motion.
+    Pixels scene{32, 24, std::vector<uint8_t>(32 * 24 * 4, 255)};
+    for (size_t i = 0; i < scene.rgba.size(); i += 4) {
+        scene.rgba[i + 0] = 24;
+        scene.rgba[i + 1] = 44;
+        scene.rgba[i + 2] = 64;
+    }
+    Pixels title{16, 8, std::vector<uint8_t>(16 * 8 * 4, 0)};
+    for (size_t i = 0; i < title.rgba.size(); i += 4) {
+        title.rgba[i + 0] = 244;
+        title.rgba[i + 1] = 208;
+        title.rgba[i + 2] = 96;
+        title.rgba[i + 3] = 255;
+    }
+    FirstBackdrop backdrop;
+    check(backdrop.prepare(640, 480, scene, title, false) && backdrop.ready(), "backdrop prepares on 640x480");
+    check(backdrop.bar_x > 0 && backdrop.bar_x + backdrop.bar_w < 640 && backdrop.bar_y > 300 && backdrop.bar_y + backdrop.bar_h < 480,
+          "progress bar lies cleanly in the lower band");
+    backdrop.draw(1.0, 0.0, 1.0);
+    const size_t sample = static_cast<size_t>(backdrop.bar_y + backdrop.bar_h / 2) * 640u + static_cast<size_t>(backdrop.bar_x + backdrop.bar_w / 4);
+    const uint32_t empty_bar = backdrop.pixels[sample];
+    backdrop.draw(1.0, 0.5, 1.0);
+    const uint32_t filled_bar = backdrop.pixels[sample];
+    const auto red = [](uint32_t c) { return (c >> 16) & 255; };
+    const auto blue = [](uint32_t c) { return c & 255; };
+    check(red(filled_bar) > red(empty_bar) + 100 && red(filled_bar) > blue(filled_bar) + 80, "progress bar fills with warm gold");
+    const std::vector<uint32_t> frame_a = backdrop.pixels;
+    backdrop.draw(1.8, 0.5, 1.0);
+    check(backdrop.pixels != frame_a, "rain, torches and bar sheen keep moving even when progress pauses");
+
+    FirstBackdrop calm_backdrop;
+    check(calm_backdrop.prepare(640, 480, scene, title, true), "calm backdrop prepares");
+    calm_backdrop.draw(1.0, 0.5, 1.0);
+    const std::vector<uint32_t> calm_a = calm_backdrop.pixels;
+    calm_backdrop.draw(2.0, 0.5, 1.0);
+    check(calm_backdrop.pixels == calm_a, "reduced motion keeps the backdrop still when progress has not changed");
     return result();
 }

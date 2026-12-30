@@ -41,6 +41,35 @@ Value beyond_loaded(Call& call) {
     return engine.about.room_loaded >= 0 ? 0.7 * shaders + 0.3 * engine.about.room_loaded : shaders;
 }
 
+Value beyond_loaded_state(Call& call) {
+    Engine& engine = call.engine();
+    const Ref<Struct> state = call.memory().make_struct();
+    if (engine.window.hdr.needs_context) {
+        state->set("part", 0.0);
+        state->set("done", 0.0);
+        state->set("total", 0.0);
+        state->set("stage", "hdr");
+        return state;
+    }
+    if (engine.vista.waits()) {
+        state->set("part", engine.vista.loaded());
+        state->set("done", 0.0);
+        state->set("total", 0.0);
+        state->set("stage", "compiling");
+        return state;
+    }
+    const ShaderSet& shaders = engine.hd_view.shaders();
+    const double share = shaders.share();
+    const bool warming = engine.about.room_loaded >= 0 && !shaders.are_missing() && engine.about.room_total > 0;
+    const double part = engine.about.room_loaded >= 0 ? 0.7 * share + 0.3 * engine.about.room_loaded : share;
+    const ShaderSet::Progress count = shaders.progress();
+    state->set("part", part);
+    state->set("done", static_cast<double>(warming ? engine.about.room_done : count.done));
+    state->set("total", static_cast<double>(warming ? engine.about.room_total : count.all));
+    state->set("stage", warming ? "warming" : "compiling");
+    return state;
+}
+
 Value beyond_update(Call& call) {
     if (call.engine().files.guest()) return {};
     const std::string action(call.text(0));
@@ -166,6 +195,7 @@ const Function program_functions[] = {
     {"beyond_can_quit", 0, 0, beyond_can_quit},
     {"beyond_waited", 0, 0, beyond_waited},
     {"beyond_loaded", 0, 0, beyond_loaded},
+    {"beyond_loaded_state", 0, 0, beyond_loaded_state},
     {"beyond_title_stood", 0, 0, beyond_title_stood},
     {"beyond_update", 1, 1, beyond_update},
     {"beyond_update_state", 0, 0, beyond_update_state},

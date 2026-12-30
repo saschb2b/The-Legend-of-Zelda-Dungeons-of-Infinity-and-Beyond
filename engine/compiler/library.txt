@@ -66,7 +66,7 @@ looks ?: ds_grid_get/3 beyond_authors/1 beyond_value/2 ds_grid_get_max/5 struct_
 looks B: beyond_can_quit/0 beyond_statistics/0 beyond_app_list/0 beyond_bench_asked/0 beyond_bench_ready/0 NovaAnything_Pressed/0 NovaMouse_Clicks/0 NovaTouch_Tapped/0 NovaTouch_IsAway/1 NovaTouch_IsMoved/0-1 NovaTouch_IsOnSign/0 NovaPad_Expected/0 NovaPad_Has/1 NovaSteam_There/0 NovaKey_ControlLeaves/0 NovaHD_Native/0 NovaHD_On/0 NovaHD_Shines/0 NovaHD_Follows/0 NovaHD_Lingers/0 NovaHD_Hides/2 NovaHD_GoesOn/0 NovaWindow_Choice/0 buffer_exists/1 struct_exists/2* variable_struct_exists/2* variable_instance_exists/2* variable_global_exists/1 array_contains/2-4
     array_equals/2 ds_exists/2 object_exists/1 audio_group_is_loaded/1
 looks F: layer_get_id/1 object_get_parent/1
-looks S: beyond_update_state/0 beyond_device/0 NovaTouchEdit_State/0
+looks S: beyond_update_state/0 beyond_loaded_state/0 beyond_device/0 NovaTouchEdit_State/0
 looks SU: beyond_bench_result/0
 looks AU: NovaTouch_Place/1-2 NovaTouch_Seen/1-2 NovaTouchEdit_FindRoom/5-9
 looks A: NovaDice_State/0 NovaBodies_State/0 NovaTouch_Part/0 NovaWindow_Edges/0 SayAll/1- beyond_languages/0

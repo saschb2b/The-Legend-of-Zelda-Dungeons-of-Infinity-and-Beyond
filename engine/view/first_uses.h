@@ -38,6 +38,7 @@ public:
     };
     const Done& done() const { return done_; }
     size_t count() const { return uses_.size(); }
+    size_t done_count() const { return next_; }
     double share() const { return uses_.empty() ? 0 : static_cast<double>(next_) / static_cast<double>(uses_.size()); }
     // All names in the list, for a test
     static std::vector<std::string_view> names(bool title_only = false);

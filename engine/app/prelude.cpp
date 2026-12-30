@@ -12,7 +12,9 @@
 #include "app/home.h"
 #include "app/pack.h"
 #include "app/shader_work.h"
+#include "core/archive.h"
 #include "core/log.h"
+#include "core/png.h"
 #include "language/keys.h"
 #include "language/texts.h"
 #include "system/clock.h"
@@ -44,18 +46,21 @@ FirstDisplay display_for(const Options& options) {
 #endif
 }
 
-std::string stamp(Bytes pack, const FirstDisplay& display, int quality, bool bright) {
-    return EarlyShaders::fingerprint(pack, bright) + " " + std::to_string(display.device) + " " + std::to_string(display.driver) + " " +
-           std::to_string(quality) + (bright ? " HDR\n" : " SDR\n");
+std::string stamp(const std::string& program, Bytes pack, const FirstDisplay& display, int quality, bool bright) {
+    // AMD's Windows OpenGL cache keys entries by executable path, so an in-place update keeps the cache while a moved copy starts cold.
+    uint64_t path_hash = 14695981039346656037ull;
+    for (const char ch : program) path_hash = (path_hash ^ static_cast<unsigned char>(ch)) * 1099511628211ull;
+    return EarlyShaders::fingerprint(pack, bright) + " " + std::to_string(path_hash) + " " + std::to_string(display.device) + " " +
+           std::to_string(display.driver) + " " + std::to_string(quality) + (bright ? " HDR\n" : " SDR\n");
 }
 
 struct Child {
     ShaderProcess process;
     double began = 0;
     bool ended = false, greeted = false, finished = false;
-    int quality = 0, percent = 0, count = 0;
+    int quality = 0, total = -1, total_low = -1, percent = 0, count = 0;
 
-    bool take(int index, int& chosen) {
+    bool take(int index, int& chosen, int& all_shaders) {
         if (ended) return true;
         std::vector<uint8_t> answers;
         const auto state = process.read(answers);
@@ -66,6 +71,12 @@ struct Child {
             } else if (!quality) {
                 if (value < 1 || value > kQualities || (chosen && value != chosen)) return false;
                 quality = chosen = value;
+            } else if (total_low < 0) {
+                total_low = value;
+            } else if (total < 0) {
+                total = total_low | (value << 8);
+                if (total <= 0) return false;
+                if (!all_shaders) all_shaders = total;
             } else if (finished) {
                 return false;
             } else if (value == kFinished) {
@@ -84,6 +95,26 @@ struct Child {
     }
 };
 
+FirstScene scene_for(Bytes pack, const Texts& texts) {
+    FirstScene scene;
+    scene.headline = texts.say(text::start_prepares);
+    scene.detail = texts.say(text::start_prepares_help);
+    scene.count_format = texts.say(text::start_prepares_count, {{value::percent, "{percent}"}, {value::done, "{done}"}, {value::all, "{all}"}});
+    scene.still_working = texts.say(text::start_prepares_still);
+    scene.calm = (calm_picture() & 1) != 0;
+    Archive archive;
+    std::string error;
+    if (!archive.open(pack, error)) return scene;
+    const auto load = [&](const char* name, Pixels& out) {
+        const ArchiveEntry* const entry = archive.find(name);
+        std::vector<uint8_t> bytes;
+        if (entry && archive.read(*entry, bytes, error)) read_png({bytes.data(), bytes.size()}, out);
+    };
+    load("setup/scene.png", scene.scene);
+    load("setup/title.png", scene.title);
+    return scene;
+}
+
 bool prepare(const std::string& program, const std::string& pack, const FirstDisplay& display, const Home& home, int count, bool bright, FirstWindow& light, double until) {
     int quality = home.for_window(steps_in({display.width, display.height}));
     if (quality && !home.quality()) log_line("Prelude: previous measurement gives quality %d", quality);
@@ -91,7 +122,7 @@ bool prepare(const std::string& program, const std::string& pack, const FirstDis
     ShaderQueue queue;
     if (!queue.create()) return false;
     std::array<Child, kMostChildren> children;
-    int started = 0;
+    int started = 0, total_shaders = 0;
     while (!light.closed() && Clock::now() < until) {
         if (light.failed()) return false;
         // With Automatic only the first may start until its chip test has chosen for all of them.
@@ -106,14 +137,15 @@ bool prepare(const std::string& program, const std::string& pack, const FirstDis
             }
             started++;
         }
-        int done = 0, progress = 0;
+        int done = 0, progress = 0, done_shaders = 0;
         for (int i = 0; i < started; i++) {
             Child& child = children[static_cast<size_t>(i)];
-            if (!child.take(i, quality)) return false;
+            if (!child.take(i, quality, total_shaders)) return false;
             done += child.ended;
             progress += child.percent;
+            done_shaders += child.count;
         }
-        light.show(done == count ? 100 : progress);
+        light.show(done == count ? 100 : std::min(progress, 99), done == count && total_shaders > 0 ? total_shaders : done_shaders, total_shaders);
         if (done == count) return true;
         Clock::sleep(0.01);
     }
@@ -138,7 +170,7 @@ bool Prelude::start(const Options& options, const Home& home, const WindowSettin
 
     const bool bright = device.hdr && settings.hdr.wanted && !settings.hdr.is_away;
     const std::string program = program_file(), mark = options.keep + "/prepared-shaders.txt";
-    const std::string wanted = stamp(pack.bytes(), device, quality, bright);
+    const std::string wanted = stamp(program, pack.bytes(), device, quality, bright);
     if (wanted.empty()) return true;
     std::vector<uint8_t> previous;
     if (file_size(mark) == wanted.size() && read_file(mark, previous) && std::equal(previous.begin(), previous.end(), wanted.begin(), wanted.end())) {
@@ -155,7 +187,7 @@ bool Prelude::start(const Options& options, const Home& home, const WindowSettin
     began_ = Clock::now();
     FirstDisplay display = device;
     const std::string file = pack.bytes().data == own_pack().data ? std::string() : pack.name();
-    const bool ready = light_.start(settings, display, texts.say(text::start_prepares), texts.say(text::start_prepares_help)) &&
+    const bool ready = light_.start(settings, display, scene_for(pack.bytes(), texts)) &&
                        prepare(program, file, display, home, count, bright, light_, began_ + 40);
     log_line("Prelude: %.3f seconds, %s", Clock::now() - began_, ready ? "prepared" : light_.closed() ? "cancelled" : "leaving it to the game");
     if (light_.closed()) return false;
