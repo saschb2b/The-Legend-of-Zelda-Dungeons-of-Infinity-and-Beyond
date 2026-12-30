@@ -16,6 +16,8 @@ enum LinkCharacter{
 
 
 function LinkSprites_Load(){
+	global.LinkCharacterSpr = [];
+	global.LinkCharacterPal = [];
 
 	global.LinkCharacterSpr[LinkCharacter.Link] = (global.Xmas ? sLinkCharacter_Link_Xmas : sLinkCharacter_Link);
 	global.LinkCharacterSpr[LinkCharacter.Girl] = sLinkCharacter_Girl;
@@ -39,41 +41,7 @@ function LinkSprites_Load(){
 	global.LinkCharacterPal[LinkCharacter.Mouse] = sPalette_Mouse;
 	global.LinkCharacterPal[LinkCharacter.Taper] = sPalette_Link;
 
-	for(var i = 0; i < 9; i++){
-
-		var _ChrDir = GAMEDIR_DATA + "Characters\\" + string(i + 1);
-
-		if (directory_exists(_ChrDir)){
-
-			var _File = file_find_first(_ChrDir + "\\*.png", fa_none);
-		    file_find_close();
-
-			if(_File == "<null>" || _File == ""){
-				continue;
-			}else{
-				global.LinkCharacterSpr[i] = sprite_add(_ChrDir + "\\" + _File, 1, false, false, 0, 0);
-				global.LinkCharacterPal[i] = noone;
-			}
-
-			var _PalDir = _ChrDir + "\\Pal";
-
-			if (directory_exists(_PalDir)){
-
-				var _File = file_find_first(_PalDir + "\\*.png", fa_none);
-				file_find_close();
-
-				if(_File == "<null>" || _File == ""){
-					continue;
-				}else{
-					global.LinkCharacterPal[i] = sprite_add(_PalDir + "\\" + _File, 1, false, false, 0, 0);;
-				}
-
-			}
-		}
-
-
-	}
-
+	NovaCustom_Dress();
 }
 
 function LinkSprites_Construct(_CharacterIndex){

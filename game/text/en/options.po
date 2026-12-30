@@ -314,6 +314,66 @@ msgid "Check for updates"
 msgctxt "options.check_updates.help"
 msgid "Ask GitHub once a day from the main menu. You choose when to install."
 
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_files"
+msgid "Custom files"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_files.help"
+msgid "Add your own songs and hero outfits in the Custom folder beside your saves."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_open"
+msgid "Open folder"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_open.help"
+msgid "Put songs in Music and hero sheets in Characters. Then reload the files here."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_reload"
+msgid "Reload files"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_reload.help"
+msgid "Check the Custom folder again after adding, changing or removing files."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_music"
+msgid "My music"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_music.help"
+msgid "Put Ogg or WAV songs in Music/Castle for the castle, or Music/Everywhere for most places."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_heroes"
+msgid "My outfits"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_heroes.help"
+msgid "A 128 × 448 PNG in Characters adds a look. In Characters/Monkey it replaces Monkey."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_failed"
+msgid "Couldn’t open the folder. Look for Custom beside the saves folder."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_found"
+msgid "Outfits {looks}   Music tracks {songs}"
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.custom_skipped"
+msgid "Files skipped {count}. Check the picture size or song format."
+
+#. Custom files in Options. Keep the folder names exactly as written.
+msgctxt "options.restore.custom"
+msgid "Use your music and outfits again?"
+
+#. Confirmation after checking the Custom folder again.
+msgctxt "options.custom_ready"
+msgid "Files reloaded."
+
 msgctxt "options.app_list"
 msgid "App list"
 

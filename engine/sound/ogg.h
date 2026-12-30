@@ -52,7 +52,10 @@ struct VorbisFile {
     int channels = 0;    // 1 or 2
     int rate = 0;        // frames a second
     int64_t frames = 0;  // its length
+    int64_t intro = 0;    // frames heard only once in a local song
     size_t sound = 0;    // where the pages with sound begin
+
+    int64_t position(int64_t frame) const { return frame < frames ? frame : intro + (frame - frames) % (frames - intro); }
 };
 
 // Reads the headers and finds the length. Returns what is wrong with the file, or nullptr.
@@ -61,5 +64,8 @@ const char* read_vorbis_file(Bytes bytes, VorbisFile& file, std::vector<uint8_t>
 
 // Whether the headers have the checksums that stand in their pages. stb_vorbis can hang for minutes in damaged ones.
 bool has_good_headers(const VorbisFile& file);
+
+// Checks every page of a local song, including the end of its stream.
+bool valid_music(VorbisFile& file);
 
 }  // namespace beyond

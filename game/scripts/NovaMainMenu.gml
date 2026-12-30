@@ -11,6 +11,7 @@ global.NovaMenuWasThere = false; // since the program began
 
 function NovaMenu_Init() {
     global.NovaFlown = false;
+    NovaCustom_Menu();
     NovaFigures_Dress(-1, 0);
     Page = NovaFirst_Comes() ? "first" : (NovaStatistics_Asks() ? "statistics" : "home");
     Statistics = NovaStatistics_New(true);
@@ -138,6 +139,7 @@ function NovaMenu_Continue() {
     NovaTell_Continue();
     NovaPlayed_Mark();
     NovaStairs_Choose();
+    NovaCustom_Continue();
     NovaMenu_Leave(Menu_ContinueGame);
 }
 

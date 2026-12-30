@@ -4,7 +4,7 @@
 // Whether this copy of the game has them. Until they are whole only that for tests does (game/later.txt), and the menus know nine heroes
 global.NovaOwnIsHere = file_exists("models/heroes/taper.glb");
 
-function NovaOwn_Is(character) { return character >= LinkCharacter.Taper; }
+function NovaOwn_Is(character) { return global.NovaOwnIsHere && character == LinkCharacter.Taper; }
 
 // They are read when somebody looks at them for the first time
 function NovaOwn_Pictures(character) {

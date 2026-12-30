@@ -1,0 +1,1 @@
+- **Bring your own music and outfits.** Open Custom files in the Game options to give the castle a song of its own, dress a hero or add a new look to the line-up. On computers and handhelds it all lives in one folder beside your saves.

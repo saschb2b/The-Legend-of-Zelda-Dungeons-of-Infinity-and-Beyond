@@ -2,6 +2,9 @@
 //
 // Most of these functions take the number of a sound, which stands for all of its voices, or the one that audio_play_sound gave
 // to a voice.
+#include <algorithm>
+#include <utility>
+
 #include "library/engine.h"
 #include "library/library.h"
 
@@ -30,6 +33,22 @@ Value audio_play_sound(Call& call) {
     // From behind the player one hears where somebody is. From above everything comes from the middle, as the game has it.
     const Instance* const self = call.instance();
     return mixer(call).play(call.whole(0), call.real(1), call.yes(2), gain, start, pitch, self ? call.engine().hd_view.side_of(*self) : 0);
+}
+
+Value custom_can_play(Call& call) {
+    const auto path = call.text(0).view();
+    std::vector<uint8_t> header;
+    return path.substr(0, 6) == "Music/" && call.engine().files.read_custom_prefix(path, header, kMusicHeader) && music_header({header.data(), header.size()});
+}
+
+Value custom_play(Call& call) {
+    Engine& engine = call.engine();
+    const auto& groups = engine.game.audio_groups;
+    const auto music = std::find(groups.begin(), groups.end(), "audiogroup_Music");
+    const auto& path = call.text(0);
+    std::vector<uint8_t> file;
+    if (music == groups.end() || path.view().substr(0, 6) != "Music/" || !engine.files.read_custom(path.view(), file, Mixer::kMusicLimit)) return -1;
+    return engine.mixer.play_music(std::move(file), int(music - groups.begin()));
 }
 
 Value audio_stop_sound(Call& call) {
@@ -113,6 +132,8 @@ Value audio_group_is_loaded(Call& call) { return call.engine().sound_files.is_lo
 
 const Function sound_functions[] = {
     {"audio_play_sound", 3, 7, audio_play_sound},
+    {"NovaCustom_Play", 1, 1, custom_play},
+    {"NovaCustom_CanPlay", 1, 1, custom_can_play},
     {"audio_stop_sound", 1, 1, audio_stop_sound},
     {"audio_stop_all", 0, 0, audio_stop_all},
     {"audio_pause_sound", 1, 1, audio_pause_sound},

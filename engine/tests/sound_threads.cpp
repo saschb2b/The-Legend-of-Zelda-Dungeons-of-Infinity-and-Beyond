@@ -126,6 +126,19 @@ int main(int count, char** arguments) {
         while (mixed == before) std::this_thread::yield();
     }
 
+    // Reload while the device is still taking the previous song's fade. Destruction belongs to this thread too.
+    mixer->wake();
+    mixer->stop_all();
+    for (int i = 0; i < 20; ++i) {
+        const int64_t before = mixed;
+        while (mixed < before + 2000) std::this_thread::yield();
+        const int voice = mixer->play_music(i % 2 ? wide : ogg, 2);
+        failures.check(voice >= Mixer::kFirstVoice, "a local song did not start");
+        const int64_t playing = mixed;
+        while (mixed < playing + 1000) std::this_thread::yield();
+        mixer->stop(voice);
+    }
+
     // Afterwards everything still works: voices last as long as their sound, half a second, and then they end.
     mixer->wake();
     mixer->stop_all();

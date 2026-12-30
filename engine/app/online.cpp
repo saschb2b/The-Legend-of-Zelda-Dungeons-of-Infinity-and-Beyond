@@ -150,6 +150,21 @@ bool Play::before_input(int64_t number) {
         if (!engine.shared_time.on()) engine.shared_time.begin(engine.clock.microseconds());
         drawing_.graphics.resume();
         drawing_.graphics.forget_rest();
+        // Local pictures and file names stay on this device, also when the invitation came from the command line.
+        const int script = engine.scripts.find_function("NovaCustom_Invite");
+        if (script >= 0) {
+            auto* globals = &engine.scripts.globals();
+            const auto random = engine.random;
+            engine.scripts.call(Value::reference(Thing::kScript, script), globals, globals, {});
+            engine.random = random;
+            if (engine.scripts.failed()) {
+                engine.scripts.clear_error();
+                drawing_.graphics.suspend();
+                log_line("Together: cannot prepare the game for sharing");
+                session.lost();
+                return false;
+            }
+        }
         std::string error;
         auto game = WholeState::pack(engine, error);
         drawing_.graphics.suspend();

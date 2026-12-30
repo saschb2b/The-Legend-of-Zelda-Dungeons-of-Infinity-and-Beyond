@@ -113,7 +113,7 @@ function NovaVista_DrawHero(x, y, walk = -1, who = global.NovaVista_Who, looks_u
     NovaVista_Begin();
     draw_sprite_part(sheet, 0, body[0], body[1], 16, 16, left, top + low);
     draw_sprite_part(sheet, 0, 32, 0, 16, 16, left, top + down);
-    NovaVista_Own(who, walk, lamp);
+    NovaVista_Own(who < LinkCharacters ? who : LinkCharacter.Link, walk, lamp);
     NovaVista_Hero(floor(x), floor(y), NovaLantern_DrawBefore(floor(x), floor(y), walk, lamp, swing));
 }
 

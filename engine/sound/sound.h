@@ -40,16 +40,22 @@ struct Sound {
 
     // Only for the sound thread.
     Glide heard_gain;
+    std::atomic<bool>* released = nullptr;  // local music only, after the last sample of the fade
     VorbisStream* decoder = nullptr;  // makes the samples
     Sound* next_to_decode = nullptr;
 
+    int64_t position(int64_t frame) const { return vorbis.intro ? vorbis.position(frame) : frame % frames; }
     double seconds() const { return rate ? double(frames) / rate : 0; }
     bool is_short() const { return frames <= int64_t(rate) * 6; }  // up to a megabyte of samples
 };
 
 // Fills in a sound from its file, which has to stay where it is. Returns what is wrong with it, or nullptr.
 // For an Ogg Vorbis file `setup` gets what read_vorbis_file says, else it becomes empty.
-const char* read_sound(Bytes file, Sound& sound, std::vector<uint8_t>& setup);
+const char* read_sound(Bytes file, Sound& sound, std::vector<uint8_t>& setup, bool local = false);
+
+// The menu only reads a prefix. A song still needs a full check when it starts.
+constexpr size_t kMusicHeader = 4096;
+bool music_header(Bytes file);
 
 // How samples are kept that come out of an Ogg Vorbis file: with room for some that are louder than 1.
 constexpr float kKeptFull = 16384;

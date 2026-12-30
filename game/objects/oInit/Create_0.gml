@@ -28,6 +28,7 @@ global.CanSkipTitle = ini_read_real("Preferences", "CanSkipTitle", 1) == 1 ? tru
 ini_close();
 
 NovaOptions_Load();
+NovaCustom_Reload();
 NovaTouch_Fill(true); // The light stands in the middle of the whole display, where the title has it, also above buttons on the glass.
 
 Draw = false;

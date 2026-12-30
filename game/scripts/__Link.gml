@@ -749,7 +749,7 @@ function UpdateState(NewState, var1 = undefined){
 			var snd = audio_play_sound(Sound_StairsFloorDown, 1, false);
 			audio_sound_gain(snd, 0, 2000);
 			var NextLevelSongIndex = global.Music_LevelSongIndex[global.Level.Index + 1];
-			if(oMusic.SongPlaying_Index != NextLevelSongIndex) Music_Fade(0, SongFadeLen_NextLevel, SongIndex.None);
+			if(oMusic.SongPlaying_Index != NextLevelSongIndex || oMusic.NovaPlace != NovaSongs_Wanted(NextLevelSongIndex, global.Level.Index + 1)) Music_Fade(0, SongFadeLen_NextLevel, SongIndex.None);
 
 			if(audio_is_playing(global.RainSound)) audio_sound_gain(global.RainSound, 0, 1000);
 

@@ -260,7 +260,7 @@ function NovaTap_Heroes(x, y, width, height, low, far) {
     var below = at < 0 ? NovaTap_At(x, y + low, width, height - low) : -1;
     if (at < 0 && below < 0) return;
     var hero = -1, gap = 23; // half of the way to the next one, at most
-    for (var i = 0; at >= 0 && i < LinkCharacters; i++) {
+    for (var i = 0; at >= 0 && i < NovaCustom_Count(); i++) {
         var away = abs(NovaSetup_HeroPlace(NovaSetup_HeroBeside(i)).x - x - at * width);
         if (away >= gap) continue;
         gap = away;

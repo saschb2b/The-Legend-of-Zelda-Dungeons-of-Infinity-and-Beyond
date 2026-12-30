@@ -23,10 +23,13 @@ constexpr int64_t kMostLost = 2048;   // frames that can be missing behind the p
 
 }  // namespace
 
-std::unique_ptr<VorbisStream> VorbisStream::make(const VorbisFile& file) {
+std::unique_ptr<VorbisStream> VorbisStream::make(const VorbisFile& file, bool local) {
     std::unique_ptr<VorbisStream> stream(new VorbisStream);
+    constexpr int kBudget = 2 * 1024 * 1024;
+    if (local) stream->storage_.reset(new char[kBudget]);
+    const stb_vorbis_alloc budget{stream->storage_.get(), kBudget};
     int used = 0, error = 0;
-    stream->decoder_ = stb_vorbis_open_pushdata(file.bytes.data, int(file.sound), &used, &error, nullptr);
+    stream->decoder_ = stb_vorbis_open_pushdata(file.bytes.data, int(file.sound), &used, &error, local ? &budget : nullptr);
     if (!stream->decoder_) return nullptr;
     stream->reset();
     return stream;
@@ -40,6 +43,32 @@ void VorbisStream::play(const VorbisFile& file) {
     file_ = &file;
     begin_ = end_ = round_end_ = goal_ = 0;
     memset(kept_, 0, sizeof kept_);
+}
+
+bool VorbisStream::prepare_music() {
+    const int64_t intro = file_->intro;
+    if (intro) {
+        // The packet immediately before the loop supplies the overlap. Save a cursor before
+        // that packet and the exact offset into the following one, even for a cut mid-block.
+        OggPackets previous;
+        jump(intro, &previous);
+        if (begin_ > intro) return false;
+        for (;;) {
+            OggPackets current = packets_;
+            size_t size = 0;
+            if (!packets_.next(page_ + kBefore, size)) return false;
+            const int count = decode(size);
+            if (begin_ + count > intro) {
+                repeat_ = previous;
+                skip_ = int(intro - begin_);
+                break;
+            }
+            begin_ += count;
+            previous = current;
+        }
+        play(*file_);
+    }
+    return find(0) && ready_;
 }
 
 bool VorbisStream::find(int64_t frame) {
@@ -83,8 +112,24 @@ void VorbisStream::go_on() {
 
     begin_ = end_;
     if (begin_ == round_end_) {
-        round_end_ += file_->frames;
+        const bool repeat = begin_ && file_->intro;
+        round_end_ += file_->frames - (repeat ? file_->intro : 0);
         start(file_->sound);
+        if (repeat) {
+            packets_ = repeat_;
+            size_t size = 0;
+            if (packets_.next(page_ + kBefore, size)) decode(size);
+            const int count = packets_.next(page_ + kBefore, size) ? decode(size) : 0;
+            if (count <= skip_) {
+                ready_ = nullptr;
+                end_ = round_end_;
+                return;
+            }
+            for (int c = 0; c < file_->channels; ++c) loop_rows_[c] = ready_[c] + skip_;
+            ready_ = loop_rows_;
+            end_ = std::min(begin_ + count - skip_, round_end_);
+            return;
+        }
     }
     while (end_ == begin_) {
         size_t size = 0;
@@ -98,9 +143,9 @@ void VorbisStream::go_on() {
 }
 
 // Goes to a packet before `frame`, from where reading on leads to it.
-void VorbisStream::jump(int64_t frame) {
+void VorbisStream::jump(int64_t frame, OggPackets* previous) {
     goal_ = frame;
-    const int64_t place = frame % file_->frames;
+    const int64_t place = file_->position(frame);
     const int64_t round = frame - place;
     OggPage page, before;  // the last page that ends far enough before the place
     for (size_t at = file_->sound; page.read(file_->bytes, at) && page.position + kMostLost <= place; at = page.end)
@@ -112,7 +157,10 @@ void VorbisStream::jump(int64_t frame) {
     // Decoding begins with the last packet in that page. It gives no frames by itself, but the next packet needs it. If a
     // short block follows a long one, some frames are lost, and the next packet begins a little behind the page's position.
     size_t size = 0;
-    for (int i = before.packets(file_->bytes); i > 0; i--) packets_.next(page_ + kBefore, size);
+    for (int i = before.packets(file_->bytes); i > 0; i--) {
+        if (previous && i == 1) *previous = packets_;
+        packets_.next(page_ + kBefore, size);
+    }
     decode(size, before.position);
     const int64_t next = size ? stb_vorbis_get_sample_offset64(decoder_) : 0;  // -1 if the packet is damaged
     begin_ = end_ = round + std::max(next, before.position);

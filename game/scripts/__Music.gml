@@ -87,7 +87,8 @@ function Music_Play(_SongIndex, _Delay = 1){
 	if(!NovaPartyScene_LeadsMusic()) exit;
 
 	//that song index is already playing, so exit. The one that a fade leads to is not playing yet
-	if(oMusic.SongPlaying_Index == _SongIndex && !(oMusic.Fade && oMusic.Fade_NextSongIndex != -1)) exit;
+	var _Place = NovaSongs_Wanted(_SongIndex);
+	if(oMusic.SongPlaying_Index == _SongIndex && oMusic.NovaPlace == _Place && !(oMusic.Fade && oMusic.Fade_NextSongIndex != -1)) exit;
 
 	oMusic.Fade = false;
 
@@ -102,6 +103,7 @@ function Music_Play(_SongIndex, _Delay = 1){
 	}
 
 	oMusic.SongPlaying_Index = _SongIndex;
+	oMusic.NovaPlace = _Place;
 
 	oMusic.alarm[0] = _Delay;
 

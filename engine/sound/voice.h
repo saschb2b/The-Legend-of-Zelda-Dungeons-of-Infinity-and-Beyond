@@ -55,7 +55,7 @@ private:
     int next_piece(int frames) const;
     void make(int count, float* const* rows) const;
     void read(int64_t first, int count, float* const* rows) const;
-    int64_t round_end() const { return (frame / sound->frames + 1) * sound->frames; }
+    int64_t round_end() const { return frame - sound->position(frame) + sound->frames; }
     void move(int64_t frames);
 
     static constexpr int kPiece = 256;     // frames that are made at once

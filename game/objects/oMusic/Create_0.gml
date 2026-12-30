@@ -1,6 +1,8 @@
 State = MusicState.Stopped;
 
 SongPlaying_Index = -1;
+NovaPlace = "";
+NovaSong = false;
 SongPlaying_Asset = noone;
 SongPlaying_Inst = noone;
 SongPlaying_Intro = false;

@@ -233,8 +233,8 @@ function NovaPartyWire_Restore(away) {
     with (oMusic) {
         SongPlaying_Inst = noone;
         if (State == MusicState.Playing && SongPlaying_Asset != noone) {
-            var asset = SongPlaying_Intro ? SongPlaying_Asset : SongIndexAssets.Main;
-            SongPlaying_Inst = audio_play_sound(asset, 1, !SongPlaying_Intro);
+            NovaPlace = NovaSongs_Wanted(SongPlaying_Index);
+            NovaSongs_StartVoice();
             _Music_SetGain(Mute ? 0 : SongPlaying_Gain);
         }
     }
@@ -268,6 +268,7 @@ function NovaPartyWire_Arrive() {
     global.SFXVol = ini_read_real("Audio", "SFXVol", 1.0);
     global.AltTabPause = ini_read_real("Preferences", "AltTabPause", 1) == 1;
     ini_close();
+    NovaSongs_Scan();
     var strange = global.NovaStrangeRuns, users = NovaUsers_Read(), prefs = global.Users[global.UserIndex].Prefs;
     global.NovaStrangeRuns = strange;
     if (is_array(users) && player >= 0 && player < array_length(users)) {

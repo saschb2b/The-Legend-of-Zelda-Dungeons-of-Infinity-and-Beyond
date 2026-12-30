@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <set>
 
+#include "core/png.h"
 #include "system/files.h"
 #include "tests/archives.h"
 #include "tests/system_checks.h"
@@ -53,6 +54,81 @@ std::vector<ArchivedFile> package_files() {
             {"assets/data/Data_D", bytes_of("templates")}, {"assets/data/characters/", {}}, {"assets/data/characters/3/", {}},
             {"assets/data/characters/3/B b [1].png", bytes_of("b")}, {"assets/data/characters/3/a.png", bytes_of("a")},
             {"assets/data/characters/3/names.txt", {}}, {"assets/data/nothing/", {}}, {"lib/arm64-v8a/player.so", bytes_of("another program")}};
+}
+
+// The compiled game still sees the player's own pictures, but no general search of the download is turned back on.
+void check_custom(const fs::path& root) {
+    const fs::path data = root / "player", saves = data / "savedata", custom = data / "Custom";
+    Files files;
+    std::string error;
+    check(files.open((root / "game").u8string(), saves.u8string(), error), "open for custom files");
+    files.only_sound_groups();
+    if (!files.custom_mode()) {
+        check(files.list_custom("Characters").empty() && !fs::exists(custom), "no custom folders on this platform");
+        return;
+    }
+    check(files.list_custom("Music/Last Boss").empty() && fs::is_directory(custom / "Music/Last Boss"), "a place with spaces");
+    check(files.list_custom("Characters/Monkey").empty() && fs::is_directory(custom / "Characters/Monkey"), "a slot by name");
+    check(files.list_custom("Characters/Monkey/Pal").empty() && !fs::exists(custom / "Characters/Monkey/Pal"), "no empty palettes");
+    check(files.list_custom("Characters/3").empty() && !fs::exists(custom / "Characters/3"), "no empty numbered slots");
+    check(!fs::exists(root / "game/Custom") && !fs::exists(saves / "Custom"), "only beside the chosen saves");
+    const fs::path music = custom / "Music/Last Boss";
+    make(music / "B.OGG", bytes_of("two"));
+    make(music / "a.ogg", bytes_of("one"));
+    make(music / "notes.txt", bytes_of("no"));
+    check(list(files.list_custom("Music/Last Boss")) == "a.ogg B.OGG ", "sorted bare names of tracks only");
+    std::vector<uint8_t> bytes;
+    check(files.read_custom("Music/Last Boss/a.ogg", bytes, 3) && bytes == bytes_of("one"), "the caller sets the limit");
+    check(!files.read_custom("Music/Last Boss/a.ogg", bytes, 2) && bytes.empty(), "no partial or stale bytes");
+    check(files.read_custom_prefix("Music/Last Boss/a.ogg", bytes, 2) && bytes == bytes_of("on"), "only the first bytes of a track");
+    check(files.read_custom_prefix("Music/Last Boss/a.ogg", bytes, 9) && bytes == bytes_of("one"), "a short file has no extra bytes");
+    make(music / "a.ogg", bytes_of("new"));
+    check(files.read_custom("Music/Last Boss/a.ogg", bytes, 3) && bytes == bytes_of("new"), "the next read sees a replacement");
+    for (const char* path : {"../Music", "/Music", "Music//Last Boss", "Music/../escape", "Music/C:", "Music/One/Two", "Characters/\\other", "Other/Foo"}) {
+        check(files.list_custom(path).empty() && !files.read_custom(std::string(path) + "/a.ogg", bytes, 3), "refuse an unsafe folder");
+    }
+    check(!files.read_custom("Music/Last Boss/notes.txt", bytes, 99) && !fs::exists(custom / "escape"), "only supported files");
+    const auto sheet = write_png(Pixels{128, 448, std::vector<uint8_t>(128 * 448 * 4, 150)});
+    const auto palette = write_png(Pixels{4, 15, std::vector<uint8_t>(4 * 15 * 4, 200)});
+    make(data / "data/characters/3/old.png", sheet);
+    make(saves / "data/Characters/3/pAL/blue.png", palette);
+    make(custom / "Characters/3/new.PNG", sheet);
+    make(custom / "Characters/3/broken.png", bytes_of("bad"));
+    make(custom / "Characters/3/Pal/wrong.png", sheet);
+    check(list(files.list_custom("Characters/3")) == "broken.png new.PNG old.png ", "custom pictures first, then the numbered folder");
+    Pixels picture;
+    check(files.read_custom_sheet("Characters/3/old.png", picture) && picture.width == 128 && picture.height == 448, "numbered picture under data");
+    check(list(files.list_custom("Characters/3/Pal")) == "wrong.png blue.png ", "any name of a legacy palette, even with other case in the folder");
+    check(files.read_custom_sheet("Characters/3/Pal/blue.png", picture) && picture.width == 4 && picture.height == 15, "numbered palette under saves");
+    check(!files.read_custom_sheet("Characters/3/Pal/wrong.png", picture) && !files.read_custom_sheet("Characters/3/broken.png", picture), "wrong size or damaged");
+    make(custom / "Characters/Juniper.png", sheet);
+    make(custom / "Characters/Pal/Juniper.png", palette);
+    check(list(files.list_custom("Characters/Pal")) == "Juniper.png " && files.read_custom_sheet("Characters/Juniper.png", picture) &&
+          files.read_custom_sheet("Characters/Pal/Juniper.png", picture) && picture.width == 4, "a picture and its palette beside the slot folders");
+    make(custom / "Characters/invisible.png", write_png(Pixels{128, 448, std::vector<uint8_t>(128 * 448 * 4)}));
+    check(!files.read_custom_sheet("Characters/invisible.png", picture), "nothing visible on the sheet");
+    check(!files.exists("data/characters/3/old.png") && !files.exists("Custom/Characters/3/new.PNG"), "the usual search is unchanged");
+    make(custom / "Characters/3/old.png", palette);
+    check(!files.read_custom_sheet("Characters/3/old.png", picture), "a custom file shadows the older file but a palette is not a sheet");
+    std::error_code problem;
+    fs::resize_file(music / "a.ogg", 16 * 1024 * 1024 + 1, problem);
+    if (!problem) check(!files.read_custom_prefix("Music/Last Boss/a.ogg", bytes, 2) && bytes.empty(), "no prefix from an oversized track");
+    std::vector<uint8_t> padded = sheet;
+    padded.resize(1024 * 1024 + 1);
+    make(custom / "Characters/too-big.png", padded);
+    check(!files.read_custom_sheet("Characters/too-big.png", picture), "size checked before decoding");
+    fs::create_directory_symlink(fs::absolute(music), custom / "Music/Link", problem);
+    if (!problem) check(files.list_custom("Music/Link").empty() && !files.read_custom("Music/Link/a.ogg", bytes, 3), "no linked folders");
+    fs::create_symlink(fs::absolute(music / "B.OGG"), music / "link.ogg", problem);
+    if (!problem) check(!files.read_custom("Music/Last Boss/link.ogg", bytes, 3) && files.list_custom("Music/Last Boss").size() == 2, "no linked files");
+    const fs::path outside = root / "outside";
+    make(outside / "Music/Castle/other.ogg", bytes_of("outside"));
+    fs::rename(custom, data / "kept");
+    fs::create_directory_symlink(fs::absolute(outside), custom, problem);
+    if (!problem) {
+        check(files.list_custom("Music/New").empty() && !fs::exists(outside / "Music/New"), "a linked Custom never receives a new folder");
+        check(!files.read_custom_prefix("Music/Castle/other.ogg", bytes, 2), "a linked Custom never supplies a file");
+    }
 }
 
 void check_places(const fs::path& root) {
@@ -193,6 +269,7 @@ int main(int count, char** arguments) {
     std::error_code ignored;
     fs::remove_all(root, ignored);
     check_places(root);
+    check_custom(root);
     check_added(root);
     check_damaged(root);
     fs::remove_all(root, ignored);

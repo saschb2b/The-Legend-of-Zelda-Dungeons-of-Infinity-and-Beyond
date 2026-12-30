@@ -111,6 +111,7 @@ void SoundOutput::start(const SoundOrder& order) {
 
 void SoundOutput::end(Voice& voice) {
     voice.give_back_stream();
+    if (voice.sound && voice.sound->released) voice.sound->released->store(true, std::memory_order_release);
     voice.sound = nullptr;
     reports_[&voice - voices_].ended.store(voice.serial, std::memory_order_release);
 }
@@ -194,7 +195,7 @@ void SoundOutput::tell() {
         const Voice& voice = voices_[slot];
         if (!voice.sound) continue;
         // In this order, so that the game's thread never takes an old place for one of the new voice.
-        reports_[slot].frame.store(uint32_t(voice.frame % voice.sound->frames), std::memory_order_relaxed);
+        reports_[slot].frame.store(uint32_t(voice.sound->position(voice.frame)), std::memory_order_relaxed);
         reports_[slot].begun.store(voice.serial, std::memory_order_release);
     }
     passed_.store(uint32_t(time_), std::memory_order_release);
