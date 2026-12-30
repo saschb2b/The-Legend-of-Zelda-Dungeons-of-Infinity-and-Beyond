@@ -258,6 +258,7 @@ struct Props {
         float leaves = 0;  // how high over its foot those of a tree begin. Below them one sees past its trunk
         bool is_deck = false;  // One walks on it, so it is only in the way of somebody below it.
         bool stays = false;    // It is a wall. What cannot be seen of it is left out, but the eye keeps out of its way (EyeRooms::top_at).
+        bool is_barrier = false;  // Low dungeon rail, parapet or village fence that stays visible in shoulder view.
     };
     std::vector<Whole> wholes;
     std::vector<Quads> quads;

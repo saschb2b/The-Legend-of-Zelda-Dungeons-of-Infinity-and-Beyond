@@ -62,8 +62,16 @@ void Effects::swing(Sight& sight, Instance& link, int state, const Colour& colou
     const float way = std::atan2(tip_y - middle_y, tip_x - middle_x);
     // Behind him or before him, and before a table over which it goes.
     const float before = sword.depth > link.depth ? -8.0f : std::max(3.0f, static_cast<float>(sight.order - sight.row) + 1);
+    // In Behind view ordinary swings, lay the light trail horizontally in 3D depth at waist height in front of Link using his actual attack facing
+    // instead of standing it upright in the air. Spin, poke, and overhead/flat views stay unchanged.
+    const bool flat_shoulder = camera_.is_around() && !spins && state == kSwings && facing >= 1 && facing <= 4;
+    constexpr float kFacingAngle[5] = {0, -1.5708f, 1.5708f, 3.1416f, 0};
+    constexpr float kWaist = 9.5f, kForward = 3.0f;
+    const float flat_x = link.x + std::cos(kFacingAngle[facing]) * kForward, flat_y = link.y + std::sin(kFacingAngle[facing]) * kForward;
+    const float band_far = flat_shoulder ? (is_long ? 22.0f : 19.0f) : far;
     const auto at_turn = [&](float where, float out) {
-        Particle point = on(sight, middle_x + std::cos(where) * out, middle_y + std::sin(where) * out);
+        Particle point = flat_shoulder ? at(sight, flat_x + std::cos(where) * out, flat_y + std::sin(where) * out, kWaist)
+                                       : on(sight, middle_x + std::cos(where) * out, middle_y + std::sin(where) * out);
         point.depth.row = before;
         return point;
     };
@@ -76,16 +84,16 @@ void Effects::swing(Sight& sight, Instance& link, int state, const Colour& colou
     band.covers = spins ? 0.15f : 0.55f;  // a spin is known by its stars
     band.strength = spins ? 0.45f : 1.0f;
     const bool begins = sight.age == 0 || band.nodes.empty() || static_cast<float>(turn) < last_turn;
-    constexpr float kInside = 0.46f;
+    const float inside = flat_shoulder ? 0.42f : 0.46f;
     if (begins) {
-        band.begin(at_turn(way, far * kInside), at_turn(way, far));
+        band.begin(at_turn(way, band_far * inside), at_turn(way, band_far));
     } else {
         float by = way - last_way;
         by -= kRound * std::round(by / kRound);
         const int parts = std::max(static_cast<int>(std::ceil(std::fabs(by) / kFine)), 1);
         for (int i = 1; i <= parts && std::fabs(by) > 0.01f; i++) {
             const float part = static_cast<float>(i) / static_cast<float>(parts), where = last_way + by * part;
-            band.go_on(at_turn(where, far * kInside), at_turn(where, far), std::fabs(by) * far / static_cast<float>(parts), (1 - part) * static_cast<float>(passed_));
+            band.go_on(at_turn(where, band_far * inside), at_turn(where, band_far), std::fabs(by) * band_far / static_cast<float>(parts), (1 - part) * static_cast<float>(passed_));
         }
         // It goes through the air at his knees. On the ground that is a little further to the south.
         constexpr float kSouth = 4;
@@ -100,15 +108,15 @@ void Effects::swing(Sight& sight, Instance& link, int state, const Colour& colou
         cut.strength = spins ? 3.2f : 2.6f;
         if (std::fabs(by) > 0.01f) stirs_.push_back(cut);
         if (std::fabs(by) > 0.05f) {
-            Happening& stroke = tell(Happening::kStroke, at_turn(way, far * 0.8f), far);
-            stroke.across = -std::sin(way) * by * far / static_cast<float>(passed_);
-            stroke.down = std::cos(way) * by * far / static_cast<float>(passed_);
+            Happening& stroke = tell(Happening::kStroke, at_turn(way, band_far * 0.8f), band_far);
+            stroke.across = -std::sin(way) * by * band_far / static_cast<float>(passed_);
+            stroke.down = std::cos(way) * by * band_far / static_cast<float>(passed_);
         }
     }
     if (!spins && turn >= kStraight && (begins || last_turn < kStraight)) {
         // A wall answers by itself (watch_knock). Where it only looks like one the blade goes into it as into air.
         const int meets = static_cast<int>(read(sight, known_.blade_meets));
-        Particle tip = on(sight, tip_x, tip_y);
+        Particle tip = flat_shoulder ? at_turn(way, band_far) : on(sight, tip_x, tip_y);
         tip.depth.row = before + 1;
         if (meets == kNoWall && put_at_wall(tip, tip_x, tip_y)) strike_sparks(tip);
         else if (meets == kNoWall || meets == kOnlyLooksSo) add_glint(tip, 4.6f, 8, colour);

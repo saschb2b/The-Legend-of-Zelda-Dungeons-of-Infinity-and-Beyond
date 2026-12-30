@@ -107,6 +107,8 @@ function NovaPrompt_DrawAction(layout, scale, others = [], boxes = []) {
     PromptBox = undefined;
     if (motion.alpha <= 0 || sign.stand == undefined || NovaContextBlocked()) return;
     var hint = NovaPrompt_Hint(motion.shown_label);
+    // Keep an inline price if the tag above the item lies outside the picture.
+    if (global.NovaThird && Prices.over != noone && Prices.over == sign.thing) hint.price = undefined;
     if (array_length(others) > 0) {
         hint.also = NovaPartyWords_Buttons(others);
         boxes = array_concat(boxes, NovaPartyWords_Bodies(others, layout.world_x / scale, layout.world_y / scale));

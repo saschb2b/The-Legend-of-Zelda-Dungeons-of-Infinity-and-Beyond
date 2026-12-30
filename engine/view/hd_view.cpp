@@ -54,7 +54,7 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
       third_view_(world.memory.names.number("NovaThirdView")), third_flight_(world.memory.names.number("NovaThirdFlight")),
       third_x_(world.memory.names.number("NovaThirdAtX")), third_y_(world.memory.names.number("NovaThirdAtY")),
       third_through_(world.memory.names.number("NovaThirdThrough")), third_door_(world.memory.names.number("NovaThirdDoor")),
-      character_(world.memory.names.number("LinkCharacterIndex")), third_holds_(world.memory.names.number("NovaThirdHolds")), third_side_(world.memory.names.number("NovaSide")), third_talks_(world.memory.names.number("NovaThirdTalks")), third_off_(world.memory.names.number("NovaThirdOff")), pond_(find_object(world.game, "oGemPondWater")), forest_(drawing.graphics, shaders_), window_(drawing.graphics), between_(drawing.graphics) {
+      character_(world.memory.names.number("LinkCharacterIndex")), third_holds_(world.memory.names.number("NovaThirdHolds")), third_side_(world.memory.names.number("NovaSide")), third_talks_(world.memory.names.number("NovaThirdTalks")), third_off_(world.memory.names.number("NovaThirdOff")), third_shoulder_(world.memory.names.number("NovaShoulder")), pond_(find_object(world.game, "oGemPondWater")), forest_(drawing.graphics, shaders_), window_(drawing.graphics), between_(drawing.graphics) {
     game_view_.aim(1);
     scene_.camera = game_view_;
     watch_.on = true;
@@ -622,9 +622,9 @@ bool HdView::take_instance(Layer& layer, const Element& element) {
     Stand guest;
     guest_ = things_.find_guest(instance, stand, guest);
     cutting_ = things_.cut_at_switch(instance);
-    // He turns himself in his own event, with all that he holds.
+    // He turns himself in his own event, with all that he holds. 3D modeled solid forms (`stand.form`) keep their own meshes, while standing billboard actors (villagers, enemies) remap their directional sprites via Sides.
     const Instance* const holder = type.held ? world_.first(things_.link()) : &instance;
-    quarter_ = from_behind_ && !type.hero && type.kind == ThingType::kStanding && !type.solid && holder ? quarter_of(holder->id, holder->x, holder->y) : 0;
+    quarter_ = from_behind_ && !type.hero && type.kind == ThingType::kStanding && !stand.form && holder ? quarter_of(holder->id, holder->x, holder->y) : 0;
     const auto draw = [&] {
         type_ = &type;
         const Graphics::Recording last = record(layer, element);
@@ -1341,6 +1341,8 @@ void HdView::look_from_behind() {
     wish.door = global(third_door_, wish.door);
     wish.holds = global(third_holds_, 0);
     wish.talks = global(third_talks_, 0);
+    const double shoulder = global(third_shoulder_, -1.0);
+    wish.shoulder = shoulder < -0.5 ? -1 : (shoulder >= 0.5 ? 1 : 0);
     // A scene can let it go around something else, straight through walls.
     wish.through = global(third_through_, 0) > 0.5;
     const double other_x = global(third_x_, 0), other_y = global(third_y_, 0);

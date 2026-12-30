@@ -4740,6 +4740,22 @@ msgctxt "options.camera.slower"
 msgid "runs slower"
 msgstr "動作が重い"
 
+msgctxt "options.shoulder"
+msgid "Shoulder"
+msgstr "かた越し視点"
+
+msgctxt "options.shoulder.1"
+msgid "Left"
+msgstr "左"
+
+msgctxt "options.shoulder.2"
+msgid "Right"
+msgstr "右"
+
+msgctxt "options.shoulder.help"
+msgid "Choose which shoulder the camera looks over behind Link."
+msgstr "リンクの左右どちらのかた越しに見るかを選びます。"
+
 #. A row of Options > Controls with a number, only while the camera is behind the hero
 msgctxt "options.look_speed"
 msgid "Look speed"

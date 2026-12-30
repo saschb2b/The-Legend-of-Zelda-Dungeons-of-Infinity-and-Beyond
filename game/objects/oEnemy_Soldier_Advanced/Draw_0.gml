@@ -1,14 +1,15 @@
+var NovaSeen = NovaThird_SoldierSide();
 Enemy_DrawShadow();
 
 Enemy_PixelRender(true, sEnemy_Soldier_Palette, ColorIndex);
 
-if(Dir == UP){
-	with(WeaponInst) event_perform(ev_draw, 0); //draw sword here so that it allows the same depth draw as soldier
+if(NovaSeen == UP){
+	NovaThird_SoldierWeapon(NovaSeen);
 }
 
 draw_self();
 
-draw_sprite(HeadSpr, HeadIndex, x, y - 6 - (floor(image_index) mod 2) - (Dir == LEFT || Dir == RIGHT ? 2 : 0));
+draw_sprite(HeadSpr, HeadIndex, x, y - 6 - (floor(image_index) mod 2) - (NovaSeen == LEFT || NovaSeen == RIGHT ? 2 : 0));
 
 shader_reset();
 
@@ -16,8 +17,8 @@ Obj_DrawInWater();
 
 Enemy_PixelRender(true, sEnemy_Soldier_Palette, ColorIndex);
 
-if(Dir != UP){
-	with(WeaponInst) event_perform(ev_draw, 0); //draw sword here so that it allows the same depth draw as soldier
+if(NovaSeen != UP){
+	NovaThird_SoldierWeapon(NovaSeen);
 }
 
 shader_reset();

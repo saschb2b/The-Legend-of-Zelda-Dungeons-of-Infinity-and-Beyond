@@ -185,6 +185,8 @@ The ground of the forest has grown as well. People have trodden the way, so its 
 
 **Refused.** Fog that covers more than an ankle, lies everywhere in the same thickness, or looks like bare earth where a lamp shines on it. Strokes of one length and one angle, and rings on grass: drops as symbols. Rain that hides the hero, the way or a sign. Mist that stands in front of a figure.
 
+**Behind Link.** Keep him in view from cap to boots, close enough to read the next sword stroke. The player chooses a shoulder under Display. Locking on gives just a little more room. Turning beside a wall keeps the horizon steady. A low rail stays visible. When the camera circles someone, show the side facing the camera. Prices sit above the goods and grow with them. Show the entire ice table, pool table or Cucco Hop floor from above while playing. Return to the chosen view on leaving. The arcade cabinets already have screens of their own.
+
 **The sky** belongs to the weather and is worth a look of its own: great clouds that nobody has seen twice, with light at their edges, and behind Link they stand above the roofs and the trees. At night nothing lights it up but a few windows. So there are more stars than one can count, small and large ones, and a pale band of them, but no nebula and no galaxy in colours.
 
 **Finished when** the storm can be heard with the sound off, and one still finds the way at once.

@@ -370,8 +370,8 @@ vec3 shower(vec3 sky, vec3 ray, vec3 sight, float up, float sun, vec2 broad, vec
     front = mix(front, vec3(1.0, 0.91, 0.72), silver * (0.38 + 0.53 * sun) * (1.0 - Weather.y));
     sky = mix(sky, front * (0.25 + 0.75 * Hour.x), max(wall, Weather.y));
     float out_again = Weather.z * Hour.x;
-    // Straight through a gap in the lip. The unnormalised sight line keeps the shafts straight in the picture.
-    float beam = dot(sight.xy, vec2(-SunAt.y, SunAt.x)) + sight.z * 0.38;
+    // Straight through a gap in the lip, locked to the world ray so shafts stay steady under rotation.
+    float beam = dot(ray.xy, vec2(-SunAt.y, SunAt.x)) + ray.z * 0.38;
     float shafts = texture2D(Noise, vec2(beam * 1.27, Drift.y)).r;
     float gap = smoothstep(-0.16, 0.03, edge) * (1.0 - smoothstep(0.06, 0.44, edge));
     float under = 1.0 - smoothstep(-0.036, 0.014, below);
@@ -400,9 +400,9 @@ void main() {
     float sun = max(dot(ray, SunAt.xyz), 0.0), moon = max(dot(ray, MoonAt.xyz), 0.0);
     vec3 sky = clear_sky(ray, up, sun, moon);
     vec3 limit = max(sky, vec3(1.0));
-    // A condensation level stays horizontal all the way to the sides. Only the heavenly bodies use the
-    // elevation of each individual ray, which decreases towards both ends of a row in the picture.
-    float level = max(0.0, normalize(middle).z);
+    // Use the true 3D elevation of each ray so clouds, wisps and banks stay rigidly locked to the
+    // terrain, sun and stars under camera yaw and pitch rotation instead of sliding on flat screen rows.
+    float level = up;
     float wind = dot(side, Wind.xy), angle = asin(level);
     vec2 broad = texture2D(Noise, vec2(turn * 4.0 - Drift.z, angle * 0.88)).rg;
     vec2 fine = texture2D(Noise, vec2(turn * 12.0 - Drift.z * 3.0, angle * 2.4) + broad * 0.072).rg;

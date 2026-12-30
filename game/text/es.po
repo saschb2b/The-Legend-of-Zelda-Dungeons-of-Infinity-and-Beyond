@@ -4838,6 +4838,22 @@ msgctxt "options.camera.slower"
 msgid "runs slower"
 msgstr "va más lento"
 
+msgctxt "options.shoulder"
+msgid "Shoulder"
+msgstr "Hombro"
+
+msgctxt "options.shoulder.1"
+msgid "Left"
+msgstr "Izquierdo"
+
+msgctxt "options.shoulder.2"
+msgid "Right"
+msgstr "Derecho"
+
+msgctxt "options.shoulder.help"
+msgid "Choose which shoulder the camera looks over behind Link."
+msgstr "Elige sobre qué hombro de Link se sitúa la cámara."
+
 #. A row of Options > Controls with a number, only while the camera is behind the hero
 msgctxt "options.look_speed"
 msgid "Look speed"

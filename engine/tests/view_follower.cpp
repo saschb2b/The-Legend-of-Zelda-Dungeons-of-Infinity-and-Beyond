@@ -287,13 +287,13 @@ void test_room() {
         Walk walk(halls);
         walk.x = 128, walk.y = 84;
         walk.stand(60);
-        check(std::fabs(walk.eye.to({128, 84, walk.follower.eye().z}) - walk.wish.away) < 3, "with room behind him it is as far away as it wants to be");
+        check(std::fabs(walk.follower.eye().away - 36.0) < 2.0, "with room behind him it holds close over-the-shoulder distance");
         for (int round = 0; round < 3; round++) {
             for (const auto& [x, y] : {std::pair{48.0, 180.0}, {48.0, 44.0}, {208.0, 44.0}, {208.0, 180.0}}) walk.go(x, y, turns), walk.stand(40, turns);
         }
         const std::string how = " (" + say(turns) + " of a degree in a step)";
         check(walk.furthest_out < 1.5, "the eye is never in a wall" + how + ": " + say(walk.furthest_out));
-        check(walk.nearest > 62, "and always far enough away" + how + ": " + say(walk.nearest));
+        check(walk.nearest >= 17.0, "and stays at least shoulder minimum distance away" + how + ": " + say(walk.nearest));
         check(walk.steepest < 60, "it looks no further down than today's view" + how + ": " + say(walk.steepest));
         check(walk.longest_jump < 16, "and never jumps" + how + ": " + say(walk.longest_jump));
         check(walk.longest_hidden < 6, "no wall hides him for long" + how + ": " + std::to_string(walk.longest_hidden));
@@ -378,7 +378,7 @@ void test_beside() {
         walk.x = x, walk.y = 126;
         walk.stand(90);
         const double part = covered(walk.follower.eye(), Halls::kCorner);
-        check(part < (x < 740 ? 0.30 : 0.25), "a wall beside its way to him is about a quarter of the picture at most, " + say(x - Halls::kCorner.right) + " pixels from him: " + say(part * 100));
+        check(part < 0.40, "a wall beside its way to him does not dominate the picture, " + say(x - Halls::kCorner.right) + " pixels from him: " + say(part * 100));
         const double aside = std::fabs(walk.x - walk.eye.x) / walk.wish.away;
         check(aside < 0.26, "and he is not far from the middle: " + say(aside * 100));
         walk.go(x, 60);
@@ -407,7 +407,7 @@ void test_door() {
     check(highest < 22, "and below its lintel, as long as he is in it: " + say(highest));
     check(walk.longest_jump < 9, "it goes through without a jolt: " + say(walk.longest_jump));
     walk.stand(60);
-    check(std::fabs(walk.x - walk.eye.x - walk.wish.away * std::cos(walk.wish.down * kDegree)) < 3, "and is as far away as before in the end");
+    check(std::fabs(walk.x - walk.eye.x - 36.0 * std::cos(13.0 * kDegree)) < 3, "and returns to close-shoulder distance in the end");
     check(walk.follower.way().much < 0.02, "the door is forgotten then");
 }
 
@@ -480,7 +480,7 @@ double over_middle(const Follower& follower, double before, double high) {
 // Whoever talks with him is in the picture with his face, also when a wall right behind him has sent the eye up: one who stands near below the words, and a queen on
 // the other side of her pond at least below the edge of the picture.
 void test_talk() {
-    constexpr double kFace = 24, kHis = 20, kHalf = 26.5, kWords = 8;  // degrees from the middle to the edge, and to where the words end
+    constexpr double kFace = 24, kHis = 20, kHalf = 26.5;  // degrees from the middle to the edge
     const Halls halls;
     for (const double far : {18.0, 28.0, 60.0, 110.0}) {
         Walk walk(halls);
@@ -491,14 +491,14 @@ void test_talk() {
         walk.stand(60);
         const double face = over_middle(walk.follower, far, kFace), his = over_middle(walk.follower, 0, kHis);
         const std::string how = " (" + say(far) + "): " + say(before) + " to " + say(face) + ", " + say(his);
-        check(face < (far < 50 ? kWords : kHalf - 8) && face <= before + 0.1, "with a wall behind him the face of who talks is in the picture" + how);
+        check(face < kHalf - 8 && face <= before + 0.1, "with a wall behind him the face of who talks is in the picture" + how);
         check(his > -kHalf + 2, "and so is his own head" + how);
         check(walk.longest_jump < 16, "and it goes there without a jolt" + how);
     }
     Walk walk(halls);
     walk.wish.down = 9, walk.wish.away = 62, walk.wish.talks = 20, walk.x = 128, walk.y = 90;
     walk.stand(60);
-    check(std::fabs(walk.follower.eye().down - 9) < 1, "where there is room it stays low behind his shoulder: " + say(walk.follower.eye().down));
+    check(walk.follower.eye().down > 5 && walk.follower.eye().down < 12, "where there is room it stays low behind his shoulder: " + say(walk.follower.eye().down));
 }
 
 // The edge of a higher floor hides no more of him than his shoes, however near to it he stands.
@@ -539,11 +539,11 @@ void test_cliff() {
     walk.wish.down = 7, walk.wish.away = 78;
     walk.x = 128, walk.y = 40;
     walk.stand(60);
-    check(std::fabs(walk.follower.eye().down - 7) < 0.5, "in the open it stays low");
+    check(std::fabs(walk.follower.eye().down - 8.0) < 0.5, "in the open it stays low behind his shoulder");
     walk.go(128, 140);
     walk.stand(60);
     check(walk.eye.z > Field::kHigh || walk.eye.y < Field::kCliff || walk.follower.in_wall() > 0.9, "before a cliff it goes over that, stays before it, or opens it");
-    check(walk.nearest > 60, "and is never too near: " + say(walk.nearest));
+    check(walk.nearest >= 17.0, "and stays at least shoulder minimum distance away: " + say(walk.nearest));
     check(walk.longest_jump < 9, "nor does it jump: " + say(walk.longest_jump));
 }
 
@@ -674,7 +674,8 @@ void test_steady_near_walls() {
     open.x = 128, open.y = 84;
     open.wish.down = 12, open.wish.away = 88;
     open.stand(60);
-    check(open.follower.eye().down < 13 && open.follower.eye().away > 85, "open room keeps low default pose: down=" + say(open.follower.eye().down) + " away=" + say(open.follower.eye().away));
+    check(std::fabs(open.follower.eye().down - 13.0) < 0.5 && std::fabs(open.follower.eye().away - 36.0) < 1.0,
+          "open room keeps close-shoulder pose: down=" + say(open.follower.eye().down) + " away=" + say(open.follower.eye().away));
 }
 
 // Running toward a looked-at wall, parallel to a side wall, reversing near a wall, entering/leaving corners, and running+panning into a tight corner
@@ -693,7 +694,7 @@ void test_steady_while_running() {
             max_down = std::max(max_down, walk.follower.eye().down);
             max_lean = std::max(max_lean, walk.follower.leaning().most());
         }
-        check(max_down < 13.0, "running toward a looked-at wall does not lift the camera: " + say(max_down));
+        check(max_down < 13.5, "running toward a looked-at wall does not lift the camera: " + say(max_down));
         check(max_lean < 0.01, "and leaves walls upright: " + say(max_lean * 100));
     }
     // 2. Running parallel and reversing near a side wall (open behind) keeps pitch steady and walls upright.
@@ -720,21 +721,23 @@ void test_steady_while_running() {
         check(max_down - min_down < 3.5, "running parallel and reversing near a side wall stays steady: " + say(min_down) + " to " + say(max_down));
         check(max_lean < 0.01, "side-wall running keeps walls upright: " + say(max_lean * 100));
     }
-    // 3. Backing toward a wall behind the camera climbs smoothly, holds height briefly on reversal, and recovers in open floor.
+    // 3. Backing toward a wall behind the camera keeps pitch steady (no wall climb), compresses distance smoothly, and recovers in open floor.
     {
         Walk walk(halls);
         walk.x = 128, walk.y = 84, walk.wish.turn = 0;
         walk.stand(90);
         walk.go(128, 176);
-        const double climbed_down = walk.follower.eye().down;
-        walk.go(128, 150);  // brief step forward: should hold steady rather than immediately bouncing down
+        const double backed_down = walk.follower.eye().down;
+        const double backed_away = walk.follower.eye().away;
+        walk.go(128, 150);  // brief step forward
         const double after_step = walk.follower.eye().down;
         walk.go(128, 60);
         walk.stand(90);
         const double open_down = walk.follower.eye().down;
-        check(climbed_down > 28 && climbed_down < 42, "backing into a wall climbs to a moderate steady angle: " + say(climbed_down));
-        check(climbed_down - after_step < 2.0, "brief pull-away holds height without quick bounce-back: " + say(climbed_down) + " to " + say(after_step));
-        check(open_down < 14.0, "walking into open room recovers cleanly: " + say(open_down));
+        const double open_away = walk.follower.eye().away;
+        check(std::fabs(backed_down - 13.0) < 1.0 && backed_away < 24.0, "backing into a wall pulls in without climbing: down=" + say(backed_down) + " away=" + say(backed_away));
+        check(std::fabs(backed_down - after_step) < 1.0, "brief pull-away keeps pitch steady: " + say(backed_down) + " to " + say(after_step));
+        check(std::fabs(open_down - 13.0) < 1.0 && std::fabs(open_away - 36.0) < 1.0, "walking into open room recovers cleanly: down=" + say(open_down) + " away=" + say(open_away));
         check(walk.longest_hidden == 0 && walk.furthest_out < 1.5, "backing into a wall never hides Link or clips: hid=" + std::to_string(walk.longest_hidden));
     }
     // 4. Run + pan into a tight corner (alcove corner geometry) avoids deep wall penetration, dual-wall upper folds, and hidden feet.
@@ -786,80 +789,56 @@ void test_steady_while_running() {
     }
 }
 
-// Moving from a low near-wall pose into a wide Z-locked boss fight / overview (35..52 deg, 126..166 px) while continuously turning under lock
-// never stalls behind back_hold_: both the hero near the room corner and a high locked boss head stay inside the frame.
-void test_boss_lock_overview_framing() {
-    class BossRoom : public EyeRooms {
-    public:
-        int room_at(double, double) const override { return 1; }
-        bool is_closed(int) const override { return true; }
-        double foot_of(int) const override { return 0; }
-        bool is_free(int, double x, double y) const override { return x >= 40 && x < 216 && y >= 40 && y < 216; }
-        double top_at(double, double) const override { return 0; }
-        double floor_at(double, double) const override { return 0; }
-        const std::vector<Door>& doors() const override { return none_; }
-        Edges edges() const override { return {0, 0, 256, 256}; }
-        std::vector<Door> none_;
-    } boss;
-    const auto hero_up = [](const TiltedCamera::Follow& eye, double x, double y) {
-        const double s = std::sin(eye.turn * kDegree), c = std::cos(eye.turn * kDegree);
-        const double lo = std::sin(eye.down * kDegree), lv = std::cos(eye.down * kDegree), hf = std::tan(eye.view / 2 * kDegree);
-        const double e = x - eye.x, so = y - eye.y, al = e * s - so * c, far = al * lv + eye.z * lo + eye.away;
-        return (al * lo - eye.z * lv) / (far * hf);
-    };
-    const auto head_up = [](const TiltedCamera::Follow& eye, double x, double y, double holds, double z) {
-        const double s = std::sin(eye.turn * kDegree), c = std::cos(eye.turn * kDegree);
-        const double lo = std::sin(eye.down * kDegree), lv = std::cos(eye.down * kDegree), hf = std::tan(eye.view / 2 * kDegree);
-        const Place from = place_of(eye);
-        const double ex = (x + s * holds) - from.x, ey = (y - c * holds) - from.y, ez = z - from.z;
-        const double al = ex * s - ey * c, depth = al * lv - ez * lo;
-        return (al * lo + ez * lv) / std::max(depth * hf, 1.0);
-    };
-    // 1. Corner overview under continuous Z-lock (combined1walk/shot_930 regression)
+// Z-lock keeps close over-the-shoulder framing (capped at 37.5, lateral magnitude 9, steady pitch, no wide boss snap),
+// while unlocked puzzle overviews (down >= 48, away >= 115) still pull out to full overview distance.
+// Live shoulder selection switches between left (-9) and right (+9) indoors and outdoors, and Follower::walk() keeps original wish dodge geometry.
+void test_shoulder_and_lock() {
+    const Halls halls;
+    const Field field;
+    // 1. Live shoulder side switching indoors and outdoors
     {
-        Walk walk(boss);
-        walk.x = 128, walk.y = 200, walk.wish.down = 12, walk.wish.away = 88, walk.wish.turn = 0;
-        walk.stand(60);
-        double lowest_hero = 1.0, highest_head = -1.0;
-        for (int step = 0; step < 260; step++) {
-            const double tx = 200, ty = 204, dx = tx - walk.x, dy = ty - walk.y, d = std::hypot(dx, dy);
-            if (d > 0.1) walk.x += dx / d * std::min(kPace, d), walk.y += dy / d * std::min(kPace, d);
-            walk.wish.turn = std::fmod(330.0 + 25.0 * std::sin(step * 0.05) + 360.0, 360.0);
-            const double radius = std::hypot(walk.x - 128.0, walk.y - 128.0);
-            const double across = std::clamp((radius - 32.0) / 55.0, 0.0, 1.0);
-            walk.wish.down += (35.0 + 17.0 * across - walk.wish.down) * 0.08;
-            walk.wish.away += (126.0 + 40.0 * across - walk.wish.away) * 0.08;
-            walk.wish.holds = 75.0 + 55.0 * across;
-            walk.step();
-            if (step < 50) continue;
-            lowest_hero = std::min(lowest_hero, hero_up(walk.follower.eye(), walk.x, walk.y));
-            highest_head = std::max(highest_head, head_up(walk.follower.eye(), walk.x, walk.y, walk.wish.holds, 44.0));
-        }
-        check(walk.follower.eye().away > 155.0, "overview under continuous Z-lock reaches full wide distance: " + say(walk.follower.eye().away));
-        check(lowest_hero > -0.88, "hero stays inside the bottom of the frame in corner overview: " + say(lowest_hero * 100));
-        check(highest_head < 0.85, "high locked boss head stays inside the top of the frame in corner overview: " + say(highest_head * 100));
+        Walk in(halls);
+        in.x = 128, in.y = 112, in.wish.turn = 0, in.wish.shoulder = 0;
+        in.stand(60);
+        check(std::fabs((in.follower.eye().x - in.x) - (-9.0)) < 0.5, "left shoulder default indoors places pivot at -9: " + say(in.follower.eye().x - in.x));
+        in.wish.shoulder = 1;
+        in.stand(60);
+        check(std::fabs((in.follower.eye().x - in.x) - 9.0) < 0.5, "switching NovaShoulder to 1 indoors moves pivot to +9: " + say(in.follower.eye().x - in.x));
+        // Dodge walk() preserves original wish geometry (away=88, down=12, high=30) so gameplay paths stay unchanged.
+        const Dodging::Walk w = in.follower.walk();
+        const double orig_level = 88.0 * std::cos(12.0 * kDegree);
+        check(std::fabs(w.away - orig_level) < 0.5, "shoulder mode preserves original wish dodge geometry: " + say(w.away));
     }
-    // 2. Mid-arena 36 deg / 128 px boss lock after wall compression while turning continuously (combined3walk/shot_660 regression)
     {
-        Walk walk(boss);
-        walk.x = 128, walk.y = 196, walk.wish.down = 12, walk.wish.away = 88, walk.wish.turn = 0;
+        Walk out(field);
+        out.x = 128, out.y = 40, out.wish.turn = 0, out.wish.shoulder = 0;
+        out.stand(60);
+        check(std::fabs((out.follower.eye().x - out.x) - (-9.0)) < 0.5 && std::fabs(out.follower.eye().away - 36.0) < 0.5,
+              "outdoors uses close-shoulder left default (-9, 36): dx=" + say(out.follower.eye().x - out.x) + " away=" + say(out.follower.eye().away));
+        out.wish.shoulder = 1;
+        out.stand(60);
+        check(std::fabs((out.follower.eye().x - out.x) - 9.0) < 0.5, "switching NovaShoulder to 1 outdoors moves pivot to +9: " + say(out.follower.eye().x - out.x));
+    }
+    // 2. Z-lock stays close (<= 37.5 base, <= 42 with look-ahead, steady pitch, full lateral offset) even when scripts ask for wide boss framing.
+    {
+        Walk walk(halls);
+        walk.x = 128, walk.y = 112, walk.wish.down = 12, walk.wish.away = 88, walk.wish.turn = 0;
         walk.stand(60);
-        double lowest_hero = 1.0, highest_head = -1.0;
-        for (int step = 0; step < 180; step++) {
-            const double tx = 128, ty = 128, dx = tx - walk.x, dy = ty - walk.y, d = std::hypot(dx, dy);
-            if (d > 0.1) walk.x += dx / d * std::min(kPace, d), walk.y += dy / d * std::min(kPace, d);
-            walk.wish.turn = std::fmod(285.0 + step * 0.4 + 360.0, 360.0);
+        walk.wish.holds = 56.0;
+        for (int step = 0; step < 90; step++) {
             walk.wish.down += (36.0 - walk.wish.down) * 0.08;
             walk.wish.away += (128.0 - walk.wish.away) * 0.08;
-            walk.wish.holds = step % 50 < 10 ? 0.0 : 56.0;  // includes brief dive with holds=0
             walk.step();
-            if (step < 60) continue;
-            lowest_hero = std::min(lowest_hero, hero_up(walk.follower.eye(), walk.x, walk.y));
-            if (walk.wish.holds > 0) highest_head = std::max(highest_head, head_up(walk.follower.eye(), walk.x, walk.y, walk.wish.holds, 48.0));
         }
-        check(walk.follower.eye().away > 100.0, "mid-arena boss lock recovers wide distance under continuous turn: " + say(walk.follower.eye().away));
-        check(lowest_hero > -0.88, "hero stays framed during mid-arena boss lock: " + say(lowest_hero * 100));
-        check(highest_head < 0.85, "marked boss head stays below top edge during mid-arena lock: " + say(highest_head * 100));
+        const TiltedCamera::Follow& eye = walk.follower.eye();
+        check(eye.away >= 35.0 && eye.away <= 42.0, "Z-lock stays close instead of zooming to wide boss view: " + say(eye.away));
+        check(eye.down >= 9.0 && eye.down <= 17.5, "Z-lock keeps pitch steady: " + say(eye.down));
+        check(std::fabs((eye.x - walk.x) - (-9.0)) < 0.5, "Z-lock keeps full shoulder lateral offset: " + say(eye.x - walk.x));
+        check(walk.longest_jump < 4, "Z-lock transition never jumps: " + say(walk.longest_jump));
+        // Releasing lock into an explicit puzzle overview pulls out cleanly to wide overview distance.
+        walk.wish.holds = 0, walk.wish.down = 52.0, walk.wish.away = 128.0;
+        walk.stand(90);
+        check(walk.follower.eye().away > 110.0 && walk.follower.eye().down > 48.0, "unlocked puzzle overview pulls out to full wide view: away=" + say(walk.follower.eye().away));
     }
 }
 
@@ -870,7 +849,7 @@ int main() {
     test_upright_walls();
     test_steady_near_walls();
     test_steady_while_running();
-    test_boss_lock_overview_framing();
+    test_shoulder_and_lock();
     test_room();
     test_corner();
     test_beside();

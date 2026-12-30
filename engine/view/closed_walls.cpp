@@ -207,7 +207,7 @@ void ClosedWalls::add(CellGrid::Storey storey, std::vector<Corner>& to, std::vec
         if (inner) faces.push_back({goes_across(run.way) ? 0 : out, goes_across(run.way) ? out : 0, run.line, to.size(), true, false});
         add_run(run, storey, to);
     }
-    if (!lower && !walls_.is_cliff() && over_ != CellGrid::kSky && !inner_runs.empty()) {
+    if (!lower && !walls_.is_cliff() && over_ != CellGrid::kSky) {
         faces.push_back({0, 0, 0, to.size(), false, true});
         if (courses_ && courses_->has(storey)) {
             for (const Run& run : inner_runs) {
@@ -216,7 +216,7 @@ void ClosedWalls::add(CellGrid::Storey storey, std::vector<Corner>& to, std::vec
                 turn(run, top, to);
             }
         }
-        add_inner_caps(storey, inner_runs, to);
+        add_wall_caps(storey, inner_runs, to);
     }
 }
 
@@ -240,11 +240,11 @@ bool ClosedWalls::is_inner(const Run& run) const {
     return run.first.kind == WallCourses::End::kOuter && run.last.kind == WallCourses::End::kOuter;
 }
 
-// Level stone over solid tiles that belong to interior walls (and their 1-tile junction with outer walls), closing thick crowns.
-// A darker mortar seal sits below the coping stones' front bevels so no light shines through stone joints.
-void ClosedWalls::add_inner_caps(CellGrid::Storey storey, const std::vector<Run>& inner_runs, std::vector<Corner>& to) const {
+// Level stone caps over solid wall tiles (inner blocks, outer perimeter walls, and a stone apron around the room)
+// so leaning or cleared wall crowns always expose solid masonry with zero void or joint seams.
+void ClosedWalls::add_wall_caps(CellGrid::Storey storey, const std::vector<Run>& inner_runs, std::vector<Corner>& to) const {
     const int width = walls_.width(), height = walls_.height();
-    std::vector<uint8_t> marked(static_cast<size_t>(width * height), 0);
+    std::vector<uint8_t> inner_marked(static_cast<size_t>(width * height), 0);
     for (const Run& run : inner_runs) {
         const bool across = goes_across(run.way);
         const int in = inward(run.way), lines = across ? height : width;
@@ -270,21 +270,7 @@ void ClosedWalls::add_inner_caps(CellGrid::Storey storey, const std::vector<Run>
                 if (step < 0 || step >= lines) break;
                 const int column = across ? at : step, row = across ? step : at;
                 if (column >= 0 && column < width && row >= 0 && row < height && walls_.tile(column, row).inner && is_solid(column, row)) {
-                    marked[static_cast<size_t>(row * width + column)] = 1;
-                }
-            }
-        }
-    }
-    std::vector<uint8_t> capped = marked;
-    for (int row = 0; row < height; row++) {
-        for (int column = 0; column < width; column++) {
-            if (!marked[static_cast<size_t>(row * width + column)]) continue;
-            for (int dy = -1; dy <= 1; dy++) {
-                for (int dx = -1; dx <= 1; dx++) {
-                    const int c = column + dx, r = row + dy;
-                    if (c >= 0 && c < width && r >= 0 && r < height && walls_.tile(c, r).inner && is_solid(c, r)) {
-                        capped[static_cast<size_t>(r * width + c)] = 1;
-                    }
+                    inner_marked[static_cast<size_t>(row * width + column)] = 1;
                 }
             }
         }
@@ -294,7 +280,9 @@ void ClosedWalls::add_inner_caps(CellGrid::Storey storey, const std::vector<Run>
     const double seal_z = walls_.base() + walls_.high() - 2.0;
     const double lean = kTile * walls_.lean();
     const WallStones::Spot spot = WallStones::colour(WallStones::kOfTops);
-    const uint32_t top_colour = 0x80u | (0x80u << 8) | (byte(255 * WallCourses::kPlainInStone) << 16) | (byte(255 * WallCourses::kOnEdge) << 24);
+    // Crisp rim tone along wall edges next to open floor; clean lit masonry across solid wall interiors and apron (never pitch-black void).
+    const uint32_t rim_colour = 0x80u | (0x80u << 8) | (byte(255 * WallCourses::kPlainInStone) << 16) | (byte(255 * WallCourses::kOnEdge) << 24);
+    const uint32_t mass_colour = 0x80u | (0x80u << 8) | (byte(255 * (WallCourses::kPlainInStone * 0.72)) << 16) | (byte(255 * WallCourses::kOnEdge) << 24);
     const uint32_t seal_colour = 0x80u | (0x80u << 8) | (byte(255 * 0.25) << 16) | (byte(255 * 0.70) << 24);
     const auto add_quad = [&](double west, double east, double north, double south, double z, uint32_t colour) {
         if (east <= west || south <= north) return;
@@ -308,17 +296,24 @@ void ClosedWalls::add_inner_caps(CellGrid::Storey storey, const std::vector<Run>
         to.push_back({static_cast<float>(west), static_cast<float>(south), fz, colour, u0, v1});
         to.push_back({static_cast<float>(east), static_cast<float>(south), fz, colour, u1, v1});
     };
+    constexpr int kApron = 5;
     const double bevel = has_courses ? 2.2 : 0.0;
-    for (int row = 0; row < height; row++) {
+    for (int row = -kApron; row < height + kApron; row++) {
         const double top = walls_.y() + row * kTile, bottom = top + kTile;
-        for (int column = 0; column < width; column++) {
-            if (!capped[static_cast<size_t>(row * width + column)]) continue;
-            const double left = walls_.x() + column * kTile, right = left + kTile;
+        for (int column = -kApron; column < width + kApron; column++) {
+            if (!is_solid(column, row)) continue;
+            const bool inside = column >= 0 && column < width && row >= 0 && row < height;
+            const bool is_inner_tile = inside && inner_marked[static_cast<size_t>(row * width + column)] != 0;
             const bool open_w = !is_solid(column - 1, row), open_e = !is_solid(column + 1, row);
             const bool open_n = !is_solid(column, row - 1), open_s = !is_solid(column, row + 1);
-            add_quad(left + (open_w ? lean + bevel : 0), right - (open_e ? lean + bevel : 0),
-                     top + (open_n ? lean + bevel : 0), bottom - (open_s ? lean + bevel : 0), top_z, top_colour);
-            if (has_courses) {
+            const bool has_open = open_w || open_e || open_n || open_s;
+            const double left = walls_.x() + column * kTile, right = left + kTile;
+            const double inset = is_inner_tile ? lean + bevel : lean;
+            const double w = left + (open_w ? inset : 0), e = right - (open_e ? inset : 0);
+            const double n = top + (open_n ? inset : 0), s = bottom - (open_s ? inset : 0);
+            const uint32_t col = has_open || is_inner_tile ? rim_colour : mass_colour;
+            add_quad(w, e, n, s, top_z, col);
+            if (has_courses && is_inner_tile && has_open) {
                 add_quad(left + (open_w ? lean - 0.4 : 0), right - (open_e ? lean - 0.4 : 0),
                          top + (open_n ? lean - 0.4 : 0), bottom - (open_s ? lean - 0.4 : 0), seal_z, seal_colour);
             }

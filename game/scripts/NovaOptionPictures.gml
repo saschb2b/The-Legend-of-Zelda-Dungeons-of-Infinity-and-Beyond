@@ -2,7 +2,7 @@
 // game itself. In the first menu a small room on a table shows them, and the others have a stage with things from the game.
 
 function NovaOptions_DrawPicture(state, row, x, y, width, height) {
-    var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "camera", "crt", "square_pixels", "integer_scale"], row);
+    var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "camera", "shoulder", "crt", "square_pixels", "integer_scale"], row);
     if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
     else if (row == "run_timer") NovaTimer_DrawSample(x, y, width, height);
     else if (row == "frame_rate") NovaPace_DrawSample(x, y, width, height);
@@ -342,6 +342,7 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
             NovaOptions_DrawHero(global.LinkCharacterIndex, NovaFigure_Walking(), px, py + 3, 2.6);
             NovaPadGlass_DrawWish(row, px, py - 34);
             break;
+        case "shoulder": NovaOptions_DrawHero(global.LinkCharacterIndex, NovaPose.Up, px + (value == 0 ? 14 : -14), py + 5, 3); break;
         case "camera": NovaOptions_DrawHero(global.LinkCharacterIndex, NovaPose.Up, px, py + 5, 3); break;
         case "look_speed":
             // He is seen from all sides, as quickly as the eye goes around him.

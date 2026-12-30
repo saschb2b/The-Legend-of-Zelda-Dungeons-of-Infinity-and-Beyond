@@ -455,7 +455,9 @@ void PropBuilder::add_low(const Tile& tile) {
         Modeller to(space, fine_, corners);
         build_rail(to, rail);
     }
-    add_body({tile.group, tile.row + 1, kBodyTurn, front, x}, corners);
+    Order order{tile.group, tile.row + 1, kBodyTurn, front, x};
+    order.is_barrier = true;
+    add_body(order, corners);
     add_low_foot(tile);
 }
 
@@ -490,7 +492,9 @@ void PropBuilder::add_parapet(const Tile& tile) {
     const ParapetFoot foot = parapet_foot(parapet);
     // What runs to the south comes after the pillar where it begins and before the one where it ends.
     const int row = tile.row + 3;
-    add_body({tile.group, row + down, kBodyTurn, y, x}, corners);
+    Order order{tile.group, row + down, kBodyTurn, y, x};
+    order.is_barrier = true;
+    add_body(order, corners);
     // Its shadow ends only at its free sides.
     constexpr double kOut = 3;
     const double feet_x[2] = {x + foot.left - (across ? 0 : kOut), x + foot.right + (across ? 0 : kOut)},

@@ -24,6 +24,7 @@ struct Leaning {
     double foot = 0;                                  // the floor on which they stand
     bool corner = false;                              // two of them are the faces of one corner, which reaches into the room between him and the eye
     bool there = false;                               // whether he is between walls at all
+    double cut_much = 0;                              // 0..1 sightline obstruction behind a close wall, hiding its north upper storey
 
     struct Point {
         double x, y, z;
@@ -119,6 +120,7 @@ uniform vec4 WallsAt;   // west, north, east, south
 uniform vec4 LeanLow;   // how much each wall leans back (west, north, east, south)
 uniform vec4 LeanHigh;  // how much what rises over each wall lies down
 uniform vec2 LeanZ;     // the foot of these walls and their height
+uniform float CutCapShift;  // rigid vertical shift applied ONLY to solid cutaway stone cap
 vec4 lean_goes(vec2 at) {
     vec4 past = vec4(WallsAt.xy - at, at - WallsAt.zw);
     return clamp(past / 26.0 + 1.0, 0.0, 1.0) * clamp((64.0 - past) / 16.0, 0.0, 1.0);
@@ -138,7 +140,7 @@ vec3 leaned(vec3 at) {
     float up = max(at.z - LeanZ.x, 0.0), low = min(up, LeanZ.y), over = up - low;
     float fold = max(abs(way_high.x), abs(way_high.y)), turned = 1.5 * fold;
     float scale = fold > 0.0001 ? sin(turned) / fold : 1.5;
-    return at + vec3(way_low * (0.72 * low) + way_high * (scale * over), (cos(turned) - 1.0) * over);
+    return at + vec3(way_low * (0.72 * low) + way_high * (scale * over), (cos(turned) - 1.0) * over + CutCapShift);
 }
 )";
 
