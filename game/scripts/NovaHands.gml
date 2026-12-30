@@ -92,18 +92,21 @@ function NovaHands_LocalDevice() {
     return -1;
 }
 
-// Left stick to send over the wire: raw stick past 0.3 in dungeon play, unchanged library values in mini-games.
-function NovaHands_WireLeft(_pushes) {
-    if (instance_exists(oNovaPlay)) return [_pushes[3] - _pushes[2], _pushes[1] - _pushes[0]];
-    var device = NovaHands_LocalDevice();
-    if (device >= 0) {
-        var stick = NovaHands_Axes(device, gp_axislh, gp_axislv);
-        if (point_distance(0, 0, stick.x, stick.y) > 0.3) return [stick.x, stick.y];
+// Left stick to send over the wire: digital directions first, otherwise raw stick past 0.3, or zero inside the dead zone.
+function NovaHands_WireLeft(_pushes, _digital = false) {
+    var across = _pushes[3] - _pushes[2], low = _pushes[1] - _pushes[0];
+    if (_digital) return [across, low];
+    if (!instance_exists(oNovaPlay)) {
+        var device = NovaHands_LocalDevice();
+        if (device >= 0) {
+            var stick = NovaHands_Axes(device, gp_axislh, gp_axislv);
+            if (point_distance(0, 0, stick.x, stick.y) > INPUT_DEFAULT_AXIS_MIN_THRESHOLD) return [stick.x, stick.y];
+        }
     }
-    return [_pushes[3] - _pushes[2], _pushes[1] - _pushes[0]];
+    return point_distance(0, 0, across, low) > INPUT_DEFAULT_AXIS_MIN_THRESHOLD ? [across, low] : [0, 0];
 }
 
-// Right stick to send over the wire: mini-game finger pull in oNovaPlay (muting after it closes), otherwise right stick (zeroed if off or muted).
+// Right stick to send over the wire: mini-game finger pull in oNovaPlay (muting after it closes), otherwise right stick past 0.5 (zeroed inside rest, if off or muted).
 function NovaHands_WireRight(_pull) {
     if (instance_exists(oNovaPlay)) {
         global.NovaHandsWireClick = 11;
@@ -120,8 +123,11 @@ function NovaHands_WireRight(_pull) {
     }
     var stick = NovaHands_Axes(device, gp_axisrh, gp_axisrv);
     var len = point_distance(0, 0, stick.x, stick.y);
-    if (len < 0.5) global.NovaHandsWireWaitRest = false;
-    else if (muted) global.NovaHandsWireWaitRest = true;
+    if (len < 0.5) {
+        global.NovaHandsWireWaitRest = false;
+        return [0, 0];
+    }
+    if (muted) global.NovaHandsWireWaitRest = true;
     if (global.NovaRightStick != 0 || muted || global.NovaHandsWireWaitRest) return [0, 0];
     return [stick.x, stick.y];
 }
