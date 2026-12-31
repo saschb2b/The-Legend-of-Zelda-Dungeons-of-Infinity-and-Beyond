@@ -54,8 +54,13 @@ def walk(first, path, every, rest=0):
 
 def load(original):
     """PortMaster's zeldadoi.zip"""
-    address = re.search(r'https://\S+zeldadoi\.zip', (Path(__file__).parents[2] / 'engine/app/arrival.h').read_text())[0]
-    return original.read_bytes() if original else subprocess.run(['curl', '-sSfL', address], check=True, stdout=subprocess.PIPE).stdout
+    if original:
+        return original.read_bytes()
+    header = Path(__file__).parents[2] / 'engine/system/portmaster.h'
+    address = re.search(r'\bkAddress\s*=\s*"(https://[^"]+/zeldadoi\.zip)"', header.read_text())
+    if not address:
+        raise RuntimeError(f'No primary PortMaster package in {header.name}')
+    return subprocess.run(['curl', '-sSfL', address[1]], check=True, stdout=subprocess.PIPE).stdout
 
 
 def simctl(*words, **more):
@@ -284,7 +289,9 @@ def main():
             finally:
                 for file in phone.folder.glob('*.txt'):
                     shutil.copy(file, phone.out)
-                print((phone.out / 'errors.txt').read_text(errors='replace'))
+                errors = phone.out / 'errors.txt'
+                if errors.is_file():
+                    print(errors.read_text(errors='replace'))
 
 
 if __name__ == '__main__':
