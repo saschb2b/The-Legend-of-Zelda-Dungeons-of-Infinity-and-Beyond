@@ -1,0 +1,200 @@
+// No account, SDK or game files. Drive the same membership, transactions and packets as the game.
+#include "net/open_peer.h"
+#include "tests/system_checks.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <deque>
+#include <utility>
+
+using namespace beyond;
+using namespace beyond::dungeon;
+
+namespace {
+
+void lifetime() {
+    Directory service;
+    auto& rain = service.rows[0];
+    check(!rain.join(11, false), "no unwilling founder");
+    check(!rain.join(11, true, false), "no direct path");
+    auto first = rain.join(11, true);
+    auto next = rain.join(22, true);
+    check(first && next && first != next && rain.owner == first, "first arrival wins");
+    check(!rain.join(22, true), "one seat per identity");
+    auto run = rain.run;
+    for (unsigned i = 3; i <= 32; ++i) check(rain.join(100 + i, true) != 0, "fills");
+    check(!rain.join(33, true), "full");
+    auto term = rain.term;
+    check(!rain.promote(next, term, first), "only the owner can promote");
+    check(rain.promote(first, term, next), "service confirms ownership");
+    check(!rain.promote(first, term, next), "no delayed promotion");
+    auto visit = rain.members.at(first).visit;
+    rain.depart(first, visit);
+    check(rain.join(11, true) == first && rain.members.at(first).visit != visit, "return with fresh visit");
+    rain.depart(first, visit);
+    check(rain.members.size() == 32, "late disconnect");
+    while (rain.members.size() > 1) {
+        auto id = rain.members.begin()->first;
+        if (id == next) id = rain.members.rbegin()->first;
+        rain.depart(id, rain.members.at(id).visit);
+    }
+    check(rain.run == run && rain.owner == next, "one survivor");
+    rain.depart(next, rain.members.at(next).visit);
+    check(!rain.run && !rain.owner && rain.join(11, true) && rain.run != run, "empty then fresh");
+}
+
+void rules() {
+    Lobby lobby;
+    Run run;
+    for (unsigned i = 1; i <= 8; ++i) lobby.join(i, true);
+    run.reconcile(lobby);
+    for (Id i = 1; i <= 8; ++i) run.move(i, {7 * kRooms + 2, 48, 96});
+    const auto apply = [&](Id id, Act kind, uint32_t spot, uint32_t item = 0, uint32_t amount = 0, uint32_t cost = 0) {
+        const auto& hero = run.heroes.at(id);
+        return run.apply(id, {kind, hero.last + 1, hero.pose.room, spot, item, amount, cost});
+    };
+    const uint32_t room = 7 * kRooms + 2;
+    check(apply(1, Act::kKey, 21) && !apply(2, Act::kKey, 21), "one floor key");
+    check(apply(2, Act::kDoor, 12, room + 1) && !apply(1, Act::kDoor, 12, room + 1) &&
+          run.open(room + 1, 12) && !run.keys[7], "both sides, one charge");
+    check(apply(1, Act::kTorch, 22) && apply(2, Act::kTorch, 23), "light a room together");
+    for (Id id : {1u, 2u}) {
+        check(apply(id, Act::kChest, 40, 4, 1) && !apply(id, Act::kChest, 40, 4, 1), "private chest");
+        check(!apply(id, Act::kSale, 20, 36, 1, 50), "no credit");
+        check(apply(id, Act::kDrop, 31, 40, 60) && !apply(id, Act::kDrop, 31, 40, 60), "private drop");
+        check(apply(id, Act::kSale, 20, 36, 1, 50) && !apply(id, Act::kSale, 20, 36, 1, 50), "personal stock");
+        check(run.heroes.at(id).purse == 10 && run.heroes.at(id).bag.at(36) == 1, "charged only on delivery");
+    }
+    check(apply(1, Act::kFall, 0) && apply(2, Act::kHelp, 1) && !apply(3, Act::kHelp, 1), "one rescuer");
+    check(apply(1, Act::kHit, 0) && apply(1, Act::kClear, 0), "clear");
+    run.step(lobby);
+    for (Id i = 1; i <= 8; ++i) run.move(i, {i * kRooms, 80, 120});
+    for (unsigned i = 1; i < kRecovery; ++i) run.step(lobby);
+    check(run.rooms.at(room).cleared, "no early return");
+    run.step(lobby);
+    check(run.rooms.at(room).pack == 2 && !run.rooms.at(room).cleared && run.open(room, 12), "ordinary pack returns, routes stay");
+    for (Id i = 1; i <= 8; ++i) {
+        run.move(i, {room, 70, 32});
+        if (i == 5) check(!apply(i, Act::kArena, 1), "fifth companion waits for nobody");
+        check(apply(i, Act::kArena, i <= 4 ? 1 : 5) && apply(i, Act::kHit, 0), "parallel arenas");
+    }
+    check(apply(1, Act::kWon, 0) && run.heroes.at(4).crystals == 128 && !run.heroes.at(5).crystals, "only this arena");
+    Run restored;
+    const auto saved = run.checkpoint();
+    check(restored.load(saved) && saved == restored.checkpoint(), "complete checkpoint");
+    for (size_t size = 0; size < saved.size(); size += 17)
+        check(!restored.load(Packet(saved.data(), saved.data() + size)) && saved == restored.checkpoint(), "partial copies never load");
+    for (auto floor : {3u, 11u, 13u}) {
+        run.move(1, {floor * kRooms, 48, 72});
+        check(apply(1, Act::kArena, 1) && apply(1, Act::kHit, 0) && apply(1, Act::kWon, 0), "personal victory");
+    }
+    check(apply(1, Act::kFinish, 0) && !apply(2, Act::kFinish, 0) && run.move(2, {2 * kRooms, 16, 44}), "one ends, the others continue");
+}
+
+void transfer(bool hard, int cut) {
+    Lobby lobby;
+    Peer first, second;
+    lobby.join(1, true);
+    first.notice(lobby, 1);
+    lobby.join(2, true);
+    first.notice(lobby, 1);
+    second.notice(lobby, 2);
+    Packet delayed;
+    auto exchange = [&](Peer& from, Peer& to) {
+        for (const auto& mail : from.outgoing) {
+            check(mail.second.size() <= kPacket, "bounded packets");
+            to.receive(from.local(), mail.second);
+            to.receive(from.local(), mail.second);
+            if (from.local() == 1) delayed = mail.second;
+        }
+        from.outgoing.clear();
+    };
+    Pose pose{260, 100, 88};
+    auto play = [&]() {
+        first.step(pose);
+        second.step(pose);
+        exchange(first, second);
+        exchange(second, first);
+    };
+    for (int i = 0; i < 10; ++i) play();
+    check(second.ready() && second.view().others.size() == 1, "late arrival sees host");
+    check(second.ask({Act::kDrop, 0, 260, 99, 40, 60}), "guest picks up rupees");
+    for (int i = 0; i < 12; ++i) play();
+    check(second.answer() == 1 && !second.answer(), "one receipt");
+    check(second.ask({Act::kSale, 0, 260, 88, 36, 1, 50}), "guest buys");
+    for (int i = 0; i < cut; ++i) play();
+    const auto old = static_cast<Membership>(lobby);
+    if (!hard) {
+        first.retiring();
+        check(!first.successor(), "wait for final receipt");
+        for (int i = 0; i < 6; ++i) play();
+        check(first.successor() == 2 && first.copy().checkpoint() == second.copy().checkpoint(), "agreed copy");
+    }
+    first.offline();
+    check(lobby.promote(1, lobby.term, 2), "promotion notice");
+    lobby.depart(1, old.members.at(1).visit);
+    check(second.notice(lobby, 2) && second.serving() && !first.serving(), "one survivor serves");
+    for (int i = 0; i < 12; ++i) second.step(pose);
+    check(second.answer() == 1 && !second.answer(), "sale resumed");
+    const auto& hero = second.copy().heroes.at(2);
+    check(hero.purse == 10 && hero.bag.at(36) == 1, "sale never paid twice");
+    pose.room = 261;
+    second.step(pose);
+    check(!second.notice(old, 2) && second.serving(), "stale service notice refused");
+    Peer returning;
+    check(lobby.join(1, true) == 1 && returning.notice(lobby, 1) && second.notice(lobby, 2), "old host returns as guest");
+    second.receive(1, delayed);
+    for (int i = 0; i < 14; ++i) {
+        second.step(pose);
+        returning.step({260, 32, 32});
+        exchange(second, returning);
+        exchange(returning, second);
+    }
+    check(second.serving() && !returning.serving() && second.view().others.empty() && returning.view().others.empty(), "independent rooms");
+    second.offline();
+    for (unsigned i = 0; i <= kReturn; ++i) second.step(pose);
+    check(!second.serving() && second.expired(), "no owner on silence");
+}
+
+void crowd(unsigned count, bool spread) {
+    Lobby lobby;
+    std::vector<Peer> players(count);
+    for (unsigned i = 1; i <= count; ++i) lobby.join(i, true);
+    for (unsigned i = 0; i < count; ++i) players[i].notice(lobby, i + 1);
+    uint64_t bytes = 0, backups = 0;
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+    for (unsigned tick = 0; tick < 600; ++tick) {
+        for (unsigned i = 0; i < count; ++i) {
+            auto& peer = players[i];
+            peer.step({spread ? (i % 12 + 1) * kRooms + i : kRooms, 20 + i, 40 + tick % 160});
+            for (const auto& mail : peer.outgoing) {
+                if (!i) {
+                    bytes += mail.second.size();
+                    if (mail.second.front() == kPackedState) backups += mail.second.size();
+                }
+                players[mail.first - 1].receive(i + 1, mail.second);
+            }
+            peer.outgoing.clear();
+        }
+    }
+    const auto seconds = std::chrono::duration<double>(Clock::now() - start).count();
+    for (const auto& peer : players) check(peer.ready() && peer.view().others.size() == (spread ? 0u : count - 1), "room interest");
+    std::printf("%u players %s, %llu bytes/s including %llu bytes/s backups, 600 steps in %.3f s\n",
+        count, spread ? "apart" : "together", static_cast<unsigned long long>(bytes / 10),
+        static_cast<unsigned long long>(backups / 10), seconds);
+}
+
+}  // namespace
+
+int main() {
+    lifetime();
+    rules();
+    for (int i = 0; i < 100; ++i) transfer(i % 2 != 0, (i / 2) % 12);
+    for (unsigned n : {4u, 8u, 16u, 32u}) {
+        crowd(n, false);
+        crowd(n, true);
+    }
+    return result();
+}

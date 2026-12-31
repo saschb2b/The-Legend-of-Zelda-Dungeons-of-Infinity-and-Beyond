@@ -1,0 +1,58 @@
+// The same endpoint plays locally, serves a dungeon and holds a backup. A Membership
+// is an authenticated lobby notification. A player packet can never install one.
+#pragma once
+
+#include <utility>
+
+#include "net/open_packets.h"
+#include "net/wire.h"
+
+namespace beyond::dungeon {
+
+class Peer {
+public:
+    using Mail = std::pair<Id, Packet>;
+    // Keep service time separate from game steps. A missing owner or service freezes the run.
+    static bool loaded_packet(const Packet& packet, const Membership& roster, Id from);
+    bool notice(const Membership& service, Id local);
+    void offline();
+    void receive(Id from, const Packet& packet);
+    void step(Pose pose);
+    bool ask(Action action);
+    int answer();  // take the result once: +1 delivered, -1 refused, 0 not yet
+    void retiring();
+    Id successor() const;
+    bool serving() const { return connected_ && roster_.owner == local_ && copy_.id == roster_.run; }
+    bool ready() const { return connected_ && view_.pack && !expired_; }
+    bool expired() const { return expired_; }
+    Id local() const { return local_; }
+    const View& view() const { return view_; }
+    const Run& copy() const { return copy_; }
+    const Membership& roster() const { return roster_; }
+    std::vector<Mail> outgoing;
+
+private:
+    enum class Kind : uint32_t { kMove, kRequest, kView, kCheckpoint, kLoaded };
+    Membership roster_;
+    Id local_ = 0;
+    Run copy_;
+    View view_;
+    Action pending_;
+    bool connected_ = false, retiring_ = false, expired_ = false, refresh_ = false, waiting_ = false;
+    uint32_t frame_ = 0, silent_ = 0, stamp_ = 0, digest_ = 0, confirmed_ = 0;
+    std::map<Id, uint32_t> received_;
+    std::set<Id> loaded_;
+    struct Assembly {
+        Packet data;
+        uint32_t size = 0;
+    } room_, state_;
+    Packet sent_;
+    uint32_t retry_ = 0, sending_ = 0;
+    void send(Id to, Kind kind, const Packet& body);
+    void backup();
+    void show();
+    void accept(Kind kind, const Packet& body);
+    void apply(Id from, const Action& action);
+};
+
+}  // namespace beyond::dungeon
