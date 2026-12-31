@@ -91,9 +91,11 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 **Pick your look when you join.** Find the card with your coloured stones. Use the buttons beside the hero to browse, then choose **Play**. To keep your usual look, press Back, start walking or let the card close. Each guest chooses just for this visit. The host keeps their hero. See [custom outfits](CUSTOM-FILES.md#playing-together) for your own pictures.
 
-**On one screen**, up to four can play on any system. Press a button on another controller while you play. Another hero steps out of Link, with a colour and a sign of their own. In one room you share the picture. In different rooms each room gets its part of it, and with three the map of the floor stands in the fourth. HD-2D draws all these rooms at once, so on a slow device it has fewer places, but always two. The flat view has four everywhere.
+**On one screen**, up to four can play on any system. Press a button on another controller while you play. Another hero steps out of Link, with a colour and a sign of their own. HD-2D has room for at least two players, even on a slow device. The flat view has room for four everywhere.
 
-**Touch buttons with a controller.** During a shared-screen adventure, touching the game can bring the buttons back. Pressing one while the controller is in use can add a second player. You can tap a menu without bringing the buttons back.
+**Options > Display > Split screen** starts on **Dynamic**. You share a view when you are close and get separate views when you go your own ways. Choose **Always split** to keep a view each, even when you fight side by side. With three views the fourth space shows the floor map. You still share the pool table and story scenes.
+
+**Touch buttons with a controller.** Tap during play to bring back the buttons. Tapping a menu still chooses what you touch. On Android the screen and your controller play the same hero. Press a button or push a stick on your controller to hide the touch buttons again. A friend can join with another controller. On other touch screens a friend can also join by using the touch buttons while you play with the controller.
 
 **On separate devices**, up to four of you can play. Everyone needs the same version. On the same home network, use the installed game. Over the internet, use the Windows, macOS or Linux download.
 

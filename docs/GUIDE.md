@@ -258,6 +258,7 @@ GitHub builds with GCC 13 and Clang 18 and runs `tests` without the game. It see
 Keep these unless the requested change revises them. Look and size of pages: key `interface`.
 
 - **By the letters:** A interacts and confirms, B swings the sword and closes, X uses the item, Y opens the map (as printed on the controller; SNES places are an option). Shop entry uses A; B closes without buying or submitting.
+- **On Android**, touch and the first controller always play the same hero. A second controller can join.
 - **Two sticks:** From above, Link looks where the left stick points most; pushing the right stick strikes that way while he walks on, and holding keeps striking. With B he stands and charges as on the SNES; two sticks are for walking and striking at once. On by default, one row in **Options > Controls** switches it off (not an accessibility option). Behind Link it stays the camera.
 - **Keys:** W, A, S, D walk, J, K, L are B, A, X, and all keys of the original work besides them (`NovaKeys.gml`). A sign names the one in use. K and Alt take the marked answer, J and Escape say no.
 - **Up and down win:** a press between two directions never changes a setting.
@@ -274,6 +275,7 @@ Keep these unless the requested change revises them. Look and size of pages: key
 - **[Explorer's Path](../engine/docs/MENUS.md#saving-a-room)** offers unlimited room retries and saving from Pause. Switching from Hero's Path lasts this adventure.
 - **Tents** save on every path. On one-life paths *Suspend and quit* allows one return. Death ends the run. Explain any loss on exit. Keep [floor recovery](../engine/docs/MENUS.md#saved-at-the-stairs).
 - **The picture:** the whole 256x224 playfield in 4:3 on every screen, its camera never widened. Around it the HD-2D view shows the place, nothing that helps. Options: square pixels, whole steps, [behind Link](../engine/docs/VIEW.md#an-eye-behind-the-player).
+- **Split screen** under Display starts on Dynamic. On one device, Always split keeps a view for each player even when they fight side by side ([shared scenes and games](../engine/docs/PARTY.md#their-picture)).
 - **In every window** what a player looks at in a fight stands at the picture, never in the corners ([INTERFACE.md](../engine/docs/INTERFACE.md#in-every-window)).
 - **The status display** stays through the way from room to room. Four-digit rupees and full rows of hearts fit. No hint for what the player cannot do.
 - **Side panels** stand beside or below the picture where they fit. Elsewhere the status button lets them come in over it, and they start closed.
