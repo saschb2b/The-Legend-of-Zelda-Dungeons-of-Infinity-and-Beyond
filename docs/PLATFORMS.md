@@ -99,7 +99,9 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 ## With friends
 
-**On one screen**, up to four can play on any system. Press a button on another controller while you play. Another hero steps out of Link, with a colour and a sign of their own. HD-2D has room for at least two players, even on a slow device. The flat view has room for four everywhere.
+New Nintendo 3DS supports one player only.
+
+**On one screen.** With local co-op, press a button on another controller. Another hero steps out of Link with their own colour and sign. HD-2D fits at least two players even on slow devices. The flat view fits up to four.
 
 **Options > Display > Split screen** starts on **Dynamic**. You share a view when you are close and get separate views when you go your own ways. Choose **Always split** to keep a view each, even when you fight side by side. With three views the fourth space shows the floor map. You still share the pool table and story scenes.
 
@@ -148,6 +150,7 @@ In the folder `savedata` of the game's own folder:
 | Windows | `%APPDATA%\Dungeons of Infinity and Beyond\` |
 | macOS | `~/Library/Application Support/Dungeons of Infinity and Beyond/` |
 | Linux | `~/.local/share/dungeons-of-infinity-and-beyond/` |
+| New Nintendo 3DS | `3ds/beyond/` on the SD card |
 | Nintendo Switch | `switch/dungeons-of-infinity-and-beyond/` on the SD card |
 | Wii U | `wiiu/apps/dungeons-of-infinity-and-beyond/` on the SD card |
 | Xbox Series X and S | The app's `LocalState` folder in Xbox Device Portal. Back up `savedata` before uninstalling. Removing the app deletes it |
