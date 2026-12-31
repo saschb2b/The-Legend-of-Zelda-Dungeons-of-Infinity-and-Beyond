@@ -121,8 +121,16 @@ def run(given):
         one = Player(given, folder, 14)
         boss = ['2 play 0', '16 floor 13', '17 set global NovaExplorer 1', '262 room 1', '1030 state']
         talk = [(at, (at // 54) % 2, at + 3) for at in range(550, 1050, 54)]
-        said = one.play([*boss, '1100 call HealthAdd -80', '1500 state', '1620 state'], talk + press(1520, CONFIRM), steps=1640)
-        check(said, '1030 playing; floor 13 room 1', '1500 over row 0', '1620 dialogue; floor 13 room 1', 'hearts 4/4 rupees 0')
+        # Going down the menu must never move the hero into danger. Resume the fight, then retry it.
+        said = one.play([*boss, '1040 call HealthAdd -1', '1220 state', '1360 state'],
+                        talk + press(1060, SELECT) + press(1090, DOWN, DOWN, DOWN, DOWN, DOWN, CONFIRM) + press(1230, DOWN, CONFIRM), steps=1400)
+        check(said, '1030 playing; floor 13 room 1', '1220 pause row 19 asks row 0', '1360 Room_Title')
+        here = next(line for line in said if line.startswith('[state] 1030 ')).split('Link at ')[1].split(' level')[0]
+        assert any(line.startswith('[state] 1220 ') and f'Link at {here} level' in line for line in said)
+        said = one.play(['2 menu', '50 state', '76 state', '210 call HealthAdd -80', '650 state', '770 state'],
+                        CONTINUE + press(675, CONFIRM), steps=800)
+        check(said, '76 playing; floor 13 room 1', '650 over row 0', '770 dialogue; floor 13 room 1', 'hearts 4/4 rupees 0')
+        assert any(line.startswith('[state] 76 ') and f'Link at {here} level' in line and 'hearts 3/4' in line for line in said)
         said = one.play([*boss, '1051 set oBoss_Aghanim Energy 0', '2700 get global GameBeaten'],
                         talk + press(1750, 0) + press(1858, CONFIRM), steps=2720)
         check(said, '2700 global GameBeaten 1')
