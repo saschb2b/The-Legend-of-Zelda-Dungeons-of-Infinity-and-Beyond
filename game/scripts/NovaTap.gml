@@ -143,6 +143,7 @@ function NovaTap_Setting(index, x, y, width, height, middle, far) {
 
 // A hint on its strip, also that of a question. While somebody asks something only his own ones hear it (`answers`)
 function NovaTap_Hint(hint, x, y, width, height) {
+    if (beyond_party_apart() && hint[$ "wire"] != undefined) return NovaTap_Choose(NovaTap_Place(x, y, width, height), hint.wire);
     var press = NovaPress_On(!instance_exists(oDialogueBox) || hint[$ "answers"] != undefined ? NovaTap_Place(x, y, width, height) : undefined);
     if (press == NovaPress.Up) NovaTap_Follow(hint);
     return press;

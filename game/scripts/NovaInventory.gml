@@ -20,7 +20,8 @@ function NovaInventory_Init() {
     Pages = [];
     Page = NovaInventoryPage.Items;
     Content = Page; // the page in the large panel of the HD-2D view
-    Cells = []; // the slots on the page, [bag, slot] each
+    Purse = undefined; // a gift of rupees, while its amount is being chosen
+    Cells = []; // [bag, slot] each, or undefined for the purse, which has no item slot
     Cell = 0;
     Columns = 5;
     Inventory_Update();
@@ -37,6 +38,7 @@ function NovaInventory_Alpha() { return global.Inventory.Bags[InventoryBag.Main]
 // The item in the chosen cell
 function NovaInventory_Selected() {
     var cell = Cells[Cell];
+    if (cell == undefined) return {ItemClass: -1};
     return global.Inventory.Bags[cell[0]].Slots[cell[1]];
 }
 
@@ -81,7 +83,10 @@ function NovaInventory_CellsOf(page) {
                 if (!main.Slots[slot].Locked) array_push(cells, [InventoryBag.Main, slot]);
             }
             return cells;
-        case NovaInventoryPage.Bags: return [NovaInventory_BombCell(), [InventoryBag.Main, InventoryBag.Gems], [InventoryBag.Main, InventoryBag.Food], [InventoryBag.Main, InventoryBag.Pendants]];
+        case NovaInventoryPage.Bags:
+            var bags = [NovaInventory_BombCell(), [InventoryBag.Main, InventoryBag.Gems], [InventoryBag.Main, InventoryBag.Food], [InventoryBag.Main, InventoryBag.Pendants]];
+            if (NovaParty_IsOn()) array_push(bags, undefined);
+            return bags;
         case NovaInventoryPage.Treasure: return NovaInventory_BagCells(InventoryBag.Gems);
         case NovaInventoryPage.Food: return NovaInventory_BagCells(InventoryBag.Food);
         case NovaInventoryPage.Pendants: return NovaInventory_BagCells(InventoryBag.Pendants);
@@ -91,7 +96,7 @@ function NovaInventory_CellsOf(page) {
 function NovaInventory_ColumnsOf(page) {
     switch (page) {
         case NovaInventoryPage.Items: return global.Inventory.Bags[InventoryBag.Main].Columns;
-        case NovaInventoryPage.Bags: return 4;
+        case NovaInventoryPage.Bags: return NovaParty_IsOn() ? 5 : 4;
     }
     return 3;
 }
@@ -113,7 +118,7 @@ function NovaInventory_Refresh() {
     Cells = NovaInventory_CellsOf(Page);
     Columns = NovaInventory_ColumnsOf(Page);
     Cell = clamp(Cell, 0, array_length(Cells) - 1);
-    global.Inventory.SlotSelected = [Cells[Cell][0], Cells[Cell][1]];
+    if (!NovaPurse_Selected()) global.Inventory.SlotSelected = [Cells[Cell][0], Cells[Cell][1]];
     Content = NovaItems_Content();
 }
 
@@ -149,6 +154,7 @@ function NovaInventory_PageOf(item_class) {
 
 // Whether the chosen thing lies on the item button
 function NovaInventory_IsInHand() {
+    if (NovaPurse_Selected()) return false;
     var equiped = global.Inventory.SlotEquiped;
     return Cells[Cell][0] == equiped[0] && Cells[Cell][1] == equiped[1];
 }
@@ -202,6 +208,7 @@ function NovaInventory_FirstAction(actions) {
 function NovaInventory_OnlyTells(index) { return index == 0 && beyond_key(MenuItemGrid[# 0, 0]) != "play.bag.equip"; }
 
 function NovaInventory_OpenMenu() {
+    if (NovaPurse_Selected()) return NovaPurse_Open();
     var item = NovaInventory_Selected();
     if (item.ItemClass == -1) return;
 
@@ -332,13 +339,21 @@ function NovaInventory_Step() {
         return;
     }
     if (input_check_pressed(NovaVerb_Back)) {
-        if (MenuEnable) MenuEnable = false;
+        if (Purse != undefined) Purse = undefined;
+        else if (MenuEnable) MenuEnable = false;
         else NovaInventory_Close();
         input_clear_momentary(true);
         return;
     }
 
+    if (Page == NovaInventoryPage.Bags && Columns != NovaInventory_ColumnsOf(Page)) {
+        Purse = undefined;
+        NovaInventory_Refresh();
+        return;
+    }
     var tap = NovaPartyWire_Tapped(beyond_party_now());
+    var turn = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous");
+    if (Purse != undefined) return NovaPurse_Step(turn, tap);
     if (tap >= NovaWireTap.Thing && tap < NovaWireTap.Action) {
         var page = (tap - NovaWireTap.Thing) div 32, cell = (tap - NovaWireTap.Thing) mod 32;
         if (array_get_index(Pages, page) < 0 || cell >= array_length(NovaInventory_CellsOf(page))) return;
@@ -351,7 +366,6 @@ function NovaInventory_Step() {
         NovaInventory_Act();
         return;
     }
-    var turn = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous");
     if (turn != 0) {
         NovaInventory_Turn(turn);
         input_clear_momentary(true);
@@ -378,6 +392,10 @@ function NovaInventory_Step() {
         Cell = NovaInventory_Beside(way);
         if (Cell != before) audio_play_sound_stopall(Sound_Text);
         NovaInventory_Refresh();
+    }
+    if (NovaPurse_Selected()) {
+        if (confirm) NovaPurse_Open();
+        return;
     }
     var gift = NovaPartyBags_Gift(Cells[Cell]);
     if (confirm) NovaInventory_OpenMenu();
@@ -408,8 +426,12 @@ function NovaInventory_Draw() {
     draw_set_alpha(alpha * 0.6);
     draw_set_color(c_black);
     draw_rectangle(oCamera.X, oCamera.Y, oCamera.X + CAM_W, oCamera.Y + CAM_H, false);
-    draw_set_alpha(alpha);
     draw_set_color(c_white);
+    if (Purse != undefined) {
+        draw_set_alpha(1);
+        return;
+    }
+    draw_set_alpha(alpha);
     draw_sprite_stretched(sprite_index, 0, X, Y, W, H);
     draw_set_font(global.Font_Small);
     draw_set_halign(fa_center);
@@ -428,16 +450,15 @@ function NovaInventory_Draw() {
     var top = Y + 28;
     var equiped = global.Inventory.SlotEquiped;
     for (var i = 0; i < array_length(Cells); i++) {
-        var bag = Cells[i][0];
-        var slot = Cells[i][1];
         var px = left + (i mod Columns) * 24;
         var py = top + (i div Columns) * 24;
         draw_sprite(sInventory_Slot, 0, px, py);
-        if (bag == InventoryBag.Bombs) NovaInventory_DrawItem(InventoryBag.Main, InventoryBag.Bombs, px, py);
-        else NovaInventory_DrawItem(bag, slot, px, py);
+        if (Cells[i] == undefined) draw_sprite(sItem_Rupee, 2, px + 10, py + 10);
+        else if (Cells[i][0] == InventoryBag.Bombs) NovaInventory_DrawItem(InventoryBag.Main, InventoryBag.Bombs, px, py);
+        else NovaInventory_DrawItem(Cells[i][0], Cells[i][1], px, py);
         if (alpha >= 1 && !instance_exists(oDialogueBox)) NovaTap_Thing(Page, i, NovaTap_RoomPlace(px - 2, py - 2, 24, 24));
         if (i == Cell) draw_sprite_stretched(sInventory_Selection, 0, px, py, 20, 20);
-        if (bag == equiped[0] && slot == equiped[1]) {
+        if (Cells[i] != undefined && Cells[i][0] == equiped[0] && Cells[i][1] == equiped[1]) {
             draw_set_color(c_yellow);
             draw_rectangle(px - 1, py - 1, px + 20, py + 20, true);
             draw_set_color(c_white);
@@ -447,7 +468,8 @@ function NovaInventory_Draw() {
     draw_set_font(global.Font_Small);
     draw_set_halign(fa_center);
     var item = NovaInventory_Selected();
-    draw_text(center, Y + 78, beyond_capitals(item.ItemClass == -1 ? Say("play.bag.empty") : Item_Name(item.ItemClass, item.ItemIndex, item.Amount)));
+    if (NovaPurse_Selected()) draw_text(center, Y + 78, beyond_capitals(NovaPurse_Label()));
+    else draw_text(center, Y + 78, beyond_capitals(item.ItemClass == -1 ? Say("play.bag.empty") : Item_Name(item.ItemClass, item.ItemIndex, item.Amount)));
 
     if (MenuEnable) {
         var gap = string_width("   ");
@@ -503,6 +525,7 @@ function NovaInventory_ShowsHUD() {
 }
 
 function NovaInventory_Action() {
+    if (NovaPurse_Selected()) return NovaPurse_CanGive() ? Say("menus.hint.open") : "";
     if (MenuEnable) return NovaInventory_OnlyTells(MenuSelectionIndex) ? "" : MenuItemGrid[# 0, MenuSelectionIndex];
     var item_class = NovaInventory_Selected().ItemClass;
     if (item_class == -1) return "";
@@ -533,7 +556,7 @@ function NovaInventory_Pager(layout) {
 function NovaInventory_Footer(layout) {
     var info = NovaInventory_Info();
     var action = beyond_capitals(info ? Say("menus.hint.more") : NovaInventory_Action());
-    var gift = info || MenuEnable ? undefined : NovaPartyBags_Gift(Cells[Cell]), whom = gift == undefined ? undefined : NovaPartyBags_Whom(gift), give = beyond_capitals(Say("play.bag.give"));
+    var gift = info || MenuEnable || NovaPurse_Selected() ? undefined : NovaPartyBags_Gift(Cells[Cell]), whom = gift == undefined ? undefined : NovaPartyBags_Whom(gift), give = beyond_capitals(Say("play.bag.give"));
     var prompts = [
         {binding: NovaPage_Binding("item"), label: beyond_capitals(Say("play.bag.equip")), visible: !info && !MenuEnable && NovaInventory_CanEquip()},
         {binding: NovaBinding(NovaVerb_Confirm), label: action, reserve: beyond_capitals(Say("play.bag.actions")), visible: info ? global.DB_Inst.LinesLeft > 3 : action != ""},
@@ -551,6 +574,7 @@ function NovaInventory_Footer(layout) {
 }
 
 function NovaInventory_Prompts(layout) {
+    if (Purse != undefined) return NovaPurse_Draw();
     draw_set_font(global.Font_Small);
     draw_set_alpha(NovaInventory_Alpha());
     NovaTouch_Need(NovaMenu_Verbs());

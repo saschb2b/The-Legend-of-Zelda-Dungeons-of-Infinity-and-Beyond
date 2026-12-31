@@ -168,6 +168,7 @@ function NovaItems_DrawCell(page, index, cell, alpha, passed) {
 function NovaItems_DrawCells(page, alpha, passed) {
     var cells = NovaInventory_CellsOf(page);
     for (var i = 0; i < array_length(cells); i++) {
+        if (cells[i] == undefined) continue; // the purse is drawn beside the keys
         NovaItems_DrawCell(page, i, cells[i], alpha, passed);
         if (page == Leaving && page != Shown) continue;
         var place = NovaItems_Place(page, i, Higher);
@@ -188,6 +189,7 @@ function NovaItems_DrawHand() {
     for (var i = 0; i < 2; i++) {
         var cells = NovaInventory_CellsOf(pages[i]);
         for (var j = 0; j < array_length(cells); j++) {
+            if (cells[j] == undefined) continue;
             var here = cells[j][0] == equiped[0] && cells[j][1] == equiped[1];
             if (i == 1 && !here) {
                 var bag = global.Inventory.Bags[InventoryBag.Main].Slots[cells[j][1]].ItemClass;
@@ -252,8 +254,13 @@ function NovaItems_DrawCarried(passed) {
 
     // The purse and the keys
     var items = global.Inventory.ItemData, x = layout.purse_x, y = layout.purse_y;
+    if (NovaParty_IsOn()) {
+        var slot = NovaItems_Place(NovaInventoryPage.Bags, 4, Higher);
+        NovaUI_Glass(NovaPurse_Selected() ? NovaGlass.Chosen : NovaGlass.Slot, x - 3, y - 2, 43, 17);
+        if (NovaTap_Reaches()) NovaTap_Thing(NovaInventoryPage.Bags, 4, NovaTap_Place(x - 5, y - 4, 48, slot.size));
+    }
     NovaUI_Icon(sItem_Rupee, 2, x, y, 14);
-    NovaUI_Text(x + 14, y - 0.5, string(items[ItemClass.Rupee].Amount), 0.9, NovaCream);
+    NovaUI_Text(x + 14, y - 0.5, string(NovaParty_IsOn() ? NovaPurse_Total() : items[ItemClass.Rupee].Amount), 0.9, NovaCream);
     var master = items[ItemClass.MasterKey].Owns[0];
     NovaUI_Icon(master ? sItem_Key_Master : sItem_Key, 0, x, y + 16, 14);
     if (master) NovaUI_Icon(sHUD_Infinite, 0, x + 14, y + 17, 12);
@@ -271,6 +278,10 @@ function NovaItems_Button(index) {
 function NovaItems_DrawChosen() {
     NovaUI_Panel(25, 158, 350, 60);
     if (global.Cursed) NovaItems_DrawCurse();
+    if (NovaPurse_Selected()) {
+        NovaUI_Text(39, 163, NovaPurse_Label(), 1.1, NovaGold);
+        return;
+    }
     var item = NovaInventory_Selected();
     if (item.ItemClass == -1) {
         NovaUI_Text(39, 163, NovaItems_MissingText(Page, Cell), 1.1, NovaQuiet);
@@ -334,7 +345,8 @@ function NovaItems_DrawHints() {
         if (NovaInventory_CanEquip()) array_push(prompts, NovaHint_Item(Say("play.bag.equip")));
         if (NovaInventory_PageOf(item_class) != -1) array_push(prompts, NovaHint_Select(Say("menus.hint.open"), Say("play.bag.actions")));
         else if (NovaInventory_CanAct()) array_push(prompts, NovaHint_Select(Say("play.bag.actions")));
-        var gift = NovaPartyBags_Gift(Cells[Cell]);
+        if (NovaPurse_Selected() && NovaPurse_CanGive()) array_push(prompts, NovaHint_Select(Say("menus.hint.open")));
+        var gift = NovaPurse_Selected() ? undefined : NovaPartyBags_Gift(Cells[Cell]);
         if (gift != undefined) array_push(prompts, {binding: NovaBinding("map"), label: Say("play.bag.give"), who: NovaPartyBags_Whom(gift)});
     }
     NovaMenu_Hints(prompts, MenuEnable ? Say("menus.hint.back") : Say("menus.hint.close"));
@@ -348,7 +360,10 @@ function NovaItems_Draw() {
     NovaItems_DrawCarried(passed);
     NovaItems_DrawHand();
     var place = NovaItems_Place(Page, Cell, Higher);
-    NovaMenu_Cursor(place.x, place.y, place.size, place.size, MenuEnable ? 0.4 : 1);
+    if (NovaPurse_Selected()) {
+        var layout = NovaItems_Layout();
+        NovaMenu_Cursor(layout.purse_x - 3, layout.purse_y - 2, 43, 17);
+    } else NovaMenu_Cursor(place.x, place.y, place.size, place.size, MenuEnable ? 0.4 : 1);
     NovaUI_Keep();
     NovaUI_Shrink(0, Higher, 1);
     NovaItems_DrawChosen();
@@ -365,6 +380,7 @@ function NovaItems_Draw() {
 function NovaItems_DrawOver() {
     var part = NovaUI_Ease(NovaInventory_Alpha());
     NovaMenu_Backdrop(oRender.NovaFrame, part);
+    if (Purse != undefined) return NovaPurse_Draw();
     NovaUI_BeginOver();
     NovaMenu_Fit();
     Higher = NovaMenu_Grow(NovaItemsHigher, 140);

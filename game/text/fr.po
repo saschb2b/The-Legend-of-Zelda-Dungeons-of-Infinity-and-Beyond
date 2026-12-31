@@ -6631,6 +6631,11 @@ msgctxt "play.bag.give"
 msgid "Give"
 msgstr "Donner"
 
+#. The purse in Bags, also the title above the amount and the friend who will receive it. Short, in capitals in the flat view.
+msgctxt "play.bag.give_rupees"
+msgid "Give rupees"
+msgstr "Donner des rubis"
+
 #. The bag: what lies in it, and what can be done with that
 msgctxt "play.bag.use"
 msgid "Use"
