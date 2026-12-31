@@ -1798,7 +1798,7 @@ function Interact(_Look = false){
 
 	//A friend who stands still
 	if(NovaParty_IsOn()){
-		var Friend = NovaPartyFriends_Before(2, 22);
+		var Friend = NovaPartyFriends_Before(2, 22, true);
 		if(Friend != noone){
 			if(_Look) return NovaThing_Found(Friend, "LIFT");
 			UpdateState(LinkState.PickUp, Friend);
@@ -2517,7 +2517,10 @@ function UpdateCarryItem(){
 			break;
 	}
 
-	if(ItemHolding.object_index == oLink) ItemHolding.y_base = y + 0.5;
+	if(ItemHolding.object_index == oLink){
+		ItemHolding.y_base = y + 0.5;
+		NovaPartyFriends_CarryAbove(ItemHolding);
+	}
 
 }
 
