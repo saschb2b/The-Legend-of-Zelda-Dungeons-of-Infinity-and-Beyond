@@ -1,0 +1,2 @@
+- **Explore at your own pace on Explorer's Path.** Choose it one step left of Hero's Path or switch from Hero's Path in Pause. Save anywhere and retry a room with full hearts as often as you like, alone or with friends.
+- **Take a break between tents on any path.** On a one-life adventure, choose Suspend and quit in Pause. Continue brings you back to that spot once. Death still ends the adventure.

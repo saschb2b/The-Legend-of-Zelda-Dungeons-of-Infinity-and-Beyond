@@ -6,6 +6,7 @@ AltTabCheck();
 NovaPulseTick();
 NovaTell_Step();
 NovaStairs_Step();
+NovaTrail_Step();
 
 
 //only while playing, menus have hints of their own at this place

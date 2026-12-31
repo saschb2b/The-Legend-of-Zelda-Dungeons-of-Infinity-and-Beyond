@@ -139,6 +139,10 @@ function NovaMenu_Continue() {
     NovaMenu_RememberPlayer();
     NovaTell_Continue();
     NovaPlayed_Mark();
+    if (NovaTrail_Has(global.UserIndex)) {
+        if (!NovaTrail_Continue(false)) NovaMenu_Go("save-error", 0);
+        return;
+    }
     NovaStairs_Choose();
     NovaCustom_Continue();
     NovaMenu_Leave(Menu_ContinueGame);
@@ -202,7 +206,7 @@ function NovaMenu_Confirm() {
             break;
         case "setup":
             // Every row begins the adventure, except the challenges, which open their page
-            if (Focus == 2) {
+            if (Focus == 2 && !Draft.explorer) {
                 ChallengePage = 0;
                 NovaMenu_Go("challenges", 0);
             } else if (is_struct(NovaSave_Of(global.UserIndex))) NovaMenu_Go("replace", 0);
@@ -346,9 +350,9 @@ function NovaHome_DrawShade(alpha) {
 function NovaHome_DrawCard(summary, fit, alpha) {
     var layout = NovaHome_Layout();
     var left = layout.card_x;
-    var top = NovaHome_CardTop(fit), more = NovaHome_CardMore(), of_floor = NovaStairs_IsFloor(global.UserIndex);
+    var top = NovaHome_CardTop(fit), more = NovaHome_CardMore(), note = NovaHome_CardNote(summary);
     // "Start of this floor" is a line more, so all of them stand closer then
-    var lines = !of_floor ? [3, 17, 31] : (more > 0 ? [2.4, 15, 27.2, 43.6] : [2.4, 15.8, 29.2, 37.3]);
+    var lines = note == "" ? [3, 17, 31] : (more > 0 ? [2.4, 15, 27.2, 43.6] : [2.4, 15.8, 29.2, 37.3]);
     NovaUI_Panel(left, top, layout.card_w, layout.card_h, alpha);
     NovaPostcard_Draw(global.UserIndex, summary, left + 4, top + 4 + more / 2, 60, 45, alpha);
     var right = left + layout.card_w - 8;
@@ -358,7 +362,7 @@ function NovaHome_DrawCard(summary, fit, alpha) {
     NovaUI_Text(right, top + lines[0] + 1, time, size * 0.85, NovaQuiet, 1, alpha);
     NovaUI_Text(left + 72, top + lines[1], place, NovaUI_Fitting(place, width, 0.9), NovaGold, 0, alpha);
     NovaUI_Hearts(left + 71, top + lines[2], summary.health, summary.hearts, 8.6, 8.8, 10, alpha);
-    if (of_floor) NovaUI_Text(left + 72, top + lines[3], Say("menus.home.floor_start"), 0.85, NovaCream, 0, alpha);
+    if (note != "") NovaUI_Text(left + 72, top + lines[3], note, NovaUI_Fitting(note, width, 0.85), NovaCream, 0, alpha);
     else if (summary.level > 0 && summary.hearts <= 14) NovaUI_Text(right, top + 38.5, Say("menus.level", {number: summary.level}), 0.85, NovaGold, 1, alpha);
 }
 

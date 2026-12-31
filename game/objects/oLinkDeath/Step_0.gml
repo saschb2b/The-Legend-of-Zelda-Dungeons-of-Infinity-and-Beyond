@@ -36,15 +36,18 @@ if(FadeToGameOver){
 			alarm[5] = 40;
 		}else{
 			GameOver = true;
-			//Its letters are for the flat picture. In the HD-2D view NovaOver.gml writes them, and the sequence only keeps the time
-			GameOverSeq = layer_sequence_create("System", oCamera.X + (NovaHD_On() ? 10000 : 0), oCamera.Y, seqGameOver);
+			//The sequence keeps time even when the words are drawn separately.
+			GameOverSeq = layer_sequence_create("System", oCamera.X + ((NovaHD_On() || global.NovaExplorer) ? 10000 : 0), oCamera.Y, seqGameOver);
 			layer_sequence_play(GameOverSeq);
 			alarm[11] = 98;
-			global.StatsToAdd[Stat.Deaths]++;
-			NovaTell_Death();
-			//The run is over, and with it what has been saved of it. Written at once, so that closing the game here brings nobody back
-			User_DelSaveData();
-			User_SaveStats();
+			if(global.NovaExplorer){
+				NovaTrail_Fell();
+			}else{
+				global.StatsToAdd[Stat.Deaths]++;
+				NovaTell_Death();
+				User_DelSaveData();
+				User_SaveStats();
+			}
 		}
 	}
 
