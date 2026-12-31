@@ -1,1 +1,0 @@
-- **You can keep the screen split in local co-op.** Choose **Always split** under **Options > Display > Split screen** to keep your own view when you fight side by side. **Dynamic** still joins your views by default.

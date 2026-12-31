@@ -1,1 +1,0 @@
-- **On Android, the touch screen and your controller play the same hero.** Tap during play to bring the touch buttons back. Press a button or push a stick on your controller to hide them again. A friend can still join with a second controller.

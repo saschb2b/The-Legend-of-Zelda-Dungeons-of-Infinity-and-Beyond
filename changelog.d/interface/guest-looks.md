@@ -1,1 +1,0 @@
-- **Each guest can pick a look when joining an adventure.** Use the two buttons beside your hero to browse, then choose Play. Start walking to keep your usual look. This works on one screen and on separate devices.

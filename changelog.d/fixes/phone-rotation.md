@@ -1,1 +1,0 @@
-- **Turning a phone in the browser keeps the picture and buttons in shape.** Starting sideways from the iPhone Home Screen uses the full height of the window.

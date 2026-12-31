@@ -1,1 +1,0 @@
-- **New Nintendo 3DS gets an experimental Homebrew Launcher version.** Play on the upper screen and see the rooms you have visited, your keys and your rupees below. [Bring your own original game](docs/PLATFORMS.md#new-nintendo-3ds) when the download is available.
