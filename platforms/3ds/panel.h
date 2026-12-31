@@ -13,6 +13,7 @@ namespace beyond::ctr {
 constexpr int kHeight = 240, kTop = 400, kBottom = 320, kMap = 256;
 constexpr int kInset = 8, kSide = kHeight - 2 * kInset;
 using Panel = std::array<uint32_t, kBottom * kHeight>;
+inline void clear_panel(Panel& panel) { panel.fill(0x000000ff); }
 using Explored = std::array<uint8_t, kMap * kMap * 4>;
 
 struct Status {

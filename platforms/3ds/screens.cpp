@@ -47,7 +47,7 @@ SDL_Surface* flat_surface(int& width, int& height) {
     if (screen) {
         gfxSet3D(false);
         aptHook(&hook, transition, nullptr);
-        panel.fill(0);
+        ctr::clear_panel(panel);
         visible = false;
         redraw = true;
     }
@@ -61,7 +61,7 @@ void ctr::show_panel(const Explored& map, Status status) {
 
 void ctr::hide_panel() {
     if (visible) {
-        panel.fill(0);
+        ctr::clear_panel(panel);
         visible = false;
         redraw = true;
     }

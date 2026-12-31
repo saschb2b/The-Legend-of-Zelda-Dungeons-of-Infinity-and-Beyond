@@ -86,7 +86,8 @@ int main(int count, char** paths) {
         }
     }
     if (count == 3) {
-        frame(paths[1], Panel{});
+        clear_panel(without);
+        frame(paths[1], without);
         frame(paths[2], seen);
     }
     std::puts("New 3DS layout and processor fallback passed (synthetic)");
