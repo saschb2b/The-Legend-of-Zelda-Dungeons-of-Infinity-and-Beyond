@@ -6,6 +6,40 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.2.0 (2026-12-31)
+
+Give the castle a song, bring a new outfit and let your friends see you wear it. There's more room to look around on wide and tall screens, clearer menus on small ones and a first download for Xbox Series X and S. [Its page](docs/releases/v3.2.0.md) has pictures.
+
+### Highlights
+
+- **Bring your own music and outfits.** Open Custom files in the Game options to give the castle a song of its own, dress a hero or add a new look to the line-up. On computers and handhelds it all lives in one folder beside your saves.
+- **Show friends your outfit online.** Turn on Online outfits in Custom files to see what your friends wear. Pick one look to share or keep yours to yourself. Everyone still hears their own music.
+- **Menus now open in a clearer font.** Choose *Classic* under *Options → Accessibility → Menu text* for the original pixel letters. You can compare both there. Dialogue keeps its familiar look.
+- **Ultrawide and tall screens show more of the room in HD-2D.** Full is on by default and moves the hearts, equipment and map to the edges. Smaller shadows leave the room visible between the counters and hearts. In Options > Display > Extended view, choose Framed for the earlier layout or Off to hide the extra scenery.
+- **Open doors are easier to spot in HD-2D.** Between lit rooms, a little light falls across the floor just inside the doorway. Turn off *Doorway light* under *Options → Accessibility* to keep the old look.
+- **Xbox Series X and S get their own download.** Install the app in [Developer Mode](docs/PLATFORMS.md#xbox-series-x-and-s). The first start gets the original game from PortMaster. You can also bring your own copy and play offline, alone or with friends on one screen.
+
+### Title, menus, map and status
+
+- **First-start and view shader preparation screens now show clear progress and stay visibly alive.** First-start preparation on Windows Radeon displays the stormy castle scene with live rain, torchlight, a gold progress bar with a moving sheen, and live shader counts; in-game waiting overlays now show live percentages, counts, and a gentle moving glint while respecting reduced motion.
+
+### Controls, touch and vibration
+
+- **Confirm, Back and Pause go on any key you like.** Options > Controls > Keyboard now changes all sixteen actions. Backspace, Caps Lock and more signs can be chosen, too, and ESC still closes every page.
+
+### Handhelds, PCs, phones and the browser
+
+- **A phone with real keys gets the whole screen.** On a phone with a built-in letter keyboard, such as the Titan 2, no touch buttons cover the game any more. Every button can go on SYM, FN and the other keys of the phone.
+- **Switching to Behind Link or entering the castle no longer stops to build shaders again.** On a first start the game prepares both views together, keeps unchanged shaders across updates, and shows clear progress when a view still needs a moment on this device.
+
+### Fixes
+
+- **Ghosts and bats fly smoothly past corners in HD-2D.** You can follow their approach even when they cross a wall.
+- **Bombos Medallion no longer freezes a player in multiplayer.** Using the medallion in the same room as a friend now finishes cleanly, awakens the king at the village grave for whoever cast it, and keeps the powder and wish pond scenes with the player who triggered them.
+- **Environment tiles display properly for joining players in online play.** Joining a friend's adventure no longer shifts tile graphics when the joining player started the game after the host, and shader lighting stays consistent between players on different graphics cards.
+- **Menus work smoothly with controllers in online play.** Slight resting drift on a controller stick no longer locks menu navigation after joining a friend, and online input now flushes immediately after each step for more responsive controls on high-refresh-rate displays.
+- **Less crackling sound on the Switch.** The game now hands the console longer pieces of sound.
+
 ## 3.1.1 (2026-12-30)
 
 Let the first menu tell you when a new version is ready. This update also clears up white menus when you join a friend and fixes stale screenshots on Windows. [Its page](docs/releases/v3.1.1.md) has pictures.

@@ -1,1 +1,0 @@
-- **Environment tiles display properly for joining players in online play.** Joining a friend's adventure no longer shifts tile graphics when the joining player started the game after the host, and shader lighting stays consistent between players on different graphics cards.

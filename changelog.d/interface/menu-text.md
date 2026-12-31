@@ -1,1 +1,0 @@
-- **Menus now open in a clearer font.** Choose *Classic* under *Options → Accessibility → Menu text* for the original pixel letters. You can compare both there. Dialogue keeps its familiar look.

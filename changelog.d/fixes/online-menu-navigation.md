@@ -1,1 +1,0 @@
-- **Menus work smoothly with controllers in online play.** Slight resting drift on a controller stick no longer locks menu navigation after joining a friend, and online input now flushes immediately after each step for more responsive controls on high-refresh-rate displays.

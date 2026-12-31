@@ -1,1 +1,0 @@
-- **Less crackling sound on the Switch.** The game now hands the console longer pieces of sound.

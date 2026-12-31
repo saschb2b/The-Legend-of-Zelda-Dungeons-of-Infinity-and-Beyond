@@ -1,4 +1,4 @@
-"""When a Linux package may have a second start."""
+"""First starts in the iPad simulator and retries on Linux."""
 import io
 import subprocess
 import sys
@@ -8,7 +8,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from tests.platforms import start
+from tests.platforms import github, simulator, start
 
 TRACE = """Thread 1 (Thread 0x10 (LWP 11) "beyond"):
 #0  __pthread_cond_wait (cond=0x9)
@@ -16,6 +16,21 @@ Thread 2 (Thread 0x20 (LWP 12) "llvmpipe-0"):
 #0  futex_wait ()
 #1  0x1234 in ___pthread_cond_broadcast (cond=0x9)
 """
+
+
+class SimulatorTests(unittest.TestCase):
+    def test_ipad_uses_the_primary_package(self):
+        with patch.object(subprocess, 'run') as download:
+            download.return_value.stdout = b'package'
+            self.assertEqual(simulator.load(None), b'package')
+            self.assertIn('https://github.com' + github.ORIGINAL, download.call_args.args[0])
+
+    def test_ipad_with_a_local_package(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(subprocess, 'run') as download:
+            package = Path(folder) / 'zeldadoi.zip'
+            package.write_bytes(b'local')
+            self.assertEqual(simulator.load(package), b'local')
+            download.assert_not_called()
 
 
 class StartTests(unittest.TestCase):

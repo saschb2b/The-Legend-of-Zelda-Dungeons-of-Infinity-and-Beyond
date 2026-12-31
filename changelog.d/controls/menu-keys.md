@@ -1,1 +1,0 @@
-- **Confirm, Back and Pause go on any key you like.** Options > Controls > Keyboard now changes all sixteen actions. Backspace, Caps Lock and more signs can be chosen, too, and ESC still closes every page.
