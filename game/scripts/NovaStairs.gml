@@ -32,6 +32,7 @@ function NovaStairs_File(player) { return "stairs-" + string(player); }
 
 // The run of a player, or -1: that of the stairs, which is always the later one, or that of the last tent
 function NovaSave_Of(player) {
+    if (NovaTrail_Has(player)) return global.NovaTrail.cards[player].save;
     var run = NovaStairs_Of(player);
     return run == undefined ? global.Users[player].SaveData : run.save;
 }
@@ -42,12 +43,14 @@ function NovaStairs_Has(player) { return NovaStairs_Of(player) != undefined; }
 
 // Whether he comes to the beginning of a floor. In the room of a tent he is where a save there leads as well
 function NovaStairs_IsFloor(player) {
+    if (NovaTrail_Has(player)) return false;
     var run = NovaStairs_Of(player);
     return run != undefined && run[$ "tent"] != true;
 }
 
 // Right after the players
 function NovaStairs_Read() {
+    NovaTrail_Read();
     for (var i = 0; i < global.MaxUsers; i++) global.NovaStairs.runs[i] = NovaStairs_ReadOne(i);
     global.NovaStairs.goes = undefined;
 }
@@ -240,6 +243,7 @@ function NovaStairs_End(player = global.UserIndex, after_players = false) {
 
 // He falls. With the pendant he gets up again
 function NovaStairs_Dies() {
+    if (global.NovaExplorer) return;
     if (!Inventory_ItemExists(ItemClass.Pendant, Pendant.Revival) || Curse_Check(CurseEffects.PendantsNoWork)) NovaStairs_End();
 }
 
@@ -256,7 +260,7 @@ function NovaStairs_Step() {
             NovaStairs_Write(global.UserIndex);
         }
     }
-    if (stairs.is_killed) NovaStairs_Listen(stairs);
+    if (stairs.is_killed && !global.NovaExplorer) NovaStairs_Listen(stairs);
 }
 
 // On a handheld SELECT and START together end every program at once, from outside. That is a player who wants to leave as well, but nobody can be asked

@@ -27,6 +27,7 @@ public:
     bool silent() const;
     bool other_version() const { return version_; }
     bool wants_game() const;
+    void resend_game();  // the host has retried a room with all the friends
     void give_game(Block bytes);
     bool has_game() const;
     Block take_game();

@@ -42,8 +42,17 @@ function NovaHome_Layout() {
     return {name_x: 39.3 - 0.0315 * width, name_y: top, name_w: width, name_end: end_y, rows_x: 40, rows_y: rows_y, rows_w: 148, step: step, card_x: 197, card_y: card_y, card_w: 178, card_h: card_h, hints_y: hints_y, up: up};
 }
 
-// So much higher the card is that says "Start of this floor" below two rows of hearts
-function NovaHome_CardMore() { return NovaStairs_IsFloor(global.UserIndex) && NovaSave_Summary(global.UserIndex).hearts > 10 ? 6.5 : 0; }
+// One extra line says where Continue leads. Two rows of hearts then need a taller card.
+function NovaHome_CardNote(summary) {
+    if (NovaTrail_Has(global.UserIndex)) return summary.preset == NovaExplorerPreset ? NovaChallenges_Label(summary.preset) : Say("menus.explorer.suspended");
+    if (NovaStairs_IsFloor(global.UserIndex)) return Say("menus.home.floor_start");
+    return summary.preset == NovaExplorerPreset ? NovaChallenges_Label(summary.preset) : "";
+}
+
+function NovaHome_CardMore() {
+    var summary = NovaSave_Summary(global.UserIndex);
+    return summary.hearts > 10 && NovaHome_CardNote(summary) != "" ? 6.5 : 0;
+}
 
 // The rows and the card, for NovaMenu_Fit. The card stays below the hero when the page gets smaller between the buttons, because he stays, too
 function NovaHome_Boxes() {

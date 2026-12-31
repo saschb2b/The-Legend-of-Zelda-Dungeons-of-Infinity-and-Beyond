@@ -209,12 +209,14 @@ function User_SaveGame(){
 	User_Save();
 
 	NovaStairs_End(, true);
+	NovaTrail_Forget(global.UserIndex);
 
 }
 
 //all but the level
 function User_FillSaveData(_SaveData){
 
+	if(global.NovaExplorer) _SaveData.NovaExplorer = true;
 	_SaveData.LinkCharacterIndex = global.LinkCharacterIndex;
 
 	_SaveData.ItemData = StructCopy(global.ItemData);
@@ -252,6 +254,8 @@ function User_FillSaveData(_SaveData){
 }
 
 function User_LoadGame(){
+
+	global.NovaExplorer = global.Users[global.UserIndex].SaveData[$ "NovaExplorer"] == true;
 
 	global.ContinueLevel = global.Users[global.UserIndex].SaveData.Level;
 
@@ -300,6 +304,8 @@ function User_LoadGame(){
 }
 
 function User_DelSaveData(){
+
+	NovaTrail_Forget(global.UserIndex);
 
 	delete global.Users[global.UserIndex].SaveData;
 	global.Users[global.UserIndex].SaveData = -1;
@@ -376,13 +382,18 @@ function User_UpdateStats(){
 	var _UserStats = global.Users[global.UserIndex].Stats;
 
 	_UserStats[Stat.GamesPlayed] += global.StatsToAdd[Stat.GamesPlayed];
-	_UserStats[Stat.GamesWon] += global.StatsToAdd[Stat.GamesWon];
+	if(global.NovaExplorer){
+		var _User = global.Users[global.UserIndex];
+		_User.NovaExplored = NovaTrail_Wins(global.UserIndex) + global.StatsToAdd[Stat.GamesWon];
+	}else{
+		_UserStats[Stat.GamesWon] += global.StatsToAdd[Stat.GamesWon];
+	}
 	_UserStats[Stat.Deaths] += global.StatsToAdd[Stat.Deaths];
 	_UserStats[Stat.Monsters] += global.StatsToAdd[Stat.Monsters];
 	_UserStats[Stat.Rupees] += global.StatsToAdd[Stat.Rupees];
 	_UserStats[Stat.Treasures] += global.StatsToAdd[Stat.Treasures];
 
-	if(global.Time_PlayingTotalEnd != 0){
+	if(!global.NovaExplorer && global.Time_PlayingTotalEnd != 0){
 		if(_UserStats[Stat.BestTime] == 0 || global.Time_PlayingTotalEnd < _UserStats[Stat.BestTime]){
 			_UserStats[Stat.BestTime] = global.Time_PlayingTotalEnd;
 		}
@@ -410,6 +421,7 @@ function User_SaveControls(){
 }
 
 function User_Delete(){
+	NovaTrail_Forget(global.UserIndex);
 	array_delete(global.Users, global.UserIndex, 1);
 	array_insert(global.Users, global.UserIndex, new User_Create());
 	NovaStairs_End();
