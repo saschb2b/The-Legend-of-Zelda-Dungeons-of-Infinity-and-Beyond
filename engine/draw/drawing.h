@@ -167,12 +167,12 @@ public:
     void use_letters(const Archive& pack, const std::string& code);
 
     // Texts are UTF-8. `separation` is the way from line to line, -1 for the font's own. Lines break at spaces so that none is wider
-    // than `width`, -1 for no limit. Both count before scaling.
+    // than `width`, -1 for no limit. Both count before scaling. Set ordered only for a run already in screen order.
     void text(double x, double y, std::string_view text);
     void text_ext(double x, double y, std::string_view text, double separation, double width);
     void text_transformed(double x, double y, std::string_view text, double xscale, double yscale, double angle);
     void text_ext_transformed(double x, double y, std::string_view text, double separation, double width, double xscale, double yscale,
-                              double angle);
+                              double angle, bool ordered = false);
     float text_width(std::string_view text);
     float text_height(std::string_view text);
     float text_width_ext(std::string_view text, double separation, double width);

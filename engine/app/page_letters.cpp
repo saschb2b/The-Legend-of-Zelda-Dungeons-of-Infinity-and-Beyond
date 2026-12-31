@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "core/line_words.h"
+#include "core/reading_order.h"
 #include "core/text.h"
 #include "data/additions.h"
 #include "draw/letters.h"
@@ -150,6 +151,11 @@ std::vector<std::string> PageLetters::lines(std::string_view text, int most) con
 
 void PageLetters::write(Graphics& graphics, float x, float y, std::string_view text, float scale, uint32_t colour, float opacity) const {
     if (text.empty()) return;
+    std::string ordered;
+    if (right_to_left(text)) {
+        ordered = visual_line(text);
+        text = ordered;
+    }
     const float across = 1 / static_cast<float>(picture_.width), down = 1 / static_cast<float>(picture_.height);
     const float size[2] = {1 / across, 1 / down}, pixel[3] = {scale, across, down}, written[2] = {1e6f, 1};
     graphics.set_shader(shader_);

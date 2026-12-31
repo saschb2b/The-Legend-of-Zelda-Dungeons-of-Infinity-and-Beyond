@@ -11,7 +11,7 @@
 #include <windows.h>
 #else
 #include <fcntl.h>
-#if !defined(__SWITCH__) && !defined(__3DS__)
+#if !defined(__SWITCH__) && !defined(__WIIU__) && !defined(__3DS__)
 #include <sys/file.h>
 #endif
 #include <unistd.h>
@@ -58,7 +58,9 @@ bool set_off(FILE* file) {
 }  // namespace
 
 std::string program_folder() {
-#if defined(__SWITCH__)
+#if defined(__WIIU__)
+    return {};
+#elif defined(__SWITCH__)
     const std::string file = switch_program();
     return file.substr(0, file.rfind('/') + 1);
 #else
@@ -373,7 +375,7 @@ bool FolderLock::hold([[maybe_unused]] const std::string& path, [[maybe_unused]]
     if (left == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_FILE_NOT_FOUND;
     CloseHandle(left);
     return true;
-#elif defined(__EMSCRIPTEN__) || defined(__SWITCH__) || defined(__3DS__) || defined(__ANDROID__) || defined(__IPHONEOS__)
+#elif defined(__EMSCRIPTEN__) || defined(__SWITCH__) || defined(__WIIU__) || defined(__3DS__) || defined(__ANDROID__) || defined(__IPHONEOS__)
     return true;  // there is only this one, and iOS ends an app that holds a file while it rests
 #else
     const int file = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
@@ -391,7 +393,7 @@ void FolderLock::let_go() {
     if (handle_ == -1) return;
 #if defined(_WIN32)
     CloseHandle(reinterpret_cast<HANDLE>(handle_));
-#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__) && !defined(__3DS__) && !defined(__ANDROID__) && !defined(__IPHONEOS__)
+#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__) && !defined(__WIIU__) && !defined(__3DS__) && !defined(__ANDROID__) && !defined(__IPHONEOS__)
     ::close(static_cast<int>(handle_));
 #endif
     handle_ = -1;

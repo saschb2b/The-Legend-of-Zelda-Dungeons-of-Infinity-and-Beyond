@@ -15,6 +15,8 @@ static const beyond::NativeCode* const scripts = nullptr;
 
 #if defined(BEYOND_XBOX)
 int Juego_Main(int count, char** arguments) {
+#elif defined(__WIIU__)
+int run_wiiu(int count, char** arguments) {
 #else
 int main(int count, char** arguments) {
     if (count > 1 && std::string_view(arguments[1]) == "--prepare-shaders") return beyond::leave_main(beyond::prepare_shaders(count, arguments));

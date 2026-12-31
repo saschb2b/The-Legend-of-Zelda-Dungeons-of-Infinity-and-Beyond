@@ -31,7 +31,7 @@ SLAVIC = 'n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2'
 KNOWN = {
     'ca': ('Català', NOT_ONE), 'cs': ('Čeština', 'nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);'), 'da': ('Dansk', NOT_ONE), 'de': ('Deutsch', NOT_ONE),
     'es': ('Español', NOT_ONE), 'et': ('Eesti', NOT_ONE), 'eu': ('Euskara', NOT_ONE), 'fi': ('Suomi', NOT_ONE), 'fr': ('Français', ABOVE_ONE), 'gl': ('Galego', NOT_ONE),
-    'hr': ('Hrvatski', f'nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : {SLAVIC});'), 'hu': ('Magyar', NOT_ONE), 'it': ('Italiano', NOT_ONE),
+    'he': ('עברית', NOT_ONE), 'hr': ('Hrvatski', f'nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : {SLAVIC});'), 'hu': ('Magyar', NOT_ONE), 'it': ('Italiano', NOT_ONE),
     'ja': ('日本語', 'nplurals=1; plural=0;'), 'ko': ('한국어', 'nplurals=1; plural=0;'),
     'ru': ('Русский', f'nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : {SLAVIC});'),
     'zh-Hans': ('简体中文', 'nplurals=1; plural=0;'), 'zh-Hant': ('繁體中文', 'nplurals=1; plural=0;'),

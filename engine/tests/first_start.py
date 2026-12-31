@@ -195,6 +195,24 @@ def try_files(player, server, package):
         one.says('Loading the original game')
         check((one.folder / 'zeldadoi.zip').exists(), 'a package that was not taken stays')
 
+    def offline():
+        one = player('an offline installation')
+        run = one.open('', presses=2, seconds=15)
+        lines = []
+        for line in run.stdout:
+            lines.append(line)
+            if 'pictures and sounds are missing' in line:
+                (one.folder / 'zeldadoi.zip').write_bytes(package.zip[:100])
+            if 'is damaged or another version' in line:
+                (one.folder / 'zeldadoi.zip').write_bytes(package.zip)
+        one.ends(run)
+        one.pages = ''.join(lines)
+        one.says('The pictures and sounds are missing.', f'Put zeldadoi.zip from PortMaster into {one.folder}. Any button tries again.',
+                 'zeldadoi.zip is damaged or another version.', 'Unpacking the original game')
+        check((one.folder / 'zeldadoi.zip').read_bytes() == package.zip, 'keep the offline installer')
+        one.start('', seconds=1)
+        check('Unpacking' not in one.pages, 'the second start uses the installed game')
+
     def brought_by_the_player():
         one = player('no program that loads')
         one.settings['PATH'] = '/nowhere'
@@ -206,7 +224,7 @@ def try_files(player, server, package):
         one.ends(run)
         one.says('This device cannot load the game by itself.', f'Put zeldadoi.zip from PortMaster into {one.folder}. Any button goes on.', 'Unpacking')
 
-    return in_the_folder, beside_the_program, damaged, brought_by_the_player
+    return in_the_folder, beside_the_program, damaged, offline, brought_by_the_player
 
 
 def try_device(player, server, package):

@@ -157,8 +157,9 @@ function NovaMessage_DrawGround(message, on, name, top, width, alpha) {
         if (message.purse) NovaMessage_DrawPurse(-x, top, alpha);
         if (name == "") return;
         var name_width = NovaMessage_NameWidth(name);
-        NovaUI_Glass(NovaGlass.Name, x + 12, top - NovaMessageName, name_width, 15.5, alpha);
-        NovaUI_Text(x + 12 + name_width / 2, top - 10.6, name, 0.9, NovaGold, 0.5, alpha);
+        var tag = !message.purse && beyond_right_to_left(name) ? -x - 12 - name_width : x + 12;
+        NovaUI_Glass(NovaGlass.Name, tag, top - NovaMessageName, name_width, 15.5, alpha);
+        NovaUI_Text(tag + name_width / 2, top - 10.6, name, 0.9, NovaGold, 0.5, alpha);
         return;
     }
     var head = name == "" ? 0 : NovaMessageName;
@@ -196,13 +197,18 @@ function NovaMessage_DrawPage(text, page, left, top, alpha, passed) {
         if ((row.line + 1) * 16 <= text.uncovered) row.shown = min(1, row.shown + passed / 6);
         if (row.shown < 1) written = false;
         if (row.shown <= 0) continue;
-        var x = left + (row.middle ? (NovaMessageLine - row.width) / 2 : 0);
+        var free = max(0, NovaMessageLine - row.width);
+        var x = left + (row.middle ? free / 2 : (row.rtl ? free : 0));
         var row_y = y + (i - first) * 15;
-        global.NovaUI.written = row.shown >= 1 ? NovaWhole : x + (row.width + 17) * row.shown;
+        var start = row.rtl ? x + row.width : x;
+        var ui = global.NovaUI;
+        ui.writing = row.rtl && row.shown < 1 ? -1 : 1;
+        ui.written = row.shown >= 1 ? NovaWhole : start + ui.writing * (row.width + 17) * row.shown;
         var colour = ink == undefined ? row.colour : (row.colour == NovaGold ? ink.title : ink.colour);
-        NovaUI_Runs(x, row_y + (1 - row.size) * 7.5, row.runs, row.size, colour, 0, alpha);
-        global.NovaUI.written = NovaWhole;
-        if (row.price != undefined) NovaPrices_DrawPrice(x + row.width - NovaPrices_Width(row.price, 1), row_y + 7.5, row.price, 1, alpha * row.shown);
+        NovaUI_Runs(start, row_y + (1 - row.size) * 7.5, row.runs, row.size, colour, row.rtl ? 1 : 0, alpha);
+        ui.written = NovaWhole;
+        ui.writing = 1;
+        if (row.price != undefined) NovaPrices_DrawPrice(row.rtl ? x : x + row.width - NovaPrices_Width(row.price, 1), row_y + 7.5, row.price, 1, alpha * row.shown);
     }
     global.NovaUI.ink = undefined;
     return written;

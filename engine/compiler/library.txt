@@ -20,8 +20,8 @@ free R: make_color_rgb/3 make_color_hsv/3 color_get_red/1 color_get_green/1 colo
 free T: date_datetime_string/1 date_date_string/1 date_time_string/1 filename_name/1 filename_path/1 filename_dir/1 filename_ext/1
     filename_change_ext/2 typeof/1 string_char_at/2 chr/1 string_copy/3 string_delete/3 string_insert/3 string_repeat/2 string_trim/1 string_digits/1
     string_letters/1 string_lettersdigits/1 string_lower/1 string_upper/1 string_replace/3 string_replace_all/3 string_concat/0- string_join/1-
-    string_format/3 beyond_capitals/1 beyond_unshifted/1 beyond_plain/1 beyond_key/1 beyond_in_english/1 base64_encode/1 md5_string_utf8/1 sha1_string_utf8/1
-free B: is_array/1 is_bool/1 is_callable/1 is_infinity/1 is_instanceof/2 is_int64/1 is_method/1 is_nan/1 is_numeric/1 is_real/1 is_string/1
+    string_format/3 beyond_capitals/1 beyond_unshifted/1 beyond_plain/1 beyond_visual_line/1 beyond_key/1 beyond_in_english/1 base64_encode/1 md5_string_utf8/1 sha1_string_utf8/1
+free B: beyond_right_to_left/1 is_array/1 is_bool/1 is_callable/1 is_infinity/1 is_instanceof/2 is_int64/1 is_method/1 is_nan/1 is_numeric/1 is_real/1 is_string/1
     is_struct/1 is_undefined/1 bool/1 string_starts_with/2 string_ends_with/2
 free A: matrix_build/9 matrix_build_identity/0
 free ?: min/1- max/1- beyond_line_words/1
@@ -76,7 +76,7 @@ acts U: NovaCustom_Offer/3 NovaQuiet_Write/2 NovaQuiet_Remove/1-2 NovaQuiet_Wait
     NovaTouchEdit_Undo/0 NovaTouchEdit_SwapSides/0 NovaTouchEdit_Reset/0 NovaTap_Give/2 NovaPad_Choose/2 NovaSound_Echo/2 NovaSound_Echoes/2 NovaPen_Draw/6 NovaHD_Rest/0-1 NovaHD_Fit/1 NovaHD_Shift/2 NovaHD_Unshift/0 NovaHD_Tie/6 NovaHD_Untie/0 NovaHD_Strikes/5 NovaHD_Cover/0 NovaHD_Uncover/0 NovaVista_Close/0 NovaVista_Begin/0 NovaVista_Hero/3 NovaVista_OpenWall/1 NovaVista_Draw/1 NovaVista_Show/4 NovaVista_Cover/2 NovaPassage_Begin/3 NovaPassage_End/0 buffer_delete/1 buffer_save/2 gamepad_set_axis_deadzone/2 gamepad_set_vibration/3 gamepad_enumerate/0 draw_set_color/1 draw_set_alpha/1 gamepad_set_color/2
     draw_clear/1 draw_clear_alpha/2 draw_rectangle/5 draw_circle/4 draw_ellipse/5 draw_triangle/7 draw_line/4 draw_self/0* draw_sprite/4*
     draw_sprite_ext/9* draw_sprite_part/8* draw_sprite_part_ext/12* draw_sprite_stretched/6* draw_sprite_stretched_ext/8* draw_set_font/1
-    draw_set_halign/1 draw_set_valign/1 draw_text/3 draw_text_ext/5 draw_text_transformed/6 draw_text_ext_transformed/8 file_find_close/0
+    draw_set_halign/1 draw_set_valign/1 draw_text/3 beyond_draw_letters/4 draw_text_ext/5 draw_text_transformed/6 draw_text_ext_transformed/8 file_find_close/0
     file_text_write_string/2 file_text_write_real/2 file_text_writeln/1 gpu_set_blendmode/1 gpu_set_blendmode_ext/2 gpu_set_blendmode_ext_sepalpha/4
     gpu_set_blendenable/1 gpu_set_colorwriteenable/4 gpu_set_texfilter/1 shader_set/1 shader_reset/0 shader_set_uniform_f/2-5 shader_set_uniform_i/2-5
     shader_set_uniform_f_array/2 texture_set_stage/2 matrix_set/2 ds_grid_destroy/1 ds_grid_resize/3 ds_grid_set/4 ds_grid_clear/2 ds_grid_add/4

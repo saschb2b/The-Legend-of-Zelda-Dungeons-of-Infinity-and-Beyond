@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the package of a platform around the program in engine/ into dist/. engine/docs/PLATFORMS.md describes the packages.
 
-  python3 platforms/build.py android|handheld|ios|linux|macos|switch|web|windows [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE] [--eos FOLDER]
+  python3 platforms/build.py 3ds|android|handheld|ios|linux|macos|switch|web|wiiu|windows [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE] [--eos FOLDER]
 
 The compilers are Docker images, made from platforms/docker. JOBS=3 leaves them three processors and 4 GB of memory. Only the apps for
 macOS and iOS are made by the Mac on which this runs, the latter with Xcode. Nobody has signed the app for Android yet, see
@@ -293,9 +293,11 @@ def catalogue_pages(online):
     extra = linux_words()
     folder = ROOT / 'game/text'
     languages = {file.stem.split('.')[1] for file in folder.glob('site.*.json')}
+    # A translation can reach the game before the website. In that case the catalogue supplies its own paragraphs.
     pages = {}
-    for code in ['en', *sorted(languages - {'en'})]:
-        page = json.loads((folder / f'site.{code}.json').read_text(encoding='utf-8'))
+    local = {code for code, entry in extra.items() if 'intro' in entry}
+    for code in ['en', *sorted((languages | local) - {'en'})]:
+        page = json.loads((folder / f'site.{code}.json').read_text(encoding='utf-8')) if code in languages else extra[code]
         join = '' if code in ('ja', 'zh-Hans', 'zh-Hant') else ' '
         pages[locale_of(code)] = {
             'game': page['intro'] + join + page['runs.rules'],
@@ -401,7 +403,7 @@ def windows(version, program=None, out=DIST):
 
 # The languages that NSIS has its own words for, as it calls them. In others the installer speaks English.
 OF_INSTALLER = {'en': 'English', 'ca': 'Catalan', 'cs': 'Czech', 'cy': 'Welsh', 'da': 'Danish', 'de': 'German', 'es': 'Spanish', 'et': 'Estonian', 'eu': 'Basque',
-                'fi': 'Finnish', 'fr': 'French', 'gl': 'Galician', 'hr': 'Croatian', 'hu': 'Hungarian', 'is': 'Icelandic', 'it': 'Italian', 'ja': 'Japanese', 'lt': 'Lithuanian',
+                'fi': 'Finnish', 'fr': 'French', 'gl': 'Galician', 'he': 'Hebrew', 'hr': 'Croatian', 'hu': 'Hungarian', 'is': 'Icelandic', 'it': 'Italian', 'ja': 'Japanese', 'lt': 'Lithuanian',
                 'lv': 'Latvian', 'nb': 'Norwegian', 'nl': 'Dutch', 'pl': 'Polish', 'pt': 'Portuguese', 'pt-BR': 'PortugueseBR', 'ro': 'Romanian', 'sk': 'Slovak',
                 'sl': 'Slovenian', 'sv': 'Swedish', 'tr': 'Turkish', 'ru': 'Russian', 'ko': 'Korean', 'zh-Hans': 'SimpChinese', 'zh-Hant': 'TradChinese'}
 
@@ -507,6 +509,7 @@ def ios_privacy(language='en'):
         'de': 'Finde Freunde in deinem Heimnetz, um zusammen zu spielen.',
         'es': 'Busca amigos en tu red local para jugar juntos.',
         'fr': 'Retrouve tes amis sur ton réseau local pour jouer ensemble.',
+        'he': 'חיפוש חברים ברשת הביתית כדי לשחק יחד.',
         'pt-BR': 'Encontre amigos na sua rede local para jogar juntos.',
         'ja': '同じネットワークにいる友だちを見つけて、一緒に遊びます。',
     }
@@ -567,6 +570,24 @@ def compile_for_ios(version, sdk):
     run('cmake', '--build', out, '--target', 'beyond', '-j', os.cpu_count())
     run('strip', '-S', out / 'beyond')
     return out / 'beyond'
+
+
+# Wii U with Aroma
+
+def wiiu(version, program=None, out=DIST):
+    if __package__:
+        from .wiiu import release
+    else:
+        from wiiu import release
+    program = program or compile('wiiu', version, PACK_INSIDE, '-DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/WiiU.cmake',
+                                 '-DBEYOND_OFFLINE=ON', '-DBEYOND_SDL_FLAT=ON', '-DBEYOND_SCRIPT_OPTIONS=-Os',
+                                 '-DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG"', result='beyond.wuhb',
+                                 after='cmake --build /out --target beyond_wuhb')
+    newlib = (HERE / 'licenses/switch/newlib.txt').read_text().replace('for the Switch', 'for the Wii U')
+    files = {'beyond.wuhb': program, 'README.txt': HERE / 'wiiu/README.txt', 'LICENSE.txt': licenses('wiiu') + '\n\n' + newlib}
+    archive = write_zip(out / release.ASSET, {release.FOLDER + name: content for name, content in files.items()})
+    release.check(archive, version)
+    return archive
 
 
 # Nintendo's Switch
@@ -663,7 +684,7 @@ def nintendo_3ds(version, program=None, out=DIST):
     return port['package'](sys.modules[__name__], version, program, out)
 
 
-TARGETS = {'3ds': nintendo_3ds, 'android': android, 'handheld': handheld, 'ios': ios, 'linux': linux, 'macos': macos, 'switch': switch, 'web': web, 'windows': windows}
+TARGETS = {'3ds': nintendo_3ds, 'android': android, 'handheld': handheld, 'ios': ios, 'linux': linux, 'macos': macos, 'switch': switch, 'web': web, 'wiiu': wiiu, 'windows': windows}
 
 
 def version(text):

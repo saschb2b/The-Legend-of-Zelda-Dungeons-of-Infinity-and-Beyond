@@ -74,9 +74,9 @@ function NovaFind_ReadOffer(message, box) {
         lines = NovaUI_Lines(info, message.line, letters);
     }
     var size = min(1, (message.line - NovaPrices_Width(price, 1) - 8) / NovaUI_TextWidth(name));
-    message.rows = [{runs: NovaUI_SplitRuns(name), width: message.line, size: size, colour: NovaGold, middle: false, line: 0, price: price, shown: 0}];
+    message.rows = [{runs: NovaUI_SplitRuns(name), width: message.line, size: size, colour: NovaGold, middle: false, rtl: beyond_right_to_left(name), line: 0, price: price, shown: 0}];
     for (var i = 0; i < array_length(lines); i++) {
-        array_push(message.rows, {runs: NovaUI_SplitRuns(lines[i]), width: message.line, size: letters, colour: NovaQuiet, middle: false, line: min(i + 1, 2), price: undefined, shown: 0});
+        array_push(message.rows, {runs: NovaUI_SplitRuns(lines[i]), width: message.line, size: letters, colour: NovaQuiet, middle: false, rtl: beyond_right_to_left(info), line: min(i + 1, 2), price: undefined, shown: 0});
     }
     message.most_rows = array_length(message.rows);
     message.per_page = message.most_rows;
