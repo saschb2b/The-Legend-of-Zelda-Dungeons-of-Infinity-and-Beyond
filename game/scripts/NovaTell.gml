@@ -97,6 +97,7 @@ function NovaTell_Days(days) { return days < 0 ? "never" : (days == 0 ? "today" 
 function NovaTell_Count(count) { return count <= 1 ? string(count) : (count <= 5 ? "2-5" : (count <= 20 ? "6-20" : "21+")); }
 
 function NovaTell_Preset(values) {
+    if (global.NovaExplorer) return "explorer";
     var preset = NovaChallenges_Preset(values);
     return preset < 0 ? "own" : ["hero", "second", "master"][preset];
 }
@@ -181,7 +182,7 @@ function NovaTell_Adventure(draft) {
 function NovaTell_Continue() {
     if (!NovaTell_On()) return;
     var run = NovaSave_Summary(global.UserIndex);
-    NovaTell_Event("continue", {days: NovaTell_Days(NovaTell_DaysSince(global.UserIndex)), floor: run.floor, from: run.of_stairs ? "stairs" : "tent"});
+    NovaTell_Event("continue", {days: NovaTell_Days(NovaTell_DaysSince(global.UserIndex)), floor: run.floor, from: NovaTrail_Has(global.UserIndex) ? "room" : run.of_stairs ? "stairs" : "tent"});
 }
 
 // ---- What happens in an adventure

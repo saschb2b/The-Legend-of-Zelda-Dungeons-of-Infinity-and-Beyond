@@ -131,7 +131,7 @@ function NovaSaved_DrawRun(left, top, right) {
     if (Summary.floor > 0) NovaUI_Text(right, top + 38, Say("menus.floor", {number: Summary.floor}), 0.9, NovaQuiet, 1);
     NovaUI_Hearts(left - 1, top + 54, Summary.health, Summary.hearts, 12.5, 13.6, 10);
     // A price is told before somebody pays it
-    NovaUI_Text(left, top + 59 + 12 * ceil(Summary.hearts / 10), Say("menus.saved.if_you_die"), 0.85, NovaCream);
+    NovaUI_Text(left, top + 59 + 12 * ceil(Summary.hearts / 10), global.NovaExplorer ? Say("menus.explorer.retries") : Say("menus.saved.if_you_die"), 0.85, NovaCream);
 }
 
 function NovaSaved_DrawTrouble(left, top, width) {

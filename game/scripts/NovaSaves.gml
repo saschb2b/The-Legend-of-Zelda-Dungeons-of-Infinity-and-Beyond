@@ -3,7 +3,7 @@
 function NovaSave_Summary(player) {
     var user = global.Users[player], save = NovaSave_Of(player);
     var summary = {name: user.Name, saved: false, character: 0, floor: 0, health: 0, hearts: 0, time: 0, bosses: 0,
-        bonus: StartingGear.None, level: 0, preset: 0, lamp: 0, of_stairs: NovaStairs_Has(player)};
+        bonus: StartingGear.None, level: 0, preset: 0, lamp: 0, of_stairs: !NovaTrail_Has(player) && NovaStairs_Has(player)};
     if (user.Name == "" || !is_struct(save)) return summary;
     summary.saved = true;
     summary.floor = NovaShape_IsNumber(save[$ "Level"]) ? max(0, floor(save.Level)) : 0;
@@ -14,7 +14,7 @@ function NovaSave_Summary(player) {
     summary.bonus = clamp(floor(save.BonusItem), 0, GearItems - 1);
     var values = NovaChallenges_Join(save.ChallengeOptions, save.Challenges);
     summary.level = NovaChallenges_Level(values);
-    summary.preset = NovaChallenges_Preset(values);
+    summary.preset = NovaChallenges_Preset(values, save[$ "NovaExplorer"] == true);
     summary.lamp = save.Inventory.ItemData[ItemClass.Lamp].Index;
     summary.hearts = save.Inventory.ItemData[ItemClass.HeartPiece].Amount;
     summary.health = clamp(save.Inventory.ItemData[ItemClass.Heart].Amount, 0, summary.hearts);

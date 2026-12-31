@@ -588,6 +588,7 @@ void Play::step(int64_t number) {
     }
     change_variables(number);
     if (online_) after_input();
+    if (engine.bookmarks.action != Bookmarks::Action::kNone) bookmark();
     tidy_memory();
     const double passed = 1 / program_->clock.speed();
     if (track_.is_on()) track_.add(mixer_, passed);

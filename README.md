@@ -53,7 +53,7 @@ enemies and the people stay the pixel drawings of the game. One switch in the op
 <td width="50%" valign="top"><img src="web/media/shot-arcade.webp" alt="Link at the lit dance floor of Cucco Hop in the village arcade" /><br>
 <b>A village halfway down.</b> Shops, a pub with slot machines and an arcade where about thirty machines stand and some can be played.</td>
 <td width="50%" valign="top"><img src="web/media/shot-shop.webp" alt="Masks, charms and a chest for sale under the lamps of a village shop" /><br>
-<b>Nine heroes, three quests.</b> Take a hero and a bonus, then Hero's Path, Second Quest or Master Quest, or set twelve challenges yourself.</td>
+<b>Nine heroes, four paths.</b> Choose Explorer's Path, Hero's Path, Second Quest or Master Quest, or set twelve challenges yourself.</td>
 </tr>
 <tr>
 <td colspan="2" valign="top"><img src="web/media/together.webp" alt="Two windows side by side: Link lifts a friend with a red cap and throws them over a pit in the castle" /><br>
@@ -87,7 +87,9 @@ There you also choose how large and how clear they are, and whether you walk wit
 turns it, ZL holds on to an enemy, and a flick of the right stick takes the next one. With a keyboard the mouse looks around, its left
 button is the sword and its right one holds on. On a phone a finger on the free right half turns the camera. **Options > Controls** then says how quickly it turns.
 
-**Save at a tent** before you leave. You can play on after saving, and **Continue** keeps your save. If the game closes unexpectedly, you can resume from the start of the area. Death ends the adventure.
+**Explorer's Path** is one step left of Hero's Path in New adventure. Save from Pause and pick up where you left off. If you fall, retry the room with full hearts. In co-op you retry together when the last hero falls.
+
+**Hero's Path** is still the default. On this and the harder paths you have one life. Save at a tent, or choose **Suspend and quit** in Pause to resume once between tents. If the game closes unexpectedly, you can resume from the start of the area.
 
 ## How it is made
 

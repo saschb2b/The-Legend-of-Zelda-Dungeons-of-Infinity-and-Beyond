@@ -17,6 +17,7 @@ void add_library(Scripts& scripts) {
     add_buffer_functions(scripts);
     add_file_functions(scripts);
     add_quiet_file_functions(scripts);
+    add_bookmark_functions(scripts);
     add_ini_functions(scripts);
     add_date_functions(scripts);
     add_instance_functions(scripts);

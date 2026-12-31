@@ -98,6 +98,10 @@ bool Packets::wants_game() const {
     return false;
 }
 
+void Packets::resend_game() {
+    if (host_) for (auto& line : lines_) if (line.wire && !line.sleeping) line.needs = true;
+}
+
 void Packets::give_game(Block bytes) {
     if (!host_ || bytes.empty() || bytes.size() > kLimit) {
         gone_ = true;

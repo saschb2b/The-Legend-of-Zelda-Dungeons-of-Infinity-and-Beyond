@@ -238,6 +238,12 @@ def run(args, work):
             if args.through == 'epic' and os.environ.get('BEYOND_TEST_ONLINE_RELAY') == '1' and 'Internet connection relayed' not in out:
                 raise RuntimeError('No relay on ' + folder.name)
             if args.moment:
+                if args.moment == moments.MOMENTS['explorer']:
+                    for marker in ('[state] 889 playing;', '[stage] 890 hero 1: playing;'):
+                        if not any(line.startswith(marker) and 'hearts 4/4' in line for line in out.splitlines()):
+                            raise RuntimeError(f'Missed the shared retry on {folder.name}: {marker}')
+                    if folder == host and (out.count('Together: sending ') != 2 or not (host / 'room-0').is_file()):
+                        raise RuntimeError('The host did not send the room again')
                 if args.moment == moments.MOMENTS['help']:
                     moments.check_help(out)
                 if args.moment == moments.MOMENTS['fairy'] and '[stage] 350 oFairy_Health WaitForSoundEnd\n' not in out:

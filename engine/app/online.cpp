@@ -20,10 +20,11 @@ namespace beyond {
 void Play::start_online(uint32_t rules) {
     Engine& engine = *engine_;
     const Options& options = engine.options;
-    if (options.together_test) return;
     // A rule in C++ can change without changing any of the scripts.
     const std::string_view release = version();
     rules = crc32({reinterpret_cast<const uint8_t*>(release.data()), release.size()}, rules);
+    engine.bookmarks.rules = rules;
+    if (options.together_test) return;
     if (options.through.empty()) {
         auto internet = epic_compiled() ? epic_meeting(options.online, rules) : nullptr;
         engine.session.use(invitation(home_meeting(home::kPort, rules), std::move(internet)));

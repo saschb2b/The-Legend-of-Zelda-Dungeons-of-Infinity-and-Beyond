@@ -17,8 +17,12 @@ if(!FadeToGame && !_HD){
 if(ShowMenu && !_HD){
 
 	draw_set_font(global.Font_Blue);
-	draw_set_halign(fa_left);
 	draw_set_color(c_white);
+	if(global.NovaExplorer){
+		draw_set_halign(fa_center);
+		draw_text(oCamera.X + CAM_W / 2, oCamera.Y + 86, Say("menus.explorer.fallen"));
+	}
+	draw_set_halign(fa_left);
 
 	var MenuX = oCamera.X + 92;
 	var MenuY = oCamera.Y + 128;
