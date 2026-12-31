@@ -1040,7 +1040,7 @@ function OptionsState(options) {
     if (options.page == "device") return tab + " buttons row " + string(options.bind_focus) + (options.device == Input_Index.Keyboard && options.bind_key == 1 ? " second" : "") + (options.capture ? " waits" : " says " + beyond_in_english(options.notice));
     var device = string_lower(name) == "about" ? " device " + string_join_ext(", ", beyond_device().lines[1]) + " says " + beyond_in_english(options.notice) : "";
     var row = NovaOptions_Rows(options)[options.focus];
-    var choice = name == "accessibility" ? " " + string_replace_all(row, "_", " ") : "";
+    var choice = name == "accessibility" || row == "rotation" ? " " + string_replace_all(row, "_", " ") : "";
     return tab + " row " + string(options.focus) + " at " + string(NovaOption_Get(row)) + (options.page == "confirm" ? " asks row " + string(options.confirm_focus) : "") + choice + device;
 }
 // The buttons of a touch screen that somebody moves: "layout picks A B X Y at 100 can undo, is swapped; A right lower 52 120", or "is usual"
