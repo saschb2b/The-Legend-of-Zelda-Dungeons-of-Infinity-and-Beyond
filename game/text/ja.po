@@ -5018,8 +5018,8 @@ msgstr "オフ"
 
 #. Options > Display. Two lines below the choices for wide and tall screens.
 msgctxt "options.extended_view.help"
-msgid "Full shows more of the room and moves hearts and panels to the edges. Framed dims the edges and keeps the display near the centre."
-msgstr "「全体」は画面の端まで部屋が見え、パネルとハートも端に並びます。「わく付き」は周りが暗くなり、パネルとハートは内に入ります。"
+msgid "Full moves hearts and panels to the screen edges. Framed dims the edges. Off hides the extra scenery."
+msgstr "「全体」はハートとパネルを画面の端に並べます。「わく付き」は周りを暗くします。「オフ」は周りの景色を隠します。"
 
 msgctxt "options.crt"
 msgid "CRT effect"

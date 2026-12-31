@@ -5111,8 +5111,8 @@ msgstr "Aus"
 
 #. Options > Display. Two lines below the choices for wide and tall screens.
 msgctxt "options.extended_view.help"
-msgid "Full shows more of the room and moves hearts and panels to the edges. Framed dims the edges and keeps the display near the centre."
-msgstr "Voll zeigt mehr vom Raum und rückt Herzen und Tafeln an den Rand. Gerahmt dunkelt die Ränder ab und hält die Anzeigen näher zur Mitte."
+msgid "Full moves hearts and panels to the screen edges. Framed dims the edges. Off hides the extra scenery."
+msgstr "Voll rückt Herzen und Tafeln an den Bildschirmrand. Gerahmt dunkelt die Ränder ab. Aus zeigt nur das Spielfeld."
 
 msgctxt "options.crt"
 msgid "CRT effect"

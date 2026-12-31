@@ -5115,8 +5115,8 @@ msgstr "Não"
 
 #. Options > Display. Two lines below the choices for wide and tall screens.
 msgctxt "options.extended_view.help"
-msgid "Full shows more of the room and moves hearts and panels to the edges. Framed dims the edges and keeps the display near the centre."
-msgstr "A visão cheia mostra mais da sala e leva corações e painéis às bordas. A enquadrada escurece as bordas e aproxima tudo do centro."
+msgid "Full moves hearts and panels to the screen edges. Framed dims the edges. Off hides the extra scenery."
+msgstr "Cheia leva corações e painéis às bordas. Enquadrada escurece as bordas. Com “Não”, só a área de jogo aparece."
 
 msgctxt "options.crt"
 msgid "CRT effect"

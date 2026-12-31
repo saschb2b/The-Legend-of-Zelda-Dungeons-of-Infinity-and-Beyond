@@ -568,7 +568,7 @@ void Vista::show(const Rectangle& to) {
 #endif
     graphics_.set_bright(graphics_.target(), shaders_.are_bright());
     // It gives way to the game's lens as well. In the first picture of that the hero comes in at the lower edge, so everything is sharp down to there.
-    const Lens::Rows game = Lens::within(around(view_, window_), {0.27, 1});
+    const Lens::Rows game = Lens::within(around(view_, window_), {0.27, 1}, view_.full_view);
     const auto on_its_way = [&](double own, double other) { return own + (other - own) * view_.play; };
     lens_.focus_on({on_its_way(view_.first, game.first), on_its_way(view_.last, game.last), on_its_way(Lens::Rows().way, game.way)});
     // The light around the torches at the wall, and out of the hole between them
@@ -582,7 +582,7 @@ void Vista::show(const Rectangle& to) {
     if (view_.play <= 0) return;
     const auto pixels = [](double number) { return static_cast<int>(std::lround(number)); };
     const Placing placing{window_, pixels(view_.play_left), pixels(view_.play_top), {pixels(view_.play_wide), pixels(view_.play_high)}};
-    darken_beside(graphics_, placing, Placing::most(), to, static_cast<float>(view_.play));
+    darken_beside(graphics_, placing, Placing::most(), to, static_cast<float>(view_.play), view_.full_view);
 }
 
 }  // namespace beyond

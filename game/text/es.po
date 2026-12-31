@@ -5116,8 +5116,8 @@ msgstr "No"
 
 #. Options > Display. Two lines below the choices for wide and tall screens.
 msgctxt "options.extended_view.help"
-msgid "Full shows more of the room and moves hearts and panels to the edges. Framed dims the edges and keeps the display near the centre."
-msgstr "Completa muestra más de la sala y lleva los corazones y paneles a los bordes. Enmarcada oscurece los bordes y acerca los paneles al centro."
+msgid "Full moves hearts and panels to the screen edges. Framed dims the edges. Off hides the extra scenery."
+msgstr "Completa lleva corazones y paneles a los bordes. Enmarcada oscurece los bordes. Con «No» solo se ve la zona de juego."
 
 msgctxt "options.crt"
 msgid "CRT effect"

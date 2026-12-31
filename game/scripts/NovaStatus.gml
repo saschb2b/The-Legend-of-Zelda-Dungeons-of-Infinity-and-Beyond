@@ -79,9 +79,9 @@ function NovaStatus_Draw(layout, there, playing) {
     var right_end = max(width, share.edge + NovaStatusLeft);
     if (status.any) NovaStatus_DrawHalf(status.halves[0], layout, NovaStatus_Things(status, share), raised ? [share.first - 54 - soft, share.middle - 62 - soft, share.counters + share.wide + share.gap + 90 - share.first + 2 * soft, 124 + 2 * soft]
         : [share.from - 54 - soft, -64 - soft, share.counters + share.wide + share.gap + 90 - share.from + 2 * soft, (share.folded ? 144 : 130) + 2 * soft], alpha, NovaStatus_PaintThings, share); // as far as its shade goes, with ten keys, too
-    NovaStatus_DrawHalf(status.halves[1], layout, [hearts_x, share.step, share.columns, share.shade[0], share.shade[1], capacity, NovaStatus_Health(capacity), oHUD.HealthLowPulse > 0, raised, share.middle, share.band, share.edge, NovaPartyStatus_Whose()],
+    NovaStatus_DrawHalf(status.halves[1], layout, [hearts_x, share.step, share.columns, share.shade[0], share.shade[1], capacity, NovaStatus_Health(capacity), oHUD.HealthLowPulse > 0, raised, share.middle, share.band, share.edge, layout.wide_edge, NovaPartyStatus_Whose()],
         raised ? [hearts_x - 34 - share.shade[0] - soft, share.middle - 62 - soft, right_end + 98 + share.shade[0] - hearts_x + 2 * soft, 124 + 2 * soft]
-        : [hearts_x - 34 - share.shade[0] - soft, -64 - soft, right_end + 98 + share.shade[0] - hearts_x + 2 * soft, 108 + 9 * tall + 2 * soft], alpha, NovaStatus_PaintHearts, [hearts_x, capacity, share]);
+        : [hearts_x - 34 - share.shade[0] - soft, -64 - soft, right_end + 98 + share.shade[0] - hearts_x + 2 * soft, 108 + 9 * tall + 2 * soft], alpha, NovaStatus_PaintHearts, [hearts_x, capacity, share, layout.wide_edge]);
     if (playing && NovaTimer_Here()) {
         var right = hearts_x + min(capacity, share.columns) * share.step - 1;
         var high = ceil(capacity / share.columns) * share.step;
@@ -586,17 +586,17 @@ function NovaStatus_Number(counter, x, y, size, colour, align, alpha = 1) {
 
 function NovaStatus_Health(capacity) { return clamp(LinkHealth - oHUD.AddHealth, 0, capacity); }
 
-// `given` is [x, capacity, NovaStatus_Share]
+// `given` is [x, capacity, NovaStatus_Share, wide_edge]. Empty hearts need a little more shade over the lit scenery at the edges.
 function NovaStatus_PaintHearts(status, given) {
     var share = given[2];
     var width = min(given[1], share.columns) * share.step;
     var rows = ceil(given[1] / share.columns), high = rows * share.step, top = share.raised ? share.middle - high / 2 : 12;
     if (share.raised) {
         status.places[2] = [given[0], share.middle - 18.5, width, 35];
-        if (!share.band) NovaStatus_Shade(given[0] - share.shade[0], top - 22, share.shade[0] + width + share.shade[1], high + 44, 0.38);
+        if (!share.band) NovaStatus_Shade(given[0] - share.shade[0], top - 22, share.shade[0] + width + share.shade[1], high + 44, 0.54);
     } else {
         status.places[2] = [given[0], 0, width, 12 + high];
-        NovaStatus_Shade(given[0] - share.shade[0], -30, share.shade[0] + width + share.shade[1], 40 + 9 * rows * share.grown, 0.38);
+        NovaStatus_Shade(given[0] - share.shade[0], -30, share.shade[0] + width + share.shade[1], 40 + 9 * rows * share.grown, given[3] ? 0.54 : 0.38);
     }
     if (NovaPartyStatus_Whose() >= 0) NovaPartyStatus_Line(given[0] + width - max(width, 43), top - 4.5, max(width, 43), NovaPartyStatus_Whose());
     return NovaStatus_Hearts(status, given[0], top, share.step, given[1], status.passed, share.columns, share.grown);

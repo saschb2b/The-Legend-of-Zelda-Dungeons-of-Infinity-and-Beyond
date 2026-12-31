@@ -5101,8 +5101,8 @@ msgstr "Non"
 
 #. Options > Display. Two lines below the choices for wide and tall screens.
 msgctxt "options.extended_view.help"
-msgid "Full shows more of the room and moves hearts and panels to the edges. Framed dims the edges and keeps the display near the centre."
-msgstr "La vue pleine montre plus de la salle et place les cœurs et panneaux aux bords. La vue cadrée assombrit les bords et rapproche le tout du centre."
+msgid "Full moves hearts and panels to the screen edges. Framed dims the edges. Off hides the extra scenery."
+msgstr "Pleine place les cœurs et les panneaux aux bords. Cadrée assombrit les bords. « Non » masque le décor supplémentaire."
 
 msgctxt "options.crt"
 msgid "CRT effect"

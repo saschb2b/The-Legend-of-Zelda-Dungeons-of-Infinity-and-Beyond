@@ -450,7 +450,7 @@ msgid "Off"
 
 #. Options > Display. Two lines below the choices for wide and tall screens.
 msgctxt "options.extended_view.help"
-msgid "Full shows more of the room and moves hearts and panels to the edges. Framed dims the edges and keeps the display near the centre."
+msgid "Full moves hearts and panels to the screen edges. Framed dims the edges. Off hides the extra scenery."
 
 msgctxt "options.crt"
 msgid "CRT effect"

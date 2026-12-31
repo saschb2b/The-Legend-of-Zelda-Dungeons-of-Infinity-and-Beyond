@@ -245,7 +245,7 @@ function NovaOptions_DrawExtended(left, top, wide, high) {
     // The usual model has a margin and walls on either side. Build those outside the screen so the floor reaches both edges.
     NovaModel_Draw(left, top, wide, high, NovaModelW * high / wide, 10);
     if (mode != 0) {
-        var shade = mode == 1 ? 0.62 : 1;
+        var shade = mode == 1 ? 0.5 : 1;
         NovaUI_Fill(left, top, stage_x - left, high, c_black, shade);
         NovaUI_Fill(stage_x + stage_w, top, stage_x - left, high, c_black, shade);
     }
@@ -255,13 +255,15 @@ function NovaOptions_DrawExtended(left, top, wide, high) {
     var py = mode == 0 ? top + high * 0.30 : top + (high - panel_h) / 2;
     NovaUI_Fill(px, py, panel_w, panel_h, #1A1426, 0.92, 1);
     NovaUI_Fill(rx, py, panel_w, panel_h, #1A1426, 0.92, 1);
-    NovaUI_Line(px + 1, py + 1, panel_w - 2, 0.7, NovaGold);
-    NovaUI_Line(rx + 1, py + 1, panel_w - 2, 0.7, NovaGold);
+    // A few equipment slots on the left and the map and floors on the right, so the panels cannot be mistaken for borders.
+    for (var i = 0; i < 6; i++) NovaUI_Fill(px + 1.1 + (i mod 2) * 3, py + 1.5 + (i div 2) * 3, 2.2, 2.2, i < 2 ? NovaWhite : NovaQuiet, i < 2 ? 0.85 : 0.35, 0.4);
+    NovaUI_Fill(rx + 1, py + 1.5, panel_w - 2, 5, #D2B278, 1, 0.5);
+    NovaUI_LineDown(rx + panel_w / 2, py + 8, panel_h - 10, 0.8, NovaGold);
     var lx = mode == 0 ? left + 2.5 : stage_x + 2.5;
     NovaUI_Fill(lx, top + 2.6, 2.2, 6.2, NovaMagicGreen, 1, 0.6);
     NovaUI_Fill(lx + 3.4, top + 2.6, 5.2, 5.2, #1A1426, 0.92, 0.8);
-    var hx = mode == 0 ? left + wide - 12 : stage_x + stage_w - 12;
-    for (var i = 0; i < 3; i++) NovaUI_Fill(hx + i * 3.4, top + 3.2, 2.4, 2.4, #E84040, 1, 1);
+    var hx = mode == 0 ? left + wide - 13 : stage_x + stage_w - 13;
+    NovaUI_Hearts(hx, top + 2.6, 3, 3, 3.8, 3.4);
 }
 
 // The apps of a computer as plain tiles, and in their middle the game. `listed` goes from 0 to 1 when it comes

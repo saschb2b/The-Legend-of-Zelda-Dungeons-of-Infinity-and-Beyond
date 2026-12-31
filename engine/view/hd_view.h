@@ -236,6 +236,7 @@ public:
     bool fills_window() const { return is_drawn_around_; }  // whether it has done so in this picture
     // Whether the window shows more of the world around the game's picture. Before the game begins: whether one with room for it would.
     bool goes_on() const { return on_ ? scene_.camera.sides() != TiltedCamera::Sides() : global(wanted_, 0) > 0.5 && wants_around(); }
+    bool is_full_view() const { return global(extended_view_, 0) < 0.5; }  // the opening flight uses the same focus and edge light
     // Whether the computer has time for all that the present window could show there.
     bool has_time_around() const;
 
@@ -311,7 +312,6 @@ private:
     TiltedCamera::Point ahead() const;  // how far this view's is ahead of it, between two rooms
     bool is_low(double x, double y) const;
     double global(Name name, double otherwise) const;
-    bool is_full_view() const { return global(extended_view_, 0) < 0.5; }
     bool wants_around() const { return global(around_, 1) > 0.5 && global(extended_view_, 0) < 1.5 && has_time_around(); }
 
     World& world_;
