@@ -117,7 +117,7 @@ std::string Scripts::show(int code) {
     for (uint32_t at = original.offset; at <= last_address;) {
         const bool is_end = at == original.size;
         const Original instruction = is_end ? Original() : read_original(*program_->game, original, at);
-        snprintf(start, sizeof start, "%9u  ", original.start + at);  // as in tools/bytecode.py
+        snprintf(start, sizeof start, "%9u  ", static_cast<unsigned>(original.start + at));  // as in tools/bytecode.py
         text += start + (is_end ? "the end" : text_of(*program_->game, instruction)) + '\n';
         const auto [first, last] = by_address.equal_range(at);
         for (auto entry = first; entry != last; ++entry) {

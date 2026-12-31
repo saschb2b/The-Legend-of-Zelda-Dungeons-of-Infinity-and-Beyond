@@ -356,7 +356,7 @@ private:
                 --times;
             }
             while (times >= 3) {
-                const uint32_t part = std::min(times, length > 0 ? 6u : 138u);
+                const uint32_t part = std::min<uint32_t>(times, length > 0 ? 6u : 138u);
                 if (length > 0) parts_.push_back({16, 2, part - 3});
                 else if (part <= 10) parts_.push_back({17, 3, part - 3});
                 else parts_.push_back({18, 7, part - 11});
