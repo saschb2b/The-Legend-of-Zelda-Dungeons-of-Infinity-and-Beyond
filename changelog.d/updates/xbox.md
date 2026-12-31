@@ -1,0 +1,1 @@
+- **Xbox Series X and S get their own download.** In [Developer Mode](docs/PLATFORMS.md#xbox-series-x-and-s), install the app and copy your original game file to the console once. Play offline, alone or with friends on one screen.

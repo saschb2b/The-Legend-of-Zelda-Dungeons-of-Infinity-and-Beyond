@@ -12,7 +12,7 @@ from zipfile import ZipFile
 from platforms import build, site
 
 HERE = re.compile(r'''(?:(?:src|srcset|href)="|url\(|['`])((?:\.\./)*(?:media|fonts)/[^"')`?]*|(?:\.\./)*[\w-]+\.(?:css|js|svg)\b)''')
-FILES = {f'{build.NAME}-{file}' for file in ('Android.apk', 'Linux.AppImage', 'macOS.dmg', 'PortMaster.zip', 'Switch.nro', 'Windows-Setup.exe')}
+FILES = {f'{build.NAME}-{file}' for file in ('Android.apk', 'Linux.AppImage', 'macOS.dmg', 'PortMaster.zip', 'Switch.nro', 'Windows-Setup.exe', 'Xbox-UWP.zip')}
 
 
 class SiteTest(unittest.TestCase):

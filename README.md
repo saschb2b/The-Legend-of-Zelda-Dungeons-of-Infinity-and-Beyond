@@ -31,8 +31,9 @@ repository helps other players find it.
 | macOS | `Dungeons-of-Infinity-and-Beyond-macOS.dmg` |
 | Linux, Steam Deck | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` |
 | Nintendo Switch with homebrew | `Dungeons-of-Infinity-and-Beyond-Switch.nro` |
+| [Xbox Series X and S](docs/PLATFORMS.md#xbox-series-x-and-s) in Developer Mode | `Dungeons-of-Infinity-and-Beyond-Xbox-UWP.zip` |
 
-The first start gets the original game from PortMaster by itself. After that you play without a network.
+On Xbox, copy your original game file to the console once. On other systems the first start gets it from PortMaster. Then you can play offline.
 The game speaks English, French, Spanish, German and Brazilian Portuguese, and [your language is one file away](docs/TRANSLATING.md).
 [Playing on your system](docs/PLATFORMS.md) says what to open, where your saves lie and [how to update](docs/PLATFORMS.md#updates).
 
@@ -115,11 +116,11 @@ fresh copy to a picture of the game. You can bring an agent of your own.
 original from which the pictures and sounds come. The pictures of buttons are Kenney's Input Prompts ([CC0](game/buttons/LICENSE.txt)), and the CRT
 effect adapts Timothy Lottes' [CRT-Lottes](game/README.md#where-it-comes-from) in the public domain. The
 [engine](engine/README.md) names what else is in it.
+[Recompilaciones (jajdp)](https://github.com/jajdp/zelda-dungeons-of-infinity-xbox) made the UWP port we use on Xbox.
 
 ## License
 
 The code in this repository is free software under the [GNU General Public License, version 3](LICENSE). The game's pictures, sounds, characters and
 names are not part of that and belong to their owners. The Legend of Zelda is a trademark of Nintendo.
 
-The files for players come from the owner of this code and also hold the library of Epic Online Services, which carries a game over the internet. They
-come under [terms of their own](platforms/licenses/online/EULA.txt). Whoever builds the program from this repository gets everything but that library.
+Downloads with internet play include the Epic Online Services library under [its own terms](platforms/licenses/online/EULA.txt). Whoever builds the program from this repository gets everything but that library.

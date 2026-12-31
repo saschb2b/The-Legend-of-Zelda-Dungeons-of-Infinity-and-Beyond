@@ -52,12 +52,19 @@ addEventListener('load', async () => {
   results['a click beside it ends it'] = [[cinema.open, frames(), page.document.querySelector('.poster').inert], [false, [], false]];
   results['no script of the page stops'] = [page.umami.errors, []];
   const files = {portmaster: 'PortMaster.zip', android: 'Android.apk', windows: 'Windows-Setup.exe', macos: 'macOS.dmg', linux: 'Linux.AppImage', deck: 'Linux.AppImage',
-    switch: 'Switch.nro'};
+    switch: 'Switch.nro', xbox: 'Xbox-UWP.zip'};
+  const first = page.document.querySelector('#first');
+  const normal = first.textContent;
+  results['Xbox has its own installer'] = [!!page.document.querySelector('input[value=xbox]'), true];
   for (const choice of page.document.querySelectorAll('[name=platform]')) {
     choice.checked = true;
     choice.dispatchEvent(new Event('change'));
     page.umami.told.length = 0;
     const link = page.document.querySelector('#get');
+    if (choice.value === 'xbox') {
+      results['Xbox setup and guide'] = [[link.hidden, page.document.querySelector('#guide').hash,
+        first.textContent.includes('zeldadoi.port'), first.textContent.includes('LocalState')], [false, '#xbox-series-x-and-s', true, true]];
+    }
     if (link.hidden) continue;
     const japanese = page.document.documentElement.lang === 'ja';
     results['the words for ' + choice.value] = [[link, page.document.querySelector('#details')].every(node => /[ぁ-んァ-ン一-龯]/.test(node.textContent)), japanese];
@@ -75,6 +82,10 @@ addEventListener('load', async () => {
     results['where it leads for ' + choice.value] = [link.href.split('/').pop(), file || ''];
     if (file) results['the version for ' + choice.value] = [data.version, '1.2.3-beta.4'];
   }
+  page.document.querySelector('input[value=windows]').checked = true;
+  page.document.querySelector('input[value=windows]').dispatchEvent(new Event('change'));
+  results['the first start on PC after Xbox'] = [first.textContent, normal];
+  page.umami.told.length = 0;
   page.tellUmami('play-open', {seconds: 11.4, kept: true});
   results['a time is one of a few'] = [last(), ['play-open', {kept: true, seconds: 20}]];
   page.umami.told.length = 0;

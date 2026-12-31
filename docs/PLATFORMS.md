@@ -1,6 +1,6 @@
 # Playing on your system
 
-There is one file for each system, below the text of each [release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases). The first start gets the original game from PortMaster by itself (46 MB, in the browser up to 77 MB) and then begins. After that the game needs no network.
+There is one file for each system, below the text of each [release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases). On Xbox you supply the original once. On other systems the first start gets the original game from PortMaster by itself (46 MB, in the browser up to 77 MB) and then begins. After that the game needs no network.
 
 | System | File | It needs |
 | --- | --- | --- |
@@ -10,6 +10,7 @@ There is one file for each system, below the text of each [release](https://gith
 | [Linux and Steam Deck](#linux-and-steam-deck) | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` | x86-64, a system from 2020 or newer |
 | [Android](#android) | `Dungeons-of-Infinity-and-Beyond-Android.apk` | 64-bit Android 7 or newer |
 | [Nintendo Switch](#nintendo-switch) | `Dungeons-of-Infinity-and-Beyond-Switch.nro` | A console with Atmosphère, 150 MB on the SD card |
+| [Xbox Series X and S](#xbox-series-x-and-s) | `Dungeons-of-Infinity-and-Beyond-Xbox-UWP.zip` | Developer Mode, a computer on the same network and your copy of `zeldadoi.port` |
 | [iPhone and iPad](#iphone-and-ipad) | `Dungeons-of-Infinity-and-Beyond-iOS.ipa` | iOS 14 or newer, and SideStore or AltStore Classic |
 | [Browser](#browser) | None, it is a page | WebGL and site storage |
 
@@ -59,6 +60,17 @@ You can play upright or across. Connecting a controller hides the [touch buttons
 ## Nintendo Switch
 
 Copy the file into the folder `switch` of the SD card. Hold **R** while you open any game, so that the Homebrew Menu has the memory of a whole game, and choose **Dungeons of Infinity and Beyond** there.
+
+## Xbox Series X and S
+
+This is an experimental, offline UWP build for [Xbox Developer Mode](https://learn.microsoft.com/en-us/windows/uwp/xbox-apps/devkit-activation). You can play on one screen. The game runs on the console. A computer with a browser is enough for installation.
+
+1. Unzip the Xbox download on your computer. Sign in on the console, open **Dev Home > Remote Access Settings** and enable **Xbox Device Portal**. Set a username and password. Open the address shown on the console in your computer's browser and sign in.
+2. In **My games & apps > Add**, choose `Beyond.msix`. Choose **Next**, add `Microsoft.VCLibs.x64.14.00.appx` from the ZIP as a dependency and start the installation.
+3. In **File explorer > LocalAppData**, open the folder starting with `DungeonsOfInfinityAndBeyond` and then **LocalState**. Upload your own `zeldadoi.port` directly there. If you have the [PortMaster ZIP](#without-a-network), open it and use the file inside its `zeldadoi` folder. Keep the game data private.
+4. Start the game. The first time you enter a room the picture can pause while the console prepares its shaders.
+
+For updates, close the game and repeat step 2 with the new files. Keep the installed app in place to keep your saves. The [community port by Recompilaciones](https://github.com/jajdp/zelda-dungeons-of-infinity-xbox) has separate storage. Please report the console model and any trouble with the controller when you try this build.
 
 ## Browser
 
@@ -122,6 +134,7 @@ In the folder `savedata` of the game's own folder:
 | macOS | `~/Library/Application Support/Dungeons of Infinity and Beyond/` |
 | Linux | `~/.local/share/dungeons-of-infinity-and-beyond/` |
 | Nintendo Switch | `switch/dungeons-of-infinity-and-beyond/` on the SD card |
+| Xbox Series X and S | The app's `LocalState` folder in Xbox Device Portal. Back up `savedata` before uninstalling. Removing the app deletes it |
 | iPhone and iPad | In the app *Files* under **On My iPhone > Dungeons**. Removing the app deletes them |
 | Android, browser | Inside of the app. Removing it deletes them |
 
@@ -131,7 +144,7 @@ The game opens once at a time, so that none saves over what you have played in a
 
 ## Without a network
 
-Download `zeldadoi.zip` from PortMaster. Both the [3 December 2024 package](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip) and the [12 December 2026 package](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2026-12-12_2010/zeldadoi.zip) work. Leave the ZIP closed and put it beside the program or in [the game's folder](#where-your-saves-lie). Start the game.
+Download `zeldadoi.zip` from PortMaster. Both the [3 December 2024 package](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip) and the [12 December 2026 package](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2026-12-12_2010/zeldadoi.zip) work. On Xbox, [copy the file inside](#xbox-series-x-and-s). On other systems leave the ZIP closed and put it beside the program or in [the game's folder](#where-your-saves-lie). Start the game.
 
 ## If something is wrong
 
