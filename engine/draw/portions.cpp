@@ -57,18 +57,22 @@ size_t Graphics::count_held() const {
 
 // As many of these as there is time for. False if that was the last one.
 bool Graphics::send_held(Held& from, double until) {
+#if !defined(BEYOND_SDL_FLAT)
     if (!from.buffer && from.lists.used > 0) {
         gl_.GenBuffers(1, &from.buffer);
         gl_.BindBuffer(gl::kArrayBuffer, from.buffer);
         gl_.BufferData(gl::kArrayBuffer, static_cast<ptrdiff_t>(from.lists.used * sizeof(Vertex)), from.lists.vertices.data(), gl::kStaticDraw);
     }
+#endif
     const uint32_t number = begin_older(), buffer = std::exchange(buffers_[buffer_], from.buffer);
     exchange_lists(from.lists);
     do {
         const Command& command = commands_[from.next++];
         looks_.missing += is_new(command);
         send(command);
+#if !defined(BEYOND_SDL_FLAT)
         if (looks_.missing >= looks_.after) wait_for(command);
+#endif
     } while (from.next < commands_.size() && Stopwatch::now() < until);
     const bool goes_on = from.next < commands_.size();
     exchange_lists(from.lists);

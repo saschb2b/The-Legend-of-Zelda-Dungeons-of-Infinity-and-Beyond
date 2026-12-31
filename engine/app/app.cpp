@@ -204,6 +204,9 @@ void App::try_driver() {
 #endif
 
 void App::start_head() {
+#if defined(BEYOND_SDL_FLAT)
+    return;  // no shader compilation or measurement
+#endif
     HeadStart::Request request;
     request.pack = pack_.bytes();
     request.version = "2";

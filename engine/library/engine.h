@@ -79,6 +79,10 @@ struct Engine {
     JsonFiles json_files;    // the large ones, which are read ahead
     World world;             // rooms, instances, events, collisions
     Drawing& drawing;
+#if defined(BEYOND_SDL_FLAT)
+    Bytes menu_pack{};
+    int menu_scene = -1;
+#endif
     std::unordered_set<int> surfaces;  // made by scripts in this game, on this device
     Picture picture;         // how a whole frame is drawn
     HdView hd_view;          // the other way to show a room, which the player can choose

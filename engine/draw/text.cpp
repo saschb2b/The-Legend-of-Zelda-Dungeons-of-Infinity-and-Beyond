@@ -6,6 +6,10 @@
 #include "core/text.h"
 #include "draw/drawing.h"
 
+#if defined(BEYOND_SDL_FLAT)
+#include "draw/sdl_flat.h"
+#endif
+
 namespace beyond {
 
 const Drawing::Glyph* Drawing::Font::find(uint32_t character) const {
@@ -155,6 +159,9 @@ void Drawing::extend(Font& font) {
                 const int cell = static_cast<int>(i - first);
                 letters_.paint(page, cell % columns * size, cell / columns * size, i, font.sheet);
             }
+#if defined(BEYOND_SDL_FLAT)
+            SdlFlat::letters(page, font.sheet);
+#endif
             const Picture sheet = whole_texture(graphics.add_texture(page));
             font.pages.push_back(sheet.texture);
             for (size_t i = first; i < end; i++) {
