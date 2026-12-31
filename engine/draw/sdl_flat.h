@@ -33,7 +33,7 @@ private:
         size_t bytes = 0;
     };
     uint32_t next();
-    SDL_Texture* picture(const Graphics::Texture& texture);
+    SDL_Texture* picture(const Graphics::Texture& texture, bool heart);
     bool target(uint32_t name);
     SDL_Renderer* renderer_ = nullptr;
     bool software_ = false;
