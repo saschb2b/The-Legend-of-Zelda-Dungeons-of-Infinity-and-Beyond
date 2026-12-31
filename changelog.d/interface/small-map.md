@@ -1,0 +1,1 @@
+- **Small floors are easier to read on the side map.** The rooms you know fill more of the parchment, with space around them for your arrow.
