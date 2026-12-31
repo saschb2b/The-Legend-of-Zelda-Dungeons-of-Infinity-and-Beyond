@@ -715,22 +715,29 @@ def purses(lab):
     def press(at, button):
         return [f'{at} rules hold {button}', f'{at + 2} rules hold none']
 
-    opens = [line for i, button in enumerate(('START', 'R', 'right', 'right', 'right', 'right', 'A')) for line in press(1 + i * 6, button)]
+    opens = [line for i, button in enumerate(('START', 'R', 'A')) for line in press(1 + i * 6, button)]
     eleven = [*press(44, 'left'), *press(50, 'up')]
-    nearby = '0 rules friend 14 0 left'
     others = ('0 rules friend -20 0 right', '0 rules friend 0 24 up')
     read = 'bag.Rupee friend:bag.Rupee friend2:bag.Rupee friend3:bag.Rupee'
 
-    def tries(*steps, amount=40, end='A'):
-        return lab.trial(110, f'0 give Rupee 0 {amount}', nearby, *opens, *steps, f'70 rules hold {end}', '96 rules hold none', sees=read)
+    def tries(*steps, amount=40, end='A', far=14):
+        return lab.trial(110, f'0 give Rupee 0 {amount}', f'0 rules friend {far} 0 left', *opens, *steps, f'70 rules hold {end}', '96 rules hold none', sees=read)
 
+    approach = ('0 rules friend 44 0 left', *press(1, 'START'), '7 rules hold R', '24 as 1 rules hold left', '44 as 1 rules hold none', '63 rules hold none')
     gifts = {
+        'holds the button that opens the purse': lab.trial(110, '0 give Rupee 0 40', '0 rules friend 14 0 left', *opens[:-1], sees=read),
+        'a friend comes close while he holds the page button': lab.trial(110, '0 give Rupee 0 40', *approach, *press(71, 'A'), sees=read),
         'holds confirm on one rupee': tries(),
+        'his friend stands exactly 34 pixels away': tries(far=34),
+        'his friend stands one pixel too far': tries(far=35),
+        'his friend falls before he can give': tries('50 as 1 call HealthAdd -16'),
         'picks eleven and goes back': tries(*eleven, end='B'),
         'gives eleven to the next of three friends': tries(*others, *eleven, *press(57, 'R')),
         'his friend walks away while another stays': tries(others[0], '39 as 1 rules hold right'),
         'his friend starts to leave while another stays': tries(others[0], '68 call NovaParty_Part 1'),
         'a purchase leaves him too little': tries(*eleven, '68 set oHUD AddRupees -35'),
+        'he can give from a pickup before the counter has caught up': tries(*press(30, 'left'), *press(37, 'left'), *press(46, 'up'), '6 set oHUD AddRupees 80', amount=0),
+        'a friend is still paying for a purchase': tries('1 as 1 give Rupee 0 35', *eleven, '68 as 1 set oHUD AddRupees -26'),
         'the last ten he found are still being counted': tries(*eleven, '68 set oHUD AddRupees 10', amount=11),
         'the gift would no longer fit': tries(*eleven, '68 as 1 give Rupee 0 9989'),
         'the challenge leaves room for just one': tries('0 rules apply 0,0,0,0,0,3,0,0,0,0,0,0', '1 as 1 give Rupee 0 199', '96 rules apply 0,0,0,0,0,0,0,0,0,0,0,0'),

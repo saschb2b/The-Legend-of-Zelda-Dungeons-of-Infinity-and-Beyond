@@ -255,9 +255,9 @@ function NovaItems_DrawCarried(passed) {
     // The purse and the keys
     var items = global.Inventory.ItemData, x = layout.purse_x, y = layout.purse_y;
     if (NovaParty_IsOn()) {
-        var slot = NovaItems_Place(NovaInventoryPage.Bags, 4, Higher);
+        var slot = NovaItems_Place(NovaInventoryPage.Bags, NovaPurseCell, Higher);
         NovaUI_Glass(NovaPurse_Selected() ? NovaGlass.Chosen : NovaGlass.Slot, x - 3, y - 2, 43, 17);
-        if (NovaTap_Reaches()) NovaTap_Thing(NovaInventoryPage.Bags, 4, NovaTap_Place(x - 5, y - 4, 48, slot.size));
+        if (NovaTap_Reaches()) NovaTap_Thing(NovaInventoryPage.Bags, NovaPurseCell, NovaTap_Place(x - 5, y - 4, 48, slot.size));
     }
     NovaUI_Icon(sItem_Rupee, 2, x, y, 14);
     NovaUI_Text(x + 14, y - 0.5, string(NovaParty_IsOn() ? NovaPurse_Total() : items[ItemClass.Rupee].Amount), 0.9, NovaCream);
@@ -280,6 +280,7 @@ function NovaItems_DrawChosen() {
     if (global.Cursed) NovaItems_DrawCurse();
     if (NovaPurse_Selected()) {
         NovaUI_Text(39, 163, NovaPurse_Label(), 1.1, NovaGold);
+        if (NovaPurse_TooFar()) NovaUI_Text(39, 182, Say("play.bag.move_closer"), 1, NovaCream);
         return;
     }
     var item = NovaInventory_Selected();
@@ -342,6 +343,7 @@ function NovaItems_DrawHints() {
     if (MenuEnable) {
         if (!NovaInventory_OnlyTells(MenuSelectionIndex)) array_push(prompts, NovaHint_Select(MenuItemGrid[# 0, MenuSelectionIndex], Say("play.bag.equip")));
     } else {
+        if (NovaPurse_ShowsWay()) array_push(prompts, NovaPurse_Way());
         if (NovaInventory_CanEquip()) array_push(prompts, NovaHint_Item(Say("play.bag.equip")));
         if (NovaInventory_PageOf(item_class) != -1) array_push(prompts, NovaHint_Select(Say("menus.hint.open"), Say("play.bag.actions")));
         else if (NovaInventory_CanAct()) array_push(prompts, NovaHint_Select(Say("play.bag.actions")));

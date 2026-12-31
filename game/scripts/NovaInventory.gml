@@ -122,9 +122,9 @@ function NovaInventory_Refresh() {
     Content = NovaItems_Content();
 }
 
-function NovaInventory_Show(page) {
+function NovaInventory_Show(page, first = 0) {
     Page = page;
-    Cell = 0;
+    Cell = first;
     MenuEnable = false;
     NovaInventory_Refresh();
     audio_play_sound_stopall(Sound_Text);
@@ -134,10 +134,11 @@ function NovaInventory_Turn(direction) {
     var count = array_length(Pages);
     var index = 0;
     for (var i = 0; i < count; i++) if (Pages[i] == Page) index = i;
-    NovaInventory_Show(Pages[(index + direction + count) mod count]);
+    NovaInventory_Show(Pages[(index + direction + count) mod count], direction > 0 && NovaPurse_ShowsWay() ? NovaPurseCell : 0);
 }
 
 function NovaInventory_Close() {
+    Purse = undefined;
     global.Inventory.Bags[InventoryBag.Main].Status = InventoryBagStatus.Closing;
     if (!audio_is_playing(Sound_Throw)) audio_play_sound(Sound_Throw, 1, false);
 }
@@ -453,7 +454,7 @@ function NovaInventory_Draw() {
         var px = left + (i mod Columns) * 24;
         var py = top + (i div Columns) * 24;
         draw_sprite(sInventory_Slot, 0, px, py);
-        if (Cells[i] == undefined) draw_sprite(sItem_Rupee, 2, px + 10, py + 10);
+        if (Cells[i] == undefined) draw_sprite(sItem_Rupee, 2, px + 10, py + 17);
         else if (Cells[i][0] == InventoryBag.Bombs) NovaInventory_DrawItem(InventoryBag.Main, InventoryBag.Bombs, px, py);
         else NovaInventory_DrawItem(Cells[i][0], Cells[i][1], px, py);
         if (alpha >= 1 && !instance_exists(oDialogueBox)) NovaTap_Thing(Page, i, NovaTap_RoomPlace(px - 2, py - 2, 24, 24));
@@ -468,8 +469,10 @@ function NovaInventory_Draw() {
     draw_set_font(global.Font_Small);
     draw_set_halign(fa_center);
     var item = NovaInventory_Selected();
-    if (NovaPurse_Selected()) draw_text(center, Y + 78, beyond_capitals(NovaPurse_Label()));
-    else draw_text(center, Y + 78, beyond_capitals(item.ItemClass == -1 ? Say("play.bag.empty") : Item_Name(item.ItemClass, item.ItemIndex, item.Amount)));
+    if (NovaPurse_Selected()) {
+        draw_text(center, Y + 78, beyond_capitals(NovaPurse_Label()));
+        if (NovaPurse_TooFar()) draw_text(center, Y + 93, beyond_capitals(Say("play.bag.move_closer")));
+    } else draw_text(center, Y + 78, beyond_capitals(item.ItemClass == -1 ? Say("play.bag.empty") : Item_Name(item.ItemClass, item.ItemIndex, item.Amount)));
 
     if (MenuEnable) {
         var gap = string_width("   ");
@@ -582,6 +585,16 @@ function NovaInventory_Prompts(layout) {
         var pager = NovaInventory_Pager(layout);
         for (var i = 0; i < array_length(pager); i++) {
             var prompt = pager[i];
+            // Keep the page button in its usual place. The other actions have the whole footer to themselves.
+            if (i == 1 && NovaPurse_ShowsWay()) {
+                var way = NovaPurse_Way(), words = beyond_capitals(way.label);
+                var left = prompt.x + prompt.width + 4 * prompt.scale;
+                var right = layout.world_left + (X - oCamera.X + W - 6) * layout.world_x;
+                var scale_x = clamp((right - left) / max(1, string_width(words)), 0, prompt.scale);
+                NovaPromptLabelDraw(words, left, prompt.y, scale_x, prompt.scale);
+                prompt.width = left - prompt.x + string_width(words) * scale_x;
+                prompt.wire = way.wire;
+            }
             NovaTap_FlatHint(prompt);
             NovaPromptDraw(prompt.binding, "", prompt.x, prompt.y, prompt.scale, prompt.scale, prompt.size);
         }

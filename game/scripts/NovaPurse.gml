@@ -1,7 +1,9 @@
 // The last cell of Bags when friends play together. The choice lives on the giver's oInventory, never in the saved bags.
 // Like a gift of gear it uses the usual inventory buttons. Nobody opens a page on the other side.
 
-function NovaPurse_Selected() { return Page == NovaInventoryPage.Bags && Cell == 4; }
+#macro NovaPurseCell 4
+
+function NovaPurse_Selected() { return Page == NovaInventoryPage.Bags && Cell == NovaPurseCell; }
 
 // The HUD counts purchases down and pickups up over several steps. A challenge discards any excess at the end of that count.
 // Without a challenge a pickup can take the purse past four digits. Giving must leave those extra rupees alone.
@@ -10,26 +12,37 @@ function NovaPurse_Total() {
     return ChallengeMax_Rupees == -1 ? total : min(total, NovaRupeeMax());
 }
 
-function NovaPurse_Friends() {
+// Include friends further away for the way there from Items. The choice itself always requires a friend close by.
+function NovaPurse_Friends(nearby = true) {
     var friends = [], mine = NovaPurse_Total();
-    if (!NovaParty_IsOn() || mine < 1 || oLink.NovaParts || oLink.NovaAway || NovaPartyLight_IsOne(oLink.id) || NovaAssist_On(NovaAssist.Rupees)) return friends;
+    if (!NovaParty_IsOn() || mine < 1 || global.LinkDead || oLink.NovaParts || oLink.NovaAway || NovaPartyLight_IsOne(oLink.id) || NovaAssist_On(NovaAssist.Rupees)) return friends;
     var me = beyond_party_now(), room_index = global.CurrentRoomIndex;
     for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         var hero = global.NovaParty.heroes[i];
-        if (i == me || hero == noone || hero.NovaParts || hero.NovaAway || NovaPartyLight_IsOne(hero) || hero.FloorLevel != oLink.FloorLevel) continue;
+        if (i == me || hero == noone || hero.NovaParts || hero.NovaAway || NovaPartyLight_IsOne(hero)) continue;
         var far = point_distance(oLink.x, oLink.y, hero.x, hero.y);
-        if (far > NovaPartyHandOver) continue;
+        if (nearby && (far > NovaPartyHandOver || hero.FloorLevel != oLink.FloorLevel)) continue;
         beyond_party_turn(i);
         var theirs = NovaPurse_Total(), room_left = NovaRupeeMax() - theirs;
-        var takes = room_index == global.CurrentRoomIndex && !global.LinkDead && !NovaAssist_On(NovaAssist.Rupees);
+        var takes = (!nearby || room_index == global.CurrentRoomIndex) && !global.LinkDead && !NovaAssist_On(NovaAssist.Rupees);
         beyond_party_turn(me);
         if (takes && theirs >= 0 && room_left > 0) array_push(friends, {hero: hero, who: i, far: far, mine: mine, theirs: theirs, limit: min(mine, room_left)});
     }
     return friends;
 }
 
-function NovaPurse_CanGive() { return array_length(NovaPurse_Friends()) > 0; }
-function NovaPurse_Label() { return NovaPurse_CanGive() ? Say("play.bag.give_rupees") : Say("arcade.fair.price", {count: NovaPurse_Total()}); }
+function NovaPurse_CanGive(nearby = true) { return NovaParty_IsOn() && array_length(NovaPurse_Friends(nearby)) > 0; }
+function NovaPurse_Label() { return NovaPurse_CanGive(false) ? Say("play.bag.give_rupees") : Say("arcade.fair.price", {count: NovaPurse_Total()}); }
+function NovaPurse_TooFar() { return NovaPurse_CanGive(false) && !NovaPurse_CanGive(); }
+
+// The first page names the way to the purse. Its button still turns to Bags, with the purse already chosen.
+function NovaPurse_ShowsWay() {
+    return !MenuEnable && (Page == NovaInventoryPage.Items || (Page == NovaInventoryPage.Gear && !array_contains(Pages, NovaInventoryPage.Items))) && NovaPurse_CanGive(false);
+}
+
+function NovaPurse_Way() {
+    return {binding: NovaPage_Binding("nova_bag_next"), label: Say("play.bag.give_rupees"), wire: NovaWireTap.Thing + NovaInventoryPage.Bags * 32 + NovaPurseCell};
+}
 
 function NovaPurse_Open() {
     var friends = NovaPurse_Friends();
@@ -51,7 +64,7 @@ function NovaPurse_Step(turn, tap) {
     var friends = NovaPurse_Friends(), count = array_length(friends), at = 0;
     // Keep the hero, not just a place that somebody else can take. Never cut the amount down on Confirm.
     while (at < count && friends[at].hero != Purse.friend.hero) at++;
-    if (at == count || Purse.amount > friends[at].limit) {
+    if (at == count || Purse.amount < 1 || Purse.amount > friends[at].limit) {
         Purse = undefined;
         audio_play_sound_stopall(Sound_Error);
         return;
@@ -97,6 +110,7 @@ function NovaPurse_Step(turn, tap) {
 
 // Both views use the same small panel. A tap travels as a choice, just as a tap on a bag cell does.
 function NovaPurse_Tap(choice, x, y, width, height) {
+    if (!NovaTap_Reaches()) return NovaPress.None;
     var place = NovaTap_Place(x, y, width, height);
     if (beyond_party_apart()) return NovaTap_Choose(place, NovaWireTap.Purse + choice);
     var press = NovaPress_On(place);
@@ -105,16 +119,21 @@ function NovaPurse_Tap(choice, x, y, width, height) {
 }
 
 function NovaPurse_DrawBalance(who, x, total, after) {
-    NovaPartyStatus_Stones(x, 58 + (who >= 2 ? 4 : 0), who, 1);
-    NovaUI_Sprite(NovaPartyLook_Head(who), 0, x, 96, 1.75);
+    // The same one to four stones as over the heroes in the room. Keep them clear of even matching hats.
+    NovaUI_Keep();
+    NovaUI_Shrink(x, 51, 1.6);
+    NovaPartyStatus_Stones(0, who >= 2 ? 4 : 0, who, 1);
+    NovaUI_End();
+    NovaUI_Sprite(NovaPartyLook_Head(who), 0, x, 102, 1.75);
     if (beyond_party_apart()) {
         var name = NovaTogether_PlaceName(who);
         NovaUI_Text(x, 94, name, NovaUI_Fitting(name, 130, 1.05), NovaCream, 0.5);
     }
-    NovaUI_Icon(sItem_Rupee, 2, x - 56, 114, 18);
-    NovaUI_Text(x - 9, 114, string(total), 1.12, NovaCream, 1);
-    NovaUI_Arrow(x + 2, 122, 8, 3);
-    NovaUI_Text(x + 13, 114, string(after), 1.12, NovaGold);
+    var size = min(NovaUI_Fitting(string(total), 53, 1.45), NovaUI_Fitting(string(after), 53, 1.45));
+    NovaUI_Icon(sItem_Rupee, 2, x - 74, 111, 21);
+    NovaUI_Text(x - 2, 121 - 7.5 * size, string(total), size, NovaCream, 1);
+    NovaUI_Arrow(x + 9, 121, 9, 3);
+    NovaUI_Text(x + 21, 121 - 7.5 * size, string(after), size, NovaGold);
 }
 
 function NovaPurse_Draw() {
@@ -146,6 +165,7 @@ function NovaPurse_Draw() {
         if (chosen) NovaMenu_Cursor(px - 22, 145, 44, 64);
     }
     var hints = [NovaHint_Select(Say("play.bag.give")), {binding: NovaBinding(NovaVerb_Back), label: Say("menus.hint.back")}];
+    hints[0].price = {number: string(Purse.amount), change: 0};
     for (var i = 0; i < 2; i++) hints[i].wire = NovaWireTap.Purse + 10 + i;
     NovaMenu_Hints(hints, "");
     NovaUI_End();
