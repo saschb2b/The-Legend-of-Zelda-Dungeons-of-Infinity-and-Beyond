@@ -28,7 +28,7 @@ for (var i = 0; i >= 0; i = beyond_party_next(i))
 
 In C++ that is `party.next(hero)`. A set of them is a number with a bit for each place, for example who shares a picture.
 
-The colours are green, red, blue and violet, made in the same way: his cap, the line of his card, the lamp of his controller, his crystal. **A colour is never alone.** One to four small stones say the same, for people who cannot tell two of the colours apart: on his card, over his head after he has come in, on the map, and with more than two also over his hearts in a picture of his own.
+The colours are green, red, blue and violet, made in the same way: his cap, the line of his card, the lamp of his controller, his crystal. **A colour is never alone.** One to four small stones say the same, for people who cannot tell two of the colours apart: on his card, over his head after he has come in, and on the map. In HD-2D the stones also stand over his own hearts with more than two players or on **Always split**.
 
 ## Whose moment it is
 
@@ -56,12 +56,14 @@ The first one plays with anything: keys, mouse, fingers and every controller tha
 
 Whoever presses something when all places are taken gets none, and `beyond_party_knocks()` says so for one step. A line in the middle answers, where two pictures meet, or at the lower edge of a picture for all (`NovaPartySight_DrawFull`).
 
-Another controller is always somebody else as long as there is room for one more. But somebody alone changes from the keys to a controller, too, and back. So keys and a controller are two people only while both are in use, and so are a finger and a controller:
+Another controller is always somebody else as long as there is room for one more. But somebody alone changes from the keys to a controller, too, and back. So keys and a controller are two people only while both are in use, and so are a finger and a controller except on Android.
 
 | What the first one has was used | A button or key that does something | A stick, the cross, or a key for walking |
 | --- | --- | --- |
 | in the last second | somebody else | somebody else, but a stick is nobody |
 | before that, or only in a menu | he goes on with it | he goes on with it |
+
+On an Android touch screen, the first player's controller keeps its place while the game reads the touch buttons. Neither can invite the other or take a guest's place. A second controller still joins as usual.
 
 A friend who presses while the first one rests has his hero for a moment. The first one soon touches what he had. If that is within four seconds, and hers is a controller that nobody had touched in this adventure, she steps out of him, and he has his hero back. In every other case she presses again while he plays. If it is in doubt nobody comes, because somebody alone with a keyboard and a controller must never get a second hero. While he has the pause page open somebody alone may take up anything. On every other page his own goes on, and whoever has pressed something else comes in if it closes within thirty seconds. A short pulse answers the press straight away.
 
@@ -107,7 +109,9 @@ Then every device calculates the whole game, and what both press comes to it ste
 
 ## Their picture
 
-There are as many pictures as rooms in which somebody is, not as many as heroes. Whoever is in one room with others shares a picture with them, unless they are far from each other in a large one, or he has a page open.
+On one device, **Options > Display > Split screen** starts on **Dynamic**. Players in one room share a picture unless they are far apart or have a page open. **Always split** gives each player a picture even when they are close. Both views read `[Display] AlwaysSplit` in `options.ini`. Only 1 keeps the views apart. Restoring Display defaults sets it to 0.
+
+A shared scene, the tent, players at the same table and a fallen friend following a hero still use their usual picture. The delay before rejoining and the shortcut into a neighbour’s picture at a door apply to Dynamic. On separate devices `NovaPartySight_LookAlone` chooses the picture before any local grouping.
 
 `NovaPartySight.gml` says before each picture (`NovaPartySight_Look`) who is together, where the eye of each is, and how far the pictures have come on their way from one division of the window to the next. `WindowParts` works out where each of them lies, and `Split` draws them one after the other. Each hero has an `HdView` of his own that goes on from picture to picture.
 
@@ -170,6 +174,7 @@ Whoever stands still beside a wall feels for himself whether air comes through i
 ## Trying it
 
 ```sh
+python3 tools/beyond.py tour split-screen split-screen-again --pictures
 python3 tools/beyond.py shot two --at 1:start --input 240:12:244 --shots 296,310,420 -- --second 300:1:306
 ```
 

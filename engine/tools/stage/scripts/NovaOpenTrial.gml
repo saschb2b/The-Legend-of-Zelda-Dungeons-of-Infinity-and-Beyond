@@ -1,0 +1,62 @@
+// The loopback harness is the only program with this script and a test relay.
+// It supplies fresh anonymous players. No saved game or private invitation is loaded.
+function NovaOpen_Fixture(row = 0, willing = true, point = 0) {
+    if (!NovaOpen_Start(row, willing)) throw "open trial needs its isolated service";
+    global.NovaOpenGame.mark = point;
+}
+
+// The parent cuts the connection at the guest's own transaction or actual room
+// transition. This works even if one of the games takes longer to start.
+function NovaOpen_Watch() {
+    var game = global.NovaOpenGame;
+    if (!instance_exists(oGame)) { NovaOpen_Step(); return; }
+    var point = game[$ "mark"] ?? 0;
+    if (point == 0) return;
+    if ((point == 1 && game.pending != undefined && game.pending.kind == NovaOpenAct.Sale) ||
+        (point == 2 && game.delivered >= 2 && oCamera.RoomTransition != NONE)) {
+        beyond_open_mark(point);
+        game.mark = 0;
+    }
+}
+
+function NovaOpen_Tell() {
+    var game = global.NovaOpenGame;
+    if (game == undefined || !instance_exists(oLink)) throw "no open adventure";
+    var bag = global.Inventory.ItemData, potions = 0;
+    for (var b = 0; b < array_length(global.Inventory.Bags); b++) {
+        var pack = global.Inventory.Bags[b];
+        for (var s = 0; s < pack.SlotCount; s++) {
+            var slot = pack.Slots[s];
+            if (slot.ItemClass == ItemClass.Potion && slot.ItemIndex == 1) potions += slot.Amount;
+        }
+    }
+    show_debug_message("[open] " + string(oNovaStage.Frame) + " state " + string(beyond_open_info(NovaOpenField.State))
+        + " term " + string(beyond_open_info(NovaOpenField.Term)) + " host " + string(beyond_open_info(NovaOpenField.Host))
+        + " members " + string(beyond_open_info(NovaOpenField.Members)) + " nearby " + string(beyond_open_info(NovaOpenField.Nearby))
+        + " floor " + string(global.Level.Index) + " room " + string(global.CurrentRoomIndex)
+        + " x " + string(round(oLink.x - global.CurrentRoomX)) + " y " + string(round(oLink.y - global.CurrentRoomY))
+        + " remote " + string(beyond_open_other(0, 0)) + " last " + string(beyond_open_info(NovaOpenField.Receipt))
+        + " deliveries " + string(game.delivered) + " purse " + string(bag[ItemClass.Rupee].Amount + oHUD.AddRupees)
+        + " potions " + string(potions) + " sword " + string(instance_exists(oSword))
+        + " travel " + string(oCamera.RoomTransition != NONE));
+}
+
+function NovaOpen_Coins() {
+    var pile = NovaRules_Thing("Rupee", 0, 0, UPPER);
+    pile.Amount = 60;
+}
+
+function NovaOpen_Admit() {
+    if (global.NovaOpenGame.delivered != 2) throw "the host has not finished shopping";
+    beyond_open_mark(3);
+}
+
+function NovaOpen_Back() {
+    global.NovaOpenGame.leaving = true;
+    if (!NovaOpen_Rejoin()) throw "the former host could not rejoin";
+}
+
+function NovaOpen_Part() {
+    global.NovaOpenGame.leaving = true;
+    beyond_open_leave();
+}

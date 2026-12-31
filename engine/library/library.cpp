@@ -50,6 +50,7 @@ void add_library(Scripts& scripts) {
     add_overlay_functions(scripts);
     add_journey_functions(scripts);
     add_net_functions(scripts);
+    add_open_functions(scripts);
     add_party_functions(scripts);
 }
 

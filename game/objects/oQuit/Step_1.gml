@@ -1,3 +1,5 @@
+if(global.NovaOpenGame != undefined && !NovaOpen_Depart()) exit;
+
 audio_stop_all();
 NovaTell_Quit(QuitTo);
 
@@ -20,6 +22,7 @@ instance_destroy(self);
 gc_collect();
 
 global.SaveLevel = false;
+if(global.NovaOpenGame != undefined) NovaOpen_Finish();
 
 switch(QuitTo){
 	case 0:
