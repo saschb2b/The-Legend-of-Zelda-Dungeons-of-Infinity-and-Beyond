@@ -8,6 +8,12 @@
 #include <filesystem>
 #include <string_view>
 #include <system_error>
+
+// These Homebrew Launchers own the running program. There is no child process or executable replacement.
+#if defined(__3DS__) || defined(__WIIU__) || defined(__vita__)
+#define BEYOND_NO_SUBPROCESSES
+#endif
+
 #if defined(_WIN32) && !defined(BEYOND_XBOX)
 #include <windows.h>
 #include <tlhelp32.h>
@@ -15,7 +21,7 @@
 #include <switch.h>
 #elif defined(__EMSCRIPTEN__)
 #include <emscripten.h>
-#elif !defined(_WIN32)
+#elif !defined(_WIN32) && !defined(BEYOND_NO_SUBPROCESSES)
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/stat.h>
@@ -30,7 +36,7 @@
 #include "system/switch.h"
 
 // Whether a program can start another one as Unix does it.
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__) && !defined(__SWITCH__) && !defined(__IPHONEOS__)
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__) && !defined(__SWITCH__) && !defined(__IPHONEOS__) && !defined(BEYOND_NO_SUBPROCESSES)
 #define BEYOND_STARTS_OTHERS
 #endif
 
@@ -185,7 +191,7 @@ void tell_windows([[maybe_unused]] const std::string& version) {
 
 bool replace_program(const std::string& program, const std::string& fresh, std::string& error) {
     std::error_code problem;
-#if defined(BEYOND_XBOX)
+#if defined(BEYOND_XBOX) || defined(BEYOND_NO_SUBPROCESSES)
     (void)program;
     (void)fresh;
     problem = std::make_error_code(std::errc::operation_not_supported);
@@ -255,7 +261,7 @@ void remove_replaced_program([[maybe_unused]] const std::string& program) {
 }
 
 bool start_again(const std::string& program, [[maybe_unused]] char** arguments) {
-#if defined(BEYOND_XBOX)
+#if defined(BEYOND_XBOX) || defined(BEYOND_NO_SUBPROCESSES)
     (void)program;
     return false;
 #elif defined(_WIN32)
@@ -385,7 +391,7 @@ void Trial::stop() {
 }
 
 void keep_files_to_ourselves() {
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__SWITCH__)
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__SWITCH__) && !defined(BEYOND_NO_SUBPROCESSES)
     std::error_code problem;
     for (fs::directory_iterator file("/dev/fd", problem), end; !problem && file != end; file.increment(problem)) {
         const int number = atoi(file->path().filename().c_str());
