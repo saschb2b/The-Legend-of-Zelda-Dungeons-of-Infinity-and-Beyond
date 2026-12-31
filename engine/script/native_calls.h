@@ -54,8 +54,10 @@ template <typename... Arguments>
 Value call_library(int function, Struct& self, Struct& other, Arguments... arguments) {
     if (failed()) return {};
     Slot slots[sizeof...(arguments) + 1];  // the last argument comes first
-    size_t place = sizeof...(arguments);
-    ((slots[--place] = Lent(arguments).slot()), ...);
+    if constexpr (sizeof...(arguments) > 0) {
+        size_t place = sizeof...(arguments);
+        ((slots[--place] = Lent(arguments).slot()), ...);
+    }
     return NativeCall::run(*now.library[function], self, other, slots, static_cast<int>(sizeof...(arguments)));
 }
 // The same for one that does not ask who called it.
