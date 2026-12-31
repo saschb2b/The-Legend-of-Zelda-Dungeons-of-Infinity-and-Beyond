@@ -352,7 +352,7 @@ function NovaSetup_DrawChallengeRows(layout) {
         var focused = i == Focus;
         ui.alpha = before * seen;
         NovaUI_Icon(challenge.icon, challenge.frame, layout.row_x + 5, middle - 8, 16, value != 0 || focused ? 1 : 0.6);
-        NovaUI_Row(layout.row_x + 27, py, 90, height, challenge.label, focused, "", NovaUI_Fitting(challenge.label, layout.value_center - 35 - (layout.row_x + 27), 1.05));
+        NovaUI_Row(layout.row_x + 27, py, layout.value_center - 35 - (layout.row_x + 27), height, challenge.label, focused, "", NovaUI_Fitting(challenge.label, layout.value_center - 35 - (layout.row_x + 27), 1.05));
         var size = NovaUI_Fitting(challenge.values[value], 54);
         NovaUI_Text(layout.value_center + 4, middle - 7.5 * size, challenge.values[value], size, value != 0 || focused ? NovaGold : NovaQuiet, 0.5);
         if (focused) NovaMenu_Arrows(layout.value_center - 29, layout.value_right - 1, middle);

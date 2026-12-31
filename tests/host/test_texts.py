@@ -399,6 +399,22 @@ class GameTests(unittest.TestCase):
         for c in 'ПАУЗ':
             self.assertIn(f'{c} '.encode(), on_glass)
 
+    def test_hebrew_letters_and_names(self):
+        rows = letter_pages.drawings('he')
+        letters = {chr(i) for i in range(0x5d0, 0x5eb)}
+        self.assertEqual(set(rows), letters)
+        for start, stop in [(0, 400), (800, 2400), (2400, 4000)]:
+            self.assertEqual(len({row[start:stop] for row in rows.values()}), len(letters))
+        for font in ['sFont_Blue', 'sNovaLetters', 'sNovaSans', 'sNovaSerif']:
+            self.assertLess(measure.width('י', font), measure.width('ש', font))
+        catalogue = po.read(translations.TEXT / 'he.po')
+        self.assertTrue(catalogue.in_the_game)
+        self.assertEqual(catalogue.field('X-Language-Name'), letter_pages.NAMES['he'])
+        pack = letter_pages.pages(ROOT / 'game')
+        self.assertTrue(set('עברית') <= set(pack['letters/names/signs'].decode()))
+        self.assertTrue(letters <= set((pack['letters/he/signs'] + pack['letters/names/signs']).decode()))
+        self.assertIn('touch/he/glass', pack)
+
     def test_local_drawings_take_priority_over_names(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

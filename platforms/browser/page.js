@@ -32,6 +32,7 @@ function speak(wanted) {
   }
   language = wanted.map(nearest).find(Boolean) ?? 'en';
   document.documentElement.lang = language;
+  document.documentElement.dir = language === 'he' ? 'rtl' : 'ltr';
   for (const element of document.querySelectorAll('[data-say]')) element.textContent = say(element.dataset.say);
 }
 speak(navigator.languages ?? [navigator.language]);
