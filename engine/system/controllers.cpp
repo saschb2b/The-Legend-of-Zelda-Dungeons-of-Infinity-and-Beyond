@@ -236,8 +236,8 @@ void Controllers::set_touch(bool there, const TouchControls::Held& held) {
         slot.touched = true;
     }
     if (!there) {
-        slot.touched = false;
         if (shared_touch_) slot = {};  // no last press of B after the buttons have gone
+        else slot.touched = false;
         stop_pulse();
         return;
     }
@@ -925,6 +925,7 @@ void Controllers::take_up(int slot) {
 }
 
 void Controllers::put_down(int slot) {
+    if (!connected(slot)) return;
     Slot& one = slots_[slot];
     one.stick.clear();
     for (Press& button : one.buttons) button.clear();

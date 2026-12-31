@@ -65,7 +65,8 @@ void Input::begin_step(int64_t step) {
     if (is_blind_click_) pointers.forget_tap();
     is_blind_click_ = false;
     // On a page, a question or a message a finger only means what it touches there. Beside a real controller it brings up no buttons.
-    if (tapped_ && seats.accepts_touch() && !touch.has_page()) touch.set_controller(false);
+    const bool brings_buttons = tapped_ && seats.accepts_touch() && !touch.has_page() && !touch.shown();
+    if (brings_buttons) touch.set_controller(false);
     const TouchControls::Held held = touch.take();
     tapped_beside_ = held.beside || pointers.pressed(0, Pointers::kLeft);
     controllers.set_touch(touch.shown(), held);
@@ -82,7 +83,7 @@ void Input::begin_step(int64_t step) {
                 controllers.set_touch(false, {});
                 break;
             }
-            if (tapped_ && !touch.has_page()) controllers.put_down(slot);
+            if (brings_buttons) controllers.put_down(slot);
         }
     }
     goes_back_ = false;

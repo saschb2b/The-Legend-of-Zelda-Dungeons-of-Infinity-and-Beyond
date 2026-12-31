@@ -17,9 +17,10 @@ struct Phone {
     int joined = kNone, offered = kNone;
     bool knocked = false;
 
-    Phone() {
+    explicit Phone(bool android = true, bool keys = false) {
         input.touch.show();
-        pads.share_touch();
+        if (keys) input.touch.show_never();
+        else if (android) pads.share_touch();
     }
 
     void step(int count = 1, Touch::Use use = Touch::kPlay) {
@@ -66,7 +67,12 @@ void check_change(int idle) {
     const int glass = phone.program.find("Touch");
     check(phone.input.touch.shown() && glass >= 0 && !phone.pads.down(glass, Controllers::kFirstButton), "the first touch only shows the buttons" + when);
     phone.tap();
-    phone.step(8);
+    int strikes = 0;
+    for (int i = 0; i < 8; i++) {
+        phone.step();
+        if (phone.input.feels(0, glass) && phone.pads.pressed(glass, Controllers::kFirstButton)) strikes++;
+    }
+    check_same(strikes, 1, "the first player's B counts exactly once" + when);
     check_same(phone.joined, kNone, "a quick tap on B never joins" + when);
     check_same(phone.input.controller_in_hand(), glass, "the first player takes B" + when);
     pad->button(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, false);
@@ -76,10 +82,50 @@ void check_change(int idle) {
     phone.step();
     check(!phone.input.touch.shown(), "a button returns to the controller at once" + when);
     pad->button(SDL_CONTROLLER_BUTTON_X, false);
-    phone.step(8);
+    int presses = 0;
+    for (int i = 0; i < 8; i++) {
+        phone.step();
+        if (phone.input.feels(0, first) && phone.pads.pressed(first, Controllers::kFirstButton + 2)) presses++;
+    }
+    check_same(presses, 1, "the first player's X counts exactly once" + when);
     check_same(phone.input.controller_in_hand(), first, "the controller is his again" + when);
     check_same(phone.joined, kNone, "neither direction joins" + when);
     check_same(phone.offered, kNone, "neither direction invites" + when);
+}
+
+void check_title(bool keys) {
+    Phone phone(true, keys);
+    const auto pad = make_controller(1, "First");
+    settle(phone.program);
+    take_in_hand(phone.program, *pad);
+    // The title opens the seats but has not yet told the phone of a picture.
+    phone.seats.open();
+    phone.program.step();
+    phone.tap();
+    phone.seats.open();
+    phone.program.step();
+    check(phone.input.anything_pressed(), "the first touch still starts the adventure");
+    check(phone.input.touch.shown() == !keys, "only a phone without letter keys brings up the buttons");
+    if (keys) {
+        phone.step(4);
+        phone.tap();
+        phone.step(2);
+        check(!phone.input.touch.shown() && phone.program.find("Touch") < 0, "letter keys keep the whole screen");
+    }
+}
+
+void check_other_screens() {
+    Phone phone(false);
+    const auto pad = make_controller(1, "First");
+    settle(phone.program);
+    pad->button(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, true);
+    phone.step(12);
+    phone.tap();
+    phone.step(3);
+    phone.tap();
+    phone.step(8);
+    const int glass = phone.program.find("Touch");
+    check(glass >= 0 && phone.joined == glass, "other touch screens keep the local join with a busy controller");
 }
 
 void check_alternating() {
@@ -298,6 +344,9 @@ int main() {
     ignore_real_controllers();
     check_change(0);
     check_change(70);
+    check_title(false);
+    check_title(true);
+    check_other_screens();
     check_alternating();
     check_friends();
     check_pages();
