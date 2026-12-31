@@ -5253,8 +5253,8 @@ msgstr "Immer"
 
 #. Options > Display. Two lines below Split screen, or seven beside it on a phone.
 msgctxt "options.split_screen.help"
-msgid "In local co-op, Dynamic joins your views when you get close. Always split keeps a view for each player."
-msgstr "Spielt ihr an einem Gerät, zeigt „Dynamisch“ euch ein Bild, wenn ihr euch nähert. „Immer“ hält die Bilder getrennt."
+msgid "In local co-op, Dynamic joins views up close. Always split keeps them apart."
+msgstr "Im lokalen Koop vereint „Dynamisch“ eure Bilder, wenn ihr euch nähert. „Immer“ trennt sie."
 
 msgctxt "options.gore"
 msgid "Blood and remains"

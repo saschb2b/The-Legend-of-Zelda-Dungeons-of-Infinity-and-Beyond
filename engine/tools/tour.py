@@ -288,9 +288,13 @@ WALKS = {
     'split-screen': ('new', play(0, 1), '''
         [room 4] [clear] [most 4] [near 115 148] up +20 2A +50 @together [call NovaSplitCheck 3]
         SELECT +12 down A R up*4 =at_0 @dynamic right =at_1 @always B B +45 =playing @two [call NovaSplitCheck 1 2]
-        [call NovaParty_Come -1] +45 @three [call NovaSplitCheck 1 2 4] [call NovaParty_Come -1] +45 @four [call NovaSplitCheck 1 2 4 8]'''),
+        [call NovaParty_Come -1] +45 @three [call NovaSplitCheck 1 2 4] [call NovaParty_Come -1] +45 @four [call NovaSplitCheck 1 2 4 8]
+        [call NovaParty_Part 2] +95 @gap [call NovaSplitCheck 1 2 8]'''),
     'split-screen-again': ('split-screen', play(0, 1), '''
-        [room 4] [clear] [near 115 148] up +20 2A +50 @kept [call NovaSplitCheck 1 2] START +30 =inventory @bag [call NovaSplitCheck 1 2] B +30 =playing
+        [room 4] [clear] [near 115 148] up +20 2A +50 @kept [call NovaSplitCheck 1 2]
+        [as 1 call HealthAdd -16] +95 @fallen [call NovaSplitCheck 3] A +145 @raised [call NovaSplitCheck 1 2]
+        [as 1 room 6] +35 @apart [call NovaSplitCheck 1 2] [as 1 room 4] +45 @back [call NovaSplitCheck 1 2]
+        START +30 =inventory @bag [call NovaSplitCheck 1 2] B +30 =playing
         SELECT +12 down A R up*4 =at_1 X =asks_row_0 down A =at_0 @reset B B +50 =playing @together [call NovaSplitCheck 3]'''),
     'options': ('book', MENU, OPTIONS.format(display=DISPLAY_HD)),
     'options-flat': ('book', MENU, OPTIONS.format(display=DISPLAY_FLAT)),

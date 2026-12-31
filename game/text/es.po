@@ -5258,8 +5258,8 @@ msgstr "Siempre"
 
 #. Options > Display. Two lines below Split screen, or seven beside it on a phone.
 msgctxt "options.split_screen.help"
-msgid "In local co-op, Dynamic joins your views when you get close. Always split keeps a view for each player."
-msgstr "Al jugar en el mismo dispositivo, «Dinámica» une las vistas al acercarse. «Siempre» las mantiene separadas."
+msgid "In local co-op, Dynamic joins views up close. Always split keeps them apart."
+msgstr "En cooperativo local, «Dinámica» une las vistas al acercarse. «Siempre» las separa."
 
 msgctxt "options.gore"
 msgid "Blood and remains"

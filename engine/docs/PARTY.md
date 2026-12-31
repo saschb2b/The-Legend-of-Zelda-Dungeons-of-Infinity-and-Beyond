@@ -28,7 +28,7 @@ for (var i = 0; i >= 0; i = beyond_party_next(i))
 
 In C++ that is `party.next(hero)`. A set of them is a number with a bit for each place, for example who shares a picture.
 
-The colours are green, red, blue and violet, made in the same way: his cap, the line of his card, the lamp of his controller, his crystal. **A colour is never alone.** One to four small stones say the same, for people who cannot tell two of the colours apart: on his card, over his head after he has come in, on the map, and with more than two also over his hearts in a picture of his own.
+The colours are green, red, blue and violet, made in the same way: his cap, the line of his card, the lamp of his controller, his crystal. **A colour is never alone.** One to four small stones say the same, for people who cannot tell two of the colours apart: on his card, over his head after he has come in, and on the map. In HD-2D the stones also stand over his own hearts with more than two players or on **Always split**.
 
 ## Whose moment it is
 

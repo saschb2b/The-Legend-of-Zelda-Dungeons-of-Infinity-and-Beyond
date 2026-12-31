@@ -221,7 +221,11 @@ function NovaPicture_Draw() {
     if (prompts) NovaPartyLight_Invite(layout);
     NovaArcade_Prompts(layout);
     if (!common) {
-        if (NovaParty_IsOn() && !modal) NovaPartyCrystal_DrawHere(layout);
+        if (NovaParty_IsOn() && !modal) {
+            // In a small room both halves may show the same fight. Mark the hero of each view as they join.
+            if (global.NovaAlwaysSplit && !beyond_party_apart() && own == 1 && global.NovaSight != undefined) NovaPartySight_DrawSign(layout, global.NovaSight, beyond_party_now());
+            NovaPartyCrystal_DrawHere(layout);
+        }
         NovaPartySight_DrawWords(layout);
     }
 

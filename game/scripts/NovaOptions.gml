@@ -257,8 +257,8 @@ function NovaOption_Info(row) {
         case "extended_view": return {label: Say("options.extended_view"), kind: "choice", names: SayAll("options.extended_view"), fallback: 0, help: Say("options.extended_view.help")};
         case "crt": return {label: Say("options.crt"), kind: "toggle", fallback: 0, help: Say("options.crt.help")};
         case "square_pixels": return {label: Say("options.square_pixels"), kind: "toggle", fallback: 0, help: Say("options.square_pixels.help")};
-        case "split_screen": return {label: Say("options.split_screen"), kind: "choice", names: SayAll("options.split_screen"), fallback: 0, help: Say("options.split_screen.help")};
         case "run_timer": return {label: Say("options.run_timer"), kind: "toggle", fallback: 0, help: Say("options.run_timer.help")};
+        case "split_screen": return {label: Say("options.split_screen"), kind: "choice", names: SayAll("options.split_screen"), fallback: 0, help: Say("options.split_screen.help")};
         case "integer_scale": return {label: Say("options.integer_scale"), kind: "toggle", fallback: 0, help: Say("options.integer_scale.help")};
         case "gore": return {label: Say("options.gore"), kind: "toggle", fallback: 1, help: Say("options.gore.help")};
         case "full_screen": return {label: Say("options.full_screen"), kind: "toggle", fallback: 1, help: Say("options.full_screen.help")};

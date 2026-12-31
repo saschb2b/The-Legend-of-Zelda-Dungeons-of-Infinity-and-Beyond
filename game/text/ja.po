@@ -5160,8 +5160,8 @@ msgstr "常に分割"
 
 #. Options > Display. Two lines below Split screen, or seven beside it on a phone.
 msgctxt "options.split_screen.help"
-msgid "In local co-op, Dynamic joins your views when you get close. Always split keeps a view for each player."
-msgstr "同じ本体で遊ぶとき、「自動」では近づくと画面が一つに戻ります。「常に分割」では近づいても別々です。"
+msgid "In local co-op, Dynamic joins views up close. Always split keeps them apart."
+msgstr "同じ本体で遊ぶとき、「自動」では近づくと一画面に戻ります。「常に分割」なら別々のままです。"
 
 msgctxt "options.gore"
 msgid "Blood and remains"

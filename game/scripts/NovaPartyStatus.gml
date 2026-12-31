@@ -178,9 +178,8 @@ function NovaPartyStatus_Worn(x, y) {
 
 // ---- Who it is
 
-// Whose picture this is if there may be more than two of them, or -1. Then everybody has to find his own among several at one glance, so his stones stand over the hearts of a picture that he
-// has for himself, too
-function NovaPartyStatus_Whose() { return NovaParty_IsOn() && !beyond_party_apart() && beyond_party_size() > 2 ? beyond_party_now() : -1; }
+// Put his stones over the hearts when there are several pictures to choose from, or two of the very same room.
+function NovaPartyStatus_Whose() { return NovaParty_IsOn() && !beyond_party_apart() && (global.NovaAlwaysSplit || beyond_party_size() > 2) ? beyond_party_now() : -1; }
 
 // A line in his colour with a stone in it, or with as many as his place says
 function NovaPartyStatus_Line(x, y, width, who) {
