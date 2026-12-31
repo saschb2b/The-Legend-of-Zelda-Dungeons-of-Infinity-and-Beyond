@@ -123,6 +123,10 @@ function NovaThing_NewSpot() { return {place: -1, next: -1, look: 0, waits: 0, m
 // Which of its places a word has, in `spot.place`. What only goes by behind it moves nothing. Answers how much of it is there now.
 // If none is free it has the first, unless it must fit. `boxes` are more that it keeps away from
 function NovaThing_FollowSpot(spot, places, layout, scale, thing = noone, boxes = [], must_fit = false) {
+    // A third friend can leave while the word is still going. And when his Lift takes the place of a Throw, move the Throw at once.
+    if (max(spot.place, spot.next) >= array_length(places)) spot.place = -1;
+    if (spot.place >= 0 && beyond_party_size() > 2 && NovaParty_PlaceOf(thing) >= 0 && thing.NovaDoes == NovaPartyDoes.Rides
+        && NovaUI_Room(places[spot.place], boxes) < -0.5) spot.place = -1;
     var look = spot.place < 0 || --spot.look <= 0;
     if (must_fit || look) {
         if (look) spot.look = 6;
