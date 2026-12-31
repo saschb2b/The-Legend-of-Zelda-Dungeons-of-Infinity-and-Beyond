@@ -27,7 +27,7 @@ function NovaPartyStatus_Draw(layout, who, there, corner) {
     NovaPartyStatus_MakeFigure(status);
     var card = {who: who, x: 0, y: 0, small: rows - 1}, height = layout.stage_height / scale;
     if (beside) {
-        var bar = layout.beside / scale, free = max(bar - NovaSidesWidth - 12, (bar - NovaSidesWidth) / 2);
+        var bar = layout.beside / scale, free = NovaSides_Inset(layout, bar);
         card.x = side == 0 ? free - bar : width + bar - free - NovaSidesWidth;
         card.y = rows == 1 ? (height - NovaSidesHeight) / 2 : lerp(NovaPartyEdge, height - NovaPartyEdge - NovaPartyStatus_SmallHigh(status, card), row / (rows - 1));
         half.clear = 0; // nobody stands behind it

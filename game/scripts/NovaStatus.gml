@@ -381,8 +381,9 @@ function NovaStatus_Kept() {
 
 function NovaStatus_Things(status, share) {
     var items = global.Inventory.ItemData;
-    var shown = array_concat([share.gap, share.raised, share.band, share.middle, share.folded, share.first, share.from, oHUD.MagicW, items[ItemClass.Rupee].Amount, items[ItemClass.Bombs].Amount[0], items[ItemClass.Arrows].Amount[0], items[ItemClass.Key].Amount,
+    var shown = array_concat([share.gap, share.raised, share.folded, share.first, share.from, oHUD.MagicW, items[ItemClass.Rupee].Amount, items[ItemClass.Bombs].Amount[0], items[ItemClass.Arrows].Amount[0], items[ItemClass.Key].Amount,
         Inventory_MaxAmount(ItemClass.Bombs), Inventory_MaxAmount(ItemClass.Arrows), items[ItemClass.MasterKey].Owns[0], NovaStatus_MagicBlinks(status)], status.parts);
+    if (share.raised) array_push(shown, share.band, share.middle);
     if (Inventory_ItemIsEquiped) {
         var item = Inventory_EquipedItem;
         array_push(shown, item.ItemClass, item.ItemIndex, item.Amount, NovaUI_GlyphKey(NovaBinding("item")), Known.item_button);
