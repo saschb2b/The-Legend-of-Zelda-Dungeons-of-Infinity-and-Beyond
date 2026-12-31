@@ -121,6 +121,13 @@ public:
     bool any() const;
     // Whether the device has buttons of its own, so that there is no keyboard: a handheld or a phone.
     bool are_built_in() const { return has_own_; }
+    // A touch screen on Android belongs to the player of the first controller, even while both are in use.
+    void share_touch() { shared_touch_ = true; }
+    bool shares_touch() const { return shared_touch_; }
+    // A new physical press or push, excluding the extra step of a press when the player changes devices.
+    bool starts(int slot) const { return connected(slot) && slots_[slot].starts; }
+    // On the way to the touch screen, let go of what the player still holds on the controller until he presses again.
+    void put_down(int slot);
     // Before each step: those buttons, a controller called "Touch" in a free slot as long as they are `there`.
     void set_touch(bool there, const TouchControls::Held& held);
     // A key of a gamepad that Android knows no device of, as it numbers them, or below 0 when it is let go (take_pad_keys). They make a controller of their own, until
@@ -181,6 +188,8 @@ private:
         double axes[kLastAxis - kFirstAxis + 1] = {};
         double slow_axes[kLastAxis - kFirstAxis + 1] = {};  // where they have been a moment ago
         bool moves = false;
+        bool starts = false;
+        bool first_read = true;     // also after a loss of focus: a stick already away from the middle is no new push
         Press stick;                // either of them, pushed away from the middle
         int hides = 0;              // for so many steps scripts see both in the middle (take_up)
         bool types = false;         // keys as well (may_type)
@@ -232,6 +241,7 @@ private:
     std::unique_ptr<SteamPads> steam_;
     double touched_at_ = -1;         // when somebody had a thumb on the pads of one of these
     int pause_ = 0;                  // steps until the touch screen may take the first slot
+    bool shared_touch_ = false;
     bool pulsing_ = false;           // the phone
     bool devices_ = false;
     ControllerFamily family_ = ControllerFamily::kAutomatic;

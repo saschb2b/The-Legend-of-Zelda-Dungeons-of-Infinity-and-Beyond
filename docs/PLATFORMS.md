@@ -89,7 +89,7 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 **On one screen**, up to four can play on any system. Press a button on another controller while you play. Another hero steps out of Link, with a colour and a sign of their own. In one room you share the picture. In different rooms each room gets its part of it, and with three the map of the floor stands in the fourth. HD-2D draws all these rooms at once, so on a slow device it has fewer places, but always two. The flat view has four everywhere.
 
-**Touch buttons with a controller.** During a shared-screen adventure, touching the game can bring the buttons back. Pressing one while the controller is in use can add a second player. You can tap a menu without bringing the buttons back.
+**Touch buttons with a controller.** Tap during play to bring back the buttons. Tapping a menu still chooses what you touch. On Android the screen and your controller play the same hero. Press a button or push a stick on your controller to hide the touch buttons again. A friend can join with another controller. On other touch screens a friend can also join by using the touch buttons while you play with the controller.
 
 **On separate devices**, up to four of you can play. Everyone needs the same version. On the same home network, use the installed game. Over the internet, use the Windows, macOS or Linux download.
 

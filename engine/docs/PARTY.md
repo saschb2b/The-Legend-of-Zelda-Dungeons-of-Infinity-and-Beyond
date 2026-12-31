@@ -56,12 +56,14 @@ The first one plays with anything: keys, mouse, fingers and every controller tha
 
 Whoever presses something when all places are taken gets none, and `beyond_party_knocks()` says so for one step. A line in the middle answers, where two pictures meet, or at the lower edge of a picture for all (`NovaPartySight_DrawFull`).
 
-Another controller is always somebody else as long as there is room for one more. But somebody alone changes from the keys to a controller, too, and back. So keys and a controller are two people only while both are in use, and so are a finger and a controller:
+Another controller is always somebody else as long as there is room for one more. But somebody alone changes from the keys to a controller, too, and back. So keys and a controller are two people only while both are in use, and so are a finger and a controller except on Android.
 
 | What the first one has was used | A button or key that does something | A stick, the cross, or a key for walking |
 | --- | --- | --- |
 | in the last second | somebody else | somebody else, but a stick is nobody |
 | before that, or only in a menu | he goes on with it | he goes on with it |
+
+On an Android touch screen, the first player's controller keeps its place while the game reads the touch buttons. Neither can invite the other or take a guest's place. A second controller still joins as usual.
 
 A friend who presses while the first one rests has his hero for a moment. The first one soon touches what he had. If that is within four seconds, and hers is a controller that nobody had touched in this adventure, she steps out of him, and he has his hero back. In every other case she presses again while he plays. If it is in doubt nobody comes, because somebody alone with a keyboard and a controller must never get a second hero. While he has the pause page open somebody alone may take up anything. On every other page his own goes on, and whoever has pressed something else comes in if it closes within thirty seconds. A short pulse answers the press straight away.
 

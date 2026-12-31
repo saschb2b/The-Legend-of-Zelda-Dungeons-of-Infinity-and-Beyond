@@ -258,6 +258,7 @@ GitHub builds with GCC 13 and Clang 18 and runs `tests` without the game. It see
 Keep these unless the requested change revises them. Look and size of pages: key `interface`.
 
 - **By the letters:** A interacts and confirms, B swings the sword and closes, X uses the item, Y opens the map (as printed on the controller; SNES places are an option). Shop entry uses A; B closes without buying or submitting.
+- **On Android**, the screen and the first controller always play the same hero, even when used together. A tap during play brings back the touch buttons. Using the controller hides them again. A second controller can still join.
 - **Two sticks:** From above, Link looks where the left stick points most; pushing the right stick strikes that way while he walks on, and holding keeps striking. With B he stands and charges as on the SNES; two sticks are for walking and striking at once. On by default, one row in **Options > Controls** switches it off (not an accessibility option). Behind Link it stays the camera.
 - **Keys:** W, A, S, D walk, J, K, L are B, A, X, and all keys of the original work besides them (`NovaKeys.gml`). A sign names the one in use. K and Alt take the marked answer, J and Escape say no.
 - **Up and down win:** a press between two directions never changes a setting.

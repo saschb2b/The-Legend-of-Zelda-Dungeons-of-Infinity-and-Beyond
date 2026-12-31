@@ -17,6 +17,10 @@ bool Input::start(bool devices) {
     devices_ = devices;
     if (devices && made_for_fingers()) touch.show();
     if (has_buttons_beside_screen()) touch.show_never();
+#if defined(__ANDROID__)
+    else if (touch.shown()) controllers.share_touch();
+#endif
+    if (!devices && environment("BEYOND_TEST_ANDROID_TOUCH") == "1") controllers.share_touch();
     // Fingers and mouse are told apart here.
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
@@ -31,6 +35,7 @@ void Input::set_focus(bool focused) {
     window_focused_ = focused;
     if (focused) return;
     lost_ = true;
+    if (controllers.shares_touch()) finger_came_ = goes_back_ = false;
     echoes_.forget();
     keyboard.release_all();
     pointers.release_all();
@@ -65,16 +70,32 @@ void Input::begin_step(int64_t step) {
     tapped_beside_ = held.beside || pointers.pressed(0, Pointers::kLeft);
     controllers.set_touch(touch.shown(), held);
     if (goes_back_ && hand_ != kKeys) controllers.tap(std::max(hand_, 0), Controllers::kSelect);
-    goes_back_ = false;
     controllers.begin_step(step, window_focused_);
     // One that is back is still his.
     seats.begin_step(controllers, keyboard, hand_ == kNobody ? last_controller_ : hand_ == kKeys ? Seats::kKeys : hand_);
+    if (controllers.shares_touch() && touch.shown() && !plays_apart()) {
+        for (int slot = 0; slot < Controllers::kSlots; slot++) {
+            if (!controllers.connected(slot) || controllers.is_touch(slot) || !seats.feels(0, slot)) continue;
+            // Going back on the phone also sends a synthetic SELECT. Only a fresh press on his pad takes the screen back.
+            if (controllers.starts(slot) && !goes_back_ && focused_) {
+                touch.set_controller(true);
+                controllers.set_touch(false, {});
+                break;
+            }
+            if (tapped_ && !touch.has_page()) controllers.put_down(slot);
+        }
+    }
+    goes_back_ = false;
     follow_hand(step);
 }
 
 // True if it belongs to the buttons on the touch screen.
 bool Input::give_finger(int64_t finger, float x, float y, bool comes, bool leaves) {
     if (editor.is_on()) return comes ? editor.down(finger, x, y) : leaves ? editor.up(finger) : editor.move(finger, x, y);
+    if (comes && controllers.shares_touch() && !touch.shown() && seats.accepts_touch() && !touch.has_page()) {
+        touch.show();  // the first tap only brings the buttons, and does not also click on the game
+        return true;
+    }
     return comes ? touch.down(finger, x, y) : leaves ? touch.up(finger) : touch.move(finger, x, y);
 }
 
@@ -235,7 +256,8 @@ bool Input::back_pressed() const {
 
 void Input::arrange(Window& window) {
     // A finger can take the first hero again when somebody beside him takes up a controller.
-    touch.set_controller(controllers.any() && !(seats.accepts_touch() && touch.shown()));
+    const bool using_touch = controllers.shares_touch() && controllers.is_touch(hand_) && !plays_apart();
+    touch.set_controller(controllers.any() && !((seats.accepts_touch() || using_touch) && touch.shown()));
     touch.set_screen(window.touch_screen());
     if (editor.is_on()) editor.follow_window();
     window.show_game_in(touch.game());
@@ -278,6 +300,11 @@ static bool is_typed(SDL_Scancode key) {
 
 void Input::handle(const SDL_Event& event, const Window& window) {
     if (!devices_ || echoes_.take(event, controllers.may_type(), controllers.may_point())) return;
+    if (controllers.shares_touch()) {
+        if ((event.type == SDL_FINGERDOWN || event.type == SDL_FINGERUP || event.type == SDL_FINGERMOTION) &&
+            (!window_focused_ || event.tfinger.touchId == SDL_MOUSE_TOUCHID)) return;
+        if ((event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP) && event.button.which == SDL_TOUCH_MOUSEID) return;
+    }
     switch (event.type) {
         case SDL_MOUSEMOTION:
             if (event.motion.xrel != 0 || event.motion.yrel != 0) mouse_in_use_ = true;
