@@ -498,6 +498,51 @@ const tests = {
     equal([press(), whole, visit.get('screen').title, locked], [true, null, 'Full screen', ['Escape']], 'the second time');
     visit.close();
   },
+  async 'the Home Screen fills the window and a tab leaves room for its bars'() {
+    for (const [mode, height] of [['home-screen', 430], ['none', 371]]) {
+      const visit = await Visit.open(mode, '?left'), canvas = visit.get('canvas');
+      visit.frame.style = 'width:932px;height:430px;border:0';
+      const style = visit.window.document.createElement('style');
+      style.textContent = '#canvas{height:371px}';  // the short height reported by 100dvh
+      visit.window.document.head.append(style);
+      visit.body.add('playing');
+      equal([canvas.clientWidth, canvas.clientHeight], [932, height], mode);
+      visit.close();
+    }
+  },
+  async 'the canvas settles after the last resize of a phone'() {
+    const visit = await Visit.open('none', '?left'), {window} = visit, canvas = visit.get('canvas');
+    let density = 3, changes = 0;
+    Object.defineProperty(window, 'devicePixelRatio', {get: () => density});
+    const resize = () => window.dispatchEvent(new window.Event('resize'));
+    window.addEventListener('resize', () => {  // SDL measures the canvas then, with a single-precision scale
+      ++changes;
+      canvas.width = canvas.clientWidth * Math.fround(density);
+      canvas.height = canvas.clientHeight * Math.fround(density);
+    });
+    const frame = () => new Promise(resolve => window.requestAnimationFrame(resolve));
+    const check = async (width, height, count) => {
+      await frame(), await frame(), await frame();
+      equal([canvas.width, canvas.height, changes], [width, height, count], 'pixels and resizes');
+    };
+    canvas.style = 'width:430px;height:932px';
+    visit.body.add('early');
+    resize();
+    await check(1290, 2796, 1);
+    canvas.style = 'width:932px;height:873px';
+    resize();
+    canvas.style.height = '430px';  // the final height comes later, without a second event
+    await check(2796, 1290, 3);
+    canvas.height = 371 * 3;  // on return the box can be right already
+    window.document.dispatchEvent(new window.Event('visibilitychange'));
+    window.dispatchEvent(new window.Event('pageshow'));
+    await check(2796, 1290, 4);
+    density = 1.3;
+    canvas.style = 'width:1090px;height:710px';
+    resize();
+    await check(1416, 922, 5);  // no second resize on a desktop with a fractional scale
+    visit.close();
+  },
   async 'the button for the full screen lies on none of the program'() {
     const visit = await Visit.open('none', '?left');
     visit.body.add('playing');

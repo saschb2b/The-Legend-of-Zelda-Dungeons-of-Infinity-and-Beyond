@@ -578,6 +578,24 @@ function stayAwake() {
   ask();
 }
 
+// On a phone the canvas can settle after the last resize event. SDL measures it in that event and owns its pixel size.
+function followCanvas(canvas) {
+  // On the iPhone's Home Screen the fixed viewport can already be right while 100dvh still leaves a strip below.
+  if (navigator.standalone) canvas.style.height = '100%';
+  const fit = () => {
+    if (document.hidden || !canvas.hasAttribute('width')) return;  // SDL sets the width when it opens the window
+    const {width, height} = canvas.getBoundingClientRect();
+    const density = Math.fround(devicePixelRatio);  // SDL stores it as a float, which can put a fractional scale one pixel lower
+    const pixels = length => Math.floor(length * density);
+    if (width && height && (canvas.width !== pixels(width) || canvas.height !== pixels(height))) dispatchEvent(new Event('resize'));
+  };
+  // A normal resize reaches SDL before the next frame, even where this observer runs first.
+  const check = () => requestAnimationFrame(fit);
+  if (window.ResizeObserver) new ResizeObserver(check).observe(canvas);
+  document.addEventListener('visibilitychange', check);
+  addEventListener('pageshow', check);
+}
+followCanvas($('canvas'));
 $('canvas').addEventListener('contextmenu', event => event.preventDefault());
 navigator.serviceWorker?.register('offline.js').catch(() => {});
 if (installed) navigator.storage?.persist?.().catch(() => {});
