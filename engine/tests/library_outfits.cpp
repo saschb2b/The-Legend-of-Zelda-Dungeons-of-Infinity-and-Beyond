@@ -22,8 +22,10 @@ Value construct(Call& call) {
     draw.clear(0);
     if (call.whole(1) >= 0) draw.sprite_part(call.whole(1), 0, 0, 0, 2, 2, 0, 0);
     for (int i = 0; i < 80; ++i) {
+        // Stand in for the map marker with a swatch from the dye the builder was given.
+        if (i == 79 && call.whole(2, kNoone) >= 0) draw.sprite_part(call.whole(2), 0, 0, 0, 2, 2, 0, 0);
         const auto sprite = run("sprite_create_from_surface", {surface, 0, 0, 2, 2, false, false, 1, 1});
-        call.scripts().globals().set(i == 0 ? "LinkSpr_Stand_Down" : "LinkSpr_Test" + std::to_string(i), sprite);
+        call.scripts().globals().set(i == 0 ? "LinkSpr_Stand_Down" : i == 79 ? "LinkSpr_MapIcon" : "LinkSpr_Test" + std::to_string(i), sprite);
         run("sprite_add_from_surface", {sprite, surface, 0, 0, 2, 2, false, false});
         run("sprite_collision_mask", {sprite, false, 2, 0, 0, 1, 1, 1, 0});
         run("sprite_set_speed", {sprite, 12, 0});
@@ -35,7 +37,7 @@ Value construct(Call& call) {
     return {};
 }
 
-const Function builder[] = {{"LinkSprites_Construct", 2, 2, construct}};
+const Function builder[] = {{"LinkSprites_Construct", 2, 3, construct}};
 
 void guests(Engine& engine, Packets& guest, Pixels& sheet, int first, int pose) {
     auto& draw = engine.drawing;
@@ -52,11 +54,17 @@ void guests(Engine& engine, Packets& guest, Pixels& sheet, int first, int pose) 
     choices->values = {0, 1, 0, 42};
     engine.scripts.globals().set("LinkCharacterSpr", sheets);
     engine.scripts.globals().set("NovaGuestLooks", choices);
+    const auto dyes = engine.memory.make_array();
+    dyes->values = {kNoone, first, second, kNoone};
+    engine.scripts.globals().set("NovaGuestDyes", dyes);
+    const int marker = engine.scripts.globals().get("LinkSpr_MapIcon").reference().number;
     const auto chosen = WholeState::pack(engine, error);
     looks.prepare(engine, nullptr);
     check(!looks.wearing(0) && !looks.wearing(3), "host and missing choices use the usual poses");
     check(looks.wearing(1) && draw.read_picture(looks.pose(1, pose), 0, pixels) && pixels.rgba[0] == 171, "first guest has the second sheet");
     check(looks.wearing(2) && draw.read_picture(looks.pose(2, pose), 0, pixels) && pixels.rgba[0] == 51, "second guest has the first sheet");
+    check(draw.read_picture(looks.pose(1, marker), 0, pixels) && pixels.rgba[0] == 51, "first guest has the first dye on the map");
+    check(draw.read_picture(looks.pose(2, marker), 0, pixels) && pixels.rgba[0] == 171, "second guest has the second dye on the map");
     looks.finish();
     check(!chosen.empty() && WholeState::pack(engine, error) == chosen && engine.random.state() == dice, "only the drawing changed");
     choices->values[1] = -1;

@@ -79,9 +79,9 @@ Whoever's controller goes is a small light at the side of the nearest friend unt
 
 `NovaGuest.gml` listens once when a guest takes a place, including a friend from a save. Each card reads only its own page buttons. A preview stays on the card until Confirm. Back, walking away and a timeout keep the previous choice. A conversation, a fade or a pause gives the guest the full time again. The adventure continues throughout. Taking another controller does not change an active guest's look. Leaving frees the card, choice and extra palette.
 
-`NovaGuestLooks` holds one index per place for this visit. Minus one keeps the ordinary party colours or the existing online outfit. Only the built-in heroes travel as choices over a wire. The same page turns reach every device through `NovaPartyWire`. A later arrival gets the choices with the game. A selected sheet goes through `Outfits::prepare` in a drawing bank of its own. A missing sheet falls back to the usual poses. The character of the adventure, its collision masks and the settings for sharing files stay as they were.
+`NovaGuestLooks` holds one index per place for this visit. Minus one keeps the ordinary party colours or the existing online outfit. Only the built-in heroes travel as choices over a wire. The same page turns reach every device through `NovaPartyWire`. A later arrival gets the choices with the game. A selected sheet goes through `Outfits::prepare` in a drawing bank of its own. Only the marker in this bank takes the guest’s dye. The map in the game copy keeps its ordinary marker. A missing sheet falls back to the usual poses. The character of the adventure, its collision masks and the settings for sharing files stay as they were.
 
-`tour guest-look guest-keys guest-keep` checks the preview, confirmation on a controller or the keyboard, pause and cancellation. The two programs of `engine/tests/online.py --pictures` check the choice at the start, on the next floor and through a door.
+`tour guest-look guest-keys guest-keep` checks the preview, confirmation on a controller or the keyboard, pause, map and cancellation. The two programs of `engine/tests/online.py --pictures` check the choice at the start, on the next floor and through a door.
 
 ## Each on a device of his own
 

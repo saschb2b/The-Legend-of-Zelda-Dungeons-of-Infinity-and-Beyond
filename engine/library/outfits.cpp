@@ -192,7 +192,8 @@ bool Outfits::make(Engine& engine, int who, Look& look) {
     graphics.set_depth(0);
     const int source = look.sheet >= 0 ? look.sheet : drawing.add_sprite(sheet, 1, 0, 0);
     if (!colours.rgba.empty()) look.palette = drawing.add_sprite(colours, 1, 0, 0);
-    scripts.call(Value::reference(Thing::kScript, build), hero, hero, {0, source});
+    const int dye = look.sheet >= 0 ? read_whole(read_item(globals.find("NovaGuestDyes"), who), kNoone) : kNoone;
+    scripts.call(Value::reference(Thing::kScript, build), hero, hero, {0, source, dye});
     for (auto& pose : saved) {
         Value& value = globals.values[pose.place];
         const int sprite = read_whole(&value, -1);
