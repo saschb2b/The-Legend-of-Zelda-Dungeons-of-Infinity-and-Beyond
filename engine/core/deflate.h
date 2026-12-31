@@ -77,7 +77,7 @@ inline uint32_t adler32(Bytes in) {
     const uint8_t* at = in.data;
     size_t left = in.size;
     while (left >= kSums) {
-        const size_t rounds = std::min(left / kSums, kMost);
+        const size_t rounds = std::min<size_t>(left / kSums, kMost);
         uint32_t sums[kSums] = {}, earlier[kSums] = {};
         for (size_t round = 0; round < rounds; ++round, at += kSums) {
             for (uint32_t i = 0; i < kSums; ++i) {

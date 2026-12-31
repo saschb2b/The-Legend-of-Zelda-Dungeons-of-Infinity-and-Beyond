@@ -222,7 +222,7 @@ bool Interpreter::take_index(const Instruction* i, Slot* r, size_t& place) {
     const Note known = note(i);
     if (known.op == Op::kGetElementAt || known.op == Op::kLendElementAt || known.op == Op::kSetElementAt) {
         place = static_cast<size_t>(i->more.number);
-        return i->more.number < kLongestArray || fail("the index %d is too large", i->more.number);
+        return i->more.number < kLongestArray || fail("the index %d is too large", static_cast<int>(i->more.number));
     }
     const Value index = known.flags & Note::kUsesUpSecond ? Value::adopt(r[i->more.c]) : Value::share(r[i->more.c]);
     return find_index(index, place);
