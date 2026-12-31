@@ -166,6 +166,8 @@ function NovaPurse_Draw() {
     var hints = [NovaHint_Select(Say("play.bag.give")), {binding: NovaBinding(NovaVerb_Back), label: Say("menus.hint.back")}];
     hints[0].price = {number: string(Purse.amount), change: 0};
     for (var i = 0; i < 2; i++) hints[i].wire = NovaWireTap.Purse + 10 + i;
-    NovaMenu_Hints(hints, "");
+    // Give and Back are the two touch targets below the panel. On an upright phone keep them as large as the balances above.
+    var layout = NovaMenu_Layout(), least = NovaTouch_There() ? floor(1.5 * global.NovaUI.pixels) : 0;
+    NovaHint_DrawStrip(hints, layout.hints_right, layout.hints_y, layout.hints_w, 1, true, 10000, least);
     NovaUI_End();
 }
