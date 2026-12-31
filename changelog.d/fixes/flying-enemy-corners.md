@@ -1,1 +1,0 @@
-- **Ghosts and bats fly smoothly past corners in HD-2D.** You can follow their approach even when they cross a wall.

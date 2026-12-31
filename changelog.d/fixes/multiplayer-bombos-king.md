@@ -1,1 +1,0 @@
-- **Bombos Medallion no longer freezes a player in multiplayer.** Using the medallion in the same room as a friend now finishes cleanly, awakens the king at the village grave for whoever cast it, and keeps the powder and wish pond scenes with the player who triggered them.

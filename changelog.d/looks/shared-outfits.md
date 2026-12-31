@@ -1,1 +1,0 @@
-- **Show friends your outfit online.** Turn on Online outfits in Custom files to see what your friends wear. Pick one look to share or keep yours to yourself. Everyone still hears their own music.

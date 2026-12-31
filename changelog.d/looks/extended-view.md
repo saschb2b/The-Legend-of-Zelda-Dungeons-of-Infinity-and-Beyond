@@ -1,1 +1,0 @@
-- **Ultrawide and tall screens show more of the room in HD-2D.** Full is on by default and moves the hearts, equipment and map to the edges. Smaller shadows leave the room visible between the counters and hearts. In Options > Display > Extended view, choose Framed for the earlier layout or Off to hide the extra scenery.
