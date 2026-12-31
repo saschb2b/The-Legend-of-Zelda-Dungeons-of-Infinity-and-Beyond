@@ -1006,7 +1006,11 @@ function TogetherState(page) {
 function MenuState() {
     if (instance_exists(oMenu.ErrorMsgInst)) return "menu message";
     if (oMenu.Update.open) return "menu updates " + oMenu.Update.now.state;
-    if (oMenu.Page == "together") return "menu " + TogetherState(oMenu.Together);
+    if (oMenu.Page == "together") {
+        var row = " row " + string(oMenu.Focus);
+        if (oMenu.Together.page == "couch") row += " " + beyond_in_english(NovaHome_RowName(NovaTogether_CouchRows()[oMenu.Focus]));
+        return "menu " + TogetherState(oMenu.Together) + row;
+    }
     if (oMenu.Page == "options") return "menu " + OptionsState(oMenu.Options) + BehindState();
     if (oMenu.Page == "statistics") return "menu " + StatisticsState(oMenu.Statistics);
     var notice = oMenu.Page == "home" && oMenu.Update.notice != "" ? " notice " + oMenu.Update.notice : "";

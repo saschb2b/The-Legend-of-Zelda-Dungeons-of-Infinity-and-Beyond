@@ -1,6 +1,6 @@
 # Playing together
 
-The same four pictures work at home and over the internet. The browser only offers play on one screen. Other builds open a home invitation as soon as the host sees the pictures. No socket is needed on the menu before that.
+The same four pictures work at home and over the internet. The browser and Xbox UWP only offer play on one screen. The Xbox package can download the game, but the menu hides network play because the package lacks private network access. Network editions open a home invitation as soon as the host sees the pictures. No socket is needed on the menu before that.
 
 ## At home
 
@@ -8,7 +8,7 @@ Guests send a short UDP knock to port 43877, on this computer and by broadcast. 
 
 On iPhone and iPad the system publishes a Bonjour service called `_beyond._udp` with a fresh name. The phones also look for hosts through Bonjour. Other systems ask for the service on multicast DNS port 5353 from each local IPv4 address. They use only the address of the device that answered. A host tells a waiting phone where to knock on port 43878. On Android the multicast lock lasts until a host answers or the invitation closes.
 
-Choose **Together > Invite a friend** on the host. On the other devices choose **Join a friend**, turn the wheels to the same pictures and confirm. Each knock needs its own Yes on the host. A wrong code leaves the wheels where they were. After changing Local Network in Settings, return to the game to repeat the search.
+Open **Online co-op** on each device, or **LAN co-op** on copies limited to the home network. Choose **Invite a friend** on the host. On the other devices choose **Join a friend**, turn the wheels to the same pictures and confirm. Each knock needs its own Yes on the host. A wrong code leaves the wheels where they were. After changing Local Network in Settings, return to the game to repeat the search.
 
 If no knock arrives, check that the host allows the game to receive UDP on port 43877 on the home network. A guest network or a router with client isolation can keep neighbours apart. Use the main network where the devices can talk. Where both computers have internet play, they can also use **Over the internet too**. Discovery stays within the local network and needs no port forwarding.
 

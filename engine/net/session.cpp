@@ -130,6 +130,8 @@ private:
 
 Session::Session(bool pretend) {
     if (!pretend) return;
+    const char* home = SDL_getenv("BEYOND_TEST_HOME");
+    if (home && std::string_view(home) == "off") return;  // test the pages of a copy without network play
     const char* four = SDL_getenv("BEYOND_TEST_FOUR");
     pretend_four_ = four && std::string_view(four) == "1";
     meeting_ = std::make_unique<Pretend>(pretend_four_);

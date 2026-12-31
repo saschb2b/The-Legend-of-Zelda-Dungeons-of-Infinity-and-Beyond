@@ -26,17 +26,44 @@ function NovaTogether_Note(words, y) {
     NovaUI_Text(200, y, words, NovaUI_Fitting(words, 350, 1), NovaQuiet, 0.5);
 }
 
+function NovaTogether_Title() {
+    return beyond_net_internet() ? Say("together.title") : Say("together.lan");
+}
+
 function NovaTogether_DrawChoice() {
-    var step = clamp(NovaMenu_Finger(), 34, 44), first = 112 - 1.5 * step;
-    var words = [Say("together.invite"), Say("together.join"), Say("together.couch")];
-    NovaUI_Panel(85, first - 12, 230, 3 * step + 24);
-    for (var i = 0; i < 3; i++) {
-        var top = first + i * step;
-        NovaUI_Row(111, top + 2, 178, step - 4, words[i], Focus == i, "", NovaUI_Fitting(words[i], 178, 1.25));
-        NovaTap_Row(i, 95, top, 210, step);
+    var words = [Say("together.invite"), Say("together.join")], help = [Say("together.share"), Say("together.enter")];
+    var note = NovaMenu_Block(beyond_net_internet() ? Say("together.network") : Say("together.home"), 302, 42, 0.95, 15);
+    var step = max(53, NovaMenu_Finger()), high = 2 * step + note.height + 42, top = 112 - high / 2, first = top + 10;
+    NovaUI_Panel(35, top, 330, high);
+    for (var i = 0; i < 2; i++) {
+        var py = first + i * step;
+        NovaUI_Text(200, py + 6, words[i], NovaUI_Fitting(words[i], 278, 1.25), Focus == i ? NovaWhite : NovaCream, 0.5);
+        NovaUI_Text(200, py + 27, help[i], NovaUI_Fitting(help[i], 278, 0.95), NovaQuiet, 0.5);
+        NovaTap_Row(i, 45, py, 310, step);
     }
-    NovaMenu_Cursor(97, first + 2 + Focus * step, 206, step - 4);
-    if (Focus != 2 && beyond_net_home() && !beyond_net_internet()) NovaTogether_Note(Say("together.home"), first + 3 * step + 22);
+    NovaMenu_Cursor(47, first + 2 + Focus * step, 306, step - 4);
+    NovaUI_Line(61, first + 2 * step + 6, 278, 0.8, NovaGold);
+    NovaMenu_DrawBlock(note, 200, first + 2 * step + 16, NovaCream, 0.5);
+    NovaMenu_Hints([NovaHint_Select()]);
+}
+
+function NovaTogether_DrawCouch() {
+    var places = NovaParty_Places(), most = beyond_party_most();
+    var detail = Say("together.couch_detail") + "\n" + (places < most ? Say("together.couch_flat", {number: places, all: most}) : Say("together.couch_places", {number: places}));
+    var rows = NovaTogether_CouchRows(), step = clamp(NovaMenu_Finger(), 34, 44), buttons = array_length(rows) * step;
+    var note = beyond_net_can() ? undefined : NovaMenu_Block(Say("together.download"), 314, 40, 0.9, 15);
+    var extra = note == undefined ? 0 : note.height + 6;
+    var help = NovaMenu_Block(detail, 314, 166 - buttons - extra, 1.05, 16);
+    var high = help.height + extra + buttons + 40, top = 112 - high / 2, first = top + high - buttons - 10;
+    NovaUI_Panel(28, top, 344, high);
+    NovaMenu_DrawBlock(help, 200, top + 13, NovaCream, 0.5);
+    if (extra > 0) NovaMenu_DrawBlock(note, 200, top + 19 + help.height, NovaQuiet, 0.5);
+    NovaUI_Line(61, first - 8, 278, 0.8, NovaGold);
+    for (var i = 0; i < array_length(rows); i++) {
+        var py = first + i * step, press = NovaTap_Button(i, 90, py, 220, step);
+        NovaUI_Button(90, py + 3, 220, step - 6, NovaHome_RowName(rows[i]), Focus == i, 1.1, 1, press);
+    }
+    NovaMenu_Cursor(90, first + 3 + Focus * step, 220, step - 6);
     NovaMenu_Hints([NovaHint_Select()]);
 }
 
@@ -138,7 +165,7 @@ function NovaTogether_DrawCode() {
     var names = SayAll("together.things"), middle = wheels ? 112 : 87;
     var shared = Together.page == "code";
     var firewall = Together.page == "host" && state == "open" && beyond_net_firewall();
-    NovaMenu_Heading([Say("together.title"), wheels || guest ? Say("together.join") : Say("together.invite")]);
+    NovaMenu_Heading([NovaTogether_Title(), wheels || guest ? Say("together.join") : Say("together.invite")]);
     if (state == "asking") {
         NovaUI_Panel(60, 75, 280, 74);
         NovaTogether_DrawWait(Say("together.connecting"), 97);
@@ -198,21 +225,10 @@ function NovaTogether_Draw() {
     switch (Together.page) {
         case "code": case "host": case "guest": case "wheels": NovaTogether_DrawCode(); return;
     }
-    NovaMenu_Heading(Say("together.title"));
+    NovaMenu_Heading(Together.page == "couch" ? Say("together.couch") : NovaTogether_Title());
     switch (Together.page) {
         case "choose": NovaTogether_DrawChoice(); break;
-        case "couch":
-            var places = NovaParty_Places(), most = beyond_party_most();
-            var detail = Say("together.couch_detail") + " " + (places < most ? Say("together.couch_flat", {number: places, all: most}) : Say("together.couch_places", {number: places}));
-            var high = array_length(NovaUI_Lines(detail, 290, 1.05)) * 16 * 1.05;
-            var top = 112 - (high + 66) / 2;
-            NovaUI_Panel(38, top, 324, high + 66);
-            var title = Say("together.couch");
-            NovaUI_Text(200, top + 11, title, NovaUI_Fitting(title, 290, 1.25), NovaWhite, 0.5);
-            NovaUI_Line(66, top + 35, 268, 0.8, NovaGold);
-            NovaUI_Paragraph(55, top + 48, detail, 290, 1.05, NovaCream, 0.5, 1, 16);
-            NovaMenu_Hints([]);
-            break;
+        case "couch": NovaTogether_DrawCouch(); break;
         case "internet": case "knock": NovaTogether_DrawQuestion(); break;
         case "failed":
             var words = NovaTogether_Error(Together.why);

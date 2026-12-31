@@ -6,9 +6,29 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#. Main menu row and page heading
+#. Main menu row and page heading for co-op over the internet, one short line
 msgctxt "together.title"
-msgid "Together"
+msgid "Online co-op"
+
+#. Main menu row and page heading for co-op on the same network only, one short line
+msgctxt "together.lan"
+msgid "LAN co-op"
+
+#. Below Invite a friend, how the host shares the code, one line
+msgctxt "together.share"
+msgid "Share a four-picture code."
+
+#. Below Join a friend, how the guest uses the code, one line
+msgctxt "together.enter"
+msgid "Enter your friend’s four pictures."
+
+#. Below the two choices on editions with home and internet play, up to two lines
+msgctxt "together.network"
+msgid "Play on your home network or opt in to internet play."
+
+#. On the split-screen page of a copy without network play, up to two lines
+msgctxt "together.download"
+msgid "For online play, use the Windows, Mac or Linux download."
 
 #. Together and Pause, one row
 msgctxt "together.invite"
@@ -26,9 +46,9 @@ msgid "Tell your friends which four things you see."
 msgctxt "together.join"
 msgid "Join a friend"
 
-#. Together, one row and a heading
+#. Main menu row and page heading for sharing one device, one short line
 msgctxt "together.couch"
-msgid "On one screen"
+msgid "Split-screen co-op"
 
 #. How to join on one screen with another controller
 msgctxt "together.couch_detail"

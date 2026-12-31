@@ -152,27 +152,37 @@ FIRST_PRESS = THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 
 # name: (whose saves it begins with, 'damaged' or 'interrupted' for such a file, with a / one of tests/players, 'new' for a start without any option as well,
 # how it begins, the walk)
 WALKS = {
-    'together-home': (None, MENU, """down down A =together_choose @choose up @couch down down A =wheels_off @wheels B =together_choose"""),
-    'together-missing': (None, MENU, """down down A down A =wheels_off right down A +12 =guest_looking @looking +38 =failed_off @missing A =wheels_off =wheel_1_code_0-2-2-3"""),
-    'together-denied': (None, MENU, """down down A down A =wheels_off A +38 =failed_off @denied B =wheels_off"""),
-    'together-settings': (None, MENU, """down down A down A =wheels_off A +38 =failed_off A +30 =guest_looking +45 =failed_off B =wheels_off"""),
+    # On a copy without network play, Options follows the one co-op row. A second controller joins only in play.
+    'together-offline': (None, MENU, """down*2 =home_row_2_Split-screen_co-op @home down =home_row_3_Options up A =together_couch_off =row_0_New_adventure @couch
+        A =menu_setup_row_3 B =together_couch_off B =home_row_2_Split-screen_co-op A A A +400 =playing =seats_0_light_1
+        SELECT +12 down*3 =pause_row_17 @no-invite B +12 =playing 2START +60 =seats_0_1_light_-1"""),
+    'together-home': (None, MENU, """down*2 =home_row_2_Split-screen_co-op A =together_couch_off @couch B =home_row_2_Split-screen_co-op
+        down =home_row_3_LAN_co-op @home A =together_choose_off @choose down A =wheels_off @wheels B =together_choose_off =row_1 B =home_row_3_LAN_co-op"""),
+    'together-damaged': ('strange/run', MENU, """down*3 A =together_couch_off A =menu_save-error B =together_couch_off =row_0_Continue B =home_row_3_Split-screen_co-op
+        down A =together_choose_off A =menu_save-error A =together_choose_off =row_0 B =home_row_4_LAN_co-op"""),
+    'together-title': (None, MENU, """down*3 =home_row_3_Online_co-op @home A =together_choose_off =row_0 @choose down @join up A +300 =pause_together_host_open @waiting
+        X +24 =internet_open_answer_0 B =host_open B =pause_row_"""),
+    'together-missing': (None, MENU, """down*3 A down A =wheels_off right down A +12 =guest_looking @looking +38 =failed_off @missing A =wheels_off =wheel_1_code_0-2-2-3"""),
+    'together-denied': (None, MENU, """down*3 A down A =wheels_off A +38 =failed_off @denied B =wheels_off"""),
+    'together-settings': (None, MENU, """down*3 A down A =wheels_off A +38 =failed_off A +30 =guest_looking +45 =failed_off B =wheels_off"""),
     'together-near': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +40 =host_open @waiting A =internet_open_answer_0 @internet
         +24 A =host_open @local A +12 =playing"""),
     'together-online': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +40 =host_open X =internet_open_answer_0
         +24 down A =host_open @allowed A +12 =playing"""),
     'together-retry': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +40 =host_open X =internet_open_answer_0
         +24 down A =host_open =service_offline @failed X +8 =host_open =service_online @again A +12 =playing"""),
-    'together-away': (None, MENU, """down down A down A =wheels_off A +38 =internet_failed_answer_0 +24 down A =guest_looking +36 =failed_off B =wheels_off"""),
+    'together-away': (None, MENU, """down*3 A down A =wheels_off A +38 =internet_failed_answer_0 +24 down A =guest_looking +36 =failed_off B =wheels_off"""),
     # A friend over the internet. --together-test makes Robin knock and answers only the code 3-7-0-11.
     'together': (None, MENU, """
-        down down =row_2 @home A =together_choose @choose up A =together_couch_off @couch B =together_choose up A A =internet_off_answer_0 @internet A =together_choose_off A +24 down A =wheels_off @wheels
+        down*2 =row_2_Split-screen_co-op @home A =together_couch_off @couch B =home_row_2 down =row_3_Online_co-op A =together_choose_off @choose
+        up A +24 =internet_off_answer_0 @internet A =together_choose_off =row_1 A +24 down A =wheels_off @wheels
         =wheel_0_code_0-1-2-3 right down A +10 =guest_looking +24 =failed_off @missing B =wheels_off =wheel_1_code_0-2-2-3
         left down*3 right down*5 right up*2 right up*4 =wheel_3_code_3-7-0-11 @code A =guest_looking +26 =guest_joining @joining +44 =guest_together
         [play 0] +300 SELECT +12 up =pause_row_9 @leave A =asks_row_0 @leave-ask B =pause_row_9 A down A +16 =playing"""),
     # Two axes on the same stick, then the keys. A glass stick can have only one finger on it.
     'together-keys': (None, MENU, """
-        down down A right&down =together_choose down A +24 down A right&down =wheel_0_code_0-1-2-3
-        RIGHT DOWN =wheel_1_code_0-2-2-3 ESCAPE =together_choose ENTER =wheel_0_code_0-2-2-3 ESCAPE ESCAPE =menu_home_row_2"""),
+        DOWN*2 ENTER =together_couch_off ESCAPE =home_row_2 DOWN ENTER right&down =together_choose_off =row_0 down A +24 down A right&down =wheel_0_code_0-1-2-3
+        RIGHT DOWN =wheel_1_code_0-2-2-3 ESCAPE =together_choose ENTER =wheel_0_code_0-2-2-3 ESCAPE ESCAPE =menu_home_row_3_Online_co-op"""),
     'together-host': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 =pause_row_7 @invite A +24 down A =host_asking +30 =host_open @waiting
         A +12 =playing SELECT +12 =pause_row_0 @small B +12 =playing +100 =knock_knocking_answer_0 @knock A =pause_row_0 B +190 =knock_knocking_answer_0
         +24 down A +48 =playing SELECT +12 up =pause_row_8 @friends A =asks_row_0 @goodbye down A +14 =playing SELECT +12 down*3 =pause_row_7"""),
@@ -182,22 +192,22 @@ WALKS = {
         SELECT +12 down A =pause_together_code_together @two A +210 =knock_together_answer_0 @finn down A +48 =playing
         SELECT +12 =pause_row_0 @host up*3 =pause_row_15 A =asks_row_0 @one-leaves down A +18 =playing
         SELECT +12 down =pause_row_10 @gap A =pause_together_code_together @empty B =pause_row_10 up*2 =pause_row_8 A =asks_row_0 @all-leave down A +18 =playing SELECT +12 down*3 =pause_row_7"""),
-    'together-four-guest': (None, MENU, """down down A down A +24 down A down*3 right down*6 right up*2 right up*4 =wheel_3_code_3-7-0-11 A +100 =guest_together
+    'together-four-guest': (None, MENU, """down*3 A down A +24 down A down*3 right down*6 right up*2 right up*4 =wheel_3_code_3-7-0-11 A +100 =guest_together
         [play 0] +300 SELECT +12 down =pause_row_9 @guest A =asks_row_0 @leave B =pause_row_9 A down A +16 =playing"""),
     'taps-together': (None, MENU, """
-        110,146 =together_choose 200,146 =together_couch 365,241 =together_choose 200,112 +12 =internet_off 200,197 =wheels_off
+        110,174 =together_choose_off 200,112 +12 =internet_off 200,197 =wheels_off
         74,150 74,150 74,150 158,150 158,150 158,150 158,150 158,150 158,150 242,70 242,70 326,70 326,70 326,70 326,70 =wheel_3_code_3-7-0-11
         295,241 =guest_looking 365,241 =wheels_off 365,241 =together_choose 200,112 =wheels_off =wheel_0_code_3-7-0-11
         365,241 =together_choose +8 200,78 +300 =pause_together_host_open 295,241 +15 =playing +180 =knock_knocking_answer_0 200,163 +50 =playing
         SELECT +16 110,175 =pause_row_8_asks_row_0 200,149 +18 =playing"""),
     # Somebody starts the game for the first time
     'first': (None, MENU, '''
-        =menu_home_row_0 @home down =row_1 down down down @quit =row_4 up*4
+        =menu_home_row_0 @home down =row_1 down*4 @quit =row_5_Quit_game down
         A =menu_setup_row_3 @begin up =row_2 @challenges left =setup_row_2_with_0-0-0000 @explorer right right @second-quest right @master-quest up @bonus-none right*4 @bonus
         up =row_0 @hero right right @hero-monkey right*3 @hero-penguin left*7 X @hero-random down down
         A =menu_challenges_row_0 @survival right down right right @survival-changed R =row_0 @dungeon down right R @restrictions left
         X =asks_row_0 @defaults B =challenges_row_0 X down =asks_row_1 A @restored B =menu_setup B =menu_home
-        down*3 A =options_Game_row_0 B =menu_home X =menu_updates @updates B =menu_home'''),
+        down*4 A =options_Game_row_0 B =menu_home X =menu_updates @updates B =menu_home'''),
     # Five players with runs of every kind
     'book': (None, play(1, 5), THINGS + '''[set global Users.0.Name Mira] [set oHUD BossesDefeated 1] [set global Time_PlayingTotalSaved 6120000000] [set global StartingGear 4]
         [set global ChallengeOptions.0 1] [set global ChallengeOptions.1 1] [set global ChallengeOptions.3 1] [set global ChallengeOptions.6 1] [set global ChallengeOptions.7 1] [set global ChallengeOptions.8 1]
@@ -208,6 +218,10 @@ WALKS = {
         [set global ChallengeOptions.0 2] [set global ChallengeOptions.1 2] [set global ChallengeOptions.2 1] [set global ChallengeOptions.3 2] [set global ChallengeOptions.4 1] [set global ChallengeOptions.5 1]
         [set global ChallengeOptions.6 2] [set global ChallengeOptions.7 2] [set global ChallengeOptions.8 2] [set global Challenges.2 1] [give HeartPiece 0 9] [call User_SaveGame] [room 3] [clear] +60 [call NovaPostcard_Keep]
         [set global UserIndex 3] [call DungeonSeq_Init 3] [set global Users.3.Name Old_fox] [set global LinkCharacterIndex 4] [call User_SaveGame] [set global Users.3.SaveData.Inventory 0] [call User_Save] [set global UserIndex 0] +20'''),
+    # Continue is the first local choice. Cancelling both setup and its replacement question must leave the save in place.
+    'together-saved': ('book', MENU, """=home_row_0_Continue_as_Mira @home down*3 =row_3_Split-screen_co-op A =together_couch_off =row_0_Continue @couch
+        down A =menu_setup_row_3 A =menu_replace_row_0 B =menu_setup_row_3 B =together_couch_off =row_1_New_adventure B =home_row_3_Split-screen_co-op
+        down =row_4_Online_co-op A down A =wheels_off B B =home_row_4_Online_co-op up A =row_0_Continue A +400 =playing"""),
     # The home page of somebody who has played, and all that can be done with players
     'players': ('book', MENU, '''
         =menu_home_row_0 @home down =row_1 A =menu_setup B down A =menu_players @players down down @players-third A =menu_home_row_0 @home-bo
@@ -245,8 +259,8 @@ WALKS = {
     'first-option': (None, ('1 state', 100), '''=Room A +2 =menu_home_row_0_New_adventure'''),
     # What somebody chose before their first adventure is still so in it
     'first-choices': (None, MENU, '''
-        =menu_home_row_0_New up up A down =options_Game_row_1_at_1 A =row_1_at_0 R R =options_Audio_row_0 right*3 =row_0_at_3 left*3 =row_0_at_0 down right*2 =row_1_at_2 left*2 =row_1_at_0 B =menu_home_row_3
-        up*3 A =menu_setup_row_3 A +400 =playing SELECT +8 =pause_row_0 down A down =pause_options_Game_row_1_at_0 R R =options_Audio_row_0_at_0 down =row_1_at_0'''),
+        =menu_home_row_0_New up up A down =options_Game_row_1_at_1 A =row_1_at_0 R R =options_Audio_row_0 right*3 =row_0_at_3 left*3 =row_0_at_0 down right*2 =row_1_at_2 left*2 =row_1_at_0 B =menu_home_row_4
+        down down A =menu_setup_row_3 A +400 =playing SELECT +8 =pause_row_0 down A down =pause_options_Game_row_1_at_0 R R =options_Audio_row_0_at_0 down =row_1_at_0'''),
     # Deletes one, renames one
     'names': ('book', MENU, '''
         down down A X right right A down =asks_row_1 A =menu_players_row_0 @deleted down A down down A X right A L*8 =typed @empty-name
@@ -320,7 +334,7 @@ WALKS = {
     # The statistics are told of the adventure alone (TOLD)
     'benchmark': (None, MENU, '''
         =menu_statistics_row_0 right A up up A R up =options_Display_row_ A +60 @ready +4060 =menu_benchmark_row_0 @result X =row_0_says_Copied @copied right A +800 =benchmark_1_part_3 A =benchmark_1_part_3 @asks
-        B +30 =menu_options_Display_row_ @back B =menu_home_row_3 up*3 A =menu_setup_row_3 [hold told-2] A +400 =playing @adventure'''),
+        B +30 =menu_options_Display_row_ @back B =menu_home_row_4 down down A =menu_setup_row_3 [hold told-2] A +400 =playing @adventure'''),
     # The question before the first menu (docs/STATISTICS.md): what is sent, then Yes, and in the options No. Only walks with this name are asked. The list has
     # three pages in English, and may have more in another language
     'statistics': (None, MENU, '''
@@ -331,7 +345,7 @@ WALKS = {
     # Anything leads on from the title, and whoever goes on pressing has not read the question yet
     'statistics-title': (None, ('1 state', 100), '''=Room X =menu_statistics_row_0 right&A B =menu_statistics_row_0 +20 right =row_1 left =row_0 A =menu_home_row_0'''),
     'statistics-tapped': (None, MENU, '''=menu_statistics_row_0 200,202 =statistics_list_0 351,28 =list_1 292,28 =list_0 200,100 =list_1 200,100 =list_2 200,100 =statistics_row_2 270,177 =menu_home_row_0
-        110,171 =options_Game_row_0 110,130 =options_Game_row_5 110,130 =options_Game_statistics_row_1 200,202 =list_0 365,241 =row_2 120,177 =options_Game_row_5 @off'''),
+        110,197 =options_Game_row_0 110,130 =options_Game_row_5 110,130 =options_Game_statistics_row_1 200,202 =list_0 365,241 =row_2 120,177 =options_Game_row_5 @off'''),
     # At the very first start the question comes after the adventure, and what there was to tell has waited for it (TOLD). A No deletes that, and whoever ends the
     # program before is asked at the next start, which sends what the first one has left before its own
     'statistics-first': ('new', ('1 state', 100), '''=Room A +2 =menu_first +60 A +60 =playing SELECT +8 up up A down A +80 =Room A =menu_statistics_row_0 +30 right =row_1 A =menu_home_row_0_New
@@ -370,8 +384,8 @@ WALKS = {
     # Go up past Custom files to the daily check on a desktop copy that can replace itself.
     # A second trip to the menu must keep the notice. Reading it uses the same answer.
     'update-notice': (None, MENU, '''
-        =menu_home_row_0 @before down*3 A up*2 =Game_row @off A @on B up*3 +90 =notice_99.1.0 @after
-        down*3 A B +30 =notice_99.1.0 X +30 =menu_updates_available @notes B +30 =menu_home @read'''),
+        =menu_home_row_0 @before up*2 A up*2 =Game_row @off A @on B down*2 +90 =notice_99.1.0 @after
+        up*2 A B +30 =notice_99.1.0 X +30 =menu_updates_available @notes B +30 =menu_home @read'''),
     'buttons': ('book', MENU, '''
         up up A R R R =options_Controls_row_0 A =buttons_row_1 @gamepad down @gamepad-item A =waits @waiting +30 Y +10 @swapped up*2 =buttons_row_12 @gamepad-reset up*5 =buttons_row_6 @gamepad-map
         down*5 =buttons_row_12 A =asks_row_0 @restore down A @restored
@@ -379,24 +393,25 @@ WALKS = {
     # Somebody puts "Item" on Back, then on Confirm, and then "Previous bag" on Confirm. In every page X still does what the hint says, and L and R turn it
     'third': ('book', MENU, '''
         up up A R R R =options_Controls_row_0 A down A =waits +30 B +10 =says_Item_changed @on-b X =says_Item_restored A =waits +30 B +10 =says_Item_changed
-        B =Controls_row_0 X =asks_row_0 B =Controls_row_0 B =menu_home_row_4 @home-b X =menu_updates B =menu_home up up A =menu_players @players-b X =menu_player_row_0 B =menu_players B =menu_home_row_2
+        B =Controls_row_0 X =asks_row_0 B =Controls_row_0 B =menu_home_row_5 @home-b X =menu_updates B =menu_home up*3 A =menu_players @players-b X =menu_player_row_0 B =menu_players B =menu_home_row_2
         up A =menu_setup_row_3 up A =menu_challenges_row_0 @challenges-b X =asks_row_0 B =challenges_row_0 B =menu_setup_row_2 up up @setup-b X =menu_setup_row_0 @random B =menu_home_row_1
-        down*3 A =options_Controls_row_0 A down A =waits +30 A +10 =says_Item_changed @on-a B =Controls_row_0 X =asks_row_0 B B =menu_home_row_4 @home-a X =menu_updates B =menu_home
+        down*4 A =options_Controls_row_0 A down A =waits +30 A +10 =says_Item_changed @on-a B =Controls_row_0 X =asks_row_0 B B =menu_home_row_5 @home-a X =menu_updates B =menu_home
         A =options_Controls_row_0 A =buttons_row_1 down X =says_Item_restored up*4 =buttons_row_10 A =waits +30 A +10 =says_Previous_bag_changed @bag-on-a B =Controls_row_0 L =options_Audio @tabs R =options_Controls
-        B =menu_home_row_4 up up A =menu_players X =menu_player_row_0 right A =menu_rename =typed_Mira L =typed_Mir @letters A =typed_MirA B B B =menu_home'''),
+        B =menu_home_row_5 up*3 A =menu_players X =menu_player_row_0 right A =menu_rename =typed_Mira L =typed_Mir @letters A =typed_MirA B B B =menu_home'''),
     # Somebody who uses the pages with a finger or the mouse: rows, tabs, bars, hints, answers. The first tap on a row with a value changes nothing, wherever
     # it comes, and a hero is the one who was touched
     'taps': ('book', MENU, '''
+        110,146 =together_couch_off 200,157 =menu_setup_row_3 365,241 =together_couch_off 365,241 =home_row_3
         110,197 =menu_options_Game_row_0 169,13 =options_Audio_row_0_at_0 @audio 166,45 =Audio_row_0_at_5 @music-half 60,45 =Audio_row_0_at_5 166,97 =Audio_row_2_at_5 @still 180,97 =Audio_row_2_at_7
         166,97>166,45~20 =Audio_row_2_at_7 180,97>209,97~30 =Audio_row_2_at_10 @dragged 202,97>137,99~30 =Audio_row_2_at_1 180,45>209,45~30 =Audio_row_0_at_5
         278,13 =options_Accessibility_row_0_at_0_menu_text 216,38 =at_1_menu_text 150,38 =at_0_menu_text 170,53 =row_0_at_0
         60,83 =row_2_at_10 130,83 =row_2_at_0 60,198 =at_0_assist_hearts 210,198 =at_1_assist_hearts @hearts-on 210,215 =at_0_assist_rupees 210,215 =at_1_assist_rupees 210,215 =at_0_assist_rupees
         28,13 =options_Controls 28,13 =options_Audio 372,13 =options_Controls 329,13 =options_About 60,71 =About_row_1 60,71 =menu_credits 229,207 @credits-2 365,241 =menu_options
         222,13 =options_Controls 218,71 =Controls_buttons_row_1 365,241 =Controls_row_1 60,45 =Controls_row_0 60,45 =Controls_buttons_row_1 80,60 =buttons_row_2 80,60 =waits 365,241 =row_2_says_Cancelled 108,162 @further 108,162 108,162 @end 108,13 @up 108,13 108,13 =buttons_row_2 80,120>80,40 +20 =buttons_row_2 @pulled 365,241 =Controls_row_0
-        215,241>215,200~20 =Controls_row_0 215,241 =asks_row_0 @asks 40,45 =asks_row_0 200,149>200,190~20 =asks_row_0 200,122>200,149~20 =asks_row_0 200,149 =options_Controls_row_0 365,241 =menu_home_row_4
-        110,145 =menu_players_row_0 200,110 =players_row_1 @card 200,110 =menu_home_row_0 110,119 =menu_players_row_1 @edit 190,241 =menu_player_row_0 200,183 =menu_rename_row_0_typed_Wanderer
+        215,241>215,200~20 =Controls_row_0 215,241 =asks_row_0 @asks 40,45 =asks_row_0 200,149>200,190~20 =asks_row_0 200,122>200,149~20 =asks_row_0 200,149 =options_Controls_row_0 365,241 =menu_home_row_5
+        110,119 =menu_players_row_0 200,110 =players_row_1 @card 200,110 =menu_home_row_0 110,119 =menu_players_row_1 @edit 190,241 =menu_player_row_0 200,183 =menu_rename_row_0_typed_Wanderer
         76,192 52,68 =typed_WandereA @typed 224,192 =menu_player_row_1 320,183>320,120~20 =menu_player_row_1 320,183 =asks_row_0 200,122 =menu_player_row_2 365,241 =menu_players 200,45 200,45 =menu_home_row_0_Continue
-        110,119 =menu_setup_row_3_with_1-0-0000 344,60 =menu_setup_row_0_with_5-0-0000 @hero 89,70 =setup_row_0_with_2-0-0000 200,50 =setup_row_0_with_2-0-0000 89,70>89,150~8 =setup_row_0_with_2-0-0000
+        110,93 =menu_setup_row_3_with_1-0-0000 344,60 =menu_setup_row_0_with_5-0-0000 @hero 89,70 =setup_row_0_with_2-0-0000 200,50 =setup_row_0_with_2-0-0000 89,70>89,150~8 =setup_row_0_with_2-0-0000
         262,127 =menu_setup_row_1_with_2-0-0000 @gear 262,127>262,60~20 =setup_row_1_with_2-0-0000 200,190>200,120~8 =menu_setup_row_1 262,127 =setup_row_1_with_2-1-0000 206,127 =setup_row_1_with_2-2-0000 150,127 =setup_row_1_with_2-1-0000 60,127 =setup_row_1_with_2-1-0000
         262,149 =setup_row_2_with_2-1-0000 @challenges 262,149 =setup_row_2_with_2-1-110100111000 150,149 =setup_row_2_with_2-1-0000 60,149 =menu_challenges_row_0 195,13 @dungeon
         217,70 =challenges_row_1_with_2-1-000000000000 217,70>217,140~20 =challenges_row_1_with_2-1-000000000000 217,70 =challenges_row_1_with_2-1-000000100000 @value 365,241 =menu_setup_row_2 200,190 =menu_replace_row_0 @replace 200,158 =menu_setup 365,241 =menu_home'''),
@@ -412,32 +427,32 @@ WALKS = {
         [spawn oSave] +10 =saved_row_0 200,171 +60 =Room'''),
     # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. A complete tour has these on the phone that they are written for
     'taps-phone': ('book', MENU, '''
-        +20 @home 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 @display 60,167 =Display_row_3_at_5 @marked 60,167>60,89~24 +20 =Display_row_3_at_5 @pulled 60,187 =Display_row_6_at_0 @below
+        +20 @home 80,190>80,60~12 +40 =menu_home_row_0 @scrolled 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 @display 60,167 =Display_row_3_at_5 @marked 60,167>60,89~24 +20 =Display_row_3_at_5 @pulled 60,187 =Display_row_6_at_0 @below
         60,190>60,60~8 +40 =Display_row_6_at_0 @thrown 60,196 =Display_row_13_at_0 @last 218,60>218,205~8 +40 218,60>218,205~8 +40 =Display_row_13_at_0 @first 60,89 =Display_row_1_at_0 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4
         218,167>218,120~20 +20 =Display_row_2_at_4 down =Display_row_3_at_5
         169,13 =options_Audio_row_0_at_0 180,48>184,130~20 =Audio_row_0_at_0 137,48>202,52~30 =Audio_row_0_at_10 @dragged 202,48>130,48~30 =Audio_row_0_at_0 180,85>208,85~20 =Audio_row_1_at_0 222,13 =options_Controls_row_0_at_1 @controls
         151,48 =Controls_row_0_at_0 @pad 218,48 =Controls_row_0_at_1 60,89 =Controls_row_1_at_4 @size 148,89>196,89~50@size-dragged=Controls_row_1_at_14_over_the_title =Controls_row_1_at_14 @large 191,89>148,89~50 =Controls_row_1_at_4
         60,128 =Controls_row_2_at_5 161,128>126,128~50@clear-dragged=Controls_row_2_at_0_over_the_title =Controls_row_2_at_0 @clear 131,128>161,128~50 =Controls_row_2_at_5
         60,167 =Controls_row_3 down =Controls_row_4 @last-row A =Controls_buttons_row_1 @buttons 80,88 =buttons_row_2_says 80,180>80,60~24 +20 =buttons_row_2_says @buttons-pulled 80,88 =buttons_row_9_says 80,190>80,60~8 +40 @buttons-end 80,123 =buttons_row_12_says
-        365,241 =options_Controls_row_4 365,241 =menu_home_row_4 80,136 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 200,100 =players_row_3 @card 365,241 =menu_home_row_2
+        365,241 =options_Controls_row_4 365,241 =menu_home_row_5 80,70>80,200~12 +40 =menu_home_row_5 80,136 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 200,100 =players_row_3 @card 365,241 =menu_home_row_2
         80,101 =menu_setup_row_3_with_1-0-0000 @setup 155,40 =setup_row_0_with_0-0-0000 @hero 344,50>344,110~8 =setup_row_0_with_0-0-0000 45,122 =setup_row_1_with_0-0-0000 @gear 262,122>262,60~8 =setup_row_1_with_0-0-0000 262,122 =setup_row_1_with_0-1-0000 45,150 =setup_row_2_with_0-1-0000 @quests
         262,150 =setup_row_2_with_0-1-1101 @second-quest 45,150 =menu_challenges_row_0_with_0-1-1101 @challenges 45,85 =challenges_row_1_with_0-1-1101 218,85 =challenges_row_1_with_0-1-1201 @hearts
         365,241 =menu_setup_row_2_with_0-1-1201 300,200 =menu_replace_row_0 @replace 200,159 =menu_setup_row_3_with_0-1-1201'''),
     # The same pages on that phone held upright. A page is as wide as the phone there, so its rows are higher still, and four by three, so it begins at -38
     'taps-phone-upright': ('book', MENU, '''
-        +20 @home 60,205 =menu_options_Game_row_0 118,-38 =options_Display_row_0_at_1 @display 60,60 =Display_row_1_at_0 60,113 =Display_row_2_at_3 218,113 =Display_row_2_at_4 60,167 =Display_row_3_at_5 @marked
+        +20 @home 80,190>80,60~12 +40 =menu_home_row_0 @scrolled 60,205 =menu_options_Game_row_0 118,-38 =options_Display_row_0_at_1 @display 60,60 =Display_row_1_at_0 60,113 =Display_row_2_at_3 218,113 =Display_row_2_at_4 60,167 =Display_row_3_at_5 @marked
         60,167>60,60~24 +20 =Display_row_3_at_5 @pulled 60,190>60,0~8 +40 =Display_row_3_at_5 @thrown 218,0>218,205~8 +40 218,0>218,205~8 +40 @first
         169,-38 =options_Audio_row_0_at_0 137,4>202,8~30 =Audio_row_0_at_10 @dragged 202,4>130,4~30 =Audio_row_0_at_0 222,-38 =options_Controls_row_0_at_1 @controls 151,6 =Controls_row_0_at_0 @pad 218,6 =Controls_row_0_at_1
         60,60 =Controls_row_1 @size 60,113 =Controls_row_2_at_5 60,220 =Controls_row_4 @controller 60,220 =Controls_buttons_row_1 @buttons 60,55 =buttons_row_2_says 80,180>80,60~24 +20 =buttons_row_2_says @buttons-pulled
-        350,241 =options_Controls_row_4 278,-38 =options_Accessibility_row_0_at_0 @accessibility 329,-38 =options_About_row_0 @about 350,241 =menu_home_row_4
-        60,110 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 350,241 =menu_home_row_2 60,157 =together_choose @choose 200,161 =together_couch @couch 350,241 =together_choose
-        350,241 =menu_home_row_3
+        350,241 =options_Controls_row_4 278,-38 =options_Accessibility_row_0_at_0 @accessibility 329,-38 =options_About_row_0 @about 350,241 =menu_home_row_5
+        80,70>80,200~12 +40 =menu_home_row_5 60,110 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 350,241 =menu_home_row_2 60,157 =together_couch_off @couch 350,241 =menu_home_row_3
+        60,205 =together_choose_off @choose 350,241 =menu_home_row_4
         60,62 =menu_setup_row_3_with_1-0-0000 @setup 155,30 =setup_row_0_with_0-0-0000 @hero 45,110 =setup_row_1_with_0-0-0000 @gear 262,110 =setup_row_1_with_0-1-0000 45,146 =setup_row_2_with_0-1-0000 @quests
         262,146 =setup_row_2_with_0-1-1101 45,146 =menu_challenges_row_0_with_0-1-1101 @challenges 45,104 =challenges_row_1_with_0-1-1101 218,104 =challenges_row_1_with_0-1-1201 @hearts
         350,241 =menu_setup_row_2_with_0-1-1201 300,206 =menu_replace_row_0 @replace 200,141 =menu_setup_row_3_with_0-1-1201 350,241 =menu_home'''),
     # Pictures come late, less than two in a second, and each time a finger lies on something meanwhile: a row, a hint, an answer
     'taps-phone-late': ('book', MENU, '''
-        +60 80,136~50 +160 =menu_players_row_0 365,241~50 +160 =menu_home_row_2 80,205~50 +160 =menu_options_Game_row_0 X +160 =asks_row_0 200,116~50 +160 down +80 =options_Game_row_1 365,241~50 +160 =menu_home_row_4'''),
+        +60 80,136~50 +160 =menu_players_row_0 365,241~50 +160 =menu_home_row_2 80,190>80,60~160 +160 =menu_home_row_2 80,205~50 +160 =menu_options_Game_row_0 X +160 =asks_row_0 200,116~50 +160 down +80 =options_Game_row_1 365,241~50 +160 =menu_home_row_5'''),
     'taps-phone-game': (None, play(0, 6), MANY_THINGS + '''
         SELECT +12 @pause 110,182>110,48~16 +35 110,124 =pause_row_3_asks_row_0 @start-over 200,117 =pause_row_3 110,164 =pause_row_4_asks_row_0 @quit 200,120 =pause_row_4 110,46>110,192~16 +35 110,58 =pause_options_Game_row_0 365,241 =pause_row_1 110,22 +12 =playing
         [spawn oSave] +20 =saved_row_0 @saved 300,89 +12 =playing'''),
@@ -463,7 +478,7 @@ WALKS = {
         351,35 =layout_picks_A_B_X_Y_at_130_can_undo,_is_swapped @swapped 274,90 =layout_picks_A_B_X_Y_at_130_can_undo,_is_usual @defaults 274,35 =is_swapped 351,90 =layout_tries @tries
         150,67 =layout_picks_none_can_undo,_is_swapped @again 312,143 =options_Controls_row_3 @drawn'''),
     # The same page before any adventure, over the title's picture
-    'taps-phone-layout-title': ('book', MENU, '''+20 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4 222,13 =options_Controls_row_0_at_1 60,167 =Controls_row_3 A =Controls_layout_picks_none,_is_usual_over_the_title @title-editor
+    'taps-phone-layout-title': ('book', MENU, '''+20 80,190>80,60~12 +40 =menu_home_row_0 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4 222,13 =options_Controls_row_0_at_1 60,167 =Controls_row_3 A =Controls_layout_picks_none,_is_usual_over_the_title @title-editor
         -83,-15 =layout_picks_SELECT_at_100,_is_usual_over_the_title A>-60,-20~20 =layout_picks_A_B_X_Y_at_100_can_undo,_is_A_right @title-moved 199,66 =layout_picks_A_B_X_Y_at_100_can_undo,_is_usual_over_the_title 318,66 =options_Controls_row_3 @title-row 365,241 =menu_home'''),
     # Whoever closes the window of a computer with a touch screen while they move the buttons can answer with them, and after a No they go on moving them
     'taps-phone-layout-close': (None, play(0, 6), '''[room 3] [clear] +20 SELECT +12 110,58 =pause_options_Game_row_0 222,13 =options_Controls_row_0_at_1 60,167 =Controls_row_3
@@ -526,7 +541,7 @@ WALKS = {
     'leave': (None, play(1, 2), THINGS + '''SELECT +8 =pause_row_0 up*3 A down =asks_row_1 A +200 =playing @again SELECT +8 up up =row_4 A down A +80 =Room @title'''),
     # Where the program does not end itself, nothing offers that (can_quit, system/platform.h)
     'no-quit': (None, play(1, 2), THINGS + '''SELECT +8 =pause_row_0 up =row_4 @pause B +10 =playing [spawn oSave] +10 =saved_row_0 up =row_1 @saved B +20 =playing
-        [let oLink UpdateState 4] +600 =over_row_0 up =row_1 @over A +120 =Room A =home_row_0_New_adventure up =home_row_3_Options @home'''),
+        [let oLink UpdateState 4] +600 =over_row_0 up =row_1 @over A +120 =Room A =home_row_0_New_adventure up =home_row_4_Options @home'''),
     # Whoever has seen him fall can press something and is at the three ways. Before that, and in their first third of a second, it does nothing. With a pendant
     # that brings him back it only makes the dark shorter
     'over': (None, play(0, 2), THINGS + '''[set global Time_PlayingTotalSaved 720000000] [room 3] [clear] +20 [place 128 120] [give Pendant 3] [call HealthAdd -30] +150 A +680 =playing =state_1
@@ -674,7 +689,7 @@ WALKS = {
     # Nobody can write the file with the players there, as on a full card. The run goes on, also from the title, until the game is closed
     'unsaved': ('unwritable', ('2 play 2\n16 save 4', 320), THINGS + '''[spawn oSave] +10 =saved_row_0_refused =unsaved @not-saved A +10 =saved_row_0_refused down =row_1 A +20 =playing @goes-on
         SELECT +8 =pause_row_0 up =row_5 A @pause-quit B B +10 =playing [spawn oSave] +10 =saved_row_0_refused up =row_2 @to-title A +80 =Room
-        A =home_row_0_Continue up =row_5_Quit_game A +10 =asks_row_0 @title-quit B =home_row_5 A +10 =asks_row_0 A =home_row_5 up*5 =row_0 A +300 =rupees_347 @still-there
+        A =home_row_0_Continue up =row_6_Quit_game A +10 =asks_row_0 @title-quit B =home_row_6 A +10 =asks_row_0 A =home_row_6 down =row_0 A +300 =rupees_347 @still-there
         SELECT +8 up up A down A +80 =Room A =home_row_0_Continue up A +10 =asks_row_0 down =asks_row_1 @lost'''),
     # The first room and what comes in it, with the keys for two hands alone, and with those of the original alone. The signs follow the hand that walks
     'two-hands': (None, ('1 state', 100), HANDS.format(**TWO_HANDS)),
@@ -1140,8 +1155,11 @@ def walk(given, name, folder):
     if given.pictures or given.language:
         call += ['--shots', ','.join(map(str, pictures.values()))] + (['--shots-to', str(folder)] if given.pictures else [])
     # Pause has the Invite row on these walks even in builds without internet play.
-    if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game', 'taps-phone-upright'):
+    if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game',
+                'taps-phone', 'taps-phone-upright', 'taps-phone-late', 'taps-phone-layout-title'):
         call += ['--together-test']
+    if name == 'together-offline':
+        call = ['env', 'BEYOND_TEST_HOME=off', *call, '--together-test']
     if name in ('android-rotation', 'android-rotation-again'):
         call = ['env', 'BEYOND_TEST_ANDROID_ROTATION=1', *call]
     if name == 'together-settings':
@@ -1151,9 +1169,9 @@ def walk(given, name, folder):
         call = ['env', f'BEYOND_TEST_HOME={test}', *call, '--together-test']
     if name == 'together-retry':
         call = ['env', 'BEYOND_TEST_HOME=retry', *call, '--together-test']
-    if name == 'together-home':
+    if name in ('together-home', 'together-damaged'):
         call += ['--through', 'home:43877']
-    if name in ('together-near', 'together-online', 'together-away'):
+    if name in ('together-title', 'together-saved', 'together-near', 'together-online', 'together-away'):
         call = ['env', 'BEYOND_TEST_HOME=1', *call, '--together-test']
     if name in ('together-four', 'together-four-guest'):
         call = ['env', 'BEYOND_TEST_FOUR=1', *call, '--together-test']
@@ -1251,7 +1269,7 @@ def judge(given, folder, code, told, answers, pictures, commands, presses):
 
 
 def on_that_phone(name, given):
-    """Whether a walk by finger is written for the phone that this tour plays on. The page Together has the same places on it both ways."""
+    """Whether a walk by finger is written for the phone that this tour plays on. The co-op pages have the same places on them both ways."""
     sizes = {'2400x1080', '1080x2400'} if name == 'taps-together' else {'1080x2400' if name.endswith(('-upright', '-upright-flat')) else '2400x1080'}
     return name.startswith((PHONE, 'taps-together')) and given.touch == '3' and given.size in sizes and not given.glass and not given.language
 
