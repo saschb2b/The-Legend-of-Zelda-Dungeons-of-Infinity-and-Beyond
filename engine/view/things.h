@@ -307,7 +307,7 @@ private:
     int raised(const Instance& ring, double picture);
     double order_over(const Instance& instance, bool lower) const;
     bool stand_off(const ThingType& type, double foot, double end, Stand& stand, Walls::Place& off) const;
-    void place(const ThingType& type, double foot, double end, Stand& stand) const;
+    void place(const ThingType& type, double foot, double end, bool crosses_walls, Stand& stand) const;
     const Form* form_of(Instance& instance, const Size& size) const;
     const WallPicture* hung_as(const Instance& instance) const;
     void add_ring(Instance& instance, const Stand& ring, std::vector<Stand>& to);

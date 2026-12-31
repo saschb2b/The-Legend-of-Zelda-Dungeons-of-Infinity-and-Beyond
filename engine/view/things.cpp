@@ -308,7 +308,7 @@ bool Things::find_stand(Instance& instance, const Layer& layer, Stand& stand) {
     // A sign hangs on a house, and a switch lies on the plate of a pot.
     const bool painted = type.kind == ThingType::kPainted;
     stand.raised = painted && type.placed && rooms_.find_roof(middle, end - 2, stand.spot);
-    if (!stand.raised && !crosses_walls) stand.raised = rooms_.find_spot(middle, end - 2, stand.low, stand.spot) && (stand.spot.step || (type.placed && !painted));
+    if (!stand.raised) stand.raised = rooms_.find_spot(middle, end - 2, stand.low, stand.spot) && (stand.spot.step || (type.placed && !painted));
     if (stand.raised) {
         if (stand.spot.foot == end - 2) stand.spot.foot += 2, stand.spot.y += 2;
         const double rise = stand.spot.z - (stand.low ? kLowerFloor : 0);
@@ -333,7 +333,7 @@ bool Things::find_stand(Instance& instance, const Layer& layer, Stand& stand) {
     // The picture of a hole in a wall is not cut out, so he is drawn over it.
     if (stand.gate && stand.gate->hole) stand.spot.order = std::max(order, stand.gate->y + Door::kDeep + 2);
     if (!stand.gate) {
-        if (!crosses_walls) place(type, foot, end, stand);
+        place(type, foot, end, crosses_walls, stand);
         if (floor == kFloorBoth) stand.spot.z = glide(instance, kHeight, stand.spot.z);
         // What flies over a table is in front of it.
         Spot table;
@@ -372,7 +372,7 @@ bool Things::stand_off(const ThingType& type, double foot, double end, Stand& st
 
 // On the floor, or on a wall where the flat picture shows it. What flies stays as high as it flew when it hits a wall, and does not
 // climb it. Only the walls south of a floor lift it, since the camera would not see what is behind them.
-void Things::place(const ThingType& type, double foot, double end, Stand& stand) const {
+void Things::place(const ThingType& type, double foot, double end, bool crosses_walls, Stand& stand) const {
     const bool flies = type.flies && !type.held;
     Walls::Place at, base;
     const bool is_on_wall = rooms_.find_place(stand.middle, foot, stand.low, at);
@@ -380,8 +380,8 @@ void Things::place(const ThingType& type, double foot, double end, Stand& stand)
         if (is_on_wall) stand.spot.z = base.z;
         if (is_on_wall) return;
     } else if (is_on_wall) {
-        // An enemy crossing a wall stays behind its stones. Projecting it on the wall lifts it up to the coping.
-        if (AllAround::is_on() && type.stays) return;
+        // From behind, every enemy crossing a wall stays behind its stones.
+        if (crosses_walls || (AllAround::is_on() && type.stays)) return;
         if (flies && rooms_.find_foot(stand.middle, foot, stand.low, base) && base.y >= foot) at = base;
         stand.spot.y = at.y + end - foot;
         stand.spot.z = at.z;
@@ -421,7 +421,7 @@ int Things::find_guest(Instance& instance, const Stand& host, Stand& guest) cons
     guest.low = host.low;
     guest.tall = host.tall;
     guest.spot = {foot, host.low ? kLowerFloor : 0, foot, foot};
-    place(guest_type_, foot, foot, guest);
+    place(guest_type_, foot, foot, false, guest);
     guest.touch.x = middle;
     guest.touch.y = foot;
     guest.casts = true;
@@ -689,7 +689,7 @@ void Things::add_link(const Stand& chain, int sprite, double x, double y, double
     link.spot = {foot, chain.low ? kLowerFloor : 0, foot, foot};
     link.raised = false;
     link.gate = rooms_.find_way(x, foot, link.inside);
-    if (!link.gate) place(*chain.type, foot, foot, link);
+    if (!link.gate) place(*chain.type, foot, foot, false, link);
     link.touch = {x, foot, std::clamp(wide / 2, 3.0, 8.0), std::max(foot - end, 0.0)};
     link.casts = rooms_.has_floor(x, foot);
     to.push_back(link);
