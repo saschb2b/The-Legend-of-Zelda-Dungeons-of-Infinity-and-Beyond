@@ -128,7 +128,7 @@ public:
     bool starts(int slot) const { return connected(slot) && slots_[slot].starts; }
     // On the way to the touch screen, let go of what the player still holds on the controller until he presses again.
     void put_down(int slot);
-    // Before each step: those buttons, a controller called "Touch" in a free slot as long as they are `there`.
+    // Before each step: those buttons, a controller called "Touch" in a free slot, kept at rest while hidden on Android.
     void set_touch(bool there, const TouchControls::Held& held);
     // A key of a gamepad that Android knows no device of, as it numbers them, or below 0 when it is let go (take_pad_keys). They make a controller of their own, until
     // somebody touches the glass: nothing says when it has gone.

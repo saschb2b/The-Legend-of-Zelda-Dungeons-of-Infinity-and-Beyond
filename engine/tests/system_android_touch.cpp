@@ -62,9 +62,11 @@ void check_change(int idle) {
         phone.step(idle);
     }
     check(!phone.input.touch.shown() && phone.input.controller_in_hand() == first, "playing with the controller" + when);
+    const int glass = phone.program.find("Touch");
+    check(glass >= 0 && phone.pads.count_down(glass) == 0, "the game already knows the quiet screen" + when);
     phone.tap();
     phone.step(3);
-    const int glass = phone.program.find("Touch");
+    check_same(phone.program.find("Touch"), glass, "the first action needs no new controller" + when);
     check(phone.input.touch.shown() && glass >= 0 && !phone.pads.down(glass, Controllers::kFirstButton), "the first touch only shows the buttons" + when);
     phone.tap();
     int strikes = 0;
@@ -145,7 +147,7 @@ void check_alternating() {
         check(phone.pads.down(glass, Controllers::kFirstButton) && phone.input.feels(0, glass), "B is held on the glass");
         pad->button(SDL_CONTROLLER_BUTTON_DPAD_UP, true);
         phone.step();
-        check(!phone.input.touch.shown() && !phone.pads.connected(glass) && phone.input.controller_in_hand() == first, "a new direction takes over from a held finger");
+        check(!phone.input.touch.shown() && phone.pads.count_down(glass) == 0 && !phone.pads.begun(glass) && phone.input.controller_in_hand() == first, "a new direction takes over from a held finger");
         phone.finger(SDL_FINGERMOTION);
         phone.finger(SDL_FINGERUP);
         phone.step();
@@ -172,7 +174,7 @@ void check_alternating() {
     phone.finger(SDL_FINGERDOWN);
     pad->button(SDL_CONTROLLER_BUTTON_X, true);
     phone.step();
-    check(!phone.input.touch.shown() && phone.program.find("Touch") < 0, "simultaneous input leaves only the controller");
+    check(!phone.input.touch.shown() && phone.pads.count_down(phone.program.find("Touch")) == 0, "simultaneous input leaves only the controller");
     phone.finger(SDL_FINGERUP);
     pad->button(SDL_CONTROLLER_BUTTON_X, false);
     phone.tap();

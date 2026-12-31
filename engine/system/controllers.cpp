@@ -225,9 +225,14 @@ bool Controllers::any() const {
 void Controllers::set_touch(bool there, const TouchControls::Held& held) {
     if (pause_ > 0) pause_--;
     Slot* place = std::find_if(slots_, slots_ + kSlots, [](const Slot& one) { return one.touched; });
-    if (place == slots_ + kSlots && there && (pause_ == 0 || shared_touch_)) {
-        // On Android the screen can come back at once in a different slot. Leave a sleeping player's place for his controller.
-        place = std::find_if(slots_, slots_ + kSlots, [&](const Slot& one) { return one.is_free() && !(shared_touch_ && one.has_gone); });
+    if (place == slots_ + kSlots && shared_touch_) {
+        // The game ignores a new controller for a quarter of a second. Keep Touch connected even when hidden, so the first quick tap works.
+        // Leave the first slots to real controllers, and a sleeping player's place for his return.
+        for (Slot& one : slots_) {
+            if (one.is_free() && !one.has_gone) place = &one;
+        }
+    } else if (place == slots_ + kSlots && there && pause_ == 0) {
+        place = std::find_if(slots_, slots_ + kSlots, [](const Slot& one) { return one.is_free(); });
     }
     if (place == slots_ + kSlots) return;
     Slot& slot = *place;
@@ -236,8 +241,9 @@ void Controllers::set_touch(bool there, const TouchControls::Held& held) {
         slot.touched = true;
     }
     if (!there) {
-        if (shared_touch_) slot = {};  // no last press of B after the buttons have gone
-        else slot.touched = false;
+        if (shared_touch_) {
+            for (Press& button : slot.buttons) button = {};
+        } else slot.touched = false;
         stop_pulse();
         return;
     }

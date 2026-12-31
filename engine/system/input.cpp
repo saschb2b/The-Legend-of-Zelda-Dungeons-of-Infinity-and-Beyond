@@ -183,7 +183,7 @@ void Input::follow_hand(int64_t step) {
         take(seats.taken_up() == Seats::kKeys ? kKeys : seats.taken_up());
         return;
     }
-    const auto begun = [&](int hand) { return hand == kKeys ? typed : controllers.begun(hand) || (hand_ == kNobody && tapped_ && seats.accepts_touch() && controllers.is_touch(hand)); };
+    const auto begun = [&](int hand) { return hand == kKeys ? typed : controllers.begun(hand) || (hand_ == kNobody && tapped_ && touch.shown() && seats.accepts_touch() && controllers.is_touch(hand)); };
     if (hand_ != kNobody && begun(hand_)) return;
     for (int hand = Controllers::kSlots - 1; hand >= kKeys; hand--) {  // it looks in this order, too
         if (!begun(hand) || (hand != kKeys && !seats.feels(0, hand))) continue;
