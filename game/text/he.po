@@ -5079,6 +5079,31 @@ msgctxt "options.hd2d_blur.help"
 msgid "How much the near and far ends of a room blur in the HD-2D view. Set to zero to keep all of it sharp."
 msgstr "כמה מטושטשים הקצה הקרוב והקצה הרחוק של החדר בתצוגת HD-2D. באפס הכול נשאר חד."
 
+#. Options > Display. Short label for the view on wide and tall screens.
+msgctxt "options.extended_view"
+msgid "Extended view"
+msgstr "תצוגה רחבה"
+
+#. Extended view. The room fills the screen.
+msgctxt "options.extended_view.1"
+msgid "Full"
+msgstr "מלאה"
+
+#. Extended view. The edges are dimmer.
+msgctxt "options.extended_view.2"
+msgid "Framed"
+msgstr "ממוסגרת"
+
+#. Extended view. Only the original playfield is shown.
+msgctxt "options.extended_view.3"
+msgid "Off"
+msgstr "כבויה"
+
+#. Options > Display. Two lines below the choices for wide and tall screens.
+msgctxt "options.extended_view.help"
+msgid "Full moves hearts and panels to the screen edges. Framed dims the edges. Off hides the extra scenery."
+msgstr "במלאה הלבבות והחלוניות זזים לקצות המסך. בממוסגרת הקצוות כהים יותר. בכבויה לא רואים את הנוף הנוסף."
+
 msgctxt "options.crt"
 msgid "CRT effect"
 msgstr "אפקט CRT"
@@ -5387,6 +5412,26 @@ msgstr "Steam"
 msgctxt "options.button_pictures.help"
 msgid "Whose buttons the hints show. Automatic knows most controllers by itself. Choose one if yours has other letters."
 msgstr "אילו סמלי כפתורים יופיעו ברמזים. במצב \"אוטומטי\" המשחק מזהה את רוב הבקרים. אם האותיות שונות מאלה שבבקר שלך, אפשר לבחור ידנית."
+
+#. First row in Accessibility. One line for the font used on menu pages.
+msgctxt "options.menu_text"
+msgid "Menu text"
+msgstr "כתב התפריטים"
+
+#. Menu text, the smooth letters. One short word between two arrows.
+msgctxt "options.menu_text.1"
+msgid "Clear"
+msgstr "חלק"
+
+#. Menu text, the original pixel letters. One short word between two arrows.
+msgctxt "options.menu_text.2"
+msgid "Classic"
+msgstr "קלאסי"
+
+#. Help for Menu text beside the list. Only menu pages change.
+msgctxt "options.menu_text.help"
+msgid "Change the lettering in menus. Dialogue stays the same."
+msgstr "משנה את האותיות בתפריטים. הדיאלוגים נשארים אותו דבר."
 
 #. Small heading above a group of options.
 msgctxt "options.motion"
@@ -7263,6 +7308,11 @@ msgstr "החלון הזה ימשיך כשהטעינה תסתיים."
 msgctxt "start.missing_media"
 msgid "The pictures and sounds are missing."
 msgstr "התמונות והצלילים חסרים."
+
+#. Xbox first start without a connection. Keep the file and folder names as shown.
+msgctxt "start.xbox.help"
+msgid "Offline? In Xbox Device Portal, upload zeldadoi.zip or zeldadoi.port to LocalState and restart."
+msgstr "אין אינטרנט? ב-Xbox Device Portal מעלים את zeldadoi.zip או zeldadoi.port אל LocalState ומפעילים מחדש."
 
 #. The large line
 msgctxt "start.wrong_file"
