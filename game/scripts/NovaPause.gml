@@ -322,7 +322,7 @@ function NovaPause_WhatIsLost(quits) {
 
 function NovaPause_DrawQuestion() {
     if (Focus >= NovaPauseRow.Explore) {
-        var ask = Focus == NovaPauseRow.Explore ? Say("menus.explorer.switch") : Say("menus.pause.to_title");
+        var ask = Focus == NovaPauseRow.Explore ? Say("menus.explorer.switch") : (Focus == NovaPauseRow.Suspend ? Say("menus.explorer.suspend_ask") : Say("menus.explorer.leave_ask"));
         NovaMenu_Dialog(ask, NovaPause_Help(), DialogFocus, NovaPause_Name(Focus));
     } else if (Together.places != 0) {
         var question, detail = NovaPause_Help();

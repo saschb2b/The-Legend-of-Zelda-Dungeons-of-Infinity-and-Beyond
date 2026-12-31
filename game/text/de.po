@@ -4422,6 +4422,16 @@ msgctxt "menus.explorer.lost"
 msgid "You’ll return to your last save."
 msgstr "Du kehrst zum letzten Spielstand zurück."
 
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave_ask"
+msgid "Save and quit?"
+msgstr "Speichern und beenden?"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend_ask"
+msgid "Suspend and quit?"
+msgstr "Pausieren und beenden?"
+
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.hero"
 msgid "Hero's Path"

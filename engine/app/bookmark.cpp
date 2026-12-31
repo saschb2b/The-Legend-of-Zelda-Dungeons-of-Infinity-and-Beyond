@@ -58,6 +58,7 @@ void Play::bookmark() {
     }
     if (book.consume && !engine.files.remove(book.file, error)) log_line("Adventure: %s", error.c_str());
     if (!online_) engine.shared_time = {};
+    else engine.sight.only = engine.session.place();
     room_ = engine.world.room.number;
     unsettled_ = engine.memory.unsettled();
     tell("NovaTrail_Back", kept);

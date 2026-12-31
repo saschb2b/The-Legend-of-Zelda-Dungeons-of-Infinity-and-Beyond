@@ -83,6 +83,7 @@ function NovaTrail_Step() {
 // Only the host has files. A guest sees the host's decision through the shared controls.
 function NovaTrail_Write(way) {
     var trail = global.NovaTrail;
+    if (trail.writing != "") return;
     trail.writing = way;
     if (way == "explore") global.NovaExplorer = true;
     if (beyond_party_only() > 0) return NovaTrail_Written(true);
@@ -141,6 +142,7 @@ function NovaTrail_Continue(retry) {
 // Called between steps, after the room has replaced the old one. Never roll another
 // player's progress, this player's preferences or the device's input settings back with it.
 function NovaTrail_Back(keep) {
+    global.NovaSight = undefined; // a fresh split or the host’s own view on the next picture
     global.Users = keep.users;
     global.NovaStrangeRuns = keep.strange;
     global.UserIndex = keep.player;

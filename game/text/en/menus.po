@@ -1100,6 +1100,14 @@ msgid "Resume here once. Death still ends the adventure."
 msgctxt "menus.explorer.lost"
 msgid "You’ll return to your last save."
 
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave_ask"
+msgid "Save and quit?"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend_ask"
+msgid "Suspend and quit?"
+
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.hero"
 msgid "Hero's Path"

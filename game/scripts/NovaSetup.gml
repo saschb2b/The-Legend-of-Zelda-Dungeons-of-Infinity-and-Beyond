@@ -113,7 +113,7 @@ function NovaSetup_Random() {
 // of the heroes
 function NovaSetup_Layout() {
     var layout = {stage_y: 12, stage_h: 98, part: 1, value_center: 206, gear: {y: 113, height: 27, text: 119, light: 116.5, light_h: 20},
-        challenges: {y: 140, height: 36, text: 141, light: 139, light_h: 34}, button: {x: 100, y: 180, width: 200, height: 20}, help: {x: 200, y: 213, width: 340, align: 0.5}};
+        challenges: {y: 140, height: 36, text: 141, light: 139, light_h: 32}, button: {x: 100, y: 180, width: 200, height: 20}, help: {x: 200, y: 213, width: 340, align: 0.5}};
     var bottom = NovaMenu_Bottom(), row = min(NovaMenu_Finger(), (bottom - 92) / 3);
     if (row <= 27) return layout;
     layout.stage_h = bottom - 22 - 3 * row;
@@ -241,7 +241,8 @@ function NovaSetup_DrawRows() {
     if (focused) NovaMenu_Arrows(center - 56, center + 56, py + 8);
     NovaUI_Text(right, py, level_name, NovaUI_Fitting(level_name, right - center - 62, 0.95), level > 0 ? NovaGold : NovaQuiet, 1);
     py += 18;
-    if (level == 0) NovaUI_Text(center, py, Draft.explorer ? Say("menus.explorer.retries") : Say("menus.setup.no_challenges"), 0.85, NovaQuiet, 0.5, 0.8);
+    if (Draft.explorer) NovaUI_Text(center, py, Say("menus.explorer.retries"), 0.85, NovaCream, 0.5);
+    else if (level == 0) NovaUI_Text(center, py, Say("menus.setup.no_challenges"), 0.85, NovaQuiet, 0.5, 0.8);
     else {
         var changed = 0;
         for (var i = 0; i < NovaChallengeCount; i++) changed += Draft.challenges[i] != 0;
@@ -253,7 +254,7 @@ function NovaSetup_DrawRows() {
             px += step;
         }
     }
-    NovaSetup_DrawLevel(right - 68.4, py + 4, level);
+    if (!Draft.explorer) NovaSetup_DrawLevel(right - 68.4, py + 4, level);
     if (!SetupList.hears) return;
     NovaTap_Setting(1, menu.left, gear.y, menu.width, gear.height, center, 56);
     // Beside their value a second tap opens the page that has each of them

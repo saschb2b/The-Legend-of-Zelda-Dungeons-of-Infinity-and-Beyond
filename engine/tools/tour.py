@@ -174,7 +174,7 @@ WALKS = {
         74,150 74,150 74,150 158,150 158,150 158,150 158,150 158,150 158,150 242,70 242,70 326,70 326,70 326,70 326,70 =wheel_3_code_3-7-0-11
         295,241 =guest_looking 365,241 =wheels_off 365,241 =together_choose 200,112 =wheels_off =wheel_0_code_3-7-0-11
         365,241 =together_choose +8 200,78 +300 =pause_together_host_open 295,241 +15 =playing +180 =knock_knocking_answer_0 200,163 +50 =playing
-        SELECT +16 110,141 =asks_row_0 200,149 +18 =playing"""),
+        SELECT +16 110,175 =pause_row_8_asks_row_0 200,149 +18 =playing"""),
     # Somebody starts the game for the first time
     'first': (None, MENU, '''
         =menu_home_row_0 @home down =row_1 down down down @quit =row_4 up*4
@@ -380,7 +380,7 @@ WALKS = {
     # The same over a game
     'taps-game': (None, play(0, 6), MANY_THINGS + '''
         START +8 =inventory_page_1_cell_0 220,38 =cell_1 @second 220,38 =cell_1_action_0 @actions 276,172>276,100~20 =cell_1_action_0 276,172 =cell_1_in_hand_6 220,38 =cell_1_action_0 276,172 =cell_1_in_hand_6 306,127 =page_2_cell_3 306,127 =page_5_cell_0 @bag 47,35 =page_0_cell_0
-        365,241 +12 =playing Y +10 =map 200,100 +12 =playing SELECT +8 110,61 =pause_options_Game_row_0 365,241 =pause_row_1 110,191 =asks_row_0 200,122 =pause_row_5 110,32 +12 =playing
+        365,241 +12 =playing Y +10 =map 200,100 +12 =playing SELECT +8 110,49 =pause_options_Game_row_0 365,241 =pause_row_1 110,191 =asks_row_0 200,122 =pause_row_5 110,32 +12 =playing
         [spawn oSave] +10 =saved_row_0 200,171 +60 =Room'''),
     # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. A complete tour has these on the phone that they are written for
     'taps-phone': ('book', MENU, '''
@@ -411,7 +411,7 @@ WALKS = {
     'taps-phone-late': ('book', MENU, '''
         +60 80,136~50 +160 =menu_players_row_0 365,241~50 +160 =menu_home_row_2 80,205~50 +160 =menu_options_Game_row_0 X +160 =asks_row_0 200,116~50 +160 down +80 =options_Game_row_1 365,241~50 +160 =menu_home_row_4'''),
     'taps-phone-game': (None, play(0, 6), MANY_THINGS + '''
-        SELECT +12 @pause 110,164 =pause_row_3_asks_row_0 @start-over 200,117 =pause_row_3 110,198 =pause_row_4_asks_row_0 @quit 200,120 =pause_row_4 110,58 =pause_options_Game_row_0 365,241 =pause_row_1 110,22 +12 =playing
+        SELECT +12 @pause 110,182>110,48~16 +35 110,164 =pause_row_3_asks_row_0 @start-over 200,117 =pause_row_3 110,198 =pause_row_4_asks_row_0 @quit 200,120 =pause_row_4 110,46>110,192~16 +35 110,58 =pause_options_Game_row_0 365,241 =pause_row_1 110,22 +12 =playing
         [spawn oSave] +20 =saved_row_0 @saved 300,89 +12 =playing'''),
     # Somebody makes the buttons larger over the game, which is seen meanwhile, takes the D-pad, and has everything as before with Defaults
     'taps-phone-glass': (None, play(0, 6), '''[room 3] [clear] +20 @before SELECT +12 110,58 =pause_options_Game_row_0 222,13 =options_Controls_row_0_at_1 151,48 =Controls_row_0_at_0 @way

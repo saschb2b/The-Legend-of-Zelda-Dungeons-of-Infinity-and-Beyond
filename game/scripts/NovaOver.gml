@@ -72,6 +72,7 @@ function NovaOver_Draw(layout) {
     if (oLinkDeath.ShowMenu) NovaOver_DrawHint(layout, part);
 
     NovaUI_Begin(layout.stage_left + layout.stage_width / 2, layout.stage_top, scale);
+    if (global.NovaExplorer) global.NovaUI.lettering = global.NovaMenuText;
     var words = global.NovaExplorer ? Say("menus.explorer.fallen") : Say("menus.over");
     var size = 28;
     var width = NovaUI_HeadingWidth(words, size);
@@ -157,6 +158,7 @@ function NovaOver_DrawHint(layout, part) {
         return;
     }
     NovaUI_BeginOver();
+    if (global.NovaExplorer) global.NovaUI.lettering = global.NovaMenuText;
     global.NovaUI.alpha = part;
     NovaMenu_Hints([hint], "");
     NovaUI_End();
