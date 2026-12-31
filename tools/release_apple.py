@@ -1,13 +1,15 @@
-"""Add the successful Apple packages of a tag to its published release, in either order."""
+"""Add the successful optional packages of a tag to its published release, in either order."""
 import json
 import plistlib
 import re
+import runpy
 import sys
 import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
 import release
+import systems
 import trials
 import workflows
 from shared import Problem, ROOT, digest
@@ -17,6 +19,15 @@ import build  # noqa: E402
 
 PACKAGES = {'mac': ('macos', release.MAC, release.MAC_NOTE), 'iphone': ('ios', {release.IPA}, release.IOS_NOTE)}
 CORE = release.REQUIRED - release.MAC - {release.IPA}
+
+# Only validators in the trusted checkout of main. No code or path comes from a download or a tag.
+CHECKS = {}
+for system in systems.HOMEBREW:
+    validator = ROOT / 'platforms' / system / 'release.py'
+    if validator.is_file():
+        port = runpy.run_path(str(validator))
+        PACKAGES[system] = (system, {port['ASSET']}, '')
+        CHECKS[system] = port['check']
 
 
 def check_ipa(path, version):
@@ -38,15 +49,18 @@ def package(run, job, folder, version, rules):
         raise Problem(f'{artifact} cannot play together with the other packages.')
     if job == 'mac':
         trials.check_mac_zip(where / trials.MAC_ZIP, version)
-    else:
+    elif job == 'iphone':
         check_ipa(where / release.IPA, version)
+    else:
+        CHECKS[job](where / next(iter(names)), version)
     return [where / name for name in sorted(names)]
 
 
 def assets(tag):
-    data = json.loads(workflows.github('release', 'view', tag, '--json', 'assets,isDraft,body'))
+    data = json.loads(workflows.github('release', 'view', tag, '--json', 'assets,isDraft,body,tagName'))
     files = {f['name']: f['digest'] for f in data['assets'] if f['state'] == 'uploaded'}
-    if data['isDraft'] or not CORE <= files.keys() or files.keys() - release.REQUIRED - {release.SUMS}:
+    allowed = CORE.union({release.SUMS}, *(names for _, names, _ in PACKAGES.values()))
+    if data['tagName'] != tag or data['isDraft'] or not CORE <= files.keys() or files.keys() - allowed:
         raise Problem('Expected the published game files for this tag.')
     if not all(re.fullmatch('sha256:[0-9a-f]{64}', value or '') for value in files.values()):
         raise Problem('A published file has no checksum.')
@@ -58,7 +72,7 @@ def update(tag, folder, packages):
     files, body = assets(tag)
     expected = {p.name: 'sha256:' + digest(p) for p in packages}
     if any(name in files and files[name] != value for name, value in expected.items()):
-        raise Problem('An Apple download differs from the tag build.')
+        raise Problem('A download differs from the tag build.')
     missing = [p for p in packages if p.name not in files]
     if missing:
         workflows.github('release', 'upload', tag, *missing)
@@ -74,7 +88,7 @@ def update(tag, folder, packages):
             raise Problem('The checksum list did not arrive intact.')
     words = body
     for _, names, note in PACKAGES.values():
-        if names <= files.keys():
+        if note and names <= files.keys():
             words = re.sub(r'(?m)^' + re.escape(note) + r'\r?\n(?:\r?\n)?', '', words, count=1)
     if words != body:
         path = folder / 'notes.md'
@@ -113,7 +127,9 @@ def add(tag, folder):
         except Exception as error:
             errors.append(f'{job}: {error}')
             continue
-        changed |= update(tag, folder, packages)
+        # Only the Apple downloads have cards on the website.
+        if update(tag, folder, packages) and job not in CHECKS:
+            changed = True
     if not wanted and files.keys() - CORE - {release.SUMS}:
         changed = update(tag, folder, [])
     if changed:
