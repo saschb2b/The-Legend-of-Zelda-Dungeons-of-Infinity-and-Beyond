@@ -7556,7 +7556,7 @@ msgstr "Gib die vier Bilder ein, die du bekommen hast."
 #. Below the two choices on editions with home and internet play, up to two lines
 msgctxt "together.network"
 msgid "Play on your home network or opt in to internet play."
-msgstr "Spielt im Heimnetz oder erlaubt das Spielen übers Internet."
+msgstr "Spielt im Heimnetz oder mit Zustimmung online."
 
 #. On the split-screen page of a copy without network play, up to two lines
 msgctxt "together.download"

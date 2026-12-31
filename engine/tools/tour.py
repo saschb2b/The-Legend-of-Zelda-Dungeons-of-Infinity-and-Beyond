@@ -158,6 +158,8 @@ WALKS = {
         SELECT +12 down*3 =pause_row_17 @no-invite B +12 =playing 2START +60 =seats_0_1_light_-1"""),
     'together-home': (None, MENU, """down*2 =home_row_2_Split-screen_co-op A =together_couch_off @couch B =home_row_2_Split-screen_co-op
         down =home_row_3_LAN_co-op @home A =together_choose_off @choose down A =wheels_off @wheels B =together_choose_off =row_1 B =home_row_3_LAN_co-op"""),
+    'together-damaged': ('strange/run', MENU, """down*3 A =together_couch_off A =menu_save-error B =together_couch_off =row_0_Continue B =home_row_3_Split-screen_co-op
+        down A =together_choose_off A =menu_save-error A =together_choose_off =row_0 B =home_row_4_LAN_co-op"""),
     'together-title': (None, MENU, """down*3 =home_row_3_Online_co-op @home A =together_choose_off =row_0 @choose down @join up A +300 =pause_together_host_open @waiting
         X +24 =internet_open_answer_0 B =host_open B =pause_row_"""),
     'together-missing': (None, MENU, """down*3 A down A =wheels_off right down A +12 =guest_looking @looking +38 =failed_off @missing A =wheels_off =wheel_1_code_0-2-2-3"""),
@@ -193,7 +195,7 @@ WALKS = {
     'together-four-guest': (None, MENU, """down*3 A down A +24 down A down*3 right down*6 right up*2 right up*4 =wheel_3_code_3-7-0-11 A +100 =guest_together
         [play 0] +300 SELECT +12 down =pause_row_9 @guest A =asks_row_0 @leave B =pause_row_9 A down A +16 =playing"""),
     'taps-together': (None, MENU, """
-        110,146 =together_couch_off 200,146 =menu_setup_row_3 365,241 =together_couch_off 365,241 =home_row_2 110,174 =together_choose_off 200,112 +12 =internet_off 200,197 =wheels_off
+        110,174 =together_choose_off 200,112 +12 =internet_off 200,197 =wheels_off
         74,150 74,150 74,150 158,150 158,150 158,150 158,150 158,150 158,150 242,70 242,70 326,70 326,70 326,70 326,70 =wheel_3_code_3-7-0-11
         295,241 =guest_looking 365,241 =wheels_off 365,241 =together_choose 200,112 =wheels_off =wheel_0_code_3-7-0-11
         365,241 =together_choose +8 200,78 +300 =pause_together_host_open 295,241 +15 =playing +180 =knock_knocking_answer_0 200,163 +50 =playing
@@ -380,6 +382,7 @@ WALKS = {
     # Somebody who uses the pages with a finger or the mouse: rows, tabs, bars, hints, answers. The first tap on a row with a value changes nothing, wherever
     # it comes, and a hero is the one who was touched
     'taps': ('book', MENU, '''
+        110,146 =together_couch_off 200,157 =menu_setup_row_3 365,241 =together_couch_off 365,241 =home_row_3
         110,197 =menu_options_Game_row_0 169,13 =options_Audio_row_0_at_0 @audio 166,45 =Audio_row_0_at_5 @music-half 60,45 =Audio_row_0_at_5 166,97 =Audio_row_2_at_5 @still 180,97 =Audio_row_2_at_7
         166,97>166,45~20 =Audio_row_2_at_7 180,97>209,97~30 =Audio_row_2_at_10 @dragged 202,97>137,99~30 =Audio_row_2_at_1 180,45>209,45~30 =Audio_row_0_at_5
         278,13 =options_Accessibility_row_0_at_0_menu_text 216,38 =at_1_menu_text 150,38 =at_0_menu_text 170,53 =row_0_at_0
@@ -404,32 +407,32 @@ WALKS = {
         [spawn oSave] +10 =saved_row_0 200,171 +60 =Room'''),
     # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. A complete tour has these on the phone that they are written for
     'taps-phone': ('book', MENU, '''
-        +20 @home 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 @display 60,167 =Display_row_3_at_5 @marked 60,167>60,89~24 +20 =Display_row_3_at_5 @pulled 60,187 =Display_row_6_at_0 @below
+        +20 @home 80,190>80,60~12 +40 =menu_home_row_0 @scrolled 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 @display 60,167 =Display_row_3_at_5 @marked 60,167>60,89~24 +20 =Display_row_3_at_5 @pulled 60,187 =Display_row_6_at_0 @below
         60,190>60,60~8 +40 =Display_row_6_at_0 @thrown 60,196 =Display_row_12_at_0 @last 218,60>218,205~8 +40 218,60>218,205~8 +40 =Display_row_12_at_0 @first 60,89 =Display_row_1_at_0 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4
         218,167>218,120~20 +20 =Display_row_2_at_4 down =Display_row_3_at_5
         169,13 =options_Audio_row_0_at_0 180,48>184,130~20 =Audio_row_0_at_0 137,48>202,52~30 =Audio_row_0_at_10 @dragged 202,48>130,48~30 =Audio_row_0_at_0 180,85>208,85~20 =Audio_row_1_at_0 222,13 =options_Controls_row_0_at_1 @controls
         151,48 =Controls_row_0_at_0 @pad 218,48 =Controls_row_0_at_1 60,89 =Controls_row_1_at_4 @size 148,89>196,89~50@size-dragged=Controls_row_1_at_14_over_the_title =Controls_row_1_at_14 @large 191,89>148,89~50 =Controls_row_1_at_4
         60,128 =Controls_row_2_at_5 161,128>126,128~50@clear-dragged=Controls_row_2_at_0_over_the_title =Controls_row_2_at_0 @clear 131,128>161,128~50 =Controls_row_2_at_5
         60,167 =Controls_row_3 down =Controls_row_4 @last-row A =Controls_buttons_row_1 @buttons 80,88 =buttons_row_2_says 80,180>80,60~24 +20 =buttons_row_2_says @buttons-pulled 80,88 =buttons_row_9_says 80,190>80,60~8 +40 @buttons-end 80,123 =buttons_row_12_says
-        365,241 =options_Controls_row_4 365,241 =menu_home_row_5 80,136 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 200,100 =players_row_3 @card 365,241 =menu_home_row_2
+        365,241 =options_Controls_row_4 365,241 =menu_home_row_5 80,70>80,200~12 +40 =menu_home_row_5 80,136 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 200,100 =players_row_3 @card 365,241 =menu_home_row_2
         80,101 =menu_setup_row_3_with_1-0-0000 @setup 155,40 =setup_row_0_with_0-0-0000 @hero 344,50>344,110~8 =setup_row_0_with_0-0-0000 45,122 =setup_row_1_with_0-0-0000 @gear 262,122>262,60~8 =setup_row_1_with_0-0-0000 262,122 =setup_row_1_with_0-1-0000 45,150 =setup_row_2_with_0-1-0000 @quests
         262,150 =setup_row_2_with_0-1-1101 @second-quest 45,150 =menu_challenges_row_0_with_0-1-1101 @challenges 45,85 =challenges_row_1_with_0-1-1101 218,85 =challenges_row_1_with_0-1-1201 @hearts
         365,241 =menu_setup_row_2_with_0-1-1201 300,200 =menu_replace_row_0 @replace 200,159 =menu_setup_row_3_with_0-1-1201'''),
     # The same pages on that phone held upright. A page is as wide as the phone there, so its rows are higher still, and four by three, so it begins at -38
     'taps-phone-upright': ('book', MENU, '''
-        +20 @home 60,205 =menu_options_Game_row_0 118,-38 =options_Display_row_0_at_1 @display 60,60 =Display_row_1_at_0 60,113 =Display_row_2_at_3 218,113 =Display_row_2_at_4 60,167 =Display_row_3_at_5 @marked
+        +20 @home 80,190>80,60~12 +40 =menu_home_row_0 @scrolled 60,205 =menu_options_Game_row_0 118,-38 =options_Display_row_0_at_1 @display 60,60 =Display_row_1_at_0 60,113 =Display_row_2_at_3 218,113 =Display_row_2_at_4 60,167 =Display_row_3_at_5 @marked
         60,167>60,60~24 +20 =Display_row_3_at_5 @pulled 60,190>60,0~8 +40 =Display_row_3_at_5 @thrown 218,0>218,205~8 +40 218,0>218,205~8 +40 @first
         169,-38 =options_Audio_row_0_at_0 137,4>202,8~30 =Audio_row_0_at_10 @dragged 202,4>130,4~30 =Audio_row_0_at_0 222,-38 =options_Controls_row_0_at_1 @controls 151,6 =Controls_row_0_at_0 @pad 218,6 =Controls_row_0_at_1
         60,60 =Controls_row_1 @size 60,113 =Controls_row_2_at_5 60,220 =Controls_row_4 @controller 60,220 =Controls_buttons_row_1 @buttons 60,55 =buttons_row_2_says 80,180>80,60~24 +20 =buttons_row_2_says @buttons-pulled
         350,241 =options_Controls_row_4 278,-38 =options_Accessibility_row_0_at_0 @accessibility 329,-38 =options_About_row_0 @about 350,241 =menu_home_row_5
-        60,110 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 350,241 =menu_home_row_2 60,157 =together_couch_off @couch 350,241 =menu_home_row_3
+        80,70>80,200~12 +40 =menu_home_row_5 60,110 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 350,241 =menu_home_row_2 60,157 =together_couch_off @couch 350,241 =menu_home_row_3
         60,205 =together_choose_off @choose 350,241 =menu_home_row_4
         60,62 =menu_setup_row_3_with_1-0-0000 @setup 155,30 =setup_row_0_with_0-0-0000 @hero 45,110 =setup_row_1_with_0-0-0000 @gear 262,110 =setup_row_1_with_0-1-0000 45,146 =setup_row_2_with_0-1-0000 @quests
         262,146 =setup_row_2_with_0-1-1101 45,146 =menu_challenges_row_0_with_0-1-1101 @challenges 45,104 =challenges_row_1_with_0-1-1101 218,104 =challenges_row_1_with_0-1-1201 @hearts
         350,241 =menu_setup_row_2_with_0-1-1201 300,206 =menu_replace_row_0 @replace 200,141 =menu_setup_row_3_with_0-1-1201 350,241 =menu_home'''),
     # Pictures come late, less than two in a second, and each time a finger lies on something meanwhile: a row, a hint, an answer
     'taps-phone-late': ('book', MENU, '''
-        +60 80,136~50 +160 =menu_players_row_0 365,241~50 +160 =menu_home_row_2 80,205~50 +160 =menu_options_Game_row_0 X +160 =asks_row_0 200,116~50 +160 down +80 =options_Game_row_1 365,241~50 +160 =menu_home_row_5'''),
+        +60 80,136~50 +160 =menu_players_row_0 365,241~50 +160 =menu_home_row_2 80,190>80,60~160 +160 =menu_home_row_2 80,205~50 +160 =menu_options_Game_row_0 X +160 =asks_row_0 200,116~50 +160 down +80 =options_Game_row_1 365,241~50 +160 =menu_home_row_5'''),
     'taps-phone-game': (None, play(0, 6), MANY_THINGS + '''
         SELECT +12 @pause 110,182>110,48~16 +35 110,124 =pause_row_3_asks_row_0 @start-over 200,117 =pause_row_3 110,164 =pause_row_4_asks_row_0 @quit 200,120 =pause_row_4 110,46>110,192~16 +35 110,58 =pause_options_Game_row_0 365,241 =pause_row_1 110,22 +12 =playing
         [spawn oSave] +20 =saved_row_0 @saved 300,89 +12 =playing'''),
@@ -455,7 +458,7 @@ WALKS = {
         351,35 =layout_picks_A_B_X_Y_at_130_can_undo,_is_swapped @swapped 274,90 =layout_picks_A_B_X_Y_at_130_can_undo,_is_usual @defaults 274,35 =is_swapped 351,90 =layout_tries @tries
         150,67 =layout_picks_none_can_undo,_is_swapped @again 312,143 =options_Controls_row_3 @drawn'''),
     # The same page before any adventure, over the title's picture
-    'taps-phone-layout-title': ('book', MENU, '''+20 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4 222,13 =options_Controls_row_0_at_1 60,167 =Controls_row_3 A =Controls_layout_picks_none,_is_usual_over_the_title @title-editor
+    'taps-phone-layout-title': ('book', MENU, '''+20 80,190>80,60~12 +40 =menu_home_row_0 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4 222,13 =options_Controls_row_0_at_1 60,167 =Controls_row_3 A =Controls_layout_picks_none,_is_usual_over_the_title @title-editor
         -83,-15 =layout_picks_SELECT_at_100,_is_usual_over_the_title A>-60,-20~20 =layout_picks_A_B_X_Y_at_100_can_undo,_is_A_right @title-moved 199,66 =layout_picks_A_B_X_Y_at_100_can_undo,_is_usual_over_the_title 318,66 =options_Controls_row_3 @title-row 365,241 =menu_home'''),
     # Whoever closes the window of a computer with a touch screen while they move the buttons can answer with them, and after a No they go on moving them
     'taps-phone-layout-close': (None, play(0, 6), '''[room 3] [clear] +20 SELECT +12 110,58 =pause_options_Game_row_0 222,13 =options_Controls_row_0_at_1 60,167 =Controls_row_3
@@ -1117,7 +1120,8 @@ def walk(given, name, folder):
     if given.pictures or given.language:
         call += ['--shots', ','.join(map(str, pictures.values()))] + (['--shots-to', str(folder)] if given.pictures else [])
     # Pause has the Invite row on these walks even in builds without internet play.
-    if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game', 'taps-phone-upright'):
+    if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game',
+                'taps-phone', 'taps-phone-upright', 'taps-phone-late', 'taps-phone-layout-title'):
         call += ['--together-test']
     if name == 'together-offline':
         call = ['env', 'BEYOND_TEST_HOME=off', *call, '--together-test']
@@ -1128,7 +1132,7 @@ def walk(given, name, folder):
         call = ['env', f'BEYOND_TEST_HOME={test}', *call, '--together-test']
     if name == 'together-retry':
         call = ['env', 'BEYOND_TEST_HOME=retry', *call, '--together-test']
-    if name == 'together-home':
+    if name in ('together-home', 'together-damaged'):
         call += ['--through', 'home:43877']
     if name in ('together-title', 'together-saved', 'together-near', 'together-online', 'together-away'):
         call = ['env', 'BEYOND_TEST_HOME=1', *call, '--together-test']

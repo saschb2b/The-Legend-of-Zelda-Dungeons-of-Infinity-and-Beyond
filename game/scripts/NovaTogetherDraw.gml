@@ -49,7 +49,7 @@ function NovaTogether_DrawChoice() {
 
 function NovaTogether_DrawCouch() {
     var places = NovaParty_Places(), most = beyond_party_most();
-    var detail = Say("together.couch_detail") + " " + (places < most ? Say("together.couch_flat", {number: places, all: most}) : Say("together.couch_places", {number: places}));
+    var detail = Say("together.couch_detail") + "\n" + (places < most ? Say("together.couch_flat", {number: places, all: most}) : Say("together.couch_places", {number: places}));
     var rows = NovaTogether_CouchRows(), step = clamp(NovaMenu_Finger(), 34, 44), buttons = array_length(rows) * step;
     var note = beyond_net_can() ? undefined : NovaMenu_Block(Say("together.download"), 314, 40, 0.9, 15);
     var extra = note == undefined ? 0 : note.height + 6;

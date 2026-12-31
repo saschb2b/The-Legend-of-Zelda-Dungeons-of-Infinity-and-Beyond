@@ -409,6 +409,20 @@ function NovaHome_RowName(row) {
     }
 }
 
+// Leave Change player readable even beside eight wide letters. Only this row abbreviates the name.
+function NovaHome_PlayerName(name, width) {
+    if (NovaUI_TextWidth(name, 0.95) <= width) return name;
+    var shown = "";
+    for (var i = 1; i < string_length(name); i++) {
+        var next = string_ord_at(name, i + 1);
+        if (next >= $0300 && next <= $036F) continue; // keep an accent with its letter
+        var short_name = string_copy(name, 1, i) + "…";
+        if (NovaUI_TextWidth(short_name, 0.95) > width) break;
+        shown = short_name;
+    }
+    return shown;
+}
+
 function NovaHome_DrawRows(summary, fit) {
     var rows = NovaMenu_HomeRows(), count = array_length(rows), layout = NovaHome_Layout(), list = HomeList, ui = global.NovaUI, before = ui.alpha;
     var place = NovaHome_Rows(count, fit), step = place.step, right = layout.rows_x + layout.rows_w - 10;
@@ -418,7 +432,8 @@ function NovaHome_DrawRows(summary, fit) {
         if (seen <= 0) continue;
         ui.alpha = before * seen;
         // The name of a row gives way to what stands at its end
-        var name = NovaHome_RowName(rows[i]), goes_on = rows[i] == "continue", told = goes_on ? Say("menus.floor", {number: summary.floor}) : (rows[i] == "player" ? summary.name : "");
+        var name = NovaHome_RowName(rows[i]), goes_on = rows[i] == "continue", told = goes_on ? Say("menus.floor", {number: summary.floor}) : "";
+        if (rows[i] == "player") told = NovaHome_PlayerName(summary.name, layout.rows_w - 24 - NovaUI_TextWidth(name, 0.8));
         var wide = layout.rows_w - 20 - (told == "" ? 0 : NovaUI_TextWidth(told, 0.95) + 4);
         NovaUI_Row(layout.rows_x + 10, py, layout.rows_w - 20, step - 3, name, i == Focus, "", NovaUI_Fitting(name, wide, 1.25));
         NovaUI_Text(right, text_y, told, 0.95, goes_on ? NovaGold : NovaQuiet, 1, goes_on ? 1 : 0.9);

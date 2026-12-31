@@ -147,7 +147,7 @@ Whoever has never played here is asked nothing: **the first touch on the title l
 
 ```
 engine/tools/tour.py                      every walk with a gamepad through the pages. It ends with "0 mistakes"
-engine/tools/tour.py together-offline together-home together-title together-saved   split screen, LAN, online and a saved adventure
+engine/tools/tour.py together-offline together-home together-title together-saved together-damaged   split screen, LAN, online and Back with a good or damaged save
 engine/tools/tour.py together-four together-four-guest   three visitors, a place left empty, one goodbye and all of them
 engine/tools/tour.py together together-host together-keys taps-together   meeting a test friend without a network, with the controller, keys and a finger
 engine/tools/tour.py players --pictures   one of them, with pictures and a sheet in BUILD/tour/players

@@ -36,6 +36,10 @@ function NovaHome_Check(of_floor = false) {
     }
     NovaUI_CheckThat("a row is as high as a finger", rows.step >= 0.94 * NovaMenu_Finger(), true);
     NovaUI_CheckThat("the name can be read", home.name_w >= 120 && fit.scale > 0.75, true);
+    var room = home.rows_w - 24 - NovaUI_TextWidth(NovaHome_RowName("player"), 0.8);
+    var shown = NovaHome_PlayerName("WWWWWWWW", room);
+    NovaUI_CheckThat("a wide name leaves room for Change player", NovaUI_TextWidth(shown, 0.95) <= room, true);
+    NovaUI_CheckThat("a name that fits stays whole", NovaHome_PlayerName("Mira", NovaUI_TextWidth("Mira", 0.95)), "Mira");
     NovaUI_End();
     show_debug_message("[home] " + string(width) + "x" + string(height) + ": " + string(global.NovaChecks.count) + " rules, " + string(global.NovaChecks.wrong) + " wrong; the page " + string(fit.scale)
         + ", the name " + string(home.name_w) + ", a row " + string(rows.step) + (rows.step * count > rows.high + 0.1 ? ", to pull" : "") + ", the card " + string(home.card_h));
