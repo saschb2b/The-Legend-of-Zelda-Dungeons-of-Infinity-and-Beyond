@@ -116,9 +116,11 @@ int App::start(int count, char** arguments) {
     input_.add_mouse(options_.mouse);
     if (options_.touched) input_.touch.show();
     arguments_ = arguments;
+#if !defined(BEYOND_XBOX)
     start_updates(by_player);
     program_.can_replace = updates_.can_replace();
     start_statistics();
+#endif
     if (by_player) {
         open_page();
         return kGoesOn;
@@ -171,9 +173,13 @@ WindowSettings App::window_settings() {
 void App::open_page() {
     Arrival::Request request;
     request.folder = options_.folder;
+#if defined(BEYOND_XBOX)
+    request.second = Arrival::kSecond;
+#else
     request.beside_program = program_folder();
     if (!options_.from.empty()) request.address = options_.from;
     else request.second = Arrival::kSecond;
+#endif
     request.fingers = input_.touch.shown();
     opening_.start(pack_.bytes(), languages_.texts, request, window_.can_lose_context());
     if (has_little_memory()) opening_.refuse(text::start_too_little_memory, text::start_too_little_memory_help);

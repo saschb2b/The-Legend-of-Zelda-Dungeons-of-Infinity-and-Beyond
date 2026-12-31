@@ -85,7 +85,10 @@ bool parse_folder(std::string_view path, Folder& folder) {
 
 bool ordinary(const fs::path& path, fs::file_type type) {
     std::error_code error;
-#if defined(_WIN32)
+#if defined(BEYOND_XBOX)
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) || (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
+#elif defined(_WIN32)
     // A junction is a directory to symlink_status on some versions of Windows.
     if (GetFileAttributesW(path.c_str()) & FILE_ATTRIBUTE_REPARSE_POINT) return false;
 #endif

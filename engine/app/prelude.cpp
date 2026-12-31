@@ -32,13 +32,13 @@ namespace {
 
 FirstDisplay display_for(const Options& options) {
     // The test uses an explicit home and never a player's folder.
-#if defined(_WIN64) || (defined(__linux__) && !defined(__ANDROID__))
+#if (defined(_WIN64) && !defined(BEYOND_XBOX)) || (defined(__linux__) && !defined(__ANDROID__))
     if (!options.data.empty() && environment("BEYOND_TEST_PRELUDE") == "1") {
         const std::string mb = environment("BEYOND_TEST_PRELUDE_MB");
         return {0x1002, 1, 1, true, 0, 0, mb.empty() ? 8192 : std::atoi(mb.c_str())};
     }
 #endif
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
     return first_display();
 #else
     (void)options;

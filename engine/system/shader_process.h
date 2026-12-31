@@ -23,7 +23,7 @@ public:
 
 private:
     uintptr_t handle_ = 0;
-#if defined(_WIN64) || (defined(__linux__) && !defined(__ANDROID__))  // the others start no copies, and their compiler wants every member used
+#if (defined(_WIN64) && !defined(BEYOND_XBOX)) || (defined(__linux__) && !defined(__ANDROID__))  // the others start no copies, and their compiler wants every member used
     void* counter_ = nullptr;
 #endif
 };
@@ -41,7 +41,7 @@ public:
     State read(std::vector<uint8_t>& answers);
 
 private:
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
     void *job_ = nullptr, *process_ = nullptr, *pipe_ = nullptr;
 #elif defined(__linux__) && !defined(__ANDROID__)
     int process_ = -1, pipe_ = -1;

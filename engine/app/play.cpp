@@ -136,6 +136,7 @@ struct Play::BackgroundPrograms {
 void Play::begin_programs(bool title) {
     ShaderSet& shaders = engine_->hd_view.shaders();
     if (title) title_quality_ = static_cast<int>(shaders.requested());
+#if !defined(BEYOND_XBOX)  // The Xbox wrapper owns the only context.
     if (!begun_ || program_->options.crashed || keeping_ != Graphics::Keeping::kBySystem) return;
     const std::string& chip = engine_->about.chip;
     if (memory_of_device() < 4096) return;
@@ -169,6 +170,7 @@ void Play::begin_programs(bool title) {
     }
     constexpr size_t kStack = 4 * 1024 * 1024;
     work.thread = SDL_CreateThreadWithStackSize(BackgroundPrograms::run, title ? "title shaders" : "room shaders", kStack, &work);
+#endif
 }
 
 Play::Play() = default;
@@ -312,7 +314,7 @@ void Play::stop() {
 
 // Nothing else in the helper can touch a program in the window. Wait for the driver to release its own context before SDL closes.
 bool Play::finish_helper() {
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
     constexpr double kLimit = 10;
     const double begun = Clock::now();
     while (warm_ && !warm_->has_left()) {
@@ -436,7 +438,13 @@ void Play::rooms_before_title() {
     Vista& vista = engine_->vista;
     const ShaderSet& shaders = engine_->hd_view.shaders();
     if (!vista.waits() || !shaders.for_title() || !shaders.is_asked() || program_->options.counted()) return;
-    if (shared_title_ || !is_full(shaders.requested()) || drawn_rooms_ == static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright()) {
+#if defined(BEYOND_XBOX)
+    // Mesa on D3D12 can have separate room programs even at the lowest quality.
+    const bool warm_rooms = true;
+#else
+    const bool warm_rooms = is_full(shaders.requested());
+#endif
+    if (shared_title_ || !warm_rooms || drawn_rooms_ == static_cast<int>(shaders.requested()) + kQualities * shaders.wants_bright()) {
         vista.helper(1);
         return;
     }

@@ -5,7 +5,7 @@ GitHub gives us twenty machines at once, and the packages of all systems take mo
 and the Linux package for files shared by several systems. All of them are made for a release (the request from its branch release/... and its tag), every night
 if `main` has moved since the last one, and whenever somebody starts the checks by hand: gh workflow run ci.yml --ref BRANCH
 
-It tells the jobs after it `version`, `packages`, `starts` and `apple`, and leaves out what there is nothing to do for.
+It tells the jobs after it `version`, `packages`, `starts`, `apple` and `xbox`, and leaves out what there is nothing to do for.
 """
 import json
 import os
@@ -24,6 +24,7 @@ OWN = {
     'web': ('platforms/browser/', 'engine/sound/browser/', 'engine/sound/page.cpp', 'tests/platforms/browser_sound.mjs',
             'tests/platforms/speaker.mjs', 'tests/platforms/browser.mjs', 'tests/platforms/chrome.mjs', 'tests/platforms/original.sh'),
     'windows': ('platforms/windows/', 'platforms/recomplauncher.json'),
+    'xbox': ('engine/compiler/source.py', 'engine/system/download_xbox.cpp', 'engine/system/portmaster.h', 'tools/xbox.py', 'tools/xbox.ps1', 'docs/XBOX.txt'),
     'apple': ('platforms/macos/', 'platforms/recomplauncher.json', 'platforms/ios/', 'tests/platforms/simulator.py', 'engine/view/driver_trial.h'),
 }
 # Where a package is started. With `play` it also loads the original, plays into the first field and brings itself up to date.
@@ -50,9 +51,9 @@ def wanted(event, head, changed, moved):
 
 def told(systems, version):
     """What the jobs after this one read."""
-    packages = [system for system in systems if system != 'apple']
+    packages = [system for system in systems if system not in ('apple', 'xbox')]
     said = {'version': version, 'packages': json.dumps(packages), 'starts': json.dumps([{'target': system, **MACHINES[system]} for system in packages if system in MACHINES]),
-            'apple': 'true' if 'apple' in systems else ''}
+            'apple': 'true' if 'apple' in systems else '', 'xbox': 'true' if 'xbox' in systems else ''}
     return {name: value for name, value in said.items() if systems and value not in ('', '[]')}
 
 

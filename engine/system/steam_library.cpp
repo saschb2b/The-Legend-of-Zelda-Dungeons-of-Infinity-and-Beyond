@@ -7,7 +7,7 @@
 #include <initializer_list>
 #include <string>
 #include <system_error>
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
 #include <windows.h>
 #endif
 
@@ -17,7 +17,7 @@
 
 namespace beyond {
 
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
 
 bool has_steam() {
     return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam", L"SteamExe", RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS;

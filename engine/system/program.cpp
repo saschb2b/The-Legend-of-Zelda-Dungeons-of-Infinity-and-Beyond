@@ -27,7 +27,7 @@
 namespace beyond {
 
 [[noreturn]] void end_without_driver() {
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
     TerminateProcess(GetCurrentProcess(), 1);  // ExitProcess can take the same lock in the driver's DLL again.
 #endif
     std::_Exit(1);
@@ -35,7 +35,7 @@ namespace beyond {
 
 // --- A crash: a line of its own at the end of the log. The Switch has its own way for that (switch.cpp) ----------------------------------
 
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
 
 static LONG WINAPI say_crash(EXCEPTION_POINTERS* crash) {
     log_line("%s with error 0x%08lx", kCrashes, crash->ExceptionRecord->ExceptionCode);
@@ -51,7 +51,7 @@ static void take_libraries_of_windows() {
     if (found) reinterpret_cast<Choose>(reinterpret_cast<void*>(found))(LOAD_LIBRARY_SEARCH_SYSTEM32);
 }
 
-#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__)
+#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX) && !defined(__SWITCH__)
 
 constexpr int kCrashSignals[] = {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT};
 
@@ -91,13 +91,13 @@ static void watch_for_crashes() {
 #endif
 
 void find_console() {
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
     // Whoever wants the output in a file or a pipe has given the program its place already.
     const bool wants_output = !GetStdHandle(STD_OUTPUT_HANDLE), wants_errors = !GetStdHandle(STD_ERROR_HANDLE);
     if ((!wants_output && !wants_errors) || !AttachConsole(ATTACH_PARENT_PROCESS)) return;
     if (wants_output) freopen("CONOUT$", "w", stdout);
     if (wants_errors) freopen("CONOUT$", "w", stderr);
-#elif !defined(__EMSCRIPTEN__) && !defined(__SWITCH__)
+#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX) && !defined(__SWITCH__)
     // Some launchers give a program none of the three. The next files that it opens would get their numbers, and whatever it says would go into those.
     for (const int number : {STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO}) {
         if (fcntl(number, F_GETFD) < 0) open("/dev/null", O_RDWR);  // takes the first number that is free
@@ -111,12 +111,12 @@ void end_program() { let_switch_go(); }
 void hurry(bool much_to_do) { hurry_switch(much_to_do); }
 #else
 void begin_program() {
-#if !defined(__EMSCRIPTEN__)
+#if !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX)
     watch_for_crashes();
 #endif
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
     take_libraries_of_windows();
-#elif !defined(__EMSCRIPTEN__)
+#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX)
     signal(SIGPIPE, SIG_IGN);  // A launcher that has started it may close first. Then nobody reads what the program says, and it goes on.
 #endif
     take_own_pages();

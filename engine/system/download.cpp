@@ -42,7 +42,9 @@ bool can_be_loaded(const std::string& address) {
     return (name == "localhost" || name == "127.0.0.1") && server.find('@') == server.npos;  // before an @ stands a user, not a server
 }
 
-#if !((defined(__linux__) && !defined(__ANDROID__)) || defined(__MACOSX__))
+#if defined(BEYOND_XBOX)
+bool can_send() { return false; }
+#elif !((defined(__linux__) && !defined(__ANDROID__)) || defined(__MACOSX__))
 bool can_send() { return true; }
 #endif
 

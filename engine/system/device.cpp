@@ -104,6 +104,10 @@ Device look() {
     return {std::string(text, text + count), {}};
 }
 
+#elif defined(BEYOND_XBOX)
+
+Device look() { return {"Xbox", {}}; }
+
 #elif defined(_WIN32)
 
 std::string registry(const wchar_t* key, const wchar_t* name) {

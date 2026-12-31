@@ -518,7 +518,9 @@ void Graphics::clear_uniforms(int shader) {
 // Even where this driver does not announce parallel compilation it can link many at once. The first
 // question about any program stops the caller until the driver has finished the whole batch.
 bool Graphics::sends_together() const {
-#if defined(_WIN64)
+#if defined(BEYOND_XBOX)
+    return maker().find("D3D12") != std::string::npos;
+#elif defined(_WIN64)
     return maker().find("Radeon") != std::string::npos;
 #else
     return false;

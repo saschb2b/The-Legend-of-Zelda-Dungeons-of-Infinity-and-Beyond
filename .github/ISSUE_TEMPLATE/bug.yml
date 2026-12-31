@@ -30,6 +30,7 @@ body:
         - Browser
         - iPhone or iPad
         - Nintendo Switch
+        - Xbox Series X or S (Developer Mode)
         - Something else
     validations:
       required: true

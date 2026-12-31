@@ -1,6 +1,6 @@
 #include "system/first_window.h"
 
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
 #include <SDL.h>
 #include <windows.h>
 

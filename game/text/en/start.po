@@ -134,6 +134,10 @@ msgid "This one goes on when it is there."
 msgctxt "start.missing_media"
 msgid "The pictures and sounds are missing."
 
+#. Xbox first start without a connection. Keep the file and folder names as shown.
+msgctxt "start.xbox.help"
+msgid "Offline? In Xbox Device Portal, upload zeldadoi.zip or zeldadoi.port to LocalState and restart."
+
 #. The large line
 msgctxt "start.wrong_file"
 msgid "What came is not the right file."

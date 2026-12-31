@@ -191,6 +191,7 @@ if (!calm) for (const video of $$('.board video')) {
 function detectPlatform() {
   const ua = navigator.userAgent;
   const platform = navigator.userAgentData?.platform || navigator.platform;
+  if (/xbox/i.test(ua)) return 'xbox';  // Edge also reports Windows on the console
   if (/nintendo switch/i.test(ua)) return 'switch';
   if (/android/i.test(ua)) return 'android';
   if (/iphone|ipad|ipod/i.test(ua) || (/mac/i.test(platform) && navigator.maxTouchPoints > 1)) return 'ios';
@@ -204,6 +205,7 @@ const repo = 'saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond';
 const get = $('#get'), guide = $('#guide'), also = $('#also');
 const own = name => 'Dungeons-of-Infinity-and-Beyond-' + name;
 const source = encodeURIComponent(new URL('./altstore.json', $('link[hreflang=x-default]').href));  // what both stores read, from where it is online
+const first = $('#first'), usual = first.textContent;
 const systems = {
   portmaster: {title: $('#package').textContent, details: $('#details').textContent, file: own('PortMaster.zip'), label: get.textContent, how: 'handhelds'},
   android: {details: words.android_details,
@@ -220,6 +222,8 @@ const systems = {
     page: `sidestore://source?url=${source}`, label: words.ios_label, others: {[words.altstore]: `altstore://source?url=${source}`, [words.safari]: asset('play/')}, how: 'iphone-and-ipad'},
   switch: {details: words.switch_details,
     file: own('Switch.nro'), label: words.switch_label, how: 'nintendo-switch'},
+  xbox: {details: words.xbox_details, note: words.xbox_data,
+    file: own('Xbox-UWP.zip'), label: words.xbox_label, how: 'xbox-series-x-and-s'},
 };
 // The version of this page, until GitHub says which one is the newest that has the file
 const named = $('script[data-version]').dataset.version;
@@ -229,9 +233,10 @@ const address = file => newest[file] || `https://github.com/${repo}/releases/dow
 const pickers = $$('[name=platform]');
 function choose() {
   const selected = pickers.find(picker => picker.checked);
-  const {title, details, file, page, label, others, how} = systems[selected.value];
+  const {title, details, file, page, label, others, how, note} = systems[selected.value];
   $('#package').textContent = title || selected.parentElement.textContent;
   $('#details').textContent = details;
+  first.textContent = note || usual;
   get.hidden = !file && !page;
   get.textContent = label || '';
   get.href = page || address(file);

@@ -9,7 +9,7 @@ import {openChrome, wait} from './chrome.mjs';
 const [, , address, out] = process.argv;
 if (!out) throw new Error('usage: node website.mjs ADDRESS OUT');
 const FILES = {portmaster: 'PortMaster.zip', android: 'Android.apk', windows: 'Windows-Setup.exe', macos: 'macOS.dmg', linux: 'Linux.AppImage', deck: 'Linux.AppImage',
-  switch: 'Switch.nro', ios: 'altstore.json'};
+  switch: 'Switch.nro', xbox: 'Xbox-UWP.zip', ios: 'altstore.json'};
 mkdirSync(out, {recursive: true});
 const {send, evaluate, until, shot} = await openChrome([1280, 800, 1], '-', out);
 await send('Page.navigate', {url: address});

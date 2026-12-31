@@ -9,18 +9,15 @@
 #include "app/first_start.h"
 #include "app/setup.h"
 #include "system/download.h"
+#include "system/portmaster.h"
 #include "system/real_files.h"
 
 namespace beyond {
 
 class Arrival {
 public:
-    // PortMaster's package.
-    static constexpr const char* kAddress =
-        "https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip";
-
-    static constexpr const char* kSecond =
-        "https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2026-12-12_2010/zeldadoi.zip";
+    static constexpr const char* kAddress = portmaster::kAddress;
+    static constexpr const char* kSecond = portmaster::kSecond;
 
     struct Request {
         std::string folder;          // where zeldadoi.port will lie

@@ -18,6 +18,7 @@ import release_notes
 import shared
 import trials
 import workflows
+import xbox
 from release_plan import Release, as_published, begin, differ, file_of, git, holds, lacks, looked_through, shares, text, too_large, unseen
 from shared import BUILD, ROOT, Problem, near
 
@@ -31,7 +32,7 @@ needs --publish. Without it a step only says what it would do there. `tag,files,
   cut       the commits by area and the one of the release, and the words of its pull request, which --publish opens
   tag       waits for the checks of the merged release, except for Apple jobs, and tags it (--publish)
   files     fetches the packages of the tag. With --publish asks GitHub to assemble them without waiting for Apple
-  try       uses them as their players do, on every system that this PC has. NAMES: only these of sums, signature, mac-zip, linux, old-saves, setup, switch, android
+  try       uses them as their players do, on every system that this PC has. NAMES: only these of sums, signature, mac-zip, xbox, linux, old-saves, setup, switch, android
   publish   the release on GitHub, the website as a visitor finds it, and the update from the version before (--publish)
   mac       adds the late Mac disk image and ZIP and updates the checksums, page and website (--publish)
   back      merges what the release has changed into the branch that is checked out here, with adventures of this version for the tests of the next ones'''
@@ -346,7 +347,7 @@ MAC = {trials.MAC_DMG, trials.MAC_ZIP}
 IPA = trials.NAME + '-iOS.ipa'
 MAC_NOTE = '**The disk image and ZIP for macOS will follow.**'
 IOS_NOTE = '**The iPhone and iPad app will follow.**'
-REQUIRED = MAC | {trials.NAME + '-' + end for end in ('Android.apk', 'Linux.AppImage', 'PortMaster.zip', 'Switch.nro', 'Windows-Setup.exe', 'Windows.zip', 'iOS.ipa')}
+REQUIRED = MAC | {xbox.ASSET} | {trials.NAME + '-' + end for end in ('Android.apk', 'Linux.AppImage', 'PortMaster.zip', 'Switch.nro', 'Windows-Setup.exe', 'Windows.zip', 'iOS.ipa')}
 
 
 def tag_run(it):
