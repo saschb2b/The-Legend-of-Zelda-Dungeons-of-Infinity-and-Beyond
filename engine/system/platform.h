@@ -53,6 +53,10 @@ bool made_for_fingers();
 // Whether the device always has buttons beside its touch screen, so that none have to be drawn on that: the Switch, and phones with letters on real keys.
 bool has_buttons_beside_screen();
 
+// Android only. Lock the direction on screen (-1), follow the sensor (0), or restore a saved direction (1 to 4).
+// Returns the choice to remember, or -1 where there is no such option.
+int set_rotation(int direction);
+
 // Whether a game can have a window here: on computers. On handhelds, phones and in the browser the picture always fills the display.
 // Known when the window is open.
 bool has_windows();

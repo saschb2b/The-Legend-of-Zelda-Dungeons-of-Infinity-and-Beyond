@@ -338,6 +338,24 @@ function NovaOptions_DrawBars(px, py, value, beats) {
     }
 }
 
+// A phone as it lies in the hand, with a turning arrow or the lock.
+function NovaOptions_DrawRotation(px, py, locked) {
+    static wide = NovaPen_Block(0, 0, 62, 34, 5), high = NovaPen_Block(0, 0, 34, 62, 5);
+    static turn = NovaPen_Round([9, 0, 9, 9, 0, 9, -9, 9, -9, 0, -9, -9, 0, -9, 6, -7], false);
+    static bow = NovaPen_Round([-5, 0, -5, -10, 5, -10, 5, 0], false);
+    var across = display_get_width() > display_get_height();
+    NovaPen_Stroke(across ? wide : high, px, py, 1, 1, 1.6, NovaPadInk, 1);
+    NovaPen_Dot(px, py - (across ? 14 : 28), 1, NovaPadInk);
+    if (locked) {
+        NovaPen_Stroke(bow, px, py, 1, 1, 2, NovaGold, 1);
+        NovaUI_Fill(px - 8, py - 1, 16, 11, NovaGold, 1, 1, 0.3);
+        NovaPen_Dot(px, py + 4, 1.6, #382334);
+    } else {
+        NovaPen_Stroke(turn, px, py, 1, 1, 2, NovaGold, 1);
+        NovaPen_Stroke([4, -12, 7, -6, 1, -4], px, py, 1, 1, 2, NovaGold, 1);
+    }
+}
+
 // Things hover a little over the stage
 function NovaOptions_DrawThing(sprite, frame, px, py, scale, colour = c_white, hover = true) {
     var lift = hover ? 5 + 1.5 * sin(current_time / 600) : 5;
@@ -401,6 +419,7 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
             var shake = frac(current_time / 1400) < 0.3 ? sin(current_time / 14) * value * 0.16 : 0;
             NovaPad_DrawGamepad(px + shake, py - 35, 0.6);
             break;
+        case "rotation": NovaOptions_DrawRotation(px, py - 34, value); break;
         case "touch_way": case "touch_size": NovaPadGlass_DrawWish(row, px, py - 34); break;
         case "touch_clear":
             NovaOptions_DrawHero(global.LinkCharacterIndex, NovaFigure_Walking(), px, py + 3, 2.6);

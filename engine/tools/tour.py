@@ -287,7 +287,7 @@ WALKS = {
     # Two nearby heroes, first without the setting and then with it. Come back with the same options and restore Display defaults.
     'split-screen': ('new', play(0, 1), '''
         [room 4] [clear] [most 4] [near 115 148] up +20 2A +50 @together [call NovaSplitCheck 3]
-        SELECT +12 down A R up*4 =at_0 @dynamic right =at_1 @always B B +45 =playing @two [call NovaSplitCheck 1 2]
+        SELECT +12 down A R up*4 =at_0_split_screen @dynamic right =at_1_split_screen @always B B +45 =playing @two [call NovaSplitCheck 1 2]
         [call NovaParty_Come -1] +45 @three [call NovaSplitCheck 1 2 4] [call NovaParty_Come -1] +45 @four [call NovaSplitCheck 1 2 4 8]
         [call NovaParty_Part 2] +95 @gap [call NovaSplitCheck 1 2 8]'''),
     'split-screen-again': ('split-screen', play(0, 1), '''
@@ -295,9 +295,16 @@ WALKS = {
         [as 1 call HealthAdd -16] +95 @fallen [call NovaSplitCheck 3] A +145 @raised [call NovaSplitCheck 1 2]
         [as 1 room 6] +35 @apart [call NovaSplitCheck 1 2] [as 1 room 4] [as 1 place 170 184] +45 @back [call NovaSplitCheck 1 2]
         START +30 =inventory @bag [call NovaSplitCheck 1 2] B +30 =playing
-        SELECT +12 down A R up*4 =at_1 X =asks_row_0 down A =at_0 @reset B B +50 =playing @together [call NovaSplitCheck 3]'''),
+        SELECT +12 down A R up*4 =at_1_split_screen X =asks_row_0 down A =at_0_split_screen @reset B B +50 =playing @together [call NovaSplitCheck 3]'''),
     'options': ('book', MENU, OPTIONS.format(display=DISPLAY_HD)),
     'options-flat': ('book', MENU, OPTIONS.format(display=DISPLAY_FLAT)),
+    # The Android rotation lock and the split screen choice next to it survive a restart and reset together.
+    'android-rotation': ('new', play(0, 1), """
+        [clear] +10 SELECT +12 down A R up*3 =at_0_split_screen right =at_1_split_screen @split up =at_0_rotation @automatic =seats_0_light_-1
+        A =at_1_rotation @locked =seats_0_light_-1 B B +12 =playing =seats_0_light_-1"""),
+    'android-rotation-again': ('android-rotation', MENU, """
+        up up A R up*4 =at_1_split_screen @split-kept up =at_1_rotation @kept left =at_0_rotation right =at_1_rotation
+        X =asks_row_0 down A =at_0_rotation @reset down =at_0_split_screen @split-reset B =menu_home"""),
     # On a device whose driver takes minutes for raised rooms, Display defaults leave them off, also after a player has turned them on.
     'display-defaults': ('book', MENU, '''
         up up A R [set global NovaSlowDriver 1] [set global NovaHDView 0] +10 =options_Display_row_0_at_0 @usual X down A =Display_row_0_at_0 @still-flat
@@ -606,6 +613,13 @@ WALKS = {
         B +60 =state_1 [beside oArcade_Mothula 0 6] [face up] +60 B +60 =state_1 down~14 +10 up~30 +40 X A +30 @spins +400 B +60 =state_1
         [room 7] +60 [beside oArcade_Pitfall 0 6] [face up] +60 B +60 =state_1 down~14 +10 up~30 +40 A +20 @inserted A +120 =state_28 A +10 @jumps SELECT +60 =state_1
         [beside oArcade_Zerberk 0 6] [face up] +60 B +60 =state_1 down~14 +10 up~30 +40 A +20 A +120 =state_28 @runs SELECT +60 =state_1'''),
+    # Open the slot machine twice, lose the last rupee, then walk out of the pub. Only a machine in use needs a screen.
+    'tavern': (None, play(0, 6), '''[room 19] +60 [give Rupee 0 1] [call NovaCabinetCheck 0] [beside oArcade_Mothula 0 6] [face up] +60 [call NovaCabinetCheck 1] ESCAPE +30 [call NovaCabinetCheck 0]
+        DOWN~14 +10 UP~30 +40 =rupees_1 [call NovaCabinetCheck 1] [dice 1] k +30 =state_28 +400 =state_1 =rupees_0 ESCAPE +30 [call NovaCabinetCheck 0]
+        [auto door bottom] +500 =playing;_floor_6_room_1_of =state_1 =rupees_0 RIGHT~10 =facing_right [call NovaCabinetCheck 0]'''),
+    # Play again from Game Over without walking away from the cabinet.
+    'arcade-replay': (None, play(0, 6), '''[room 7] +60 [beside oArcade_Pitfall 0 6] [face up] +60 [call NovaCabinetCheck 1]
+        [set oArcade_Pitfall State 5] +45 A +20 [call NovaCabinetCheck 1] B +60 [call NovaCabinetCheck 0]'''),
     # The controller goes: before anybody has used it, while he stands there, has a pot in his hands or is between two rooms, in the pause menu, and
     # while he is asked something
     'lost': (None, play(0, 1), LOST),
@@ -1120,6 +1134,8 @@ def walk(given, name, folder):
     # Pause has the Invite row on these walks even in builds without internet play.
     if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game', 'taps-phone-upright'):
         call += ['--together-test']
+    if name in ('android-rotation', 'android-rotation-again'):
+        call = ['env', 'BEYOND_TEST_ANDROID_ROTATION=1', *call]
     if name == 'together-settings':
         call = ['env', 'BEYOND_TEST_HOME=denied', 'BEYOND_TEST_MINIMIZE=180:1', *call, '--together-test']
     if name in ('together-missing', 'together-denied'):
