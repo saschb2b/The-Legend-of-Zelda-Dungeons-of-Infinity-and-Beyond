@@ -1,1 +1,0 @@
-- **You can play in Hebrew.** Choose עברית in Options under Game. Thank you to drorlazar for [the translation](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/pull/322).

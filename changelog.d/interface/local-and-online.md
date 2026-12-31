@@ -1,1 +1,0 @@
-- **Choose Split-screen co-op or Online co-op right from the main menu.** Start or continue on one device, or invite a friend and share a four-picture code. Editions that support only a home network call the second choice LAN co-op.

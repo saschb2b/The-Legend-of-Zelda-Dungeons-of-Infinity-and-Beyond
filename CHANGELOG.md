@@ -6,6 +6,41 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.3.0 (2026-12-31)
+
+Save anywhere on Explorer's Path and try a tough room again. Friends can pick their own looks, help each other pay at the shop and throw a whole tower of players. You can also play in Hebrew. [Its page](docs/releases/v3.3.0.md) has pictures.
+
+### Highlights
+
+- **Explore at your own pace on Explorer's Path.** Choose it one step left of Hero's Path or switch from Hero's Path in Pause. Save anywhere and retry a room with full hearts as often as you like, alone or with friends.
+- **Take a break between tents on any path.** On a one-life adventure, choose Suspend and quit in Pause. Continue brings you back to that spot once. Death still ends the adventure.
+- **Choose Split-screen co-op or Online co-op right from the main menu.** Start or continue on one device, or invite a friend and share a four-picture code. Editions that support only a home network call the second choice LAN co-op.
+- **Each guest can pick a look when joining an adventure.** Use the two buttons beside your hero to browse, then choose Play. Start walking to keep your usual look. This works on one screen and on separate devices.
+- **You can keep the screen split in local co-op.** Choose **Always split** under **Options > Display > Split screen** to keep your own view when you fight side by side. **Dynamic** still joins your views by default.
+- **Give a nearby friend rupees from your own purse.** Open your inventory and follow **Give rupees** to the purse. Choose your friend and the amount, then confirm. They can keep playing or buy what they need at the shop.
+- **Three or four friends can make a tower and throw it.** Lift a friend who is already carrying someone. Throw them together and the next friend can throw again.
+- **You can play in Hebrew.** Choose עברית in Options under Game. Thank you to drorlazar for [the translation](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/pull/322).
+
+### Title, menus, map and status
+
+- **Small floors are easier to read on the side map.** The rooms you know fill more of the parchment, with space around them for your arrow.
+
+### Controls, touch and vibration
+
+- **On Android, the touch screen and your controller play the same hero.** Tap during play to bring the touch buttons back. Press a button or push a stick on your controller to hide them again. A friend can still join with a second controller.
+
+### Handhelds, PCs, phones and the browser
+
+- **Android can keep the screen the way you hold it.** Choose **Locked** under **Options > Display > Rotation**. Choose **Automatic** to let it turn again.
+- **New Nintendo 3DS gets an experimental Homebrew Launcher version.** Play on the upper screen and see the rooms you have visited, your keys and your rupees below. [Bring your own original game](docs/PLATFORMS.md#new-nintendo-3ds) when the download is available.
+- **PlayStation Vita gets an experimental offline version.** If the release lists a VPK, [install the game](docs/PLATFORMS.md#playstation-vita) with your own copy of the original and play in the flat view. A test on the handheld is still needed.
+- **An experimental Wii U download can join a release.** With Aroma, extract the ZIP onto your SD card and put your own copy of the original game beside the app. The [Wii U instructions](docs/WIIU.md) show which file to use and where to back up your saves.
+
+### Fixes
+
+- **The machines in the pub and arcade use less graphics memory.** They now release their screens when you walk away or start another game from Game Over.
+- **Turning a phone in the browser keeps the picture and buttons in shape.** Starting sideways from the iPhone Home Screen uses the full height of the window.
+
 ## 3.2.0 (2026-12-31)
 
 Give the castle a song, bring a new outfit and let your friends see you wear it. There's more room to look around on wide and tall screens, clearer menus on small ones and a first download for Xbox Series X and S. [Its page](docs/releases/v3.2.0.md) has pictures.

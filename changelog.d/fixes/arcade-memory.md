@@ -1,1 +1,0 @@
-- **The machines in the pub and arcade use less graphics memory.** They now release their screens when you walk away or start another game from Game Over.
