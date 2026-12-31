@@ -1,6 +1,6 @@
 # Playing on your system
 
-There is one file for each system, below the text of each [release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases). The first start gets the original game from PortMaster by itself (46 MB, in the browser up to 77 MB) and then begins. After that the game needs no network.
+There is one file for each system, below the text of each [release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases). On systems with a downloader the first start gets the original game from PortMaster by itself (46 MB, in the browser up to 77 MB) and then begins. After that the game needs no network.
 
 | System | File | It needs |
 | --- | --- | --- |
@@ -9,6 +9,7 @@ There is one file for each system, below the text of each [release](https://gith
 | [macOS](#macos) | `Dungeons-of-Infinity-and-Beyond-macOS.dmg` | macOS 10.15 or newer, Apple's processor or Intel's |
 | [Linux and Steam Deck](#linux-and-steam-deck) | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` | x86-64, a system from 2020 or newer |
 | [Android](#android) | `Dungeons-of-Infinity-and-Beyond-Android.apk` | 64-bit Android 7 or newer |
+| [New Nintendo 3DS](#new-nintendo-3ds) | `Dungeons-of-Infinity-and-Beyond-3DS.zip` when available | New 3DS, New 3DS XL or New 2DS XL, Homebrew Launcher and your original game |
 | [Nintendo Switch](#nintendo-switch) | `Dungeons-of-Infinity-and-Beyond-Switch.nro` | A console with Atmosphère, 150 MB on the SD card |
 | [Xbox Series X and S](#xbox-series-x-and-s) | `Dungeons-of-Infinity-and-Beyond-Xbox-UWP.zip` | Developer Mode and a computer on the same network |
 | [iPhone and iPad](#iphone-and-ipad) | `Dungeons-of-Infinity-and-Beyond-iOS.ipa` | iOS 14 or newer, and SideStore or AltStore Classic |
@@ -56,6 +57,14 @@ With a free Apple Account an app runs for seven days. SideStore and AltStore ren
 You can play upright or across. Connecting a controller hides the [touch buttons](#with-friends). So far it has only been tried in the Simulator of a Mac, so tell us how it goes.
 
 **Without a helper** open [the page for the browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) in Safari and choose **Share > Add to Home Screen**. Always start the game from its icon, because Safari and the icon do not share their saves.
+
+## New Nintendo 3DS
+
+**Experimental and offline.** The Homebrew Launcher version still needs a test on a console. Only releases with a verified 3DS ZIP offer it. It needs more memory than the original 3DS, 3DS XL and 2DS can give the game.
+
+Unzip the download at the root of your SD card. Copy your original `zeldadoi.port` there too, **inside `3ds/beyond/`**, beside `beyond.3dsx` and `beyond.pack`. Leave the original packed. Open **Dungeons of Infinity and Beyond** from the Homebrew Launcher.
+
+The built-in buttons control the game on the top screen. The lower screen shows the rooms you have seen and a gold diamond at your position. The numbers at the right count visited rooms, small keys and rupees. This version is for one player. To update, replace the two Beyond files together and keep `zeldadoi.port` and `3ds/beyond/savedata/`. [Installation and limitations](../platforms/3ds/README.txt)
 
 ## Nintendo Switch
 

@@ -18,6 +18,7 @@ import json
 import os
 import plistlib
 import re
+import runpy
 import shutil
 import stat
 import struct
@@ -657,7 +658,12 @@ def web(version, program=None, out=DIST):
     return finished(page)
 
 
-TARGETS = {'android': android, 'handheld': handheld, 'ios': ios, 'linux': linux, 'macos': macos, 'switch': switch, 'web': web, 'windows': windows}
+def nintendo_3ds(version, program=None, out=DIST):
+    port = runpy.run_path(str(HERE / '3ds/package.py'))
+    return port['package'](sys.modules[__name__], version, program, out)
+
+
+TARGETS = {'3ds': nintendo_3ds, 'android': android, 'handheld': handheld, 'ios': ios, 'linux': linux, 'macos': macos, 'switch': switch, 'web': web, 'windows': windows}
 
 
 def version(text):
