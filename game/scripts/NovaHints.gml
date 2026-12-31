@@ -121,7 +121,7 @@ function NovaHint_StripPixels(hints, pixels) {
 
 // How many one of a letter has where the strip gets so much room. Only between the buttons of a phone it can be too little, and its display is
 // so dense that nobody sees a part of a pixel
-function NovaHint_Fit(hints, room, least) {
+function NovaHint_Fit(hints, room, least = 0) {
     var pixels = max(least, NovaHint_Pixels());
     return pixels * min(1, room / NovaHint_StripPixels(hints, pixels));
 }
