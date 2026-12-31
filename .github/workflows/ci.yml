@@ -177,6 +177,11 @@ jobs:
             -fsanitize=address,undefined -fno-sanitize-recover=all tests/platforms/3ds.cpp platforms/3ds/panel.cpp \
             engine/core/{png,zip,crc32,unzip,unzip_stream}.cpp -o "$RUNNER_TEMP/test-3ds"
           "$RUNNER_TEMP/test-3ds"
+      - name: Check cropped room surfaces, sprite sheets and the mixer on the host
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev
+          JOBS=2 bash platforms/3ds/host-test.sh "$RUNNER_TEMP/3ds-host"
       - run: python platforms/build.py 3ds --version "$VERSION"
         env:
           JOBS: '2'

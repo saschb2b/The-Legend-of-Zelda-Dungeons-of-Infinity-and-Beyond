@@ -376,8 +376,12 @@ The app is an `.ipa` without a signature, for iOS 14 or newer. SideStore or AltS
 
 - Two top and bottom LCD buffers plus a second eye would take 2,150,400 bytes in linear memory. Stereo is off. The software output, status panel and map readback take 953,344 bytes together.
 - With the compact pack, a host test read 49 parts of the player's archive (1,409,796 bytes), added the project sheets and decoded each page twice. Keeping patches consumed 30,384,080 bytes of pixel data. Reloading the sheets left only 164,160 bytes of tile patches. Peak resident memory of this data-only test on 64-bit Linux went from 72,688 to 44,176 KiB.
+- To check the change in page count from 2,140 to 281, a second host test compared the two layouts frame by frame. All 5,820 frames of 1,010 sprites matched in order, bounds, margins and RGBA pixels. The sheets contain 28,876 extra bytes in spare cells outside the rectangles of those frames.
+- Only three drawing surfaces change size. The scripts still see 1600×900 for the room and side panels and 1024×896 for both the room alone and its heat or warp copy. SDL stores 400×225 and twice 256×224, using 818,752 bytes in place of 13,100,032. HUD, menu and map surfaces keep their dimensions. The flat renderer draws the unshaded crop during heat and warp effects.
 - The 21 original texture pages expand to 18,053,056 bytes. The largest needs 9,000,000 bytes. Decoded static pages have a 12 MiB cache, with a temporary copy while a page is read. Added sprite pages can be dropped and read again from the compressed pack. The flat pack excludes models, setup and touch overlays.
 - Short decoded Vorbis samples get at most 2 MiB. Other voices use the regular stream decoders. The player archive, decoder workspaces, generated code, script heap, rooms, script-created surfaces, particle peaks and allocator fragmentation still need a peak measurement on the device. Native reads use the little-endian 32-bit target with `-mno-unaligned-access`.
+
+**Reproduce on Linux.** With Clang, Ninja and SDL 2 installed, run `bash platforms/3ds/host-test.sh build/3ds-host`. This checks the room and panel crops at 400×240, the original one-pixel offset during heat and warp, full-size readback, sprite margins, and the mixer with its 3DS sample limit. It does not start the ARM program.
 
 ## The Switch
 
