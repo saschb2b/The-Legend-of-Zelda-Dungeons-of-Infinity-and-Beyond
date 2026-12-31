@@ -51,6 +51,7 @@ bool Peer::notice(const Membership& service, Id local) {
     silent_ = 0;
     loaded_.clear();
     received_.clear();
+    acted_.clear();
     state_ = {};
     room_ = {};
     sent_.clear();
@@ -160,6 +161,7 @@ void Peer::accept(Kind kind, const Packet& body) {
 void Peer::backup() {
     const auto targets = roster_.backups();
     refresh_ = false;
+    acted_.clear();
     stamp_ = copy_.tick;
     loaded_.clear();
     if (targets.empty()) {
@@ -189,7 +191,8 @@ void Peer::show() {
 }
 
 void Peer::apply(Id from, const Action& action) {
-    if (!waiting_ && !refresh_ && !retiring_ && action.number == copy_.heroes.at(from).last + 1) {
+    // Actions from different players in this step share one agreed copy.
+    if (!waiting_ && !retiring_ && action.number == copy_.heroes.at(from).last + 1 && acted_.insert(from).second) {
         copy_.apply(from, action);
         refresh_ = true;
     }

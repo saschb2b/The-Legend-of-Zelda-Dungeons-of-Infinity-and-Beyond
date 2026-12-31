@@ -26,6 +26,8 @@ Packet Run::checkpoint() const {
         out.put(hero.arena);
         out.put(hero.down);
         out.put(hero.finished);
+        out.put(hero.inviting);
+        out.put(hero.contributed);
         out.list(hero.claims);
         out.put(static_cast<uint32_t>(hero.bag.size()));
         for (const auto& item : hero.bag) {
@@ -41,6 +43,11 @@ Packet Run::checkpoint() const {
         out.put(entry.second.cleared);
         out.list(entry.second.helped);
         out.list(entry.second.flames);
+        out.put(static_cast<uint32_t>(entry.second.wounds.size()));
+        for (const auto& damage : entry.second.wounds) {
+            out.wide(damage.first);
+            out.put(damage.second);
+        }
     }
     out.put(static_cast<uint32_t>(offers.size()));
     for (const auto& entry : offers) {
@@ -80,6 +87,8 @@ bool Run::load(const Packet& packet) {
         hero.arena = in.get();
         hero.down = in.get() != 0;
         hero.finished = in.get() != 0;
+        hero.inviting = in.get() != 0;
+        hero.contributed = in.get() != 0;
         if (hero.accepted > hero.last || hero.landing >= kFloors * kRooms) return false;
         in.list(hero.claims);
         for (auto left = in.count(65536); left && in.good; --left) {
@@ -97,6 +106,11 @@ bool Run::load(const Packet& packet) {
         if (room.empty > trial.tick || !room.pack) return false;
         in.list(room.helped);
         in.list(room.flames);
+        for (auto left = in.count(); left && in.good; --left) {
+            const auto key = in.wide();
+            const auto amount = in.get();
+            if (!amount || !room.wounds.emplace(key, amount).second) return false;
+        }
     }
     for (auto n = in.count(); n && in.good; --n) {
         const auto place = in.wide();
@@ -133,6 +147,14 @@ Packet Run::view(const Membership& roster, Id who) const {
     out.put(room->second.pack);
     out.put(room->second.cleared);
     out.list(room->second.flames);
+    const auto& wounds = room->second.wounds;
+    const auto group = uint64_t{mine.arena} << 32;
+    const auto from = wounds.lower_bound(group), through = wounds.upper_bound(group | UINT32_MAX);
+    out.put(static_cast<uint32_t>(std::distance(from, through)));
+    for (auto it = from; it != through; ++it) {
+        out.put(static_cast<uint32_t>(it->first));
+        out.put(it->second);
+    }
     const auto first = routes.lower_bound(uint64_t{where} << 32);
     const auto end = routes.lower_bound(uint64_t{where + 1} << 32);
     out.put(static_cast<uint32_t>(std::distance(first, end)));
@@ -158,6 +180,10 @@ bool View::read(const Packet& packet) {
     next.cleared = in.get() != 0;
     if (next.tick < tick || next.room >= kRooms * kFloors || next.accepted > next.last) return false;
     in.list(next.flames);
+    for (auto n = in.count(); n && in.good; --n) {
+        const auto key = in.get(), amount = in.get();
+        if (!amount || !next.wounds.emplace(key, amount).second) return false;
+    }
     for (auto n = in.count(); n && in.good; --n) next.routes.insert(in.get());
     while (in.good && in.at < in.input.size) {
         const auto who = in.get();

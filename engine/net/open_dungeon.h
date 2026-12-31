@@ -74,7 +74,7 @@ struct Action {
 struct Hero {
     Pose pose;
     uint32_t last = 0, accepted = 0, purse = 0, landing = 0, crystals = 0, arena = 0;
-    bool down = false, finished = false;
+    bool down = false, finished = false, inviting = false, contributed = false;
     std::set<uint64_t> claims;
     std::map<uint32_t, uint32_t> bag;
 };
@@ -84,6 +84,8 @@ struct Room {
     bool cleared = false;
     std::set<Id> helped;
     std::set<uint32_t> flames;
+    // Damage is in 1/256 hearts. High word selects an arena, zero for an ordinary encounter.
+    std::map<uint64_t, uint32_t> wounds;
 };
 
 struct Offer {

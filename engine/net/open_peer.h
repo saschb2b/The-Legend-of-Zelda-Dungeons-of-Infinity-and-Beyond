@@ -41,7 +41,7 @@ private:
     bool connected_ = false, retiring_ = false, expired_ = false, refresh_ = false, waiting_ = false;
     uint32_t frame_ = 0, silent_ = 0, stamp_ = 0, digest_ = 0, confirmed_ = 0;
     std::map<Id, uint32_t> received_;
-    std::set<Id> loaded_;
+    std::set<Id> loaded_, acted_;
     struct Assembly {
         Packet data;
         uint32_t size = 0;

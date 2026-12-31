@@ -75,7 +75,9 @@ void Run::reconcile(const Membership& roster) {
         for (auto member = group.begin(); member != group.end();) {
             if (roster.members.count(*member)) ++member;
             else {
-                heroes.at(*member).arena = 0;
+                auto& leaving = heroes.at(*member);
+                leaving.arena = 0;
+                leaving.contributed = leaving.inviting = false;
                 member = group.erase(member);
             }
         }
@@ -92,6 +94,7 @@ void Run::step(const Membership& roster) {
         if (room.cleared && tick - room.empty >= kRecovery) {
             room.cleared = false;
             room.helped.clear();
+            room.wounds.clear();
             ++room.pack;
             ++change;
         }
@@ -109,6 +112,7 @@ bool Run::move(Id who, Pose pose) {
         group.erase(who);
         if (group.empty()) arenas.erase(hero.arena);
         hero.arena = 0;
+        hero.contributed = hero.inviting = false;
     }
     hero.pose = pose;
     return true;
@@ -134,9 +138,15 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
     const auto place = source(action.room, action.spot);
     const auto claim = place | (static_cast<uint64_t>(action.kind) << 48);
     auto& room = rooms[action.room];
+    if (action.kind == Act::kKey || action.kind == Act::kDrop || action.kind == Act::kChest || action.kind == Act::kSale) {
+        const Pose source_pose{action.room, action.spot % 2048, action.spot / 2048};
+        if (!source_pose.valid() || !near(hero.pose, source_pose)) return false;
+    }
     switch (action.kind) {
     case Act::kBreach:
-        return routes.insert(place).second;
+        if (!routes.insert(place).second) return false;
+        if (action.item && action.item / kRooms == floor) routes.insert(source(action.item, action.spot));
+        return true;
     case Act::kKey:
         if (!routes.insert(claim).second) return false;
         ++keys[floor];
@@ -167,43 +177,79 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
         room.helped.insert(who);
         return room.flames.insert(action.spot).second;
     case Act::kHit:
-        if (room.cleared && !hero.arena) return false;
-        room.helped.insert(who);
+        if (!hero.arena && room.cleared) return false;
+        if (action.quantity) {
+            // The pack number rejects an attack that was still in flight at respawn.
+            if (action.cost != room.pack || action.item == 0 || action.item > 65535 * 256 || action.quantity > action.item) return false;
+            auto& dealt = room.wounds[source(hero.arena, action.spot)];
+            if (dealt >= action.item) return false;
+            dealt = std::min(action.item, dealt + action.quantity);
+        }
+        if (hero.arena) hero.contributed = true;
+        else room.helped.insert(who);
         return true;
     case Act::kClear:
-        if (room.cleared || !room.helped.count(who)) return false;
+        if (hero.arena || room.cleared || !room.helped.count(who)) return false;
         room.cleared = true;
         room.empty = tick;
         return true;
     case Act::kArena: {
-        // The leader's alias names the attempt. A separate invitation is needed for company.
-        const auto leader = action.spot;
-        if (hero.arena || !leader || (leader != who && (!arenas.count(leader) ||
-            heroes.at(leader).pose.room != action.room || arenas.at(leader).size() >= 4))) return false;
-        if (leader == who && arenas.count(leader)) return false;
+        // A zero asks for company. A solo attempt uses the player's own alias and
+        // never accepts another player, including after a change of host.
+        if (hero.arena) return false;
+        Id leader = action.spot;
+        const auto free = [&](Id candidate) {
+            return arenas.count(candidate) && arenas.at(candidate).count(candidate) && arenas.at(candidate).size() < 4 &&
+                   heroes.at(candidate).inviting && heroes.at(candidate).pose.room == action.room;
+        };
+        if (!leader) {
+            for (const auto& group : arenas) if (free(group.first)) { leader = group.first; break; }
+            if (!leader) leader = who;
+        }
+        if (leader == who ? arenas.count(leader) != 0 : !free(leader)) return false;
+        if (leader == who) {
+            room.wounds.erase(room.wounds.lower_bound(source(leader, 0)), room.wounds.upper_bound(source(leader, UINT32_MAX)));
+        }
         arenas[leader].insert(who);
         hero.arena = leader;
+        hero.inviting = !action.spot;
+        hero.contributed = false;
         return true;
     }
     case Act::kWon: {
-        if (!hero.arena || !room.helped.count(who) || (floor != 3 && floor != 7 && floor != 11 && floor != 13)) return false;
+        if (!hero.arena || !hero.contributed || (floor != 3 && floor != 7 && floor != 11 && floor != 13)) return false;
         const auto arena = hero.arena;
         for (auto player : arenas.at(arena)) {
             auto& friend_hero = heroes.at(player);
-            if (room.helped.count(player)) friend_hero.crystals |= 1u << floor;
+            if (friend_hero.contributed) friend_hero.crystals |= 1u << floor;
             friend_hero.arena = 0;
+            friend_hero.contributed = friend_hero.inviting = false;
         }
         arenas.erase(arena);
         return true;
     }
-    case Act::kFall:
+    case Act::kFall: {
         hero.down = true;
+        if (!hero.arena) return true;
+        const auto attempt = hero.arena;
+        const auto& group = arenas.at(attempt);
+        if (std::any_of(group.begin(), group.end(), [&](Id member) { return !heroes.at(member).down; })) return true;
+        for (auto member : group) {
+            auto& fallen = heroes.at(member);
+            fallen.arena = 0;
+            fallen.down = fallen.inviting = fallen.contributed = false;
+            fallen.pose.room = fallen.landing;
+        }
+        arenas.erase(attempt);
         return true;
+    }
     case Act::kHelp: {
         const auto friend_entry = heroes.find(action.spot);
-        if (friend_entry == heroes.end() || !friend_entry->second.down || !near(hero.pose, friend_entry->second.pose)) return false;
+        if (friend_entry == heroes.end() || !friend_entry->second.down || hero.arena != friend_entry->second.arena ||
+            !near(hero.pose, friend_entry->second.pose)) return false;
         friend_entry->second.down = false;
-        room.helped.insert(who);
+        if (hero.arena) hero.contributed = true;
+        else room.helped.insert(who);
         return true;
     }
     case Act::kFinish:

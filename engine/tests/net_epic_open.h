@@ -4,6 +4,7 @@
 
 #include <cstring>
 #include <deque>
+#include <functional>
 
 #include "net/epic_open.h"
 #include "tests/system_checks.h"
@@ -15,7 +16,8 @@ struct OpenHub {
     OpenDungeon::Users users;
     std::string name, bucket;
     unsigned creates = 0, finds = 0, joins = 0, passes = 0, closes = 0, packets = 0;
-    bool full = false;
+    bool full = false, delay = false, indexing = false;
+    std::function<void()> pending;
 };
 
 struct OpenDevice {
@@ -48,7 +50,8 @@ struct OpenDevice {
             auto& guest = device(options->LocalUserId);
             auto& server = guest.hub;
             check(!options->bDisableHostMigration && !options->bEnableRTCRoom && !options->bPresenceEnabled &&
-                !options->bAllowInvites && options->MaxLobbyMembers == 32, "migration, 32 including owner, no social features");
+                !options->bAllowInvites && options->MaxLobbyMembers == 32 &&
+                options->PermissionLevel == EOS_ELobbyPermissionLevel::EOS_LPL_INVITEONLY, "migration, 32 including owner, no social features");
             EOS_Lobby_CreateLobbyCallbackInfo event{};
             event.ClientData = context;
             if (server.creates++ == 0) {
@@ -62,6 +65,36 @@ struct OpenDevice {
                 event.ResultCode = Result::EOS_Lobby_LobbyAlreadyExists;
             }
             callback(&event);
+        };
+        fake.Lobby_UpdateLobbyModification = [](auto, const auto* options, auto* changes) {
+            auto& host = device(options->LocalUserId);
+            if (host.number != host.hub.row.owner || host.hub.name != options->LobbyId) return Result::EOS_AccessDenied;
+            *changes = reinterpret_cast<EOS_HLobbyModification>(&host);
+            return Result::EOS_Success;
+        };
+        fake.LobbyModification_AddAttribute = [](auto changes, const auto* options) {
+            auto& host = *reinterpret_cast<OpenDevice*>(changes);
+            check(!std::strcmp(options->Attribute->Key, "OPEN_TERM") &&
+                options->Attribute->Value.AsInt64 == host.hub.row.term &&
+                options->Visibility == EOS_ELobbyAttributeVisibility::EOS_LAT_PRIVATE, "only the term, only for members");
+            return Result::EOS_Success;
+        };
+        fake.LobbyModification_SetPermissionLevel = [](auto, const auto* options) {
+            check(options->PermissionLevel == EOS_ELobbyPermissionLevel::EOS_LPL_PUBLICADVERTISED, "publish after admission");
+            return Result::EOS_Success;
+        };
+        fake.LobbyModification_Release = [](auto) {};
+        fake.Lobby_UpdateLobby = [](auto, const auto* options, auto context, auto callback) {
+            auto& host = *reinterpret_cast<OpenDevice*>(options->LobbyModificationHandle);
+            const auto update = [&host, context, callback] {
+                EOS_Lobby_UpdateLobbyCallbackInfo event{};
+                event.ClientData = context;
+                event.ResultCode = Result::EOS_Success;
+                event.LobbyId = host.hub.name.c_str();
+                callback(&event);
+            };
+            if (host.hub.delay) host.hub.pending = update;
+            else update();
         };
         fake.Lobby_CreateLobbySearch = [](auto server, const auto*, auto* search) {
             *search = reinterpret_cast<EOS_HLobbySearch>(server);
@@ -80,6 +113,7 @@ struct OpenDevice {
             callback(&event);
         };
         fake.LobbySearch_CopySearchResultByIndex = [](auto search, const auto*, auto* details) {
+            if (service(search).indexing) return Result::EOS_NotFound;
             *details = reinterpret_cast<EOS_HLobbyDetails>(search);
             return Result::EOS_Success;
         };
@@ -128,6 +162,10 @@ struct OpenDevice {
             event.ResultCode = Result::EOS_Success;
             callback(&event);
         };
+        fake.P2P_AcceptConnection = [](auto, const auto* options) {
+            check(!std::strcmp(options->SocketId->SocketName, "BeyondOpen"), "separate open socket");
+            return Result::EOS_Success;
+        };
         fake.P2P_CloseConnection = [](auto, const auto* options) {
             ++device(options->LocalUserId).hub.closes;
             return Result::EOS_Success;
@@ -158,6 +196,11 @@ struct OpenDevice {
 
     bool connection(OpenDevice& other, bool relay) {
         EOS_P2P_SocketId socket{EOS_P2P_SOCKETID_API_LATEST, "BeyondOpen"};
+        EOS_P2P_OnIncomingConnectionRequestInfo request{};
+        request.SocketId = &socket;
+        request.LocalUserId = link.me;
+        request.RemoteUserId = other.link.me;
+        if (!game.requested(request)) return false;
         EOS_P2P_OnPeerConnectionEstablishedInfo event{};
         event.SocketId = &socket;
         event.LocalUserId = link.me;
@@ -184,16 +227,28 @@ inline void open_dungeon() {
     blocked.fake.P2P_SetRelayControl = [](auto, const auto*) { return Result::EOS_Disabled; };
     check(!blocked.game.enter(0, 0, true, true) && !host.game.enter(0, 0, false, true) && !service.creates, "consent and relay are required");
     check(host.game.enter(0, 0, true, true), "first arrival");
+    service.delay = true;
     host.confirm();
+    check(!host.game.player.serving(), "an owner notice alone cannot start the run");
+    service.delay = false;
+    service.indexing = true;
     check(friend1.game.enter(0, 0, true, true), "competing arrival");
+    service.indexing = false;
+    for (unsigned i = 1; i < 10 * dungeon::kSecond; ++i) friend1.game.step({});
+    check(service.finds == 1 && !service.joins, "let the lobby appear before searching again");
+    friend1.game.step({});
+    check(service.finds == 2 && service.joins == 1, "retry the same name without another reservation");
     host.change(friend1, EOS_ELobbyMemberStatus::EOS_LMS_JOINED);
+    service.pending();
+    check(!host.game.player.serving(), "a late update cannot restart a stale roster");
     host.confirm();
     friend1.confirm();
+    check(!host.connection(blocked, true), "no connection outside the confirmed membership");
     check(!host.connection(friend1, false) && service.closes == 1, "reject a direct route");
     check(host.connection(friend1, true) && friend1.connection(host, true), "relay established");
     service.full = true;
     check(extra.game.enter(0, 0, true, false) && extra.game.phase() == OpenDungeon::Phase::kFull && service.joins == 1 &&
-        service.creates == 2 && service.finds == 2, "one reservation, no join on full, no unwilling creation");
+        service.creates == 2 && service.finds == 3, "one reservation, no join on full, no unwilling creation");
     const auto play = [&]() {
         host.game.step({256, 96, 100});
         friend1.game.step({256, 64, 100});
@@ -217,6 +272,14 @@ inline void open_dungeon() {
     check(friend1.game.player.serving() && friend1.game.player.view().routes.count(4), "a single survivor inherits the breach");
     friend1.game.leave();
     check(!service.row.run, "the last departure ends the run");
+    OpenHub lost;
+    OpenDevice alone(lost);
+    check(alone.game.enter(0, 0, true, true), "candidate awaiting proof");
+    lost.delay = true;
+    alone.confirm();
+    for (unsigned tick = 0; tick < dungeon::kReturn; ++tick) alone.game.step({});
+    lost.pending();
+    check(alone.game.phase() == OpenDungeon::Phase::kUnavailable && !alone.game.player.serving(), "no proof after timeout");
     std::puts("Open dungeon SDK mock: create race, exact lookup, consent, relay, full row, breach, promotion and empty row");
 }
 

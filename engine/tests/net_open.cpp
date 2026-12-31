@@ -52,9 +52,11 @@ void rules() {
     for (Id i = 1; i <= 8; ++i) run.move(i, {7 * kRooms + 2, 48, 96});
     const auto apply = [&](Id id, Act kind, uint32_t spot, uint32_t item = 0, uint32_t amount = 0, uint32_t cost = 0) {
         const auto& hero = run.heroes.at(id);
+        if (kind == Act::kKey || kind == Act::kDrop || kind == Act::kSale || kind == Act::kChest) spot += 96 << 11;
         return run.apply(id, {kind, hero.last + 1, hero.pose.room, spot, item, amount, cost});
     };
     const uint32_t room = 7 * kRooms + 2;
+    check(!run.apply(1, {Act::kDrop, 1, room, 44, 40, 100}), "no remote pickup");
     check(apply(1, Act::kKey, 21) && !apply(2, Act::kKey, 21), "one floor key");
     check(apply(2, Act::kDoor, 12, room + 1) && !apply(1, Act::kDoor, 12, room + 1) &&
           run.open(room + 1, 12) && !run.keys[7], "both sides, one charge");
@@ -67,7 +69,10 @@ void rules() {
         check(run.heroes.at(id).purse == 10 && run.heroes.at(id).bag.at(36) == 1, "charged only on delivery");
     }
     check(apply(1, Act::kFall, 0) && apply(2, Act::kHelp, 1) && !apply(3, Act::kHelp, 1), "one rescuer");
-    check(apply(1, Act::kHit, 0) && apply(1, Act::kClear, 0), "clear");
+    check(apply(1, Act::kHit, 55, 768, 384, 1) && apply(2, Act::kHit, 55, 768, 512, 1), "both hit one enemy");
+    View nearby;
+    check(nearby.read(run.view(lobby, 3)) && nearby.wounds.at(55) == 768, "other players see one defeat");
+    check(apply(1, Act::kClear, 0), "clear");
     run.step(lobby);
     for (Id i = 1; i <= 8; ++i) run.move(i, {i * kRooms, 80, 120});
     for (unsigned i = 1; i < kRecovery; ++i) run.step(lobby);
@@ -76,10 +81,15 @@ void rules() {
     check(run.rooms.at(room).pack == 2 && !run.rooms.at(room).cleared && run.open(room, 12), "ordinary pack returns, routes stay");
     for (Id i = 1; i <= 8; ++i) {
         run.move(i, {room, 70, 32});
+        if (i == 1) check(!apply(i, Act::kHit, 55, 768, 64, 1) && run.rooms.at(room).wounds.empty(), "no damage from the last pack");
         if (i == 5) check(!apply(i, Act::kArena, 1), "fifth companion waits for nobody");
-        check(apply(i, Act::kArena, i <= 4 ? 1 : 5) && apply(i, Act::kHit, 0), "parallel arenas");
+        check(apply(i, Act::kArena, 0) && apply(i, Act::kHit, 0), "parallel arenas");
     }
+    check(apply(2, Act::kHit, 55, 768, 128, 2) && nearby.read(run.view(lobby, 4)) && nearby.wounds.at(55) == 128 &&
+          nearby.read(run.view(lobby, 5)) && nearby.wounds.empty(), "boss damage stays with the group");
     check(apply(1, Act::kWon, 0) && run.heroes.at(4).crystals == 128 && !run.heroes.at(5).crystals, "only this arena");
+    check(apply(1, Act::kArena, 1) && !apply(2, Act::kArena, 1) && !apply(1, Act::kWon, 0), "solo attempt has no inherited hits");
+    check(apply(1, Act::kFall, 0) && !run.heroes.at(1).arena && run.heroes.at(5).arena == 5, "a wipe resets only this attempt");
     Run restored;
     const auto saved = run.checkpoint();
     check(restored.load(saved) && saved == restored.checkpoint(), "complete checkpoint");
@@ -119,10 +129,10 @@ void transfer(bool hard, int cut) {
     };
     for (int i = 0; i < 10; ++i) play();
     check(second.ready() && second.view().others.size() == 1, "late arrival sees host");
-    check(second.ask({Act::kDrop, 0, 260, 99, 40, 60}), "guest picks up rupees");
+    check(second.ask({Act::kDrop, 0, 260, 99 + 88 * 2048, 40, 60}), "guest picks up rupees");
     for (int i = 0; i < 12; ++i) play();
     check(second.answer() == 1 && !second.answer(), "one receipt");
-    check(second.ask({Act::kSale, 0, 260, 88, 36, 1, 50}), "guest buys");
+    check(second.ask({Act::kSale, 0, 260, 88 + 88 * 2048, 36, 1, 50}), "guest buys");
     for (int i = 0; i < cut; ++i) play();
     const auto old = static_cast<Membership>(lobby);
     if (!hard) {
@@ -155,6 +165,31 @@ void transfer(bool hard, int cut) {
     second.offline();
     for (unsigned i = 0; i <= kReturn; ++i) second.step(pose);
     check(!second.serving() && second.expired(), "no owner on silence");
+}
+
+void simultaneous() {
+    Lobby lobby;
+    std::array<Peer, kSeats> players;
+    for (unsigned i = 1; i <= kSeats; ++i) lobby.join(i, true);
+    for (unsigned i = 0; i < kSeats; ++i) players[i].notice(lobby, i + 1);
+    auto play = [&](bool lose) {
+        for (auto& player : players) {
+            player.step({kRooms, 48, 96});
+            for (const auto& mail : player.outgoing) {
+                if (lose && player.serving() && mail.second.front() == kPackedState) continue;
+                players[mail.first - 1].receive(player.local(), mail.second);
+            }
+            player.outgoing.clear();
+        }
+    };
+    for (int tick = 0; tick < 12; ++tick) play(false);
+    for (auto& peer : players) check(peer.ask({Act::kDrop, 0, kRooms, 48 + 96 * 2048, 40, 60}), "same pile at once");
+    // Discard the first copy. No receipt is visible before a volunteer confirms the retry.
+    for (int tick = 0; tick < 15; ++tick) play(true);
+    for (auto& peer : players) check(!peer.answer(), "no early receipt");
+    for (int tick = 0; tick < 30; ++tick) play(false);
+    for (auto& peer : players) check(peer.answer() == 1 && !peer.answer(), "every player received one share");
+    check(players.front().copy().change == kSeats, "one ordered change per player");
 }
 
 void crowd(unsigned count, bool spread) {
@@ -191,6 +226,7 @@ void crowd(unsigned count, bool spread) {
 int main() {
     lifetime();
     rules();
+    simultaneous();
     for (int i = 0; i < 100; ++i) transfer(i % 2 != 0, (i / 2) % 12);
     for (unsigned n : {4u, 8u, 16u, 32u}) {
         crowd(n, false);

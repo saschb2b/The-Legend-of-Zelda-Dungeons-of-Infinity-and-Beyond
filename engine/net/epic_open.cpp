@@ -3,6 +3,7 @@
 #ifdef BEYOND_EOS
 
 #include <cstring>
+#include <memory>
 
 namespace beyond::epic {
 namespace {
@@ -35,7 +36,7 @@ bool OpenDungeon::enter(unsigned row, uint32_t region, bool consent, bool willin
     create.BucketId = bucket_.c_str();
     create.LobbyId = name_.c_str();
     create.bDisableHostMigration = EOS_FALSE;
-    create.PermissionLevel = EOS_ELobbyPermissionLevel::EOS_LPL_PUBLICADVERTISED;
+    create.PermissionLevel = EOS_ELobbyPermissionLevel::EOS_LPL_INVITEONLY;
     phase_ = Phase::kCreating;
     device_.sdk.Lobby_CreateLobby(device_.lobbies, &create, this, [](const EOS_Lobby_CreateLobbyCallbackInfo* event) {
         auto& self = open_room(event->ClientData);
@@ -53,6 +54,7 @@ void OpenDungeon::fail(Result result) {
 }
 
 void OpenDungeon::find() {
+    ++searches_;
     EOS_Lobby_CreateLobbySearchOptions options{};
     options.ApiVersion = EOS_LOBBY_CREATELOBBYSEARCH_API_LATEST;
     options.MaxResults = 1;
@@ -83,6 +85,12 @@ void OpenDungeon::found(Result result) {
     }
     sdk.LobbySearch_Release(search_);
     search_ = nullptr;
+    if (result == Result::EOS_NotFound && searches_ == 1) {
+        // A winning creator may still be preparing the room. Keep the same ID.
+        phase_ = Phase::kRetry;
+        waiting_ = 0;
+        return;
+    }
     if (result != Result::EOS_Success) return fail(result);
     EOS_LobbyDetails_CopyInfoOptions read{};
     read.ApiVersion = EOS_LOBBYDETAILS_COPYINFO_API_LATEST;
@@ -111,7 +119,8 @@ void OpenDungeon::found(Result result) {
 }
 
 void OpenDungeon::changed(const EOS_Lobby_LobbyMemberStatusReceivedCallbackInfo& event) {
-    if (!event.LobbyId || name_ != event.LobbyId || (phase_ != Phase::kPlaying && phase_ != Phase::kConfirming)) return;
+    if (!event.LobbyId || name_ != event.LobbyId || (phase_ != Phase::kPlaying && phase_ != Phase::kPublishing && phase_ != Phase::kConfirming)) return;
+    ++epoch_;
     player.offline();
     relayed_.clear();
     using Change = EOS_ELobbyMemberStatus;
@@ -135,10 +144,81 @@ bool OpenDungeon::confirm(const dungeon::Membership& roster, const Users& users,
         if (!entry.first || !entry.second || !roster.members.count(entry.first) || !present.insert(entry.second).second) return false;
         if (entry.second == device_.me) local = entry.first;
     }
-    if (!local || roster.members.at(local).willing != willing_ || !player.notice(roster, local)) return false;
+    if (!local || roster.members.at(local).willing != willing_) return false;
+    if (owner == device_.me) {
+        if (!willing_) return false;
+        users_ = users;
+        publish(roster, local);
+        return phase_ == Phase::kPublishing || phase_ == Phase::kPlaying;
+    }
+    if (!player.notice(roster, local)) return false;
     users_ = users;
     phase_ = Phase::kPlaying;
+    waiting_ = 0;
     return true;
+}
+
+// The confirmation belongs to one membership change. A callback for an older roster
+// cannot wake up a displaced host, even if it arrives after the next promotion.
+void OpenDungeon::publish(const dungeon::Membership& roster, dungeon::Id local) {
+    auto& sdk = device_.sdk;
+    EOS_Lobby_UpdateLobbyModificationOptions edit{};
+    edit.ApiVersion = EOS_LOBBY_UPDATELOBBYMODIFICATION_API_LATEST;
+    edit.LocalUserId = device_.me;
+    edit.LobbyId = name_.c_str();
+    EOS_HLobbyModification changes = nullptr;
+    Result result = sdk.Lobby_UpdateLobbyModification(device_.lobbies, &edit, &changes);
+    if (result != Result::EOS_Success) return fail(result);
+    EOS_Lobby_AttributeData stamp{};
+    stamp.ApiVersion = EOS_LOBBY_ATTRIBUTEDATA_API_LATEST;
+    stamp.Key = "OPEN_TERM";
+    stamp.ValueType = EOS_ELobbyAttributeType::EOS_AT_INT64;
+    stamp.Value.AsInt64 = roster.term;
+    EOS_LobbyModification_AddAttributeOptions add{};
+    add.ApiVersion = EOS_LOBBYMODIFICATION_ADDATTRIBUTE_API_LATEST;
+    add.Attribute = &stamp;
+    add.Visibility = EOS_ELobbyAttributeVisibility::EOS_LAT_PRIVATE;
+    result = sdk.LobbyModification_AddAttribute(changes, &add);
+    EOS_LobbyModification_SetPermissionLevelOptions show{};
+    show.ApiVersion = EOS_LOBBYMODIFICATION_SETPERMISSIONLEVEL_API_LATEST;
+    show.PermissionLevel = EOS_ELobbyPermissionLevel::EOS_LPL_PUBLICADVERTISED;
+    if (result == Result::EOS_Success) result = sdk.LobbyModification_SetPermissionLevel(changes, &show);
+    if (result == Result::EOS_Success) {
+        EOS_Lobby_UpdateLobbyOptions options{};
+        options.ApiVersion = EOS_LOBBY_UPDATELOBBY_API_LATEST;
+        options.LobbyModificationHandle = changes;
+        phase_ = Phase::kPublishing;
+        struct Update {
+            OpenDungeon& room;
+            unsigned epoch;
+            dungeon::Membership roster;
+            dungeon::Id local;
+        };
+        sdk.Lobby_UpdateLobby(device_.lobbies, &options, new Update{*this, ++epoch_, roster, local},
+            [](const EOS_Lobby_UpdateLobbyCallbackInfo* event) {
+                std::unique_ptr<Update> update(static_cast<Update*>(event->ClientData));
+                auto& self = update->room;
+                if (self.epoch_ != update->epoch || self.phase_ != Phase::kPublishing) return;
+                if (event->ResultCode != Result::EOS_Success || !event->LobbyId || self.name_ != event->LobbyId ||
+                    !self.player.notice(update->roster, update->local)) return self.fail(event->ResultCode);
+                self.phase_ = Phase::kPlaying;
+                self.waiting_ = 0;
+            });
+    } else fail(result);
+    sdk.LobbyModification_Release(changes);
+}
+
+bool OpenDungeon::requested(const EOS_P2P_OnIncomingConnectionRequestInfo& event) {
+    if (phase_ != Phase::kPlaying || event.LocalUserId != device_.me || !event.SocketId ||
+        std::strcmp(event.SocketId->SocketName, socket_.SocketName) != 0) return false;
+    const auto other = lookup(event.RemoteUserId);
+    if (!other || other == player.local() || (!player.serving() && other != player.roster().owner)) return false;
+    EOS_P2P_AcceptConnectionOptions accept{};
+    accept.ApiVersion = EOS_P2P_ACCEPTCONNECTION_API_LATEST;
+    accept.SocketId = &socket_;
+    accept.LocalUserId = event.LocalUserId;
+    accept.RemoteUserId = event.RemoteUserId;
+    return device_.sdk.P2P_AcceptConnection(device_.p2p, &accept) == Result::EOS_Success;
 }
 
 bool OpenDungeon::established(const EOS_P2P_OnPeerConnectionEstablishedInfo& event) {
@@ -161,7 +241,18 @@ bool OpenDungeon::established(const EOS_P2P_OnPeerConnectionEstablishedInfo& eve
 }
 
 void OpenDungeon::step(dungeon::Pose pose) {
-    if (phase_ != Phase::kPlaying) return;
+    if (phase_ == Phase::kRetry) {
+        if (++waiting_ >= 10 * dungeon::kSecond) {
+            waiting_ = 0;
+            find();
+        }
+        return;
+    }
+    if (phase_ != Phase::kPlaying) {
+        if ((phase_ == Phase::kPublishing || phase_ == Phase::kConfirming) && ++waiting_ >= dungeon::kReturn)
+            fail(Result::EOS_NoConnection);
+        return;
+    }
     constexpr uint8_t kChannel = 4;
     EOS_P2P_ReceivePacketOptions receive{};
     receive.ApiVersion = EOS_P2P_RECEIVEPACKET_API_LATEST;
