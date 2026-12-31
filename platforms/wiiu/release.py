@@ -63,7 +63,10 @@ def check_rpx(data, version):
     crcs, info = b'', b''
     code = False
     # The executable must contain the game it claims to be. A desktop ELF or a menu-only RPX is not enough.
-    expected = {b'VPADRead', b'GX2Draw', b'AXSetVoice', b'ProcUIProcessMessages', b'additions.txt', b'NovaMenu_', version.encode() + b'\0'}
+    imports = (b'VPADRead', b'VPADGetTPCalibratedPoint', b'GX2DrawEx', b'GX2CopyColorBufferToScanBuffer', b'AXSetVoiceDeviceMix',
+               b'OSSwitchFiber', b'ProcUIProcessMessages', b'ProcUIDrawDoneRelease', b'SYSLaunchMenu', b'FSAFlushFile', b'FSARename')
+    expected = {name + b'\0' for name in imports}
+    expected.update((b'additions.txt', b'NovaMenu_', version.encode() + b'\0'))
     for index in range(count):
         kind, flags, address, at, size = struct.unpack_from('>5I', data, table + index * stride + 4)
         section = b'' if kind == 8 else part(data, at, size)  # SHT_NOBITS
