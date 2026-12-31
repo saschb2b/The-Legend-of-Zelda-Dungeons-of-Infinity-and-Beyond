@@ -151,6 +151,12 @@ function NovaCustom_Invite() {
     custom.online = false;
     custom.outfit = -1;
     if (custom.pictures == 0) return;
+    // Discard any guest palette made from a local file before the game is copied.
+    for (var i = 1; i < NovaPartyMost; i++) {
+        NovaGuest_Close(i);
+        var choice = global.NovaGuestLooks[i];
+        if (choice >= 0 && custom.sheets[choice] != undefined) NovaGuest_Clear(i);
+    }
     var changed = custom.heroes && (custom.chosen >= 0 || (array_length(custom.sheets) > 0 && custom.sheets[global.LinkCharacterIndex] != undefined));
     NovaCustom_Free();
     if (changed) {

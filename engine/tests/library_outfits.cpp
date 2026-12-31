@@ -22,8 +22,10 @@ Value construct(Call& call) {
     draw.clear(0);
     if (call.whole(1) >= 0) draw.sprite_part(call.whole(1), 0, 0, 0, 2, 2, 0, 0);
     for (int i = 0; i < 80; ++i) {
+        // Stand in for the map marker with a swatch from the dye the builder was given.
+        if (i == 79 && call.whole(2, kNoone) >= 0) draw.sprite_part(call.whole(2), 0, 0, 0, 2, 2, 0, 0);
         const auto sprite = run("sprite_create_from_surface", {surface, 0, 0, 2, 2, false, false, 1, 1});
-        call.scripts().globals().set(i == 0 ? "LinkSpr_Stand_Down" : "LinkSpr_Test" + std::to_string(i), sprite);
+        call.scripts().globals().set(i == 0 ? "LinkSpr_Stand_Down" : i == 79 ? "LinkSpr_MapIcon" : "LinkSpr_Test" + std::to_string(i), sprite);
         run("sprite_add_from_surface", {sprite, surface, 0, 0, 2, 2, false, false});
         run("sprite_collision_mask", {sprite, false, 2, 0, 0, 1, 1, 1, 0});
         run("sprite_set_speed", {sprite, 12, 0});
@@ -35,7 +37,44 @@ Value construct(Call& call) {
     return {};
 }
 
-const Function builder[] = {{"LinkSprites_Construct", 2, 2, construct}};
+const Function builder[] = {{"LinkSprites_Construct", 2, 3, construct}};
+
+void guests(Engine& engine, Packets& guest, Pixels& sheet, int first, int pose) {
+    auto& draw = engine.drawing;
+    auto& looks = engine.outfits;
+    const auto dice = engine.random.state();
+    std::string error;
+    Pixels pixels;
+    // Like a couch guest, choose from the sheets already loaded here. No offer or connection.
+    sheet.rgba[0] = 171;
+    const int second = draw.add_sprite(sheet, 1, 0, 0);
+    const auto choices = engine.memory.make_array(), sheets = engine.memory.make_array();
+    sheets->values = {first, second};
+    for (int i = 1; i < Party::kMost; ++i) check(engine.world.party.join() == i, "the guest has a place");
+    choices->values = {0, 1, 0, 42};
+    engine.scripts.globals().set("LinkCharacterSpr", sheets);
+    engine.scripts.globals().set("NovaGuestLooks", choices);
+    const auto dyes = engine.memory.make_array();
+    dyes->values = {kNoone, first, second, kNoone};
+    engine.scripts.globals().set("NovaGuestDyes", dyes);
+    const int marker = engine.scripts.globals().get("LinkSpr_MapIcon").reference().number;
+    const auto chosen = WholeState::pack(engine, error);
+    looks.prepare(engine, nullptr);
+    check(!looks.wearing(0) && !looks.wearing(3), "host and missing choices use the usual poses");
+    check(looks.wearing(1) && draw.read_picture(looks.pose(1, pose), 0, pixels) && pixels.rgba[0] == 171, "first guest has the second sheet");
+    check(looks.wearing(2) && draw.read_picture(looks.pose(2, pose), 0, pixels) && pixels.rgba[0] == 51, "second guest has the first sheet");
+    check(draw.read_picture(looks.pose(1, marker), 0, pixels) && pixels.rgba[0] == 51, "first guest has the first dye on the map");
+    check(draw.read_picture(looks.pose(2, marker), 0, pixels) && pixels.rgba[0] == 171, "second guest has the second dye on the map");
+    looks.finish();
+    check(!chosen.empty() && WholeState::pack(engine, error) == chosen && engine.random.state() == dice, "only the drawing changed");
+    choices->values[1] = -1;
+    looks.prepare(engine, nullptr);
+    check(!draw.has_local(1) && looks.wearing(2), "one departure leaves the other guest dressed");
+    looks.finish();
+    looks.prepare(engine, &guest);
+    check(!looks.wearing(2) && !draw.has_local(2) && !guest.outfit(2), "a local custom sheet never follows an invitation");
+    looks.finish();
+}
 
 void outfits() {
     TestEngine game;
@@ -103,7 +142,10 @@ void outfits() {
     game.call("NovaCustom_Offer", {false, kNoone, kNoone});
     looks.prepare(engine, &guest);
     check(!looks.wearing(1) && !draw.has_local(1), "turning sharing off releases poses");
-    check(draw.add_sprite(sheet, 1, 0, 0) == colours + 1, "no game sprite numbers spent");
+    const int first = draw.add_sprite(sheet, 1, 0, 0);
+    check(first == colours + 1, "no game sprite numbers spent");
+
+    guests(engine, guest, sheet, first, base.reference().number);
     game.engine.reset();
     draw.stop();
 }

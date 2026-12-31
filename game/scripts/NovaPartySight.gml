@@ -640,9 +640,15 @@ function NovaPartySight_Under() {
 // In each part, in its own pixels and in the moment of whoever it is drawn for: what stands there for each of those who share it
 function NovaPartySight_OverPart() {
     if (beyond_party_only() >= 0) return NovaPartySight_OverAlone(beyond_party_only());
-    var sight = global.NovaSight, before = beyond_party_now(), part = NovaPartySight_PartOf(before);
+    var before = beyond_party_now(), part = NovaPartySight_PartOf(before);
+    if (part == undefined) return;
+    NovaPartySight_OverGroup(global.NovaSight, before, part);
+    NovaGuest_Draw(part.heroes);
+}
+
+function NovaPartySight_OverGroup(sight, before, part) {
     var group = NovaPartySight_FindGroup(sight.groups, before), picture = group < 0 ? undefined : sight.pictures[group], turned = picture == undefined ? [0, 1] : NovaPartySight_Turned(picture);
-    if (part == undefined || !(NovaPartySight_IsShared(part.heroes) || (turned[0] > 0 && NovaPartySight_IsShared(picture.old)))) return;
+    if (!NovaPartySight_IsShared(part.heroes) && !(turned[0] > 0 && NovaPartySight_IsShared(picture.old))) return;
     var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height()), who = NovaPartySight_Of(part.heroes), free = 1 - NovaPartySight_Covered();
     var shown = NovaEnd_Comes() || NovaBench_Runs() || (sight.moves && !part.still) ? 0 : free;
     if (turned[0] > 0 && shown > 0 && NovaPartySight_IsShared(picture.old)) NovaPartySight_DrawOldCards(layout, picture.old, shown * turned[0]);
@@ -790,6 +796,7 @@ function NovaPartySight_OverAlone(only) {
             if (i == only) NovaPartySight_DrawWaits(layout, sight, shown);
         }
     }
+    if (shown > 0) NovaGuest_Draw(1 << only);
     beyond_party_turn(before);
 }
 
