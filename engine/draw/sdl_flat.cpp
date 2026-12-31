@@ -32,6 +32,7 @@ bool SdlFlat::open(OpenGL::Find find, int& largest, std::string& error) {
         error = "SDL cannot draw into textures";
         return false;
     }
+    software_ = (info.flags & SDL_RENDERER_SOFTWARE) != 0;
     largest = std::min(info.max_texture_width, info.max_texture_height);
     if (!largest) largest = 4096;  // SDL software renderer has no limit of its own
     for (int i = 0; i < kBatch; i += 4) indices_.insert(indices_.end(), {i, i + 1, i + 2, i + 3, i + 2, i});
@@ -188,7 +189,9 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
     const float across = static_cast<float>(port.width) / 2, down = static_cast<float>(port.height) / 2;
     const auto point = [&](float x, float y) {
         const float u = matrix[0] * x + matrix[4] * y + matrix[12], v = matrix[1] * x + matrix[5] * y + matrix[13];
-        return SDL_FPoint{static_cast<float>(port.x) + across * (1 + u), static_cast<float>(port.y) + down * (state.target ? 1 + v : 1 - v)};
+        const float left = static_cast<float>(port.x) + across * (1 + u), top = static_cast<float>(port.y) + down * (state.target ? 1 + v : 1 - v);
+        // SDL's software renderer truncates. A room starting at row 8 can otherwise land at 7.999999 and lose a row.
+        return software_ ? SDL_FPoint{std::round(left), std::round(top)} : SDL_FPoint{left, top};
     };
     const Area clip = canvas.detail.pixels(state.clip);
     const SDL_Rect box{clip.x, clip.y, clip.width, clip.height};
