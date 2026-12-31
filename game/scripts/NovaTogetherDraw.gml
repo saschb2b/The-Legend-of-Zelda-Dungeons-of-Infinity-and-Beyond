@@ -221,6 +221,7 @@ function NovaTogether_DrawCode() {
 }
 
 function NovaTogether_Draw() {
+    if (NovaOpen_Page()) { NovaOpen_MenuDraw(); return; }
     switch (Together.page) {
         case "code": case "host": case "guest": case "wheels": NovaTogether_DrawCode(); return;
     }

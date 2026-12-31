@@ -231,6 +231,7 @@ function NovaTogether_Diagonal() {
 }
 
 function NovaTogether_Step(close) {
+    if (NovaOpen_Page()) { NovaOpen_MenuStep(close); return; }
     if (Together.delay > 0) Together.delay--;
     var page = Together.page;
     // Leaving the adventure restores the guest's menu as it was while joining, with the connection now closed.

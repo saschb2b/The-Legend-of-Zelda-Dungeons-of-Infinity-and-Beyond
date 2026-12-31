@@ -4549,6 +4549,56 @@ msgid "{count} day ago"
 msgid_plural "{count} days ago"
 msgstr[0] "{count}日前"
 
+#. Online co-op choice and page heading
+msgctxt "open.title"
+msgid "Open dungeon"
+msgstr "みんなのダンジョン"
+
+#. Below the trial choices
+msgctxt "open.trial"
+msgid "Local trial. No internet connection."
+msgstr "ローカルテストです。インターネット接続なし。"
+
+#. While waiting for the host
+msgctxt "open.wait"
+msgid "Looking for a host…"
+msgstr "ホストを探しています…"
+
+#. When a trial dungeon cannot be joined
+msgctxt "open.failed"
+msgid "This dungeon is full or needs a host."
+msgstr "満員か、ホストがいません。"
+
+#. First dungeon name
+msgctxt "open.rain"
+msgid "Rain"
+msgstr "雨"
+
+#. Second dungeon name
+msgctxt "open.ember"
+msgid "Ember"
+msgstr "残り火"
+
+#. Third dungeon name
+msgctxt "open.frost"
+msgid "Frost"
+msgstr "フロスト"
+
+#. Ask before entering the local trial. Public play is still off.
+msgctxt "open.consent"
+msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
+msgstr "このパソコンの他のプレイヤーと同じダンジョンに入りますか？ テスト中の進みが失われることがあります。通常のセーブデータとは別です。"
+
+#. Ask before matching players in boss rooms
+msgctxt "open.team"
+msgid "Join up to three other players for bosses? Choose No to fight alone."
+msgstr "ボス戦で他の人と組みますか？最大4人です。1人で戦うなら「いいえ」。"
+
+#. Separate consent for hosting and backing up. No joins as a guest only.
+msgctxt "open.host"
+msgid "Host or keep a backup? Your device may take over if the host leaves. Choose No to join only as a guest."
+msgstr "ホストかバックアップを引き受けますか？ホストが抜けると、この端末がホストになることがあります。ゲスト限定なら「いいえ」。"
+
 #. The row where one chooses the language, the first of all options. Behind your word stands the English one, so that somebody finds it who cannot read your language: "Langue / Language"
 msgctxt "options.language"
 msgid "Language"

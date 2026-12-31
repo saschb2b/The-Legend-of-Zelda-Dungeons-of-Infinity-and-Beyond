@@ -36,6 +36,10 @@ struct Sdk {
     BEYOND_EPIC_FUNCTIONS(EPIC_POINTER)
 #undef EPIC_POINTER
 
+    // Optional for the isolated open dungeon. Older runtimes can still host friends.
+    decltype(&EOS_LobbySearch_SetLobbyId) LobbySearch_SetLobbyId = nullptr;
+    decltype(&EOS_Lobby_PromoteMember) Lobby_PromoteMember = nullptr;
+
     bool lacks_runtime = false;
     bool resolve(std::string& error);
     bool load();
