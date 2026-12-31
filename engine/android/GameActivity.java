@@ -73,17 +73,18 @@ public final class GameActivity extends SDLActivity {
         runOnUiThread(this::applyRotation);
     }
 
-    // SDL skips a surface whose shape disagrees with a fixed portrait or landscape request. Android may have overruled it.
+    // SDL skips a surface whose shape disagrees with a fixed portrait or landscape request. Android may have overruled it,
+    // or kept a previous request while we went back to Automatic. Accept the surface that actually arrived.
     @Override public int getRequestedOrientation() {
         int request = super.getRequestedOrientation();
-        if (rotation != 0 && (request == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT || request == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE))
-            return ActivityInfo.SCREEN_ORIENTATION_LOCKED;
+        if (request == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT || request == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
+            return rotation == 0 ? ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR : ActivityInfo.SCREEN_ORIENTATION_LOCKED;
         return request;
     }
 
     @Override protected void onResume() {
         super.onResume();
-        if (rotation != 0) applyRotation();
+        if (rotation != 0 || super.getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR) applyRotation();
     }
 
     /**

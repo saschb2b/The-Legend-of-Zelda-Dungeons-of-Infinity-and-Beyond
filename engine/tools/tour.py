@@ -288,7 +288,8 @@ WALKS = {
     'options-flat': ('book', MENU, OPTIONS.format(display=DISPLAY_FLAT)),
     # Android remembers which way the player held the device. Both menus can undo the lock, including Display defaults.
     'android-rotation': ('new', play(0, 1), """
-        [clear] +10 =seats_0_light_-1 SELECT +12 down A R up*3 =at_0_rotation @automatic A =at_1_rotation @locked B B +12 =playing =seats_0_light_-1"""),
+        [clear] +10 SELECT +12 down A R up*3 =at_0_rotation @automatic =seats_0_light_-1
+        A =at_1_rotation @locked =seats_0_light_-1 B B +12 =playing =seats_0_light_-1"""),
     'android-rotation-again': ('android-rotation', MENU, """
         up up A R up*4 =at_1_rotation @kept left =at_0_rotation right =at_1_rotation X =asks_row_0 down A =at_0_rotation @reset B =menu_home"""),
     # On a device whose driver takes minutes for raised rooms, Display defaults leave them off, also after a player has turned them on.
