@@ -133,7 +133,8 @@ void check_other_screens() {
 void check_alternating() {
     Phone phone;
     phone.step(10);
-    check(phone.input.touch.shown() && phone.program.find("Touch") >= 0, "a phone starts with buttons");
+    check(phone.input.touch.shown(), "a phone starts with buttons");
+    check_same(phone.program.find("Touch"), 0, "on its own the phone keeps the first slot");
     phone.tap(Touch::kY);
     phone.step(4);
     const auto pad = make_controller(1, "First");
