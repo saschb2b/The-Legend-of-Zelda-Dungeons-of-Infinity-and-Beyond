@@ -4629,6 +4629,56 @@ msgid_plural "{count} days ago"
 msgstr[0] "לפני יום"
 msgstr[1] "לפני {count} ימים"
 
+#. Online co-op choice and page heading
+msgctxt "open.title"
+msgid "Open dungeon"
+msgstr "צינוק פתוח"
+
+#. Below the trial choices
+msgctxt "open.trial"
+msgid "Local trial. No internet connection."
+msgstr "ניסוי מקומי. בלי חיבור לאינטרנט."
+
+#. While waiting for the host
+msgctxt "open.wait"
+msgid "Looking for a host…"
+msgstr "מחפשים מארח..."
+
+#. When a trial dungeon cannot be joined
+msgctxt "open.failed"
+msgid "This dungeon is full or needs a host."
+msgstr "הצינוק מלא או שאין לו מארח."
+
+#. First dungeon name
+msgctxt "open.rain"
+msgid "Rain"
+msgstr "גשם"
+
+#. Second dungeon name
+msgctxt "open.ember"
+msgid "Ember"
+msgstr "גחל"
+
+#. Third dungeon name
+msgctxt "open.frost"
+msgid "Frost"
+msgstr "כפור"
+
+#. Ask before entering the local trial. Public play is still off.
+msgctxt "open.consent"
+msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
+msgstr "לחלוק צינוק עם שחקנים אחרים במחשב הזה? ההתקדמות בניסוי עלולה להימחק. השמירות הרגילות נשארות בנפרד."
+
+#. Ask before matching players in boss rooms
+msgctxt "open.team"
+msgid "Join up to three other players for bosses? Choose No to fight alone."
+msgstr "להילחם בבוסים עם עד שלושה שחקנים נוספים? כדי להילחם לבד יש לבחור \"לא\"."
+
+#. Separate consent for hosting and backing up. No joins as a guest only.
+msgctxt "open.host"
+msgid "Host or keep a backup? Your device may take over if the host leaves. Choose No to join only as a guest."
+msgstr "לארח או לשמור גיבוי? אם המארח יעזוב, המכשיר שלך עשוי להחליף אותו. כדי להצטרף כאורח בלבד יש לבחור \"לא\"."
+
 #. The row where one chooses the language, the first of all options. Behind your word stands the English one, so that somebody finds it who cannot read your language: "Langue / Language"
 msgctxt "options.language"
 msgid "Language"
