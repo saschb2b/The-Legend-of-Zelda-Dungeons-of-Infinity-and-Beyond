@@ -175,13 +175,13 @@ WALKS = {
         RIGHT DOWN =wheel_1_code_0-2-2-3 ESCAPE =together_choose ENTER =wheel_0_code_0-2-2-3 ESCAPE ESCAPE =menu_home_row_2"""),
     'together-host': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 =pause_row_7 @invite A +24 down A =host_asking +30 =host_open @waiting
         A +12 =playing SELECT +12 =pause_row_0 @small B +12 =playing +100 =knock_knocking_answer_0 @knock A =pause_row_0 B +190 =knock_knocking_answer_0
-        +24 down A +48 =playing SELECT +12 down*2 =pause_row_8 @friends A =asks_row_0 @goodbye down A +14 =playing SELECT +12 down*3 =pause_row_7"""),
+        +24 down A +48 =playing SELECT +12 up =pause_row_8 @friends A =asks_row_0 @goodbye down A +14 =playing SELECT +12 down*3 =pause_row_7"""),
     # Robin knocks while the host is alone. Iris and Finn knock during play. The middle place is empty after Iris goes.
     'together-four': (None, play(0, 6), """[room 3] [clear] +20 SELECT +12 down*3 A +24 down A +42 =host_open @waiting A +209 =knock_knocking_answer_0 @alone
         down A +48 =playing SELECT +12 down A =pause_together_code_together @one A +210 =knock_together_answer_0 @iris down A +48 =playing
         SELECT +12 down A =pause_together_code_together @two A +210 =knock_together_answer_0 @finn down A +48 =playing
-        SELECT +12 =pause_row_0 @host down*2 =pause_row_15 A =asks_row_0 @one-leaves down A +18 =playing
-        SELECT +12 down =pause_row_10 @gap A =pause_together_code_together @empty B =pause_row_10 down*3 =pause_row_8 A =asks_row_0 @all-leave down A +18 =playing SELECT +12 down*3 =pause_row_7"""),
+        SELECT +12 =pause_row_0 @host up*3 =pause_row_15 A =asks_row_0 @one-leaves down A +18 =playing
+        SELECT +12 down =pause_row_10 @gap A =pause_together_code_together @empty B =pause_row_10 up*2 =pause_row_8 A =asks_row_0 @all-leave down A +18 =playing SELECT +12 down*3 =pause_row_7"""),
     'together-four-guest': (None, MENU, """down down A down A +24 down A down*3 right down*6 right up*2 right up*4 =wheel_3_code_3-7-0-11 A +100 =guest_together
         [play 0] +300 SELECT +12 down =pause_row_9 @guest A =asks_row_0 @leave B =pause_row_9 A down A +16 =playing"""),
     'taps-together': (None, MENU, """
@@ -189,11 +189,11 @@ WALKS = {
         74,150 74,150 74,150 158,150 158,150 158,150 158,150 158,150 158,150 242,70 242,70 326,70 326,70 326,70 326,70 =wheel_3_code_3-7-0-11
         295,241 =guest_looking 365,241 =wheels_off 365,241 =together_choose 200,112 =wheels_off =wheel_0_code_3-7-0-11
         365,241 =together_choose +8 200,78 +300 =pause_together_host_open 295,241 +15 =playing +180 =knock_knocking_answer_0 200,163 +50 =playing
-        SELECT +16 110,141 =asks_row_0 200,149 +18 =playing"""),
+        SELECT +16 110,175 =pause_row_8_asks_row_0 200,149 +18 =playing"""),
     # Somebody starts the game for the first time
     'first': (None, MENU, '''
         =menu_home_row_0 @home down =row_1 down down down @quit =row_4 up*4
-        A =menu_setup_row_3 @begin up =row_2 @challenges right @second-quest right @master-quest up @bonus-none right*4 @bonus
+        A =menu_setup_row_3 @begin up =row_2 @challenges left =setup_row_2_with_0-0-0000 @explorer right right @second-quest right @master-quest up @bonus-none right*4 @bonus
         up =row_0 @hero right right @hero-monkey right*3 @hero-penguin left*7 X @hero-random down down
         A =menu_challenges_row_0 @survival right down right right @survival-changed R =row_0 @dungeon down right R @restrictions left
         X =asks_row_0 @defaults B =challenges_row_0 X down =asks_row_1 A @restored B =menu_setup B =menu_home
@@ -388,7 +388,7 @@ WALKS = {
     # The same over a game
     'taps-game': (None, play(0, 6), MANY_THINGS + '''
         START +8 =inventory_page_1_cell_0 220,38 =cell_1 @second 220,38 =cell_1_action_0 @actions 276,172>276,100~20 =cell_1_action_0 276,172 =cell_1_in_hand_6 220,38 =cell_1_action_0 276,172 =cell_1_in_hand_6 306,127 =page_2_cell_3 306,127 =page_5_cell_0 @bag 47,35 =page_0_cell_0
-        365,241 +12 =playing Y +10 =map 200,100 +12 =playing SELECT +8 110,61 =pause_options_Game_row_0 365,241 =pause_row_1 110,191 =asks_row_0 200,122 =pause_row_5 110,32 +12 =playing
+        365,241 +12 =playing Y +10 =map 200,100 +12 =playing SELECT +8 110,49 =pause_options_Game_row_0 365,241 =pause_row_1 110,191 =asks_row_0 200,122 =pause_row_5 110,32 +12 =playing
         [spawn oSave] +10 =saved_row_0 200,171 +60 =Room'''),
     # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. A complete tour has these on the phone that they are written for
     'taps-phone': ('book', MENU, '''
@@ -419,7 +419,7 @@ WALKS = {
     'taps-phone-late': ('book', MENU, '''
         +60 80,136~50 +160 =menu_players_row_0 365,241~50 +160 =menu_home_row_2 80,205~50 +160 =menu_options_Game_row_0 X +160 =asks_row_0 200,116~50 +160 down +80 =options_Game_row_1 365,241~50 +160 =menu_home_row_4'''),
     'taps-phone-game': (None, play(0, 6), MANY_THINGS + '''
-        SELECT +12 @pause 110,164 =pause_row_3_asks_row_0 @start-over 200,117 =pause_row_3 110,198 =pause_row_4_asks_row_0 @quit 200,120 =pause_row_4 110,58 =pause_options_Game_row_0 365,241 =pause_row_1 110,22 +12 =playing
+        SELECT +12 @pause 110,182>110,48~16 +35 110,124 =pause_row_3_asks_row_0 @start-over 200,117 =pause_row_3 110,164 =pause_row_4_asks_row_0 @quit 200,120 =pause_row_4 110,46>110,192~16 +35 110,58 =pause_options_Game_row_0 365,241 =pause_row_1 110,22 +12 =playing
         [spawn oSave] +20 =saved_row_0 @saved 300,89 +12 =playing'''),
     # Somebody makes the buttons larger over the game, which is seen meanwhile, takes the D-pad, and has everything as before with Defaults
     'taps-phone-glass': (None, play(0, 6), '''[room 3] [clear] +20 @before SELECT +12 110,58 =pause_options_Game_row_0 222,13 =options_Controls_row_0_at_1 151,48 =Controls_row_0_at_0 @way
@@ -478,10 +478,13 @@ WALKS = {
     'taps-items-flat': (None, play(0, 6), MANY_THINGS + '''
         START +8 =inventory_page_1_cell_0 159,99 =cell_1 159,99 =cell_1_action_0 @actions 254,176 +60 =cell_1_info @info 200,120 +20 =cell_1_in_hand 188,243 =cell_1_in_hand_6 @equipped 249,243 =cell_1_action_0 159,131 =cell_6_in_hand
         249,66 =page_2 252,100 =cell_3 252,100 =page_5_cell_0 @pendants 150,66 =page_4 355,243 +12 =playing Y +20 =map @map 200,100 +20 =playing'''),
+    # Same dungeon, with unlimited retries and a second save for putting it down mid-room
+    'explorer': (None, play(0, 1), """[room 3] [clear] [set global NovaExplorer 1] +25 SELECT +12 down*4 =pause_row_18 @save A +16 =playing
+        SELECT +12 down*5 =pause_row_19 @leave A =asks_row_0 @question B B +18 =playing [call HealthAdd -80] +400 @retry A +85 =playing @again"""),
     # The pause menu over a game
     'pause': (None, play(1, 6), THINGS + '''[give Bow] [set oHUD BossesDefeated 2] [set global Time_PlayingTotalSaved 2520000000] [set global StartingGear 4] [room 3] [clear] +20
-        SELECT +8 =pause_row_0 @pause down @options-row down @controls-row down @invite-row down @start-over-row down @title-row down @desktop-row
-        up up A =asks_row_0 @start-over A down A @quit-title B down A @quit-desktop B up*5 A =pause_options_Game @options down*4 =Game_row_4_at_1 A =Game_row_4_at_0 @lantern-off A =Game_row_4_at_1
+        SELECT +8 =pause_row_0 @pause down @options-row down @controls-row down @invite-row down =pause_row_17 @explore-row A =asks_row_0 @switch B down =pause_row_20 @suspend-row down @start-over-row down @title-row down @desktop-row
+        up up A =asks_row_0 @start-over A down A @quit-title B down A @quit-desktop B down*2 A =pause_options_Game @options down*4 =Game_row_4_at_1 A =Game_row_4_at_0 @lantern-off A =Game_row_4_at_1
         R @display right @display-flat right @display-hd B =pause_row_1
         down A =options_Controls_buttons @buttons B =pause_row_2 B +10 =playing @playing'''),
     # Whoever closes the window is asked if a part of the adventure would be lost, also over a page or a message, and nothing below hears the answer. No is the first

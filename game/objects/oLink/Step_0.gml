@@ -3,7 +3,8 @@ NovaHands_Step();
 
 //States that exit right away
 
-var _Exit = false;
+// A boss can put Link back on his feet while Pause is open. The arrows still belong to the menu.
+var _Exit = global.Paused && (State == LinkState.Standing || State == LinkState.Walking) && instance_exists(oMenu_Game);
 
 switch(State){
 

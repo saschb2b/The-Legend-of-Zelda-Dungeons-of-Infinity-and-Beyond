@@ -2,8 +2,10 @@ audio_stop_all();
 NovaTell_Quit(QuitTo);
 
 if(QuitTo == 0) User_DelSaveData(); //another run begins
-NovaStairs_End(, NovaSaved_IsOnlyHere(global.UserIndex)); //whoever leaves by the menu gives up the floor
-User_SaveStats();
+if(QuitTo == 0 || !NovaTrail_Kept()){
+	NovaStairs_End(, NovaSaved_IsOnlyHere(global.UserIndex));
+	User_SaveStats();
+}
 
 Inventory_ClearAll();
 
