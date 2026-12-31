@@ -1,5 +1,7 @@
 """The Vita package contract. Only the SDK job can check the linked ARM program."""
 import runpy
+import shutil
+import subprocess
 import struct
 import sys
 import tempfile
@@ -35,6 +37,17 @@ class VitaTests(unittest.TestCase):
         self.work = Path(scratch.name)
         self.check = runpy.run_path(str(ROOT / 'platforms/vita/release.py'))['check']
 
+    @unittest.skipUnless(sys.platform == 'linux' and shutil.which('c++') and shutil.which('pkg-config'), 'the Vita path test needs a Linux compiler')
+    def test_files_after_reinstall_and_interrupted_save(self):
+        if subprocess.run(['pkg-config', '--exists', 'sdl2']).returncode:
+            self.skipTest('the Vita path test needs the SDL2 development files')
+        flags = subprocess.check_output(['pkg-config', '--cflags', '--libs', 'sdl2'], text=True).split()
+        # Compile just the file operations for the Vita and let the host supply the filesystem.
+        subprocess.run(['c++', '-std=c++17', '-D__vita__', '-Iengine', '-ffunction-sections', '-Wl,--gc-sections',
+                        'tests/platforms/vita_paths.cpp', 'engine/system/app_folder.cpp', 'engine/system/real_files.cpp',
+                        'engine/system/platform.cpp', *flags, '-o', self.work / 'paths'], cwd=ROOT, check=True)
+        subprocess.run([self.work / 'paths'], cwd=self.work, env={'RECOMPLAUNCHER': '', 'RECOMPLAUNCHER_DATA': ''}, check=True)
+
     def test_title_and_version(self):
         self.assertEqual(release.app_version(VERSION), '03.02')
         self.assertEqual(release.app_version('10.9.2'), '10.09')
@@ -44,6 +57,23 @@ class VitaTests(unittest.TestCase):
         self.assertEqual(release.parameters(info)['TITLE_ID'], 'DOIB00001')
         with self.assertRaises(ValueError):
             release.parameters(info[:-1])
+
+    def test_rejects_a_wrong_self_or_embedded_program(self):
+        # The safe SELF from the pinned SDK has two offsets after the type at byte 48.
+        header = bytearray(4096 + 56)
+        header[:4] = b'SCE\0'
+        struct.pack_into('<7Q', header, 16, 4096, 56, len(header), 0, 4, 128, 160)
+        with self.assertRaisesRegex(ValueError, 'safe application'):
+            release.executable(header, VERSION)
+        struct.pack_into('<Q', header, 128, 0x2f00000000000002)
+        with self.assertRaisesRegex(ValueError, 'little-endian ARM'):
+            release.executable(header, VERSION)
+        header[160:167] = b'\x7fELF\x01\x01\x01'
+        struct.pack_into('<HH', header, 176, 0xfe04, 40)
+        with self.assertRaisesRegex(ValueError, 'Missing'):
+            release.executable(header, VERSION)
+        with self.assertRaisesRegex(ValueError, 'safe application'):
+            release.executable(header[:-1], VERSION)
 
     def test_download(self):
         # Exercise the actual packager with the checked-in pictures. The executable is deliberately invalid.

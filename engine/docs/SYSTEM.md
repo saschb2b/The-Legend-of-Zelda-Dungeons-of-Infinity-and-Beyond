@@ -2,7 +2,7 @@
 
 ## Platforms
 
-Linux handhelds with 64-bit ARM (PortMaster, ROCKNIX), Linux, Windows, macOS, the browser (Emscripten), Android, [iPhone and iPad](PLATFORMS.md#iphone-and-ipad) and the [Nintendo Switch](PLATFORMS.md#the-switch). Not yet: PS Vita, PlayStation 4 and 5.
+Linux handhelds with 64-bit ARM (PortMaster, ROCKNIX), Linux, Windows, macOS, the browser (Emscripten), Android, [iPhone and iPad](PLATFORMS.md#iphone-and-ipad), the [Nintendo Switch](PLATFORMS.md#the-switch) and [PlayStation Vita](PLATFORMS.md#playstation-vita). Not yet: PlayStation 4 and 5.
 
 SDL2 is the only library the engine needs, 2.0.14 or newer (on the Switch also libcurl): window, OpenGL ES context, controllers, touch, sound output, files of the program. Most calls to SDL stay in `system/`. The flat renderer also calls SDL directly. Below that, code is the same everywhere. No threads except SDL's sound callback, what a system needs [to load from the network](#loading-from-the-network), and two for a Steam Controller that is [read here](#controllers).
 

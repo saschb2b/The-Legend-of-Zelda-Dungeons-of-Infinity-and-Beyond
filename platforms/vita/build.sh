@@ -25,10 +25,14 @@ grep -E 'Tag_CPU_arch: v7$' abi.txt
 grep -E 'Tag_CPU_arch_profile: Application' abi.txt
 grep -E 'Tag_ABI_VFP_args: VFP registers' abi.txt
 arm-vita-eabi-nm -C --defined-only "$elf" > symbols.txt
-for name in 'beyond::game_scripts' beyond_pack VITA_GXM_RenderDriver sceGxmDraw sceAudioOutOutput \
+for name in 'beyond::game_scripts' beyond_pack SDL_RenderGeometry VITA_GXM_RenderDriver sceGxmDraw sceAudioOutOutput \
             sceCtrlPeekBufferPositive2 _newlib_heap_size_user sceUserMainThreadStackSize; do
     grep -F " $name" symbols.txt
 done
+if grep -E ' (vglInit|shark_init|sceShaccCg)' symbols.txt; then
+    echo "The Vita build must use SDL GXM without an external shader compiler." >&2
+    exit 1
+fi
 arm-vita-eabi-size "$elf"
 vita-elf-create -s "$elf" beyond.velf
 vita-make-fself -s beyond.velf eboot.bin

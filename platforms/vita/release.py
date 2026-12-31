@@ -44,8 +44,8 @@ def executable(data, version):
     """Inspect both VitaSDK's safe SELF and the ARM program it wraps. The VPK compresses the whole file."""
     if len(data) < 4096 or data[:4] != b'SCE\0':
         raise ValueError('Missing Vita SELF header.')
-    header, size, total, _, app, elf = struct.unpack_from('<6Q', data, 16)
-    if not (header < len(data) == total and size <= total and app + 32 <= header and elf + 52 <= header
+    header, size, total, _, kind, app, elf = struct.unpack_from('<7Q', data, 16)
+    if not (kind == 4 and 0 < header < len(data) == total == header + size and 128 <= app <= header - 32 and app + 32 <= elf <= header - 52
             and struct.unpack_from('<Q', data, app)[0] == 0x2f00000000000002):
         raise ValueError('Expected a safe application from vita-make-fself -s.')
     if data[elf:elf + 7] != b'\x7fELF\x01\x01\x01' or struct.unpack_from('<HH', data, elf + 16) != (0xfe04, 40):

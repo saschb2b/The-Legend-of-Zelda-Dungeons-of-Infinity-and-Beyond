@@ -1,6 +1,6 @@
 # The app on every platform
 
-The player gets one file and opens it. The app loads the original game from PortMaster by itself, shows how far it is, and begins. There is nothing to choose, no file to pick and no second program. Every later start is immediate and needs no network.
+The player gets one file and opens it. On systems with a downloader the app loads the original game from PortMaster by itself, shows how far it is, and begins. There is nothing to choose, no file to pick and no second program. Every later start is immediate and needs no network.
 
 The program is a single file with the game's scripts and our additions inside. Of the author's pictures and sounds it only has the few that came after version 1.1.6, the one that PortMaster offers, and it does nothing without that original.
 
@@ -360,6 +360,15 @@ The app is an `.ipa` without a signature, for iOS 14 or newer. SideStore or AltS
 - **Vibration** is a single knock. What takes longer on a controller is a stronger one here. An iPad has nothing that could knock.
 - **The network** is iOS's own (`NSURLSession`), with its proxies and certificates.
 - **Nobody ends an app there** but with a gesture, and one that ends by itself seems to have crashed. So the rows *Quit game* are gone from the main menu, the pause menu, the tent and the page after a defeat (`beyond_can_quit()`). `BEYOND_CAN_QUIT=0` in the environment does the same on every other system, for the walk `no-quit` of `tools/tour.py`.
+
+## PlayStation Vita
+
+The [player instructions](../../docs/PLATFORMS.md#playstation-vita) apply when a release has the optional VPK. A fresh runner fetches the VitaSDK image pinned in `platforms/vita/image.txt`. With that image already present, run `JOBS=1 python3 platforms/build.py vita --version 3.0.0`. The container runs offline, with only `engine/`, `game/` and `platforms/vita/` mounted for reading and its own build directory for writing. The VPK has the fixed ID `DOIB00001`. The program and manifest keep the full version even though the Vita's menu only has room for the first two numbers.
+
+- `build.sh` checks the linked ARM program and the symbols of the game scripts, pack, GXM drawing, sound and controller input. The port leaves SDL's optional VitaGL callbacks empty and checks the link for unwanted shader compiler imports. VitaSDK makes a safe SELF and the parameters for the menu. `pictures.sh` converts the project's sign and first page for LiveArea when the pictures change. The player supplies the original separately.
+- The program reserves 192 MiB for newlib and a 2 MiB main stack. The [SDL flat view](SYSTEM.md#platforms) uses 960 × 544 and a 32 MiB cache for decoded sprite sheets. The cache is separate from the surfaces, audio, driver and the game's own memory. `-fstack-usage` records each compiled function's stack frame beside its object file.
+- The standard controller mapping feeds the game's usual actions and PlayStation hints. Vita power notifications go to the same event watches that stop sound and settle pending writes on phones. Replacing the VPK leaves `ux0:data/dungeons-of-infinity-and-beyond/` alone. The Vita uses the two renames and recovery of `system/real_files.cpp` for files whose names are taken.
+- On a tag the job uploads the VPK and `rules.txt`. The shared attachment workflow checks the tag and game rules. `platforms/vita/release.py` checks the manifest, title, version, executable and LiveArea files before the VPK goes into the release and its checksum list. Earlier releases can have no Vita file.
 
 ## The Switch
 
