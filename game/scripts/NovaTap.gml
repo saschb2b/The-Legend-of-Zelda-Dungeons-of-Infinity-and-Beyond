@@ -296,8 +296,10 @@ function NovaTap_Option(state, index, row, y, height) {
     if (kind == "link" && (chosen || x > -24)) NovaTap_Confirm();
     else if (!chosen) audio_play_sound(Sound_Text, 1, false);
     else if (kind == "toggle" && x > -60) NovaTap_Confirm();                                                  // NovaOptions_DrawSwitch
-    else if (kind == "volume" && x > -98) NovaOptions_Change(row, NovaOption_At(info, (x + 90) / NovaOptions_Bar(info).width));
-    else if (kind == "choice") NovaTap_Value(x + layout.value_right, layout.value_center, 34);
+    else if (kind == "volume") {
+        var bar = NovaOptions_Bar(info), along = x + layout.value_right - bar.left;
+        if (along > -8) NovaOptions_Change(row, NovaOption_At(info, along / bar.width));
+    } else if (kind == "choice") NovaTap_Value(x + layout.value_right, layout.value_center, 34);
 }
 
 // A finger that goes along a bar takes its knob along, if that option is chosen. Otherwise this chooses it, like a tap, and no more

@@ -127,8 +127,10 @@ function NovaPlayer_DrawRecords(player, x, y, width) {
         var value = NovaPlayer_Stat(player, record.stat);
         var best = record.stat == Stat.BestTime;
         if (record.icon != -1) NovaUI_Icon(record.icon, 0, px, py + 1, 11);
-        NovaUI_Text(px + 16, py, record.label, 0.9, best && value > 0 ? NovaGold : NovaQuiet);
-        NovaUI_Text(px + column - 28, py, best ? (value > 0 ? Time_Str(value) : "-") : string(value), 0.9, best && value > 0 ? NovaGold : c_white, 1);
+        var amount = best ? (value > 0 ? Time_Str(value) : "-") : string(value);
+        var width = column - 50 - NovaUI_TextWidth(amount, 0.9);
+        NovaUI_Text(px + 16, py, record.label, NovaUI_Fitting(record.label, width, 0.9), best && value > 0 ? NovaGold : NovaQuiet);
+        NovaUI_Text(px + column - 28, py, amount, 0.9, best && value > 0 ? NovaGold : c_white, 1);
     }
 }
 
@@ -148,7 +150,8 @@ function NovaPlayer_Draw() {
     }
     NovaMenu_Cursor(menu.left + Focus * (width + 10), 172, width, height, Dialog ? 0.4 : 1);
     var help = [Say("menus.players.help.play", {name: summary.name}), Say("menus.players.help.rename"), Say("menus.players.help.delete")];
-    NovaUI_Text(200, 177.5 + height, help[Focus], 0.9, NovaCream, 0.5);
+    var block = NovaMenu_Block(help[Focus], menu.width, menu.hints_y - 187 - height, 0.9);
+    NovaMenu_DrawBlock(block, 200, 177.5 + height, NovaCream, 0.5);
     if (Dialog) NovaMenu_Dialog(Say("menus.players.delete", {name: summary.name}), summary.saved ? Say("menus.players.delete.adventure", {number: summary.floor}) : Say("menus.players.delete.records"), DialogFocus, Say("menus.players.actions.3"));
     NovaMenu_Hints([NovaHint_Select()]);
 }

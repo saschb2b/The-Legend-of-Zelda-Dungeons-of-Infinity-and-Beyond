@@ -71,6 +71,7 @@ On the first start only, before drawing the title, the game records the device's
 
 On the title and in pause, *Accessibility* takes the place of *Assist*. The headings in the list take space but never focus. *Play* still belongs to each player in `nova-menu.ini` under `[Assist]`. The picture belongs to the device in `options.ini` under `[Accessibility]`. Both views use it, including both halves of a shared screen, except where a row belongs to HD-2D alone. A friend joining over the wire reads it again on their device in `NovaOptions_ReadDevice`.
 
+- *Menu text* changes the main and pause menus and their pages at once. The device keeps `MenuText=0` for Clear (the default) or `1` for Classic. Both samples stay in their own letters. The selected one is underlined. A long explanation uses the space of the repeated heading before its letters get smaller.
 - *Between rooms* calls `NovaHD_Between` on load and on change. Slide (0) is the default, Fade (1) goes through dark and Fly (2) follows the camera over the doorway.
 - *Flickering fire* keeps the lights of flames steady when off. While the device asks for less motion, they stay steady regardless of that row. The fire still burns and leans in a draught. The game still rolls each change of radius.
 - *Light in dark rooms* goes from 0 to 10. It lifts the visible shadows of a dark room after lighting, leaving black unchanged. It never opens a room, creates a light or changes what is drawn.

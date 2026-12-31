@@ -37,7 +37,7 @@ function NovaHint_Unit() {
 // And one of a letter: on a page the letters are as large as its own, but whole. In the room they are whole from two on. A phone is too dense for anybody to see that, and what is as small
 // as on a television could not be read there
 function NovaHint_Pixels() {
-    if (!global.NovaUI.smooth) return max(1, round(NovaHint_Unit() * 0.95));
+    if (global.NovaUI.lettering != NovaLettering.World) return max(1, round(NovaHint_Unit() * 0.95));
     var density = NovaWindow_Density(), pixels = max(NovaHint_Unit() * NovaHintSmall, NovaHintLeast / 11, density * 0.8);
     return pixels < 1.75 || density >= 2 ? pixels : round(pixels);
 }

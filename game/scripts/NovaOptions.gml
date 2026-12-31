@@ -1,5 +1,6 @@
 // The options, the same pages in the main menu and in the pause menu.
 
+global.NovaMenuText = NovaLettering.Clear;
 global.NovaBetweenRooms = 0;
 global.NovaShaking = 10;
 global.NovaFlashes = 10;
@@ -39,6 +40,7 @@ function NovaOptions_Load() {
 // Those of them that no adventure ever notices: how it looks, and what one holds in one's hands. Out of the open file
 function NovaOptions_ReadDevice() {
     NovaCustom_Settings();
+    global.NovaMenuText = ini_read_real("Accessibility", "MenuText", NovaLettering.Clear) == NovaLettering.Classic ? NovaLettering.Classic : NovaLettering.Clear;
     var calm = clamp(round(ini_read_real("Accessibility", "AtFirst", 0)), 0, 3);
     var still = (calm & 1) != 0;
     global.NovaBetweenRooms = clamp(round(ini_read_real("Accessibility", "BetweenRooms", still ? 1 : 0)), 0, 2);
@@ -196,7 +198,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "look_speed", "look_invert");
             return NovaTouch_There() || complete ? array_concat(["touch_way", "touch_size", "touch_clear", "touch_layout"], rows) : rows;
         case "accessibility":
-            var rows = ["between", "shaking", "flashes", "fire", "dark"];
+            var rows = ["menu_text", "between", "shaking", "flashes", "fire", "dark"];
             if (complete || global.NovaHDView) array_push(rows, "door_light");
             array_push(rows, "assist_hearts", "assist_rupees");
             return rows;
@@ -274,6 +276,7 @@ function NovaOption_Info(row) {
         case "right_stick": return {label: Say("options.right_stick"), kind: "choice", names: SayAll("options.right_stick"), fallback: 0, help: Say("options.right_stick.help")};
         case "look_speed": return {label: Say("options.look_speed"), kind: "volume", fallback: 5, help: Say("options.look_speed.help")};
         case "look_invert": return {label: Say("options.look_invert"), kind: "toggle", fallback: 0, help: Say("options.look_invert.help")};
+        case "menu_text": return {label: Say("options.menu_text"), kind: "choice", names: SayAll("options.menu_text"), fallback: NovaLettering.Clear, help: Say("options.menu_text.help")};
         case "between": return {label: Say("options.between"), kind: "choice", names: SayAll("options.between"), fallback: 0, help: Say("options.between.help")};
         case "shaking": return {label: Say("options.shaking"), kind: "volume", fallback: 10, help: Say("options.shaking.help")};
         case "flashes": return {label: Say("options.flashes"), kind: "volume", fallback: 10, help: Say("options.flashes.help")};
@@ -328,6 +331,7 @@ function NovaOption_Get(row) {
         case "right_stick": return global.NovaRightStick;
         case "look_speed": return global.NovaLookSpeed;
         case "look_invert": return global.NovaLookInvert ? 1 : 0;
+        case "menu_text": return global.NovaMenuText;
         case "between": return global.NovaBetweenRooms;
         case "shaking": return global.NovaShaking;
         case "flashes": return global.NovaFlashes;
@@ -473,6 +477,10 @@ function NovaOption_Set(row, value) {
         case "look_invert":
             global.NovaLookInvert = value == 1;
             NovaOption_Write("Controls", "LookInvert", value);
+            break;
+        case "menu_text":
+            global.NovaMenuText = value;
+            NovaOption_Write("Accessibility", "MenuText", value);
             break;
         case "between":
             global.NovaBetweenRooms = value;
@@ -683,9 +691,15 @@ function NovaOptions_Step(state, close) {
 function NovaOptions_Layout(low = 106, beside = false) {
     var layout = {tabs_y: 5, list_x: 25, list_y: 28, list_w: 214, list_h: 134, row_x: 33, row_w: 198, picture_x: 247, picture_w: 128, picture_h: 134,
         help_y: 170, help_h: 48, tall: beside || NovaTouch_There() || global.NovaUI.more > 0, value_right: 220, value_center: 184};
+    if (!NovaTouch_There()) layout.tabs_y = 3;
     if (!layout.tall) return layout;
     var bottom = NovaMenu_Bottom();
+    // With no touch buttons, Accessibility can use the space up to the hints for all nine rows.
     layout.list_y = 26;
+    if (beside && !NovaTouch_There() && global.NovaUI.more == 0) {
+        layout.list_y = 23;
+        bottom = 228;
+    }
     layout.list_h = bottom - layout.list_y;
     layout.picture_h = layout.list_h - 6 - low;
     layout.help_y = bottom - low;
@@ -752,7 +766,10 @@ function NovaOptions_SwitchWidth() { return max(NovaUI_TextWidth(Say("options.to
 // Where the bar of such a row is, from its left end on. The number stands after it
 function NovaOptions_Bar(info) {
     var right = NovaOptions_Layout().value_right;
-    return {left: right - 90, width: 90 - (info[$ "space"] ?? 18)};
+    // A long label can borrow the near end of the bar. Taps and drags use the same ends.
+    var clear = global.NovaUI.lettering == NovaLettering.Clear;
+    var span = clear ? clamp(172 - NovaUI_TextWidth(info.label, 0.95), 74, 90) : 90;
+    return {left: right - span, width: span - (info[$ "space"] ?? (clear ? 22 : 18))};
 }
 
 function NovaOptions_DrawSlider(right, middle, info, value, focused) {
@@ -798,7 +815,8 @@ function NovaOptions_DrawValue(row, info, middle, focused) {
                 custom = row == "touch_layout" ? NovaTouch_HasLayouts() : NovaRemap_Custom(row == "gamepad" ? Input_Index.Gamepad : Input_Index.Keyboard);
                 said = custom ? Say("options.device.custom") : Say("options.device.default");
             }
-            NovaUI_Text(right - 10, middle - 7.5, said, 1, custom || focused ? NovaGold : NovaQuiet, 1);
+            var letters = NovaUI_Fitting(said, 64);
+            NovaUI_Text(right - 10, middle - 7.5 * letters, said, letters, custom || focused ? NovaGold : NovaQuiet, 1);
             NovaMenu_Arrow(right - 2, middle, 1, focused ? 1 : 0.5, focused ? NovaGold : NovaQuiet);
             break;
     }
@@ -820,16 +838,26 @@ function NovaOptions_DrawList(state) {
     NovaUI_Panel(layout.list_x, layout.list_y, layout.list_w, layout.list_h);
     NovaOptions_DrawRows(state, layout);
     if (about) {
-        var below = layout.list_y + 18 + state.list.total;
-        NovaUI_Paragraph(layout.row_x + 7, layout.tall ? below : min(below, layout.list_y + layout.list_h - 31), Say("options.about", {version: VERSION}), 180, 0.9, NovaQuiet, 0, 1, 14);
+        var bottom = layout.list_y + layout.list_h - (layout.tall ? NovaDevice_Height(device) + 10 : 5);
+        var below = layout.list_y + 8 + state.list.total;
+        var source = NovaMenu_Block(Say("options.about", {version: VERSION}), 184, bottom - below, 0.9);
+        NovaMenu_DrawBlock(source, layout.row_x + 7, min(below + 10, bottom - source.height), NovaQuiet);
     }
     var row = NovaOptions_Rows(state)[state.focus];
     NovaUI_Panel(layout.picture_x, layout.list_y, layout.picture_w, layout.picture_h);
+    // The sample of a message, the controls and the pictures of the room keep the lettering of the game.
+    NovaUI_Keep();
+    if (row != "menu_text") global.NovaUI.lettering = NovaLettering.Classic;
     NovaOptions_DrawPicture(state, row, layout.picture_x + 5, layout.list_y + 5, layout.picture_w - 10, layout.picture_h - 10);
+    NovaUI_End();
     var says = about && NovaRemap_HasNotice(state) ? {label: Say("options.about.device"), help: state.notice} : NovaOption_Info(row);
     if (state.custom && NovaRemap_HasNotice(state)) says = {label: Say("options.custom_files"), help: state.notice};
     if (layout.tall) NovaMenu_HelpBeside(says.label, says.help, layout.picture_x, layout.help_y, layout.picture_w, layout.help_h);
-    else NovaMenu_HelpPanel(says.label, says.help, layout.help_y, layout.help_h);
+    else {
+        // Leave the rule and both its margins clear above the device details.
+        var foot = about ? NovaDevice_Height(device) + 8 : 0;
+        NovaMenu_HelpPanel(says.label, says.help, layout.help_y, layout.help_h, 0.88, foot);
+    }
     if (about) NovaDevice_Draw(device, layout.list_x + 14, foot_w, layout.tall ? layout.list_y + layout.list_h : 218);
 }
 
@@ -845,16 +873,17 @@ function NovaOptions_Group(row) {
 
 function NovaOptions_DrawRows(state, layout) {
     var ui = global.NovaUI, before = ui.alpha, list = state.list;
-    var rows = NovaOptions_Rows(state), count = array_length(rows), room = layout.list_h - 8;
-    // Let all eight Accessibility rows fit by taking space from the headings, never the buttons.
+    var rows = NovaOptions_Rows(state), count = array_length(rows);
+    // On a small screen the group headings give way first. A finger always has a full row.
     var groups = 0, above = 0;
     for (var i = 0; i < count; i++) {
         if (NovaOptions_Group(rows[i]) != "") groups++;
         if (i == state.focus) above = groups;
     }
+    var inset = groups > 0 && !NovaTouch_There() ? 2 : 4, room = layout.list_h - inset * 2;
     var heading = groups > 0 ? clamp(floor((room - count * 18) / groups), 13, 18) : 0;
     var height = NovaList_RowHeight(count, room - groups * heading), focus = state.focus * height + above * heading;
-    NovaList_Move(list, layout.list_x, layout.list_y + 4, layout.list_w, room, count * height + groups * heading, focus, height);
+    NovaList_Move(list, layout.list_x, layout.list_y + inset, layout.list_w, room, count * height + groups * heading, focus, height);
     var top = list.y - list.shown;
     for (var i = 0; i < count; i++) {
         var py = top + i * height, group = NovaOptions_Group(rows[i]);
@@ -872,7 +901,7 @@ function NovaOptions_DrawRows(state, layout) {
         if (seen <= 0) continue;
         var info = NovaOption_Info(rows[i]);
         ui.alpha = before * seen;
-        var letters = NovaUI_Fitting(info.label, NovaOptions_NameWidth(info), 1.05);
+        var letters = NovaUI_Fitting(info.label, NovaOptions_NameWidth(info), ui.lettering == NovaLettering.Clear ? 1 : 1.05);
         NovaUI_Row(layout.row_x + 7, py, 100, height, info.label, i == state.focus, "", letters);
         if (info[$ "note"] != undefined) NovaUI_Text(layout.row_x + 13 + NovaUI_TextWidth(info.label, letters), py + height / 2 - 5.7, info.note, 0.85, NovaQuiet);
         NovaOptions_DrawValue(rows[i], info, py + height / 2, i == state.focus);

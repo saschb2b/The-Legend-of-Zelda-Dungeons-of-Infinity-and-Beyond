@@ -101,10 +101,15 @@ function NovaUpdate_Step(close) {
 function NovaUpdate_WrapNotes() {
     var notes = Update.now.notes;
     if (notes == "") notes = Say("menus.updates.no_notes");
-    if (notes == Update.notes) return;
+    if (notes == Update.notes && Update[$ "lettering"] == global.NovaMenuText) return;
     NovaUI_Init();
     Update.notes = notes;
+    Update.lettering = global.NovaMenuText;
+    // The step can break the lines before the first drawing of the page.
+    var before = global.NovaUI.lettering;
+    global.NovaUI.lettering = global.NovaMenuText;
     Update.pages = NovaUpdate_Arrange(NovaUpdate_ReadNotes(notes));
+    global.NovaUI.lettering = before;
     Update.page = 0;
 }
 
@@ -244,7 +249,7 @@ function NovaUpdate_DrawNotes(left, right, py) {
         var row_y = py + 19 + i * 15.7;
         if (row.kind == NovaNote.Point && row.first) NovaUI_Fill(left + 1.5, row_y + 5, 4.5, 4.5, NovaGold, 0.9, 2.25);
         var color = row.kind == NovaNote.Version ? NovaGold : (NovaUpdate_IsHeading(row.kind) ? c_white : NovaCream);
-        var size = NovaUpdate_SizeOf(row.kind);
+        var size = NovaUI_Fitting(row.text, right - left - NovaUpdate_IndentOf(row.kind), NovaUpdate_SizeOf(row.kind));
         var after = NovaUI_Text(left + NovaUpdate_IndentOf(row.kind), row_y + (1 - size) * 7.5, row.text, size, color) + 8;
         if (row.kind == NovaNote.Part && after < right) NovaUI_Fill(after, row_y + 8, right - after, 0.6, NovaGold, 0.4);
     }

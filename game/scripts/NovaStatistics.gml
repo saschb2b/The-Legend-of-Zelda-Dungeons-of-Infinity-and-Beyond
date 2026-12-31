@@ -72,12 +72,15 @@ function NovaStatistics_List() {
 }
 
 // The list on as many pages as it needs: in a language with longer words the rest of one has a page of its own. That only changes with the language and
-// with the room on a page
+// with the room on a page or the chosen menu letters
 global.NovaStatisticsPages = {of: "", pages: []};
 
 function NovaStatistics_Pages() {
-    var menu = NovaMenu_Layout(), of = beyond_language() + string(menu.height);
+    var menu = NovaMenu_Layout(), of = beyond_language() + string(menu.height) + "/" + string(global.NovaMenuText);
     if (global.NovaStatisticsPages.of == of) return global.NovaStatisticsPages.pages;
+    // The step counts the pages, too. Use the same letters there as when drawing them.
+    var before = global.NovaUI.lettering;
+    global.NovaUI.lettering = global.NovaMenuText;
     var list = NovaStatistics_List(), pages = [];
     for (var i = 0; i < array_length(list); i++) {
         var parts = [], high = 0, first = array_length(pages);
@@ -96,6 +99,7 @@ function NovaStatistics_Pages() {
         if (last > first && array_length(parts) == 1 && array_length(pages[last - 1].parts) > 2) array_insert(parts, 0, array_pop(pages[last - 1].parts));
         array_push(pages, {name: list[i].name, parts: parts});
     }
+    global.NovaUI.lettering = before;
     global.NovaStatisticsPages = {of: of, pages: pages};
     return pages;
 }
@@ -187,23 +191,31 @@ function NovaStatistics_DrawQuestion(state) {
     var menu = NovaMenu_Layout();
     var left = menu.left, width = menu.width;
     NovaUI_Panel(left, menu.top, width, menu.height);
-    NovaUI_Text(200, menu.top + 7, Say("menus.statistics"), 1.15, c_white, 0.5);
+    var title = Say("menus.statistics");
+    NovaUI_Text(200, menu.top + 7, title, NovaUI_Fitting(title, width - 25, 1.15), c_white, 0.5);
     NovaUI_Line(left + 34, menu.top + 29, width - 68, 0.8, NovaGold);
 
     var reasons = NovaStatistics_Reasons();
-    var py = menu.top + 34;
+    var buttons = NovaStatistics_Buttons(left + 14, menu.bottom - 7, width - 28);
+    // Keep every line above the answers, also where the words of one reason need a third line.
+    var py = menu.top + 34, size = 0.85;
+    while (size > 0.65) {
+        var below = py;
+        for (var i = 0; i < array_length(reasons); i++) below += 18 + array_length(NovaUI_Lines(reasons[i].text, width - 62, size)) * 14.4 * size;
+        if (below <= buttons[0].y) break;
+        size = max(0.65, size - 0.04);
+    }
     for (var i = 0; i < array_length(reasons); i++) {
         var reason = reasons[i];
         NovaUI_Slot(left + 14, py + 1, 25);
         if (reason.icon >= 0) NovaUI_Icon(reason.icon, reason.frame, left + 17, py + 4, 19);
         else NovaStatistics_DrawChart(left + 26.5, py + 21, 5, 15, NovaGold);
         NovaUI_Text(left + 48, py - 1, reason.name, 0.95, NovaGold);
-        py += 13 + NovaUI_Paragraph(left + 48, py + 12, reason.text, width - 62, 0.85, NovaCream, 0, 1, 14.4) + 5;
+        py += 13 + NovaUI_Paragraph(left + 48, py + 12, reason.text, width - 62, size, NovaCream, 0, 1, 14.4) + 5;
     }
 
     // They light up when they can be pressed
     var ready = state.first ? lerp(0.35, 1, NovaUI_Ease(state.steps / NovaStatistics_Wait)) : 1;
-    var buttons = NovaStatistics_Buttons(left + 14, menu.bottom - 7, width - 28);
     for (var i = 0; i <= NovaStatisticsRow.List; i++) {
         var one = buttons[i];
         var press = NovaStatistics_Tap(state, i, one);
