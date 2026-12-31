@@ -93,7 +93,7 @@ bool Bookmarks::write(Engine& engine, std::string& error) {
     std::memcpy(body + card.size(), state.data(), state.size());
     const uint32_t header[] = {kFormat, rules, static_cast<uint32_t>(card.size()), crc32({body, bytes.size() - kHeader})};
     static_assert(sizeof header == kHeader);
-    std::memcpy(bytes.data(), header, kHeader);
+    for (size_t i = 0; i < std::size(header); ++i) write_little(bytes.data() + sizeof(uint32_t) * i, header[i]);
     return engine.files.write(file, {bytes.data(), bytes.size()}, error) && engine.files.settle(error);
 }
 

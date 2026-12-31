@@ -7,7 +7,26 @@
 
 namespace beyond {
 
-static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "Bytes copies little-endian numbers as they are");
+constexpr bool kLittleEndian = __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__;
+static_assert(kLittleEndian || __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__);
+
+// Files and packed numbers always have the lowest byte first. Neither end needs to be aligned.
+// Copy the representation, including for floats, so even the sign of zero survives.
+template <typename Number>
+void copy_little(void* to, const void* from) {
+    if constexpr (kLittleEndian || sizeof(Number) == 1) {
+        memcpy(to, from, sizeof(Number));
+    } else {
+        for (size_t i = 0; i < sizeof(Number); ++i) {
+            static_cast<uint8_t*>(to)[i] = static_cast<const uint8_t*>(from)[sizeof(Number) - 1 - i];
+        }
+    }
+}
+
+template <typename Number>
+void write_little(uint8_t* to, Number value) {
+    copy_little<Number>(to, &value);
+}
 
 // A view of bytes that somebody else owns and must keep. Numbers are little-endian and may begin at any place.
 // Whatever does not fully lie within the bytes reads as 0, so a wrong place never touches other memory.
@@ -37,7 +56,7 @@ private:
     template <typename Number>
     Number read(size_t at) const {
         Number number = 0;
-        if (has(at, sizeof number)) memcpy(&number, data + at, sizeof number);
+        if (has(at, sizeof number)) copy_little<Number>(&number, data + at);
         return number;
     }
 };
