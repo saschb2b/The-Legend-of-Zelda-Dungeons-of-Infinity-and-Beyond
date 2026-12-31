@@ -45,6 +45,7 @@ public:
     }
 
     // --- Between two steps -------------------------------------------------------------------------------------------
+    bool began() const { return began_; }
     bool is_held() const { return held_; }
     // Whether it goes on from the last one.
     bool goes_on() const { return held_ && !began_; }

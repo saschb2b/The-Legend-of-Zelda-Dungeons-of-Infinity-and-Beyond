@@ -225,7 +225,18 @@ bool Controllers::any() const {
 void Controllers::set_touch(bool there, const TouchControls::Held& held) {
     if (pause_ > 0) pause_--;
     Slot* place = std::find_if(slots_, slots_ + kSlots, [](const Slot& one) { return one.touched; });
-    if (place == slots_ + kSlots && there && pause_ == 0) place = std::find_if(slots_, slots_ + kSlots, [](const Slot& one) { return one.is_free(); });
+    if (place == slots_ + kSlots && shared_touch_) {
+        // The game ignores a new controller for a quarter of a second. Keep Touch connected even when hidden, so the first quick tap works.
+        // On its own the phone starts in the first slot as usual. Beside controllers take the last free one, never a sleeping player's.
+        const bool alone = !any();
+        for (Slot& one : slots_) {
+            if (!one.is_free() || one.has_gone) continue;
+            place = &one;
+            if (alone) break;
+        }
+    } else if (place == slots_ + kSlots && there && pause_ == 0) {
+        place = std::find_if(slots_, slots_ + kSlots, [](const Slot& one) { return one.is_free(); });
+    }
     if (place == slots_ + kSlots) return;
     Slot& slot = *place;
     if (slot.is_free()) {
@@ -233,7 +244,9 @@ void Controllers::set_touch(bool there, const TouchControls::Held& held) {
         slot.touched = true;
     }
     if (!there) {
-        slot.touched = false;
+        if (shared_touch_) {
+            for (Press& button : slot.buttons) button = {};
+        } else slot.touched = false;
         stop_pulse();
         return;
     }
@@ -839,6 +852,11 @@ void Controllers::begin_step(int64_t step, bool focused) {
             renew_rumble(slot, focused);
         }
         slot.stick.set(is_pushed(slot));
+        if (shared_touch_ && !slot.touched) {
+            if (slot.first_read || !focused) slot.stick.clear();
+            slot.first_read = !focused;
+            slot.starts = slot.stick.began() || std::any_of(slot.buttons, slot.buttons + kButtons, [](const Press& button) { return button.began(); });
+        }
         if (slot.stick.is_ignored()) {
             std::fill(std::begin(slot.axes), std::end(slot.axes), 0.0);
             std::fill(slot.own_axes.begin(), slot.own_axes.end(), 0.0);
@@ -920,9 +938,20 @@ void Controllers::take_up(int slot) {
     for (Press& button : slots_[slot].own_buttons) button.put_off();
 }
 
+void Controllers::put_down(int slot) {
+    if (!connected(slot)) return;
+    Slot& one = slots_[slot];
+    one.stick.clear();
+    for (Press& button : one.buttons) button.clear();
+    for (Press& button : one.own_buttons) button.clear();
+    std::fill(std::begin(one.triggers), std::end(one.triggers), 0.0);
+    one.hides = std::max(one.hides, 1);
+}
+
 void Controllers::release_all() {
     stop_pulse();
     for (Slot& slot : slots_) {
+        if (shared_touch_) slot.first_read = true;
         for (Press& button : slot.buttons) button.let_go();
         for (Press& button : slot.own_buttons) button.let_go();
     }
