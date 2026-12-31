@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the package of a platform around the program in engine/ into dist/. engine/docs/PLATFORMS.md describes the packages.
 
-  python3 platforms/build.py android|handheld|ios|linux|macos|switch|web|windows [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE] [--eos FOLDER]
+  python3 platforms/build.py android|handheld|ios|linux|macos|switch|web|wiiu|windows [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE] [--eos FOLDER]
 
 The compilers are Docker images, made from platforms/docker. JOBS=3 leaves them three processors and 4 GB of memory. Only the apps for
 macOS and iOS are made by the Mac on which this runs, the latter with Xcode. Nobody has signed the app for Android yet, see
@@ -568,6 +568,24 @@ def compile_for_ios(version, sdk):
     return out / 'beyond'
 
 
+# Wii U with Aroma
+
+def wiiu(version, program=None, out=DIST):
+    if __package__:
+        from .wiiu import release
+    else:
+        from wiiu import release
+    program = program or compile('wiiu', version, PACK_INSIDE, '-DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/WiiU.cmake',
+                                 '-DBEYOND_OFFLINE=ON', '-DBEYOND_SDL_FLAT=ON', '-DBEYOND_SCRIPT_OPTIONS=-Os',
+                                 '-DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG"', result='beyond.wuhb',
+                                 after='cmake --build /out --target beyond_wuhb')
+    newlib = (HERE / 'licenses/switch/newlib.txt').read_text().replace('for the Switch', 'for the Wii U')
+    files = {'beyond.wuhb': program, 'README.txt': HERE / 'wiiu/README.txt', 'LICENSE.txt': licenses('wiiu') + '\n\n' + newlib}
+    archive = write_zip(out / release.ASSET, {release.FOLDER + name: content for name, content in files.items()})
+    release.check(archive, version)
+    return archive
+
+
 # Nintendo's Switch
 
 def switch(version, program=None, out=DIST):
@@ -657,7 +675,7 @@ def web(version, program=None, out=DIST):
     return finished(page)
 
 
-TARGETS = {'android': android, 'handheld': handheld, 'ios': ios, 'linux': linux, 'macos': macos, 'switch': switch, 'web': web, 'windows': windows}
+TARGETS = {'android': android, 'handheld': handheld, 'ios': ios, 'linux': linux, 'macos': macos, 'switch': switch, 'web': web, 'wiiu': wiiu, 'windows': windows}
 
 
 def version(text):
