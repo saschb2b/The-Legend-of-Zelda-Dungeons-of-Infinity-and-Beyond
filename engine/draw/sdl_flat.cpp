@@ -23,6 +23,69 @@ Uint8 channel(float value) { return static_cast<Uint8>(std::clamp(value * 255 + 
 
 void colour(SDL_Renderer* renderer, SDL_Color value) { SDL_SetRenderDrawColor(renderer, value.r, value.g, value.b, value.a); }
 
+// All the amounts of life the game can show, side by side. Red stores the outline and blue the level of the liquid.
+constexpr int kHearts = 5;
+
+Pixels hearts(const Pixels& source) {
+    Pixels result{source.width * kHearts, source.height, {}};
+    result.rgba.reserve(source.rgba.size() * kHearts);
+    for (int y = 0; y < source.height; ++y) {
+        for (int quarter = 0; quarter < kHearts; ++quarter) {
+            for (int x = 0; x < source.width; ++x) {
+                const auto* pixel = source.rgba.data() + static_cast<size_t>(y * source.width + x) * 4;
+                const float shine = static_cast<float>(pixel[1]) / 255, edge = std::clamp((155 - pixel[0]) / 28.0f, 0.0f, 1.0f);
+                const bool red = quarter && pixel[2] <= 66 * quarter;
+                auto& out = result.rgba;
+                out.push_back(channel(red ? 0.80f + 0.2f * shine : 0.1f + 0.39f * edge + shine * 0.25f));
+                out.push_back(channel(red ? 0.05f + 0.31f * shine + 0.3f * edge : 0.07f + 0.36f * edge + shine * 0.25f));
+                out.push_back(channel(red ? 0.1f + 0.24f * shine + 0.25f * edge : 0.12f + 0.4f * edge + shine * 0.25f));
+                out.push_back(channel((pixel[0] - 112) / 32.0f));
+            }
+        }
+    }
+    return result;
+}
+
+// The selection is four corners, never a solid panel over the selected words.
+void light_shape(SDL_Renderer* renderer, const SDL_FRect& box, const std::array<float, 4>& look, SDL_Color ink) {
+    const float left = box.x, right = left + box.w, top = box.y, bottom = top + box.h;
+    const float x = left + box.w / 2, y = top + box.h / 2;
+    const float thick = std::max(1.0f, look[0] * look[3]);
+    colour(renderer, ink);
+    if (look[2] > 0) {
+        const float arm = std::min({look[0] * look[2], box.w / 2, box.h / 2});
+        for (const float a : {left, right - arm}) {
+            for (const float b : {top, bottom - thick}) {
+                const SDL_FRect line{a, b, arm, thick};
+                SDL_RenderFillRectF(renderer, &line);
+            }
+        }
+        for (const float a : {left, right - thick}) {
+            for (const float b : {top, bottom - arm}) {
+                const SDL_FRect line{a, b, thick, arm};
+                SDL_RenderFillRectF(renderer, &line);
+            }
+        }
+        return;
+    }
+    const auto triangle = [&](SDL_FPoint a, SDL_FPoint b, SDL_FPoint c) {
+        const SDL_Vertex corners[] = {{a, ink, {}}, {b, ink, {}}, {c, ink, {}}};
+        SDL_RenderGeometry(renderer, nullptr, corners, 3, nullptr, 0);
+    };
+    if (look[2] == 0) {
+        const SDL_FRect line{left, y - thick / 2, box.w, thick};
+        SDL_RenderFillRectF(renderer, &line);
+        triangle({x, top}, {x + box.h / 2, y}, {x, bottom});
+        triangle({x, top}, {x - box.h / 2, y}, {x, bottom});
+    } else if (look[3] < 2.5f) {
+        const bool down = look[3] < 1.5f;
+        triangle({left, down ? top : bottom}, {right, down ? top : bottom}, {x, down ? bottom : top});
+    } else {
+        const bool east = look[3] < 3.5f;
+        triangle({east ? left : right, top}, {east ? left : right, bottom}, {east ? right : left, y});
+    }
+}
+
 }  // namespace
 
 bool SdlFlat::open(OpenGL::Find find, int& largest, std::string& error) {
@@ -96,11 +159,12 @@ void SdlFlat::fill(uint32_t name, const Area& part, const void* pixels, bool sma
 }
 
 // Discard pages before decoding the next. Surfaces and pictures made by scripts are never evicted.
-SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture) {
+SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
     Image& image = images_[texture.name];
     image.last = ++clock_;
     if (image.texture || !image.decode) return image.texture.get();
-    while (pages_ && pages_ + texture.bytes() > kBudget) {
+    const size_t bytes = texture.bytes() * (heart ? kHearts : 1);
+    while (pages_ && pages_ + bytes > kBudget) {
         Image* oldest = nullptr;
         for (Image& other : images_) {
             if (other.decode && other.texture && (!oldest || other.last < oldest->last)) oldest = &other;
@@ -116,6 +180,10 @@ SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture) {
         return nullptr;
     }
     auto now = texture;
+    if (heart) {
+        page = hearts(page);
+        now.width = page.width;
+    }
     make(now, page.rgba.data(), false);
     pages_ += image.bytes;
     return image.texture.get();
@@ -138,11 +206,11 @@ void SdlFlat::read(uint32_t name, const Area& part, uint8_t* pixels) {
 
 // The letter sheets store coverage or distance in red. Convert once on upload, before the renderer tints the letters.
 void SdlFlat::letters(Pixels& page, std::string_view sheet) {
-    const bool heart = sheet == "sNovaHeart", distance = sheet == "sNovaSans" || sheet == "sNovaSerif";
-    if (!heart && !distance && sheet != "sNovaLetters") return;
+    const bool distance = sheet == "sNovaSans" || sheet == "sNovaSerif";
+    if (!distance && sheet != "sNovaLetters") return;
     for (size_t i = 0; i < page.rgba.size(); i += 4) {
         auto* pixel = page.rgba.data() + i;
-        pixel[3] = distance || heart ? static_cast<uint8_t>(std::clamp((pixel[0] - 112) * 8, 0, 255)) : pixel[0];
+        pixel[3] = distance ? static_cast<uint8_t>(std::clamp((pixel[0] - 112) * 8, 0, 255)) : pixel[0];
         pixel[0] = pixel[1] = pixel[2] = 255;
     }
 }
@@ -220,8 +288,9 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
         const auto a = point(area[0], area[1]), b = point(area[2], area[3]);
         const SDL_FRect bounds{std::min(a.x, b.x), std::min(a.y, b.y), std::abs(b.x - a.x), std::abs(b.y - a.y)};
         if (name == "shd_NovaShade") colour(renderer_, colour_of(source->colour));
-        else if (name == "shd_NovaLight") colour(renderer_, {channel(light[0]), channel(light[1]), channel(light[2]), channel(look[1])});
-        else if (name == "shd_NovaWritten") colour(renderer_, {218, 196, 155, channel(look[1])});
+        else if (name == "shd_NovaLight") {
+            return light_shape(renderer_, bounds, look, {channel(light[0]), channel(light[1]), channel(light[2]), channel(look[1])});
+        } else if (name == "shd_NovaWritten") colour(renderer_, {218, 196, 155, channel(look[1])});
         else colour(renderer_, {channel(fill_colour[0]), channel(fill_colour[1]), channel(fill_colour[2]), channel(fill_colour[3] * look[1])});
         SDL_RenderFillRectF(renderer_, &bounds);
         if (line[3] > 0 && shape[2] > 0) {
@@ -240,7 +309,8 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
     }
 
     const auto& texture = graphics.textures_[static_cast<size_t>(state.textures[0])];
-    SDL_Texture* image = picture(texture);
+    const bool heart = name == "shd_NovaHeart";
+    SDL_Texture* image = picture(texture, heart);
     if (!image) return;
     SDL_SetTextureBlendMode(image, blend);
     const bool smooth = name == "shd_NovaSerif" || name == "shd_NovaGlyph" || name == "shd_NovaHeart" || (state.sampling & Graphics::kFiltered);
@@ -252,11 +322,12 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
             const Vertex& v = source[base + i];
             auto tint = colour_of(v.colour);
             if (name == "shd_NovaLogo") tint = {255, 255, 255, static_cast<Uint8>(tint.r * tint.a / 255)};
-            if (name == "shd_NovaHeart") {
-                const float full = static_cast<float>(tint.r) / 255;
-                tint = {channel(0.35f + 0.65f * full), channel(0.30f - 0.2f * full), channel(0.41f - 0.25f * full), tint.a};
+            float u = std::clamp(v.u, 0.0f, 1.0f);
+            if (heart) {
+                u = (u + std::round(static_cast<float>(tint.r) * 4 / 255)) / kHearts;
+                tint = {255, 255, 255, tint.a};
             }
-            vertices_[i] = {point(v.x, v.y), tint, {std::clamp(v.u, 0.0f, 1.0f), std::clamp(v.v, 0.0f, 1.0f)}};
+            vertices_[i] = {point(v.x, v.y), tint, {u, std::clamp(v.v, 0.0f, 1.0f)}};
         }
         if (SDL_RenderGeometry(renderer_, image, vertices_.data(), static_cast<int>(count), indices_.data(), static_cast<int>(count / 4 * 6))) {
             log_line("SDL geometry: %s", SDL_GetError());

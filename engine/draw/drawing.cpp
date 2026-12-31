@@ -36,7 +36,7 @@ bool Drawing::start(const Game& game, OpenGL::Find find, std::string& error, boo
 #if defined(BEYOND_SDL_FLAT)
     std::vector<std::string_view> sheets(game.textures.size());
     for (const auto& sprite : game.sprites) {
-        if (sprite.name != "sNovaLetters" && sprite.name != "sNovaSans" && sprite.name != "sNovaSerif" && sprite.name != "sNovaHeart") continue;
+        if (sprite.name != "sNovaLetters" && sprite.name != "sNovaSans" && sprite.name != "sNovaSerif") continue;
         for (const int item : sprite.pictures) {
             if (item >= 0) sheets[static_cast<size_t>(game.texture_items[static_cast<size_t>(item)].page)] = sprite.name;
         }

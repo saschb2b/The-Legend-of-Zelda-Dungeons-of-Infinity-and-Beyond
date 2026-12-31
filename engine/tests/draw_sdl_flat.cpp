@@ -43,10 +43,60 @@ int main() {
         return sample[0] == r && sample[1] == g && sample[2] == b;
     };
     const bool good = right(pixels + 4 * (4 * 16 + 4), 227, 41, 28) && right(pixels + 4 * (12 * 16 + 4), 221, 102, 17);
+    if (!good) return 3;
+
+    // A selected menu item still shows its contents. Repeating the picture should not decode the page again.
+    int reads = 0;
+    const int page = graphics.add_page(1, 1, [&](Pixels& picture) {
+        ++reads;
+        picture = {1, 1, {12, 31, 52, 255}};
+        return true;
+    });
+    const int light = graphics.add_shader("shd_NovaLight", "", "");
+    const float box[]{64, 128, 80, 144}, look[]{1, 1, 4, 1}, gold[]{1, 1, 0};
+    for (int i = 0; i < 2; ++i) {
+        rectangle(page, 0xffffffff, 64, 128);
+        graphics.set_shader(light);
+        graphics.set_uniform(graphics.find_uniform(light, "u_Box"), box, 4);
+        graphics.set_uniform(graphics.find_uniform(light, "u_Look"), look, 4);
+        graphics.set_uniform(graphics.find_uniform(light, "u_Colour"), gold, 3);
+        rectangle(0, 0xffffffff, 64, 128);
+        graphics.set_shader(-1);
+        graphics.end_picture();
+    }
+    graphics.read(0, {64, 128, 16, 16}, pixels);
+    if (reads != 1 || !right(pixels, 255, 255, 0) || !right(pixels + 4 * (8 * 16 + 8), 12, 31, 52)) return 4;
+
+    // One sheet carries the shape and the level. With half a heart only the bottom should be red.
+    const int heart = graphics.add_page(1, 2, [](Pixels& picture) {
+        picture = {1, 2, {230, 0, 192, 255, 230, 0, 64, 255}};
+        return true;
+    });
+    graphics.set_shader(graphics.add_shader("shd_NovaHeart", "", ""));
+    rectangle(heart, 0xff000080, 64, 128);
+    graphics.end_picture();
+    graphics.read(0, {64, 128, 16, 16}, pixels);
+    if (pixels[4 * (3 * 16 + 8)] > 64 || pixels[4 * (12 * 16 + 8)] < 160) return 5;
+    // A row that falls a fraction of a pixel short after projection must stay on the same scanline.
+    graphics.set_shader(-1);
+    for (const SDL_Point size : {SDL_Point{400, 240}, SDL_Point{854, 480}, SDL_Point{960, 544}}) {
+        graphics.set_window(size.x, size.y);
+        graphics.clear(0xff000000);
+        rectangle(red, 0xffffffff, 16, 8);
+        graphics.end_picture();
+        graphics.read(0, {24, 7, 1, 18}, pixels);
+        for (int row = 0; row < 18; ++row) {
+            const auto* pixel = pixels + 4 * row;
+            if (!(row == 0 || row == 17 ? right(pixel, 0, 0, 0) : right(pixel, 227, 41, 28))) {
+                std::fprintf(stderr, "Unexpected row %d at %d x %d\n", row + 7, size.x, size.y);
+                return 6;
+            }
+        }
+    }
     graphics.stop();
     SDL_DestroyRenderer(renderer);
     SDL_FreeSurface(screen);
-    return good ? 0 : 3;
+    return 0;
 }
 #else
 int main() { return 0; }
