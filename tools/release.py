@@ -86,7 +86,7 @@ def check(it):
     try:
         workflows.github('workflow', 'run', 'ci.yml', '--ref', branch)
         run = workflows.run_of('ci.yml', '--branch', branch)
-        wrong = workflows.ended(run, enough=workflows.only_needs_a_mac)
+        wrong = workflows.ended(run, enough=workflows.only_optional_jobs)
     finally:
         git('push', '-q', 'origin', '--delete', branch)
     return [f'GitHub takes {name} on every system, {run["url"]}', *(f'but {job}' for job in wrong)]
@@ -316,7 +316,7 @@ def tag(it):
     if not it.given.publish:
         it.next = 'tag --publish'
         return [f'would tag {name} as "{title}", as soon as its checks are right: {run["url"] if run else "GitHub has none"}']
-    late = workflows.ended(run, enough=workflows.only_needs_a_mac)
+    late = workflows.ended(run, enough=workflows.only_optional_jobs)
     git('fetch', '-q', 'origin', 'main')
     if git('rev-parse', 'origin/main') != commit:
         raise Problem('main has moved since the release merge. Check the freeze before tagging.')
@@ -358,10 +358,10 @@ def tag_run(it):
     return run
 
 
-def ready_without_mac(jobs):
-    """Only Apple and assembly jobs may still be pending."""
+def ready_to_assemble(jobs):
+    """Only optional and assembly jobs may still be pending."""
     return (any(job['name'] == 'CI gate' and job['conclusion'] == 'success' for job in jobs)
-            and all(job['conclusion'] == 'success' or workflows.apple_job(job['name']) or job['name'].startswith('release')
+            and all(job['conclusion'] == 'success' or workflows.optional_job(job['name']) or job['name'].startswith('release')
                     for job in jobs))
 
 
@@ -374,14 +374,14 @@ def files(it):
         return any(not item['expired'] for item in json.loads(answer)['artifacts'])
 
     def enough(jobs):
-        core = [job for job in jobs if not workflows.apple_job(job['name'])]
+        core = [job for job in jobs if not workflows.optional_job(job['name'])]
         if any(job['conclusion'] in ('failure', 'timed_out', 'cancelled') for job in core):
             return True
         assembling = any(job['name'].startswith('release') and not job['conclusion'] for job in core)
-        return made() or (not assembling and ready_without_mac(jobs))
+        return made() or (not assembling and ready_to_assemble(jobs))
 
     late = workflows.ended(run, needed=False, enough=enough)
-    idle = [job for job in late if workflows.apple_job(job.split(':')[0])]
+    idle = [job for job in late if workflows.optional_job(job.split(':')[0])]
     wrong = [job for job in late if job not in idle]
     if wrong:
         raise Problem('\n'.join(['The tag needs another look before publication.', *wrong]))
@@ -389,7 +389,7 @@ def files(it):
         if not it.given.publish:
             raise Problem(f'No files yet. To assemble the packages separately: release files {it.version} --publish')
         jobs = json.loads(workflows.github('run', 'view', number, '--json', 'jobs'))['jobs']
-        if not ready_without_mac(jobs):
+        if not ready_to_assemble(jobs):
             raise Problem(f'The packages and starts of {run["url"]} are not ready.')
         answer = workflows.github('workflow', 'run', 'files.yml', '--ref', 'main', '-f', f'run={number}')
         match = re.search(r'https://\S+/actions/runs/(\d+)', answer)

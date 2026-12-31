@@ -58,7 +58,7 @@ class AppleFiles(unittest.TestCase):
         if op == 'run view':
             return json.dumps({'jobs': [{'name': name, 'conclusion': 'success'} for name in self.built]})
         if op == 'release view':
-            return json.dumps({'isDraft': False, 'body': self.body, 'assets': [
+            return json.dumps({'isDraft': False, 'tagName': self.tag, 'body': self.body, 'assets': [
                 {'name': name, 'state': 'uploaded', 'digest': 'sha256:' + hashlib.sha256(data).hexdigest()} for name, data in self.public.items()]})
         if op == 'run download':
             self.assertEqual(args[2], 15)
@@ -139,6 +139,62 @@ class AppleFiles(unittest.TestCase):
         self.built = {'CI gate', 'mac'}
         self.public[trials.MAC_DMG] = b'other'
         with self.assertRaisesRegex(shared.Problem, 'differs'):
+            apple.add(self.tag, self.root)
+        self.assertFalse(self.writes)
+
+    def with_homebrew(self):
+        name = trials.NAME + '-WiiU.zip'
+        self.products['wiiu'] = {name: b'game for Wii U'}
+        self.rules['wiiu'] = self.rules['linux']
+
+        def check(path, version):
+            if version != VERSION or path.read_bytes() != b'game for Wii U':
+                raise ValueError('Wrong Wii U game.')
+
+        self.enterContext(patch.dict(apple.PACKAGES, {'wiiu': ('wiiu', {name}, '')}))
+        self.enterContext(patch.dict(apple.CHECKS, {'wiiu': check}))
+        self.built.add('wiiu')
+        return name
+
+    def test_homebrew_and_apple_share_the_checksum_list_in_either_order(self):
+        name = self.with_homebrew()
+        apple.add(self.tag, self.root)
+        self.assertEqual(self.writes, ['release upload', 'release upload'])
+        self.assertIn(name, self.public)
+        self.check_sums()
+        self.built.add('mac')
+        apple.add(self.tag, self.root)
+        self.assertIn(name, self.public)
+        self.assertTrue(release.MAC <= self.public.keys())
+        self.check_sums()
+        self.writes.clear()
+        apple.add(self.tag, self.root)
+        self.assertFalse(self.writes)
+        del self.public[name]
+        apple.add(self.tag, self.root)
+        self.assertIn(name, self.public)
+        self.check_sums()
+
+    def test_missing_or_damaged_homebrew_cannot_hold_up_apple(self):
+        name = self.with_homebrew()
+        self.built.add('iphone')
+        self.products['wiiu'][name] = b'wrong game'
+        with self.assertRaisesRegex(shared.Problem, 'Wrong Wii U'):
+            apple.add(self.tag, self.root)
+        self.assertIn(release.IPA, self.public)
+        self.assertNotIn(name, self.public)
+        self.check_sums()
+        self.writes.clear()
+        self.products['wiiu']['extra'] = b'no'
+        with self.assertRaisesRegex(shared.Problem, 'unexpected files'):
+            apple.add(self.tag, self.root)
+        del self.products['wiiu']['extra']
+        self.rules['wiiu'] = b'bad'
+        with self.assertRaisesRegex(shared.Problem, 'cannot play together'):
+            apple.add(self.tag, self.root)
+        self.rules['wiiu'] = self.rules['linux']
+        self.products['linux'][trials.NAME + '-Linux.AppImage'] = b'another release'
+        with self.assertRaisesRegex(shared.Problem, 'differs from this tag'):
             apple.add(self.tag, self.root)
         self.assertFalse(self.writes)
 

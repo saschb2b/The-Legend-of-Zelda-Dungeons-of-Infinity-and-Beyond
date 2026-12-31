@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Separate builds that can finish after the release. GitHub job IDs may not begin with a digit.
+HOMEBREW = {'wiiu': 'wiiu', '3ds': 'n3ds', 'vita': 'vita'}
 SHARED = ('platforms/build.py', 'platforms/__init__.py', 'platforms/docker/sdl2.sh', '.github/actions/', 'tests/platforms/start.py')
 # The files that call for each package. `docker/SYSTEM.*` and `licenses/SYSTEM/` belong to it, too.
 OWN = {
@@ -51,9 +53,10 @@ def wanted(event, head, changed, moved):
 
 def told(systems, version):
     """What the jobs after this one read."""
-    packages = [system for system in systems if system not in ('apple', 'xbox')]
+    packages = [system for system in systems if system not in ('apple', 'xbox', *HOMEBREW)]
     said = {'version': version, 'packages': json.dumps(packages), 'starts': json.dumps([{'target': system, **MACHINES[system]} for system in packages if system in MACHINES]),
             'apple': 'true' if 'apple' in systems else '', 'xbox': 'true' if 'xbox' in systems else ''}
+    said.update({key: 'true' for system, key in HOMEBREW.items() if system in systems})
     return {name: value for name, value in said.items() if systems and value not in ('', '[]')}
 
 
