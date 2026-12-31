@@ -710,13 +710,68 @@ def several(lab):
     yield 'three of four have fallen, and then the last one: whether it is over', ', '.join('yes' if over.told[step][0] else 'no' for step in (80, 180))
 
 
+def towers(lab):
+    """Lift, walk and throw with the players in either order. Only the bottom one of a flying tower has a flight."""
+    himself, rides, flies = range(3)
+    seats = ('', 'friend:', 'friend2:', 'friend3:')
+    watches = ' '.join(place + name for place in seats for name in ('oLink.x', 'oLink.y', 'oLink.NovaDoes', 'oLink.Invincible', 'bag.Heart'))
+
+    def hold(who, start, key='A', steps=3):
+        return [f'{start} as {who} rules hold {key}', f'{start + steps} as {who} rules hold none']
+
+    def build(order, *more, steps=230):
+        first = order.index(0)
+        friends = [f'0 rules friend {14 * (order.index(i) - first)} 0 right' for i in range(1, len(order))]
+        lifts = [line for n in range(len(order) - 2, -1, -1) for line in hold(order[n], 85 - n * 40, steps=28)]
+        return lab.trial(steps, *friends, *lifts, *more, way='right', at=(-60 + first * 14, 0), sees=watches)
+
+    def at(it, who, step, name='NovaDoes'):
+        return it.of(seats[who] + 'oLink.' + name)[step]
+
+    def together(it, order, step, base=himself):
+        if at(it, order[0], step) != base:
+            return False
+        return all(at(it, b, step) == rides and at(it, a, step, 'x') == at(it, b, step, 'x')
+                   and at(it, a, step, 'y') - at(it, b, step, 'y') >= 16 for a, b in zip(order, order[1:]))
+
+    moves = {}
+    for order in ((0, 1, 2), (2, 1, 0), (0, 1, 2, 3), (3, 2, 1, 0)):
+        a, b = order[:2]
+        moves[order] = build(order, *hold(a, 115, 'down', 8), *hold(a, 125, 'right', 12), *hold(a, 140), *hold(b, 172, 'right', 6), *hold(b, 185))
+    order = (0, 1, 2, 3)
+    hop = build(order, *hold(2, 120), *hold(2, 145))
+    hit = build(order, '120 let oLink LinkHit 180 1 10 1')
+    leaves = build(order, '120 call NovaParty_TakeBack 1', '160 rules friend 14 0 left', *hold(1, 170), *hold(1, 205), steps=260)
+    wall = build(order, '118 rules wall -3 -3 2 6', *hold(0, 120))
+    pit = build(order, '118 rules ground hole -4 -3 14 6', *hold(0, 120), steps=330)
+    pot = lab.trial(100, '0 rules friend 14 0 right', '0 rules pot 32 0', *hold(1, 5), *hold(0, 50), '80 rules read #oPot friend:oLink.NovaDoes friend:oLink.ItemHolding', way='right', sees=watches)
+    yield
+    for order, it in moves.items():
+        a, b, c = order[:3]
+        name = ' '.join(map(str, order))
+        yield f'{name} walk and turn together, fly together and land together', (all(together(it, order, step) for step in range(115, 140))
+            and together(it, order[1:], 151, flies) and together(it, order[1:], 170) and together(it, order[2:], 215))
+        yield f'{name} pixels down, right, thrown, walked by the next one and thrown again', ' '.join(short(distance) for distance in (
+            at(it, a, 139, 'y') - at(it, a, 114, 'y'), at(it, a, 139, 'x') - at(it, a, 114, 'x'), at(it, b, 170, 'x') - at(it, a, 139, 'x'),
+            at(it, b, 184, 'x') - at(it, b, 170, 'x'), at(it, c, 215, 'x') - at(it, b, 184, 'x')))
+    yield 'the third one gets off with the fourth and throws him', (together(hop, (0, 1), 140) and together(hop, (2, 3), 140)
+        and at(hop, 2, 140, 'x') - at(hop, 0, 140, 'x') == 18 and at(hop, 3, 180, 'x') - at(hop, 2, 180, 'x') == 66)
+    yield 'after a hit the other three stand behind him', together(hit, (1, 2, 3), 160) and at(hit, 1, 160, 'x') < at(hit, 0, 160, 'x')
+    yield 'the second one leaves, the two above land together, he returns and throws the first', (together(leaves, (0, 1, 2, 3), 119) and together(leaves, (2, 3), 155)
+        and at(leaves, 0, 200) == rides and at(leaves, 0, 212) == flies and not at(leaves, 0, -1, 'Invincible'))
+    yield 'thrown at a wall, all three stop on this side', together(wall, (1, 2, 3), 170) and 0 < at(wall, 1, 170, 'x') - at(wall, 0, 170, 'x') < 36
+    yield 'thrown into a pit, all four come back with all their hearts and can be hurt again', all(at(pit, i, -1) == himself and not at(pit, i, -1, 'Invincible')
+        and pit.last(seats[i] + 'bag.Heart') == 16 for i in range(4))
+    yield 'he cannot lift somebody with a pot on his hands', pot.told[80][0] == 1 and pot.told[80][1] == himself and pot.told[80][2] > 0
+
+
 def hands(lab):
     """A game of chance with all that two of them have (NovaRulesHands.gml). It ends the program as soon as it is over."""
     lab.trial(60000, '0 rules friend 14 0 left', '1 rules hands 3000', way='right', at=(-60, 0))
     yield
 
 
-GROUPS = {function.__name__: function for function in (sword, hurt, move, foes, things, shops, bag, gems, challenges, chances, plans, together, several, hands)}
+GROUPS = {function.__name__: function for function in (sword, hurt, move, foes, things, shops, bag, gems, challenges, chances, plans, together, several, towers, hands)}
 
 
 def play(given, name):
