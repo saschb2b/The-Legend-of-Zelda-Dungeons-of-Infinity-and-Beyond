@@ -726,7 +726,7 @@ def towers(lab):
         return lab.trial(steps, *friends, *lifts, *more, way='right', at=(-60 + first * 14, 0), sees=watches)
 
     def at(it, who, step, name='NovaDoes'):
-        return it.of(seats[who] + 'oLink.' + name)[step]
+        return it.rows[step][it.names.index(seats[who] + 'oLink.' + name)]
 
     def together(it, order, step, base=himself):
         if at(it, order[0], step) != base:
@@ -741,9 +741,13 @@ def towers(lab):
     both = {order: build(order, *(line for i in order for line in hold(i, 140, steps=50))) for order in ((0, 2, 1, 3), (3, 1, 2, 0))}
     order = (0, 1, 2, 3)
     hop = build(order, *hold(2, 120), *hold(2, 145))
+    top = build(order, *hold(3, 120, 'up', 4), *hold(3, 126))
+    again = build(order, *hold(1, 120, 'left', 5), *hold(1, 126), *hold(1, 150, 'right'), *hold(0, 155, 'left'), *hold(0, 170), *hold(0, 200), steps=250)
     hit = build(order, '120 let oLink LinkHit 180 1 10 1')
     leaves = build(order, '120 call NovaParty_TakeBack 1', '160 rules friend 14 0 left', *hold(1, 170), *hold(1, 205), steps=260)
     wall = build(order, '118 rules wall -3 -3 2 6', *hold(0, 120))
+    low = build(order, '115 rules wall -3 -3 2.125 6', '116 set oWall:image_xscale=2.125 BlockItems 0', *hold(0, 125))
+    across = build(order, '115 rules ground hole -4 -3 4 6', *hold(0, 125))
     pit = build(order, '118 rules ground hole -4 -3 14 6', *hold(0, 120), steps=330)
     pot = lab.trial(140, '0 rules friend 14 0 right', '0 rules friend -14 0 right', '0 rules pot 32 0', *hold(1, 5), *hold(0, 50), *hold(2, 85),
                     '120 rules read friend:#oPot friend:oLink.ItemHolding', way='right', sees=watches)
@@ -763,10 +767,15 @@ def towers(lab):
             and together(it, order[1:], 151, flies) and together(it, order[1:], 205))
     yield 'the third one gets off with the fourth and throws him', (together(hop, (0, 1), 140) and together(hop, (2, 3), 140)
         and at(hop, 2, 140, 'x') - at(hop, 0, 140, 'x') == 18 and at(hop, 3, 180, 'x') - at(hop, 2, 180, 'x') == 66)
+    yield 'the highest gets off to the north, one hop from the ground under him', (together(top, (0, 1, 2), 170) and at(top, 3, 170) == himself
+        and at(top, 3, 170, 'x') == at(top, 0, 170, 'x') and at(top, 0, 170, 'y') - at(top, 3, 170, 'y') == 18)
+    yield 'get off, walk back, lift again and throw to the left', (together(again, (1, 2, 3), 140) and together(again, (0, 1, 2, 3), 196)
+        and together(again, (1, 2, 3), 240) and at(again, 0, 196, 'x') - at(again, 1, 240, 'x') == 66)
     yield 'after a hit the other three stand behind him', together(hit, (1, 2, 3), 160) and at(hit, 1, 160, 'x') < at(hit, 0, 160, 'x')
     yield 'the second one leaves, the two above land together, he returns and throws the first', (together(leaves, (0, 1, 2, 3), 119) and together(leaves, (2, 3), 155)
         and at(leaves, 0, 200) == rides and at(leaves, 0, 212) == flies and not at(leaves, 0, -1, 'Invincible'))
     yield 'thrown at a wall, all three stop on this side', together(wall, (1, 2, 3), 170) and 0 < at(wall, 1, 170, 'x') - at(wall, 0, 170, 'x') < 36
+    yield 'the same distance over a low wall and over a pit', all(together(it, (1, 2, 3), 170) and at(it, 1, 170, 'x') - at(it, 0, 170, 'x') == 66 for it in (low, across))
     yield 'thrown into a pit, all four come back with all their hearts and can be hurt again', all(at(pit, i, -1) == himself and not at(pit, i, -1, 'Invincible')
         and pit.last(seats[i] + 'bag.Heart') == 16 for i in range(4))
     yield 'a pair with a pot keeps it and cannot become a tower of three', together(pot, (0, 1), 120) and pot.told[120][0] == 1 and pot.told[120][1] > 0

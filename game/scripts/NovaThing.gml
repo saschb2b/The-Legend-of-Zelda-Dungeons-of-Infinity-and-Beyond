@@ -93,6 +93,8 @@ function NovaThing_Places(stand, size, layout, scale) {
     }
     var over = [x, box[1] - NovaThingApart * down - high, wide, high], under = [x, box[1] + box[3] + NovaThingApart * down, wide, high];
     var right = [box[0] + box[2] + NovaThingApart * across, beside, wide, high], left = [box[0] - NovaThingApart * across - wide, beside, wide, high];
+    // With several friends a Lift can occupy one place and another Lift the other. The Throw still belongs below the carrier.
+    if (stand.carried && (stand[$ "friends"] ?? false)) return [under, over, [right[0], under[1], wide, high], [left[0], under[1], wide, high]];
     if (stand.carried) return [under, over]; // over a pot above his head it would go away at every door that he passes
     if (stand.at_feet) return [under, over, right, left];
     if (stand[$ "ware"] ?? false) {

@@ -21,6 +21,7 @@ function NovaPartyFriends_Begin(hero) {
         NovaDoes = NovaPartyDoes.Himself;
         NovaFlight = undefined;
         NovaRise = [0, 0];     // where he stood when somebody lifted him, seen from there
+        NovaLean = 0;          // to this side the tower bends under the lintel, only in the picture
         NovaThrown = false;    // into a pit
         NovaWaits = noone;     // the door or the tent in which he waits (NovaPartyDoors.gml),
         NovaWaitsAt = [x, y];  // and where he stands there. Of several who wait at one whoever has the lowest `NovaTicket` came first
@@ -119,7 +120,8 @@ function NovaPartyFriends_BelowWord(friend) {
         if (top == noone) break;
         high += NovaPartyHands;
     }
-    return {x: friend.x, foot: carried ? oLink.y + 2 : friend.y + 2, wide: 18, high: high, looks: NovaThird_Seen(oLink.Facing), carried: carried, at_feet: false};
+    if (!carried && high > 26) high += 12; // room for the stones over the highest cap
+    return {x: friend.x, foot: carried ? oLink.y + 2 : friend.y + 2, wide: 18, high: high, looks: NovaThird_Seen(oLink.Facing), carried: carried, at_feet: false, friends: beyond_party_size() > 2};
 }
 
 function NovaPartyFriends_Carries() { return ItemHolding != noone && NovaParty_PlaceOf(ItemHolding) >= 0; }
@@ -281,9 +283,13 @@ function NovaPartyFriends_GoUp() {
 // Only the one whose feet move places the whole tower, from the bottom up. The walking bob belongs to the first pair alone.
 // The ground stays under all of them. A fraction of a pixel puts each pair of boots in front of the hands below.
 function NovaPartyFriends_CarryAbove(hero) {
+    // Stay on the same side as they cross the middle of the room, even in flight.
+    var left = hero.x - global.CurrentRoomX, right = global.CurrentRoomW - left;
+    if (hero.NovaLean == 0 || hero.y > global.CurrentRoomY + 90) hero.NovaLean = left < right ? 1 : -1;
     repeat (NovaPartyMost - 1) {
         var rider = NovaPartyFriends_Above(hero);
         if (rider == noone) return;
+        rider.NovaLean = hero.NovaLean;
         rider.x = hero.x;
         rider.y = hero.y - NovaPartyHands;
         rider.y_base = (hero.y_base ?? hero.y) + 0.25;
@@ -291,6 +297,29 @@ function NovaPartyFriends_CarryAbove(hero) {
         rider.layer = hero.layer;
         hero = rider;
     }
+}
+
+// Only in the picture. Along the north wall there is room above the hands for one friend. The others lean out, each a little further.
+// The one at the foot of the flying tower stays right above his shadow.
+function NovaPartyFriends_Lean(hero) {
+    var near = global.CurrentRoomY + 54 - hero.y;
+    if (near <= 0 || (hero.NovaDoes != NovaPartyDoes.Rides && hero.NovaDoes != NovaPartyDoes.Flies)) return undefined;
+    var below = hero, seats = 0;
+    repeat (NovaPartyMost - 1) {
+        if (below.NovaDoes != NovaPartyDoes.Rides) break;
+        below = below.NovaHeldBy;
+        if (NovaParty_PlaceOf(below) < 0) return undefined;
+        if (below.NovaDoes == NovaPartyDoes.Himself) break;
+        seats++;
+    }
+    if (seats == 0 && NovaPartyFriends_Above(hero) == noone) return undefined;
+    // By the time the lowest one lands, the next pair of feet is over his hands again.
+    var flies = below.NovaDoes == NovaPartyDoes.Flies, lands = flies ? NovaUI_Ease((below.NovaFlight.age / below.NovaFlight.steps - 0.6) / 0.4) : 1;
+    if (seats > 0 && flies) seats -= lands;
+    var left = hero.x - global.CurrentRoomX, room = hero.NovaLean > 0 ? global.CurrentRoomW - left : left;
+    var step = clamp((room - 28) / 2, 9, 14), across = min(seats * step + (hero == below ? 0 : 6 * lands), near * 0.76);
+    var down = near < 24 ? near * near / 48 : near - 12;
+    return [hero.x + hero.NovaLean * across, hero.y + down];
 }
 
 // He can still be on somebody else's hands, or in the air, when his own rider gets off or leaves.
@@ -409,20 +438,24 @@ function NovaPartyFriends_ComeDown() {
     var flight = NovaFlight;
     if (NovaParty_IsPit(flight.x, flight.y, NovaPartyFriends_Below(flight.x, flight.y))) {
         // The lowest one falls as usual. The others get off at the last safe place, without a second throw.
-        var lower = id;
+        var rider = NovaPartyFriends_Above(id);
+        if (rider != noone) ItemHolding = noone;
         repeat (NovaPartyMost - 1) {
-            var rider = NovaPartyFriends_Above(lower);
             if (rider == noone) break;
-            lower.ItemHolding = noone;
+            var above = NovaPartyFriends_Above(rider);
+            rider.ItemHolding = noone;
             with (rider) NovaPartyFriends_Stand(flight.free[0], flight.free[1]);
-            lower = rider;
+            rider = above;
         }
         NovaThrown = true;
         return NovaPartyFriends_Stand(flight.x, flight.y);
     }
     if (NovaPartyFriends_CanLand(flight.x, flight.y)) {
         var others = NovaParty_Others(), way = undefined;
-        for (var i = 0; !flight.again && way == undefined && i < array_length(others); i++) if (point_distance(flight.x, flight.y, others[i].x, others[i].y) <= 8) way = NovaParty_WayOut(others[i]);
+        // The feet on somebody's hands above the landing place leave the ground there free.
+        for (var i = 0; !flight.again && way == undefined && i < array_length(others); i++) {
+            if (others[i].NovaDoes != NovaPartyDoes.Rides && point_distance(flight.x, flight.y, others[i].x, others[i].y) <= 8) way = NovaParty_WayOut(others[i]);
+        }
         if (way == undefined) return NovaPartyFriends_Stand(flight.x, flight.y);
         return NovaPartyFriends_Leap(flight.x, flight.y, way, NovaPartyBeside, 8, 5, 4);
     }

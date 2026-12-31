@@ -32,6 +32,7 @@
 #macro NovaPartyGlow 42      // and so long that flashes up
 #macro NovaPartyPocket 1200  // more places than this, eight by eight pixels each, are no pocket
 
+// `step`: one count for all heroes, so a group in flight moves only once.
 // `wish`: the slot of a controller or NovaPartyKeys, and `waits` how long it is still heard. `comes`: where each of them came in last, and when, as [x, y, time], or got up, with his colour.
 // `heroes`: their oLinks by their places, or noone. `goes`: all of them go through the same door now, and `row` in which order (NovaPartyDoors.gml), of which one hears `tickets`.
 // `descends`: they are on their way to the next floor. `sleeps`: all are in the tent. `lonely`: the last one has gone, and the first one may stand where only he could get him out.

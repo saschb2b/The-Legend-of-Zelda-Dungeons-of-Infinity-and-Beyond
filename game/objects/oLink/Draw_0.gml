@@ -48,6 +48,14 @@ if(State != LinkState.Descending && State != LinkState.Falling && !InWater){
 	draw_sprite(sShadow_Large, 0, x, NovaParty_IsOn() ? y_base ?? y : y); //below him if he flies
 }
 
+// Only the riders lean under a low ceiling. Leave the shadow on the ground.
+var NovaLeanTo = beyond_party_size() > 2 ? NovaPartyFriends_Lean(id) : undefined;
+if(NovaLeanTo != undefined){
+    var NovaAcross = x, NovaDown = y;
+    x = NovaLeanTo[0];
+    y = NovaLeanTo[1];
+}
+
 //From the front his lantern hangs behind him
 if(NovaLantern_Draw(true)) Link_PixelRender();
 
@@ -169,6 +177,10 @@ if(State == LinkState.Descending){
 
 shader_reset();
 
+if(NovaLeanTo != undefined){
+    x = NovaAcross;
+    y = NovaDown;
+}
 NovaThird_TurnBack(NovaOwn);
 
 if(DEBUG){
