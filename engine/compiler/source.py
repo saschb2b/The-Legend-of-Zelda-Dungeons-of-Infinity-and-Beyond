@@ -37,16 +37,21 @@ class Text:
         return f'gml_GlobalScript_{self.owner}' if self.what == 'script' else f'gml_{"Object" if self.what == "event" else "Room"}_{self.owner}_{self.event}'
 
 
+def ordered(folder, pattern):
+    # Windows compares paths without case. Script numbers and the network rules must match a clean Linux build.
+    return sorted(folder.glob(pattern), key=lambda path: path.parts)
+
+
 def find(folder):
     """Every text of a folder, always in the same order."""
     found = []
     if (folder / 'scripts').is_dir() or (folder / 'objects').is_dir():
-        for root in [folder, *sorted((folder / 'libraries').glob('*'))]:
-            found += [Text(p, p.relative_to(folder).as_posix(), 'script', p.stem) for p in sorted((root / 'scripts').glob('*.gml'))]
-            found += [Text(p, p.relative_to(folder).as_posix(), 'event', p.parent.name, p.stem) for p in sorted((root / 'objects').glob('*/*.gml'))]
-        found += [Text(p, p.relative_to(folder).as_posix(), 'room', p.parent.name, p.stem) for p in sorted((folder / 'rooms').glob('*/*.gml'))]
+        for root in [folder, *ordered(folder / 'libraries', '*')]:
+            found += [Text(p, p.relative_to(folder).as_posix(), 'script', p.stem) for p in ordered(root / 'scripts', '*.gml')]
+            found += [Text(p, p.relative_to(folder).as_posix(), 'event', p.parent.name, p.stem) for p in ordered(root / 'objects', '*/*.gml')]
+        found += [Text(p, p.relative_to(folder).as_posix(), 'room', p.parent.name, p.stem) for p in ordered(folder / 'rooms', '*/*.gml')]
     else:
-        for path in sorted(folder.glob('gml_*.gml')):
+        for path in ordered(folder, 'gml_*.gml'):
             event = OBJECT_CODE.match(path.stem)
             if event:
                 found.append(Text(path, path.name, 'event', event[1], event[2]))

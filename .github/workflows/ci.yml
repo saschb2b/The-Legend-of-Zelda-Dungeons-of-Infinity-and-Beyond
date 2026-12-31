@@ -129,6 +129,7 @@ jobs:
       starts: ${{ steps.systems.outputs.starts }}
       apple: ${{ steps.systems.outputs.apple }}
       xbox: ${{ steps.systems.outputs.xbox }}
+      xbox_rules: ${{ steps.reference.outputs.rules }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: sources
@@ -147,6 +148,14 @@ jobs:
         run: python3 tools/systems.py
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Compile the same scripts on Linux to check the Xbox game rules
+        id: reference
+        if: steps.systems.outputs.xbox
+        run: |
+          out="$RUNNER_TEMP/rules"
+          mkdir -p "$out"
+          python3 engine/compiler/compile.py --scripts game --names game/names.json --additions game/additions.txt --out "$out"
+          echo "rules=$(cat "$out/rules.txt")" >> "$GITHUB_OUTPUT"
 
   # UWP needs Visual Studio's Store libraries. This job has no secrets or original game data.
   xbox:
@@ -169,6 +178,13 @@ jobs:
         run: python -X utf8 tools/xbox.py "$env:VERSION"
         env:
           VERSION: ${{ needs.systems.outputs.version }}
+      - name: Compare the Xbox game rules with Linux
+        run: |
+          $actual = Get-Content dist/rules.txt
+          if ($actual -cne $env:EXPECTED) { throw "Xbox rules $actual differ from Linux $env:EXPECTED" }
+          Write-Host "Xbox and Linux agree on $actual"
+        env:
+          EXPECTED: ${{ needs.systems.outputs.xbox_rules }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: xbox

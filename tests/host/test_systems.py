@@ -47,7 +47,7 @@ class SystemsTests(unittest.TestCase):
         self.assertEqual({*json.loads(said['packages'])}, {*build.TARGETS} - {'macos', 'ios'})
         self.assertEqual(json.loads(said['starts'])[1], {'target': 'linux', 'machine': 'ubuntu-24.04', 'play': True})
         asked = re.findall(r'needs\.systems\.outputs\.(\w+)', (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8'))
-        self.assertEqual({*asked}, {*said})
+        self.assertEqual({*asked}, {*said, 'xbox_rules'})  # the Linux reference comes from its own step
 
     def test_every_file_of_a_package_has_its_systems(self):
         """A new folder in platforms/ whose package nobody makes before the night would go unseen."""
