@@ -1,0 +1,294 @@
+// The only entry is the staged, isolated Online co-op trial. The native side also
+// requires its own test socket. No friend name, outfit, user record or save goes over it.
+global.NovaOpenGame = undefined;
+
+// Same order as dungeon::Act and dungeon::Peer in engine/net.
+enum NovaOpenAct { Breach, Key, Door, Chest, Sale, Drop, Torch, Hit, Clear, Arena, Won, Fall, Help, Finish }
+enum NovaOpenField { Available, State, Run, Term, Host, Nearby, Location, Keys, Pack, Cleared, Receipt, Me, Members }
+
+function NovaOpen_Start(row, willing, team = false) {
+    if (!beyond_open_enter(row, willing)) return false;
+    global.NovaOpenGame = {kept: undefined, pending: undefined, room: -1, regions: {}, row: row, team: team, willing: willing, leaving: false, delivered: 0, victory: false, completed: false};
+    return true;
+}
+
+// The same temporary lists as a benchmark journey. Keep ordinary preferences,
+// and give the trial its own players, statistics, discoveries and stairs.
+function NovaOpen_Prepare() {
+    var game = global.NovaOpenGame;
+    if (game.kept != undefined) return;
+    game.kept = NovaBench_Keep();
+    game.stairs = global.NovaStairs;
+    game.explorer = global.NovaExplorer;
+    var prefs = global.Users[global.UserIndex].Prefs, players = [];
+    repeat (global.MaxUsers) array_push(players, new User_Create());
+    array_copy(players[0].Prefs, 0, prefs, 0, array_length(prefs));
+    var aliases = [Say("open.rain"), Say("open.ember"), Say("open.frost")];
+    players[0].Name = aliases[game.row] + " " + string(beyond_open_info(NovaOpenField.Me));
+    global.Users = players;
+    global.UserIndex = 0;
+    global.NovaStairs = {runs: array_create(global.MaxUsers, undefined), texts: array_create(global.MaxUsers, ""),
+        tries: array_create(global.MaxUsers, 0), steps: 0, held: 0, goes: undefined, is_killed: false};
+    global.StatsToAdd = array_create(global.StatCount);
+    global.NovaKnown = {player: -1, uses: {}, changed: false};
+    NovaBench_RenewLists();
+    Draft = NovaSetup_Empty();
+}
+
+function NovaOpen_Depart() {
+    var game = global.NovaOpenGame;
+    if (!game.leaving) {
+        game.leaving = true;
+        beyond_open_leave();
+    }
+    return beyond_open_info(NovaOpenField.State) < 0;
+}
+
+function NovaOpen_Finish() {
+    var game = global.NovaOpenGame;
+    if (game.kept != undefined) {
+        NovaBench_PutBack(game.kept);
+        global.NovaStairs = game.stairs;
+        global.NovaExplorer = game.explorer;
+    }
+    global.NovaOpenGame = undefined;
+    beyond_open_finish();
+}
+
+function NovaOpen_Rejoin() {
+    var game = global.NovaOpenGame;
+    if (!game.leaving || !beyond_open_enter(game.row, game.willing)) return false;
+    game.leaving = false;
+    game.room = -1;
+    return true;
+}
+
+function NovaOpen_Room() { return global.Level.Index * 256 + global.CurrentRoomIndex; }
+
+// Fixed sources use coordinates relative to the generated room. A moving drop remembers
+// the place at which it first became available, even if a sword later moves it.
+function NovaOpen_Spot(thing) {
+    return round(thing.x - global.CurrentRoomX) + 2048 * round(thing.y - global.CurrentRoomY);
+}
+
+function NovaOpen_Door(door) {
+    var a = door.RoomIndex, b = door.ConnectedRoomIndex;
+    return 8000000 + min(a, b) * 256 + max(a, b);
+}
+
+function NovaOpen_Request(kind, spot, thing = noone, item = 0, amount = 0, price = 0) {
+    var game = global.NovaOpenGame;
+    if (game.pending != undefined || game.leaving || game.room != NovaOpen_Room() || beyond_open_info(NovaOpenField.State) != 1) return false;
+    if (!beyond_open_ask(kind, spot, item, amount, price)) return false;
+    game.pending = {kind: kind, thing: thing, where: game.room, spot: spot, amount: amount, answer: 0};
+    return true;
+}
+
+function NovaOpen_Fits(thing, amount) {
+    if (thing.Class == ItemClass.Treasure || global.ItemData[thing.Class].Type == ItemType.Pickup) return true;
+    var slot = Inventory_FindAvailableSlot(thing.Class, thing.Index, amount);
+    return slot[0] >= 0 && slot[1] >= 0;
+}
+
+// Only the shop that started this request may consume its answer. An answer to
+// yesterday's offer must never buy the item that happens to be there today.
+function NovaOpen_Sale(thing) {
+    var game = global.NovaOpenGame;
+    if (!instance_exists(thing)) return -1;
+    var pending = game.pending;
+    if (pending == undefined) {
+        if (!NovaOpen_Fits(thing, thing.Amount) || global.Inventory.ItemData[ItemClass.Rupee].Amount < thing.Price_Modified) return -1;
+        NovaOpen_Request(NovaOpenAct.Sale, NovaOpen_Spot(thing), thing, thing.Class + 256 * max(0, thing.Index), max(1, thing.Amount), thing.Price_Modified);
+        return 0;
+    }
+    if (pending.kind != NovaOpenAct.Sale || pending.thing != thing || pending.answer == 0) return 0;
+    game.pending = undefined;
+    if (pending.answer == 1) game.delivered++;
+    return pending.answer;
+}
+
+function NovaOpen_Pick(thing, amount) {
+    if (!NovaOpen_Fits(thing, amount)) return;
+    if (!variable_instance_exists(thing, "NovaSource")) thing.NovaSource = NovaOpen_Spot(thing);
+    var kind = thing.Class == ItemClass.Key ? NovaOpenAct.Key : NovaOpenAct.Drop;
+    NovaOpen_Request(kind, thing.NovaSource, thing, thing.Class + 256 * max(0, thing.Index), amount);
+}
+
+// Called in the hero's turn. The game still supplies the pickup, animation and sound.
+function NovaOpen_Deliver() {
+    var game = global.NovaOpenGame, pending = game.pending;
+    if (pending == undefined || pending.answer != 0) return;
+    var answer = beyond_open_answer();
+    if (answer == 0) return;
+    pending.answer = answer;
+    if (pending.kind == NovaOpenAct.Sale) return;
+    game.pending = undefined;
+    if (pending.kind == NovaOpenAct.Won) game.completed = answer == 1;
+    var thing = pending.thing;
+    if (pending.where != NovaOpen_Room() || !instance_exists(thing)) return;
+    if (answer < 0) {
+        if (pending.kind == NovaOpenAct.Drop || pending.kind == NovaOpenAct.Key) thing.Get_WhenLinkCollides = false;
+        return;
+    }
+    switch (pending.kind) {
+        case NovaOpenAct.Chest:
+            UpdateState(LinkState.TreasureOpening);
+            if (thing.object_index == oTreasureLarge) TreasureLarge_Open(thing); else Treasure_Open(thing);
+            break;
+        case NovaOpenAct.Key:
+        case NovaOpenAct.Drop:
+            if (pending.kind == NovaOpenAct.Key || Item_Get(thing.Class, thing.Index, pending.amount)) {
+                if (thing.Get_Sound != noone) audio_play_sound(thing.Get_Sound, 1, false);
+                instance_destroy(thing);
+                game.delivered++;
+            }
+            break;
+    }
+}
+
+function NovaOpen_Locks() {
+    var here = global.CurrentRoomIndex;
+    global.Inventory.ItemData[ItemClass.Key].Amount = beyond_open_info(NovaOpenField.Keys);
+    with (oCastleWallDoor) {
+        if (beyond_open_route(9000000)) Opened = true;
+        else if (Opened) NovaOpen_Request(NovaOpenAct.Breach, 9000000);
+    }
+    with (oDoor) if (RoomIndex == here && ConnectedRoomIndex >= 0) {
+        var mark = NovaOpen_Door(id);
+        if (beyond_open_route(mark)) {
+            if (Status == DoorStatus.Locked && !Unlock) {
+                Unlock = true;
+                audio_play_sound(Sound_DoorUnlock, 1, false);
+            }
+            if (Status == DoorStatus.Secret_Closed) {
+                Status = DoorStatus.Secret_Open;
+                UpdateStatus = true;
+            }
+        } else if (Status == DoorStatus.Secret_Open) {
+            NovaOpen_Request(NovaOpenAct.Breach, mark, noone, global.Level.Index * 256 + ConnectedRoomIndex);
+        }
+    }
+    with (oTorch) if (RoomIndex == here && IsSwitch) {
+        var mark = NovaOpen_Spot(id);
+        if (beyond_open_route(mark)) {
+            if (!Lit) Lighting = true;
+        } else if (Lit) NovaOpen_Request(NovaOpenAct.Torch, mark);
+    }
+}
+
+// The generated starting point, kind and pack identify a foe even after it moves.
+// Apply only the part of another player's blow that the local game has not seen yet.
+function NovaOpen_Combat(place) {
+    var here = global.CurrentRoomIndex;
+    with (oEnemy) if (RoomIndex == here && variable_instance_exists(id, "Reset_StartX") &&
+        (Enemy_GoodForSpecialAttack(object_index) || Enemy_IsBoss(object_index))) {
+        if (!variable_instance_exists(id, "NovaVital") || NovaVital.pack != place.pack) {
+            var px = clamp(round(Reset_StartX - global.CurrentRoomX), 0, 2047);
+            var py = clamp(round(Reset_StartY - global.CurrentRoomY), 0, 2047);
+            var mark = (object_index mod 1024) * 4194304 + py * 2048 + px;
+            NovaVital = {spot: mark, pack: place.pack, start: Energy, last: Energy, due: 0};
+        }
+        var life = NovaVital;
+        if (life.last > Energy) life.due += life.last - max(0, Energy);
+        if (life.due > 0 && NovaOpen_Request(NovaOpenAct.Hit, life.spot, noone,
+            round(life.start * 256), round(min(life.start, life.due) * 256), place.pack)) {
+            place.reported = true;
+            life.due = 0;
+        }
+        var target = max(0, life.start - beyond_open_damage(life.spot) / 256);
+        if (Energy > target && target < life.start) Enemy_Hit_KnockBack(false, Energy - target);
+        life.last = Energy;
+    }
+}
+
+function NovaOpen_Encounter() {
+    var game = global.NovaOpenGame, here = global.CurrentRoomIndex, key = string(game.room);
+    var place = game.regions[$ key], pack = beyond_open_info(NovaOpenField.Pack);
+    if (place == undefined) {
+        place = {pack: pack, kinds: NovaPartyFoes_Kinds(here), hit: false, reported: false, arena: false};
+        game.regions[$ key] = place;
+    }
+    if (global.Level.RoomIndex_Boss == here || global.Level.Index == 13) {
+        if (place.arena) NovaOpen_Combat(place);
+        if (!place.arena) place.arena = NovaOpen_Request(NovaOpenAct.Arena, game.team ? 0 : beyond_open_info(NovaOpenField.Me));
+        else if (place.hit && !place.reported) place.reported = NovaOpen_Request(NovaOpenAct.Hit, 0);
+        else if (game.victory && place.reported && !game.completed) {
+            if (NovaOpen_Request(NovaOpenAct.Won, 0)) game.victory = false;
+        } else if (game.completed && global.Level.Index == 13) {
+            if (NovaOpen_Request(NovaOpenAct.Finish, 0)) game.completed = false;
+        }
+        return;
+    }
+    if (pack != place.pack) {
+        place.pack = pack;
+        place.hit = false;
+        place.reported = false;
+        if (array_length(NovaPartyFoes_Kinds(here)) == 0) {
+            for (var i = 0; i < array_length(place.kinds); i++) NovaPartyFoes_Come(here, global.CurrentRoom, place.kinds[i]);
+        }
+    }
+    NovaOpen_Combat(place);
+    if (place.hit && !place.reported) place.reported = NovaOpen_Request(NovaOpenAct.Hit, 0);
+    if (beyond_open_info(NovaOpenField.Cleared)) {
+        with (oEnemy) if (RoomIndex == here && !Enemy_IsBoss(object_index) && Enemy_GoodForSpecialAttack(object_index)) instance_destroy();
+    } else if (place.reported && array_length(NovaPartyFoes_Kinds(here)) == 0) NovaOpen_Request(NovaOpenAct.Clear, 0);
+}
+
+function NovaOpen_Hit() {
+    var game = global.NovaOpenGame, place = game.regions[$ string(game.room)];
+    if (place != undefined) place.hit = true;
+}
+
+function NovaOpen_Victory() {
+    var game = global.NovaOpenGame;
+    if (game == undefined) return;
+    NovaOpen_Hit();
+    game.victory = true;
+}
+
+function NovaOpen_Step() {
+    var game = global.NovaOpenGame;
+    if (!instance_exists(oLink) || !is_struct(global.Level) || global.CurrentRoomIndex < 0 || !is_struct(global.CurrentRoom)) {
+        beyond_open_step(0, 0, 0, 0, 0);
+        return;
+    }
+    var where = NovaOpen_Room();
+    var px = round(oLink.x - global.CurrentRoomX), py = round(oLink.y - global.CurrentRoomY);
+    var frame = oLink.State == LinkState.Walking ? 1 + floor(oLink.image_index) : 0;
+    beyond_open_step(where, clamp(px, 0, 2047), clamp(py, 0, 2047), clamp(oLink.Facing - 1, 0, 3), frame);
+    if (beyond_open_info(NovaOpenField.State) != 1 || beyond_open_info(NovaOpenField.Location) != where || game.leaving) return;
+    if (game.room != where) {
+        game.completed = false;
+        game.victory = false;
+        if (game.regions[$ string(where)] != undefined) game.regions[$ string(where)].arena = false;
+    }
+    game.room = where;
+    with (oLink) NovaOpen_Deliver();
+    if (!global.SaveLevel && oCamera.RoomTransition == NONE) {
+        NovaOpen_Locks();
+        NovaOpen_Encounter();
+    }
+}
+
+// Bystanders are pictures, never collision objects. Draw them behind the local hero.
+// One faint figure stands for a cluster and none covers the player at the doorway.
+function NovaOpen_Draw() {
+    var game = global.NovaOpenGame;
+    if (game.room != NovaOpen_Room() || beyond_open_info(NovaOpenField.State) != 1 || game.leaving) return;
+    var count = beyond_open_info(NovaOpenField.Nearby);
+    if (count < 1) return;
+    var shown = [], stand = [global.LinkSpr_Stand_Up, global.LinkSpr_Stand_Down, global.LinkSpr_Stand_Left, global.LinkSpr_Stand_Right];
+    var walk = [global.LinkSpr_Walk_Up, global.LinkSpr_Walk_Down, global.LinkSpr_Walk_Left, global.LinkSpr_Walk_Right];
+    for (var i = 0; i < count; i++) {
+        var px = global.CurrentRoomX + beyond_open_other(i, 0), py = global.CurrentRoomY + beyond_open_other(i, 1);
+        var distance = point_distance(x, y, px, py);
+        if (distance < 7) continue;
+        var overlaps = false;
+        for (var j = 0; j < array_length(shown); j++) if (point_distance(shown[j][0], shown[j][1], px, py) < 11) { overlaps = true; break; }
+        if (overlaps) continue;
+        array_push(shown, [px, py]);
+        var dir = beyond_open_other(i, 2) - 1, frame = beyond_open_other(i, 3);
+        var opacity = distance < 20 ? 0.26 : (count > 7 ? 0.46 : 0.8);
+        draw_sprite_ext(frame ? walk[dir] : stand[dir], max(0, frame - 1), px, py, 1, 1, 0, c_white, opacity);
+    }
+}

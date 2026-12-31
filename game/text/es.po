@@ -4647,6 +4647,56 @@ msgid_plural "{count} days ago"
 msgstr[0] "hace {count} día"
 msgstr[1] "hace {count} días"
 
+#. Online co-op choice and page heading
+msgctxt "open.title"
+msgid "Open dungeon"
+msgstr "Mazmorra abierta"
+
+#. Below the trial choices
+msgctxt "open.trial"
+msgid "Local trial. No internet connection."
+msgstr "Prueba local sin internet."
+
+#. While waiting for the host
+msgctxt "open.wait"
+msgid "Looking for a host…"
+msgstr "Buscando anfitrión…"
+
+#. When a trial dungeon cannot be joined
+msgctxt "open.failed"
+msgid "This dungeon is full or needs a host."
+msgstr "La mazmorra está llena o necesita anfitrión."
+
+#. First dungeon name
+msgctxt "open.rain"
+msgid "Rain"
+msgstr "Lluvia"
+
+#. Second dungeon name
+msgctxt "open.ember"
+msgid "Ember"
+msgstr "Brasa"
+
+#. Third dungeon name
+msgctxt "open.frost"
+msgid "Frost"
+msgstr "Escarcha"
+
+#. Ask before entering the local trial. Public play is still off.
+msgctxt "open.consent"
+msgid "In public play, Epic sees your device login and IP. Strangers see your player ID and actions via relays. Progress can be lost. Join this local trial?"
+msgstr "En público, Epic ve tu inicio de sesión e IP. Otros ven tu ID y acciones por retransmisión. Puedes perder el progreso. ¿Probar en local?"
+
+#. Ask before matching players in boss rooms
+msgctxt "open.team"
+msgid "Join up to three other players for bosses? Choose No to fight alone."
+msgstr "¿Enfrentarte a los jefes con hasta tres personas más? Elige No para luchar en solitario."
+
+#. Separate consent for hosting and backing up. No joins as a guest only.
+msgctxt "open.host"
+msgid "Host or keep a backup? Your device may take over if the host leaves. Choose No to join only as a guest."
+msgstr "¿Alojar o guardar una copia? Tu dispositivo puede tomar el relevo. Elige No para entrar solo como invitado."
+
 #. The row where one chooses the language, the first of all options. Behind your word stands the English one, so that somebody finds it who cannot read your language: "Langue / Language"
 msgctxt "options.language"
 msgid "Language"

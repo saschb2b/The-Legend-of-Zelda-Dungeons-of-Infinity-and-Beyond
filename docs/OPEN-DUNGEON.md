@@ -2,7 +2,16 @@
 
 **Let strangers open the way and leave you the pleasure of opening your own chest.** Offer three fixed names. The first willing player hosts a new dungeon. Pass it on when the host leaves. The last departure ends it.
 
-Try that handoff with four players first. **32 is a target.** This is a proposal for a separate mode. All tuning and trial thresholds are suggestions. The [four friends’ adventure](DIRECTION.md#together-up-to-four-in-one-adventure), menus, invitations and saves stay as they are.
+**Local trial only.** [Run the game pair](../engine/docs/ONLINE.md#open-dungeon-trial) on Linux in a private loopback network. The first willing arrival hosts. A willing guest can inherit the run. The ordinary [four friends’ adventure](DIRECTION.md#together-up-to-four-in-one-adventure) keeps its own invitations, controls and saves. No public setting is available. The limit of 32 includes the host. A public capacity still needs evidence.
+
+## What runs today
+
+- The staged Online co-op page offers Rain, Ember and Frost. One question covers joining, another covers company in boss rooms, and a third covers hosting and keeping a backup. Each defaults to No. Only the test harness can lend the game the required connected loopback socket.
+- The [host](../engine/net/open_dungeon.cpp) decides routes, key use, damage, personal claims, purse and stock. Each device builds a floor from the run and floor number, plays its own camera and controls, and sees the other heroes in its room. They cannot push each other. [The game](../game/scripts/NovaOpenDungeon.gml) sends requests from actual pickups, chests, shop offers and doors.
+- The [packet handler](../engine/net/open_peer.cpp) rejects stale visits, owners and revisions. It sends a checkpoint to up to two volunteers every two seconds and on a transaction. If a volunteer exists, a receipt waits for one confirmed copy. A new owner needs a service notice and a loaded copy. A disconnected player cannot appoint themselves by waiting.
+- A [local service](../engine/tests/net_open_lobby.cpp) assigns seats and forwards messages between game processes. It holds no dungeon. A [separate SDK test](../engine/tests/net_epic_open.h) uses C callbacks for the actual Epic adapter. It supplies authenticated membership snapshots and simulates relay establishment. It never loads an Epic runtime or uses an account.
+
+**Boundaries.** Combat shares damage and clears. Enemy movement, collision and random draws still run on each device. The trial trusts the games to report their offers and attacks. A checkpoint keeps the host’s records, not a complete running copy of every floor or a crashed client’s renderer and script state. In-process returns keep the local player. Cold restoration, landing visits, lending gear, moderation and full public admission remain work for a later trial. The scenes and rules below describe the goal.
 
 ## One descent
 
@@ -64,7 +73,20 @@ Epic Online Services (EOS) [allows 64 lobby members][lobby]. The creator joins a
 
 If hosts cannot sustain the crowd or trusted admission matters, run one headless process per active dungeon. [Dedicated servers require Sessions][intro]. [Advertise the endpoint and allow joining in progress][modify]. Register and unregister all 32 humans. The server takes no player slot. [Sessions][sessions] allow 1,000 players each and 30 filters per user per minute. They lack host migration. We would operate transport, supervision, recovery and moderation. Three always-on rows need 2,160 process-hours per 30 days plus traffic. Sleeping at zero needs a reachable service to start them.
 
-## Offline estimate
+## Measured native traffic
+
+The [native load test](../engine/tests/net_open_load.cpp) steps the same host and guest protocol as the games. Each layout runs for 36,000 simulated steps with an average 120 ms round trip and about 5% packet loss. One player picks up a rupee every ten seconds. All 60 receipts arrived once in each layout. The second layout gives every player a separate room, distributed over twelve floors.
+
+| Players | Host bytes/s, crowd | Host bytes/s, separate rooms | Host step p99 in ms, crowd / separate |
+| ---: | ---: | ---: | ---: |
+| 4 | 8,520 | 5,766 | 0.009 / 0.006 |
+| 8 | 27,149 | 11,819 | 0.020 / 0.011 |
+| 16 | 94,822 | 24,012 | 0.062 / 0.022 |
+| 32 | 351,388 | 48,448 | 0.237 / 0.045 |
+
+These numbers include the game protocol, checkpoint copies and retries. At 32 the copies alone accounted for 3,341 and 4,354 bytes/s. The run has few items and no enemies. It excludes transport headers, relay overhead, graphics and the work of stepping the game scripts. Host step time here measures receipt, simulation of the shared records and packet generation on one Linux PC. The public cap is still open.
+
+## Original offline estimate
 
 Run [the model](open-dungeon.py) with `python3 docs/open-dungeon.py`. Put everyone together or distribute them round-robin across 12 floors, one room each. Assume 20 updates per second, each 48 bytes per guest plus 24 per other hero in that room. The host plays too.
 
@@ -77,7 +99,7 @@ Run [the model](open-dungeon.py) with `python3 docs/open-dungeon.py`. Put everyo
 
 Extending today’s broadcast would send `(n−1)²` input histories before compression even across floors. When everyone gathers, each of 31 guests receives 792 bytes per update before enemies and effects. Today’s [packet reader](../engine/net/packets.cpp) rejects over 1,100 bytes. Budget and split larger updates. Serving all 32 together from a dedicated process would take 506,880 bytes/s, about 1.82 GB/hour. Neither estimate includes foes, transport, retries, joins or backups. Two 256 KiB checkpoints every two seconds alone add 262,144 bytes/s.
 
-The model checks refusal at 33, an emptied room, replacement, reconnect, claim replay and last exit. It assumes EOS has picked a successor and compares a clean transfer of chest claims with rollback after a crash. We have no live capacity measurements.
+The model checks refusal at 33, an emptied room, replacement, reconnect, claim replay and last exit. It assumes EOS has picked a successor and compares a clean transfer of chest claims with rollback after a crash. It predates the native trial. We have no live capacity measurements.
 
 ## Trials before choosing a cap
 
@@ -85,7 +107,7 @@ The model checks refusal at 33, an emptied room, replacement, reconnect, claim r
 2. **Under load.** Try 4, 8, 16 and 32 for ten minutes per layout. Include one room per player and a crowd in one room. Simulate 120 ms round trips and 5% loss. Require 99% of host steps within 16.7 ms and 95% of frames within 33 ms at 640×480. Check danger and rescues by eye. Stop at the last passing size.
 3. **Only with approval.** Verify lobby races, expiry, promotion and relay traffic on [the internet builds](PLATFORMS.md#with-friends) for Windows, macOS and Linux. [SDK support][platforms] also covers mobile and consoles. Target joins within five seconds, lossless clean transfers, at most two seconds lost with a healthy backup and no divergent runs. Measure total upload including backup traffic. Verify all 31 relay connections under load. A lobby limit says nothing about that throughput.
 
-**Owner decisions.** Is best-effort handoff acceptable for a run that ends at zero? Should we try personal finds, permanent shared routes and small boss fights? Decide on the public cap and any hosting spend after the trials.
+**Owner decisions.** Set an acceptable recovery window, a public cap and any hosting budget after the trials.
 
 [lobby]: https://dev.epicgames.com/docs/epic-online-services/multiplayer/lobbies-and-sessions/lobby-interface/lobby-interface-reference
 [create]: https://dev.epicgames.com/docs/api-ref/structs/eos-lobby-create-lobby-options

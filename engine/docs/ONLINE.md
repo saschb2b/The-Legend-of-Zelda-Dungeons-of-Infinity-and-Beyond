@@ -18,6 +18,20 @@ Before a knock reaches the host’s screen, both games compare the wire version 
 
 Where Epic is available, a guest looks at home for 2.5 seconds before trying the internet or asking permission. An answer at home ends the search, even a refusal. Without an answer the guest can let the game look online. The host can open the same invitation over the internet while waiting for friends at home. If that fails, **Try again** keeps the four pictures and everyone already playing at home. No is selected first. The game remembers the answer under `[Together]` in `options.ini`. The question names Epic Online Services and says what it receives.
 
+## Open dungeon trial
+
+[Open dungeon](../../docs/OPEN-DUNGEON.md) is a separate, local experiment. It requires the staged scripts, the test meeting, loop transport and a connected loopback socket inherited from the test parent. Ordinary builds have no entry. The socket never carries a profile, outfit, friend code or Epic user handle. Game saves are sealed and each test game has a new folder.
+
+On Linux with the game data already available, run these from the project directory. Keep both game processes and the relay in the same private network namespace. The helper chooses temporary ports on loopback. Substitute `--cut door`, `--cut hard` or `--cut return` for the other cases. Use `--menu` to compare the controller path with and without the socket.
+
+```sh
+DO_NOT_TRACK=1 python3 -B tools/beyond.py build --jobs 1
+DO_NOT_TRACK=1 python3 -B tools/beyond.py build --jobs 1 test_net_open test_net_open_lobby test_net_open_guests test_net_open_load
+bwrap --unshare-net --bind / / --dev-bind /dev /dev --proc /proc -- env DO_NOT_TRACK=1 python3 -B tools/beyond.py run python3 -B engine/tests/open_dungeon.py --cut sale
+```
+
+[The native checks](../tests/net_open.cpp) cover arrival order, progression and takeover without a renderer. Run `build/test_net_open_load --ten-minutes` for ten simulated minutes per layout, including delayed and dropped packets. [The SDK adapter](../net/epic_open.cpp) has a second, independent offline test in `test_net_epic` with the SDK headers enabled and **no arguments**. Public joining stays disabled until authenticated roster updates, matching, failover and relay capacity have been verified with approval.
+
 ## Build
 
 A normal build needs no Epic files. To include internet play, unpack the Epic Online Services C SDK 1.19.2.1 outside the repository. Point CMake at the directory containing `Include` and `Bin`.

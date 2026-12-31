@@ -1,6 +1,7 @@
 EnterHouse();
 RunDue();
 NovaNet_Step(Frame);
+if (global.NovaOpenGame != undefined) NovaOpen_Watch();
 GoThrough();
 NovaBench_Tell();
 NovaStatue_Watch(Frame);
