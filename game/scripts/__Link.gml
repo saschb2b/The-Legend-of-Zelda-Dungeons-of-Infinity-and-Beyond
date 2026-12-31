@@ -1373,6 +1373,12 @@ function UnlockDoor(_DoorInst, _KeyItemClass = ItemClass.Key){
 
 	if(NovaParty_IsOn() && _DoorInst.Unlock) exit; //his friend has touched it in the same step, and one key is enough
 
+	if(global.NovaOpenGame != undefined && _KeyItemClass != ItemClass.SpecialKey){
+		NovaOpen_Request(_KeyItemClass == ItemClass.MasterKey ? NovaOpenAct.Breach : NovaOpenAct.Door,
+			NovaOpen_Door(_DoorInst), noone, global.Level.Index * 256 + _DoorInst.ConnectedRoomIndex);
+		exit;
+	}
+
 	_DoorInst.Unlock = true;
 
 	Item_Consume(_KeyItemClass, 0, -1);
@@ -1614,6 +1620,10 @@ function Interact(_Look = false){
 	var TreasureInst = instance_position(x, bbox_top - 3, oItem_Treasure);
 	if(TreasureInst != noone && Facing == UP && TreasureInst.visible && TreasureInst.sprite_index != sItem_TreasureBlock && TreasureInst.image_index == 0){
 		if(_Look) return NovaThing_Found(TreasureInst, "OPEN");
+		if(global.NovaOpenGame != undefined){
+			NovaOpen_Request(NovaOpenAct.Chest, NovaOpen_Spot(TreasureInst), TreasureInst, ItemClass.Treasure, 1);
+			exit;
+		}
 		UpdateState(LinkState.TreasureOpening);
 		Treasure_Open(TreasureInst);
 		exit;
@@ -1623,6 +1633,10 @@ function Interact(_Look = false){
 	var TreasureInst = instance_position(x, bbox_top - 3, oTreasureLarge);
 	if(TreasureInst != noone && Facing == UP && TreasureInst.visible && TreasureInst.image_index == 0){
 		if(_Look) return NovaThing_Found(TreasureInst, "OPEN");
+		if(global.NovaOpenGame != undefined){
+			NovaOpen_Request(NovaOpenAct.Chest, NovaOpen_Spot(TreasureInst), TreasureInst, ItemClass.Treasure, 1);
+			exit;
+		}
 		UpdateState(LinkState.TreasureOpening);
 		TreasureLarge_Open(TreasureInst);
 		exit;
@@ -2315,6 +2329,11 @@ function CheckItems(){
 					var _Amount = global.ItemData[ItemInst.Class].Type == ItemType.Inv_Chrg ? ItemInst.Amount : max(ItemInst.Amount, 1);
 					var _GetDialogue = ItemInst.Get_ShowDialogue && Item_GetDialogueClass(ItemInst.Class) && ItemInst.From != ItemFrom.Inventory && State != LinkState.Star && State != LinkState.SwordSpin;
 
+					if(global.NovaOpenGame != undefined && ItemInst.From != ItemFrom.Inventory){
+						NovaOpen_Pick(ItemInst, _Amount);
+						break;
+					}
+
 					var ItemGot = NovaPartyBags_KeepsAll() ? NovaPartyBags_PickUp(ItemInst, _Amount) : Item_Get(ItemInst.Class, ItemInst.Index, _Amount);
 
 					if(ItemGot){
@@ -2390,6 +2409,7 @@ function CheckItems(){
 					NovaPulse(1, 0.7);
 					HoldUpItem(ItemInst,, false, false);
 					HoldBossCrystal = true;
+					NovaOpen_Victory();
 					var _MusicLen = audio_sound_length(Music_Boss_Defeated);
 					alarm[10] = (beyond_party_apart() || global.Users[global.UserIndex].Prefs[Pref.Music]) && _MusicLen != -1 ? _MusicLen * 60 : 180; //hold delay, the same on two devices
 					break;
