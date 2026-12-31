@@ -11,7 +11,11 @@ import selectors
 import socket
 import struct
 import subprocess
+import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
 
 
 def commands(host, cut, fight, late):
@@ -274,6 +278,7 @@ def run(args):
 
 
 if __name__ == '__main__':
+    fill_memory()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, default=Path('build'))
     parser.add_argument('--original', type=Path, default=os.environ.get('BEYOND_ORIGINAL'))
