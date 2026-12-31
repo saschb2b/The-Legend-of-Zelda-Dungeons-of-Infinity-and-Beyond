@@ -42,6 +42,7 @@ function NovaOver_Told() {
 
 function NovaOver_New(answer_count) {
     var choices = SayAll("menus.over.answers");
+    if (global.NovaExplorer) choices[0] = Say("menus.explorer.retry");
     if (answer_count > 2) array_push(choices, Say("menus.home.quit")); // as many as the arrows know, also when the friend has gone since then
     return {choices: choices, time: current_time, step: 0, words: 0, first: 0, screen: 0, finger: 0, in_row: false, wide: 116, high: 18, line: NovaUI_NewMotion(), answers: NovaUI_NewMotion(), cursor: NovaUI_NewCursor()};
 }
@@ -71,7 +72,7 @@ function NovaOver_Draw(layout) {
     if (oLinkDeath.ShowMenu) NovaOver_DrawHint(layout, part);
 
     NovaUI_Begin(layout.stage_left + layout.stage_width / 2, layout.stage_top, scale);
-    var words = Say("menus.over");
+    var words = global.NovaExplorer ? Say("menus.explorer.fallen") : Say("menus.over");
     var size = 28;
     var width = NovaUI_HeadingWidth(words, size);
     NovaUI_Shade(-width / 2 + 14, over.words + 8, width - 28, 18, 60, 0.45 * NovaUI_Ease(over.step / 60));

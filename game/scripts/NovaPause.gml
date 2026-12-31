@@ -16,7 +16,8 @@ enum NovaPauseRow {
     Leave,
     Code,
     LetFirst, LetSecond, LetThird,
-    PartFirst, PartSecond, PartThird
+    PartFirst, PartSecond, PartThird,
+    Explore, Save, SaveQuit, Suspend
 }
 global.NovaPauseRows = SayAll("menus.pause.rows");
 if (beyond_can_quit()) array_push(global.NovaPauseRows, Say("menus.home.quit"));
@@ -34,6 +35,17 @@ function NovaPause_Init() {
     TimePlayed = Time_PlayingTotal();
 }
 
+// Only the first player can write the shared adventure. A one-life run can be
+// put down once. Explorer keeps a room to retry as well as a place to return to.
+function NovaPause_Saves(rows) {
+    if (beyond_party_now() != 0 || NovaBench_Runs()) return;
+    if (global.NovaExplorer) array_push(rows, NovaPauseRow.Save, NovaPauseRow.SaveQuit);
+    else {
+        if (NovaChallenges_Level(NovaChallenges_Join(global.ChallengeOptions, global.Challenges)) == 0) array_push(rows, NovaPauseRow.Explore);
+        array_push(rows, NovaPauseRow.Suspend);
+    }
+}
+
 // With several, what ends the run is the affair of the first one. The others can step back, and friends whom nobody plays can be sent home
 function NovaPause_RowsNow() {
     var rows = [NovaPauseRow.Resume, NovaPauseRow.Options, NovaPauseRow.Controls], parts = beyond_party_now() > 0;
@@ -42,17 +54,27 @@ function NovaPause_RowsNow() {
     if (NovaTogether_Paired()) {
         // Both machines run both pages. While they share one adventure neither can change the other's settings.
         var host = beyond_party_apart() ? beyond_party_now() == 0 : beyond_net_host(); // a test friend plays without a second seat
-        return [NovaPauseRow.Resume, host ? NovaPauseRow.Goodbye : NovaPauseRow.Leave];
+        rows = [NovaPauseRow.Resume];
+        if (host) NovaPause_Saves(rows);
+        array_push(rows, host ? NovaPauseRow.Goodbye : NovaPauseRow.Leave);
+        return rows;
     }
     if (!NovaParty_IsOn() && beyond_net_can()) array_push(rows, NovaPauseRow.Invite);
     else if (!parts) parts = array_length(NovaParty_WhoIsAway()) > 0;
     if (parts) array_push(rows, NovaPauseRow.Part);
+    NovaPause_Saves(rows);
     if (beyond_party_now() == 0) array_push(rows, NovaPauseRow.StartOver, NovaPauseRow.QuitTitle);
     if (beyond_party_now() == 0 && beyond_can_quit()) array_push(rows, NovaPauseRow.QuitDesktop);
     return rows;
 }
 
 function NovaPause_Name(row) {
+    switch (row) {
+        case NovaPauseRow.Explore: return Say("menus.presets.explorer");
+        case NovaPauseRow.Save: return Say("menus.explorer.save");
+        case NovaPauseRow.SaveQuit: return Say("menus.explorer.leave");
+        case NovaPauseRow.Suspend: return Say("menus.explorer.suspend");
+    }
     if (row >= NovaPauseRow.PartFirst) return NovaTogether_PlaceName(row - NovaPauseRow.PartFirst + 1);
     if (row >= NovaPauseRow.LetFirst) return Say("together.let_in", {name: NovaTogether_PlaceName(row - NovaPauseRow.LetFirst + 1)});
     switch (row) {
@@ -150,7 +172,9 @@ function NovaPause_Play(close) {
         var answer = NovaMenu_DialogStep(DialogFocus, close);
         DialogFocus = answer.focus;
         if (answer.result != "") Dialog = false;
-        if (Together.places != 0) {
+        if (Focus >= NovaPauseRow.Explore) {
+            if (answer.result == "confirm") NovaTrail_Write(Focus == NovaPauseRow.Explore ? "explore" : (Focus == NovaPauseRow.Suspend ? "suspend" : "leave"));
+        } else if (Together.places != 0) {
             if (answer.result != "") NovaTogether_Reply(answer.result == "confirm", close);
         } else if (pair) {
             if (answer.result == "confirm") {
@@ -187,6 +211,7 @@ function NovaPause_Play(close) {
     input_clear_momentary(true);
     audio_play_sound(Sound_TextDone, 1, false);
     switch (Focus) {
+        case NovaPauseRow.Save: NovaTrail_Write("save"); break;
         case NovaPauseRow.Resume: NovaPause_Close(); break;
         case NovaPauseRow.Code: NovaTogether_Go("code"); break;
         case NovaPauseRow.Invite:
@@ -214,7 +239,7 @@ function NovaPause_Play(close) {
 // `air` is what a high window gives to the things of the run, 0 to 1
 function NovaPause_Layout() {
     var more = global.NovaUI.more, count = array_length(Rows);
-    var layout = {rows_x: 35, rows_w: 155, rows_y: 18, rows_h: 192 + more, step: count > 6 ? 25 : 29, apart: 14, top: 12, height: 206 + more, run_x: 212, run_w: 163, run_y: 0, help_y: 168 + more, air: more / NovaMenuList};
+    var layout = {rows_x: 35, rows_w: 155, rows_y: 18, rows_h: 192 + more, step: count > 6 ? min(25, 178 / count) : 29, apart: 14, top: 12, height: 206 + more, run_x: 212, run_w: 163, run_y: 0, help_y: 168 + more, air: more / NovaMenuList};
     if (NovaMenu_Finger() > layout.step) {
         layout.top = 2;
         layout.height = NovaMenu_Bottom() - layout.top;
@@ -233,9 +258,9 @@ function NovaPause_Layout() {
         layout.rows_y = layout.top + (layout.height - layout.rows_h) / 2;
         return layout;
     }
-    if (count == 2) {
-        layout.rows_y = layout.top + layout.height / 2 + 12 - layout.step;
-        layout.rows_h = layout.step * 2;
+    if (NovaTogether_Paired()) {
+        layout.rows_y = layout.top + layout.height / 2 + 12 - layout.step * count / 2;
+        layout.rows_h = layout.step * count;
         return layout;
     }
     if (more <= 0) return layout;
@@ -247,12 +272,23 @@ function NovaPause_Layout() {
 }
 
 // `place`: the how manyth of the rows
+function NovaPause_FirstFriend() {
+    for (var i = 1; i < array_length(Rows); i++) if (Rows[i] == NovaPauseRow.Goodbye || (Rows[i] >= NovaPauseRow.PartFirst && Rows[i] <= NovaPauseRow.PartThird)) return i;
+    return array_length(Rows);
+}
+
 function NovaPause_RowY(layout, place) {
-    var ends = Together.places != 0 ? max(1, array_get_index(Rows, NovaPauseRow.Code) + 1) : array_get_index(Rows, NovaPauseRow.StartOver);
+    var ends = Together.places != 0 ? NovaPause_FirstFriend() : array_get_index(Rows, NovaPauseRow.StartOver);
     return place * layout.step + (ends < 0 || place < ends ? 0 : layout.apart);
 }
 
 function NovaPause_Help() {
+    switch (Focus) {
+        case NovaPauseRow.Explore: return Say("menus.explorer.switch_help");
+        case NovaPauseRow.Save: return Say("menus.explorer.save_help");
+        case NovaPauseRow.SaveQuit: return Say("menus.explorer.leave_help");
+        case NovaPauseRow.Suspend: return Say("menus.explorer.suspend_help");
+    }
     if (Focus >= NovaPauseRow.PartFirst) return Say("together.others");
     if (Focus >= NovaPauseRow.LetFirst) return Say("together.knock", {name: NovaTogether_PlaceName(Focus - NovaPauseRow.LetFirst + 1)});
     switch (Focus) {
@@ -278,13 +314,17 @@ function NovaPause_WhoParts() {
 }
 
 function NovaPause_WhatIsLost(quits) {
+    if (global.NovaExplorer) return Say("menus.explorer.lost");
     if (!NovaPause_IsSaved()) return Say("menus.pause.no_tent");
     if (NovaSaved_IsOnlyHere(global.UserIndex)) return quits ? Say("menus.pause.unwritten.quit") : Say("menus.pause.unwritten.title");
     return Say("menus.pause.last_tent");
 }
 
 function NovaPause_DrawQuestion() {
-    if (Together.places != 0) {
+    if (Focus >= NovaPauseRow.Explore) {
+        var ask = Focus == NovaPauseRow.Explore ? Say("menus.explorer.switch") : Say("menus.pause.to_title");
+        NovaMenu_Dialog(ask, NovaPause_Help(), DialogFocus, NovaPause_Name(Focus));
+    } else if (Together.places != 0) {
         var question, detail = NovaPause_Help();
         if (Focus == NovaPauseRow.Leave) question = Say("together.leave_question");
         else if (Focus == NovaPauseRow.Goodbye && NovaTogether_Count(Together.places) > 2) question = Say("together.all_question");
@@ -300,7 +340,7 @@ function NovaPause_DrawQuestion() {
         var pair_question = Focus == NovaPauseRow.Leave ? Say("together.leave_question") : Say("together.goodbye_question", {name: beyond_net_friend()});
         NovaMenu_Dialog(pair_question, NovaPause_Help(), DialogFocus, Say("menus.yes"), Say("menus.no"));
     } else if (Focus == NovaPauseRow.Part) NovaMenu_Dialog(beyond_party_now() == 0 ? Say("menus.pause.alone.ask") : Say("menus.pause.part.ask"), NovaPause_WhoParts(), DialogFocus, NovaPause_Name(Focus));
-    else if (Focus == NovaPauseRow.StartOver) NovaMenu_Dialog(Say("menus.pause.start_over"), NovaPause_IsSaved() ? Say("menus.pause.start_over.saved") : Say("menus.pause.start_over.detail"), DialogFocus, Say("menus.pause.rows.4"));
+    else if (Focus == NovaPauseRow.StartOver) NovaMenu_Dialog(Say("menus.pause.start_over"), (global.NovaExplorer || NovaPause_IsSaved()) ? Say("menus.pause.start_over.saved") : Say("menus.pause.start_over.detail"), DialogFocus, Say("menus.pause.rows.4"));
     else NovaMenu_Dialog(Focus == NovaPauseRow.QuitTitle ? Say("menus.pause.to_title") : Say("menus.pause.quit"), NovaPause_WhatIsLost(Focus == NovaPauseRow.QuitDesktop), DialogFocus, Say("menus.pause.quit.yes"));
 }
 
@@ -339,7 +379,7 @@ function NovaPause_DrawRun() {
     var level = NovaChallenges_Level(values);
     var geared = global.StartingGear != StartingGear.None;
     // One line or two stand in the middle of the room for three
-    var line = 16 + 3 * air, py = down + (hearts > 10 ? 102 : 91) + 30 * air + (2 - geared - (level > 0)) * line / 2;
+    var line = 16 + 3 * air, py = down + (hearts > 10 ? 102 : 91) + 30 * air + (2 - geared - (level > 0 || global.NovaExplorer)) * line / 2;
     var bosses = instance_exists(oHUD) ? oHUD.BossesDefeated : 0;
     var first = max(left + 46, NovaUI_Text(left, py, Say("menus.pause.bosses"), 0.9, NovaQuiet) + 8);
     for (var i = 0; i < 3; i++) NovaUI_Sprite(sHUD_DungeonIcons, 0, first + i * 15, py + 2, 1.25, i < bosses ? 1 : 0.3, i < bosses ? c_white : c_gray);
@@ -347,7 +387,11 @@ function NovaPause_DrawRun() {
         py += line;
         NovaPause_DrawBonus(global.StartingGear, left, py);
     }
-    if (level > 0) {
+    if (global.NovaExplorer) {
+        py += line;
+        var path = NovaChallenges_Label(NovaExplorerPreset);
+        NovaUI_Text(left, py, path, NovaUI_Fitting(path, right - left, 0.9), NovaGold);
+    } else if (level > 0) {
         var preset = NovaChallenges_Preset(values);
         py += line;
         var challenge = preset < 0 ? Say("menus.custom_challenges") : NovaChallenges_Label(preset), rank = Say("menus.level", {number: level});
@@ -367,7 +411,7 @@ function NovaPause_DrawRun() {
         return;
     }
     NovaUI_Line(left, layout.help_y - 6, right - left, 0.55, NovaGold);
-    var help = NovaMenu_Block(NovaPause_Help(), right - left, layout.top + layout.height - layout.help_y - 4, 0.85);
+    var help = NovaMenu_Block(global.NovaTrail.failed ? Say("menus.saved.unwritten") : NovaPause_Help(), right - left, layout.top + layout.height - layout.help_y - 4, 0.85);
     NovaMenu_DrawBlock(help, left, layout.help_y);
 }
 
@@ -409,7 +453,7 @@ function NovaPause_DrawRows(layout) {
     var ui = global.NovaUI, before = ui.alpha, list = PauseList, step = layout.step, count = array_length(Rows), chosen = NovaPause_RowY(layout, array_get_index(Rows, Focus));
     NovaList_Move(list, layout.rows_x, layout.rows_y, layout.rows_w, layout.rows_h, NovaPause_RowY(layout, count), chosen, step);
     if (Together.places != 0 && layout.apart > 0) {
-        var top = list.y + (max(1, array_get_index(Rows, NovaPauseRow.Code) + 1)) * step - list.shown;
+        var top = list.y + (NovaPause_FirstFriend()) * step - list.shown;
         var title = Say("together.goodbye");
         NovaUI_Text(layout.rows_x + 9, top + 5, title, NovaUI_Fitting(title, layout.rows_w - 16), NovaGold, 0, NovaList_Seen(list, top, layout.apart));
     }
@@ -418,7 +462,7 @@ function NovaPause_DrawRows(layout) {
         if (seen <= 0) continue;
         ui.alpha = before * seen;
         var label = NovaPause_Name(Rows[i]);
-        var person = Rows[i] >= NovaPauseRow.PartFirst;
+        var person = Rows[i] >= NovaPauseRow.PartFirst && Rows[i] <= NovaPauseRow.PartThird;
         NovaUI_Row(layout.rows_x + 9, py + 2, layout.rows_w, step - 4, label, Rows[i] == Focus, "", NovaUI_Fitting(label, layout.rows_w - (person ? 50 : 16), 1.25));
         if (person) {
             var who = Rows[i] - NovaPauseRow.PartFirst + 1;

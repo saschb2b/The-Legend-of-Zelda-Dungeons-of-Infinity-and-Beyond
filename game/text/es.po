@@ -4347,6 +4347,86 @@ msgctxt "menus.challenges.wall_master.help"
 msgid "A Wall Master follows you through the dungeon and attacks."
 msgstr "Un Wallmaster te sigue por la mazmorra y ataca."
 
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.presets.explorer"
+msgid "Explorer's Path"
+msgstr "Senda del explorador"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.presets.explorer.help"
+msgid "Save anytime. If you fall, retry the room with full hearts."
+msgstr "Guarda cuando quieras. Si caes, repite la sala con todos los corazones."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.retries"
+msgid "Unlimited retries"
+msgstr "Reintentos ilimitados"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.retry"
+msgid "Retry room"
+msgstr "Repetir sala"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.fallen"
+msgid "You fell"
+msgstr "Has caído"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.wins"
+msgid "Explorer wins"
+msgstr "Victorias de explorador"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.save"
+msgid "Save"
+msgstr "Guardar"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave"
+msgid "Save and quit"
+msgstr "Guardar y salir"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend"
+msgid "Suspend and quit"
+msgstr "Suspender y salir"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspended"
+msgid "Suspended"
+msgstr "En pausa"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.switch"
+msgid "Switch to Explorer's Path?"
+msgstr "¿Cambiar a la senda del explorador?"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.switch_help"
+msgid "Save anytime and retry rooms. You can’t switch back this adventure."
+msgstr "Guarda y repite salas. No podrás volver a cambiar en esta aventura."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.save_help"
+msgid "Save here and keep playing."
+msgstr "Guarda aquí y sigue jugando."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave_help"
+msgid "Save and return to the title. Continue from here later."
+msgstr "Guarda y vuelve al título. Continúa aquí más tarde."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend_help"
+msgid "Resume here once. Death still ends the adventure."
+msgstr "Reanuda aquí una vez. Morir aún pone fin a la aventura."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.lost"
+msgid "You’ll return to your last save."
+msgstr "Volverás al último guardado."
+
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.hero"
 msgid "Hero's Path"
@@ -4354,8 +4434,8 @@ msgstr "Senda del héroe"
 
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.hero.help"
-msgid "The standard adventure, with no extra challenges."
-msgstr "La aventura estándar, sin desafíos extra."
+msgid "The standard adventure. One life, no extra challenges."
+msgstr "La aventura normal. Una vida, sin desafíos extra."
 
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.second"

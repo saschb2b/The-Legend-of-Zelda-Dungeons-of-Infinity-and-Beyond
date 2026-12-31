@@ -104,13 +104,13 @@ What happens there has a name:
 | `crash` | The same, and its log says that the program has crashed, or Android does | `minutes` | 2 |
 | `install` | The original has arrived at the first start, or the player has given up | `from`: `network` or `file`. `seconds`. `arrived`. `problem`: `none`, `network`, `server`, `missing`, `certificate`, `broken-off`, `no-way` (nothing on this device can load), `space`, `writing`, `wrong-file`, `busy` | 3 |
 | `update` | A new version was loaded, or not | `to`, the version. `problem`: `none`, one of those above, `start` (it does not start on this device) or `other` | 3 |
-| `adventure` | A new one begins in the menu, or with the very first touch. Who begins again at once does it with the same choice, so that only `leave` tells it | `hero`. `bonus`: `none`, `rupees`, `slot`, `heart`, `shield`, `rod`, `orbs`, `antidote`. `challenges`: `hero`, `second`, `master` or `own`. `level`, the sum of them. `control` as above: what the hands are on when it begins, which can be something else than at the start | 4, 6 |
+| `adventure` | A new one begins in the menu, or with the very first touch. Who begins again at once does it with the same choice, so that only `leave` tells it | `hero`. `bonus`: `none`, `rupees`, `slot`, `heart`, `shield`, `rod`, `orbs`, `antidote`. `challenges`: `explorer`, `hero`, `second`, `master` or `own`. `level`, the sum of them. `control` as above: what the hands are on when it begins, which can be something else than at the start | 4, 6 |
 | `death` | An adventure is over | `by`, who or what took the last heart: a word for an enemy, or `spikes`, `spike-block`, `bomb`, `fall`, `curse`. `minutes` that the adventure had. `hearts` that there was room for. `bosses` that were beaten | 4 |
 | `boss` | A fight is over | `name`: `armos`, `lanmola`, `moldorm`, `agahnim`. `won`. `seconds`. `hearts` that were left | 4 |
 | `victory` | The game is won | `hero`, `challenges`, `level`, `minutes`. `helped`, whether the infinite hearts or rupees of Options > Accessibility were on | 4 |
 | `leave` | An adventure is left in the pause menu | `to`: `again`, `title`, `desktop`. `minutes` | 4 |
 | `tent` | A Save Tent is left | `to`: `on`, `title`, `desktop` | 5 |
-| `continue` | The saved adventure goes on | `days` as above. `floor`, the last one before the tent, or the one that begins again. `from`: `tent`, or `stairs` if the game was ended from outside in the middle of a floor ([how that is saved](../engine/docs/MENUS.md#saved-at-the-stairs)) | 2, 5 |
+| `continue` | The saved adventure goes on | `days` as above. `floor`, the last one before the tent, or the one that begins again. `from`: `room` for a pause or room entrance, `tent`, or `stairs` if the game was ended from outside in the middle of a floor ([how that is saved](../engine/docs/MENUS.md#saved-at-the-stairs)) | 2, 5 |
 | `shop` | A room with a shop is left | `bought`, how many things | 7 |
 | `game` | A machine that somebody has played is left | `game`: `claw`, `poker`, `mothula`, `pitfall`, `zerberk`. `result`: `won`, `lost`, `even`, or `played` where there is nothing to win | 7 |
 

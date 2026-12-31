@@ -43,7 +43,16 @@ function NovaHome_Layout() {
 }
 
 // So much higher the card is that says "Start of this floor" below two rows of hearts
-function NovaHome_CardMore() { return NovaStairs_IsFloor(global.UserIndex) && NovaSave_Summary(global.UserIndex).hearts > 10 ? 6.5 : 0; }
+function NovaHome_CardNote(summary) {
+    if (NovaTrail_Has(global.UserIndex)) return summary.preset == NovaExplorerPreset ? NovaChallenges_Label(summary.preset) : Say("menus.explorer.suspended");
+    if (NovaStairs_IsFloor(global.UserIndex)) return Say("menus.home.floor_start");
+    return summary.preset == NovaExplorerPreset ? NovaChallenges_Label(summary.preset) : "";
+}
+
+function NovaHome_CardMore() {
+    var summary = NovaSave_Summary(global.UserIndex);
+    return summary.hearts > 10 && NovaHome_CardNote(summary) != "" ? 6.5 : 0;
+}
 
 // The rows and the card, for NovaMenu_Fit. The card stays below the hero when the page gets smaller between the buttons, because he stays, too
 function NovaHome_Boxes() {

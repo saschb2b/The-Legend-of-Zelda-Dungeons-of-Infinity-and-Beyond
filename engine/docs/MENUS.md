@@ -1,6 +1,6 @@
 # The pages
 
-Every page from the first menu to the pause menu is drawn by our own scripts in `game/scripts/`, with the glass, light and letters of `NovaUI.gml`. The game's rules, its saves and the meaning of the buttons are not touched. Each script says in its head whose functions it has.
+Every page from the first menu to the pause menu is drawn by our own scripts in `game/scripts/`, with the glass, light and letters of `NovaUI.gml`. Each script says in its head whose functions it has.
 
 | Script | What it has |
 | --- | --- |
@@ -40,6 +40,7 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | `NovaSaved`, `NovaChess` | "Game saved" at the tent, or "Not saved" and why, the board of the game of chess, which `shd_NovaBoard` makes out of his picture |
 | `NovaStage`, `NovaFigures` | The round stage with soft light and shade, and the nine heroes as small bodies |
 | `NovaSaves`, `NovaPostcard` | What the menus know about a player, and the small picture of the place where they saved |
+| `NovaTrail` | [Saving a room](#saving-a-room), for a break or another try |
 | `NovaStairs` | What the game writes down on every floor, so that nobody loses an adventure to a call, a battery or a crash: [Saved at the stairs](#saved-at-the-stairs) |
 | `NovaClose` | The question of whoever closes the window, over anything that the game shows |
 
@@ -80,11 +81,19 @@ On the title and in pause, *Accessibility* takes the place of *Assist*. The head
 - *Shaking* and *Flashes* go from 10 (the usual picture) down to 0. The previews never shake or flash.
 - Even at 0 the camera rolls both random numbers. Only the displacement of the picture changes. The storm also keeps its time and the game keeps its own light values. A quiet storm has one glow instead of the stroke and the dark after it. The explosions still show where they hit.
 
+## Saving a room
+
+On Explorer's Path the first player keeps two places. The game takes one at a room entrance after the transition, before the next fight. *Save* and *Save and quit* take a separate copy of the exact moment in Pause. *Continue* goes to that moment until the next entrance or a fall. *Retry room* always uses the entrance and fills every hero's hearts. The usual pendant and a friend's help still come first.
+
+On the one-life paths only *Suspend and quit* takes a copy. A successful return uses it up. A new adventure, a victory, a tent save or deleting the player clears both places.
+
+`NovaTrail` asks the engine to take the whole game between steps, as when a friend joins online. The two files are `room-PLAYER` and `pause-PLAYER`. A short summary lets Home show the right adventure without opening the whole dungeon. On return the current players, their records and this device's settings stay here. Only the host writes the shared game. Each copy belongs to its build. A damaged or incompatible one leaves the previous entrance, stairs or tent available.
+
 ## Saved at the stairs
 
-On every floor that begins, and in the room of a tent, the game writes down what a tent would write, while the stairs are dark: a file for each player beside `Users`, `stairs-0` to `stairs-4`. If the next start finds it, *Continue* goes on from the beginning of that floor, and the card says so. **What ends the game without asking takes nothing away. Whoever is asked and says yes gives up the floor.**
+On every floor that begins, and in the room of a tent, the game writes down what a tent would write, while the stairs are dark: a file for each player beside `Users`, `stairs-0` to `stairs-4`. If the next start finds it and no later room, *Continue* goes on from the beginning of that floor, and the card says so. **What ends the game without asking takes nothing away. Quitting a one-life run without suspending gives up the floor.**
 
-- **It goes** when he falls and no pendant brings him back, with a victory, a new adventure, *Start over*, *Quit to title*, *Quit game* and the player, and with a save in a tent as soon as the disk has that. The next floor replaces it. So it brings nobody back from a death. The numbers of adventures, deaths and wins stand in it, too: if the player's are others, only the file is left over from an adventure that has ended, and it counts for nothing.
+- **On a one-life path it goes** when he falls and no pendant brings him back, with a victory, a new adventure, *Start over*, *Quit to title*, *Quit game* and the player, and with a save in a tent as soon as the disk has that. The next floor replaces it. So it brings nobody back from a death. The numbers of adventures, deaths and wins stand in it, too: if the player's are others, only the file is left over from an adventure that has ended, and it counts for nothing.
 - **It stays** after everything that the program cannot hear or that waits for no answer: a call, the battery, a crash, a swipe out of the list of apps, HOME on the Switch, a system that shuts down. As often as that happens.
 - **A tent stays what it is.** Its save lies in `Users` as before, and this one never touches it. While there is a floor to go on from, that is the later one, so *Continue* means it. Whoever gives it up finds the tent again. *New adventure* asks before it takes the place of either.
 - **Nobody gets another floor by closing the game.** The dice and all lists that the game takes something from (rooms, plans, prisoners, shopkeepers, fortunes) come along, as they are right before the floor is made. So do two things that nobody would think of: the place where Link stands then, because many enemies look at him first, and [the order in which things are found when they touch](WORLD.md#shapes), which hangs on everything that lay on the floors before. Only a floor whose making has ended the program is made with other dice: the file counts how often somebody has gone on with it without seeing it for ten steps, and once is enough after a crash or when Android has ended a program that stood still, three times otherwise. Whoever closed the game in time was only faster than the floor, and that does not count. A file of another version, or one with lists that do not fit, leads to the same floor with other dice, because its rooms may be others there.

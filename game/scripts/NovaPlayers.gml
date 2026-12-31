@@ -94,7 +94,8 @@ global.NovaRecords = [
     {label: Say("menus.players.records.enemies"), stat: Stat.Monsters, icon: sHUD_Icon_Attack},
     {label: Say("menus.players.records.rupees"), stat: Stat.Rupees, icon: sHUD_Icon_Rupees},
     {label: Say("menus.players.records.treasures"), stat: Stat.Treasures, icon: sItem_Treasure},
-    {label: Say("menus.players.records.best_time"), stat: Stat.BestTime, icon: -1}
+    {label: Say("menus.players.records.best_time"), stat: Stat.BestTime, icon: -1},
+    {label: Say("menus.explorer.wins"), stat: -1, icon: sHUD_Crystal}
 ];
 
 function NovaPlayer_DrawRun(player, summary, x, y, width) {
@@ -114,7 +115,8 @@ function NovaPlayer_DrawRun(player, summary, x, y, width) {
     var bonus = summary.bonus == StartingGear.None ? "" : "   " + global.NovaBonuses[summary.bonus].label;
     var told = NovaPlayTime(summary.time) + "   " + Say("menus.players.bosses", {number: summary.bosses}) + bonus;
     NovaUI_Text(left, y + 40, told, NovaUI_Fitting(told, right - left, 0.9), NovaCream);
-    if (summary.level > 0) NovaUI_Text(left, y + 55, NovaChallenges_Label(summary.preset) + "   " + Say("menus.level", {number: summary.level}), 0.9, NovaGold);
+    if (summary.preset == NovaExplorerPreset) NovaUI_Text(left, y + 55, NovaChallenges_Label(summary.preset), 0.9, NovaGold);
+    else if (summary.level > 0) NovaUI_Text(left, y + 55, NovaChallenges_Label(summary.preset) + "   " + Say("menus.level", {number: summary.level}), 0.9, NovaGold);
 }
 
 function NovaPlayer_DrawRecords(player, x, y, width) {
@@ -124,7 +126,7 @@ function NovaPlayer_DrawRecords(player, x, y, width) {
         var record = global.NovaRecords[i];
         var px = x + 14 + (i mod 2) * column;
         var py = y + 7 + (i div 2) * 16;
-        var value = NovaPlayer_Stat(player, record.stat);
+        var value = record.stat < 0 ? NovaTrail_Wins(player) : NovaPlayer_Stat(player, record.stat);
         var best = record.stat == Stat.BestTime;
         if (record.icon != -1) NovaUI_Icon(record.icon, 0, px, py + 1, 11);
         var amount = best ? (value > 0 ? Time_Str(value) : "-") : string(value);

@@ -14,6 +14,7 @@
 #include "data/game.h"
 #include "draw/drawing.h"
 #include "library/assets.h"
+#include "library/bookmarks.h"
 #include "library/data.h"
 #include "library/json_files.h"
 #include "library/languages.h"
@@ -88,6 +89,7 @@ struct Engine {
     SoundFiles sound_files;  // that the mixer plays
     Files& files;
     QuietFiles quiet_files;  // of its own beside them, for which nobody waits
+    Bookmarks bookmarks;
     Input& input;
     Window& window;
     Clock& clock;
