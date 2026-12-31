@@ -298,14 +298,27 @@ WALKS = {
         [call NovaTimerCheck 0] +30 @paused [call NovaTimerCheck 1] +30 [call NovaTimerCheck 2] +30 @finished [call NovaTimerCheck 3]
         SELECT +12 down A R down*4 =Display_row_4_at_1 down*4 =Display_row_8_at_1 @kept
         X =asks_row_0 down A =Display_row_8_at_0 @reset up*4 =Display_row_4_at_0 B B +20 =playing @without'''),
+    # Two nearby heroes, first without the setting and then with it. Come back with the same options and restore Display defaults.
+    'split-screen': ('new', play(0, 1), '''
+        [room 4] [clear] [most 4] [near 115 148] up +20 2A +50 @together [call NovaSplitCheck 3]
+        SELECT +12 down A R up*4 =at_0_split_screen @dynamic right =at_1_split_screen @always B B +45 =playing @two [call NovaSplitCheck 1 2]
+        [call NovaParty_Come -1] +45 @three [call NovaSplitCheck 1 2 4] [call NovaParty_Come -1] +45 @four [call NovaSplitCheck 1 2 4 8]
+        [call NovaParty_Part 2] +95 @gap [call NovaSplitCheck 1 2 8]'''),
+    'split-screen-again': ('split-screen', play(0, 1), '''
+        [room 4] [clear] [place 152 184] up +20 2A +50 @kept [call NovaSplitCheck 1 2]
+        [as 1 call HealthAdd -16] +95 @fallen [call NovaSplitCheck 3] A +145 @raised [call NovaSplitCheck 1 2]
+        [as 1 room 6] +35 @apart [call NovaSplitCheck 1 2] [as 1 room 4] [as 1 place 170 184] +45 @back [call NovaSplitCheck 1 2]
+        START +30 =inventory @bag [call NovaSplitCheck 1 2] B +30 =playing
+        SELECT +12 down A R up*4 =at_1_split_screen X =asks_row_0 down A =at_0_split_screen @reset B B +50 =playing @together [call NovaSplitCheck 3]'''),
     'options': ('book', MENU, OPTIONS.format(display=DISPLAY_HD)),
     'options-flat': ('book', MENU, OPTIONS.format(display=DISPLAY_FLAT)),
-    # Android remembers which way the player held the device. Both menus can undo the lock, including Display defaults.
+    # The Android rotation lock and the split screen choice next to it survive a restart and reset together.
     'android-rotation': ('new', play(0, 1), """
-        [clear] +10 SELECT +12 down A R up*3 =at_0_rotation @automatic =seats_0_light_-1
+        [clear] +10 SELECT +12 down A R up*3 =at_0_split_screen right =at_1_split_screen @split up =at_0_rotation @automatic =seats_0_light_-1
         A =at_1_rotation @locked =seats_0_light_-1 B B +12 =playing =seats_0_light_-1"""),
     'android-rotation-again': ('android-rotation', MENU, """
-        up up A R up*4 =at_1_rotation @kept left =at_0_rotation right =at_1_rotation X =asks_row_0 down A =at_0_rotation @reset B =menu_home"""),
+        up up A R up*4 =at_1_split_screen @split-kept up =at_1_rotation @kept left =at_0_rotation right =at_1_rotation
+        X =asks_row_0 down A =at_0_rotation @reset down =at_0_split_screen @split-reset B =menu_home"""),
     # On a device whose driver takes minutes for raised rooms, Display defaults leave them off, also after a player has turned them on.
     'display-defaults': ('book', MENU, '''
         up up A R [set global NovaSlowDriver 1] [set global NovaHDView 0] +10 =options_Display_row_0_at_0 @usual X down A =Display_row_0_at_0 @still-flat
@@ -404,8 +417,9 @@ WALKS = {
         217,70 =challenges_row_1_with_2-1-000000000000 217,70>217,140~20 =challenges_row_1_with_2-1-000000000000 217,70 =challenges_row_1_with_2-1-000000100000 @value 365,241 =menu_setup_row_2 200,190 =menu_replace_row_0 @replace 200,158 =menu_setup 365,241 =menu_home'''),
     'taps-display': ('book', MENU, '''
         110,197 =menu_options_Game_row_0 117,13 =options_Display_row_0_at_1 216,59 =Display_row_1_at_0 216,59 =Display_row_1_at_1 @camera 216,59 =Display_row_1_at_0
-        216,77 =Display_row_2_at_3 @quality 216,77 =Display_row_2_at_4 184,77 =Display_row_2_at_0 152,77 =Display_row_2_at_4 60,77 =Display_row_2_at_4 @quality-best 210,113 =Display_row_4_at_0 60,149 =Display_row_6 60,149>60,65~20 +40 60,149 =Display_row_12
-        60,77 =Display_row_8_at_0 216,77 =Display_row_8_at_1 @timer 216,77 =Display_row_8_at_0'''),
+        216,77 =Display_row_2_at_3 @quality 216,77 =Display_row_2_at_4 184,77 =Display_row_2_at_0 152,77 =Display_row_2_at_4 60,77 =Display_row_2_at_4 @quality-best 210,113 =Display_row_4_at_0 60,149 =Display_row_6 60,149>60,65~20 +40 60,149 =Display_row_13
+        60,59 =Display_row_8_at_0 216,59 =Display_row_8_at_1 @timer 216,59 =Display_row_8_at_0
+        60,77 =Display_row_9_at_0 216,77 =Display_row_9_at_1 @split 152,77 =Display_row_9_at_0'''),
     # The same over a game
     'taps-game': (None, play(0, 6), MANY_THINGS + '''
         START +8 =inventory_page_1_cell_0 220,38 =cell_1 @second 220,38 =cell_1_action_0 @actions 276,172>276,100~20 =cell_1_action_0 276,172 =cell_1_in_hand_6 220,38 =cell_1_action_0 276,172 =cell_1_in_hand_6 306,127 =page_2_cell_3 306,127 =page_5_cell_0 @bag 47,35 =page_0_cell_0
@@ -414,7 +428,7 @@ WALKS = {
     # On the glass of a long phone (`--touch 3`) rows are as high as a finger and lists are pulled. A complete tour has these on the phone that they are written for
     'taps-phone': ('book', MENU, '''
         +20 @home 80,190>80,60~12 +40 =menu_home_row_0 @scrolled 80,205 =menu_options_Game_row_0 118,13 =options_Display_row_0_at_1 @display 60,167 =Display_row_3_at_5 @marked 60,167>60,89~24 +20 =Display_row_3_at_5 @pulled 60,187 =Display_row_6_at_0 @below
-        60,190>60,60~8 +40 =Display_row_6_at_0 @thrown 60,196 =Display_row_12_at_0 @last 218,60>218,205~8 +40 218,60>218,205~8 +40 =Display_row_12_at_0 @first 60,89 =Display_row_1_at_0 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4
+        60,190>60,60~8 +40 =Display_row_6_at_0 @thrown 60,196 =Display_row_13_at_0 @last 218,60>218,205~8 +40 218,60>218,205~8 +40 =Display_row_13_at_0 @first 60,89 =Display_row_1_at_0 60,128 =Display_row_2_at_3 218,128 =Display_row_2_at_4
         218,167>218,120~20 +20 =Display_row_2_at_4 down =Display_row_3_at_5
         169,13 =options_Audio_row_0_at_0 180,48>184,130~20 =Audio_row_0_at_0 137,48>202,52~30 =Audio_row_0_at_10 @dragged 202,48>130,48~30 =Audio_row_0_at_0 180,85>208,85~20 =Audio_row_1_at_0 222,13 =options_Controls_row_0_at_1 @controls
         151,48 =Controls_row_0_at_0 @pad 218,48 =Controls_row_0_at_1 60,89 =Controls_row_1_at_4 @size 148,89>196,89~50@size-dragged=Controls_row_1_at_14_over_the_title =Controls_row_1_at_14 @large 191,89>148,89~50 =Controls_row_1_at_4
