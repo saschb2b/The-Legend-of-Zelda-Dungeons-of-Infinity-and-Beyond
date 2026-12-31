@@ -58,13 +58,26 @@ def prepare(work):
         if hashlib.file_digest(file, 'sha256').hexdigest() != LLVM_SHA256:
             raise ValueError('Unexpected LLVM archive')
     subprocess.run(['tar.exe', '-xf', archive, '-C', work], check=True)
-    # Use the port's clang/MSVC ABI flags and WinRT entry point, never its downloader, old patch or pinned game.
-    compiler = port / 'tools/construir.py'
-    script = compiler.read_text(encoding='utf-8')
-    flags = 'DEL_JUEGO = [TARGET,'
-    if script.count(flags) != 1:
-        raise ValueError('The Xbox compiler flags changed')
-    compiler.write_text(script.replace(flags, flags + ' "-DBEYOND_XBOX=1",'), encoding='utf-8')
+    adapt(port)
+
+
+def adapt(port):
+    """Use the adapter's compiler and WinRT entry point, without its pinned game, patch or offline stub."""
+    def edit(file, before, after):
+        path = port / file
+        source = path.read_text(encoding='utf-8')
+        if source.count(before) != 1:
+            raise ValueError(f'Unexpected Xbox adapter in {file}')
+        path.write_text(source.replace(before, after), encoding='utf-8')
+
+    edit('tools/construir.py', 'DEL_JUEGO = [TARGET,', 'DEL_JUEGO = [TARGET, "-DBEYOND_XBOX=1",')
+    # Only the download transport needs C++/WinRT and exceptions. Keep the rest on the engine's C++17 flags.
+    compile_engine = 'pon([*lenguaje, *DEL_JUEGO, *extra, *INCLUYE], f, suyo.replace("/", "_"))'
+    edit('tools/construir.py', compile_engine, '''if suyo == "system/download_xbox.cpp":
+            pon([CLANGXX, *NUESTRO, "-DNOMINMAX", "-DBEYOND_XBOX=1", *INCLUYE], f, "uwp_download.cpp")
+        else:
+            ''' + compile_engine)
+    edit('src/sistema.cpp', 'Download::Problem load(Download::Connection::System &) { return Download::Problem::kNoWay; }', '')
 
 
 def check(package, version):
@@ -85,6 +98,9 @@ def check(package, version):
                     raise ValueError('Wrong Xbox app identity or version')
                 if manifest.find('.//{*}Application').get('Executable') != 'beyond.exe':
                     raise ValueError('Unexpected Xbox executable')
+                network = {c.get('Name') for c in manifest.findall('.//{*}Capability')} & {'internetClient', 'internetClientServer', 'privateNetworkClientServer'}
+                if network != {'internetClient'}:
+                    raise ValueError('Expected outbound internet access only for the Xbox download')
                 if not any(d.get('Name') == library.get('Name') and d.get('Publisher') == library.get('Publisher')
                            for d in manifest.findall('.//{*}PackageDependency')):
                     raise ValueError('Xbox runtime does not match the manifest')

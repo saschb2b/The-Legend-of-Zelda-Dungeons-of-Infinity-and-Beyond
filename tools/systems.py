@@ -24,7 +24,7 @@ OWN = {
     'web': ('platforms/browser/', 'engine/sound/browser/', 'engine/sound/page.cpp', 'tests/platforms/browser_sound.mjs',
             'tests/platforms/speaker.mjs', 'tests/platforms/browser.mjs', 'tests/platforms/chrome.mjs', 'tests/platforms/original.sh'),
     'windows': ('platforms/windows/', 'platforms/recomplauncher.json'),
-    'xbox': ('tools/xbox.py', 'tools/xbox.ps1', 'docs/XBOX.txt'),
+    'xbox': ('engine/system/download_xbox.cpp', 'engine/system/portmaster.h', 'tools/xbox.py', 'tools/xbox.ps1', 'docs/XBOX.txt'),
     'apple': ('platforms/macos/', 'platforms/recomplauncher.json', 'platforms/ios/', 'tests/platforms/simulator.py', 'engine/view/driver_trial.h'),
 }
 # Where a package is started. With `play` it also loads the original, plays into the first field and brings itself up to date.

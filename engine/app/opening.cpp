@@ -39,11 +39,7 @@ void Opening::start(Bytes pack, const Texts& texts, const Arrival::Request& requ
     request_ = request;
     goes_on_ = true;
     is_quiet_ = Arrival::is_there(request);
-#if defined(BEYOND_XBOX)
-    if (!is_quiet_) failed({});
-#else
     if (!is_quiet_) arrival_.emplace(texts, request);
-#endif
 }
 
 void Opening::stop() {
@@ -116,21 +112,12 @@ bool Opening::ready() const {
 
 void Opening::failed(const std::string& reason) {
     is_quiet_ = is_preparing_ = false;
-#if defined(BEYOND_XBOX)
-    // The player supplies the file. Leave even a damaged copy in place.
-    if (!Arrival::is_there(request_) || !Arrival::is_right(request_)) {
-        failed_ = true;
-        page_.show({texts_->say(text::start_missing_media), texts_->say(text::start_xbox_help), -1, true, texts_->say(text::start_button_ends)});
-        return;
-    }
-#else
     if (Arrival::is_there(request_) && !Arrival::is_right(request_)) {
         log_line("%s is damaged and has to be loaded again", Files::kPackage);
         remove_file(request_.folder + "/" + Files::kPackage);
         arrival_.emplace(*texts_, request_);
         return;
     }
-#endif
     failed_ = true;
     const int ends = request_.fingers ? text::start_tap_ends : text::start_button_ends;
     page_.show({texts_->say(text::start_cannot_begin), reason + ".", -1, true, texts_->say(ends)});

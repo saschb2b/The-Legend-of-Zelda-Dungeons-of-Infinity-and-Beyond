@@ -46,7 +46,11 @@ FirstStart::Page FirstStart::page() const {
 
 void FirstStart::show_folder() {
     if (source_ == kNetwork) problem_ = {text::start_missing_media};
+#if defined(BEYOND_XBOX)
+    help_ = {text::start_xbox_help};
+#else
     help_ = {text::start_no_way_help, {{value::folder, words_.folder}}};
+#endif
 }
 
 void FirstStart::arrived(uint64_t count, uint64_t of) {
@@ -62,11 +66,13 @@ void FirstStart::broke_off(Download::Problem problem, double now) {
     loads_ = false;
     trouble_ = word_of(problem);
     next_ = count_ > 0 ? kContinue : kBegin;
+#if !defined(BEYOND_XBOX)
     if (problem == Problem::kCertificate && needs_certificate_) {  // the page says nothing of it
         needs_certificate_ = false;
         next_at_ = now;
         return;
     }
+#endif
     if (problem_.empty() && problem != Problem::kNoWay && tries_ < static_cast<int>(std::size(kPauses))) {
         next_at_ = now + kPauses[tries_++];
         pause_ = {problem == Problem::kNoNetwork ? text::start_waits_for_network : text::start_waits_for_server};
@@ -81,7 +87,11 @@ void FirstStart::broke_off(Download::Problem problem, double now) {
             return stand(text::start_broke_off, text::start_button_goes_on_from, text::start_tap_goes_on_from, {}, {{value::loaded, megabytes(count_)}});
         case Problem::kNoWay:
             next_at_ = kNever;
+#if defined(BEYOND_XBOX)
+            return stand(text::start_no_way, text::start_button_goes_on, text::start_tap_goes_on, {text::start_xbox_help});
+#else
             return stand(text::start_no_way, text::start_button_goes_on, text::start_tap_goes_on, {text::start_no_way_help, {{value::folder, words_.folder}}});
+#endif
         default: return stand_until_again(text::start_no_answer);
     }
 }

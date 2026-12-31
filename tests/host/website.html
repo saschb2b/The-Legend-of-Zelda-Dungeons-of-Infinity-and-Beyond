@@ -63,7 +63,7 @@ addEventListener('load', async () => {
     const link = page.document.querySelector('#get');
     if (choice.value === 'xbox') {
       results['Xbox setup and guide'] = [[link.hidden, page.document.querySelector('#guide').hash,
-        first.textContent.includes('zeldadoi.port'), first.textContent.includes('LocalState')], [false, '#xbox-series-x-and-s', true, true]];
+        ['PortMaster', 'zeldadoi.zip', 'zeldadoi.port', 'LocalState'].every(word => first.textContent.includes(word))], [false, '#xbox-series-x-and-s', true]];
     }
     if (link.hidden) continue;
     const japanese = page.document.documentElement.lang === 'ja';

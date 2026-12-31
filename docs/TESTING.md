@@ -22,11 +22,11 @@ After a pull request’s engine build, CI runs [`python3 tools/package_checks.py
 
 ## Xbox UWP
 
-The Windows runner builds the checked-out game with `python -X utf8 tools/xbox.py VERSION`, using Visual Studio 2022 with UWP C++ tools. [Recompilaciones’ adapter](https://github.com/jajdp/zelda-dungeons-of-infinity-xbox) supplies the console entry point, shader cache, device profiles and compiler driver. The job pins that source, SDL2, Mesa and LLVM. It skips the upstream download and patch steps. The engine selects console code with `BEYOND_XBOX`. The app uses the console's LocalState for both the original file and saves. It has no network capability.
+The Windows runner builds the checked-out game with `python -X utf8 tools/xbox.py VERSION`, using Visual Studio 2022 with UWP C++ tools. [Recompilaciones’ adapter](https://github.com/jajdp/zelda-dungeons-of-infinity-xbox) supplies the console entry point, shader cache, device profiles and compiler driver. The job pins that source, SDL2, Mesa and LLVM. It skips the upstream download and patch steps. The engine selects console code with `BEYOND_XBOX`. The app uses the console's LocalState for both the original file and saves. Only the WinRT transport uses C++20. The manifest grants outbound internet access for the first download. The desktop updater and statistics stay off.
 
 Each build uses a temporary non-exportable Developer Mode signing key. Keep the manifest identity and publisher stable. The fourth version component increases from beta to release candidate to final. The separate runtime is the x64 UWP package from the [Visual Studio redistributables](https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution). Only the Xbox ZIP and game rules go to the assembly job.
 
-On a console, follow [the Xbox instructions](PLATFORMS.md#xbox-series-x-and-s). First start without the data file and check the instructions. Add the file and test the controller, both views, local play and resuming a save after installing a newer package. Record the model and any first-room pauses. The automated package check cannot prove any of these.
+On a console, follow [the Xbox instructions](PLATFORMS.md#xbox-series-x-and-s). Try a fresh launch with internet access and check the download. Disconnect and restart with the installed data. On a clean installation without internet, check the instructions and try a local PortMaster ZIP or `zeldadoi.port`. Test the controller, both views, local play and resuming a save after installing a newer package. Record the model and any first-room pauses. The automated package check cannot prove any of these.
 
 ## GitHub Pages
 

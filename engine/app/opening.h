@@ -42,7 +42,6 @@ public:
     void draw(Window& window, const Input& input, uint32_t canvas, double now);
     // Whether the original is there, the page has nothing more to say, and the window has found its size.
     bool ready() const;
-    bool has_failed() const { return failed_; }
 
     // Instead of a start: something is missing here that the game cannot do without. The page says so until the player presses something. Both are text::…
     void refuse(int what, int help);

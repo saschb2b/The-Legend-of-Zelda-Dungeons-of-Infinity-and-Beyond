@@ -120,7 +120,7 @@
   "controls.switch_label": "Downloaden voor Switch",
   "controls.xbox_details": "Zet je Xbox in de ontwikkelaarsmodus. Pak het ZIP-bestand uit op je computer en installeer Beyond.msix en de meegeleverde bibliotheek via Xbox Device Portal.",
   "controls.xbox_label": "ZIP voor Xbox downloaden",
-  "controls.xbox_data": "Kopieer voor je begint je eigen zeldadoi.port naar LocalState. Deze versie speel je offline.",
+  "controls.xbox_data": "Bij de eerste start haalt het spel de bestanden op bij PortMaster. Geen internet? Kopieer zeldadoi.zip of zeldadoi.port naar LocalState.",
   "controls.ios_open": " Open deze pagina daarna op je iPhone of iPad.",
   "controls.altstore": "AltStore Classic",
   "controls.safari": "spelen in Safari",

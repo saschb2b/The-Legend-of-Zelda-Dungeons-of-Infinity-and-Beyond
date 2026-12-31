@@ -173,14 +173,15 @@ WindowSettings App::window_settings() {
 void App::open_page() {
     Arrival::Request request;
     request.folder = options_.folder;
-#if !defined(BEYOND_XBOX)
+#if defined(BEYOND_XBOX)
+    request.second = Arrival::kSecond;
+#else
     request.beside_program = program_folder();
     if (!options_.from.empty()) request.address = options_.from;
     else request.second = Arrival::kSecond;
 #endif
     request.fingers = input_.touch.shown();
     opening_.start(pack_.bytes(), languages_.texts, request, window_.can_lose_context());
-    if (opening_.has_failed()) return;
     if (has_little_memory()) opening_.refuse(text::start_too_little_memory, text::start_too_little_memory_help);
 #ifdef __APPLE__
     if (options_.driver.needs_picture() || (options_.driver.slow() && options_.driver.flat())) return;

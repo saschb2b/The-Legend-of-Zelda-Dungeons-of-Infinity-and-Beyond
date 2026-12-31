@@ -120,7 +120,7 @@
   "controls.switch_label": "Für Switch herunterladen",
   "controls.xbox_details": "Du brauchst den Xbox-Entwicklermodus. Entpacke die ZIP-Datei am Computer und installiere Beyond.msix zusammen mit der beiliegenden Laufzeitbibliothek über das Xbox Device Portal.",
   "controls.xbox_label": "Xbox-ZIP herunterladen",
-  "controls.xbox_data": "Kopiere vor dem ersten Start deine eigene Datei zeldadoi.port in den Ordner LocalState. Du spielst offline.",
+  "controls.xbox_data": "Beim ersten Start lädt das Spiel die Daten von PortMaster. Ohne Internet? Kopiere zeldadoi.zip oder zeldadoi.port nach LocalState.",
   "controls.ios_open": " Öffne diese Seite dann auf deinem iPhone oder iPad.",
   "controls.altstore": "AltStore Classic",
   "controls.safari": "in Safari spielen",

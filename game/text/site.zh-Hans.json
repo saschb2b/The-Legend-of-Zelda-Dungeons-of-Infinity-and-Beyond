@@ -120,7 +120,7 @@
   "controls.switch_label": "下载Switch版",
   "controls.xbox_details": "需要开启 Xbox 开发者模式。在电脑上解压 ZIP，通过 Xbox Device Portal 安装 Beyond.msix 和附带的运行库。",
   "controls.xbox_label": "下载 Xbox 版 ZIP",
-  "controls.xbox_data": "首次游戏前，请将自己的 zeldadoi.port 文件复制到 LocalState 文件夹。此版本仅支持离线游玩。",
+  "controls.xbox_data": "首次启动时，游戏会自动从 PortMaster 下载数据。若无法联网，请将 zeldadoi.zip 或 zeldadoi.port 复制到 LocalState 文件夹。",
   "controls.ios_open": "随后请在iPhone或iPad上打开本页。",
   "controls.altstore": "AltStore Classic",
   "controls.safari": "在Safari中游玩",

@@ -1,1 +1,1 @@
-- **Xbox Series X and S get their own download.** In [Developer Mode](docs/PLATFORMS.md#xbox-series-x-and-s), install the app and copy your original game file to the console once. Play offline, alone or with friends on one screen.
+- **Xbox Series X and S get their own download.** Install the app in [Developer Mode](docs/PLATFORMS.md#xbox-series-x-and-s). The first start gets the original game from PortMaster. You can also bring your own copy and play offline, alone or with friends on one screen.

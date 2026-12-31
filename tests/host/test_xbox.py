@@ -15,7 +15,7 @@ def package(files):
     return stream.getvalue()
 
 
-def download(version='3.1.2.65535', architecture='x64', container=True, **changes):
+def download(version='3.1.2.65535', architecture='x64', container=True, network='internetClient', **changes):
     program = bytearray(256)
     program[:2] = b'MZ'
     struct.pack_into('<I', program, 0x3c, 128)
@@ -29,6 +29,7 @@ def download(version='3.1.2.65535', architecture='x64', container=True, **change
         <Identity Name="DungeonsOfInfinityAndBeyond" Publisher="{xbox.PUBLISHER}" Version="{version}" ProcessorArchitecture="x64"/>
         <Dependencies><PackageDependency {dependency}/></Dependencies>
         <Applications><Application Executable="beyond.exe"/></Applications>
+        <Capabilities><Capability Name="{network}"/></Capabilities>
     </Package>'''
     files = {**signed, 'beyond.exe': bytes(program), 'AppxManifest.xml': manifest, 'AppxBlockMap.xml': 'map', 'LICENSE.txt': 'terms',
              **dict.fromkeys(xbox.LIBRARIES, b'library'), **changes}
@@ -46,7 +47,8 @@ class XboxTests(unittest.TestCase):
 
     def test_a_console_download_is_the_tagged_app_and_its_own_dependency(self):
         xbox.check(download(), '3.1.2')
-        for change in ({'version': '3.0.1.65535'}, {'architecture': 'arm64'}, {'container': False}, {'AppxSignature.p7x': b''},
+        for change in ({'version': '3.0.1.65535'}, {'architecture': 'arm64'}, {'container': False}, {'network': ''}, {'network': 'internetClientServer'},
+                       {'AppxSignature.p7x': b''},
                        {'datos/juego/zeldadoi.port': 'private'}, {'key.pfx': 'private'}, {'opengl32.dll': b''}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 xbox.check(download(**change), '3.1.2')

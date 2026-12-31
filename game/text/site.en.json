@@ -120,7 +120,7 @@
   "controls.switch_label": "Download for Switch",
   "controls.xbox_details": "Requires Xbox Developer Mode. On a computer, unzip the download and install Beyond.msix with the included runtime through Xbox Device Portal.",
   "controls.xbox_label": "Download Xbox ZIP",
-  "controls.xbox_data": "Before you play, copy your own zeldadoi.port to LocalState. This version plays offline.",
+  "controls.xbox_data": "First launch downloads the game from PortMaster. Offline? Copy zeldadoi.zip or zeldadoi.port to LocalState.",
   "controls.ios_open": " Then open this page on your iPhone or iPad.",
   "controls.altstore": "AltStore Classic",
   "controls.safari": "play in Safari",

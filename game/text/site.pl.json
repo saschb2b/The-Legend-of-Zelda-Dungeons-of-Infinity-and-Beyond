@@ -120,7 +120,7 @@
   "controls.switch_label": "Pobierz na Switcha",
   "controls.xbox_details": "Włącz tryb deweloperski na konsoli Xbox. Na komputerze rozpakuj plik ZIP i zainstaluj Beyond.msix wraz z dołączoną biblioteką przez Xbox Device Portal.",
   "controls.xbox_label": "Pobierz ZIP na Xbox",
-  "controls.xbox_data": "Przed rozpoczęciem gry skopiuj swój plik zeldadoi.port do folderu LocalState. Ta wersja działa offline.",
+  "controls.xbox_data": "Przy pierwszym uruchomieniu gra pobiera dane z PortMaster. Bez internetu skopiuj zeldadoi.zip lub zeldadoi.port do folderu LocalState.",
   "controls.ios_open": " Otwórz potem tę stronę na iPhonie lub iPadzie.",
   "controls.altstore": "AltStore Classic",
   "controls.safari": "gra w Safari",

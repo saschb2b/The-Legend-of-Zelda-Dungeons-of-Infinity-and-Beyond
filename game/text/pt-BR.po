@@ -7291,10 +7291,10 @@ msgctxt "start.missing_media"
 msgid "The pictures and sounds are missing."
 msgstr "Faltam as imagens e os sons."
 
-#. On Xbox when the original is missing or damaged. Keep the file and folder names as shown.
+#. Xbox first start without a connection. Keep the file and folder names as shown.
 msgctxt "start.xbox.help"
-msgid "In Xbox Device Portal, upload zeldadoi.port to LocalState and restart the game."
-msgstr "No Xbox Device Portal, envie zeldadoi.port para LocalState e reinicie o jogo."
+msgid "Offline? In Xbox Device Portal, upload zeldadoi.zip or zeldadoi.port to LocalState and restart."
+msgstr "Sem internet? No Xbox Device Portal, envie zeldadoi.zip ou zeldadoi.port para LocalState e reinicie o jogo."
 
 #. The large line
 msgctxt "start.wrong_file"

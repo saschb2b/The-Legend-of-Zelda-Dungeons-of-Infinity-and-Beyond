@@ -120,7 +120,7 @@
   "controls.switch_label": "Switch용 다운로드",
   "controls.xbox_details": "Xbox 개발자 모드가 필요합니다. 컴퓨터에서 ZIP 파일의 압축을 푼 뒤 Xbox Device Portal에서 Beyond.msix와 동봉된 런타임을 함께 설치하세요.",
   "controls.xbox_label": "Xbox용 ZIP 다운로드",
-  "controls.xbox_data": "시작하기 전에 가지고 있는 zeldadoi.port 파일을 LocalState에 복사하세요. 이 버전은 오프라인 전용입니다.",
+  "controls.xbox_data": "처음 실행할 때 PortMaster에서 게임 데이터를 다운로드합니다. 오프라인에서는 zeldadoi.zip 또는 zeldadoi.port를 LocalState에 복사하세요.",
   "controls.ios_open": " 그런 다음 iPhone이나 iPad에서 이 페이지를 여세요.",
   "controls.altstore": "AltStore Classic",
   "controls.safari": "Safari에서 플레이",

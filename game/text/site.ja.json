@@ -120,7 +120,7 @@
   "controls.switch_label": "Switch版をダウンロード",
   "controls.xbox_details": "Xbox の開発者モードが必要です。パソコンで ZIP を展開し、Xbox Device Portal から Beyond.msix と付属のランタイムを一緒にインストールしてください。",
   "controls.xbox_label": "Xbox 版の ZIP をダウンロード",
-  "controls.xbox_data": "初回起動前に、お手元の zeldadoi.port を LocalState にコピーしてください。オフライン専用です。",
+  "controls.xbox_data": "初回起動時に PortMaster からゲームデータをダウンロードします。オフラインの場合は zeldadoi.zip または zeldadoi.port を LocalState にコピーしてください。",
   "controls.ios_open": "設定が済んだら、iPhoneかiPadでこのページを開いてください。",
   "controls.altstore": "AltStore Classicに追加",
   "controls.safari": "Safariで遊ぶ",

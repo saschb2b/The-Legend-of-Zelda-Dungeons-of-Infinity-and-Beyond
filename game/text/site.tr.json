@@ -120,7 +120,7 @@
   "controls.switch_label": "Switch için indir",
   "controls.xbox_details": "Xbox Geliştirici Modu gerekir. Bilgisayarında ZIP dosyasını aç ve Beyond.msix dosyasını içindeki kitaplıkla birlikte Xbox Device Portal üzerinden yükle.",
   "controls.xbox_label": "Xbox ZIP dosyasını indir",
-  "controls.xbox_data": "Oynamadan önce kendi zeldadoi.port dosyanı LocalState klasörüne kopyala. Bu sürüm çevrimdışı oynanır.",
+  "controls.xbox_data": "İlk açılışta oyun verileri PortMaster’dan indirilir. İnternet yoksa zeldadoi.zip veya zeldadoi.port dosyasını LocalState klasörüne kopyala.",
   "controls.ios_open": " Ardından bu sayfayı iPhone veya iPad'inde aç.",
   "controls.altstore": "AltStore Classic",
   "controls.safari": "Safari'de oyna",

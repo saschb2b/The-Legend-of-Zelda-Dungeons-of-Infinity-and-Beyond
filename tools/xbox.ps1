@@ -52,6 +52,10 @@ $manifest.Package.Identity.Name = 'DungeonsOfInfinityAndBeyond'
 $manifest.Package.Identity.Publisher = $Publisher
 $manifest.Package.Identity.Version = $PackageVersion
 $manifest.Package.Properties.PublisherDisplayName = 'Dungeons of Infinity and Beyond'
+# First start gets the original from PortMaster. No inbound or private network access.
+$network = $manifest.CreateElement('Capability', $manifest.DocumentElement.NamespaceURI)
+$network.SetAttribute('Name', 'internetClient')
+$null = $manifest.Package.Capabilities.AppendChild($network)
 $manifest.Save("$stage\AppxManifest.xml")
 & makeappx.exe pack /o /h SHA256 /d $stage /p "$Work\Beyond.msix"
 

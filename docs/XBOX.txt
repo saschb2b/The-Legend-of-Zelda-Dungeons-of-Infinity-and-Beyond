@@ -1,9 +1,9 @@
 Dungeons of Infinity and Beyond
 Xbox Series X and Series S  /  Developer Mode  /  x64 UWP
 
-Use a computer on the same network as your console. You need your own
-zeldadoi.port from the original Dungeons of Infinity. Keep that file private.
-The console runs this build offline. You do not need Visual Studio.
+Use a computer on the same network as your console. You do not need
+Visual Studio. The first start gets the original game from PortMaster.
+After that you can play offline.
 
 1. In Xbox Developer Mode, sign in and open Dev Home. Under Remote Access
    Settings, enable Xbox Device Portal and set a username and password.
@@ -12,10 +12,15 @@ The console runs this build offline. You do not need Visual Studio.
    screen add Microsoft.VCLibs.x64.14.00.appx as a dependency. Start the
    installation. Both files are for the console. Leave them off your PC's
    list of installed apps and leave your trusted certificates alone.
-3. In the portal's File explorer, open LocalAppData, then the folder
-   starting with DungeonsOfInfinityAndBeyond, then LocalState. Upload
-   zeldadoi.port directly there, outside savedata. Start the game.
-   The first visit to a scene can take longer while shaders compile.
+3. Start the game. The first download takes about 46 MB. The game checks
+   the files before it starts. The first visit to a scene can take longer
+   while the console prepares its shaders.
+
+No internet on the console? Get the PortMaster archive on your computer.
+In the portal's File explorer, open LocalAppData, then the folder starting
+with DungeonsOfInfinityAndBeyond, then LocalState. Upload zeldadoi.zip
+there, still zipped, or use your own zeldadoi.port. Keep it outside
+savedata. Restart the game. It checks for these files before downloading.
 
 For an update, close the game and repeat step 2 with the newer download.
 Back up LocalState\savedata before changing installations. Uninstalling

@@ -120,7 +120,7 @@
   "controls.switch_label": "Baixar para Switch",
   "controls.xbox_details": "É preciso ativar o modo de desenvolvedor do Xbox. No computador, extraia o ZIP e instale Beyond.msix com a biblioteca incluída pelo Xbox Device Portal.",
   "controls.xbox_label": "Baixar ZIP para Xbox",
-  "controls.xbox_data": "Antes de jogar, copie seu arquivo zeldadoi.port para LocalState. Esta versão funciona offline.",
+  "controls.xbox_data": "Na primeira vez, o jogo baixa os arquivos do PortMaster. Sem internet? Copie zeldadoi.zip ou zeldadoi.port para LocalState.",
   "controls.ios_open": " Depois abra esta página no seu iPhone ou iPad.",
   "controls.altstore": "AltStore Classic",
   "controls.safari": "jogar no Safari",
