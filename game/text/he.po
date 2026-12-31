@@ -8658,20 +8658,20 @@ msgstr ""
 "\n"
 "איזה ספר מוזר!"
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.gives"
-msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
-msgstr "אה, לינק, טוב לראות אותך שוב. מה זה? יצאת למסע להביס את אגאהנים? יפה מאוד! כן, הוא נוכל לא קטן, אני מקווה שתוכל לו. הוא צבר עוד כוחות מאז הפגישה האחרונה שלכם, אז תדאג להצטייד היטב לפני שתמשיך. אתן לך משהו שיעזור לך בדרך. זו *אבן משאלות* נדירה."
+msgid "Ah, good to see you again! Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
+msgstr "אה, טוב לראות אותך שוב! מה זה? יצאת למסע להביס את אגאהנים? יפה מאוד! כן, הוא נוכל לא קטן, אני מקווה שתוכל לו. הוא צבר עוד כוחות מאז הפגישה האחרונה שלכם, אז תדאג להצטייד היטב לפני שתמשיך. אתן לך משהו שיעזור לך בדרך. זו *אבן משאלות* נדירה."
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.pond"
-msgid "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck to you Link."
-msgstr "כשתמצא בריכת משאלות, זרוק לתוכה את האבן ומשאלתך תתגשם. יש בריכה כזאת עמוק מתחת לאדמה, במכרות הגמדים. בהצלחה, לינק."
+msgid "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck out there!"
+msgstr "כשתמצא בריכת משאלות, זרוק לתוכה את האבן ומשאלתך תתגשם. יש בריכה כזאת עמוק מתחת לאדמה, במכרות הגמדים. בהצלחה בדרך!"
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.luck"
-msgid "Good luck to you Link."
-msgstr "בהצלחה, לינק."
+msgid "Good luck out there!"
+msgstr "בהצלחה בדרך!"
 
 #. She misses her mirror, and gives a mushroom for it
 msgctxt "village.lady.waits"

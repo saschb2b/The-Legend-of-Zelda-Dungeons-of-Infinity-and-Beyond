@@ -8690,11 +8690,11 @@ msgstr ""
 "\n"
 "Que livro mais estranho!"
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.gives"
-msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
+msgid "Ah, good to see you again! Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
 msgstr ""
-"Ah, Link, que bom ver você de novo. Oh? Você vai derrotar Agahnim? Que ótimo!\n"
+"Ah, que bom ver você de novo! Oh? Você vai derrotar Agahnim? Que ótimo!\n"
 "\n"
 "É, ele é um patife, espero que você consiga.\n"
 "\n"
@@ -8702,15 +8702,15 @@ msgstr ""
 "\n"
 "Vou lhe dar algo que pode ajudar na jornada: uma rara *pedra dos desejos*."
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.pond"
-msgid "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck to you Link."
-msgstr "Encontre um lago dos desejos e jogue a pedra nele, e um desejo seu será realizado. Há um nas profundezas, na vila dos anões mineiros. Boa sorte, Link."
+msgid "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck out there!"
+msgstr "Encontre um lago dos desejos e jogue a pedra nele, e um desejo seu será realizado. Há um nas profundezas, na vila dos anões mineiros. Boa sorte por aí!"
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.luck"
-msgid "Good luck to you Link."
-msgstr "Boa sorte, Link."
+msgid "Good luck out there!"
+msgstr "Boa sorte por aí!"
 
 #. She misses her mirror, and gives a mushroom for it
 msgctxt "village.lady.waits"
