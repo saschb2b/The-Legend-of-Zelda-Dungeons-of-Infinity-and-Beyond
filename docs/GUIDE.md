@@ -271,6 +271,7 @@ Keep these unless asked to change them. See `interface` for layout.
 - **One Options screen** for main and pause menu. Settings apply at once and explain themselves. Defaults restores one tab, after a question. A nested page keeps the tabs and names its parents, B is *Back* there. A question stands as a dialog over its page.
 - **Menu text** under Accessibility offers Clear (default) or Classic pixel letters.
 - **New adventure** starts with one press, the first on the title. Explain the selection. Hero's Path is the default, Explorer's Path one step left, Second and Master Quest right.
+- **Co-op** has separate rows on the main menu. Split-screen co-op is for one device. Online co-op opens Invite and Join. On a home network only, that row says LAN co-op. Copies without networking omit it.
 - **Players** owns Delete. Continue uses the selected player's save.
 - **[Explorer's Path](../engine/docs/MENUS.md#saving-a-room)** offers unlimited room retries and saving from Pause. Switching from Hero's Path lasts this adventure.
 - **Tents** save on every path. On one-life paths *Suspend and quit* allows one return. Death ends the run. Explain any loss on exit. Keep [floor recovery](../engine/docs/MENUS.md#saved-at-the-stairs).

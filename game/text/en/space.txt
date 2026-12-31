@@ -139,8 +139,10 @@ open.failed, open.wait = 314 3
 open.trial = 308 2
 open.* = 270
 
-together.title = 102
-together.invite, together.join, together.couch, together.leave, together.goodbye = 139
+together.title, together.lan, together.couch = 160, 340 serif
+together.share, together.enter = 347
+together.network, together.download = 360 2
+together.invite, together.join, together.leave, together.goodbye = 139
 together.couch_detail, together.couch_places, together.couch_flat = flows
 together.internet = 326
 together.knock = 250

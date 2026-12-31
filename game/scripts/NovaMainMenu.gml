@@ -28,6 +28,7 @@ function NovaMenu_Init() {
     Update = NovaUpdate_State();
     Draft = NovaSetup_Empty();
     SetupParent = "home";
+    SaveErrorParent = "home";
     SetupPlayer = 0;
     ChallengePage = 0;
     ChallengeList = NovaList_New();
@@ -125,7 +126,8 @@ function NovaMenu_QuitStep(close) {
 
 function NovaMenu_HomeRows() {
     var rows = ["new", "player"];
-    if (beyond_couch_can() || beyond_net_can()) array_push(rows, "together");
+    if (beyond_couch_can()) array_push(rows, "couch");
+    if (beyond_net_can()) array_push(rows, "network");
     array_push(rows, "options");
     if (beyond_can_quit()) array_push(rows, "quit");
     if (is_struct(NovaSave_Of(global.UserIndex))) array_insert(rows, 0, "continue");
@@ -133,6 +135,7 @@ function NovaMenu_HomeRows() {
 }
 
 function NovaMenu_Continue() {
+    SaveErrorParent = Page;
     var save = NovaSave_Of(global.UserIndex);
     if (!NovaSave_Complete(save) || (global.SaveVersionCheck && save.GameVersion != VERSION)) {
         NovaMenu_Go("save-error", 0);
@@ -173,6 +176,7 @@ function NovaMenu_Close() {
             NovaMenu_Go(SetupParent);
             break;
         case "challenges": case "replace": NovaMenu_Go("setup"); break;
+        case "save-error": NovaMenu_Go(SaveErrorParent); break;
         case "player": NovaMenu_Go("players"); break;
         case "rename": NovaMenu_Go("player"); break;
         case "credits": case "benchmark": NovaMenu_Go("options"); break;
@@ -195,10 +199,11 @@ function NovaMenu_Confirm() {
                 case "continue": NovaMenu_Continue(); break;
                 case "new": NovaSetup_Open(); break;
                 case "player": NovaMenu_Go("players", NovaPlayers_RowOf(global.UserIndex)); break;
-                case "together":
-                    NovaMenu_Go("together");
-                    if (!beyond_net_can()) NovaTogether_Go("couch");
+                case "couch":
+                    NovaMenu_Go("together", 0);
+                    NovaTogether_Go("couch");
                     break;
+                case "network": NovaMenu_Go("together", 0); break;
                 case "options":
                     Options.page = "list";
                     NovaMenu_Go("options", 0);
@@ -398,10 +403,25 @@ function NovaHome_RowName(row) {
         case "continue": return Say("menus.home.continue");
         case "new": return Say("menus.home.new");
         case "player": return Say("menus.home.player");
-        case "together": return Say("together.title");
+        case "couch": return Say("together.couch");
+        case "network": return NovaTogether_Title();
         case "options": return Say("menus.options");
         case "quit": return Say("menus.home.quit");
     }
+}
+
+// Leave Change player readable even beside eight wide letters. Only this row abbreviates the name.
+function NovaHome_PlayerName(name, width) {
+    if (NovaUI_TextWidth(name, 0.95) <= width) return name;
+    var shown = "";
+    for (var i = 1; i < string_length(name); i++) {
+        var next = string_ord_at(name, i + 1);
+        if (next >= $0300 && next <= $036F) continue; // keep an accent with its letter
+        var short_name = string_copy(name, 1, i) + "…";
+        if (NovaUI_TextWidth(short_name, 0.95) > width) break;
+        shown = short_name;
+    }
+    return shown;
 }
 
 function NovaHome_DrawRows(summary, fit) {
@@ -413,7 +433,8 @@ function NovaHome_DrawRows(summary, fit) {
         if (seen <= 0) continue;
         ui.alpha = before * seen;
         // The name of a row gives way to what stands at its end
-        var name = NovaHome_RowName(rows[i]), goes_on = rows[i] == "continue", told = goes_on ? Say("menus.floor", {number: summary.floor}) : (rows[i] == "player" ? summary.name : "");
+        var name = NovaHome_RowName(rows[i]), goes_on = rows[i] == "continue", told = goes_on ? Say("menus.floor", {number: summary.floor}) : "";
+        if (rows[i] == "player") told = NovaHome_PlayerName(summary.name, layout.rows_w - 24 - NovaUI_TextWidth(name, 0.8));
         var wide = layout.rows_w - 20 - (told == "" ? 0 : NovaUI_TextWidth(told, 0.95) + 4);
         NovaUI_Row(layout.rows_x + 10, py, layout.rows_w - 20, step - 3, name, i == Focus, "", NovaUI_Fitting(name, wide, 1.25));
         var rtl = beyond_right_to_left(name);

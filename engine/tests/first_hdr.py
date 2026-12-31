@@ -19,7 +19,7 @@ from scene import fill_memory  # noqa: E402
 FIRST = 900  # The step at which the menu is opened. The driver may still be making shaders for the title before that.
 UP, DOWN, CONFIRM, START, RIGHT_SHOULDER = 12, 13, 1, 9, 5
 # To `Options > Display > HDR`. It is the third row from below, and how many are above it depends on the display.
-WAY = [START, DOWN, DOWN, DOWN, CONFIRM, RIGHT_SHOULDER, UP, UP, UP, CONFIRM]
+WAY = [START, UP, UP, CONFIRM, RIGHT_SHOULDER, UP, UP, UP, CONFIRM]
 SILENT, KNOWN = 5000, 3000  # milliseconds at most without an answer, and until the first picture when the driver knows the shaders
 SAID = re.compile(r'There is a new OpenGL context, (.*)\. The first picture in it came after (\d+) ms, and until then the window answered at least every (\d+) ms')
 mistakes = []
@@ -33,7 +33,7 @@ def check(good, what):
 
 def play(program, pack, folder, size, name):
     """Gives how long the first picture in the new context took and how long the window did not answer, in milliseconds."""
-    presses = [(FIRST + 14 * number + (60 if number > 3 else 0), button) for number, button in enumerate(WAY)]
+    presses = [(FIRST + 14 * number + (60 if number > 2 else 0), button) for number, button in enumerate(WAY)]
     end = presses[-1][0] + 500
     (folder / 'savedata').mkdir(exist_ok=True)
     (folder / 'savedata/options.ini').write_text('[Display]\nHD2D="1"\nHDR="0"\n')

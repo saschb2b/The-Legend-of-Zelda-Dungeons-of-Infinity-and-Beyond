@@ -101,7 +101,7 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 New Nintendo 3DS supports one player only.
 
-**On one screen.** With local co-op, press a button on another controller. Another hero steps out of Link with their own colour and sign. HD-2D fits at least two players even on slow devices. The flat view fits up to four.
+**On one device**, choose **Split-screen co-op** in the main menu. The page shows how many people can play in your current view. Start a new adventure or continue your save. During play, press the button shown on another controller. Your friend’s hero steps out of Link with a colour and a sign of their own. The flat view can fit up to four players.
 
 **Pick your look when you join.** Find the card with your coloured stones. Use the buttons beside the hero to browse, then choose **Play**. To keep your usual look, press Back, start walking or let the card close. Each guest chooses just for this visit. The host keeps their hero. See [custom outfits](CUSTOM-FILES.md#playing-together) for your own pictures.
 
@@ -109,13 +109,13 @@ New Nintendo 3DS supports one player only.
 
 **Touch buttons with a controller.** Tap during play to bring back the buttons. Tapping a menu still chooses what you touch. On Android the screen and your controller play the same hero. Press a button or push a stick on your controller to hide the touch buttons again. A friend can join with another controller. On other touch screens a friend can also join by using the touch buttons while you play with the controller.
 
-**On separate devices**, up to four of you can play. Everyone needs the same version. On the same home network, use the installed game. Over the internet, use the Windows, macOS or Linux download.
+**On separate devices**, up to four of you can play. Everyone needs the same version. Open **Online co-op** in the main menu to play on your home network or over the internet. If the menu says **LAN co-op**, everyone must be on the same home network.
 
-**Together goes straight to On one screen?** That copy has no network play. In the browser, download the game for each device first. If you already have the game installed, check the version on each device and get the [latest release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest).
+**Only Split-screen co-op?** This edition has no network play. In the browser and on Xbox you can play together on one device. For separate devices, [download the game](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest) on each one. For internet play, use the Windows, macOS or Linux download.
 
-1. **Invite a friend.** In the main menu, choose **Together > Invite a friend**. Your adventure starts or continues. Already playing alone? Pause and choose **Invite a friend**.
+1. **Host.** Choose **Invite a friend**. Your adventure starts or continues. Already playing alone? Pause and choose **Invite a friend**.
 2. **Share the code.** If you’re in different homes, look below the four pictures for **Over the internet too**. If it appears, press the button beside it and answer **Yes** to **Play over the internet?** The game remembers your answer. Tell your friends the four picture names from left to right. Keep the invitation open while you wait.
-3. **Join a friend.** Each friend chooses **Together > Join a friend** in the main menu. Move left or right to pick a picture and up or down to change it. Match all four in order and choose **Join**. The game searches at home first. To play online, answer **Yes** to **Play over the internet?** if asked.
+3. **Join a friend.** Each friend opens the network co-op menu and chooses **Join a friend**. Move left or right to pick a picture and up or down to change it. Match all four in order and choose **Join**. The game searches at home first. To play online, answer **Yes** to **Play over the internet?** if asked.
 4. **Let your friends in.** When the game says a friend wants to join, the host checks the name and chooses **Yes** for each friend. **No** is selected first.
 
 **No game with this code.** If you declined internet play earlier, choose **Over the internet too** on this page to search online. To fix a wrong picture, choose **Try again**, correct the code and choose **Join**.

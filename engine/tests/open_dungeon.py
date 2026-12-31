@@ -80,7 +80,7 @@ def profile(folder):
 
 def menus(args, root, env, relay, service):
     # Same controller presses to open Online co-op, once without the trial socket.
-    home = '60:13:63,68:13:71,76:1:79'
+    home = '60:13:63,68:13:71,76:13:79,84:1:87'
     select = ',104:13:107,112:13:115,140:1:143'
     # Accept the default No, return to the list and go Back before a separate launch chooses Yes.
     cases = [('ordinary', '', '90', 100), ('decline', select + ',172:1:175,204:0:207', '90,130,160,190,220', 230),
@@ -106,7 +106,12 @@ def menus(args, root, env, relay, service):
             subprocess.run(call, check=True, stdout=stream, stderr=subprocess.STDOUT, env=settings, timeout=90,
                            pass_fds=(line.fileno(),) if after else ())
         text = (folder / 'output.txt').read_text(errors='replace')
+        assert '[state] 90 menu together choose off' in text, 'network choice from the title'
+        choices = ''.join(line.split(' ', 9)[-1] for line in text.splitlines() if line.startswith('[text] 90 '))
+        assert 0 <= choices.find('Invite a friend') < choices.find('Join a friend'), 'Invite then Join'
         assert ('Open dungeon' in text) == after, 'trial visibility'
+        if after:
+            assert choices.index('Join a friend') < choices.index('Open dungeon'), 'trial after Join'
         assert '[stage] 2 the menu' in text and 'script error' not in text, 'title'
         if name == 'decline':
             assert '[state] 190 menu together choose off' in text and '[state] 220 menu home' in text, 'No then Back'

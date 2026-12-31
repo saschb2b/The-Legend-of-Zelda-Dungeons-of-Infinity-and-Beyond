@@ -89,7 +89,7 @@ def menu_buttons(host, code, wait=0):
     if host:
         return ('282:8:285,302:13:305,310:13:313,318:13:321,354:1:357,'
                 f'{389+wait}:13:{392+wait},{397+wait}:1:{400+wait},{775+wait}:14:{796+wait}'), 400 + wait
-    buttons = ['60:13:63', '68:13:71', '76:1:79', '104:13:107', '112:1:115']
+    buttons = ['60:13:63', '68:13:71', '76:13:79', '84:1:87', '104:13:107', '112:1:115']
     at = 150
     for wheel, thing in enumerate(map(int, code.split('-'))):
         change = (thing - wheel + 6) % 12 - 6
