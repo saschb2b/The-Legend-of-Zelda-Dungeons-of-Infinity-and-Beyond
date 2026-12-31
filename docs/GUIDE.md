@@ -273,6 +273,7 @@ Keep these unless the requested change revises them. Look and size of pages: key
 - **Players:** Delete stands only on the player's page. Continue goes on with the chosen player's save.
 - **Saving** happens only at Save Tents. What is saved stays until the next tent, a new adventure, death or victory. Death is written at once, so closing the game brings nobody back. After saving one can keep playing. Whatever quits the game says what is lost. What ends it without asking takes nothing away: *Continue* then leads [to the beginning of the floor](../engine/docs/MENUS.md#saved-at-the-stairs).
 - **The picture:** the whole 256x224 playfield in 4:3 on every screen, its camera never widened. Around it the HD-2D view shows the place, nothing that helps. Options: square pixels, whole steps, [behind Link](../engine/docs/VIEW.md#an-eye-behind-the-player).
+- **Split screen** under Display starts on Dynamic. On one device, Always split keeps a view for each player even when they fight side by side ([shared scenes and games](../engine/docs/PARTY.md#their-picture)).
 - **In every window** what a player looks at in a fight stands at the picture, never in the corners ([INTERFACE.md](../engine/docs/INTERFACE.md#in-every-window)).
 - **The status display** stays through the way from room to room. Four-digit rupees and full rows of hearts fit. No hint for what the player cannot do.
 - **Side panels** stand beside or below the picture where they fit. Elsewhere the status button lets them come in over it, and they start closed.

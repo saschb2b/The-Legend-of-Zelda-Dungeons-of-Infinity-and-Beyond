@@ -8,6 +8,7 @@ function NovaOptions_DrawPicture(state, row, x, y, width, height) {
     }
     var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "camera", "shoulder", "crt", "square_pixels", "integer_scale"], row);
     if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
+    else if (row == "split_screen") NovaOptions_DrawSplit(x, y, width, height);
     else if (row == "run_timer") NovaTimer_DrawSample(x, y, width, height);
     else if (row == "frame_rate") NovaPace_DrawSample(x, y, width, height);
     else if (row == "smooth_motion") NovaSmooth_DrawSample(x, y, width, height);
@@ -309,6 +310,20 @@ function NovaOptions_DrawStage(x, y, width, height) {
     NovaStage_Draw(middle, ground, wide, wide * 0.30, 4, 0, 0, wide * 0.5);
     NovaStage_Beam(middle, y + 1, ground + 3, wide * 0.8, 1, 6);
     return {x: middle, y: ground};
+}
+
+// The same two heroes up close, with one view or a view each.
+function NovaOptions_DrawSplit(x, y, width, height) {
+    var count = global.NovaAlwaysSplit ? 2 : 1, wide = width / count, scale = min(1.8, (wide - 16) / 44, height / 54);
+    for (var i = 0; i < count; i++) {
+        var stage = NovaOptions_DrawStage(x + i * wide, y, wide, height);
+        for (var who = 0; who < 2; who++) {
+            var px = stage.x + (who == 0 ? -11 : 11) * scale;
+            NovaOptions_DrawHero(who == 0 ? LinkCharacter.Link : LinkCharacter.Fox, NovaFigure_Walking(), px, stage.y, scale);
+            if (count == 1 || who == i) NovaPartyStatus_Stones(px, stage.y - 30 * scale, who, 1);
+        }
+    }
+    if (count == 2) NovaUI_LineDown(x + wide, y, height, 1, NovaGold);
 }
 
 // Moving bars: waves for music, beats for sounds. `value` from 0 to 10

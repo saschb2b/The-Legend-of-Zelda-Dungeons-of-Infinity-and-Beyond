@@ -9,6 +9,7 @@ global.NovaDarkRooms = 0;
 global.NovaDoorLight = true;
 global.NovaSquarePixels = false;
 global.NovaRunTimer = false;
+global.NovaAlwaysSplit = false;
 global.NovaShoulder = 0;
 global.NovaIntegerScale = false;
 global.NovaHDView = true;
@@ -54,6 +55,7 @@ function NovaOptions_ReadDevice() {
     global.NovaVibration = clamp(round(ini_read_real("Audio", "Vibration", 5)), 0, 10);
     global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
     global.NovaRunTimer = ini_read_real("Display", "RunTimer", 0) == 1;
+    global.NovaAlwaysSplit = ini_read_real("Display", "AlwaysSplit", 0) == 1;
     global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
     global.NovaHDView = ini_read_real("Display", "HD2D", 1) == 1;
     global.NovaHDQuality = clamp(round(ini_read_real("Display", "HD2DQuality", 0)), 0, 4);
@@ -184,7 +186,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "shoulder");
             if (global.NovaHDView || complete) array_push(rows, "hd2d_quality", "hd2d_blur", "extended_view");
             if (!global.NovaHDView || complete) array_push(rows, "crt");
-            array_push(rows, "square_pixels", "integer_scale", "gore", "run_timer");
+            array_push(rows, "square_pixels", "integer_scale", "gore", "run_timer", "split_screen");
             if (NovaWindow_Choice()) array_push(rows, "full_screen");
             rows = array_concat(rows, NovaSmooth_Rows(complete), NovaLimit_Rows(complete), NovaHDR_Rows(complete));
             array_push(rows, "frame_rate");
@@ -255,6 +257,7 @@ function NovaOption_Info(row) {
         case "extended_view": return {label: Say("options.extended_view"), kind: "choice", names: SayAll("options.extended_view"), fallback: 0, help: Say("options.extended_view.help")};
         case "crt": return {label: Say("options.crt"), kind: "toggle", fallback: 0, help: Say("options.crt.help")};
         case "square_pixels": return {label: Say("options.square_pixels"), kind: "toggle", fallback: 0, help: Say("options.square_pixels.help")};
+        case "split_screen": return {label: Say("options.split_screen"), kind: "choice", names: SayAll("options.split_screen"), fallback: 0, help: Say("options.split_screen.help")};
         case "run_timer": return {label: Say("options.run_timer"), kind: "toggle", fallback: 0, help: Say("options.run_timer.help")};
         case "integer_scale": return {label: Say("options.integer_scale"), kind: "toggle", fallback: 0, help: Say("options.integer_scale.help")};
         case "gore": return {label: Say("options.gore"), kind: "toggle", fallback: 1, help: Say("options.gore.help")};
@@ -317,6 +320,7 @@ function NovaOption_Get(row) {
         case "extended_view": return global.NovaExtendedView;
         case "square_pixels": return global.NovaSquarePixels ? 1 : 0;
         case "run_timer": return global.NovaRunTimer ? 1 : 0;
+        case "split_screen": return global.NovaAlwaysSplit ? 1 : 0;
         case "integer_scale": return global.NovaIntegerScale ? 1 : 0;
         case "full_screen": return window_get_fullscreen() ? 1 : 0;
         case "smooth_motion": return global.NovaSmooth.wish;
@@ -432,6 +436,10 @@ function NovaOption_Set(row, value) {
         case "run_timer":
             global.NovaRunTimer = value == 1;
             NovaOption_Write("Display", "RunTimer", value);
+            break;
+        case "split_screen":
+            global.NovaAlwaysSplit = value == 1;
+            NovaOption_Write("Display", "AlwaysSplit", value);
             break;
         case "integer_scale":
             global.NovaIntegerScale = value == 1;

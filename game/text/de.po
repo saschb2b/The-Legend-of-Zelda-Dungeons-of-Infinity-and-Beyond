@@ -5146,6 +5146,26 @@ msgctxt "options.run_timer.help"
 msgid "Show the time that counts towards your best time."
 msgstr "Zeigt die Zeit, die für deine Bestzeit zählt."
 
+#. Options > Display. One line for how local players share a screen.
+msgctxt "options.split_screen"
+msgid "Split screen"
+msgstr "Splitscreen"
+
+#. Split screen. Short choice. Nearby players share a view.
+msgctxt "options.split_screen.1"
+msgid "Dynamic"
+msgstr "Dynamisch"
+
+#. Split screen. Short choice. Each local player keeps a separate view.
+msgctxt "options.split_screen.2"
+msgid "Always split"
+msgstr "Immer"
+
+#. Options > Display. Two lines below Split screen, or seven beside it on a phone.
+msgctxt "options.split_screen.help"
+msgid "In local co-op, Dynamic joins your views when you get close. Always split keeps a view for each player."
+msgstr "Spielt ihr an einem Gerät, zeigt „Dynamisch“ euch ein Bild, wenn ihr euch nähert. „Immer“ hält die Bilder getrennt."
+
 msgctxt "options.gore"
 msgid "Blood and remains"
 msgstr "Blut und Überreste"
