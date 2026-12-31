@@ -16,6 +16,7 @@ from zlib import error as ZlibError
 
 import changelog
 import shared
+import xbox
 from shared import ROOT, Problem, near
 
 NAME = 'Dungeons-of-Infinity-and-Beyond'
@@ -130,6 +131,12 @@ class Trials:
         if not image.is_file() or not image.stat().st_size or not package.is_file():
             raise Problem('The Mac disk image and ZIP must arrive together')
         check_mac_zip(package, self.it.version)
+
+    def try_xbox(self):
+        try:
+            xbox.check(self.it.files / xbox.ASSET, self.it.version)
+        except ValueError as error:
+            raise Problem(str(error)) from error
 
     def try_linux(self):
         self.start('linux', self.package('-Linux.AppImage'), '--version', self.it.version, '--epic')

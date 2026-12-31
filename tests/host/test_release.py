@@ -356,7 +356,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('start (linux): failure', self.step('files', VERSION))
         self.assertFalse((self.place / 'files').exists())
         self.answers['run view'] = json.dumps(right | {'jobs': [{'name': 'mac-arm', 'conclusion': 'cancelled'}]})
-        self.assertIn('8 files', self.step('files', VERSION))
+        self.assertIn('9 files', self.step('files', VERSION))
         self.assertIn('run download 5 --name release-v', ' '.join(self.asked))
         self.answers['api'] = json.dumps({'artifacts': []})
         ready = [{'name': name, 'conclusion': 'success'} for name in ('CI gate', 'iphone')]
@@ -369,7 +369,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('Wait for the Mac', self.step('mac', VERSION))
         self.answers['api'] = json.dumps({'artifacts': [{'expired': False}]})
         self.answers['run view'] = json.dumps(right | {'jobs': [{'name': 'simulator (iPad)', 'conclusion': 'failure'}]})
-        self.assertIn('8 files', self.step('files', VERSION))
+        self.assertIn('9 files', self.step('files', VERSION))
         self.answers['run view'] = json.dumps(right)
         self.asked.clear()
 

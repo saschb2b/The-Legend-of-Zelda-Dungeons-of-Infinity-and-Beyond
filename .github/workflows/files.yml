@@ -62,13 +62,13 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{android,handheld,linux,switch,windows}'
+          pattern: '{android,handheld,linux,switch,windows,xbox}'
           path: packages
           run-id: ${{ inputs.run }}
           github-token: ${{ github.token }}
       - name: Check that the games can play together
         run: |
-          files=(packages/{android,handheld,linux,switch,windows}/rules.txt)
+          files=(packages/{android,handheld,linux,switch,windows,xbox}/rules.txt)
           grep -H -E '^[0-9a-f]{8}$' "${files[@]}"
           for file in "${files[@]}"; do cmp packages/linux/rules.txt "$file"; done
           rm "${files[@]}"
@@ -80,7 +80,7 @@ jobs:
       - name: Put the files together with their checksums
         run: |
           mkdir release
-          mv packages/{android,handheld,linux,switch,windows}/* release
+          mv packages/{android,handheld,linux,switch,windows,xbox}/* release
           cd release
           sha256sum Dungeons-* > SHA256SUMS.txt
           cat SHA256SUMS.txt

@@ -20,7 +20,7 @@ class SystemsTests(unittest.TestCase):
                              (['engine/sound/browser/speaker.cpp'], ['web']), (['platforms/browser/sound.js', 'platforms/browser/speaker.js'], ['web']),
                              (['platforms/docker/windows.Dockerfile', 'platforms/apk/make.sh'], ['android', 'windows']), (['platforms/licenses/switch/zlib.txt'], ['switch']),
                              (['engine/system/screen_ios.mm'], ['apple']), (['tests/platforms/test_packages.py', 'platforms/site.py'], []), (['platforms/build.py'], ['linux']),
-                             (['engine/view/driver_trial.h'], ['apple']), (['platforms/recomplauncher.json'], ['linux', 'windows', 'apple'])):
+                             (['tools/xbox.ps1'], ['xbox']), (['engine/view/driver_trial.h'], ['apple']), (['platforms/recomplauncher.json'], ['linux', 'windows', 'apple'])):
             with self.subTest(files=files):
                 self.assertEqual(systems.wanted('pull_request', 'things/pots', lambda: files, None), found)
 
@@ -40,6 +40,7 @@ class SystemsTests(unittest.TestCase):
     def test_what_the_jobs_after_it_read(self):
         self.assertEqual(systems.told([], '0.0.0'), {})
         self.assertEqual(systems.told(['apple'], '0.0.0'), {'version': '0.0.0', 'apple': 'true'})
+        self.assertEqual(systems.told(['xbox'], '3.1.2'), {'version': '3.1.2', 'xbox': 'true'})
         self.assertEqual(systems.told(['android'], '0.0.0'), {'version': '0.0.0', 'packages': '["android"]'})  # GitHub has no phone to start it on
         said = systems.told([*systems.OWN], '3.0.0')
         self.assertEqual({*json.loads(said['packages'])}, {*build.TARGETS} - {'macos', 'ios'})
