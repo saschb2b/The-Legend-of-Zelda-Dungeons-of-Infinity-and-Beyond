@@ -40,7 +40,8 @@ if(SurfaceH > 0){
 
 	for(var i = 0; i < DialogueLen; i++){
 		var _Y = SurfaceY + (i * 16);
-		draw_text(_X, _Y, DialogueArray[i]);
+		var _Right = !CenterText && beyond_right_to_left(DialogueArray[i]);
+		draw_text(_Right ? max(0, SurfaceW - string_width(DialogueArray[i])) : _X, _Y, DialogueArray[i]);
 	}
 
 	//The answers in a row, an arrow before the one that is chosen (NovaAnswer.gml)
@@ -49,7 +50,7 @@ if(SurfaceH > 0){
 		var _AnswersY = _Y + (DialogueLen mod 3 == 2 ? 16 : 24);
 		var _Row = NovaAnswer_FlatRow(_Words, ScriptCode == DBScriptCode.Dialogue_ChessEnd ? 4 : 3);
 		draw_set_halign(fa_center);
-		draw_text(BoxCenter, _AnswersY, _Row.text);
+		beyond_draw_letters(BoxCenter, _AnswersY, _Row.text, 1);
 		draw_text(BoxCenter + _Row.arrows[InputChoice], _AnswersY, chr(136));
 	}
 

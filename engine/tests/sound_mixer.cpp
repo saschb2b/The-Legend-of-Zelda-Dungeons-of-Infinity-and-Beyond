@@ -469,7 +469,7 @@ std::vector<uint8_t> with_loop(std::vector<uint8_t> file) {
         if (i < page.begin + 22 || i >= page.begin + 26) sum ^= uint32_t(file[i]) << 24;
         for (int bit = 0; bit < 8; ++bit) sum = sum << 1 ^ (sum >> 31) * 0x04c11db7;
     }
-    memcpy(file.data() + page.begin + 22, &sum, sizeof sum);
+    write_little(file.data() + page.begin + 22, sum);
     return file;
 }
 

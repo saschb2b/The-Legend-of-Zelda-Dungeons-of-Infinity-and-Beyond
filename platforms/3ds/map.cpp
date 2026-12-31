@@ -1,0 +1,49 @@
+// Read the sprite made by Map_UpdateExploredRooms. No room list, hidden rooms or door layer.
+#include "panel.h"
+
+#include "library/engine.h"
+#include "script/instance.h"
+#include "view/read.h"
+
+namespace beyond::ctr {
+
+void update_panel(Engine& engine) {
+    static const int hud_object = find_object(engine.game, "oHUD"), hero_object = find_object(engine.game, "oLink");
+    auto& globals = engine.scripts.globals();
+    Instance* hud = hud_object >= 0 ? engine.world.first(hud_object) : nullptr;
+    Instance* hero = hero_object >= 0 ? engine.world.first(hero_object) : nullptr;
+    static PanelClock clock;
+    const auto hide = [] {
+        clock.advance(-1);
+        hide_panel();
+    };
+    if (!hud || !hud->visible || !hero || read_number(hud->find("MainAlpha"), 0) <= 0 || read_whole(globals.find("MapHidden"), 1)) return hide();
+    const auto member = [&](const Value* owner, const char* name) { return read_member(owner, engine.memory.names.number(name)); };
+    const Value* level = globals.find("Level");
+    const int sprite = read_whole(member(level, "Map_Sprite_Explored"), -1);
+    auto& draw = engine.drawing;
+    const Drawing::Sprite* sheet = draw.find_sprite(sprite);
+    if (!sheet || !sheet->made || sheet->width != kMap || sheet->height != kMap || sheet->pictures.size() != 1) return hide();
+    const int texture = sheet->pictures[0].texture;
+    if (draw.graphics.width(texture) != kMap || draw.graphics.height(texture) != kMap) return hide();
+    switch (clock.advance(read_whole(member(level, "Index"), -1))) {
+        case PanelClock::kHide: return hide_panel();
+        case PanelClock::kKeep: return;
+        case PanelClock::kUpdate: break;
+    }
+    static Explored explored;
+    explored.fill(0);
+    draw.graphics.read(texture, {0, 0, kMap, kMap}, explored.data());
+    const bool inside = read_whole(hero->find("House_Inside"), 0) != 0;
+    const auto position = [&](float location, const char* outside) {
+        const double coordinate = inside ? read_number(hero->find(outside), -1) : location;
+        return coordinate >= 0 && coordinate < kMap * 8 ? static_cast<int>(coordinate / 8) : -1;
+    };
+    const Value* items = member(globals.find("Inventory"), "ItemData");
+    const auto amount = [&](int item) { return read_whole(member(read_item(items, item), "Amount"), -1); };
+    constexpr int kKeys = 20, kRupees = 40;  // ItemClass in __Items.gml
+    show_panel(explored, {position(hero->x, "House_OldX"), position(hero->y, "House_OldY"),
+                          read_whole(member(level, "RoomsVisted"), -1), amount(kKeys), amount(kRupees)});
+}
+
+}  // namespace beyond::ctr

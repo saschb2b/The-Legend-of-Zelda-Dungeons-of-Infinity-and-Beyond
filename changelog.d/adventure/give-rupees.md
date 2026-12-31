@@ -1,0 +1,1 @@
+- **Give a nearby friend rupees from your own purse.** Open your inventory and follow **Give rupees** to the purse. Choose your friend and the amount, then confirm. They can keep playing or buy what they need at the shop.

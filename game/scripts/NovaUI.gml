@@ -12,7 +12,7 @@
 //   NovaUI_End()                      back to what was before
 //   global.NovaUI.alpha               opacity of everything that follows, 1 after every Begin
 //   global.NovaUI.more                how much higher than 300 units a page is (NovaMenuHigh.gml), 0 after every Begin
-//   global.NovaUI.written             letters right of this x are not written yet, NovaWhole for all of them
+//   global.NovaUI.written             the leading edge of a line, writing is 1 to the right and -1 to the left
 //   global.NovaUI.ink                 the colours of letters on something light (NovaWritten.gml), undefined on glass
 //
 //   NovaUI_Panel(x, y, w, h)          dark glass with a line of gold. NovaUI_Glass draws it in one of the other kinds
@@ -82,7 +82,7 @@ function NovaUI_Uniforms(ui) {
 
 function NovaUI_Init() {
     if (global.NovaUI != undefined) return;
-    var ui = {scale: 1, pixels: 1, x: 0, y: 0, more: 0, alpha: 1, written: NovaWhole, ink: undefined, lettering: NovaLettering.Classic, stack: [], backdrop: -1, backdrop_ends: false};
+    var ui = {scale: 1, pixels: 1, x: 0, y: 0, more: 0, alpha: 1, written: NovaWhole, writing: 1, ink: undefined, lettering: NovaLettering.Classic, stack: [], backdrop: -1, backdrop_ends: false};
     ui.letters = font_add_letters(sNovaLetters, -5);
     ui.serif = font_add_letters(sNovaSerif, -20);
     ui.kerning = NovaUI_Kerning(NovaUI_SerifPairs());
@@ -320,8 +320,9 @@ function NovaUI_Button(x, y, width, height, label, chosen = false, size = 1.25, 
 // A row of a list with a value at its right end. The cursor shows which one is chosen
 function NovaUI_Row(x, y, width, height, label, chosen = false, value = "", size = 1.25, alpha = 1) {
     var text_y = y + (height - 11 * size) / 2 - 2 * size;
-    NovaUI_Text(x, text_y, label, size, chosen ? c_white : NovaQuiet, 0, alpha);
-    if (value != "") NovaUI_Text(x + width, text_y, value, size, chosen ? NovaGold : NovaQuiet, 1, alpha);
+    var rtl = beyond_right_to_left(label);
+    NovaUI_Text(rtl ? x + width : x, text_y, label, size, chosen ? c_white : NovaQuiet, rtl ? 1 : 0, alpha);
+    if (value != "") NovaUI_Text(rtl ? x : x + width, text_y, value, size, chosen ? NovaGold : NovaQuiet, rtl ? 0 : 1, alpha);
 }
 
 // One name in a row of pages. The open one stands in gold over a line with a diamond. Answers its width

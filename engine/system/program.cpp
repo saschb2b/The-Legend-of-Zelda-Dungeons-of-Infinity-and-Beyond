@@ -15,6 +15,8 @@
 #include "system/switch.h"
 #elif defined(__vita__)
 #include "system/vita.h"
+#elif defined(__WIIU__)
+#include <SDL.h>
 #else
 #include <fcntl.h>
 #include <signal.h>
@@ -53,7 +55,7 @@ static void take_libraries_of_windows() {
     if (found) reinterpret_cast<Choose>(reinterpret_cast<void*>(found))(LOAD_LIBRARY_SEARCH_SYSTEM32);
 }
 
-#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX) && !defined(__SWITCH__) && !defined(__vita__)
+#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX) && !defined(__SWITCH__) && !defined(__WIIU__) && !defined(__3DS__) && !defined(__vita__)
 
 constexpr int kCrashSignals[] = {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT};
 
@@ -99,7 +101,7 @@ void find_console() {
     if ((!wants_output && !wants_errors) || !AttachConsole(ATTACH_PARENT_PROCESS)) return;
     if (wants_output) freopen("CONOUT$", "w", stdout);
     if (wants_errors) freopen("CONOUT$", "w", stderr);
-#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX) && !defined(__SWITCH__) && !defined(__vita__)
+#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX) && !defined(__SWITCH__) && !defined(__WIIU__) && !defined(__3DS__) && !defined(__vita__)
     // Some launchers give a program none of the three. The next files that it opens would get their numbers, and whatever it says would go into those.
     for (const int number : {STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO}) {
         if (fcntl(number, F_GETFD) < 0) open("/dev/null", O_RDWR);  // takes the first number that is free
@@ -115,14 +117,19 @@ void hurry(bool) {}
 void begin_program() { hold_switch(); }
 void end_program() { let_switch_go(); }
 void hurry(bool much_to_do) { hurry_switch(much_to_do); }
+#elif defined(__WIIU__)
+// SDL owns ProcUI and the scan buffers. Let its event pump release and reacquire them.
+void begin_program() { SDL_SetHint(SDL_HINT_RENDER_DRIVER, "WiiU GX2"); }
+void end_program() { SDL_Quit(); }
+void hurry(bool) {}
 #else
 void begin_program() {
-#if !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX)
+#if !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX) && !defined(__3DS__)
     watch_for_crashes();
 #endif
 #if defined(_WIN32) && !defined(BEYOND_XBOX)
     take_libraries_of_windows();
-#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX)
+#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX) && !defined(__3DS__)
     signal(SIGPIPE, SIG_IGN);  // A launcher that has started it may close first. Then nobody reads what the program says, and it goes on.
 #endif
     take_own_pages();

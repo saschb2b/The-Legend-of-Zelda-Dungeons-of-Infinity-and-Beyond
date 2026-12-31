@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <ctime>
+#include <string_view>
 #include <utility>
 
 #include "core/log.h"
@@ -13,6 +14,14 @@ namespace beyond {
 namespace {
 
 constexpr size_t kPiece = 64 * 1024;
+
+std::string display_folder(const std::string& folder) {
+#if defined(__WIIU__)
+    constexpr std::string_view root = "fs:/vol/external01";
+    if (folder.compare(0, root.size(), root) == 0) return "SD:" + folder.substr(root.size());
+#endif
+    return folder;
+}
 
 // "3 January 2021", as the device sees it.
 std::string today() {
@@ -26,7 +35,7 @@ std::string today() {
 }  // namespace
 
 Arrival::Arrival(const Texts& texts, Request request)
-    : texts_(&texts), request_(std::move(request)), start_(texts, {request_.folder, request_.fingers}), since_(Clock::now()) {}
+    : texts_(&texts), request_(std::move(request)), start_(texts, {display_folder(request_.folder), request_.fingers}), since_(Clock::now()) {}
 
 Arrival::Story Arrival::story() const { return {package_.empty(), done_, Clock::now() - since_, start_.trouble()}; }
 

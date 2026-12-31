@@ -141,13 +141,13 @@ Value buffer_write(Call& call) {
     Bytes piece = {number, size_of(type)};
     if (type == kF32) {
         const float real = call.single(2);
-        memcpy(number, &real, sizeof real);
+        write_little(number, real);
     } else if (type == kF64) {
         const double real = call.real(2);
-        memcpy(number, &real, sizeof real);
+        write_little(number, real);
     } else if (piece.size > 0) {
         const int64_t whole = type == kBool ? call.yes(2) : call.int64(2);
-        memcpy(number, &whole, sizeof whole);
+        write_little(number, whole);
     } else if (type == kString || type == kText) {
         const Text& text = call.text(2);
         piece = {reinterpret_cast<const uint8_t*>(text.data()), text.size + (type == kString ? size_t{1} : 0)};  // with the 0 behind it

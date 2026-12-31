@@ -41,7 +41,7 @@ function LinkSprites_Load(){
 	NovaCustom_Dress();
 }
 
-function LinkSprites_Construct(_CharacterIndex, _Outfit = undefined){
+function LinkSprites_Construct(_CharacterIndex, _Outfit = undefined, _MapDye = noone){
 
 	// A friend's picture uses the same poses in a separate drawing pass.
 	var SpriteSheet = _Outfit == undefined ? global.LinkCharacterSpr[_CharacterIndex] : _Outfit;
@@ -3266,7 +3266,10 @@ function LinkSprites_Construct(_CharacterIndex, _Outfit = undefined){
 		surface_set_target(SprSurface);
 
 		draw_clear_alpha(c_black, 0.0);
+		// A guest's picture is drawn over the ordinary map. Only this local marker wears the guest's colour.
+		if(_MapDye != noone) PixelRender(false, false, true, _MapDye, 1, false, []);
 		draw_sprite_part(SpriteSheet, 0,   16, 0,   16, 16,   0, 0);
+		if(_MapDye != noone) shader_reset();
 		global.LinkSpr_MapIcon = sprite_create_from_surface(SprSurface, 0, 0, SprW, SprH, false, false, 8, 21);
 
 		surface_reset_target();

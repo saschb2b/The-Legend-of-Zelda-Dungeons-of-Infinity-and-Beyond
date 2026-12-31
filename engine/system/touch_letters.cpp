@@ -5,6 +5,7 @@
 #include <iterator>
 #include <string>
 
+#include "core/reading_order.h"
 #include "core/text.h"
 
 namespace beyond {
@@ -54,7 +55,8 @@ const TouchLetters::Letter* TouchLetters::find(uint32_t character) const {
 }
 
 TouchWord TouchLetters::write(std::string_view text, bool turkish) const {
-    const std::string capitals = to_capitals(text, turkish);
+    std::string capitals = to_capitals(text, turkish);
+    if (right_to_left(capitals)) capitals = visual_line(capitals);
     TouchWord word;
     const Letter* before = nullptr;
     for (size_t at = 0; at < capitals.size();) {

@@ -83,6 +83,12 @@ VorbisStream* Mixer::take_stream(const Sound& sound) {
 // Lets the sound thread decode a short sound for all voices to come.
 void Mixer::prepare_samples(Sound& sound) {
     if (sound.wants_samples || !sound.is_short()) return;
+#if defined(__3DS__)
+    // Keep room for the floor and its pictures. The remaining sounds use the ordinary streaming path.
+    const size_t bytes = size_t(sound.channels) * size_t(sound.frames) * sizeof(int16_t);
+    if (bytes > sample_bytes_left_) return;
+    sample_bytes_left_ -= bytes;
+#endif
     sound.wants_samples = true;
     // With zeros, so that the system really gives the memory now and not when the sound thread writes to it.
     sound.memory.reset(new int16_t[size_t(sound.channels) * size_t(sound.frames)]());

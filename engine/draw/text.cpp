@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "core/line_words.h"
+#include "core/reading_order.h"
 #include "core/text.h"
 #include "draw/drawing.h"
 
@@ -279,7 +280,7 @@ void Drawing::text_transformed(double x, double y, std::string_view text, double
 }
 
 void Drawing::text_ext_transformed(double x, double y, std::string_view text, double separation, double width, double xscale,
-                                   double yscale, double angle) {
+                                   double yscale, double angle, bool ordered) {
     const Font* font = find_font(font_);
     if (!font || text.empty()) return;
     break_lines(*font, text, static_cast<float>(width));
@@ -304,8 +305,14 @@ void Drawing::text_ext_transformed(double x, double y, std::string_view text, do
         go(pen, lefts[horizontal_], 0);
         const Place begin = pen;
         uint32_t before = 0;
-        for (size_t at = line.begin; at < line.end;) {
-            const uint32_t character = read_character(text, at);
+        std::string_view row = text.substr(line.begin, line.end - line.begin);
+        std::string visual;
+        if (!ordered && right_to_left(row)) {
+            visual = visual_line(row);
+            row = visual;
+        }
+        for (size_t at = 0; at < row.size();) {
+            const uint32_t character = read_character(row, at);
             const Glyph* glyph = font->show(character);
             if (!glyph) {
                 go(pen, font->advance(character), 0);

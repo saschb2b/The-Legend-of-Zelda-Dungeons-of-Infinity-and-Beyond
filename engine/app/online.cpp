@@ -277,8 +277,9 @@ void Play::after_input() {
         const uint32_t sum = WholeState::sum(engine, tell ? &last_sum_ : nullptr);
         packets->compare(sum);
         if (tell) {
-            log_line("Together: step %u sum %08x heroes %d delay %d", packets->frame(), sum, engine.world.party.size(), packets->delay());
-            log_line("[order] %u %08x", packets->frame(), WholeState::order(engine));  // friends.py compares it with everything else that both logs say
+            const auto frame = static_cast<unsigned>(packets->frame());
+            log_line("Together: step %u sum %08x heroes %d delay %d", frame, static_cast<unsigned>(sum), engine.world.party.size(), packets->delay());
+            log_line("[order] %u %08x", frame, static_cast<unsigned>(WholeState::order(engine)));  // friends.py compares it with everything else that both logs say
         }
     }
 }

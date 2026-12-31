@@ -1,0 +1,84 @@
+#include "system/flat_surface.h"
+
+#include <3ds.h>
+#include <SDL.h>
+
+#include "panel.h"
+
+namespace beyond {
+
+namespace {
+
+aptHookCookie hook;
+ctr::Panel panel;
+bool visible = false, redraw = true;
+
+// SDL calls aptMainLoop in its event pump. Forward the transitions there, on the game thread.
+// The window's event watch settles saves and the audio watch parks the mixer before sleep.
+void transition(APT_HookType type, void*) {
+    SDL_Event event{};
+    switch (type) {
+        case APTHOOK_ONSUSPEND:
+        case APTHOOK_ONSLEEP: event.type = SDL_APP_WILLENTERBACKGROUND; break;
+        case APTHOOK_ONRESTORE:
+        case APTHOOK_ONWAKEUP:
+            event.type = SDL_APP_DIDENTERFOREGROUND;
+            redraw = true;
+            break;
+        default: return;  // SDL itself sends quit on exit
+    }
+    SDL_PushEvent(&event);
+}
+
+void present(gfxScreen_t lcd, const uint32_t* pixels, int width, int pitch) {
+    auto* out = reinterpret_cast<uint32_t*>(gfxGetFramebuffer(lcd, GFX_LEFT, nullptr, nullptr));
+    ctr::rotate(out, pixels, width, pitch);
+    GSPGPU_FlushDataCache(out, static_cast<u32>(width * ctr::kHeight * 4));
+    gfxScreenSwapBuffers(lcd, false);
+}
+
+}  // namespace
+
+SDL_Surface* flat_surface(int& width, int& height) {
+    // SDL's video driver already owns gfxInit and gfxExit.
+    width = ctr::kTop;
+    height = ctr::kHeight;
+    SDL_Surface* screen = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA8888);
+    if (screen) {
+        gfxSet3D(false);
+        aptHook(&hook, transition, nullptr);
+        ctr::clear_panel(panel);
+        visible = false;
+        redraw = true;
+    }
+    return screen;
+}
+
+void ctr::show_panel(const Explored& map, Status status) {
+    draw_panel(panel, map, status);
+    visible = redraw = true;
+}
+
+void ctr::hide_panel() {
+    if (visible) {
+        ctr::clear_panel(panel);
+        visible = false;
+        redraw = true;
+    }
+}
+
+void present_flat_surface(SDL_Surface* screen) {
+    present(GFX_TOP, static_cast<const uint32_t*>(screen->pixels), screen->w, screen->pitch / 4);
+    if (redraw) {
+        present(GFX_BOTTOM, panel.data(), ctr::kBottom, ctr::kBottom);
+        redraw = false;
+    }
+    gspWaitForVBlank();
+}
+
+void close_flat_surface(SDL_Surface* screen) {
+    aptUnhook(&hook);
+    SDL_FreeSurface(screen);
+}
+
+}  // namespace beyond

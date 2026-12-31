@@ -17,7 +17,7 @@ EM_JS(void, pause_worklet, (int on), { Module["sound"].pause(!!on); });
 EM_JS(void, close_worklet, (), { Module["sound"].close(); });
 
 constexpr int kBlocksPerSecond = 25;  // the browser only asks between two pictures, so it needs more at once
-#elif defined(__SWITCH__)
+#elif defined(__SWITCH__) || defined(__WIIU__)
 // SDL's driver there has two buffers and waits until the new one plays, so about one block is left to mix the next.
 // Blocks of 512 frames can be too short for that, and the sound crackles.
 constexpr int kBlocksPerSecond = 50;
@@ -77,8 +77,8 @@ bool SoundDevice::start_device() {
     if (SDL_GetDefaultAudioInfo(&name, &usual, 0) == 0 && usual.freq > 0) wanted.freq = usual.freq;
     SDL_free(name);
 #endif
-#if defined(__vita__)
-    wanted.format = AUDIO_S16SYS;  // the handheld accepts interleaved stereo directly
+#if defined(__WIIU__) || defined(__vita__)
+    wanted.format = AUDIO_S16SYS;  // Signed stereo in native byte order on both AX and Vita.
 #else
     wanted.format = AUDIO_F32SYS;
 #endif

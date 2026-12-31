@@ -21,6 +21,7 @@ class SystemsTests(unittest.TestCase):
                              (['platforms/docker/windows.Dockerfile', 'platforms/apk/make.sh'], ['android', 'windows']), (['platforms/licenses/switch/zlib.txt'], ['switch']),
                              (['engine/system/screen_ios.mm'], ['apple']), (['tests/platforms/test_packages.py', 'platforms/site.py'], []), (['platforms/build.py'], ['linux']),
                              (['engine/system/download_xbox.cpp'], ['xbox']), (['engine/system/portmaster.h'], ['xbox']), (['tools/xbox.ps1'], ['xbox']),
+                             (['tests/platforms/3ds_surfaces.cpp'], ['3ds']),
                              (['engine/view/driver_trial.h'], ['apple']), (['platforms/recomplauncher.json'], ['linux', 'windows', 'apple'])):
             with self.subTest(files=files):
                 self.assertEqual(systems.wanted('pull_request', 'things/pots', lambda: files, None), found)
@@ -55,6 +56,14 @@ class SystemsTests(unittest.TestCase):
             if system in systems.OWN:
                 self.assertIn(system, build.TARGETS)
                 self.assertTrue((ROOT / 'platforms' / system / 'release.py').is_file())
+
+    def test_each_optional_build_can_add_its_own_download_on_a_tag(self):
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+        for system, job in {'mac': 'mac', 'iphone': 'iphone', **systems.HOMEBREW}.items():
+            with self.subTest(system=system):
+                if system in systems.HOMEBREW:
+                    self.assertEqual(systems.of([f'platforms/{system}/release.py']), [system])
+                self.assertEqual(workflow.count(f"  add-{system}:\n    needs: {job}\n    if: github.event_name == 'push' && github.ref_type == 'tag'\n"), 1)
 
     def test_every_file_of_a_package_has_its_systems(self):
         """A new folder in platforms/ whose package nobody makes before the night would go unseen."""

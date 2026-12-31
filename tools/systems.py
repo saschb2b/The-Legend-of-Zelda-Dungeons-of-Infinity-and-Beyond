@@ -19,6 +19,7 @@ HOMEBREW = {'wiiu': 'wiiu', '3ds': 'n3ds', 'vita': 'vita'}
 SHARED = ('platforms/build.py', 'platforms/__init__.py', 'platforms/docker/sdl2.sh', '.github/actions/', 'tests/platforms/start.py')
 # The files that call for each package. `docker/SYSTEM.*` and `licenses/SYSTEM/` belong to it, too.
 OWN = {
+    '3ds': ('platforms/3ds/', 'tests/platforms/3ds.cpp', 'tests/platforms/3ds_surfaces.cpp', 'tests/platforms/test_3ds.py'),
     'android': ('platforms/apk/', 'engine/android/'),
     'handheld': ('platforms/handheld/',),
     'linux': ('platforms/linux/', 'platforms/recomplauncher.json', *SHARED),
@@ -26,6 +27,7 @@ OWN = {
     'vita': ('platforms/vita/', 'engine/system/vita.cpp', 'engine/system/vita.h', 'tests/platforms/vita_paths.cpp'),
     'web': ('platforms/browser/', 'engine/sound/browser/', 'engine/sound/page.cpp', 'tests/platforms/browser_sound.mjs',
             'tests/platforms/speaker.mjs', 'tests/platforms/browser.mjs', 'tests/platforms/chrome.mjs', 'tests/platforms/original.sh'),
+    'wiiu': ('platforms/wiiu/', 'tests/platforms/test_wiiu.py'),
     'windows': ('platforms/windows/', 'platforms/recomplauncher.json'),
     'xbox': ('engine/compiler/source.py', 'engine/system/download_xbox.cpp', 'engine/system/portmaster.h', 'tools/xbox.py', 'tools/xbox.ps1', 'docs/XBOX.txt'),
     'apple': ('platforms/macos/', 'platforms/recomplauncher.json', 'platforms/ios/', 'tests/platforms/simulator.py', 'engine/view/driver_trial.h'),

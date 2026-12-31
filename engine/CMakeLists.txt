@@ -74,6 +74,8 @@ endif()
 # run with node and read files from the disk.
 if(EMSCRIPTEN)
   set(test_needs -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -sEXIT_RUNTIME)
+elseif(NINTENDO_WIIU)
+  set(test_needs pthread)  # wut has no separate libdl
 else()
   set(test_needs pthread ${CMAKE_DL_LIBS})
 endif()
@@ -275,6 +277,9 @@ foreach(test data_game world_stage view_breaking view_frame view_growth view_own
 endforeach()
 
 file(GLOB program main.cpp)
+if(NINTENDO_3DS)
+  set(program ../platforms/3ds/start.cpp)
+endif()
 if(program)
   if(ANDROID)  # android/GameActivity.java loads the program as libmain.so
     add_library(beyond SHARED ${program})
@@ -305,6 +310,18 @@ if(program)
     target_compile_options(speaker PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
     target_link_options(speaker PRIVATE --no-entry -sSTANDALONE_WASM -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -sFILESYSTEM=0)
     add_dependencies(beyond speaker)
+  endif()
+  if(NINTENDO_3DS)
+    include(../platforms/3ds/target.cmake)
+  endif()
+  if(NINTENDO_WIIU)
+    if(NOT BEYOND_SDL_FLAT OR NOT BEYOND_OFFLINE OR NOT BEYOND_PACK OR NOT TARGET scripts)
+      message(FATAL_ERROR "Wii U needs the flat SDL renderer, offline installation, packed additions and compiled scripts")
+    endif()
+    target_sources(beyond PRIVATE ../platforms/wiiu/main.cpp)
+    wut_create_rpx(beyond)
+    wut_create_wuhb(beyond NAME "Dungeons of Infinity and Beyond ${BEYOND_VERSION}" SHORTNAME "Dungeons of Infinity and Beyond"
+                    AUTHOR "Dungeons of Infinity" ICON "${CMAKE_CURRENT_SOURCE_DIR}/../platforms/linux/beyond.png")
   endif()
   if(NINTENDO_SWITCH)  # beyond.nro is the program with a picture and a few words for the menu. The log needs beyond.elf to name a place
     set(version ${BEYOND_VERSION})

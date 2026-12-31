@@ -13,6 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "core/bytes.h"
 #include "library/engine.h"
 #include "library/said.h"
 #include "library/whole_state.h"
@@ -90,6 +91,28 @@ struct WholeState::Packing {
             at[now] += size;
         }
     }
+    // A bookmark can follow the player to a machine with a different byte order. Keep the order of the fields.
+    template <typename T>
+    void fixed(T& thing) {
+        if constexpr (kLittleEndian || sizeof(T) == 1) {
+            block(&thing, sizeof thing);
+        } else if constexpr (std::is_arithmetic_v<T> || std::is_enum_v<T>) {
+            uint8_t bytes_of_thing[sizeof(T)] = {};
+            if (!reads) write_little(bytes_of_thing, thing);
+            block(bytes_of_thing, sizeof(T));
+            if (reads) copy_little<T>(&thing, bytes_of_thing);
+        } else if constexpr (std::is_same_v<T, Picture::GuiPlace>) {
+            fixed(thing.x), fixed(thing.y), fixed(thing.across), fixed(thing.down);
+        } else if constexpr (std::is_same_v<T, Box>) {
+            fixed(thing.left), fixed(thing.top), fixed(thing.right), fixed(thing.bottom);
+        } else if constexpr (std::is_same_v<T, SearchTree::Told>) {
+            fixed(thing.level), fixed(thing.number), fixed(thing.left), fixed(thing.top), fixed(thing.right), fixed(thing.bottom);
+        } else if constexpr (std::is_same_v<T, Party::Grudge>) {
+            fixed(thing.foe), fixed(thing.last), fixed(thing.strikes), fixed(thing.hated);
+        } else {
+            for (auto& item : thing) fixed(item);  // alarms and the random number generator
+        }
+    }
     template <typename T>
     void plain(T& thing) {
         static_assert(std::is_trivially_copyable_v<T>);
@@ -100,7 +123,7 @@ struct WholeState::Packing {
             if (bit > 1) fail("bad flag");
             thing = bit == 1;
         } else {
-            block(&thing, sizeof thing);
+            fixed(thing);
             if constexpr (std::is_floating_point_v<T>) {
                 if (reads && !std::isfinite(thing)) fail("bad number");
             }
@@ -164,7 +187,8 @@ struct WholeState::Packing {
             for (int& one : entries_in_row) whole(one);
         } else {
             static_assert(std::is_trivially_copyable_v<T>);
-            block(entries_in_row.data(), size * sizeof(T));
+            if constexpr (kLittleEndian || sizeof(T) == 1) block(entries_in_row.data(), size * sizeof(T));
+            else for (T& item : entries_in_row) fixed(item);
         }
     }
 
@@ -514,13 +538,13 @@ struct WholeState::Packing {
             case kUnsetTag: value = Value::unset(); break;
             case kReal: {
                 double real = 0;
-                block(&real, sizeof real);  // scripts also use infinity
+                fixed(real);  // scripts also use infinity
                 value = Value(real);
                 break;
             }
             case kFloat: {
                 float real = 0;
-                block(&real, sizeof real);  // scripts also use infinity
+                fixed(real);  // scripts also use infinity
                 value = Value(static_cast<double>(real));
                 break;
             }

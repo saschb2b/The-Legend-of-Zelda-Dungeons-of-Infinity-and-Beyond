@@ -28,6 +28,7 @@ function NovaPartyPads_Take(slot) {
     variable_struct_set(player, "__post_disconnection_tick", false);
     variable_struct_set(player, "__profile_name", keys ? "keyboard" : "gamepad");
     if (slot < 0) return;
+    if (!NovaParty_Has(beyond_party_now()) || oLink.NovaAway) NovaGuest_Offer();
     NovaPartyPads_Step();
     for (var i = 0; i < array_length(names); i++) {
         variable_struct_set(fresh[$ names[i]], "__consumed", true);

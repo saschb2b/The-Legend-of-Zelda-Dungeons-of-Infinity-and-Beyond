@@ -142,6 +142,9 @@ private:
     void send(SoundOrder::Kind kind, int slot);
     void send_waiting();
 
+#if defined(__3DS__)
+    size_t sample_bytes_left_ = 2 * 1024 * 1024;
+#endif
     std::deque<Sound> sounds_;  // they never move
     std::vector<Decoders> decoders_;
     std::unique_ptr<Music> music_[2];  // the current song and one whose stop may still be in the queue

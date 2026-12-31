@@ -184,7 +184,7 @@ int VorbisStream::decode(size_t size, int64_t position) {
     const size_t pieces = size / 255 + 1;
     uint8_t* page = page_ + kBefore - pieces - kPageHeader;
     memcpy(page, kEmptyPage, kPageHeader - 1);
-    memcpy(page + 6, &position, sizeof position);
+    write_little(page + 6, position);
     page[kPageHeader - 1] = uint8_t(pieces);
     memset(page + kPageHeader, 255, pieces - 1);
     page[kPageHeader + pieces - 1] = uint8_t(size % 255);

@@ -37,7 +37,7 @@ const char* read_wav(Bytes file, Sound& sound, bool local, bool header) {
     if (header) return nullptr;
     sound.frames = int64_t(frames);
     sound.unit = 1.0f / 32768;
-    if (channels == 1 && reinterpret_cast<uintptr_t>(data.data) % alignof(int16_t) == 0) {
+    if (kLittleEndian && channels == 1 && reinterpret_cast<uintptr_t>(data.data) % alignof(int16_t) == 0) {
         sound.samples = reinterpret_cast<const int16_t*>(data.data);
     } else {
         sound.memory.reset(new int16_t[channels * frames]);

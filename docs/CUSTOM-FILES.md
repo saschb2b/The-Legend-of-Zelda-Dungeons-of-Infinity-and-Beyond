@@ -52,9 +52,11 @@ Already have a numbered pack? You can put its numbered folders in `Custom/Charac
 
 ## Playing together
 
-Everyone hears their own music. On one screen you can use your outfits as usual.
+Everyone hears their own music. On one screen each guest can pick from the heroes and outfits available in New adventure.
 
-When playing on separate devices, **Online outfits** starts off. To see the looks your friends pick, turn it on in **Options > Game > Custom files** before inviting or joining. The host needs to turn it on too.
+On separate devices the first choice on the [guest card](PLATFORMS.md#with-friends) keeps your usual look. Picking a built-in hero changes what you wear for this visit. It leaves the sharing choice below in effect.
+
+When playing on separate devices, everyone can see built-in heroes. **Online outfits** starts off. To see custom pictures your friends share, turn it on in **Options > Game > Custom files** before inviting or joining. The host needs to turn it on too.
 
 Leave **My online look** on **None** to send nothing. To show an outfit, choose it here and check the preview. The host passes the chosen picture and its optional palette to friends who opted in, including anyone joining later. Only share pictures you are happy for them to keep. The game holds received outfits in memory for the visit. Your filenames, music and other looks stay on your device.
 

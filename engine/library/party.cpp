@@ -71,6 +71,15 @@ Value leave(Call& call) {
     sight.only = only;
     return {};
 }
+// A built-in pad can be the only possible input, even when no network is in use.
+// Neither the current number of pads nor the number of seats in a save says that.
+Value couch_can(Call&) {
+#if defined(__3DS__)
+    return false;
+#else
+    return true;
+#endif
+}
 Value size(Call& call) { return party(call).size(); }
 // So many can be there at once, where they play now. With a number that is so from then on, at one screen and over the internet: only for the staging of tests (tools/stage)
 Value most(Call& call) {
@@ -338,6 +347,7 @@ const Function party_functions[] = {
     {"beyond_party_turns", 1, kAnyNumber, turns},
     {"beyond_party_join", 0, 1, join},
     {"beyond_party_leave", 1, 1, leave},
+    {"beyond_couch_can", 0, 0, couch_can},
     {"beyond_party_size", 0, 0, size},
     {"beyond_party_most", 0, 1, most},
     {"beyond_party_most_apart", 0, 0, most_apart},

@@ -209,7 +209,9 @@ void HdView::set_detail(Graphics::Detail detail) {
 
 void HdView::fit(int surface) {
     graphics_.set_fleeting(surface);
-    graphics_.set_detail(surface, detail_);
+#if !defined(__3DS__)
+    graphics_.set_detail(surface, detail_);  // the 3DS already chose the native flat size when making it
+#endif
     graphics_.set_bright(surface, graphics_.is_bright(picture_.application_surface()));
 }
 
