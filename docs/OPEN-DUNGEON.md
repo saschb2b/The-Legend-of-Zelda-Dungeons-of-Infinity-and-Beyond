@@ -1,0 +1,99 @@
+# An open dungeon for up to 32 players
+
+**Let strangers open the way and leave you the pleasure of opening your own chest.** Offer three fixed names. The first willing player hosts a new dungeon. Pass it on when the host leaves. The last departure ends it.
+
+Try that handoff with four players first. **32 is a target.** This is a proposal for a separate mode. All tuning and trial thresholds are suggestions. The [four friends’ adventure](DIRECTION.md#together-up-to-four-in-one-adventure), menus, invitations and saves stay as they are.
+
+## One descent
+
+**The first minute.** Ada opts into public play. Even on a quiet night she sees Rain, Ember and Frost. She picks Rain, agrees to host and steps into the storm. Bea picks Rain too. Ada blasts a hole in the castle wall. Bea slips through first. They fight the same guard. Each opens the chest. Bea takes the stairs while Ada explores.
+
+**A late arrival.** Bea has reached floor 7. Kit starts in the rain. He finds the breach open, the chest still closed for him and the shop’s bow still for sale. At a safe landing he can answer Bea’s call. He sees her stone mark and floor number. His map gives away nothing else.
+
+Kit visits the landing on 7 with borrowed gear. He gives a heart to raise Bea, then helps her beat the worms in the sand. She earns her crystal. Kit returns to his landing with his own bag and progress. When he reaches 7 himself, Bea can help him earn his. Friends can meet at any landing both have reached.
+
+**A crowd in the Catacombs.** On his own descent, Kit joins 31 others in a large room on 4. He lights the first of several [torches](../game/objects/oTorch/Step_0.gml). Others light the rest, hold off enemies or rescue fallen heroes. The last flame reveals a chest for everyone. Each flame stays lit until the chest appears, so one explorer can do it alone. If people linger, let them relight the group after a minute for supplies. The chest stays for late arrivals.
+
+**The end.** Win on 3, 7 and 11 to bring your three crystals to the gate. Face the final fight on 13 and see your ending. Someone on 2 keeps playing. Stay to help or leave. Rain rolls a new dungeon only after everyone has gone. Warn idle players before releasing their seats.
+
+## What stays, what comes back
+
+| Thing | Rule to try |
+| --- | --- |
+| Route | Keep breaches, solved puzzles and unlocked exits open. Leave lowered paths down so nobody can flip a block under someone. Always allow retreat to the last safe doorway. Keep exploration, map and compass personal. |
+| Keys | Each route key joins the floor’s common ring once, even from a defeated enemy. Unlock both sides at once. If two players turn the key together, charge only once. Reserve enough keys for the way down before allowing side locks. A personal master key opens ordinary locks for all. The village treasure key and its reward are personal. |
+| Chests, pots and shops | Same finds and base prices, personal contents and stock. One claim per run, player and source. Charge your purse only on delivery. Full bags leave the offer intact. Gear, upgrades, rupees and sold stock never refill. |
+| Foes and supplies | Keep enemy strength and [at most six extra foes](../game/scripts/NovaPartyFoes.gml). Skip unsafe spawns. After a minute empty, restore ordinary packs. Doors stay open. Reward hits, torches and rescues with one personal drop per encounter, regardless of who lands the last blow. Repeat clears give only hearts, arrows or bombs up to capacity. Everyone starts with a lamp. Replace spent entrance bombs if the wall still stands. |
+| Bosses | Copy only the arena. Start alone or with up to three willing companions. Others can start immediately, even after a victory. Fighting or rescuing earns one personal clear and reward on victory. Visitors and repeat helpers get no extra payout. A wipe resets only that attempt. |
+| Rest and rescue | Keep the crystal and visible heart cost of [Help up](../engine/docs/PARTY.md#their-picture). Only the first successful helper pays. If you fall, you can also return to your last landing with starting health. Tents set personal return points. Take stairs alone. Dialogue and menus never pause the room. |
+
+Pass through one another. Prevent friendly damage, pushing, lifting and throwing other players. Allow nearby gifts of ordinary supplies only by mutual consent. Visitors cannot trade or keep borrowed gear.
+
+Keep the existing camera. Fade overlapping bystanders and trim their lights and trails. Always show yourself, hazards, enemy attacks and the nearest rescue clearly. Show your hearts and selected friends’ stones, using shape as well as colour. Leave the other names off the playfield.
+
+## Why this needs its own simulation
+
+- Today’s [internet invitation](../engine/net/epic_lobby.cpp) advertises a four-picture code publicly. The host approves each guest. The game disables migration. [Place zero](../engine/world/party.h) owns the adventure. Even the [stage](../engine/tools/stage/Create_0.gml) clamps [party size](../engine/library/party.cpp) to four.
+- [Every device runs the game](../engine/app/online.cpp). Joining or repairing a mismatch transfers a whole copy. [Packets](../engine/net/packets.cpp) wait for inputs and pack present and away into four bits each. [Guests cannot write saves](../engine/system/files.h). [Friends’ bags](../game/scripts/NovaPartyBags.gml) belong to the host’s save.
+- [Occupied rooms stay awake](../game/scripts/NovaParty.gml) on one floor. [Stairs and boss doors](../game/scripts/NovaPartyDoors.gml) wait for everyone standing. [Building the next floor](../game/scripts/__Dungeon.gml) clears the old one. The route has a prologue, floors 1–12 and a finale.
+
+**One host runs all floors.** Generate each once. Isolate its objects, clock and random draws. Step occupied rooms and transitions. Put empty rooms to sleep, retaining changes. Eight independent parties would lose the shared torch room.
+
+Clients send actions to the host over a separate protocol for public play. The host checks membership, reach, cost and ownership. On joining, send that player’s landing, bag, progress and room at a numbered step, then changes since that step. Send movement only within the room and across active doorways. Confirm purchases, claims and travel reliably, ignoring duplicates. A slow player gets a fresh room copy while others move.
+
+## Keeping Rain on the list
+
+Epic Online Services (EOS) [allows 64 lobby members][lobby]. The creator joins automatically. **32 includes the host and 31 guests.** EOS handles search, membership, ownership notices and [peer connections][p2p]. We supply the list and the running game. No always-on game server is needed for this trial.
+
+1. **Look.** Ship the names. Search public lobbies in a bucket for mode, region, wire version and rules. Check a selected name by exact ID separately. Show occupancy when known. Missing lobbies may be full, closing or still indexing (up to three seconds). Offer *Try* while uncertain. Refresh at most every ten seconds. Per user, Epic allows 30 searches, 30 creates, 30 joins and 100 lobby attribute updates per minute. [Back off on throttling][limits]. Keep game traffic out of attributes.
+2. **Two arrive first.** Both request the same [lobby ID override][create] for Rain in that region, separate from friend codes. Only the winner starts a new run with a fresh ID. Publish when ready, with migration enabled. On a collision the other waits and looks up that ID. Never create a second Rain. Verify collisions and ID reuse before relying on them.
+3. **Fill.** One seat per authenticated EOS product user ID, in join order. Recheck capacity on entry. Offer the 33rd another row or manual retry. On disconnect remove the hero and release interactions. Once membership ends, reuse the seat with a new visit number. Returning players need a free seat. Restore their bag, claims and safe landing by identity for this run only.
+4. **Leave.** One capable survivor can continue alone and welcome new arrivals. The last owner closes admission and checks for arrivals. Hand off if anyone joined, otherwise destroy the lobby and discard the run. After an abrupt last exit show *Checking* until EOS releases the ID. A local timeout cannot free a stale listing.
+
+### Passing the adventure
+
+[Promotion][lobby] changes the owner. It transfers neither game state nor connections. Keep up to two willing backups, ranked by capacity, delay and join order. Refresh the choice and the copies after membership changes. Skip lagging peers. Send in-memory checkpoints every two seconds plus ordered changes. Mark a copy agreed only after a backup confirms loading it. Include floors, fights, random state, timers, bags, claims and the last accepted action per player.
+
+- **Clean exit.** Stop between ticks and send remaining changes. Have the successor load them and confirm the same tick and state digest. Try the backup on failure. Promote only a ready peer. After EOS confirms ownership, the successor publishes a new term number. Reconnect peers to it and release the old host once the new one is serving.
+- **Crash.** Wait for EOS. An ineligible new owner must pass ownership to a ready backup. Resume from the latest agreed checkpoint plus confirmed changes. Roll back bags and receipts together and show any lost time. Accept updates only from the current EOS owner for this run, term and visit.
+- **Network split.** Freeze on loss of owner or service contact. Require a fresh owner-only lobby update acknowledged by EOS before resuming. Never elect by silence, even with two players. On any handoff, return to the list with a reason if ownership, a usable copy or a willing host is still missing after 15 seconds.
+
+**Public means strangers.** Before connecting, explain [device login](../engine/docs/ONLINE.md#who-sees-what), [visible identifiers][privacy], what peers receive and possible loss. Ask separately before hosting or keeping a backup. Require [relays][relay] to hide peer addresses. If unavailable, decline the connection. Use generated aliases and built-in outfits only, regardless of private outfit consent. No uploads, chat or voice. Limit calls and let players ignore or block them. Keep public state in memory, separate from saves, statistics, unlocks and friend codes. A dishonest host could still cheat or occupy a name.
+
+### When to pay for hosting
+
+If hosts cannot sustain the crowd or trusted admission matters, run one headless process per active dungeon. [Dedicated servers require Sessions][intro]. [Advertise the endpoint and allow joining in progress][modify]. Register and unregister all 32 humans. The server takes no player slot. [Sessions][sessions] allow 1,000 players each and 30 filters per user per minute. They lack host migration. We would operate transport, supervision, recovery and moderation. Three always-on rows need 2,160 process-hours per 30 days plus traffic. Sleeping at zero needs a reachable service to start them.
+
+## Offline estimate
+
+Run [the model](open-dungeon.py) with `python3 docs/open-dungeon.py`. Put everyone together or distribute them round-robin across 12 floors, one room each. Assume 20 updates per second, each 48 bytes per guest plus 24 per other hero in that room. The host plays too.
+
+| Players | Other heroes sent per update, together / spread | Host bytes/s, together / spread |
+| ---: | ---: | ---: |
+| 4 | 9 / 0 | 7,200 / 2,880 |
+| 8 | 49 / 0 | 30,240 / 6,720 |
+| 16 | 225 / 7 | 122,400 / 17,760 |
+| 32 | 961 / 54 | 491,040 / 55,680 |
+
+Extending today’s broadcast would send `(n−1)²` input histories before compression even across floors. When everyone gathers, each of 31 guests receives 792 bytes per update before enemies and effects. Today’s [packet reader](../engine/net/packets.cpp) rejects over 1,100 bytes. Budget and split larger updates. Serving all 32 together from a dedicated process would take 506,880 bytes/s, about 1.82 GB/hour. Neither estimate includes foes, transport, retries, joins or backups. Two 256 KiB checkpoints every two seconds alone add 262,144 bytes/s.
+
+The model checks refusal at 33, an emptied room, replacement, reconnect, claim replay and last exit. It assumes EOS has picked a successor and compares a clean transfer of chest claims with rollback after a crash. We have no live capacity measurements.
+
+## Trials before choosing a cap
+
+1. **Locally.** Simulate EOS with four then eight bots, one torch room and two floors. Race first joins, doors and purchases. Cut the host during a sale and during travel. Require one writer, no duplicate rewards, no trapped solo player and untouched saves over 100 repetitions.
+2. **Under load.** Try 4, 8, 16 and 32 for ten minutes per layout. Include one room per player and a crowd in one room. Simulate 120 ms round trips and 5% loss. Require 99% of host steps within 16.7 ms and 95% of frames within 33 ms at 640×480. Check danger and rescues by eye. Stop at the last passing size.
+3. **Only with approval.** Verify lobby races, expiry, promotion and relay traffic on [the internet builds](PLATFORMS.md#with-friends) for Windows, macOS and Linux. [SDK support][platforms] also covers mobile and consoles. Target joins within five seconds, lossless clean transfers, at most two seconds lost with a healthy backup and no divergent runs. Measure total upload including backup traffic. Verify all 31 relay connections under load. A lobby limit says nothing about that throughput.
+
+**Owner decisions.** Is best-effort handoff acceptable for a run that ends at zero? Should we try personal finds, permanent shared routes and small boss fights? Decide on the public cap and any hosting spend after the trials.
+
+[lobby]: https://dev.epicgames.com/docs/epic-online-services/multiplayer/lobbies-and-sessions/lobby-interface/lobby-interface-reference
+[create]: https://dev.epicgames.com/docs/api-ref/structs/eos-lobby-create-lobby-options
+[p2p]: https://dev.epicgames.com/docs/epic-online-services/multiplayer/nat-p2p-interface/p2p-guide/p2p-intro
+[relay]: https://dev.epicgames.com/docs/api-ref/enums/eos-e-relay-control
+[intro]: https://dev.epicgames.com/docs/epic-online-services/multiplayer/lobbies-and-sessions/lobbies-and-sessions-introduction
+[sessions]: https://dev.epicgames.com/docs/epic-online-services/multiplayer/lobbies-and-sessions/sessions-interface/sessions-intro
+[modify]: https://dev.epicgames.com/docs/epic-online-services/multiplayer/lobbies-and-sessions/sessions-interface/modify-a-session
+[privacy]: https://dev.epicgames.com/docs/epic-online-services/multiplayer/lobbies-and-sessions/security-considerations
+[limits]: https://dev.epicgames.com/docs/epic-online-services/working-with-the-eos-sdk/conventions-and-limitations
+[platforms]: https://dev.epicgames.com/docs/epic-online-services/platform-support
