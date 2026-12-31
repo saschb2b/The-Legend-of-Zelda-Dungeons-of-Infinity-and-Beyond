@@ -112,7 +112,7 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 New Nintendo 3DS supports one player only.
 
-**On one device**, choose **Split-screen co-op** in the main menu. The page shows how many people can play in your current view. Start a new adventure or continue your save. During play, press the button shown on another controller. Your friend’s hero steps out of Link with a colour and a sign of their own. The flat view can fit up to four players.
+**On one device**, choose **Split-screen co-op** in the main menu. The page shows how many people can play in your current view. Start a new adventure or continue your save. During play, press the button shown on another controller. Your friend’s hero joins you with a colour and a sign of their own. The flat view can fit up to four players.
 
 **Pick your look when you join.** Find the card with your coloured stones. Use the buttons beside the hero to browse, then choose **Play**. To keep your usual look, press Back, start walking or let the card close. Each guest chooses just for this visit. The host keeps their hero. See [custom outfits](CUSTOM-FILES.md#playing-together) for your own pictures.
 
