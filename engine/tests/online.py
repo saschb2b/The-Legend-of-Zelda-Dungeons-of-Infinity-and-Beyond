@@ -114,6 +114,9 @@ def start(args, folder, request, through, first_start=False):
         steps = end + args.steps + 12
     if args.pictures and not first_start:
         buttons = buttons.rsplit(',', 1)[0]  # stay together
+        if not host:
+            # Turn through the guest's looks and confirm before the first picture.
+            buttons += ''.join(f',{end + offset}:{button}:{end + offset + 3}' for offset, button in ((32, 5), (42, 5), (52, 5), (64, 1)))
         steps = end + (900 if host else 1560)
         (folder / 'nova-stage.txt').write_text(pictures.stage(host, end))
     if args.leave and args.menu and host and not args.pictures:

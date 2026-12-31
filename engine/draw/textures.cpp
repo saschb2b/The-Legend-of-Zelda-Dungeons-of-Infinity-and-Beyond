@@ -8,6 +8,10 @@
 #include "draw/graphics.h"
 #include "draw/shared_corners.h"
 
+#if defined(BEYOND_SDL_FLAT)
+#include "draw/sdl_flat.h"
+#endif
+
 namespace beyond {
 
 size_t Graphics::new_place(int width, int height, bool small) {
@@ -27,6 +31,9 @@ size_t Graphics::new_place(int width, int height, bool small) {
 
 // Also once more, for one that was lost. A driver leaves room for smaller copies if the filter asks for them before the pixels come.
 void Graphics::make_texture(Texture& texture, const void* pixels, bool has_room) {
+#if defined(BEYOND_SDL_FLAT)
+    return flat_->make(texture, pixels, false);
+#endif
     gl_.GenTextures(1, &texture.name);
     bind_texture(0, texture.name);
     gl_.TexParameteri(gl::kTexture2D, gl::kMinFilter, has_room ? gl::kLinearMipmapLinear : gl::kNearest);
@@ -50,12 +57,16 @@ void Graphics::set_pixels(const Texture& texture, const void* pixels) {
 void Graphics::delete_texture(size_t slot) {
     Texture& texture = textures_[slot];
     if (texture.width == 0) return;
+#if defined(BEYOND_SDL_FLAT)
+    flat_->remove(texture.name);
+#else
     if (texture.framebuffer) gl_.DeleteFramebuffers(1, &texture.framebuffer);
-    const int depths = texture.depths;
     if (texture.name) {
-        std::replace(sent_.textures, sent_.textures + Shader::kStages, texture.name, 0u);
+        std::replace(sent_.textures, sent_.textures + Shader::kStages, texture.name, uint32_t{0});
         gl_.DeleteTextures(1, &texture.name);
     }
+#endif
+    const int depths = texture.depths;
     const int uses = texture.uses;
     texture = {};
     texture.uses = uses;
@@ -94,11 +105,17 @@ void Graphics::fill_texture(int texture, const Area& part, const void* pixels) {
     for (size_t row = 0; !one.copy.empty() && row < static_cast<size_t>(part.height); row++) {
         std::memcpy(&one.copy[(static_cast<size_t>(part.y) + row) * whole + static_cast<size_t>(part.x) * bytes], static_cast<const uint8_t*>(pixels) + row * line, line);
     }
+#if defined(BEYOND_SDL_FLAT)
+    return flat_->fill(one.name, part, pixels, one.small);
+#endif
     bind_texture(0, one.name);
     gl_.TexSubImage2D(gl::kTexture2D, 0, part.x, part.y, part.width, part.height, one.small ? gl::kRgb : gl::kRgba, one.small ? gl::kShort565 : gl::kByte, pixels);
 }
 
 void Graphics::add_smaller(int texture) {
+#if defined(BEYOND_SDL_FLAT)
+    return;
+#endif
     const size_t slot = slot_of(texture);
     const auto is_power = [](int side) { return (side & (side - 1)) == 0; };
     if (slot == 0 || !is_power(width(texture)) || !is_power(height(texture)) || textures_[slot].detail != Detail{}) return;
@@ -161,6 +178,9 @@ void Graphics::remove_texture(int texture) {
 }
 
 size_t Graphics::memory() const {
+#if defined(BEYOND_SDL_FLAT)
+    return flat_->memory();
+#endif
     size_t bytes = 0;
     for (const Texture& one : textures_) {
         if (one.name) bytes += one.bytes();
@@ -208,6 +228,9 @@ int Graphics::add_surface(int width, int height, bool small) {
 
 void Graphics::make_surface(size_t slot, const void* pixels, bool has_room) {
     Texture& texture = textures_[slot];
+#if defined(BEYOND_SDL_FLAT)
+    return flat_->make(texture, pixels, true);
+#endif
     make_texture(texture, pixels, has_room);
     gl_.GenFramebuffers(1, &texture.framebuffer);
     gl_.BindFramebuffer(gl::kFramebuffer, texture.framebuffer);
@@ -225,6 +248,9 @@ void Graphics::make_surface(size_t slot, const void* pixels, bool has_room) {
 }
 
 int Graphics::add_depth(int surface) {
+#if defined(BEYOND_SDL_FLAT)
+    return 0;
+#endif
     if (!is_surface(surface)) return 0;
     const size_t slot = slot_of(surface);
     if (!textures_[slot].depths) {
@@ -361,8 +387,12 @@ void Graphics::give_pixels(size_t slot) {
     texture.has_smaller = false;
     if (watches_) texture.changed = ++serial_;
     texture.echoes = kAll;
+#if defined(BEYOND_SDL_FLAT)
+    flat_->make(texture, nullptr, true);
+#else
     bind_texture(0, texture.name);
     set_pixels(texture, nullptr);
+#endif
     sent_.state.port = sent_.state.clip = {};  // the same port is another part of it now
     empty_surface(slot);
 }
@@ -407,6 +437,9 @@ void Graphics::read_sent(int surface, const Area& part, uint8_t* rgba) {
     if (is_held(slot_of(surface))) send_held();
     draw_after_all(slot_of(surface));
     has_missed_ = has_missed_ || textures_[slot_of(surface)].echoes < kEchoes;
+#if defined(BEYOND_SDL_FLAT)
+    return flat_->read(window ? 0 : textures_[slot_of(surface)].name, part, rgba);
+#endif
     gl_.BindFramebuffer(gl::kFramebuffer, window ? window_framebuffer_ : textures_[slot_of(surface)].framebuffer);
     sent_.state.target = kNoTarget;
     const int x = window ? window_left_ + part.x : part.x;
@@ -442,6 +475,15 @@ size_t Graphics::new_block() {
 // Also once more, for one that was lost
 void Graphics::fill(Block& block, const void* corners, size_t size) {
     if (size == 0) return;
+#if defined(BEYOND_SDL_FLAT)
+    if (!block.solid) {
+        const auto* points = static_cast<const Vertex*>(corners);
+        block.flat.assign(points, points + size / sizeof(Vertex));
+        block.bytes = size;
+    }
+    block.buffer = 1;
+    return;
+#endif
     if (keeps_removed() && block.buffer) remove_later(0, std::exchange(block.buffer, 0u));
     if (!block.buffer) gl_.GenBuffers(1, &block.buffer);
     gl_.BindBuffer(gl::kArrayBuffer, block.buffer);
@@ -452,6 +494,9 @@ void Graphics::fill(Block& block, const void* corners, size_t size) {
 }
 
 void Graphics::put_in_order(Block& block, const std::vector<uint16_t>& order) {
+#if defined(BEYOND_SDL_FLAT)
+    return;
+#endif
     if (order.empty()) return;
     gl_.GenBuffers(1, &block.order);
     use_order(block.order);
@@ -493,6 +538,9 @@ size_t Graphics::count_blocks() const {
 
 // Another one may get its name.
 void Graphics::delete_buffer(uint32_t buffer) {
+#if defined(BEYOND_SDL_FLAT)
+    return;
+#endif
     if (sent_.buffer == buffer) sent_.buffer = 0;
     if (sent_.order == buffer) sent_.order = 0;
     gl_.DeleteBuffers(1, &buffer);

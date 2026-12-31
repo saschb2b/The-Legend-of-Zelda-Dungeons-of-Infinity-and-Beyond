@@ -1,6 +1,6 @@
 # Playing on your system
 
-There is one file for each system, below the text of each [release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases). The first start gets the original game from PortMaster by itself (46 MB, in the browser up to 77 MB) and then begins. After that the game needs no network.
+There is one file for each system, below the text of each [release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases). On most systems the first start gets the original game from PortMaster by itself (46 MB, in the browser up to 77 MB) and then begins. After that the game needs no network.
 
 | System | File | It needs |
 | --- | --- | --- |
@@ -10,6 +10,7 @@ There is one file for each system, below the text of each [release](https://gith
 | [Linux and Steam Deck](#linux-and-steam-deck) | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` | x86-64, a system from 2020 or newer |
 | [Android](#android) | `Dungeons-of-Infinity-and-Beyond-Android.apk` | 64-bit Android 7 or newer |
 | [Nintendo Switch](#nintendo-switch) | `Dungeons-of-Infinity-and-Beyond-Switch.nro` | A console with Atmosphère, 150 MB on the SD card |
+| [Wii U](WIIU.md) | `Dungeons-of-Infinity-and-Beyond-WiiU.zip` when available | Aroma, SD card and your copy of the original game. Experimental |
 | [Xbox Series X and S](#xbox-series-x-and-s) | `Dungeons-of-Infinity-and-Beyond-Xbox-UWP.zip` | Developer Mode and a computer on the same network |
 | [iPhone and iPad](#iphone-and-ipad) | `Dungeons-of-Infinity-and-Beyond-iOS.ipa` | iOS 14 or newer, and SideStore or AltStore Classic |
 | [Browser](#browser) | None, it is a page | WebGL and site storage |
@@ -89,7 +90,9 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 ## With friends
 
-**On one device**, choose **Split-screen co-op** in the main menu. Start a new adventure or continue your save. The page shows which button to press on another controller during play. Another hero steps out of Link, with a colour and a sign of their own. HD-2D has room for at least two players, even on a slow device. The flat view has room for four everywhere.
+**On one device**, choose **Split-screen co-op** in the main menu. The page shows how many people can play in your current view. Start a new adventure or continue your save. During play, press the button shown on another controller. Your friend’s hero steps out of Link with a colour and a sign of their own. The flat view can fit up to four players.
+
+**Pick your look when you join.** Find the card with your coloured stones. Use the buttons beside the hero to browse, then choose **Play**. To keep your usual look, press Back, start walking or let the card close. Each guest chooses just for this visit. The host keeps their hero. See [custom outfits](CUSTOM-FILES.md#playing-together) for your own pictures.
 
 **Options > Display > Split screen** starts on **Dynamic**. You share a view when you are close and get separate views when you go your own ways. Choose **Always split** to keep a view each, even when you fight side by side. With three views the fourth space shows the floor map. You still share the pool table and story scenes.
 
@@ -139,6 +142,7 @@ In the folder `savedata` of the game's own folder:
 | macOS | `~/Library/Application Support/Dungeons of Infinity and Beyond/` |
 | Linux | `~/.local/share/dungeons-of-infinity-and-beyond/` |
 | Nintendo Switch | `switch/dungeons-of-infinity-and-beyond/` on the SD card |
+| Wii U | `wiiu/apps/dungeons-of-infinity-and-beyond/` on the SD card |
 | Xbox Series X and S | The app's `LocalState` folder in Xbox Device Portal. Back up `savedata` before uninstalling. Removing the app deletes it |
 | iPhone and iPad | In the app *Files* under **On My iPhone > Dungeons**. Removing the app deletes them |
 | Android, browser | Inside of the app. Removing it deletes them |

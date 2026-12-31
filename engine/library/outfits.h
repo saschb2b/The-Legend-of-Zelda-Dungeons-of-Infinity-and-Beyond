@@ -27,6 +27,7 @@ public:
 
 private:
     struct Look {
+        int sheet = -1;  // already installed, independent of online sharing
         Packets::Outfit picture;
         int palette = -1;
         std::unordered_map<int, int> poses;

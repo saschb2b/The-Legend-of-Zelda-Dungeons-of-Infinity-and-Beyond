@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <ctime>
+#include <string_view>
 #include <utility>
 
 #include "core/log.h"
@@ -13,6 +14,14 @@ namespace beyond {
 namespace {
 
 constexpr size_t kPiece = 64 * 1024;
+
+std::string display_folder(const std::string& folder) {
+#if defined(__WIIU__)
+    constexpr std::string_view root = "fs:/vol/external01";
+    if (folder.compare(0, root.size(), root) == 0) return "SD:" + folder.substr(root.size());
+#endif
+    return folder;
+}
 
 // "3 January 2021", as the device sees it.
 std::string today() {
@@ -26,7 +35,7 @@ std::string today() {
 }  // namespace
 
 Arrival::Arrival(const Texts& texts, Request request)
-    : texts_(&texts), request_(std::move(request)), start_(texts, {request_.folder, request_.fingers}), since_(Clock::now()) {}
+    : texts_(&texts), request_(std::move(request)), start_(texts, {display_folder(request_.folder), request_.fingers}), since_(Clock::now()) {}
 
 Arrival::Story Arrival::story() const { return {package_.empty(), done_, Clock::now() - since_, start_.trouble()}; }
 
@@ -81,9 +90,10 @@ void Arrival::begin() {
         return;
     }
     remove_file(request_.folder + "/" + Files::kPackage + ".new");  // of an earlier start that ended early
+    package_ = find_package();
+    if (package_.empty() && request_.address.empty()) return start_.wait_for_package();
     const uint64_t free = free_space(request_.folder);
     if (free < request_.original.size) return start_.failed(FirstStart::Failure::kNoSpace, Clock::now(), {}, free);
-    package_ = find_package();
     start_.takes(package_.empty() ? FirstStart::kNetwork : FirstStart::kFile);
     setup_.emplace(request_.original);
     if (!setup_->start(request_.folder, error)) return fail(error);
@@ -165,8 +175,8 @@ void Arrival::finish() {
     download_.stop();
     file_.close();
     lock_.let_go();
-    // The game needs it no longer. What lies beside the program belongs to the player.
-    if (package_.compare(0, request_.folder.size() + 1, request_.folder + "/") == 0) remove_file(package_);
+    // Keep an offline installer and anything beside the program for the player.
+    if (!request_.address.empty() && package_.compare(0, request_.folder.size() + 1, request_.folder + "/") == 0) remove_file(package_);
 }
 
 void Arrival::fail(const std::string& error) {
@@ -179,6 +189,11 @@ void Arrival::fail(const std::string& error) {
     download_.stop();
     refused_ = refused_ || (!cannot_write && !package_.empty());
     if (!cannot_write) {
+        if (request_.address.empty()) {
+            file_.close();
+            refused_ = false;  // a button looks again on the card
+            return start_.wait_for_package(true);
+        }
         start_.failed(FirstStart::Failure::kWrongFile, Clock::now());
         if (second_ || !package_.empty()) start_.show_folder();
         second_ = false;

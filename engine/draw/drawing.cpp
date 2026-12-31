@@ -5,6 +5,10 @@
 #include "draw/drawing.h"
 #include "draw/sheets.h"
 
+#if defined(BEYOND_SDL_FLAT)
+#include "draw/sdl_flat.h"
+#endif
+
 namespace beyond {
 
 namespace {
@@ -29,12 +33,36 @@ Pixels with_border(const Pixels& picture) {
 bool Drawing::start(const Game& game, OpenGL::Find find, std::string& error, bool together, const std::function<void()>& meanwhile) {
     if (!graphics.start(find, error, !together)) return false;
     game_ = &game;
+#if defined(BEYOND_SDL_FLAT)
+    std::vector<std::string_view> sheets(game.textures.size());
+    for (const auto& sprite : game.sprites) {
+        if (sprite.name != "sNovaLetters" && sprite.name != "sNovaSans" && sprite.name != "sNovaSerif") continue;
+        for (const int item : sprite.pictures) {
+            if (item >= 0) sheets[static_cast<size_t>(game.texture_items[static_cast<size_t>(item)].page)] = sprite.name;
+        }
+    }
+    for (const auto& page : game.textures) {
+        const std::string_view sheet = sheets[pages_.size()];
+        const int id = graphics.add_page(page.width, page.height, [&page, sheet](Pixels& pixels) {
+            if (!read_page(page, pixels)) return false;
+            SdlFlat::letters(pixels, sheet);
+            return true;
+        });
+        if (!id) {
+            error = "A page is larger than this display can draw.";
+            return false;
+        }
+        pages_.push_back(Page{id});
+    }
+    if (meanwhile) meanwhile();
+#else
     shares_pages_ = together;
     add_pages(game, together);
     if (!send_pages(meanwhile)) {
         error = "a texture page of the game file is damaged";
         return false;
     }
+#endif
     add_file_sprites(game);
     add_file_fonts(game);
     add_file_tile_sets(game);

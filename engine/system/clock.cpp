@@ -26,7 +26,7 @@ double Clock::now() {
 }
 
 void Clock::sleep([[maybe_unused]] double seconds) {
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(__WIIU__)
     if (seconds > 0) SDL_Delay(static_cast<Uint32>(std::lround(seconds * 1000)));
 #elif !defined(__EMSCRIPTEN__)
     if (seconds <= 0) return;

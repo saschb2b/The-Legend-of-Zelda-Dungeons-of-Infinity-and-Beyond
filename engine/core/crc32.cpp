@@ -33,7 +33,7 @@ uint32_t crc32(Bytes in, uint32_t before) {
     size_t left = in.size;
     for (; left >= kStep; left -= kStep, at += kStep) {
         uint32_t parts[4];
-        memcpy(parts, at, sizeof parts);
+        for (size_t i = 0; i < 4; ++i) copy_little<uint32_t>(&parts[i], at + 4 * i);
         parts[0] ^= value;
         value = 0;
         // The first part needs the step before, so it goes last: the others can be looked up while that is not ready yet.

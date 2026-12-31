@@ -17,7 +17,7 @@ EM_JS(void, pause_worklet, (int on), { Module["sound"].pause(!!on); });
 EM_JS(void, close_worklet, (), { Module["sound"].close(); });
 
 constexpr int kBlocksPerSecond = 25;  // the browser only asks between two pictures, so it needs more at once
-#elif defined(__SWITCH__)
+#elif defined(__SWITCH__) || defined(__WIIU__)
 // SDL's driver there has two buffers and waits until the new one plays, so about one block is left to mix the next.
 // Blocks of 512 frames can be too short for that, and the sound crackles.
 constexpr int kBlocksPerSecond = 50;
@@ -77,7 +77,11 @@ bool SoundDevice::start_device() {
     if (SDL_GetDefaultAudioInfo(&name, &usual, 0) == 0 && usual.freq > 0) wanted.freq = usual.freq;
     SDL_free(name);
 #endif
+#if defined(__WIIU__)
+    wanted.format = AUDIO_S16SYS;  // AX takes signed, big-endian stereo on both the GamePad and TV
+#else
     wanted.format = AUDIO_F32SYS;
+#endif
     wanted.channels = 2;
     // Always a power of 2. For another number that it may change, SDL 2.32 makes its buffer too small and writes behind it.
     wanted.samples = 256;

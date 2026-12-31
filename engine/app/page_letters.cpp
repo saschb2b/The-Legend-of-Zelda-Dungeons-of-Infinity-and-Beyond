@@ -9,6 +9,7 @@
 #include "core/text.h"
 #include "data/additions.h"
 #include "draw/letters.h"
+#include "draw/sdl_flat.h"
 
 namespace beyond {
 
@@ -94,6 +95,9 @@ bool PageLetters::start(Graphics& graphics, const Archive& pack, std::string& er
     size_ = graphics.find_uniform(shader_, "u_Size");
     pixel_ = graphics.find_uniform(shader_, "u_Pixel");
     written_ = graphics.find_uniform(shader_, "u_Written");
+#if defined(BEYOND_SDL_FLAT)
+    SdlFlat::letters(pixels, "sNovaLetters");
+#endif
     texture_ = graphics.add_texture(pixels);
     return true;
 }

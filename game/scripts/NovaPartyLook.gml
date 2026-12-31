@@ -24,7 +24,10 @@ function NovaPartyLook_Colour(who) {
 }
 
 // Which column of his palette the hero of this moment wears
-function NovaPartyLook_Column() { return max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0) + (NovaPartyLook_HasDress() && !NovaOutfit_Wearing() ? 1 : 0); }
+function NovaPartyLook_Column() {
+    var dyed = NovaOutfit_Wearing() ? global.NovaGuestDyes[beyond_party_now()] != noone : NovaPartyLook_HasDress();
+    return max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0) + (dyed ? 1 : 0);
+}
 function NovaPartyLook_HasDress(who = beyond_party_now()) { return global.NovaPartyPalettes[who] != undefined; }
 global.NovaPartyPalettes = array_create(NovaPartyMost, undefined); // the sprite of each
 global.NovaPartyPainted = {}; // pictures of them in their clothes
@@ -35,6 +38,15 @@ function NovaPartyLook_Dress() {
     NovaPartyLook_Free(who);
     var character = global.LinkCharacterIndex, from = global.LinkCharacterPal[character];
     if (from == noone) return;
+    global.NovaPartyPalettes[who] = NovaPartyLook_Tint(who, from);
+    var palettes = [];
+    array_copy(palettes, 0, global.LinkCharacterPal, 0, array_length(global.LinkCharacterPal));
+    palettes[character] = global.NovaPartyPalettes[who];
+    global.LinkCharacterPal = palettes;
+}
+
+function NovaPartyLook_Tint(who, from) {
+    if (from == noone) return noone;
     var levels = sprite_get_width(from), rows = sprite_get_height(from), canvas = NovaPartyLook_Begin(levels + 1, rows), picture = canvas.picture;
     draw_clear_alpha(c_black, 1);
     draw_sprite_part(from, 0, 0, 0, 1, rows, 0, 0);
@@ -47,11 +59,7 @@ function NovaPartyLook_Dress() {
         draw_rectangle(changes[i][0], changes[i][1], changes[i][0], changes[i][1], false);
     }
     draw_set_color(c_white);
-    global.NovaPartyPalettes[who] = NovaPartyLook_End(canvas, 0, 0);
-    var palettes = [];
-    array_copy(palettes, 0, global.LinkCharacterPal, 0, array_length(global.LinkCharacterPal));
-    palettes[character] = global.NovaPartyPalettes[who];
-    global.LinkCharacterPal = palettes;
+    return NovaPartyLook_End(canvas, 0, 0);
 }
 
 function NovaPartyLook_Free(who) {

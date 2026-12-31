@@ -5,6 +5,7 @@ import subprocess
 import time
 
 import shared
+import systems
 from shared import ROOT, Problem
 
 RIGHT, NOT_BEGUN = ('success', 'skipped'), ('queued', 'waiting', 'pending', 'requested')  # the ends and the states of a job
@@ -31,15 +32,16 @@ def run_of(workflow, *where, older=None, tries=40):
     return None
 
 
-def apple_job(name):
-    return name in ('mac', 'iphone', 'mac-arm', 'add-mac', 'add-iphone') or name.startswith('simulator (')
+def optional_job(name):
+    return (name in ('mac', 'iphone', 'mac-arm', 'add-mac', 'add-iphone', *systems.HOMEBREW)
+            or name in {f'add-{system}' for system in systems.HOMEBREW} or name.startswith('simulator ('))
 
 
-def only_needs_a_mac(jobs):
-    """The gate has passed and only Apple jobs remain or failed."""
+def only_optional_jobs(jobs):
+    """The gate has passed and only optional builds and trials remain or failed."""
     return (any(job['name'] == 'CI gate' and job['conclusion'] == 'success' for job in jobs)
             and any(job['conclusion'] not in RIGHT for job in jobs)
-            and all(job['conclusion'] in RIGHT or apple_job(job['name']) for job in jobs))
+            and all(job['conclusion'] in RIGHT or optional_job(job['name']) for job in jobs))
 
 
 def ended(run, needed=True, enough=lambda jobs: False):
@@ -60,7 +62,7 @@ def ended(run, needed=True, enough=lambda jobs: False):
                 raise
         time.sleep(45)
     wrong = [f'{job["name"]}: {job["conclusion"] or ("not begun" if job.get("status") in NOT_BEGUN else "still running")}' for job in now['jobs']
-             if job['conclusion'] not in (*RIGHT, '') or job.get('status') in NOT_BEGUN or not job['conclusion'] and apple_job(job['name'])]
+             if job['conclusion'] not in (*RIGHT, '') or job.get('status') in NOT_BEGUN or not job['conclusion'] and optional_job(job['name'])]
     if needed and now['status'] == 'completed' and now['conclusion'] != 'success' and not enough(now['jobs']) and not (wrong and all(job.startswith(TRIALS) for job in wrong)):
         raise Problem('\n'.join([f'GitHub finds mistakes, {run["url"]}', *wrong]))
     return wrong

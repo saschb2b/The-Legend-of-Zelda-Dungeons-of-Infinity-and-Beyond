@@ -35,7 +35,7 @@ function NovaVista_Cover(surface, alpha){}
 function NovaVista_Expect(W, H, Long, X, Y){ return false; }
 
 // The distant castle and sky keep moving on the drivers that would spend minutes on the trees.
-function NovaVista_OnlySky() { return global.NovaSlowDriver && !global.NovaHDView; }
+function NovaVista_OnlySky() { return NovaWindow_FlatOnly() || (global.NovaSlowDriver && !global.NovaHDView); }
 
 // How large the game will show its rooms
 function NovaVista_Rooms() {

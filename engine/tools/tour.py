@@ -614,6 +614,14 @@ WALKS = {
     # B says no at a machine and at the tent, and A takes the chosen answer, but not from somebody who goes on pressing it, or holds it, while the question comes
     'answers': (None, play(0, 6), THINGS + '''[room 7] +20 [place 88 414] [face up] +14 A*4 =dialogue_asks_0 B +20 =playing =rupees_347 A +12 A~60 =dialogue_asks_0 A +200 @drink A +20 =playing =rupees_332
         [save 6] +230 =playing down~4 right~80 +20 A +40 =dialogue B +20 =playing A +40 =dialogue A +90 =saved_row_0'''),
+    'guest-look': (None, play(0, 1), '''[room 0] [clear] up~6 +30 2A~28 =looks_0_-1_picking_-1 R =looks_0_-1_picking_-1
+        2R*3 =looks_0_-1_picking_3 @choosing [set global NovaAlwaysSplit 1] +45 =looks_0_-1_picking_3 @split-choice [call NovaSplitCheck 1 2]
+        2A +20 =looks_0_3 @split-play [set global NovaAlwaysSplit 0] +50 [call NovaSplitCheck 3] =looks_0_3 @together
+        2SELECT +15 =looks_0_3 @pause 2B +20 =looks_0_3
+        2Y +25 =looks_0_3 @guest-map 2B +20 =looks_0_3'''),
+    'guest-keys': (None, play(0, 1), '[room 0] [clear] up~6 +25 CTRL +4 up +23 up +10 q =looks_0_-1_picking_8 ENTER +20 =looks_0_8'),
+    'guest-keep': (None, play(3, 1), '''[room 0] [clear] up~6 +30 2START +30 2L =looks_3_-1_picking_2
+        2SELECT +20 =looks_3_-1_picking_2 2B +25 =looks_3_-1_picking_2 2B +16 2R 2A +20 =looks_3_-1'''),
     # The light for the second controller and the prompt are there together. The space after item needs a further hint: the price in HD-2D, Inspect in the flat view.
     # Start there brings the friend
     'invitation': (None, play(0, 6), THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 B +60 =playing =seats_0_light_1 =hints_status_item_ =join_clear @invitation
@@ -946,7 +954,7 @@ def read(text, at, rest=2 * PACE):
             pictures[word[1:]] = at
             at += 2
         elif word[0] == '=':
-            commands.append(f'{at + 2} {(re.match("=(hints|signs|keys|seats|join)", word) or [0, "state"])[1]}')
+            commands.append(f'{at + 2} {(re.match("=(hints|signs|keys|seats|join|looks)", word) or [0, "state"])[1]}')
             answers.append((at + 2, word[1:].replace('_', ' ').removeprefix('keys')))
             at += 3
         elif word == 'END':

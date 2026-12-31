@@ -58,16 +58,18 @@ function NovaOutfit_Names() {
 
 // Only the final draw may use a private picture. Always make the usual cached poses on every device.
 function NovaOutfit_Wearing(who = beyond_party_now()) {
-    return beyond_party_apart() && NovaCustom_Wearing(who);
+    return (beyond_party_apart() || global.NovaGuestLooks[who] >= 0) && NovaCustom_Wearing(who);
 }
 
 function NovaOutfit_Pose(who, base, usual = noone) {
     if (usual == noone) usual = base;
-    if (!beyond_party_apart()) return usual;
+    if (!NovaOutfit_Wearing(who)) return usual;
     var picture = NovaCustom_Pose(who, base);
     return picture == noone ? usual : picture;
 }
 
 function NovaOutfit_Palette(usual) {
-    return NovaOutfit_Wearing() ? NovaCustom_Palette(beyond_party_now()) : usual;
+    if (!NovaOutfit_Wearing()) return usual;
+    var who = beyond_party_now();
+    return global.NovaGuestLooks[who] >= 0 ? global.NovaGuestDyes[who] : NovaCustom_Palette(who);
 }

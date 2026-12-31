@@ -193,6 +193,9 @@ private:
     }
     int show_box(const std::string& text, int buttons);
 
+#if defined(BEYOND_SDL_FLAT)
+    unsigned long main_thread_ = 0;
+#endif
     SDL_Window* window_ = nullptr;
     void* context_ = nullptr;
     bool has_context_ = true, waits_ = true;
