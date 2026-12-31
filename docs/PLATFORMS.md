@@ -9,6 +9,7 @@ There is one file for each system, below the text of each [release](https://gith
 | [macOS](#macos) | `Dungeons-of-Infinity-and-Beyond-macOS.dmg` | macOS 10.15 or newer, Apple's processor or Intel's |
 | [Linux and Steam Deck](#linux-and-steam-deck) | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` | x86-64, a system from 2020 or newer |
 | [Android](#android) | `Dungeons-of-Infinity-and-Beyond-Android.apk` | 64-bit Android 7 or newer |
+| [New Nintendo 3DS](#new-nintendo-3ds) | `Dungeons-of-Infinity-and-Beyond-3DS.zip` when available | New 3DS, New 3DS XL or New 2DS XL, Homebrew Launcher and your original game |
 | [Nintendo Switch](#nintendo-switch) | `Dungeons-of-Infinity-and-Beyond-Switch.nro` | A console with Atmosphère, 150 MB on the SD card |
 | [Wii U](WIIU.md) | `Dungeons-of-Infinity-and-Beyond-WiiU.zip` when available | Aroma, SD card and your copy of the original game. Experimental |
 | [Xbox Series X and S](#xbox-series-x-and-s) | `Dungeons-of-Infinity-and-Beyond-Xbox-UWP.zip` | Developer Mode and a computer on the same network |
@@ -60,6 +61,14 @@ You can play upright or across. Connecting a controller hides the [touch buttons
 
 **Without a helper** open [the page for the browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) in Safari and choose **Share > Add to Home Screen**. Always start the game from its icon, because Safari and the icon do not share their saves.
 
+## New Nintendo 3DS
+
+**Experimental and offline.** The Homebrew Launcher version still needs a test on a console. Only releases with a verified 3DS ZIP offer it. It needs more memory than the original 3DS, 3DS XL and 2DS can give the game.
+
+Unzip the download at the root of your SD card. Copy your original `zeldadoi.port` there too, **inside `3ds/beyond/`**, beside `beyond.3dsx` and `beyond.pack`. Leave the original packed. Open **Dungeons of Infinity and Beyond** from the Homebrew Launcher.
+
+The built-in buttons control the game on the top screen. The lower screen shows the rooms you have seen and a gold diamond at your position. The numbers at the right count visited rooms, small keys and rupees. This version is for one player. To update, replace the two Beyond files together and keep `zeldadoi.port` and `3ds/beyond/savedata/`. [Installation and limitations](../platforms/3ds/README.txt)
+
 ## Nintendo Switch
 
 Copy the file into the folder `switch` of the SD card. Hold **R** while you open any game, so that the Homebrew Menu has the memory of a whole game, and choose **Dungeons of Infinity and Beyond** there.
@@ -89,6 +98,8 @@ Every controller works as soon as it is connected, and the hints show what stand
 **The Steam Controller of 2026** needs no Steam on Linux: its buttons, its cross, its sticks and its rumble work. The two pads and the buttons on its back have no use in the game yet. We have tried that by Bluetooth. With its cable, with its receiver, and on Windows and macOS the game reads it in the same way, but only a test has done so yet, so tell us how it goes. If the game may not read it on your system, only its cross works. Then add the game to Steam and start it there. The first menu and **Options > Controls** say so, too. It may also help to hold its menu button for a second, but we have not seen that yet.
 
 ## With friends
+
+New Nintendo 3DS supports one player only.
 
 **On one device**, choose **Split-screen co-op** in the main menu. The page shows how many people can play in your current view. Start a new adventure or continue your save. During play, press the button shown on another controller. Your friend’s hero steps out of Link with a colour and a sign of their own. The flat view can fit up to four players.
 
@@ -141,6 +152,7 @@ In the folder `savedata` of the game's own folder:
 | Windows | `%APPDATA%\Dungeons of Infinity and Beyond\` |
 | macOS | `~/Library/Application Support/Dungeons of Infinity and Beyond/` |
 | Linux | `~/.local/share/dungeons-of-infinity-and-beyond/` |
+| New Nintendo 3DS | `3ds/beyond/` on the SD card |
 | Nintendo Switch | `switch/dungeons-of-infinity-and-beyond/` on the SD card |
 | Wii U | `wiiu/apps/dungeons-of-infinity-and-beyond/` on the SD card |
 | Xbox Series X and S | The app's `LocalState` folder in Xbox Device Portal. Back up `savedata` before uninstalling. Removing the app deletes it |

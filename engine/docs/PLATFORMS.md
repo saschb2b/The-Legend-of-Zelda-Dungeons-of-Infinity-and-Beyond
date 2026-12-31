@@ -274,6 +274,7 @@ The names of the files, and those of the programs inside, are part of the progra
 | macOS | `Dungeons-of-Infinity-and-Beyond-macOS.zip` | The same signed app beside `recomplauncher.json` and the licence, with the links inside the app intact |
 | Linux and Steam Deck | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` | [The program itself](#the-appimage) |
 | Android | `Dungeons-of-Infinity-and-Beyond-Android.apk` | The app |
+| New Nintendo 3DS | `Dungeons-of-Infinity-and-Beyond-3DS.zip` | [Homebrew Launcher and a separate pack](#new-nintendo-3ds) |
 | Switch | `Dungeons-of-Infinity-and-Beyond-Switch.nro` | [The program itself](#the-switch) |
 | Handhelds with PortMaster | `Dungeons-of-Infinity-and-Beyond-PortMaster.zip` | The start script `Dungeons of Infinity and Beyond.sh` and beside it `dungeonsofinfinityandbeyond/beyond.aarch64`, with what PortMaster wants to know about it. An update replaces the program alone |
 | Browser | The website | `beyond.js`, `beyond.wasm`, `beyond.pack` |
@@ -362,6 +363,27 @@ The app is an `.ipa` without a signature, for iOS 14 or newer. SideStore or AltS
 - **Vibration** is a single knock. What takes longer on a controller is a stronger one here. An iPad has nothing that could knock.
 - **The network** is iOS's own (`NSURLSession`), with its proxies and certificates.
 - **Nobody ends an app there** but with a gesture, and one that ends by itself seems to have crashed. So the rows *Quit game* are gone from the main menu, the pause menu, the tent and the page after a defeat (`beyond_can_quit()`). `BEYOND_CAN_QUIT=0` in the environment does the same on every other system, for the walk `no-quit` of `tools/tour.py`.
+
+## New Nintendo 3DS
+
+`python3 platforms/build.py 3ds` builds the scripts and the engine with devkitARM and the same pinned SDL 2 as the other packages. `platforms/3ds/` contains the entry point, display, package builder and release checks. The optional job has its own artifact `3ds` with the ZIP and the rules of the compiled game. The existing attachment job checks the run for the release commit, the rules, file list, hashes and launcher metadata before including it in the checksums. A missing artifact leaves the rest of the release alone.
+
+**Start and exit.** The launcher reads the icon and title inside the 3DSX. Before opening the game, check the model, available heap and both files. The engine gets `sdmc:/3ds/beyond` as its game folder and `savedata` in it for saves. It reads the player's archive in pieces. The SD card uses the two-step rename with recovery on startup. The SDL event pump handles exit. An APT hook sends the window and sound device their background and foreground events for HOME and sleep. The normal stop path drains pending saves. All of these transitions still need a console test.
+
+**Display.** SDL draws the flat view at 400×240. The other screen is a separate 320×240 buffer. It reads only `Map_Sprite_Explored` from the scripts, the position shown by the HUD, and its three counters. Losing the HUD or map, changing floors and `MapHidden` clear the picture immediately. Only one in six game pictures otherwise reads back the sprite. A wakeup also refreshes the LCD. SDL reports the printed face buttons, which have the same order as the other handhelds with Nintendo's letters. `beyond_couch_can()` says whether a second local controller is possible, independently of the network and how many pads are attached.
+
+**CPU.** The game thread keeps input, drawing, particles and simulation. The [SDL 3DS thread driver](https://github.com/libsdl-org/SDL/blob/release-2.32.10/src/thread/n3ds/SDL_systhread.c) creates one playback thread. The two link wrappers identify that thread by name and try processor 2, falling back to processor 0 if the launcher declined it. The same sound callback consumes the same bounded order queue in either case. Failure of both attempts or an unavailable DSP leaves the ordinary silent clock in charge. The linked symbols are checked when packaging. Recheck the SDL thread entry and playback name on an SDL change.
+
+**Memory.** The [libctru heap allocator](https://github.com/devkitPro/libctru/blob/master/libctru/source/system/allocateHeaps.c) gives the application the remaining space after code, data and the requested 6 MiB linear heap. That linear memory holds the LCD buffers and sound driver. The main stack request is 1 MiB. A launch with less than 80 MiB of application heap stops before opening a save. These are admission limits. They do not prove that the busiest floor fits.
+
+- Two top and bottom LCD buffers plus a second eye would take 2,150,400 bytes in linear memory. Stereo is off. The software output, status panel and map readback take 953,344 bytes together.
+- With the compact pack, a host test read 49 parts of the player's archive (1,409,796 bytes), added the project sheets and decoded each page twice. Keeping patches consumed 30,384,080 bytes of pixel data. Reloading the sheets left only 164,160 bytes of tile patches. Peak resident memory of this data-only test on 64-bit Linux went from 72,688 to 44,176 KiB.
+- To check the change in page count from 2,140 to 281, a second host test compared the two layouts frame by frame. All 5,820 frames of 1,010 sprites matched in order, bounds, margins and RGBA pixels. The sheets contain 28,876 extra bytes in spare cells outside the rectangles of those frames.
+- Only three drawing surfaces change size. The scripts still see 1600×900 for the room and side panels and 1024×896 for both the room alone and its heat or warp copy. SDL stores 400×225 and twice 256×224, using 818,752 bytes in place of 13,100,032. HUD, menu and map surfaces keep their dimensions. The flat renderer draws the unshaded crop during heat and warp effects.
+- The 21 original texture pages expand to 18,053,056 bytes. The largest needs 9,000,000 bytes. Decoded static pages have a 12 MiB cache, with a temporary copy while a page is read. Added sprite pages can be dropped and read again from the compressed pack. The flat pack excludes models, setup and touch overlays.
+- Short decoded Vorbis samples get at most 2 MiB. Other voices use the regular stream decoders. The player archive, decoder workspaces, generated code, script heap, rooms, script-created surfaces, particle peaks and allocator fragmentation still need a peak measurement on the device. Native reads use the little-endian 32-bit target with `-mno-unaligned-access`.
+
+**Reproduce on Linux.** With Clang, Ninja and SDL 2 installed, run `bash platforms/3ds/host-test.sh build/3ds-host`. This checks the room and panel crops at 400×240, the original one-pixel offset during heat and warp, full-size readback, sprite margins, and the mixer with its 3DS sample limit. It does not start the ARM program.
 
 ## The Switch
 

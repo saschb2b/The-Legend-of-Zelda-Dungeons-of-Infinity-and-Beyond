@@ -19,6 +19,7 @@ HOMEBREW = {'wiiu': 'wiiu', '3ds': 'n3ds', 'vita': 'vita'}
 SHARED = ('platforms/build.py', 'platforms/__init__.py', 'platforms/docker/sdl2.sh', '.github/actions/', 'tests/platforms/start.py')
 # The files that call for each package. `docker/SYSTEM.*` and `licenses/SYSTEM/` belong to it, too.
 OWN = {
+    '3ds': ('platforms/3ds/', 'tests/platforms/3ds.cpp', 'tests/platforms/3ds_surfaces.cpp', 'tests/platforms/test_3ds.py'),
     'android': ('platforms/apk/', 'engine/android/'),
     'handheld': ('platforms/handheld/',),
     'linux': ('platforms/linux/', 'platforms/recomplauncher.json', *SHARED),

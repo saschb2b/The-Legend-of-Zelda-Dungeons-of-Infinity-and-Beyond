@@ -125,7 +125,8 @@ function NovaMenu_QuitStep(close) {
 }
 
 function NovaMenu_HomeRows() {
-    var rows = ["new", "player", "couch"];
+    var rows = ["new", "player"];
+    if (beyond_couch_can()) array_push(rows, "couch");
     if (beyond_net_can()) array_push(rows, "network");
     array_push(rows, "options");
     if (beyond_can_quit()) array_push(rows, "quit");

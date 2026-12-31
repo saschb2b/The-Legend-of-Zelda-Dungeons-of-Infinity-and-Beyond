@@ -489,7 +489,7 @@ void FireShadows::add_figure(const Stand& stand, LitBody& body) {
     body.reach = std::max(body.wide + 1, static_cast<float>(kColumns) / 2);
     constexpr float kHalf = static_cast<float>(kColumns) / 2;
     const float scale = kHalf / body.reach, left = kHalf + (place.left - middle) * scale, right = kHalf + (place.right - middle) * scale, top = static_cast<float>(row);
-    const uint32_t how = std::min(static_cast<uint32_t>(std::lround(tall * static_cast<float>(figure.fine))), 255u) | static_cast<uint32_t>(figure.fine) << 8 | 0xff000000u;
+    const uint32_t how = std::min<uint32_t>(static_cast<uint32_t>(std::lround(tall * static_cast<float>(figure.fine))), 255u) | static_cast<uint32_t>(figure.fine) << 8 | 0xff000000u;
     rows_.insert(rows_.end(), {{left, top, how, part.left, part.top}, {right, top, how, part.right, part.top},
                                {right, top + 1, how, part.right, part.top}, {left, top + 1, how, part.left, part.top}});
 }

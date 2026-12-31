@@ -21,6 +21,7 @@ class SystemsTests(unittest.TestCase):
                              (['platforms/docker/windows.Dockerfile', 'platforms/apk/make.sh'], ['android', 'windows']), (['platforms/licenses/switch/zlib.txt'], ['switch']),
                              (['engine/system/screen_ios.mm'], ['apple']), (['tests/platforms/test_packages.py', 'platforms/site.py'], []), (['platforms/build.py'], ['linux']),
                              (['engine/system/download_xbox.cpp'], ['xbox']), (['engine/system/portmaster.h'], ['xbox']), (['tools/xbox.ps1'], ['xbox']),
+                             (['tests/platforms/3ds_surfaces.cpp'], ['3ds']),
                              (['engine/view/driver_trial.h'], ['apple']), (['platforms/recomplauncher.json'], ['linux', 'windows', 'apple'])):
             with self.subTest(files=files):
                 self.assertEqual(systems.wanted('pull_request', 'things/pots', lambda: files, None), found)

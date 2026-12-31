@@ -1,5 +1,9 @@
 #include "app/play.h"
 
+#if defined(__3DS__)
+#include "../../platforms/3ds/panel.h"
+#endif
+
 #include <SDL.h>
 #include <algorithm>
 #include <atomic>
@@ -312,6 +316,9 @@ void Play::stop() {
     split_.reset();
     own_packs_.clear();
     own_game_.clear();
+#if defined(__3DS__)
+    ctr::hide_panel();
+#endif
     engine_.reset();
     drawing_.stop();
 }
@@ -705,6 +712,10 @@ bool Play::draw(const ShownPart& part) {
     constexpr int kEvery = 30;
     if (++pictures_ % kEvery == 0 && !aside_) drawing_.graphics.save_pictures(1);
     drawing_.graphics.end_rest();
+#if defined(__3DS__)
+    if (split_->is_on() || stairs || waits) ctr::hide_panel();
+    else ctr::update_panel(*engine_);
+#endif
     if (split_->is_on()) split_->get_ready();
     drawing_.graphics.suspend();
     if (drawing_.graphics.has_missed() && program_->options.saves_pictures() && !ended()) {
