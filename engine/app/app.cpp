@@ -116,7 +116,7 @@ int App::start(int count, char** arguments) {
     input_.add_mouse(options_.mouse);
     if (options_.touched) input_.touch.show();
     arguments_ = arguments;
-#if !defined(BEYOND_XBOX)
+#if !defined(BEYOND_XBOX) && !defined(BEYOND_OFFLINE)
     start_updates(by_player);
     program_.can_replace = updates_.can_replace();
     start_statistics();
@@ -147,10 +147,18 @@ WindowSettings App::window_settings() {
     WindowSettings window;
     window.title = kName;
     window.hidden = options_.hidden;
+#if defined(__WIIU__)
+    // One window for both displays. GX2 scales from the size of the GamePad to the TV.
+    window.width = 854;
+    window.height = 480;
+    window.fixed = true;
+    window.full_screen = false;
+#else
     window.width = options_.width;
     window.height = options_.height;
     window.full_screen = !options_.window && options_.width == 0;
     window.fixed = options_.width > 0;
+#endif
     window.hdr = options_.hdr;
     window.hdr.is_away = is_hdr_away();
     window.hdr.is_black = options_.hidden && environment("BEYOND_TEST_HDR_BLACK") == "1";
@@ -173,7 +181,9 @@ WindowSettings App::window_settings() {
 void App::open_page() {
     Arrival::Request request;
     request.folder = options_.folder;
-#if defined(BEYOND_XBOX)
+#if defined(BEYOND_OFFLINE)
+    request.address.clear();
+#elif defined(BEYOND_XBOX)
     request.second = Arrival::kSecond;
 #else
     request.beside_program = program_folder();
@@ -204,6 +214,9 @@ void App::try_driver() {
 #endif
 
 void App::start_head() {
+#if defined(BEYOND_SDL_FLAT)
+    return;  // no shader compilation or measurement
+#endif
     HeadStart::Request request;
     request.pack = pack_.bytes();
     request.version = "2";

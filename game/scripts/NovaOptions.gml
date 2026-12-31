@@ -58,7 +58,7 @@ function NovaOptions_ReadDevice() {
     global.NovaRunTimer = ini_read_real("Display", "RunTimer", 0) == 1;
     global.NovaAlwaysSplit = ini_read_real("Display", "AlwaysSplit", 0) == 1;
     global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
-    global.NovaHDView = ini_read_real("Display", "HD2D", 1) == 1;
+    global.NovaHDView = !NovaWindow_FlatOnly() && ini_read_real("Display", "HD2D", 1) == 1;
     global.NovaHDQuality = clamp(round(ini_read_real("Display", "HD2DQuality", 0)), 0, 4);
     global.NovaHDBlur = clamp(round(ini_read_real("Display", "HD2DBlur", 5)), 0, 10);
     global.NovaExtendedView = clamp(round(ini_read_real("Display", "ExtendedView", 0)), 0, 2);
@@ -183,18 +183,18 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (NovaCustom_Mode() == 2) array_insert(rows, 0, "custom_open");
             return rows;
         case "display":
-            var rows = ["hd2d"];
+            var rows = NovaWindow_FlatOnly() ? [] : ["hd2d"];
             if (complete || (global.NovaHDView && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "camera");
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "shoulder");
             if (global.NovaHDView || complete) array_push(rows, "hd2d_quality", "hd2d_blur", "extended_view");
-            if (!global.NovaHDView || complete) array_push(rows, "crt");
+            if (!NovaWindow_FlatOnly() && (!global.NovaHDView || complete)) array_push(rows, "crt");
             array_push(rows, "square_pixels", "integer_scale", "gore", "run_timer");
             if (global.NovaRotation >= 0) array_push(rows, "rotation");
             array_push(rows, "split_screen");
             if (global.NovaRotation < 0 && NovaWindow_Choice()) array_push(rows, "full_screen");
             rows = array_concat(rows, NovaSmooth_Rows(complete), NovaLimit_Rows(complete), NovaHDR_Rows(complete));
             array_push(rows, "frame_rate");
-            if (title) array_push(rows, "benchmark");
+            if (title && !NovaWindow_FlatOnly()) array_push(rows, "benchmark");
             return rows;
         case "audio":
             var rows = ["music", "sfx", "vibration"];
@@ -210,7 +210,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (complete || global.NovaHDView) array_push(rows, "door_light");
             array_push(rows, "assist_hearts", "assist_rupees");
             return rows;
-        case "about": return ["updates", "credits"];
+        case "about": return beyond_update_state().supported ? ["updates", "credits"] : ["credits"];
     }
     return [];
 }
@@ -411,7 +411,7 @@ function NovaOption_Set(row, value) {
             NovaOption_Write("Preferences", "Gore", value);
             break;
         case "hd2d":
-            global.NovaHDView = value == 1;
+            global.NovaHDView = !NovaWindow_FlatOnly() && value == 1;
             NovaOption_Write("Display", "HD2D", value);
             if (global.NovaSlowDriver) NovaOption_Write("Display", "HD2DSlow", 2);
             break;

@@ -1,0 +1,134 @@
+// The same path on the PC as on a handheld, including a trip through a surface.
+#if defined(BEYOND_SDL_FLAT)
+#include <SDL.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+
+#include "draw/graphics.h"
+
+namespace {
+SDL_Renderer* renderer;
+void* find(const char* name) { return std::strcmp(name, "SDL_Renderer") == 0 ? renderer : nullptr; }
+}
+
+int main() {
+    using namespace beyond;
+    SDL_Surface* screen = SDL_CreateRGBSurfaceWithFormat(0, 960, 544, 32, SDL_PIXELFORMAT_RGBA32);
+    renderer = SDL_CreateSoftwareRenderer(screen);
+    Graphics graphics;
+    std::string error;
+    if (!renderer || !graphics.start(find, error)) {
+        std::fprintf(stderr, "%s %s\n", error.c_str(), SDL_GetError());
+        return 1;
+    }
+    graphics.set_window(960, 544);
+    const int surface = graphics.add_surface(16, 16);
+    if (!graphics.set_target(surface)) return 2;
+    const auto rectangle = [&](int texture, uint32_t colour, float left, float top) {
+        const Vertex points[] = {{left, top, colour, 0, 0}, {left + 16, top, colour, 1, 0},
+                                 {left + 16, top + 16, colour, 1, 1}, {left, top + 16, colour, 0, 1}};
+        std::copy_n(points, 4, graphics.quads(1, texture));
+    };
+    const int red = graphics.add_texture({1, 1, {227, 41, 28, 255}});
+    rectangle(red, 0xffffffff, 0, -8);
+    rectangle(0, 0xff1166dd, 0, 8);
+    graphics.reset_target();
+    rectangle(surface, 0xffffffff, 64, 128);
+    graphics.end_picture();
+    unsigned char pixels[4 * 16 * 16] = {};
+    graphics.read(0, {64, 128, 16, 16}, pixels);
+    const auto right = [](const unsigned char* sample, int r, int g, int b) {
+        return sample[0] == r && sample[1] == g && sample[2] == b;
+    };
+    const bool good = right(pixels + 4 * (4 * 16 + 4), 227, 41, 28) && right(pixels + 4 * (12 * 16 + 4), 221, 102, 17);
+    if (!good) return 3;
+
+    // A selected menu item still shows its contents. Repeating the picture should not decode the page again.
+    int reads = 0;
+    const int page = graphics.add_page(1, 1, [&](Pixels& picture) {
+        ++reads;
+        picture = {1, 1, {12, 31, 52, 255}};
+        return true;
+    });
+    const int light = graphics.add_shader("shd_NovaLight", "", "");
+    const float box[]{64, 128, 80, 144}, look[]{1, 1, 4, 1}, gold[]{1, 1, 0};
+    for (int i = 0; i < 2; ++i) {
+        rectangle(page, 0xffffffff, 64, 128);
+        graphics.set_shader(light);
+        graphics.set_uniform(graphics.find_uniform(light, "u_Box"), box, 4);
+        graphics.set_uniform(graphics.find_uniform(light, "u_Look"), look, 4);
+        graphics.set_uniform(graphics.find_uniform(light, "u_Colour"), gold, 3);
+        rectangle(0, 0xffffffff, 64, 128);
+        graphics.set_shader(-1);
+        graphics.end_picture();
+    }
+    graphics.read(0, {64, 128, 16, 16}, pixels);
+    if (reads != 1 || !right(pixels, 255, 255, 0) || !right(pixels + 4 * (8 * 16 + 8), 12, 31, 52)) return 4;
+
+    // One sheet carries the shape and the level. With half a heart only the bottom should be red.
+    const int heart = graphics.add_page(1, 2, [](Pixels& picture) {
+        picture = {1, 2, {230, 0, 192, 255, 230, 0, 64, 255}};
+        return true;
+    });
+    graphics.set_shader(graphics.add_shader("shd_NovaHeart", "", ""));
+    rectangle(heart, 0xff000080, 64, 128);
+    graphics.end_picture();
+    graphics.read(0, {64, 128, 16, 16}, pixels);
+    if (pixels[4 * (3 * 16 + 8)] > 64 || pixels[4 * (12 * 16 + 8)] < 160) return 5;
+    // A row that falls a fraction of a pixel short after projection must stay on the same scanline.
+    graphics.set_shader(-1);
+    for (const SDL_Point size : {SDL_Point{400, 240}, SDL_Point{854, 480}, SDL_Point{960, 544}}) {
+        graphics.set_window(size.x, size.y);
+        graphics.clear(0xff000000);
+        rectangle(red, 0xffffffff, 16, 8);
+        graphics.end_picture();
+        graphics.read(0, {24, 7, 1, 18}, pixels);
+        for (int row = 0; row < 18; ++row) {
+            const auto* pixel = pixels + 4 * row;
+            if (!(row == 0 || row == 17 ? right(pixel, 0, 0, 0) : right(pixel, 227, 41, 28))) {
+                std::fprintf(stderr, "Unexpected row %d at %d x %d\n", row + 7, size.x, size.y);
+                return 6;
+            }
+        }
+    }
+    // A tile turned clockwise. One diagonal alone cannot tell a turn from a mirror.
+    const int tile = graphics.add_texture({2, 2, {230, 0, 0, 255, 0, 190, 0, 255, 0, 0, 160, 255, 204, 204, 0, 255}});
+    const Vertex turns[] = {{0, 0, 0xffffffff, 0, 1}, {16, 0, 0xffffffff, 0, 0},
+                            {16, 16, 0xffffffff, 1, 0}, {0, 16, 0xffffffff, 1, 1}};
+    const int tiles = graphics.add_block();
+    graphics.fill_block(tiles, turns, 1);
+    graphics.draw_block(tiles, tile);
+    graphics.end_picture();
+    graphics.read(0, {0, 0, 16, 16}, pixels);
+    if (!right(pixels, 0, 0, 160) || !right(pixels + 4 * 15, 230, 0, 0) || !right(pixels + 4 * 255, 0, 190, 0)) return 7;
+
+    // The room shader reads alpha separately and recolours sprites from the selected column.
+    const int palette = graphics.add_page(2, 1, [](Pixels& picture) {
+        picture = {2, 1, {12, 31, 52, 255, 201, 168, 50, 255}};
+        return true;
+    });
+    const int room = graphics.add_shader("shd_PixelRender", "", "");
+    graphics.set_shader(room);
+    const float uv[] = {0.25f, 0.5f, 1, 1}, one = 1;
+    const int enabled = 1;
+    graphics.set_uniform(graphics.find_uniform(room, "Alpha"), &one, 1);
+    graphics.set_uniform(graphics.find_uniform(room, "PaletteStatus"), &enabled, 1);
+    graphics.set_uniform(graphics.find_uniform(room, "u_Uvs"), uv, 4);
+    graphics.set_uniform(graphics.find_uniform(room, "u_paletteId"), &one, 1);
+    graphics.set_stage(graphics.find_sampler(room, "u_palTexture"), palette);
+    for (int i = 0; i < 2; ++i) {
+        rectangle(page, 0x7fffffff, 64, 128);
+        graphics.end_picture();
+    }
+    graphics.read(0, {64, 128, 16, 16}, pixels);
+    if (reads != 2 || !right(pixels + 4 * (8 * 16 + 8), 201, 168, 50)) return 8;
+    graphics.stop();
+    SDL_DestroyRenderer(renderer);
+    SDL_FreeSurface(screen);
+    return 0;
+}
+#else
+int main() { return 0; }
+#endif

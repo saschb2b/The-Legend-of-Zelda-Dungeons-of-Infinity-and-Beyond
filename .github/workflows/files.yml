@@ -37,7 +37,7 @@ jobs:
           [ "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$commit" ] || { echo '::error::The tag is somewhere else now'; exit 1; }
           gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | "\(.conclusion // .status) \(.name)"' > jobs.txt
           cat jobs.txt
-          wrong=$(grep -v -E '^success |^(failure|cancelled) start \(|^[a-z_]+ (mac|iphone|add-mac|add-iphone|mac-arm|simulator \(.*|CI gate|release( / release)?)$' jobs.txt || true)
+          wrong=$(grep -v -E '^success |^(failure|cancelled) start \(|^[a-z_]+ (mac|iphone|add-mac|add-iphone|(add-)?(wiiu|3ds|vita)|mac-arm|simulator \(.*|CI gate|release( / release)?)$' jobs.txt || true)
           [ -z "$wrong" ] || { echo "::error::Not right: $wrong"; exit 1; }
           failed=$(grep -E '^(failure|cancelled) (start|mac$|simulator)|^failure mac-arm' jobs.txt | paste -sd ,)
           [ -z "$failed" ] || echo "::warning::Find out why before you publish these files: $failed"

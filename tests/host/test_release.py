@@ -465,7 +465,7 @@ class ReleaseTests(unittest.TestCase):
                                 ([gate, mac, {'name': 'start (linux)'} | works], False), ([gate, mac, {'name': 'unit'} | failed], False), ([gate, *idle], False),
                                 ([gate, *idle, phone], True), ([gate, *idle, phone | works], True), ([gate, mac, phone | failed], True), ([gate, mac | works, phone | works], True), ([gate, phone | {'name': 'iphone'} | works], True)):
             with self.subTest(jobs=jobs):
-                self.assertIs(workflows.only_needs_a_mac(jobs), is_enough)
+                self.assertIs(workflows.only_optional_jobs(jobs), is_enough)
         # Its Mac comes at last and finds a mistake, or none comes
         run, ends = {'databaseId': 5, 'url': 'there'}, {**failed, 'jobs': [gate, mac | failed, phone | failed]}
         for views, wanted in (([[gate | works, mac], [gate, mac | works]], ['mac: still running']),
@@ -476,7 +476,7 @@ class ReleaseTests(unittest.TestCase):
             answers = iter([view if isinstance(view, dict) else {'status': 'in_progress', 'conclusion': '', 'jobs': view} for view in views])
             self.answers['run view'] = lambda _: json.dumps(next(answers))
             with self.subTest(wanted), contextlib.nullcontext() if wanted else self.assertRaisesRegex(shared.Problem, 'mac: failure'):
-                self.assertEqual(workflows.ended(run, enough=workflows.only_needs_a_mac), wanted)
+                self.assertEqual(workflows.ended(run, enough=workflows.only_optional_jobs), wanted)
             self.assertEqual([*answers], [])
 
     def test_signature_needs_a_verified_package_and_the_previous_certificate(self):
@@ -522,11 +522,15 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(self.git('branch', '--show-current'), 'look')
         self.assertIn('request numbers', self.step('ahead', VERSION, 'main'))
 
-    def test_only_apple_jobs_can_finish_after_the_gate(self):
+    def test_only_optional_jobs_can_finish_after_the_gate(self):
         jobs = [{'name': name, 'conclusion': 'success'} for name in ('CI gate', 'iphone')]
-        self.assertTrue(release.ready_without_mac(jobs[:1]))
-        self.assertFalse(release.ready_without_mac(jobs + [{'name': 'start (linux)', 'conclusion': 'failure'}]))
-        self.assertTrue(release.ready_without_mac(jobs + [{'name': 'mac', 'conclusion': ''}]))
+        self.assertTrue(release.ready_to_assemble(jobs[:1]))
+        self.assertFalse(release.ready_to_assemble(jobs + [{'name': 'start (linux)', 'conclusion': 'failure'}]))
+        for name in ('mac', 'wiiu', '3ds', 'vita', 'add-3ds', 'add-vita', 'add-wiiu'):
+            pending = jobs + [{'name': name, 'conclusion': ''}]
+            self.assertTrue(release.ready_to_assemble(pending))
+            self.assertTrue(workflows.only_optional_jobs(pending))
+        self.assertFalse(workflows.optional_job('add-unknown'))
 
     def test_a_check_leaves_no_branch(self):
         (self.place).mkdir(parents=True)

@@ -273,7 +273,7 @@ bool Packets::send_game(int index) {
         put(packet, line.start);
         packet.push_back(static_cast<uint8_t>(index));
         const size_t at = n * kPiece;
-        packet.insert(packet.end(), game.data() + at, game.data() + std::min(at + kPiece, game.size()));
+        packet.insert(packet.end(), game.data() + at, game.data() + std::min<size_t>(at + kPiece, game.size()));
         send(line, packet);
         left--;
     }
@@ -528,7 +528,8 @@ void Packets::compare(uint32_t sum) {
 
 void Packets::check(Line& line) {
     if (!ours_.frame || ours_.frame <= line.start || ours_.frame != line.other.frame || ours_.value == line.other.value || line.needs || (!host_ && differs_)) return;
-    log_line("Together: step %u differs, %08x here, %08x there", ours_.frame, ours_.value, line.other.value);
+    log_line("Together: step %u differs, %08x here, %08x there", static_cast<unsigned>(ours_.frame), static_cast<unsigned>(ours_.value),
+             static_cast<unsigned>(line.other.value));
     differs_ = true;
     line.needs = host_;
     const int guests = places_ >> 1;

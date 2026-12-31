@@ -21,7 +21,7 @@ public:
         if (filled_ < 32) return;
         const size_t at = out_.size();
         out_.resize(at + 4);
-        memcpy(out_.data() + at, &bits_, 4);
+        write_little(out_.data() + at, static_cast<uint32_t>(bits_));
         bits_ >>= 32;
         filled_ -= 32;
     }
@@ -188,7 +188,7 @@ private:
             uint64_t x, y;
             memcpy(&x, a + count, 8);
             memcpy(&y, b + count, 8);
-            if (x != y) return count + static_cast<size_t>(__builtin_ctzll(x ^ y) >> 3);
+            if (x != y) return count + static_cast<size_t>((kLittleEndian ? __builtin_ctzll(x ^ y) : __builtin_clzll(x ^ y)) >> 3);
         }
         while (count < most && a[count] == b[count]) ++count;
         return count;
@@ -356,7 +356,7 @@ private:
                 --times;
             }
             while (times >= 3) {
-                const uint32_t part = std::min(times, length > 0 ? 6u : 138u);
+                const uint32_t part = std::min<uint32_t>(times, length > 0 ? 6u : 138u);
                 if (length > 0) parts_.push_back({16, 2, part - 3});
                 else if (part <= 10) parts_.push_back({17, 3, part - 3});
                 else parts_.push_back({18, 7, part - 11});

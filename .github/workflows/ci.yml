@@ -129,6 +129,7 @@ jobs:
       starts: ${{ steps.systems.outputs.starts }}
       apple: ${{ steps.systems.outputs.apple }}
       xbox: ${{ steps.systems.outputs.xbox }}
+      wiiu: ${{ steps.systems.outputs.wiiu }}
       xbox_rules: ${{ steps.reference.outputs.rules }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -193,6 +194,28 @@ jobs:
             dist/rules.txt
           if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 7 || 1 }}
+
+  wiiu:
+    needs: systems
+    if: needs.systems.outputs.wiiu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 platforms/build.py wiiu --version "$VERSION"
+        env:
+          VERSION: ${{ needs.systems.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: wiiu
+          path: |
+            dist/*-WiiU.zip
+            dist/rules.txt
+          if-no-files-found: error
+          retention-days: 7
 
   packages:
     needs: systems
@@ -548,6 +571,20 @@ jobs:
 
   add-iphone:
     needs: iphone
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - run: gh workflow run apple.yml --ref main -f tag="$GITHUB_REF_NAME"
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+
+  add-wiiu:
+    needs: wiiu
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

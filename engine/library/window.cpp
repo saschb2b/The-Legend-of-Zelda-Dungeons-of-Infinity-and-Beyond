@@ -10,6 +10,14 @@ namespace beyond {
 
 namespace {
 
+Value flat_only(Call&) {
+#if defined(BEYOND_SDL_FLAT)
+    return true;
+#else
+    return false;
+#endif
+}
+
 Value slow_driver(Call& call) {
 #ifdef __APPLE__
     return call.engine().options.driver.slow();
@@ -164,6 +172,7 @@ const Function window_functions[] = {
     {"window_get_visible_rects", 4, 4, window_get_visible_rects},
     {"window_enable_borderless_fullscreen", 1, 1, do_nothing},
     {"window_set_showborder", 1, 1, do_nothing},
+    {"NovaWindow_FlatOnly", 0, 0, flat_only},
     {"NovaWindow_SlowDriver", 0, 0, slow_driver},
     {"NovaWindow_Calm", 0, 0, calm},
     {"NovaWindow_Choice", 0, 0, choice},

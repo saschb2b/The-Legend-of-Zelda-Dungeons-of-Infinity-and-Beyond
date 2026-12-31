@@ -2,6 +2,7 @@
 // these names, and these functions take their places.
 #include <algorithm>
 
+#include "core/archive.h"
 #include "core/stopwatch.h"
 #include "library/draw.h"
 #include "library/library.h"
@@ -21,6 +22,21 @@ Size shown_size(Call& call, int first) {
 // As large as the window, in the quality that the player has chosen for the view of the rooms, or else in the one that suits the computer.
 // Says how large the game will show its rooms. Gives whether there is something to see.
 Value open(Call& call) {
+#if defined(BEYOND_SDL_FLAT)
+    // Keep the first page's still picture until the player enters a room.
+    Engine& game = call.engine();
+    if (game.menu_scene < 0) {
+        Archive archive;
+        std::string error;
+        std::vector<uint8_t> file;
+        Pixels picture;
+        const auto* entry = archive.open(game.menu_pack, error) ? archive.find("setup/scene.png") : nullptr;
+        if (entry && archive.read(*entry, file, error) && read_png({file.data(), file.size()}, picture)) {
+            game.menu_scene = drawing(call).add_sprite(picture, 1, 0, 0);
+        }
+    }
+    return true;
+#else
     Engine& engine = call.engine();
     const auto global = [&](std::string_view name) { return read_number(engine.world.scripts.globals().find(engine.memory.names.number(name)), 0); };
     const Size window{std::max(engine.picture.window_width(), 1), std::max(engine.picture.window_height(), 1)};
@@ -28,10 +44,17 @@ Value open(Call& call) {
     if (engine.options.driver.slow() && global("NovaHDView") < 0.5) return place(call).open_sky(window);
 #endif
     return place(call).open(window, shown_size(call, 0), std::clamp(static_cast<int>(global("NovaHDQuality")), 0, kQualities));
+#endif
 }
 
 Value close(Call& call) {
+#if defined(BEYOND_SDL_FLAT)
+    int& scene = call.engine().menu_scene;
+    if (scene >= 0) drawing(call).remove_sprite(scene);
+    scene = -1;
+#else
     place(call).close();
+#endif
     call.engine().input.fill(false, call.engine().window);
     return {};
 }
@@ -84,9 +107,27 @@ Value wall(Call& call) {
 }
 
 Value is_wall_open(Call& call) { return Value(place(call).kept().is_wall_open()); }
+#if defined(BEYOND_SDL_FLAT)
+Value has_picture(Call&) { return true; }
+#else
 Value has_picture(Call& call) { return Value(place(call).has_picture()); }
+#endif
 
 // How the place looks now, in a struct. What it leaves out is as at the end of the title.
+#if defined(BEYOND_SDL_FLAT)
+Value draw(Call&) { return {}; }
+
+Value show(Call& call) {
+    const int scene = call.engine().menu_scene;
+    if (const auto* picture = drawing(call).find_sprite(scene)) {
+        const double w = call.real(2), h = call.real(3);
+        const double scale = std::max(w / picture->width, h / picture->height);
+        const double width = picture->width * scale, height = picture->height * scale;
+        drawing(call).sprite_stretched(scene, 0, call.real(0) + (w - width) / 2, call.real(1) + (h - height) / 2, width, height);
+    }
+    return {};
+}
+#else
 Value draw(Call& call) {
     const Value given = call[0];
     Vista::View view;
@@ -132,6 +173,8 @@ Value show(Call& call) {
     place(call).show({left, top, left + static_cast<float>(call.real(2)), top + static_cast<float>(call.real(3))});
     return {};
 }
+
+#endif
 
 // A picture as large as the glass over all of it. While buttons lie on that, scripts have only a part of it to draw on.
 Value cover(Call& call) {

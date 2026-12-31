@@ -1,0 +1,1 @@
+- **An experimental Wii U download can join a release.** With Aroma, extract the ZIP onto your SD card and put your own copy of the original game beside the app. The [Wii U instructions](docs/WIIU.md) show which file to use and where to back up your saves.

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 #include <initializer_list>
+#include <utility>
 
 #include "core/archive.h"
 #include "core/format.h"
@@ -27,6 +28,13 @@ const std::string_view kBeforeFragmentShader =
     "uniform sampler2D gm_BaseTexture;\n";
 
 namespace {
+
+// Only the SDL flat renderer reloads a sheet from its PNG after dropping a texture.
+#ifdef BEYOND_SDL_FLAT
+constexpr bool kReadAgain = true;
+#else
+constexpr bool kReadAgain = false;
+#endif
 
 constexpr const char* kList = "additions.txt";
 constexpr int kLargest = 16384;    // pixels of a side
@@ -89,6 +97,14 @@ private:
     int whole(const Line& line, size_t place, int lowest = -kFarthest, int highest = kFarthest);
     Bytes file(const Line& line, size_t place);
     const Pixels& png(const Line& line);
+    void keep_sheet(bool apart) {
+        Game::Texture& sheet = game_.textures.back();
+        sheet.apart = apart;
+        if (kReadAgain) {
+            sheet.file = png_file_;
+            sheet.patches.clear();  // the empty margins of all its frames are known by now
+        }
+    }
     std::string_view shader_text(const Line& line, std::string_view before);
 
     // The number of an entry in a list, or -1.
@@ -119,6 +135,7 @@ private:
     Game& game_;
     Bytes pack_;
     Archive archive_;
+    Bytes png_file_;
     Pixels pixels_;  // of the last file that png has read
     std::string problem_;
 };
@@ -258,8 +275,8 @@ Bytes Adder::file(const Line& line, size_t place) {
 // The picture whose file is the last value of a line. An empty one if something is wrong with it.
 const Pixels& Adder::png(const Line& line) {
     pixels_ = {};
-    const Bytes contents = file(line, line.words.size() - 1);
-    if (good() && !read_png(contents, pixels_)) wrong(line, std::string(line.words.back()) + " is not a PNG picture with 8 bits for each value");
+    png_file_ = file(line, line.words.size() - 1);
+    if (good() && !read_png(png_file_, pixels_)) wrong(line, std::string(line.words.back()) + " is not a PNG picture with 8 bits for each value");
     return pixels_;
 }
 
@@ -335,8 +352,9 @@ void Adder::picture(const Line& line, Game::Sprite& sprite, bool apart) {
     }
     if (!good()) return;
     if (place == count) sprite.pictures.push_back(-1);
-    sprite.pictures[place] = add_picture(game_, pixels, 0, 0, sprite.width, sprite.height);
-    game_.textures.back().apart = apart;
+    const int page = add_sheet(game_, std::move(pixels_));
+    sprite.pictures[place] = add_part(game_, page, 0, 0, sprite.width, sprite.height);
+    keep_sheet(apart);
 }
 
 void Adder::pictures(const Line& line, Game::Sprite& sprite, bool apart) {
@@ -349,11 +367,12 @@ void Adder::pictures(const Line& line, Game::Sprite& sprite, bool apart) {
     }
     if (!good()) return;
     sprite.pictures.clear();
-    const int page = apart ? add_sheet(game_, pixels) : -1;
+    const int page = apart || kReadAgain ? add_sheet(game_, std::move(pixels_)) : -1;
     for (int i = 0; i < count; ++i) {
         const int x = i % columns * width, y = i / columns * height;
-        sprite.pictures.push_back(apart ? add_part(game_, page, x, y, width, height) : add_picture(game_, pixels, x, y, width, height));
+        sprite.pictures.push_back(page >= 0 ? add_part(game_, page, x, y, width, height) : add_picture(game_, pixels, x, y, width, height));
     }
+    if (page >= 0) keep_sheet(apart);
 }
 
 void Adder::tileset(const Addition& addition) {

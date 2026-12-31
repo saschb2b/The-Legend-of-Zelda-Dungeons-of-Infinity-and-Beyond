@@ -166,7 +166,7 @@ bool Controllers::start(bool devices) {
         take_list();
     }
     handheld_ = this_handheld();
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) || defined(__WIIU__)
     has_own_ = true;
 #elif defined(__ANDROID__)
     has_own_ = made_for_fingers();

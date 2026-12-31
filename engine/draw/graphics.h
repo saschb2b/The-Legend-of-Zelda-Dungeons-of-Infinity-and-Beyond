@@ -14,6 +14,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#if defined(BEYOND_SDL_FLAT)
+#include <functional>
+#include <memory>
+#endif
 #include <optional>
 #include <string>
 #include <string_view>
@@ -106,6 +110,10 @@ public:
     size_t corners_memory() const;  // and the corners of everything that is drawn
     bool corners_read() const { return corners_read_; }       // whether the first half of a shader can have textures, too
     int add_texture(const Pixels& picture);
+#if defined(BEYOND_SDL_FLAT)
+    // Keep only the pages that have been drawn lately. The source outlives Drawing.
+    int add_page(int width, int height, std::function<bool(Pixels&)> decode);
+#endif
     // One with half of the memory: 5 bits for red, the highest ones, 6 for green and 5 for blue. All of it is there.
     int add_small_texture(int width, int height, const uint16_t* pixels);
     // One that is made a part at a time, because all of it at once would hold up a picture. Nobody may draw with it before the last part.
@@ -454,6 +462,9 @@ private:
     static constexpr uint32_t kUnknown = 4;  // for `sampling`
 
     struct Block {
+#if defined(BEYOND_SDL_FLAT)
+        std::vector<Vertex> flat;
+#endif
         bool exists = false;         // or the number is free
         uint32_t buffer = 0;         // 0 for one that was lost, until somebody needs it, or that has no corners yet
         std::vector<uint8_t> copy;   // of its corners
@@ -656,6 +667,10 @@ private:
     bool keeps_removed() const { return watches_ || holds_back_ || !held_.empty(); }
     void remove_later(size_t slot, uint32_t buffer) { later_.push_back({picture_, slot, buffer}); }
 
+#if defined(BEYOND_SDL_FLAT)
+    friend class SdlFlat;
+    std::shared_ptr<class SdlFlat> flat_;
+#endif
     OpenGL gl_;
     int largest_texture_ = 0;
     bool tried_depths_ = false, depths_work_ = false;  // has_depths

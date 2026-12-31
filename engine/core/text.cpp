@@ -11,7 +11,7 @@ size_t count_characters(std::string_view text) {
     for (; at + 8 <= text.size(); at += 8) {
         uint64_t bytes;
         memcpy(&bytes, text.data() + at, sizeof bytes);
-        continued += ((bytes >> 7 & ~(bytes >> 6) & kLowest) * kLowest) >> 56;
+        continued += static_cast<size_t>(((bytes >> 7 & ~(bytes >> 6) & kLowest) * kLowest) >> 56);
     }
     for (; at < text.size(); at++) continued += continues_character(text[at]);
     return text.size() - continued;

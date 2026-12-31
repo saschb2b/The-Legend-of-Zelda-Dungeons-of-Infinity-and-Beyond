@@ -165,7 +165,7 @@ template <typename T>
 void Packer::add_plain(uint8_t code, T number) {
     uint8_t* const at = more(1 + sizeof number);
     *at = code;
-    memcpy(at + 1, &number, sizeof number);
+    write_little(at + 1, number);
 }
 
 void Packer::add_number(double number) {
@@ -273,7 +273,7 @@ std::vector<uint8_t> PackedWriter::finish() const {
     file.insert(file.end(), head.begin(), head.end());
     file.insert(file.end(), blocks_.begin(), blocks_.end());
     const uint32_t checksum = crc32(bytes_of(file).part(4, file.size()));
-    memcpy(file.data(), &checksum, sizeof checksum);
+    write_little(file.data(), checksum);
     return file;
 }
 

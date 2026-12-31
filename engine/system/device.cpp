@@ -104,6 +104,10 @@ Device look() {
     return {std::string(text, text + count), {}};
 }
 
+#elif defined(__WIIU__)
+
+Device look() { return {"Cafe OS", "Wii U"}; }
+
 #elif defined(BEYOND_XBOX)
 
 Device look() { return {"Xbox", {}}; }

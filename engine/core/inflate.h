@@ -24,7 +24,7 @@ struct BitReader {
     void refill() {
         if (in.has(at, 8)) {
             uint64_t next;
-            memcpy(&next, in.data + at, sizeof next);
+            copy_little<uint64_t>(&next, in.data + at);
             bits |= next << filled;
             at += static_cast<size_t>((63 - filled) >> 3);
             filled |= 56;
@@ -130,6 +130,7 @@ inline void copy_match(uint8_t* to, size_t distance, size_t length) {
         // The same byte or pixel again and again: 8 bytes full of it.
         uint64_t bytes;
         memcpy(&bytes, to - distance, 8);
+        if constexpr (!kLittleEndian) bytes >>= (8 - distance) * 8;
         if (distance == 1) bytes = (bytes & 0xFF) * 0x0101010101010101;
         else if (distance == 2) bytes = (bytes & 0xFFFF) * 0x0001000100010001;
         else bytes = (bytes & 0xFFFFFFFF) * 0x0000000100000001;

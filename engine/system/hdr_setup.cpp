@@ -284,7 +284,7 @@ bool HdrScreen::make_swapchain() {
 
     SwapchainCreateInfo info;
     info.surface = surface_;
-    info.least_images = std::max(can.least_images, 3u);  // one on the display, one that waits, one in work
+    info.least_images = std::max<uint32_t>(can.least_images, 3u);  // one on the display, one that waits, one in work
     if (can.most_images) info.least_images = std::min(info.least_images, can.most_images);
     info.format = format_.format;
     info.colours = format_.colours;

@@ -83,3 +83,7 @@ cmake -S engine -B .build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --
 The scripts in `game/` become part of the program ([COMPILER.md](COMPILER.md)). With `-DBEYOND_SCRIPTS=` it has none and interprets those in the game file, which the [recorded cases](TESTS.md) need.
 
 `-DBEYOND_CHECKS=ON` adds the address and undefined behaviour sanitizers ([TESTS.md](TESTS.md#with-the-sanitizers)). `cmake --build DIR --target script` builds one folder, `test_script` its tests.
+
+## File byte order
+
+`Bytes` reads little-endian numbers even on the Wii U. Use `write_little` for their bytes on disk. A native copy is only safe for a sequence of bytes such as RGBA pixels. `test_core_bytes` checks unaligned numbers and a compressed buffer on either byte order.

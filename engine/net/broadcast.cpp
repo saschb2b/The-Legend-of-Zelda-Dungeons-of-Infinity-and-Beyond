@@ -1,6 +1,6 @@
 #include "net/broadcast.h"
 
-#if !defined(__EMSCRIPTEN__)
+#if !defined(__EMSCRIPTEN__) && !defined(BEYOND_OFFLINE)
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>

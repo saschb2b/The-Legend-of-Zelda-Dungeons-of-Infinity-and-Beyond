@@ -293,7 +293,7 @@ void Water::follow(const std::vector<Particle>& particles) {
             const auto lower = [&](const Wave& other) { return other.high < wave.high; };
             Wave* const place = std::find_if(std::begin(highest), std::end(highest), lower);
             if (place == std::end(highest)) continue;
-            std::move_backward(place, std::end(highest) - 1, std::end(highest));
+            for (Wave* to = std::end(highest) - 1; to > place; --to) *to = *(to - 1);
             *place = wave;
         }
         for (int i = 0; i < kWaves; i++) {

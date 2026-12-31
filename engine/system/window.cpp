@@ -15,6 +15,7 @@
 #include "core/log.h"
 #include "core/png.h"
 #include "system/hdr_way.h"
+#include "system/flat_surface.h"
 #include "system/own_program.h"
 #include "system/platform.h"
 #include "system/real_files.h"
@@ -24,6 +25,12 @@
 namespace beyond {
 
 namespace {
+
+#if defined(BEYOND_SDL_FLAT)
+// Like the current GL context, one per display. Only the main thread draws.
+SDL_Renderer* current_renderer = nullptr;
+SDL_Surface* current_surface = nullptr;
+#endif
 
 // The kinds of OpenGL to ask for, one after the other.
 enum Kind { kEmbedded, kNormal, kAnyColours, kKinds };
@@ -117,6 +124,32 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
         return false;
     }
     SDL_DisableScreenSaver();
+#if defined(BEYOND_SDL_FLAT)
+    settings_.fixed = true;
+    main_thread_ = SDL_ThreadID();
+    hdr.never = true;
+    hdr.wanted = false;
+#if defined(BEYOND_SDL_SURFACE)
+    current_surface = flat_surface(pixel_width_, pixel_height_);
+    if (current_surface) current_renderer = SDL_CreateSoftwareRenderer(current_surface);
+#else
+    SDL_DisplayMode display{};
+    SDL_GetCurrentDisplayMode(0, &display);
+    const int width = settings.width ? settings.width : display.w;
+    const int height = settings.height ? settings.height : display.h;
+    window_ = SDL_CreateWindow(settings.title.c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, width, height, settings.hidden ? SDL_WINDOW_HIDDEN : 0);
+    if (window_) current_renderer = SDL_CreateRenderer(window_, -1, SDL_RENDERER_TARGETTEXTURE | (settings.hidden ? 0 : SDL_RENDERER_PRESENTVSYNC));
+#endif
+    if (!current_renderer) {
+        error = std::string("SDL cannot open the display: ") + SDL_GetError();
+        close();
+        return false;
+    }
+    watch_context(true);
+    measure();
+    show_pointer(false);
+    return true;
+#endif
     // Without a window system there is only the whole display.
     if (SDL_strcasecmp(SDL_GetCurrentVideoDriver(), "KMSDRM") == 0) settings_.full_screen = settings_.fixed = true;
 #if defined(__IPHONEOS__)
@@ -262,24 +295,54 @@ void Window::straighten() {
 }
 
 void Window::close() {
+#if defined(BEYOND_SDL_FLAT)
+    if (current_renderer) {
+        watch_context(false);
+        SDL_DestroyRenderer(current_renderer);
+        current_renderer = nullptr;
+    }
+#if defined(BEYOND_SDL_SURFACE)
+    if (current_surface) close_flat_surface(current_surface);
+    current_surface = nullptr;
+#endif
+#else
     if (window_) watch_context(false);
+#endif
     if (context_) SDL_GL_DeleteContext(context_);
     if (window_) SDL_DestroyWindow(window_);
     if (SDL_WasInit(SDL_INIT_VIDEO)) SDL_QuitSubSystem(SDL_INIT_VIDEO);
     *this = {};
 }
 
-void* Window::find_function(const char* name) { return SDL_GL_GetProcAddress(name); }
+void* Window::find_function(const char* name) {
+#if defined(BEYOND_SDL_FLAT)
+    return std::strcmp(name, "SDL_Renderer") == 0 ? current_renderer : nullptr;
+#else
+    return SDL_GL_GetProcAddress(name);
+#endif
+}
 
 void Window::set_waiting(bool waits) {
     waits_ = waits;
-#if !defined(__EMSCRIPTEN__)  // the browser always sets the pace
+#if defined(BEYOND_SDL_FLAT)
+    SDL_RenderSetVSync(current_renderer, waits ? 1 : 0);
+#elif !defined(__EMSCRIPTEN__)  // the browser always sets the pace
     SDL_GL_SetSwapInterval(waits ? 1 : 0);
 #endif
     changed_ = true;
 }
 
-void Window::swap() { SDL_GL_SwapWindow(window_); }
+void Window::swap() {
+#if defined(BEYOND_SDL_FLAT)
+    SDL_SetRenderTarget(current_renderer, nullptr);
+    SDL_RenderPresent(current_renderer);
+#if defined(BEYOND_SDL_SURFACE)
+    present_flat_surface(current_surface);
+#endif
+#else
+    SDL_GL_SwapWindow(window_);
+#endif
+}
 
 // --- A lost context --------------------------------------------------------------------------------------------------
 
@@ -342,14 +405,25 @@ int Window::watch(void* self, SDL_Event* event) {
     const bool leaves = event->type == SDL_APP_WILLENTERBACKGROUND || (event->type == SDL_WINDOWEVENT && event->window.event == SDL_WINDOWEVENT_HIDDEN);
     if (!leaves || !window.has_context_ || !window.settings_.leaves) return 0;
     // Another thread may say it, and that has no context.
+#if defined(BEYOND_SDL_FLAT)
+    if (window.main_thread_ == SDL_ThreadID()) window.settings_.leaves();
+#else
     if (SDL_GL_GetCurrentContext() == window.context_) window.settings_.leaves();
+#endif
     return 0;
 }
 
 // Looks how large the window is now.
 void Window::measure() {
     const int width_before = whole_width(), height_before = whole_height();
-#if defined(__SWITCH__)
+#if defined(BEYOND_SDL_FLAT)
+    if (current_surface) {
+        pixel_width_ = current_surface->w;
+        pixel_height_ = current_surface->h;
+    } else {
+        SDL_GetWindowSize(window_, &pixel_width_, &pixel_height_);
+    }
+#elif defined(__SWITCH__)
     pixel_width_ = settings_.width, pixel_height_ = settings_.height;
     fit_switch(pixel_width_, pixel_height_);
 #else
@@ -593,10 +667,14 @@ void Window::handle(const SDL_Event& event) {
             changed_ = true;
             if (!closing_) log_line("The app is back.");  // otherwise it only wakes up to end
             break;
+#if defined(BEYOND_SDL_FLAT)
+        case SDL_RENDER_DEVICE_RESET: end(false); break;  // no replacement context to load into
+#else
         case SDL_RENDER_DEVICE_RESET:  // Android's old context did not outlive the pause, and SDL has made a new one
             context_ = SDL_GL_GetCurrentContext();
             take_context();
             break;
+#endif
         case SDL_WINDOWEVENT:
             switch (event.window.event) {
                 case SDL_WINDOWEVENT_FOCUS_GAINED: focused_ = true; break;

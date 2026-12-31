@@ -22,7 +22,7 @@ void for_each_block(Bytes bytes, bool lowest_first, Mix&& mix) {
         if (part.size < 64 && bytes.size / 64 == block) raw[part.size] = 0x80;
         uint32_t words[16];
         memcpy(words, raw, sizeof words);
-        if (!lowest_first) {
+        if (lowest_first != kLittleEndian) {
             for (uint32_t& word : words) word = swapped(word);
         }
         if (block + 1 == blocks) {
