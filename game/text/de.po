@@ -5302,6 +5302,26 @@ msgctxt "options.full_screen.help"
 msgid "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."
 msgstr "Den ganzen Bildschirm füllen oder in einem Fenster spielen. F11 und Alt+Enter schalten auch um."
 
+#. Short row label in Options > Display on Android.
+msgctxt "options.rotation"
+msgid "Rotation"
+msgstr "Bildschirmdrehung"
+
+#. Let the screen turn with the device. One word in the Rotation row.
+msgctxt "options.rotation.1"
+msgid "Automatic"
+msgstr "Automatisch"
+
+#. Keep the current screen orientation. One word in the Rotation row.
+msgctxt "options.rotation.2"
+msgid "Locked"
+msgstr "Gesperrt"
+
+#. Options > Display on Android. Two lines below the Rotation row.
+msgctxt "options.rotation.help"
+msgid "Let the screen turn with your device, or lock it as it is now."
+msgstr "Das Bild dreht sich mit deinem Gerät oder bleibt so, wie es jetzt ist."
+
 msgctxt "options.smooth_motion"
 msgid "Smooth motion"
 msgstr "Flüssige Bewegung"

@@ -1,0 +1,1 @@
+- **Android can keep the screen the way you hold it.** Choose **Locked** under **Options > Display > Rotation**. Choose **Automatic** to let it turn again.

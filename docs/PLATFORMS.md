@@ -40,6 +40,8 @@ Open the app's file on the phone, and allow your browser or file manager to inst
 
 You can play upright or across. Connecting a controller hides the [touch buttons](#with-friends). **Options > Controls** makes them larger, smaller or clearer, and has a D-pad instead of the stick.
 
+To keep the screen as it is, choose **Options > Display > Rotation > Locked**. Choose **Automatic** to let it turn again. Android may still turn the picture in split screen or on a large display.
+
 A phone with a built-in letter keyboard never shows them. **Options > Controls > Keyboard** puts every button on the key you like, also on SYM and FN.
 
 ## iPhone and iPad
