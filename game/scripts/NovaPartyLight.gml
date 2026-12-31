@@ -67,7 +67,8 @@ function NovaPartyLight_CanBecome() {
 
 function NovaPartyLight_Become() {
     var others = NovaParty_Others();
-    for (var i = 0; i < array_length(others); i++) if (others[i].ItemHolding == id) others[i].ItemHolding = noone;
+    for (var i = 0; i < array_length(others); i++) if (others[i].ItemHolding == id) with (others[i]) NovaPartyFriends_FreeHands();
+    NovaHeldBy = noone;
     if (ItemHolding != noone) LinkThrow();
     ItemHolding = noone;
     NovaParty_ClosePages();

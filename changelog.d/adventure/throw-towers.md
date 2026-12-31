@@ -1,0 +1,1 @@
+- **Three or four friends can make a tower and throw it.** Lift a friend who is already carrying someone. Throw them together and the next friend can throw again.
