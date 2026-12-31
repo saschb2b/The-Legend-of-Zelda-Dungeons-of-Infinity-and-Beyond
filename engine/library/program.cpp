@@ -85,6 +85,11 @@ Value beyond_update_state(Call& call) {
     state->set("message", say(call.engine(), about.update.message));
     state->set("percent", about.update.percent);
     state->set("installed", about.version);
+#if defined(BEYOND_OFFLINE)
+    state->set("supported", false);
+#else
+    state->set("supported", true);
+#endif
     state->set("can_replace", about.can_replace && !call.engine().files.guest());
     state->set("available", about.update.available);
     state->set("preview", about.update.preview);

@@ -42,7 +42,18 @@ bool can_be_loaded(const std::string& address) {
     return (name == "localhost" || name == "127.0.0.1") && server.find('@') == server.npos;  // before an @ stands a user, not a server
 }
 
-#if defined(BEYOND_XBOX)
+#if defined(BEYOND_OFFLINE)
+// No network backend is linked. Even an explicit request fails before opening a connection.
+Download::Connection::Connection() = default;
+Download::Connection::~Connection() = default;
+void Download::Connection::start(const Request&) {
+    ended = true;
+    problem = Problem::kNoWay;
+}
+size_t Download::Connection::read(uint8_t*, size_t) { return 0; }
+#endif
+
+#if defined(BEYOND_XBOX) || defined(BEYOND_OFFLINE)
 bool can_send() { return false; }
 #elif !((defined(__linux__) && !defined(__ANDROID__)) || defined(__MACOSX__))
 bool can_send() { return true; }
