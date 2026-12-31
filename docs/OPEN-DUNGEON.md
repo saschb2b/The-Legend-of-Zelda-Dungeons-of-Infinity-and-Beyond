@@ -75,11 +75,24 @@ If hosts cannot sustain the crowd or trusted admission matters, run one headless
 
 ## Two games on one PC
 
-Two copies of the game used separate temporary profiles, distinct starting seeds and a private loopback network. The [staged trial](../engine/docs/ONLINE.md#open-dungeon-trial) got a 60-rupee drop twice at the same spot. Each player received it once. Each could spend 50 on a potion. Cutting the host during payment, including killing its process, left the guest with one potion and 10 rupees on the next floor. The original profiles stayed byte for byte the same.
+Two copies of the game used separate temporary profiles, distinct starting seeds and a private loopback network. The [staged trial](../engine/docs/ONLINE.md#open-dungeon-trial) presented the same 60-rupee drop twice at one spot. Each player received it once. A second game that started after the first player bought a potion could still collect its own 60 rupees and buy the same potion for 50. Cutting the host during payment, including killing its process, left the guest with one potion and 10 rupees on the next floor. The original profiles stayed byte for byte the same.
 
 Only the left-facing guest was within reach of the target. Both games saw its energy fall from 1,000 to 999 and the floor key count rise from zero to one. The guest took over in a doorway. The former host could come back as a guest on floor 3 while the new host was on floor 4. After the last departure the next player got a fresh dungeon.
 
 A second run added 30 native peers to the two rendered games. All 32 entered the same hall. The next socket was turned away. The player and the struck enemy stayed visible among the faded figures. All 30 peers received the new owner before leaving. Only the two games drew pictures or ran enemy scripts.
+
+### How long the crowded room took
+
+Two Linux games drew every frame at 640 × 480 with Mesa llvmpipe and one software rendering thread each. The [pair commands](../engine/docs/ONLINE.md#open-dungeon-trial) use `--fight --measure`, then add `--crowd 772 128 118`. The timer reads the wall clock at the same point in each game step. These 342 intervals per game cover the shop, movement and sword swing in the same hall, including the cost of saving three pictures. They exclude startup, floor generation and the handoff.
+
+| Games in the hall | Median interval | 95th percentile | Within 33 ms |
+| --- | ---: | ---: | ---: |
+| Two games, host | 34.01 ms | 44.00 ms | 148 of 342 |
+| Two games, guest | 33.41 ms | 42.60 ms | 162 of 342 |
+| Two games and 30 native peers, host | 30.94 ms | 43.68 ms | 220 of 342 |
+| Two games and 30 native peers, guest | 30.39 ms | 42.74 ms | 241 of 342 |
+
+Both trials missed the goal of 95% within 33 ms. The host’s 95th percentile fell by 0.32 ms with the extra peers and the guest’s rose by 0.14 ms. Two runs on a shared PC cannot distinguish changes this small from other work on the machine. These figures do not set a public capacity.
 
 ## Measured native traffic
 

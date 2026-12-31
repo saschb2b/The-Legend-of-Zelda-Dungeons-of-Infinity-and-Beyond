@@ -65,16 +65,21 @@ def message(server, *, show=True):
         return line
 
 
-def menus(args, root, env, relay):
+def menus(args, root, env, relay, service):
     # Same controller presses to open Online co-op, once without the trial socket.
     home = '60:13:63,68:13:71,76:1:79'
-    trial = ',104:13:107,112:13:115,140:1:143,172:13:175,180:1:183,224:1:227,260:1:263,292:13:295,300:1:303'
-    for name in ('ordinary', 'trial'):
+    select = ',104:13:107,112:13:115,140:1:143'
+    # Accept the default No, return to the list and go Back before a separate launch chooses Yes.
+    cases = [('ordinary', '', '90', 100), ('decline', select + ',172:1:175,204:0:207', '90,130,160,190,220', 230),
+             ('trial', select + ',172:13:175,180:1:183,224:1:227,260:1:263,292:13:295,300:1:303',
+              '90,130,160,210,248,285,470', 480)]
+    for name, buttons, shots, steps in cases:
         folder = root / name
         folder.mkdir()
         (folder / 'options.ini').write_text('[Display]\nHD2D="0"\n')
-        (folder / 'nova-stage.txt').write_text('1 day 5 10\n2 menu\n90 state\n130 state\n160 state\n210 state\n248 state\n285 state\n470 state\n')
-        after = name == 'trial'
+        states = ''.join(f'{tick} state\n' for tick in shots.split(','))
+        (folder / 'nova-stage.txt').write_text('1 day 5 10\n2 menu\n' + states)
+        after = name != 'ordinary'
         with bind() as line, (folder / 'output.txt').open('w') as stream:
             line.connect(relay.getsockname())
             settings = env | {'HOME': str(folder), 'XDG_DATA_HOME': str(folder), 'XDG_CONFIG_HOME': str(folder)}
@@ -83,18 +88,26 @@ def menus(args, root, env, relay):
                 settings['BEYOND_OPEN_TRIAL_FD'] = str(line.fileno())
             call = [args.build / 'beyond', '--hidden', '--strict', '--fast', '--screen', args.size, '--seed', '6',
                     '--saves', folder, '--additions', args.build / 'stage/beyond.pack', '--together-test', '--through', 'loop',
-                    '--input', home + (trial if after else ''), '--texts', '--shots-to', folder,
-                    '--shots', '90,130,160,210,248,285,470' if after else '90', '--steps', '480' if after else '100', args.original]
+                    '--input', home + buttons, '--texts', '--shots-to', folder,
+                    '--shots', shots, '--steps', str(steps), args.original]
             subprocess.run(call, check=True, stdout=stream, stderr=subprocess.STDOUT, env=settings, timeout=90,
                            pass_fds=(line.fileno(),) if after else ())
         text = (folder / 'output.txt').read_text(errors='replace')
         assert ('Open dungeon' in text) == after, 'trial visibility'
         assert '[stage] 2 the menu' in text and 'script error' not in text, 'title'
-        if after:
+        if name == 'decline':
+            assert '[state] 190 menu together choose off' in text and '[state] 220 menu home' in text, 'No then Back'
+            with selectors.DefaultSelector() as selector:
+                selector.register(service.stdout, selectors.EVENT_READ)
+                assert not selector.select(timeout=0), 'declining must not contact the service'
+        if name == 'trial':
+            assert '[state] 160 menu together open-ask off' in text, 'separate question'
+            assert '[state] 248 menu together open-team off' in text and '[state] 285 menu together open-host off' in text
             # Kerning can split a label into separate draw calls, e.g. F and rost.
             labels = ''.join(line.split(' ', 9)[-1] for line in text.splitlines() if line.startswith('[text] 210 '))
             assert all(word in labels for word in ('Rain', 'Ember', 'Frost')), 'choice'
-            assert '[state] 470 playing;' in text, 'opt-in'
+            assert '[state] 470 playing;' in text and message(service) == 'members 1 term 1', 'opt-in'
+    print('Ordinary menu, No then Back, separate questions, three rows and first host passed.')
 
 
 def pace(name, log):
@@ -122,7 +135,7 @@ def run(args):
             stdout=subprocess.PIPE, bufsize=0, env=env))
         stack.callback(service.terminate)
         if args.menu:
-            menus(args, root, env, relay)
+            menus(args, root, env, relay, service)
             return
         games, lines, profiles = [], [], {}
         for name in ('host', 'guest'):

@@ -34,7 +34,7 @@ Change the last argument to reproduce these cases. Each run prints the folder wi
 
 | Arguments after `open_dungeon.py` | What happens |
 | --- | --- |
-| `--menu --size 1280x960` | The same controller opens the ordinary page and then the isolated trial. Select Rain, decline company and volunteer to host. |
+| `--menu --size 1280x960` | The same controller opens the ordinary page and then the isolated trial. Choose No, then Back. A separate launch picks Rain, declines company and volunteers to host. |
 | `--cut door` | The host leaves as the guest enters a doorway. The survivor goes to another floor. |
 | `--cut sale` or `--cut hard` | The guest asks to buy a potion. The host agrees to leave or the parent kills the process before any goodbye. |
 | `--cut return --fight` | Only the guest can hit the target. Both see its energy and the shared key. The former host comes back as a guest on a different floor. |
