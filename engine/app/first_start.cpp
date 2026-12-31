@@ -53,6 +53,14 @@ void FirstStart::show_folder() {
 #endif
 }
 
+void FirstStart::wait_for_package(bool damaged) {
+    loads_ = false;
+    source_ = kFile;
+    next_ = kBegin;
+    next_at_ = kNever;
+    stand_until_again(damaged ? text::start_wrong_package : text::start_missing_media, {text::start_no_way_help, {{value::folder, words_.folder}}});
+}
+
 void FirstStart::arrived(uint64_t count, uint64_t of) {
     all_ = of;
     if (count <= count_) return;

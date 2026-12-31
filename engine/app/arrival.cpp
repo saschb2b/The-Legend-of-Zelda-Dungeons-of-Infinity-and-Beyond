@@ -81,9 +81,10 @@ void Arrival::begin() {
         return;
     }
     remove_file(request_.folder + "/" + Files::kPackage + ".new");  // of an earlier start that ended early
+    package_ = find_package();
+    if (package_.empty() && request_.address.empty()) return start_.wait_for_package();
     const uint64_t free = free_space(request_.folder);
     if (free < request_.original.size) return start_.failed(FirstStart::Failure::kNoSpace, Clock::now(), {}, free);
-    package_ = find_package();
     start_.takes(package_.empty() ? FirstStart::kNetwork : FirstStart::kFile);
     setup_.emplace(request_.original);
     if (!setup_->start(request_.folder, error)) return fail(error);
@@ -165,8 +166,8 @@ void Arrival::finish() {
     download_.stop();
     file_.close();
     lock_.let_go();
-    // The game needs it no longer. What lies beside the program belongs to the player.
-    if (package_.compare(0, request_.folder.size() + 1, request_.folder + "/") == 0) remove_file(package_);
+    // Keep an offline installer and anything beside the program for the player.
+    if (!request_.address.empty() && package_.compare(0, request_.folder.size() + 1, request_.folder + "/") == 0) remove_file(package_);
 }
 
 void Arrival::fail(const std::string& error) {
@@ -179,6 +180,11 @@ void Arrival::fail(const std::string& error) {
     download_.stop();
     refused_ = refused_ || (!cannot_write && !package_.empty());
     if (!cannot_write) {
+        if (request_.address.empty()) {
+            file_.close();
+            refused_ = false;  // a button looks again on the card
+            return start_.wait_for_package(true);
+        }
         start_.failed(FirstStart::Failure::kWrongFile, Clock::now());
         if (second_ || !package_.empty()) start_.show_folder();
         second_ = false;

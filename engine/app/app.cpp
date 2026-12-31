@@ -116,7 +116,7 @@ int App::start(int count, char** arguments) {
     input_.add_mouse(options_.mouse);
     if (options_.touched) input_.touch.show();
     arguments_ = arguments;
-#if !defined(BEYOND_XBOX)
+#if !defined(BEYOND_XBOX) && !defined(BEYOND_OFFLINE)
     start_updates(by_player);
     program_.can_replace = updates_.can_replace();
     start_statistics();
@@ -173,7 +173,9 @@ WindowSettings App::window_settings() {
 void App::open_page() {
     Arrival::Request request;
     request.folder = options_.folder;
-#if defined(BEYOND_XBOX)
+#if defined(BEYOND_OFFLINE)
+    request.address.clear();
+#elif defined(BEYOND_XBOX)
     request.second = Arrival::kSecond;
 #else
     request.beside_program = program_folder();

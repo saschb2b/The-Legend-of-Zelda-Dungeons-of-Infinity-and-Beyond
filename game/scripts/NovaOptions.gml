@@ -204,7 +204,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (complete || global.NovaHDView) array_push(rows, "door_light");
             array_push(rows, "assist_hearts", "assist_rupees");
             return rows;
-        case "about": return ["updates", "credits"];
+        case "about": return beyond_update_state().supported ? ["updates", "credits"] : ["credits"];
     }
     return [];
 }

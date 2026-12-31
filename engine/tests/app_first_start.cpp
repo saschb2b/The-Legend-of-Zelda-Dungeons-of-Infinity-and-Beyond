@@ -103,6 +103,16 @@ void check_breaks() {
 }
 
 void check_problems() {
+    FirstStart local(kTexts, {"/data", false});
+    local.next(1);
+    local.wait_for_package();
+    check_page(local, "The pictures and sounds are missing.", "Put zeldadoi.zip from PortMaster into /data. Any button tries again.", "offline");
+    check(local.next(1000) == FirstStart::kNothing, "no automatic retries");
+    local.pressed(1000);
+    check(local.next(1001) == FirstStart::kBegin, "look for the package again");
+    local.wait_for_package(true);
+    check_page(local, "zeldadoi.zip is damaged or another version.", "Put zeldadoi.zip from PortMaster into /data. Any button tries again.", "bad package");
+
     const auto after = [](const std::function<void(FirstStart&)>& happens, FirstStart::Words words = {"/data", false}) {
         FirstStart start(kTexts, words);
         start.next(0);
