@@ -90,49 +90,93 @@ function NovaGuest_Character() {
     return choice >= 0 && NovaOutfit_Wearing() ? choice : global.LinkCharacterIndex;
 }
 
-// Cards share a row, with the same coloured stones that mark each guest in the room. A separate screen has only its own.
-function NovaGuest_Draw(only = -1) {
+#macro NovaGuestStrip 188
+#macro NovaGuestSide 90
+
+// Use the heroes in the picture being drawn, even while the seams move. Only guests in the same picture share a row.
+function NovaGuest_Draw(heroes) {
     var cards = global.NovaGuestCards, shown = [];
-    for (var i = 1; i < NovaPartyMost; i++) if (cards[i] != undefined && !cards[i].hidden && (only < 0 || only == i)) array_push(shown, i);
+    for (var i = 1; i < NovaPartyMost; i++) if (((heroes >> i) & 1) && cards[i] != undefined && !cards[i].hidden) array_push(shown, i);
     var count = array_length(shown);
     if (count == 0 || NovaEnd_Comes() || NovaPartySight_Covered() > 0) return;
     var width = display_get_gui_width(), height = display_get_gui_height(), layout = NovaHUDLayout(width, height);
-    var scale = min(width / 400, height / 300), gap = 128, before = beyond_party_now(), highest = infinity;
+    var gap = 128, before = beyond_party_now(), highest = infinity, lowest = 0, across = 0;
     for (var i = 0; i < count; i++) {
         beyond_party_turn(shown[i]);
-        var feet = NovaHD_Point(oLink.x, oLink.y);
+        var feet = NovaPartySight_Feet(oLink.id);
         highest = min(highest, layout.world_top + (feet[1] - 33 * max(feet[2], 1)) * layout.world_y);
+        lowest = max(lowest, layout.world_top + (feet[1] + 9) * layout.world_y);
+        across = layout.world_left + feet[0] * layout.world_x;
     }
     beyond_party_turn(before);
-    var at = (1 - count) * gap / 2, edge = count == 1 ? 14 : 42, top = layout.stage_top + edge * scale;
-    if (highest < top + 81 * scale) top = layout.stage_top + layout.stage_height - (edge + 81) * scale;
-    NovaUI_BeginWorld(width / 2, top, scale);
+    var scale = min(width / 400, height / 300), edge = count == 1 ? 14 : 42, top = layout.stage_top + edge * scale;
+    var middle = width / 2, at = (1 - count) * gap / 2, card_width = 122;
+    if (!beyond_party_apart() && array_length(global.NovaSight.parts) > 1) {
+        var place = NovaGuest_Place(layout, highest, lowest, across, count, gap);
+        middle = place[0];
+        top = place[1];
+        scale = place[2];
+        card_width = place[3];
+    } else if (highest < top + 81 * scale) top = layout.stage_top + layout.stage_height - (edge + 81) * scale;
+    NovaUI_BeginWorld(middle, top, scale);
     for (var i = 0; i < count; i++) {
         beyond_party_turn(shown[i]);
-        NovaGuest_Card(shown[i], cards[shown[i]], at);
+        NovaGuest_Card(shown[i], cards[shown[i]], at, card_width);
         at += gap;
     }
     beyond_party_turn(before);
     NovaUI_End();
 }
 
-function NovaGuest_Turn(verb, x, direction) {
-    var key = NovaPage_Binding(verb), size = min(18, NovaHint_Size()), alpha = NovaHint_CanPress(key) ? 1 : 0.4;
-    NovaUI_Glyph(key, x + direction * 38 - NovaUI_GlyphWidth(key, size) / 2, 27, size, alpha);
-    NovaUI_Arrow(x + direction * 20, 27, 8, direction < 0 ? 4 : 3, alpha * 0.8);
+// In a small picture set the words beside the preview. Use an empty bar first, then the space above or below the hero, inside the display.
+function NovaGuest_Place(layout, highest, lowest, across, count, gap) {
+    var wide = count == 1 ? NovaGuestStrip : count * gap, high = count == 1 ? 46 : 81, card_width = count == 1 ? NovaGuestStrip : 122;
+    var width = layout.screen_width, height = layout.screen_height, unit = NovaStatus_Scale(layout);
+    var scale = min(width / (wide + 10), height / (high + 92), max(0.8, unit));
+    var room = NovaTouch_Free([NovaTouch.Select, NovaTouch.Start, NovaTouch.Status], height);
+    var above = layout.stage_top, bottom = above + layout.stage_height, middle = width / 2;
+    if (above - room[0] >= (high + 8) * scale) return [middle, above - (high + 4) * scale, scale, card_width];
+    var hd = NovaHD_On(), top = max(room[0], above + (hd ? NovaStatusTall * unit : 46 * layout.scale));
+    bottom = min(room[1], bottom - (hd ? 26 * unit : 23 * layout.scale));
+    var below = bottom - lowest, use_top = highest - top >= high * scale || highest - top >= below;
+    // Magic reaches further down than the counters. In a quarter of a small screen the hero
+    // can fill the gap down to the hints. Use the wider side of the space past magic then.
+    var left = hd || top >= above + 60 * layout.scale ? 3 : layout.stage_left + 34 * layout.scale;
+    if (count == 1 && max(highest - top, below) < high * 0.6) {
+        var right = width - 3, space = (right - left) / 2 - 12 * layout.world_x;
+        scale = max(0.01, min(scale, space / NovaGuestSide, (bottom - top) / 81));
+        var half = NovaGuestSide * scale / 2;
+        middle = across < (left + right) / 2 ? right - half : left + half;
+        return [middle, max(0, bottom - 81 * scale), scale, NovaGuestSide];
+    }
+    if (use_top) {
+        scale = min(scale, (width - left - 3) / wide);
+        middle = max(middle, left + wide * scale / 2);
+    }
+    scale = max(0.01, min(scale, max((use_top ? highest - top : below) / high, 0.6)));
+    return [middle, clamp(use_top ? top : bottom - high * scale, 0, max(0, height - high * scale)), scale, card_width];
 }
 
-function NovaGuest_Card(who, card, x) {
+function NovaGuest_Turn(verb, x, offset) {
+    var key = NovaPage_Binding(verb), size = min(18, NovaHint_Size()), alpha = NovaHint_CanPress(key) ? 1 : 0.4;
+    NovaUI_Glyph(key, x + offset - NovaUI_GlyphWidth(key, size) / 2, 27, size, alpha);
+    NovaUI_Arrow(x + sign(offset) * 20, 27, 8, offset < 0 ? 4 : 3, alpha * 0.8);
+}
+
+function NovaGuest_Card(who, card, x, width) {
+    var strip = width == NovaGuestStrip, side = width == NovaGuestSide, shoulder = side ? 32 : 38;
     var character = card.choice < 0 ? global.LinkCharacterIndex : card.choice;
     var own = card.choice < 0 && NovaOutfit_Wearing(who);
     var name = own ? Say("options.custom_outfit") : NovaCustom_Name(character);
     var play = NovaHint_Select(Say("together.hint.play")), room = min(NovaHint_AloneWidth(play), 52);
-    var lines = NovaUI_TextWidth(name, 0.8) + room > 100 || NovaUI_TextWidth(play.label, 0.8) > 36;
-    NovaUI_Panel(x - 61, 0, 122, lines ? 81 : 67);
-    NovaPartyStatus_Stones(x - 44, 11, who, 1);
+    var lines = side || NovaUI_TextWidth(name, 0.8) + room > 100 || NovaUI_TextWidth(play.label, 0.8) > 36;
+    var label = strip ? x + 49 : x;
+    NovaUI_Panel(x - width / 2, 0, width, strip ? 46 : (lines ? 81 : 67));
+    if (strip) x -= 40;
+    NovaPartyStatus_Stones(x - (strip || side ? shoulder : 44), 11, who, 1);
     NovaUI_Shade(x - 8, 15, 16, 16, 15, 0.4, NovaPartyLook_Colour(who));
-    NovaGuest_Turn("nova_bag_previous", x, -1);
-    NovaGuest_Turn("nova_bag_next", x, 1);
+    NovaGuest_Turn("nova_bag_previous", x, -shoulder);
+    NovaGuest_Turn("nova_bag_next", x, shoulder);
     NovaFigure_Ground(x, 41, 22);
     if (own) NovaUI_Sprite(NovaOutfit_Pose(who, global.LinkSpr_Stand_Down), 0, x, 37, 1.3);
     else {
@@ -143,11 +187,12 @@ function NovaGuest_Card(who, card, x) {
         shader_reset();
         gpu_set_texfilter(filter);
     }
-    if (lines) {
-        while (string_length(name) > 2 && NovaUI_TextWidth(name, 0.8) > 104) name = string_copy(name, 1, string_length(name) - 2) + "…";
-        NovaUI_Text(x, 44, name, NovaUI_Fitting(name, 104, 0.9), NovaGold, 0.5);
-        room = min(90, NovaHint_AloneWidth(play));
-        NovaHint_DrawAlone(play, x + room / 2, 68, NovaCream, 1, room);
+    if (strip || lines) {
+        var wide = strip ? 78 : min(104, width - 14);
+        while (string_length(name) > 2 && NovaUI_TextWidth(name, 0.8) > wide) name = string_copy(name, 1, string_length(name) - 2) + "…";
+        NovaUI_Text(label, strip ? 4 : (side ? 41 : 44), name, NovaUI_Fitting(name, wide, 0.9), NovaGold, 0.5);
+        room = min(wide, 90, NovaHint_AloneWidth(play));
+        NovaHint_DrawAlone(play, label + room / 2, strip ? 31 : 68, NovaCream, 1, room);
     } else {
         NovaUI_Text(x - 52, 48, name, NovaUI_Fitting(name, 100 - room, 0.9), NovaGold);
         NovaHint_DrawAlone(play, x + 52, 54, NovaCream, 1, room);
