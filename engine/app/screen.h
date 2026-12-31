@@ -40,7 +40,6 @@ public:
     const char* language() const { return "SDL geometry"; }
 #else
     const char* language() const { return gl_.takes_es_shaders ? "GLSL ES 1.00" : "GLSL 1.20"; }  // that shaders are given to it in
-
 #endif
     // Whether the pictures after this one may have to be shown again.
     void keep(bool on) { keeps_ = on; }

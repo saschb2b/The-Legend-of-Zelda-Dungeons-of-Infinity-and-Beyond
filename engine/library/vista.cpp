@@ -119,10 +119,11 @@ Value draw(Call&) { return {}; }
 
 Value show(Call& call) {
     const int scene = call.engine().menu_scene;
-    if (scene >= 0) {
+    if (const auto* picture = drawing(call).find_sprite(scene)) {
         const double w = call.real(2), h = call.real(3);
-        const double scale = std::max(w / 1440, h / 654);
-        drawing(call).sprite_stretched(scene, 0, call.real(0) + (w - 1440 * scale) / 2, call.real(1) + (h - 654 * scale) / 2, 1440 * scale, 654 * scale);
+        const double scale = std::max(w / picture->width, h / picture->height);
+        const double width = picture->width * scale, height = picture->height * scale;
+        drawing(call).sprite_stretched(scene, 0, call.real(0) + (w - width) / 2, call.real(1) + (h - height) / 2, width, height);
     }
     return {};
 }
