@@ -286,6 +286,12 @@ WALKS = {
         X =asks_row_0 down A =Display_row_8_at_0 @reset up*4 =Display_row_4_at_0 B B +20 =playing @without'''),
     'options': ('book', MENU, OPTIONS.format(display=DISPLAY_HD)),
     'options-flat': ('book', MENU, OPTIONS.format(display=DISPLAY_FLAT)),
+    # Android remembers which way the player held the device. Both menus can undo the lock, including Display defaults.
+    'android-rotation': ('new', play(0, 1), """
+        [clear] +10 SELECT +12 down A R up*3 =at_0_rotation @automatic =seats_0_light_-1
+        A =at_1_rotation @locked =seats_0_light_-1 B B +12 =playing =seats_0_light_-1"""),
+    'android-rotation-again': ('android-rotation', MENU, """
+        up up A R up*4 =at_1_rotation @kept left =at_0_rotation right =at_1_rotation X =asks_row_0 down A =at_0_rotation @reset B =menu_home"""),
     # On a device whose driver takes minutes for raised rooms, Display defaults leave them off, also after a player has turned them on.
     'display-defaults': ('book', MENU, '''
         up up A R [set global NovaSlowDriver 1] [set global NovaHDView 0] +10 =options_Display_row_0_at_0 @usual X down A =Display_row_0_at_0 @still-flat
@@ -1114,6 +1120,8 @@ def walk(given, name, folder):
     # Pause has the Invite row on these walks even in builds without internet play.
     if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game', 'taps-phone-upright'):
         call += ['--together-test']
+    if name in ('android-rotation', 'android-rotation-again'):
+        call = ['env', 'BEYOND_TEST_ANDROID_ROTATION=1', *call]
     if name == 'together-settings':
         call = ['env', 'BEYOND_TEST_HOME=denied', 'BEYOND_TEST_MINIMIZE=180:1', *call, '--together-test']
     if name in ('together-missing', 'together-denied'):
