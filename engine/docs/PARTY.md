@@ -28,7 +28,7 @@ for (var i = 0; i >= 0; i = beyond_party_next(i))
 
 In C++ that is `party.next(hero)`. A set of them is a number with a bit for each place, for example who shares a picture.
 
-The colours are green, red, blue and violet, made in the same way: his cap, the line of his card, the lamp of his controller, his crystal. **A colour is never alone.** One to four small stones say the same, for people who cannot tell two of the colours apart: on his card, over his head after he has come in, on the map, and with more than two also over his hearts in a picture of his own.
+The colours are green, red, blue and violet, made in the same way: his cap, the line of his card, the lamp of his controller, his crystal. **A colour is never alone.** One to four small stones say the same, for people who cannot tell two of the colours apart: on his card, over his head after he has come in, and on the map. In HD-2D the stones also stand over his own hearts with more than two players or on **Always split**.
 
 ## Whose moment it is
 
@@ -107,7 +107,9 @@ Then every device calculates the whole game, and what both press comes to it ste
 
 ## Their picture
 
-There are as many pictures as rooms in which somebody is, not as many as heroes. Whoever is in one room with others shares a picture with them, unless they are far from each other in a large one, or he has a page open.
+On one device, **Options > Display > Split screen** starts on **Dynamic**. Players in one room share a picture unless they are far apart or have a page open. **Always split** gives each player a picture even when they are close. Both views read `[Display] AlwaysSplit` in `options.ini`. Only 1 keeps the views apart. Restoring Display defaults sets it to 0.
+
+A shared scene, the tent, players at the same table and a fallen friend following a hero still use their usual picture. The delay before rejoining and the shortcut into a neighbour’s picture at a door apply to Dynamic. On separate devices `NovaPartySight_LookAlone` chooses the picture before any local grouping.
 
 `NovaPartySight.gml` says before each picture (`NovaPartySight_Look`) who is together, where the eye of each is, and how far the pictures have come on their way from one division of the window to the next. `WindowParts` works out where each of them lies, and `Split` draws them one after the other. Each hero has an `HdView` of his own that goes on from picture to picture.
 
@@ -166,6 +168,7 @@ Whoever stands still beside a wall feels for himself whether air comes through i
 ## Trying it
 
 ```sh
+python3 tools/beyond.py tour split-screen split-screen-again --pictures
 python3 tools/beyond.py shot two --at 1:start --input 240:12:244 --shots 296,310,420 -- --second 300:1:306
 ```
 
