@@ -8,7 +8,8 @@ global.NovaGuestDyes = array_create(NovaPartyMost, noone);
 function NovaGuest_Offer() {
     var who = beyond_party_now();
     if (who == 0) return;
-    global.NovaGuestCards[who] = {choice: global.NovaGuestLooks[who], left: NovaGuestTime, ready: false};
+    NovaGuest_Close(who);
+    global.NovaGuestCards[who] = {choice: -1, dye: noone, left: NovaGuestTime, ready: false, hidden: true};
 }
 
 // At home a replacement or an extra sheet may be in the line-up. An invitation has only the built-in heroes.
@@ -25,24 +26,34 @@ function NovaGuest_Next(choice, turn) {
     return -1;
 }
 
-function NovaGuest_Clear(who) {
+function NovaGuest_Close(who) {
+    var card = global.NovaGuestCards[who];
+    if (card != undefined && card.dye != noone) sprite_delete(card.dye);
     global.NovaGuestCards[who] = undefined;
+}
+
+function NovaGuest_Clear(who) {
+    NovaGuest_Close(who);
     global.NovaGuestLooks[who] = -1;
     if (global.NovaGuestDyes[who] != noone) sprite_delete(global.NovaGuestDyes[who]);
     global.NovaGuestDyes[who] = noone;
 }
 
 // Called after the guest's own buttons are ready. Over the wire these are the same page turns on every device.
-// No input is owed. Moving, opening a page, losing the controller or letting the card go by keeps the old look.
+// No input is owed. Moving, losing the controller or letting the card go by keeps the old look.
 function NovaGuest_Step() {
     var who = beyond_party_now(), card = global.NovaGuestCards[who];
     if (card == undefined) return;
-    if (--card.left <= 0 || !beyond_party_here() || oLink.NovaParts || global.Paused || global.LinkDead || instance_exists(oDialogueBox)
-        || input_check_pressed(["inventory", "menu_access", "map"])) {
-        global.NovaGuestCards[who] = undefined;
+    if (!beyond_party_here() || !instance_exists(oLink) || oLink.NovaParts || global.LinkDead) return NovaGuest_Close(who);
+    // Let a page or a conversation have all its buttons. The guest still has time to choose when the room returns.
+    card.hidden = global.Paused || instance_exists(oDialogueBox) || global.FadeIn || global.FadeOut || global.RoomFadeBlackOut || global.MosaicDo
+        || NovaPartySight_IsUnderDoor() || NovaPartySight_Reads() || instance_exists(oSave);
+    if (card.hidden) {
+        card.left = NovaGuestTime;
+        card.ready = false;
         return;
     }
-    // A held join button, including a direction, never chooses or dismisses the card.
+    if (--card.left <= 0) return NovaGuest_Close(who);
     if (!card.ready) {
         card.ready = !NovaPage_Down("nova_bag_previous") && !NovaPage_Down("nova_bag_next") && !input_check([NovaVerb_Confirm, NovaVerb_Back]);
         return;
@@ -50,21 +61,23 @@ function NovaGuest_Step() {
     var turn = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous");
     if (turn != 0) {
         card.choice = NovaGuest_Next(card.choice, turn);
+        if (card.dye != noone) sprite_delete(card.dye);
+        card.dye = card.choice < 0 ? noone : NovaPartyLook_Tint(who, global.LinkCharacterPal[card.choice]);
         card.left = NovaGuestTime;
     } else {
-        var back = NovaBackPressed(), take = !back && input_check_pressed(NovaVerb_Confirm);
-        if (!take && !back) {
-            if (input_check_pressed(["left", "right", "up", "down", "item", "action", "sword"])) global.NovaGuestCards[who] = undefined;
+        var back = beyond_party_apart() ? input_check_pressed(NovaVerb_Back) : NovaBackPressed();
+        if (!back && !input_check_pressed(NovaVerb_Confirm)) {
+            var thumb = input_xy("left", "right", "up", "down", 0, true);
+            var walk = input_check_pressed(["left", "right", "up", "down"]) && max(abs(thumb.x), abs(thumb.y)) >= 0.5;
+            if (walk || input_check_pressed(["item", "action", "sword"])) NovaGuest_Close(who);
             return;
         }
-        global.NovaGuestCards[who] = undefined;
-        if (take && card.choice != global.NovaGuestLooks[who]) {
-            NovaGuest_Clear(who);
-            if (card.choice >= 0) {
-                global.NovaGuestLooks[who] = card.choice;
-                global.NovaGuestDyes[who] = NovaPartyLook_Tint(who, global.LinkCharacterPal[card.choice]);
-            }
+        if (!back && card.choice >= 0) {
+            global.NovaGuestLooks[who] = card.choice;
+            global.NovaGuestDyes[who] = card.dye;
+            card.dye = noone;
         }
+        NovaGuest_Close(who);
     }
     input_clear_momentary(true);
     input_verb_consume(["sword", "action", "item"]);
@@ -77,39 +90,63 @@ function NovaGuest_Character() {
 
 // Cards share a row, with the same coloured stones that mark each guest in the room. A separate screen has only its own.
 function NovaGuest_Draw(only = -1) {
-    var cards = global.NovaGuestCards, count = 0;
-    for (var i = 1; i < NovaPartyMost; i++) if (cards[i] != undefined && (only < 0 || only == i)) count++;
+    var cards = global.NovaGuestCards, shown = [];
+    for (var i = 1; i < NovaPartyMost; i++) if (cards[i] != undefined && !cards[i].hidden && (only < 0 || only == i)) array_push(shown, i);
+    var count = array_length(shown);
     if (count == 0 || NovaEnd_Comes() || NovaPartySight_Covered() > 0) return;
     var width = display_get_gui_width(), height = display_get_gui_height(), layout = NovaHUDLayout(width, height);
-    var scale = min(width / 400, height / 300), gap = 128, before = beyond_party_now(), at = (1 - count) * gap / 2;
-    NovaUI_BeginWorld(width / 2, layout.stage_top + scale * (count == 1 ? 14 : 42), scale);
-    for (var i = 1; i < NovaPartyMost; i++) {
-        if (cards[i] == undefined || (only >= 0 && only != i)) continue;
-        beyond_party_turn(i);
-        NovaGuest_Card(i, cards[i], at);
+    var scale = min(width / 400, height / 300), gap = 128, before = beyond_party_now(), highest = infinity;
+    for (var i = 0; i < count; i++) {
+        beyond_party_turn(shown[i]);
+        var feet = NovaHD_Point(oLink.x, oLink.y);
+        highest = min(highest, layout.world_top + (feet[1] - 33 * max(feet[2], 1)) * layout.world_y);
+    }
+    beyond_party_turn(before);
+    var at = (1 - count) * gap / 2, edge = count == 1 ? 14 : 42, top = layout.stage_top + edge * scale;
+    if (highest < top + 81 * scale) top = layout.stage_top + layout.stage_height - (edge + 81) * scale;
+    NovaUI_BeginWorld(width / 2, top, scale);
+    for (var i = 0; i < count; i++) {
+        beyond_party_turn(shown[i]);
+        NovaGuest_Card(shown[i], cards[shown[i]], at);
         at += gap;
     }
     beyond_party_turn(before);
     NovaUI_End();
 }
 
+function NovaGuest_Turn(verb, x, direction) {
+    var key = NovaPage_Binding(verb), size = min(18, NovaHint_Size()), alpha = NovaHint_CanPress(key) ? 1 : 0.4;
+    NovaUI_Glyph(key, x + direction * 38 - NovaUI_GlyphWidth(key, size) / 2, 27, size, alpha);
+    NovaUI_Arrow(x + direction * 20, 27, 8, direction < 0 ? 4 : 3, alpha * 0.8);
+}
+
 function NovaGuest_Card(who, card, x) {
     var character = card.choice < 0 ? global.LinkCharacterIndex : card.choice;
-    var own = card.choice < 0 && global.NovaGuestLooks[who] < 0 && NovaOutfit_Wearing(who);
+    var own = card.choice < 0 && NovaOutfit_Wearing(who);
     var name = own ? Say("options.custom_outfit") : NovaCustom_Name(character);
-    var previous = NovaPage_Binding("nova_bag_previous"), next = NovaPage_Binding("nova_bag_next"), size = NovaHint_Size();
-    NovaUI_Panel(x - 61, 0, 122, 67);
-    NovaPartyStatus_Stones(x - 44, 13, who, 1);
+    var play = NovaHint_Select(Say("together.hint.play")), room = NovaHint_AloneWidth(play);
+    var lines = NovaUI_TextWidth(name, 0.8) + room > 100;
+    NovaUI_Panel(x - 61, 0, 122, lines ? 81 : 67);
+    NovaPartyStatus_Stones(x - 44, 11, who, 1);
     NovaUI_Shade(x - 8, 15, 16, 16, 15, 0.4, NovaPartyLook_Colour(who));
-    NovaUI_Glyph(previous, x - 30 - NovaUI_GlyphWidth(previous, size) / 2, 26, size);
-    NovaUI_Glyph(next, x + 30 - NovaUI_GlyphWidth(next, size) / 2, 26, size);
+    NovaGuest_Turn("nova_bag_previous", x, -1);
+    NovaGuest_Turn("nova_bag_next", x, 1);
     NovaFigure_Ground(x, 41, 22);
     if (own) NovaUI_Sprite(NovaOutfit_Pose(who, global.LinkSpr_Stand_Down), 0, x, 37, 1.3);
     else {
-        NovaFigures_Dress(-1, 0);
-        NovaFigure_Draw(character, NovaPose.Down, x, 41, 1.3);
+        var dye = card.choice < 0 ? global.NovaPartyPalettes[who] : card.dye, filter = gpu_get_texfilter();
+        gpu_set_texfilter(false);
+        if (dye != undefined && dye != noone) PixelRender(false, false, true, dye, max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0) + 1, false, []);
+        NovaFigure_Parts(character, NovaPose.Down, x - 9 * 1.3, 41 - 26 * 1.3, 1.3);
+        shader_reset();
+        gpu_set_texfilter(filter);
     }
-    var play = NovaHint_Select(Say("together.hint.play")), room = min(52, NovaHint_AloneWidth(play));
-    NovaUI_Text(x - 52, 48, name, NovaUI_Fitting(name, 100 - room, 0.9), NovaGold);
-    NovaHint_DrawAlone(play, x + 52, 54, NovaCream, 1, room);
+    if (lines) {
+        while (string_length(name) > 2 && NovaUI_TextWidth(name, 0.8) > 104) name = string_copy(name, 1, string_length(name) - 2) + "…";
+        NovaUI_Text(x, 44, name, NovaUI_Fitting(name, 104, 0.9), NovaGold, 0.5);
+        NovaHint_DrawAlone(play, x + min(room, 104) / 2, 68, NovaCream, 1, 104);
+    } else {
+        NovaUI_Text(x - 52, 48, name, NovaUI_Fitting(name, 100 - room, 0.9), NovaGold);
+        NovaHint_DrawAlone(play, x + 52, 54);
+    }
 }

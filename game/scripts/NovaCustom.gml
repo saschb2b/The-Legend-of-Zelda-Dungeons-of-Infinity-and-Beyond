@@ -153,6 +153,7 @@ function NovaCustom_Invite() {
     if (custom.pictures == 0) return;
     // Discard any guest palette made from a local file before the game is copied.
     for (var i = 1; i < NovaPartyMost; i++) {
+        NovaGuest_Close(i);
         var choice = global.NovaGuestLooks[i];
         if (choice >= 0 && custom.sheets[choice] != undefined) NovaGuest_Clear(i);
     }

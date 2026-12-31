@@ -66,7 +66,9 @@ void Outfits::connect(Packets* packets) {
 }
 
 bool Outfits::wearing(int who) const {
-    return static_cast<size_t>(who) < looks_.size() && !looks_[static_cast<size_t>(who)].poses.empty();
+    if (static_cast<size_t>(who) >= looks_.size()) return false;
+    const Look& look = looks_[static_cast<size_t>(who)];
+    return (enabled_ || look.sheet >= 0) && !look.poses.empty();
 }
 
 int Outfits::palette(int who) const { return wearing(who) ? looks_[static_cast<size_t>(who)].palette : -1; }
