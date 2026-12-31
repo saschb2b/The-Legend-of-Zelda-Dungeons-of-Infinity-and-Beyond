@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.view.Display;
 import android.view.DisplayCutout;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -39,12 +40,50 @@ public final class GameActivity extends SDLActivity {
         return words == null || words.trim().isEmpty() ? new String[0] : words.trim().split("\\s+");
     }
 
-    /**
-     * The picture goes along with the hand, also if the player has locked the rotation. Otherwise a phone that is held across would keep the
-     * small picture of an upright one. SDL calls this whenever it opens a window, and would ask for FULL_USER, for which the lock counts.
-     */
+    // Display > Rotation in options.ini. Zero follows the hand even if system rotation is off, then the four turns from upright.
+    private static final int[] DIRECTIONS = {ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT, ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE};
+    private int rotation;  // on the UI thread
+
+    private int directionOnScreen() {
+        Display display = getWindowManager().getDefaultDisplay();
+        Display.Mode mode = display.getMode();
+        // The turns of a tablet can start in landscape. The shape of our window says nothing about that in split screen.
+        int first = mode.getPhysicalWidth() > mode.getPhysicalHeight() ? 1 : 0;
+        return 1 + (first + display.getRotation()) % 4;
+    }
+
+    private void applyRotation() {
+        boolean here = rotation != 0 && rotation == directionOnScreen();
+        setRequestedOrientation(here ? ActivityInfo.SCREEN_ORIENTATION_LOCKED : DIRECTIONS[rotation]);
+    }
+
+    /** -1 locks this very picture. Remember its direction, since LOCKED alone would keep whatever direction the next launch found. */
+    public int setRotation(int saved) {
+        int direction = saved == -1 ? directionOnScreen() : saved;
+        runOnUiThread(() -> {
+            rotation = direction;
+            applyRotation();
+        });
+        return direction;
+    }
+
+    // SDL would ask for FULL_USER each time it opens a window. Keep our choice instead.
     @Override public void setOrientationBis(int width, int height, boolean resizable, String hint) {
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+        runOnUiThread(this::applyRotation);
+    }
+
+    // SDL skips a surface whose shape disagrees with a fixed portrait or landscape request. Android may have overruled it.
+    @Override public int getRequestedOrientation() {
+        int request = super.getRequestedOrientation();
+        if (rotation != 0 && (request == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT || request == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE))
+            return ActivityInfo.SCREEN_ORIENTATION_LOCKED;
+        return request;
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (rotation != 0) applyRotation();
     }
 
     /**

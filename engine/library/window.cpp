@@ -32,6 +32,17 @@ Value window_has_focus(Call& call) { return call.engine().input.focused() ? 1 : 
 Value choice(Call&) { return has_windows(); }
 Value calm(Call&) { return calm_picture(); }
 
+// No argument locks the picture as it is now. Only a saved direction or Automatic can come from the file.
+Value set_window_rotation(Call& call) {
+    int direction = call.count() ? call.whole(0) : -1;
+    if (call.count() && (direction < 0 || direction > 4)) direction = 0;
+    if (call.engine().options.hidden && environment("BEYOND_TEST_ANDROID_ROTATION") == "1") {
+        if (direction < 0) return window(call).whole_width() > window(call).whole_height() ? 2 : 1;
+        return direction;
+    }
+    return set_rotation(direction);
+}
+
 // So many pixels are a unit of a web page, of which a phone has about 160 on an inch. 1 where nobody says how dense the display is.
 Value density(Call& call) { return call.engine().window.touch_screen().density; }
 
@@ -156,6 +167,7 @@ const Function window_functions[] = {
     {"NovaWindow_SlowDriver", 0, 0, slow_driver},
     {"NovaWindow_Calm", 0, 0, calm},
     {"NovaWindow_Choice", 0, 0, choice},
+    {"NovaWindow_SetRotation", 0, 1, set_window_rotation},
     {"NovaWindow_Density", 0, 0, density},
     {"NovaWindow_Edges", 0, 0, edges},
     {"NovaWindow_Hdr", 0, 0, hdr},
