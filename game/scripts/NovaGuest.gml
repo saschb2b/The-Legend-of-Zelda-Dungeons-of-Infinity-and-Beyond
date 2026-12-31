@@ -191,7 +191,8 @@ function NovaGuest_Card(who, card, x, width) {
         var wide = strip ? 78 : min(104, width - 14);
         while (string_length(name) > 2 && NovaUI_TextWidth(name, 0.8) > wide) name = string_copy(name, 1, string_length(name) - 2) + "…";
         NovaUI_Text(label, strip ? 4 : (side ? 41 : 44), name, NovaUI_Fitting(name, wide, 0.9), NovaGold, 0.5);
-        room = min(wide, 90, NovaHint_AloneWidth(play));
+        // The button on a fitted hint can be taller than the letters. Leave space beside the shoulder, also with the button on the right.
+        room = min(wide, strip ? 68 : 90, NovaHint_AloneWidth(play));
         NovaHint_DrawAlone(play, label + room / 2, strip ? 31 : 68, NovaCream, 1, room);
     } else {
         NovaUI_Text(x - 52, 48, name, NovaUI_Fitting(name, 100 - room, 0.9), NovaGold);
