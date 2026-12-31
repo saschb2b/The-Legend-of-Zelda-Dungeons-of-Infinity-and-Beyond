@@ -699,6 +699,8 @@ function NovaPartySight_SpeaksBeside(bits, who) {
 // Over all parts, in pixels of the whole window. While pictures are on their way the cards of the old ones go where they were, and those of the new ones come where they will be
 function NovaPartySight_Over() {
     if (beyond_party_only() >= 0) return;
+    // The first hero has the touch screen. A friend drawn later may still be walking, but the stick must not take taps on the inventory.
+    if (instance_exists(oInventory) && NovaTouch_There()) NovaTouch_SetUse(NovaTouchUse.Page);
     var sight = global.NovaSight;
     NovaPartySight_DrawSeams(sight);
     NovaPartySight_DrawFull();
