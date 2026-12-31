@@ -275,6 +275,9 @@ foreach(test data_game world_stage view_breaking view_frame view_growth view_own
 endforeach()
 
 file(GLOB program main.cpp)
+if(NINTENDO_3DS)
+  set(program ../platforms/3ds/start.cpp)
+endif()
 if(program)
   if(ANDROID)  # android/GameActivity.java loads the program as libmain.so
     add_library(beyond SHARED ${program})
@@ -302,6 +305,9 @@ if(program)
     target_compile_options(speaker PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
     target_link_options(speaker PRIVATE --no-entry -sSTANDALONE_WASM -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -sFILESYSTEM=0)
     add_dependencies(beyond speaker)
+  endif()
+  if(NINTENDO_3DS)
+    include(../platforms/3ds/target.cmake)
   endif()
   if(NINTENDO_SWITCH)  # beyond.nro is the program with a picture and a few words for the menu. The log needs beyond.elf to name a place
     set(version ${BEYOND_VERSION})

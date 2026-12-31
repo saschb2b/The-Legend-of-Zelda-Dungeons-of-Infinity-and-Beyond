@@ -124,7 +124,9 @@ function NovaMenu_QuitStep(close) {
 }
 
 function NovaMenu_HomeRows() {
-    var rows = ["new", "player", "together", "options"];
+    var rows = ["new", "player"];
+    if (beyond_couch_can() || beyond_net_can()) array_push(rows, "together");
+    array_push(rows, "options");
     if (beyond_can_quit()) array_push(rows, "quit");
     if (is_struct(NovaSave_Of(global.UserIndex))) array_insert(rows, 0, "continue");
     return rows;

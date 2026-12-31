@@ -166,7 +166,7 @@ bool Controllers::start(bool devices) {
         take_list();
     }
     handheld_ = this_handheld();
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) || defined(__3DS__)
     has_own_ = true;
 #elif defined(__ANDROID__)
     has_own_ = made_for_fingers();
@@ -403,6 +403,11 @@ void Controllers::learn(Slot& slot, bool is_guessed) {
     facts.listed = find_in_list(given_list(), slot.guid);
     const auto is_other = [&slot](const Slot& other) { return &other != &slot && other.device; };
     facts.is_built_in = is_built_in(facts, handheld_, std::none_of(slots_, slots_ + kSlots, is_other));
+#if defined(__3DS__)
+    // SDL's own mapping uses the letters printed on this handheld.
+    facts.is_built_in = true;
+    facts.listed = ControllerFacts::Listed::kNintendo;
+#endif
     slot.kind = kind_of(facts);
     slot.places = places_of(facts);
     slot.listed = facts.listed;

@@ -1,0 +1,56 @@
+// Pixels are 0xRRGGBBAA, the native GSP_RGBA8_OES format on this little-endian CPU.
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+namespace beyond {
+struct Engine;
+}
+
+namespace beyond::ctr {
+
+constexpr int kHeight = 240, kTop = 400, kBottom = 320, kMap = 256;
+constexpr int kInset = 8, kSide = kHeight - 2 * kInset;
+using Panel = std::array<uint32_t, kBottom * kHeight>;
+using Explored = std::array<uint8_t, kMap * kMap * 4>;
+
+struct Status {
+    int x, y;  // position on the 256 by 256 map
+    int rooms, keys, rupees;
+};
+
+// Invalidate immediately on a new floor, on losing the map or on hiding the HUD.
+// Reading back the full sprite otherwise costs one in six game pictures.
+class PanelClock {
+public:
+    enum Action { kHide, kKeep, kUpdate };
+    Action advance(int floor) {
+        if (floor != floor_ || floor < 0) {
+            floor_ = floor;
+            left_ = 0;
+            return kHide;
+        }
+        if (left_-- > 0) return kKeep;
+        left_ = 5;
+        return kUpdate;
+    }
+
+private:
+    int floor_ = -1;
+    int left_ = 0;
+};
+
+void draw_panel(Panel& panel, const Explored& map, Status status);
+void show_panel(const Explored& map, Status status);
+void hide_panel();
+void update_panel(Engine& engine);
+
+// The LCD reads each column from the bottom. SDL can add padding after a row.
+inline void rotate(uint32_t* display, const uint32_t* pixels, int width, int pitch) {
+    for (int x = 0; x < width; ++x) {
+        for (int y = kHeight - 1; y >= 0; --y) *display++ = pixels[y * pitch + x];
+    }
+}
+
+}  // namespace beyond::ctr
