@@ -4683,8 +4683,8 @@ msgstr "Geada"
 
 #. Ask before entering the local trial. Public play is still off.
 msgctxt "open.consent"
-msgid "In public play, Epic sees your device login and IP. Strangers see your player ID and actions via relays. Progress can be lost. Join this local trial?"
-msgstr "Em público, a Epic vê seu login e IP. Outros veem seu ID e ações via retransmissão. Você pode perder progresso. Testar localmente?"
+msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
+msgstr "Explorar uma masmorra com outras pessoas neste computador? Você pode perder o progresso do teste. Seus jogos salvos ficam separados."
 
 #. Ask before matching players in boss rooms
 msgctxt "open.team"

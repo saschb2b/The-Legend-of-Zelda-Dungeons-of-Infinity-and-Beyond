@@ -4684,8 +4684,8 @@ msgstr "Escarcha"
 
 #. Ask before entering the local trial. Public play is still off.
 msgctxt "open.consent"
-msgid "In public play, Epic sees your device login and IP. Strangers see your player ID and actions via relays. Progress can be lost. Join this local trial?"
-msgstr "En público, Epic ve tu inicio de sesión e IP. Otros ven tu ID y acciones por retransmisión. Puedes perder el progreso. ¿Probar en local?"
+msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
+msgstr "¿Compartir una mazmorra con otros jugadores en este equipo? Puedes perder el progreso de la prueba. Tus partidas guardadas siguen aparte."
 
 #. Ask before matching players in boss rooms
 msgctxt "open.team"

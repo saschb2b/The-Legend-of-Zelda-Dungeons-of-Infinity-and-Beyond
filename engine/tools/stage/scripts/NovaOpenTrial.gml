@@ -22,7 +22,14 @@ function NovaOpen_Watch() {
 function NovaOpen_Tell() {
     var game = global.NovaOpenGame;
     if (game == undefined || !instance_exists(oLink)) throw "no open adventure";
-    var bag = global.Inventory.ItemData;
+    var bag = global.Inventory.ItemData, potions = 0;
+    for (var b = 0; b < array_length(global.Inventory.Bags); b++) {
+        var pack = global.Inventory.Bags[b];
+        for (var s = 0; s < pack.SlotCount; s++) {
+            var slot = pack.Slots[s];
+            if (slot.ItemClass == ItemClass.Potion && slot.ItemIndex == 1) potions += slot.Amount;
+        }
+    }
     show_debug_message("[open] " + string(oNovaStage.Frame) + " state " + string(beyond_open_info(NovaOpenField.State))
         + " term " + string(beyond_open_info(NovaOpenField.Term)) + " host " + string(beyond_open_info(NovaOpenField.Host))
         + " members " + string(beyond_open_info(NovaOpenField.Members)) + " nearby " + string(beyond_open_info(NovaOpenField.Nearby))
@@ -30,13 +37,18 @@ function NovaOpen_Tell() {
         + " x " + string(round(oLink.x - global.CurrentRoomX)) + " y " + string(round(oLink.y - global.CurrentRoomY))
         + " remote " + string(beyond_open_other(0, 0)) + " last " + string(beyond_open_info(NovaOpenField.Receipt))
         + " deliveries " + string(game.delivered) + " purse " + string(bag[ItemClass.Rupee].Amount + oHUD.AddRupees)
-        + " potions " + string(bag[ItemClass.Potion].Amount[1]) + " sword " + string(instance_exists(oSword))
+        + " potions " + string(potions) + " sword " + string(instance_exists(oSword))
         + " travel " + string(oCamera.RoomTransition != NONE));
 }
 
 function NovaOpen_Coins() {
     var pile = NovaRules_Thing("Rupee", 0, 0, UPPER);
     pile.Amount = 60;
+}
+
+function NovaOpen_Admit() {
+    if (global.NovaOpenGame.delivered != 2) throw "the host has not finished shopping";
+    beyond_open_mark(3);
 }
 
 function NovaOpen_Back() {

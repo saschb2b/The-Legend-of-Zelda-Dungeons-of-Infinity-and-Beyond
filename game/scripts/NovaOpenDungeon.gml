@@ -127,7 +127,7 @@ function NovaOpen_Deliver() {
     var thing = pending.thing;
     if (pending.where != NovaOpen_Room() || !instance_exists(thing)) return;
     if (answer < 0) {
-        if (pending.kind == NovaOpenAct.Drop || pending.kind == NovaOpenAct.Key) thing.Get_WhenLinkCollides = false;
+        if (pending.kind == NovaOpenAct.Drop || pending.kind == NovaOpenAct.Key) instance_destroy(thing);
         return;
     }
     switch (pending.kind) {

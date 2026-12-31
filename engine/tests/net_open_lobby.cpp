@@ -61,10 +61,15 @@ struct Row {
             }
             lobby.depart(from, lobby.members.at(from).visit);
             peers.erase(from);
+            if (!lobby.run) recovery = {};
             if (!lobby.owner) {
                 for (const auto& entry : peers) send(fd, entry.second, TestMessage::kDecline, 0);
             }
             return announce(fd);
+        }
+        if (kind == TestMessage::kMark && from == lobby.owner && target == 3) {
+            std::puts("founder paid");
+            return;
         }
         if (kind == TestMessage::kMark && from != lobby.owner) {
             std::printf("cut %s\n", target == 1 ? "sale" : "door");

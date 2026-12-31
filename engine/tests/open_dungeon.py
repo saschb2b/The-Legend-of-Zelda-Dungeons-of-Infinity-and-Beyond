@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 
 
-def commands(host, cut):
+def commands(host, cut, fight, late):
     point = 0 if host else 1 if cut in ('sale', 'hard') else 2
     rows = ['1 day 5 10', f'1 call NovaOpen_Fixture 0 1 {point}', '12 play 0', '160 floor 3', '390 safe',
             '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1',
@@ -23,8 +23,20 @@ def commands(host, cut):
             '524 rules hold A', '526 rules hold none', '570 rules hold A', '572 rules hold none',
             '750 rules hold right' if host else '750 rules hold left', '772 rules hold none',
             '785 rules hold B', '790 rules hold none']
+    if fight:
+        # Both games spawn the enemy at hall x=79 after the heroes walk apart.
+        # Only the left-facing guest at x=95 can reach it.
+        offset = -82 if host else -16
+        rows.extend([f'780 rules probe oEnemy_Popo {offset} 0', '781 rules read oEnemy_Popo.Energy bag.Key',
+                     '838 rules read oEnemy_Popo.Energy bag.Key'])
+        if host:
+            rows.append('915 rules read oEnemy_Popo.Energy bag.Key')
+        else:
+            rows.append('782 rules thing Key 0 0 1')
     if not host:
         rows.extend(['840 rules through 8 none', '866 rules hold none', '972 floor 4'])
+    if host and late:
+        rows.append('745 call NovaOpen_Admit')
     if host and cut == 'return':
         rows.extend(['1040 call NovaOpen_Back', '1170 call NovaOpen_Part'])
     if not host:
@@ -43,7 +55,7 @@ def bind():
 def message(server, *, show=True):
     with selectors.DefaultSelector() as selector:
         selector.register(server.stdout, selectors.EVENT_READ)
-        if not selector.select(timeout=45):
+        if not selector.select(timeout=180):
             raise RuntimeError('No membership notice from the trial')
         line = server.stdout.readline().decode().strip()
         if not line:
@@ -79,7 +91,21 @@ def menus(args, root, env, relay):
         assert ('Open dungeon' in text) == after, 'trial visibility'
         assert '[stage] 2 the menu' in text and 'script error' not in text, 'title'
         if after:
-            assert all(word in text for word in ('Rain', 'Ember', 'Frost', 'playing;')), 'choice and opt-in'
+            # Kerning can split a label into separate draw calls, e.g. F and rost.
+            labels = ''.join(line.split(' ', 9)[-1] for line in text.splitlines() if line.startswith('[text] 210 '))
+            assert all(word in labels for word in ('Rain', 'Ember', 'Frost')), 'choice'
+            assert '[state] 470 playing;' in text, 'opt-in'
+
+
+def pace(name, log):
+    # Both processes draw every frame with --measure. Compare 342 inter-step
+    # intervals in the occupied hall, including the shop, movement and sword.
+    segment = log.split('[open] 495 ', 1)[1].split('[open] 838 ', 1)[0]
+    ticks = [float(t) for t in re.findall(r'(?m)^\[open-clock\] ([0-9.]+)$', segment)]
+    assert len(ticks) == 343, (name, 'step count', len(ticks))
+    spans = sorted(1000 * (b - a) for a, b in zip(ticks, ticks[1:]))
+    print(f'{name} hall, {len(spans)} intervals, median {spans[len(spans)//2]:.2f} ms, '
+          f'p95 {spans[95*len(spans)//100]:.2f} ms, {sum(t <= 33 for t in spans)} within 33 ms')
 
 
 def run(args):
@@ -87,7 +113,8 @@ def run(args):
         raise SystemExit('Use the isolated network namespace and DO_NOT_TRACK=1')
     root = Path(tempfile.mkdtemp(prefix='open-pair-', dir=args.build))
     print('Evidence', root, flush=True)
-    env = dict(os.environ, SDL_AUDIODRIVER='dummy', SDL_VIDEODRIVER='offscreen', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='1')
+    env = dict(os.environ, SDL_AUDIODRIVER='dummy', SDL_VIDEODRIVER='offscreen', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='1',
+               MESA_SHADER_CACHE_DIR=str(args.build.resolve() / 'open-shaders'))
     with contextlib.ExitStack() as stack:
         relay = stack.enter_context(bind())
         service = stack.enter_context(subprocess.Popen(
@@ -97,7 +124,7 @@ def run(args):
         if args.menu:
             menus(args, root, env, relay)
             return
-        games, lines = [], []
+        games, lines, profiles = [], [], {}
         for name in ('host', 'guest'):
             host = name == 'host'
             folder = root / name
@@ -105,21 +132,24 @@ def run(args):
             line = stack.enter_context(bind())
             line.connect(relay.getsockname())
             lines.append(line)
-            (folder / 'options.ini').write_text(f'[Display]\nHD2D="{int(args.hd)}"\nHD2DQuality="1"\n')
+            (folder / 'options.ini').write_text(f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="{int(args.hd)}"\r\nHD2DQuality="{int(args.hd)}"\r\n')
             (folder / 'records.ini').write_text('[Previous]\nScore="123"\n')
-            (folder / 'nova-stage.txt').write_text(commands(host, args.cut))
+            profiles[folder] = {file.name: file.read_bytes() for file in folder.glob('*.ini')}
+            (folder / 'nova-stage.txt').write_text(commands(host, args.cut, args.fight, args.late))
             output = stack.enter_context((folder / 'output.txt').open('w'))
-            call = [args.build / 'beyond', '--hidden', '--strict', '--time', '--screen', args.size,
+            call = [args.build / 'beyond', '--hidden', '--strict', '--screen', args.size,
                     '--seed', '6' if host else '42', '--saves', folder, '--additions', args.build / 'stage/beyond.pack',
-                    '--together-test', '--through', 'loop', '--every', '1',
+                    '--together-test', '--through', 'loop', *(['--time', '--every-picture'] if args.measure else []),
                     '--shots', '418,540,776,794,876,1200', '--shots-to', folder,
-                    '--steps', '1270', args.original]
+                    '--steps', '2550' if host and args.late else '1270', args.original]
             game = stack.enter_context(subprocess.Popen(call, stdout=output, stderr=subprocess.STDOUT,
                 pass_fds=(line.fileno(),), env=env | {'BEYOND_OPEN_TRIAL_FD': str(line.fileno()),
                     'HOME': str(folder), 'XDG_DATA_HOME': str(folder), 'XDG_CONFIG_HOME': str(folder)}))
             stack.callback(game.terminate)
             games.append(game)
             assert message(service) == ('members 1 term 1' if host else 'members 2 term 1')
+            if host and args.late:
+                assert message(service) == 'founder paid', 'host purchase before late arrival'
         if args.crowd:
             bots = [stack.enter_context(bind()) for _ in range(30)]
             for line in bots:
@@ -147,7 +177,7 @@ def run(args):
         else:
             lines[0].send(struct.pack('<II', 7, 0))
         for game in games:
-            if game.wait(timeout=120) != 0 and not (args.cut == 'hard' and game is games[0]):
+            if game.wait(timeout=180) != 0 and not (args.cut == 'hard' and game is games[0]):
                 raise RuntimeError('The staged game stopped early')
         if args.crowd:
             assert group.wait(timeout=10) == 0, 'all native guests must see the new host'
@@ -165,14 +195,18 @@ def run(args):
             next_run.send(struct.pack('<II', 3, 0))
             assert message(service) == 'members 1 term 1' and message(service) == 'members 0 term 0'
         for folder in (root / 'host', root / 'guest'):
-            assert (folder / 'records.ini').read_text() == '[Previous]\nScore="123"\n'
+            assert {file.name: file.read_bytes() for file in folder.glob('*.ini')} == profiles[folder], 'profile changed'
             assert not list(folder.glob('stairs-*')) and not list(folder.glob('trail-*'))
             log = (folder / 'output.txt').read_text(errors='replace')
             wrong = re.findall(r'(?m)^.*(?:script error|\[stage\] \d+ error).*$', log)
             assert not wrong, wrong[:3]
+            if args.cut != 'hard' or folder.name != 'host':
+                assert all((folder / f'shot_{tick}.png').is_file() for tick in (418, 540, 776, 794, 876, 1200)), 'pictures'
         proof = []
         for name in ('host', 'guest'):
             log = (root / name / 'output.txt').read_text(errors='replace')
+            if args.measure and not (name == 'host' and args.cut == 'hard'):
+                pace(name, log)
             snapshots = {}
             for line in log.splitlines():
                 if not line.startswith('[open] '):
@@ -182,21 +216,37 @@ def run(args):
                                         for key, value in zip(cells[::2], cells[1::2])}
             proof.append(snapshots)
         first, guest = proof
-        assert guest[495]['purse'] == 60 and guest[495]['deliveries'] == 1, 'drop replay'
+        for game in proof:
+            assert game[495]['purse'] == 60 and game[495]['deliveries'] == 1, 'drop replay'
         expected = 32 if args.crowd else 2
         assert guest[495]['members'] == expected and guest[495]['nearby'] == expected - 1, 'no late join'
         assert guest[745]['deliveries'] == 2 and guest[745]['purse'] == 10 and guest[745]['potions'] == 1, 'shop delivery'
         assert guest[745]['x'] != guest[780]['x'] and any(guest[n]['sword'] for n in (792, 799)), 'input'
         assert guest[838]['room'] != guest[963]['room'] and any(guest[n]['travel'] for n in (855, 875, 890)), 'door'
         assert guest[1200]['state'] == guest[1200]['host'] == guest[1200]['members'] == 1, 'survivor'
+        assert guest[1200]['purse'] == 10 and guest[1200]['potions'] == 1, 'receipt replay after transfer'
         assert guest[1200]['term'] == 2 and guest[1200]['floor'] == 4, 'takeover or stairs'
+        if args.fight:
+            def read(name, tick):
+                text = (root / name / 'output.txt').read_text(errors='replace')
+                meter = re.search(rf'(?m)^\[r\] {tick} (\S+) (\S+)', text)
+                assert meter, f'missing enemy and key state on {name}'
+                return tuple(map(float, meter.groups()))
+            start = read('guest', 781)
+            hit, keys = read('guest', 838)
+            assert start == (1000, 0) and hit < 1000 and keys == 1, 'guest strike and route key'
+            assert read('host', 915) == (hit, keys), 'guest hit and key must reach the idle host'
+            print(f'Both games saw energy {hit} and one shared key.')
         if args.cut == 'return':
             assert not first[1110]['host'] and first[1110]['term'] == 2 and first[1110]['members'] == 2, 'old host returned'
             assert first[1110]['purse'] == 10 and first[1110]['potions'] == 1, 'personal progress after reconnect'
             assert not guest[1110]['nearby'] and guest[1110]['members'] == 2, 'two occupied floors'
         if args.cut == 'door':
             assert first[745]['purse'] == 10 and first[745]['potions'] == 1, 'personal stock'
-            assert first[820]['remote'] != first[745]['remote'], 'guest movement did not reach host'
+            if args.late:
+                assert first[745]['members'] == 1 and guest[745]['remote'] == first[820]['x'], 'late join after sale'
+            else:
+                assert any(frame['remote'] == guest[780]['x'] for frame in first.values()), 'guest movement did not reach host'
         print('Two staged games, one drop each, one purchase, movement, sword, door, floor and one survivor passed.')
 
 
@@ -205,8 +255,18 @@ if __name__ == '__main__':
     parser.add_argument('--build', type=Path, default=Path('build'))
     parser.add_argument('--original', type=Path, default=os.environ.get('BEYOND_ORIGINAL'))
     parser.add_argument('--cut', choices=['door', 'sale', 'hard', 'return'], default='door')
+    parser.add_argument('--late', action='store_true', help='start a second game after the founder has bought the potion')
     parser.add_argument('--hd', action='store_true')
+    parser.add_argument('--measure', action='store_true', help='draw and time every frame')
     parser.add_argument('--crowd', nargs=3, type=int, metavar=('ROOM', 'X', 'Y'), help='30 native guests around the two games')
     parser.add_argument('--size', default='640x480')
+    parser.add_argument('--fight', action='store_true', help='check enemy damage and a route key from the guest')
     parser.add_argument('--menu', action='store_true', help='compare the normal screen and local opt-in')
-    run(parser.parse_args())
+    args = parser.parse_args()
+    if args.original is None:
+        parser.error('Run with the project tool or supply --original')
+    if args.fight and args.cut not in ('door', 'return'):
+        parser.error('The host must stay through the fight. Use --cut door or --cut return.')
+    if args.late and (args.cut != 'door' or args.measure or args.fight or args.crowd or args.menu):
+        parser.error('Use --late alone for the second game joining after a completed sale.')
+    run(args)

@@ -1,4 +1,5 @@
 // Bridge for NovaOpenDungeon.gml. Deliberately unavailable in a release or an ordinary test.
+#include "core/log.h"
 #include "library/engine.h"
 #include "library/library.h"
 #include "net/open_trial.h"
@@ -28,6 +29,9 @@ uint32_t number(Call& call, int index) { return static_cast<uint32_t>(call.int64
 
 Value step(Call& call) {
     if (auto& trial = call.engine().open_dungeon) {
+        // Counted runs have a simulated game clock. Time the gap between rendered
+        // steps at the same point in the two games, including drawing and waits.
+        if (call.engine().options.time) log_line("[open-clock] %.9f", Clock::now());
         trial->step({number(call, 0), number(call, 1), number(call, 2), number(call, 3), number(call, 4)});
     }
     return {};

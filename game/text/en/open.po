@@ -36,7 +36,7 @@ msgid "Frost"
 
 #. Ask before entering the local trial. Public play is still off.
 msgctxt "open.consent"
-msgid "In public play, Epic sees your device login and IP. Strangers see your player ID and actions via relays. Progress can be lost. Join this local trial?"
+msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
 
 #. Ask before matching players in boss rooms
 msgctxt "open.team"
