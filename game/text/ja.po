@@ -4587,7 +4587,7 @@ msgstr "フロスト"
 #. Ask before entering the local trial. Public play is still off.
 msgctxt "open.consent"
 msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
-msgstr "このパソコンの他のプレイヤーと同じダンジョンを探索しますか？ テスト中の進行状況は失われることがあります。通常のセーブデータとは別です。"
+msgstr "このパソコンの他のプレイヤーと同じダンジョンに入りますか？ テスト中の進みが失われることがあります。通常のセーブデータとは別です。"
 
 #. Ask before matching players in boss rooms
 msgctxt "open.team"

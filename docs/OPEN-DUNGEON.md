@@ -73,6 +73,14 @@ Epic Online Services (EOS) [allows 64 lobby members][lobby]. The creator joins a
 
 If hosts cannot sustain the crowd or trusted admission matters, run one headless process per active dungeon. [Dedicated servers require Sessions][intro]. [Advertise the endpoint and allow joining in progress][modify]. Register and unregister all 32 humans. The server takes no player slot. [Sessions][sessions] allow 1,000 players each and 30 filters per user per minute. They lack host migration. We would operate transport, supervision, recovery and moderation. Three always-on rows need 2,160 process-hours per 30 days plus traffic. Sleeping at zero needs a reachable service to start them.
 
+## Two games on one PC
+
+Two copies of the game used separate temporary profiles, distinct starting seeds and a private loopback network. The [staged trial](../engine/docs/ONLINE.md#open-dungeon-trial) got a 60-rupee drop twice at the same spot. Each player received it once. Each could spend 50 on a potion. Cutting the host during payment, including killing its process, left the guest with one potion and 10 rupees on the next floor. The original profiles stayed byte for byte the same.
+
+Only the left-facing guest was within reach of the target. Both games saw its energy fall from 1,000 to 999 and the floor key count rise from zero to one. The guest took over in a doorway. The former host could come back as a guest on floor 3 while the new host was on floor 4. After the last departure the next player got a fresh dungeon.
+
+A second run added 30 native peers to the two rendered games. All 32 entered the same hall. The next socket was turned away. The player and the struck enemy stayed visible among the faded figures. All 30 peers received the new owner before leaving. Only the two games drew pictures or ran enemy scripts.
+
 ## Measured native traffic
 
 The [native load test](../engine/tests/net_open_load.cpp) steps the same host and guest protocol as the games. Each layout runs for 36,000 simulated steps with an average 120 ms round trip and about 5% packet loss. One player picks up a rupee every ten seconds. All 60 receipts arrived once in each layout. The second layout gives every player a separate room, distributed over twelve floors.

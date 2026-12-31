@@ -22,13 +22,25 @@ Where Epic is available, a guest looks at home for 2.5 seconds before trying the
 
 [Open dungeon](../../docs/OPEN-DUNGEON.md) is a separate, local experiment. It requires the staged scripts, the test meeting, loop transport and a connected loopback socket inherited from the test parent. Ordinary builds have no entry. The socket never carries a profile, outfit, friend code or Epic user handle. Game saves are sealed and each test game has a new folder.
 
-On Linux with the game data already available, run these from the project directory. Keep both game processes and the relay in the same private network namespace. The helper chooses temporary ports on loopback. Substitute `--cut door`, `--cut hard` or `--cut return` for the other cases. Use `--menu` to compare the controller path with and without the socket.
+On Linux with the game data already available, run these from the project directory. Keep both game processes and the relay in the same private network namespace. The helper chooses temporary ports on loopback. The trial never uses a shared invitation code. Keep the two game windows and the service in one private network namespace.
 
 ```sh
 DO_NOT_TRACK=1 python3 -B tools/beyond.py build --jobs 1
 DO_NOT_TRACK=1 python3 -B tools/beyond.py build --jobs 1 test_net_open test_net_open_lobby test_net_open_guests test_net_open_load
 bwrap --unshare-net --bind / / --dev-bind /dev /dev --proc /proc -- env DO_NOT_TRACK=1 python3 -B tools/beyond.py run python3 -B engine/tests/open_dungeon.py --cut sale
 ```
+
+Change the last argument to reproduce these cases. Each run prints the folder with the separate game logs and whole frames.
+
+| Arguments after `open_dungeon.py` | What happens |
+| --- | --- |
+| `--menu --size 1280x960` | The same controller opens the ordinary page and then the isolated trial. Select Rain, decline company and volunteer to host. |
+| `--cut door` | The host leaves as the guest enters a doorway. The survivor goes to another floor. |
+| `--cut sale` or `--cut hard` | The guest asks to buy a potion. The host agrees to leave or the parent kills the process before any goodbye. |
+| `--cut return --fight` | Only the guest can hit the target. Both see its energy and the shared key. The former host comes back as a guest on a different floor. |
+| `--late` | Start the second game only after the founder has paid. It can still claim its own drop and buy its own potion. |
+| `--fight --measure` | Draw every step on two software renderers. Report the intervals from the shop to the sword swing separately from startup. |
+| `--fight --measure --crowd 772 128 118` | Repeat with 30 native guests in room 4 on floor 3. Refuse a 33rd socket. All 30 must see the handoff before leaving. |
 
 [The native checks](../tests/net_open.cpp) cover arrival order, progression and takeover without a renderer. Run `build/test_net_open_load --ten-minutes` for ten simulated minutes per layout, including delayed and dropped packets. [The SDK adapter](../net/epic_open.cpp) has a second, independent offline test in `test_net_epic` with the SDK headers enabled and **no arguments**. Public joining stays disabled until authenticated roster updates, matching, failover and relay capacity have been verified with approval.
 
