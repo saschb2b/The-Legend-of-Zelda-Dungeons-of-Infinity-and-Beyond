@@ -101,7 +101,7 @@ void Peer::receive(Id from, const Packet& packet) {
         in.get() != roster_.revision || !roster_.present(from, in.get())) return;
     const auto kind = static_cast<Kind>(in.get());
     const auto total = in.get(), offset = in.get();
-    if (!total || total > kCopy || offset >= total || packet.size() - kHeader != std::min(kPart, total - offset)) return;
+    if (!total || total > kCopy || offset >= total || packet.size() - kHeader != std::min<uint32_t>(kPart, total - offset)) return;
     if (from == roster_.owner) {
         if (kind != Kind::kView && kind != Kind::kCheckpoint) return;
         if (kind == Kind::kCheckpoint && !roster_.members.at(local_).willing) return;
