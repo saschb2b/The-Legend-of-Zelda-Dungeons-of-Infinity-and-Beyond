@@ -304,8 +304,12 @@ if(program)
     add_dependencies(beyond speaker)
   endif()
   if(NINTENDO_WIIU)
+    if(NOT BEYOND_SDL_FLAT OR NOT BEYOND_OFFLINE OR NOT BEYOND_PACK OR NOT TARGET scripts)
+      message(FATAL_ERROR "Wii U needs the flat SDL renderer, offline installation, packed additions and compiled scripts")
+    endif()
+    target_sources(beyond PRIVATE ../platforms/wiiu/main.cpp)
     wut_create_rpx(beyond)
-    wut_create_wuhb(beyond NAME "Dungeons of Infinity and Beyond" SHORTNAME "Dungeons of Infinity and Beyond"
+    wut_create_wuhb(beyond NAME "Dungeons of Infinity and Beyond ${BEYOND_VERSION}" SHORTNAME "Dungeons of Infinity and Beyond"
                     AUTHOR "Dungeons of Infinity" ICON "${CMAKE_CURRENT_SOURCE_DIR}/../platforms/linux/beyond.png")
   endif()
   if(NINTENDO_SWITCH)  # beyond.nro is the program with a picture and a few words for the menu. The log needs beyond.elf to name a place
