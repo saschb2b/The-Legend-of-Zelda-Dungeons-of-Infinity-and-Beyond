@@ -593,6 +593,13 @@ WALKS = {
         B +60 =state_1 [beside oArcade_Mothula 0 6] [face up] +60 B +60 =state_1 down~14 +10 up~30 +40 X A +30 @spins +400 B +60 =state_1
         [room 7] +60 [beside oArcade_Pitfall 0 6] [face up] +60 B +60 =state_1 down~14 +10 up~30 +40 A +20 @inserted A +120 =state_28 A +10 @jumps SELECT +60 =state_1
         [beside oArcade_Zerberk 0 6] [face up] +60 B +60 =state_1 down~14 +10 up~30 +40 A +20 A +120 =state_28 @runs SELECT +60 =state_1'''),
+    # Open the slot machine twice, lose the last rupee, then walk out of the pub. Only a machine in use needs a screen.
+    'tavern': (None, play(0, 6), '''[room 19] +60 [give Rupee 0 1] [call NovaCabinetCheck 0] [beside oArcade_Mothula 0 6] [face up] +60 [call NovaCabinetCheck 1] ESCAPE +30 [call NovaCabinetCheck 0]
+        DOWN~14 +10 UP~30 +40 =rupees_1 [call NovaCabinetCheck 1] [dice 1] k +30 =state_28 +400 =state_1 =rupees_0 ESCAPE +30 [call NovaCabinetCheck 0]
+        [auto door bottom] +500 =playing;_floor_6_room_1_of =state_1 =rupees_0 RIGHT~10 =facing_right [call NovaCabinetCheck 0]'''),
+    # Play again from Game Over without walking away from the cabinet.
+    'arcade-replay': (None, play(0, 6), '''[room 7] +60 [beside oArcade_Pitfall 0 6] [face up] +60 [call NovaCabinetCheck 1]
+        [set oArcade_Pitfall State 5] +45 A +20 [call NovaCabinetCheck 1] B +60 [call NovaCabinetCheck 0]'''),
     # The controller goes: before anybody has used it, while he stands there, has a pot in his hands or is between two rooms, in the pause menu, and
     # while he is asked something
     'lost': (None, play(0, 1), LOST),

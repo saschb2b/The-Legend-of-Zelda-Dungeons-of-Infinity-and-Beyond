@@ -25,7 +25,8 @@ switch(State){
 switch(State){
 
 	case ArcadeState.Reset:
-		//oLink.actionVideoGame = false;
+		// Playing again from Game Over skips Unload.
+		if(surface_exists(GameSurface)) surface_free(GameSurface);
 		break;
 
 	case ArcadeState.GameStartInit:
