@@ -62,7 +62,7 @@ void Graphics::delete_texture(size_t slot) {
 #else
     if (texture.framebuffer) gl_.DeleteFramebuffers(1, &texture.framebuffer);
     if (texture.name) {
-        std::replace(sent_.textures, sent_.textures + Shader::kStages, texture.name, 0u);
+        std::replace(sent_.textures, sent_.textures + Shader::kStages, texture.name, uint32_t{0});
         gl_.DeleteTextures(1, &texture.name);
     }
 #endif

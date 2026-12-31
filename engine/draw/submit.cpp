@@ -313,7 +313,8 @@ void Graphics::note_drawing(const Command& command) {
     if (!state.blending) mix = "-";
     else if (state.most) mix = "most";
     else for (const auto factor : state.factors) mix += "123456789abm?"[std::find(std::begin(kFactors), std::end(kFactors), factor) - kFactors];
-    log_line("Draw way %u %d %u %s: %.*s", canvas, command.kind == Command::kBlock ? 3 : 2, state.writes, mix.c_str(),
+    log_line("Draw way %u %d %u %s: %.*s", static_cast<unsigned>(canvas), command.kind == Command::kBlock ? 3 : 2,
+             static_cast<unsigned>(state.writes), mix.c_str(),
              static_cast<int>(shader.name.size()), shader.name.data());
 }
 
