@@ -1,11 +1,9 @@
 // The Xbox app only gets the first-start package. The SDL loading thread owns the WinRT apartment.
 #if defined(BEYOND_XBOX)
 
-#include "system/loading_thread.h"
-#include "system/portmaster.h"
-
 #include <windows.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.Web.h>
 #include <winrt/Windows.Web.Http.h>
@@ -15,6 +13,10 @@
 #include <memory>
 #include <string>
 #include <string_view>
+
+#define SDL_MAIN_HANDLED
+#include "system/loading_thread.h"
+#include "system/portmaster.h"
 
 namespace beyond {
 
@@ -33,7 +35,8 @@ constexpr uint64_t kMost = 64 * 1024 * 1024;  // either ZIP, including room for 
 // Only one operation at a time. On cancellation the callback may outlive the thread, so all it keeps is the event.
 class Pending {
 public:
-    explicit Pending(System& system) : system_(system), event_(std::make_shared<winrt::handle>(CreateEventExW(nullptr, nullptr, 0, EVENT_MODIFY_STATE | SYNCHRONIZE))) {
+    explicit Pending(System& system)
+        : system_(system), event_(std::make_shared<winrt::handle>(CreateEventExW(nullptr, nullptr, 0, EVENT_MODIFY_STATE | SYNCHRONIZE))) {
         if (!*event_) winrt::throw_last_error();
     }
 
@@ -73,6 +76,7 @@ Problem receive(System& system, const Pending& pending, const http::HttpResponse
     const auto content = response.Content();
     const auto headers = content.Headers();
     const auto length = headers.ContentLength();
+    uint64_t end = 0;  // exclusive end of this response, even if it is only part of the file
     if (answer.status == 206) {
         const auto range = headers.ContentRange();
         if (!range || range.Unit() != L"bytes" || !range.FirstBytePosition() || !range.LastBytePosition()) return Problem::kNotThere;
@@ -81,8 +85,9 @@ Problem receive(System& system, const Pending& pending, const http::HttpResponse
         if (range.Length()) answer.size = range.Length().Value();
         if (answer.first != system.request.from || last < answer.first || last >= kMost || (answer.size && last >= answer.size) ||
             (length && length.Value() != last - answer.first + 1)) return Problem::kNotThere;
+        end = last + 1;
     } else if (length) {
-        answer.size = length.Value();  // A server may ignore Range. Download::take skips the bytes we have.
+        end = answer.size = length.Value();  // A server may ignore Range. Download::take skips the bytes we have.
     }
     if (answer.size > kMost) return Problem::kNotThere;
     system.say(answer);
@@ -93,9 +98,9 @@ Problem receive(System& system, const Pending& pending, const http::HttpResponse
     while (system.is_wanted()) {
         const auto piece = pending.wait(input.ReadAsync(buffer, kPiece, streams::InputStreamOptions::Partial));
         const uint32_t count = piece.Length();
-        if (!count) return Problem::kNone;
+        if (!count) return end && at < end ? Problem::kBrokenOff : Problem::kNone;
         at += count;
-        if (at > kMost || (answer.size && at > answer.size)) return Problem::kNotThere;
+        if (at > kMost || (end && at > end)) return Problem::kNotThere;
         if (!system.put(piece.data(), count)) break;
     }
     return Problem::kBrokenOff;
