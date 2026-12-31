@@ -57,25 +57,34 @@ function NovaHint_CanPress(binding) { return NovaGlyph(binding) < 0 || NovaPad_H
 
 // ---- One of them, in units of a pixel of its letters (NovaUI_BeginPixels)
 
-function NovaHint_Width(hint, label = undefined) {
-    label = label ?? hint.label;
-    var width = NovaUI_GlyphWidth(hint.binding, NovaHint_Size(global.NovaUI.pixels)), price = hint[$ "price"];
-    if (label != "") width += NovaHintBeside + NovaUI_TextWidth(label);
+// The cost or other mark after the words. In Hebrew it stands to their left.
+function NovaHint_MarkWidth(hint) {
+    var width = 0, price = hint[$ "price"];
     if (hint[$ "notice"] != undefined) width += 11 + NovaUI_TextWidth(hint.notice);
     if ((hint[$ "heart"] ?? 0) > 0) width += 17;
     if (hint[$ "who"] != undefined) width += NovaHintStones;
+    return price == undefined ? width : width + 5 + NovaPrices_Width(price, 1);
+}
+
+function NovaHint_Width(hint, label = undefined) {
+    label = label ?? hint.label;
+    var width = NovaUI_GlyphWidth(hint.binding, NovaHint_Size(global.NovaUI.pixels));
+    if (label != "") width += NovaHintBeside + NovaUI_TextWidth(label);
     var also = hint[$ "also"] ?? [];
     for (var i = 0; i < array_length(also); i++) {
         var before = beyond_party_turn(also[i][0]);
         width += NovaHintAlso + NovaUI_GlyphWidth(also[i][1], NovaHint_Size(global.NovaUI.pixels));
         beyond_party_turn(before);
     }
-    return price == undefined ? width : width + 5 + NovaPrices_Width(price, 1);
+    return width + NovaHint_MarkWidth(hint);
 }
 
 // The button first, as one looks for it, then what it does. y is the middle. `words`: these come and go beside a button that stays
 function NovaHint_Draw(x, y, hint, colour = NovaCream, alpha = 1, words = 1) {
     var size = NovaHint_Size(global.NovaUI.pixels), price = hint[$ "price"];
+    var left = x, rtl = beyond_right_to_left(hint.label);
+    if (rtl) x += NovaHint_MarkWidth(hint) + NovaUI_TextWidth(hint.label) + NovaHintBeside;
+    var edge = x;
     if (global.NovaUI.ink == undefined) NovaHint_ShadeButton(x, y, size, NovaUI_GlyphWidth(hint.binding, size), alpha);
     x += NovaUI_Glyph(hint.binding, x, y, size, alpha, hint[$ "pressed"]);
     var also = hint[$ "also"] ?? [];
@@ -86,15 +95,18 @@ function NovaHint_Draw(x, y, hint, colour = NovaCream, alpha = 1, words = 1) {
         x += NovaUI_Glyph(also[i][1], x, y, size, alpha);
         beyond_party_turn(before);
     }
-    x += NovaHintBeside;
-    if (hint.label != "") x = NovaUI_Text(x, y - 7.5, hint.label, 1, price == undefined ? colour : NovaGold, 0, alpha * words);
+    if (rtl) {
+        NovaUI_Text(edge - NovaHintBeside, y - 7.5, hint.label, 1, price == undefined ? colour : NovaGold, 1, alpha * words);
+        x = left;
+    } else if (hint.label != "") x = NovaUI_Text(x + NovaHintBeside, y - 7.5, hint.label, 1, price == undefined ? colour : NovaGold, 0, alpha * words);
+    else x += NovaHintBeside;
     if (hint[$ "notice"] != undefined) {
-        NovaUI_Fill(x + 3, y - 2, 4, 4, NovaGold, alpha * words, 1.5);
-        NovaUI_Text(x + 11, y - 7.5, hint.notice, 1, NovaGold, 0, alpha * words);
+        NovaUI_Fill(x + 3 + (rtl ? NovaUI_TextWidth(hint.notice) : 0), y - 2, 4, 4, NovaGold, alpha * words, 1.5);
+        NovaUI_Text(rtl ? x : x + 11, y - 7.5, hint.notice, 1, NovaGold, 0, alpha * words);
     }
-    if ((hint[$ "heart"] ?? 0) > 0) NovaUI_Heart(x + 4, y - 6.5, 13, hint.heart, alpha * words);
-    if (price != undefined) NovaPrices_DrawPrice(x + 5, y, price, 1, alpha * words);
-    if (hint[$ "who"] != undefined) NovaPartyStatus_Stones(x + NovaHintStones / 2 + 2, y + (hint.who > 1 ? 3.5 : 0), hint.who, alpha * words);
+    if ((hint[$ "heart"] ?? 0) > 0) NovaUI_Heart(rtl ? x : x + 4, y - 6.5, 13, hint.heart, alpha * words);
+    if (price != undefined) NovaPrices_DrawPrice(rtl ? x : x + 5, y, price, 1, alpha * words);
+    if (hint[$ "who"] != undefined) NovaPartyStatus_Stones(x + NovaHintStones / 2 + (rtl ? -2 : 2), y + (hint.who > 1 ? 3.5 : 0), hint.who, alpha * words);
 }
 
 // The letter is a hole in the picture of a button, and light ground would shine through it

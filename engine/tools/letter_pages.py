@@ -11,7 +11,7 @@ from pathlib import Path
 import po
 
 HERE = Path(__file__).resolve().parents[2] / 'game/pictures'
-NAMES = {'ja': '日本語', 'ru': 'Русский', 'ko': '한국어', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文'}
+NAMES = {'ja': '日本語', 'ru': 'Русский', 'ko': '한국어', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文', 'he': 'עברית'}
 PIXELS, SMOOTH = 20 * 20 * 2, 40 * 40
 ROW = PIXELS + 2 * SMOOTH
 
@@ -47,12 +47,12 @@ def drawings(code):
 
 
 def advance(c, row, font):
-    # As in LetterPages::advance, the right edge of a Cyrillic letter determines its width.
+    # As in LetterPages::advance, the right edge of a Cyrillic or Hebrew letter determines its width.
     smooth = font in ('sNovaSerif', 'sNovaSans')
     if c == '　':
         return 17 if smooth else 6
     width = 12
-    if 'Ѐ' <= c <= 'ӿ':
+    if 'Ѐ' <= c <= 'ӿ' or 'א' <= c <= 'ת':
         if smooth:
             field = row[PIXELS:PIXELS + SMOOTH] if font == 'sNovaSerif' else row[-SMOOTH:]
             right = max(i % 40 for i, n in enumerate(field) if n >= 128)

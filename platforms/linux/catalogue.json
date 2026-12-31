@@ -27,6 +27,17 @@
     "battle": "Six chevaliers gardent la porte",
     "arcade": "La piste de danse de la salle d’arcade du village"
   },
+  "he": {
+    "intro": "משחק זלדה בסגנון רוגלייק שיצרו מעריצים, עם צינוק חדש בכל הרפתקה בתצוגת HD-2D.",
+    "runs.rules": "אפשר לבחור אחת מתשע דמויות ולשחק בדרך הגיבור, במסע השני או במסע המאסטר, או לקבוע שנים עשר אתגרים בעצמך. המשחק נשמר באוהלי שמירה, אז כדאי להיזהר בדרך לשם.",
+    "first": "בהפעלה הראשונה המשחק המקורי יורד אוטומטית מ-PortMaster. אחר כך אפשר לשחק בלי חיבור לרשת.",
+    "gpl": "קוד המקור והחבילה הזאת זמינים ברישיון GPL-3.0.",
+    "terms": "קוד המקור זמין ברישיון GPL-3.0. תנאי הפרויקט חלים על החבילה שהורדת.",
+    "world.night": "הכפר לאור הירח. לינק עומד ליד גדר חיה עם הפנס שלו",
+    "temple": "מלכודת מתגלגלת במקדש התת-ימי",
+    "battle": "שישה אבירים שומרים על הדלת",
+    "arcade": "רחבת הריקודים באולם המשחקים בכפר"
+  },
   "it": {
     "gpl": "Il codice sorgente e questo pacchetto sono disponibili con licenza GPL-3.0.",
     "summary": "Un’avventura d’azione con sotterranei sempre diversi",

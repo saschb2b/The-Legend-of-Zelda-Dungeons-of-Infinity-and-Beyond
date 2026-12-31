@@ -71,6 +71,8 @@ function NovaAnswer_Words(code) {
 function NovaAnswer_FlatRow(words, spaces) {
     draw_set_font(global.Font_Blue);
     while (spaces > 2 && string_width(string_join_ext(string_repeat(" ", spaces), words)) > SurfaceW - 16) spaces--;
+    // Each answer is a label of its own. Its arrow, control and touch area stay at the same index.
+    words = array_map(words, function(word) { return beyond_visual_line(word); });
     var apart = string_repeat(" ", spaces), row = string_join_ext(apart, words), half = string_width(row) / 2, gap = string_width(apart);
     var left = -half, outer = min(half + 23, BoxCenter), arrows = [], edges = [];
     for (var i = 0; i < array_length(words); i++) {

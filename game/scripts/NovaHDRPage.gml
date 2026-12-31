@@ -107,7 +107,7 @@ function NovaHDRPage_Draw(page) {
     for (var row = 0; row < NovaHDRPageRows; row++) {
         var y = layout.rows_y + 4 + row * layout.row, chosen = page.focus == row, said = NovaHDRPage_Says(row), name = NovaHDRPage_Names()[row];
         var size = NovaUI_Fitting(said, 2 * layout.far - 14);
-        NovaUI_Row(layout.x + 15, y, 100, layout.row, name, chosen, "", NovaUI_Fitting(name, layout.width - 170, 1.05));
+        NovaUI_Row(layout.x + 15, y, layout.width - 170, layout.row, name, chosen, "", NovaUI_Fitting(name, layout.width - 170, 1.05));
         NovaUI_Text(layout.value, y + layout.row / 2 - 7.5 * size, said, size, chosen ? NovaGold : NovaQuiet, 0.5);
         if (chosen) NovaMenu_Arrows(layout.value - layout.far, layout.value + layout.far, y + layout.row / 2);
         NovaHDRPage_Tap(page, row, layout, y);

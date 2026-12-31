@@ -33,6 +33,7 @@ function NovaUI_Fitting(text, width, size = 1) { return min(size, width / max(1,
 function NovaUI_Text(x, y, text, size = 1, colour = NovaCream, align = 0, alpha = 1) {
     if (text == "") return x;
     if (string_pos("{", text) > 0) return NovaUI_Runs(x, y, NovaUI_SplitRuns(text), size, colour, align, alpha);
+    text = beyond_visual_line(text);
     var width = NovaUI_TextWidth(text, size);
     x -= width * align;
     NovaUI_Letters(x, y, text, size, colour, alpha);
@@ -58,20 +59,20 @@ function NovaUI_Letters(x, y, text, size, colour, alpha) {
     shader_set(shd_NovaLetters);
     shader_set_uniform_f(ui.letters_u.size, 1 / texel_x, 1 / texel_y);
     shader_set_uniform_f(ui.letters_u.pixel, ui.pixels * size, texel_x, texel_y);
-    shader_set_uniform_f(ui.letters_u.written, ui.written, 0.06);
+    shader_set_uniform_f(ui.letters_u.written, ui.written, 0.06 * ui.writing);
     draw_set_alpha(alpha * ui.alpha);
     if (ui.ink == undefined) {
         draw_set_color(NovaShade);
-        draw_text_transformed(left, top, text, size, size, 0);
+        beyond_draw_letters(left, top, text, size);
     } else if (ui.ink.edge > 0) {
         var drop = max(1, round(0.5 * size * ui.pixels)) / ui.pixels;
         draw_set_alpha(alpha * ui.alpha * ui.ink.edge);
         draw_set_color(NovaWhite);
-        draw_text_transformed(left, top + drop, text, size, size, 0);
+        beyond_draw_letters(left, top + drop, text, size);
         draw_set_alpha(alpha * ui.alpha);
     }
     draw_set_color(colour);
-    draw_text_transformed(left, top, text, size, size, 0);
+    beyond_draw_letters(left, top, text, size);
     shader_reset();
     draw_set_color(c_white);
     draw_set_alpha(1);
@@ -81,6 +82,8 @@ function NovaUI_Letters(x, y, text, size, colour, alpha) {
 
 // Cuts a text into runs {text, key} and buttons {binding}
 function NovaUI_SplitRuns(text) {
+    // The positions of buttons and gold words depend on both sides of each mark.
+    text = beyond_visual_line(text);
     var runs = [];
     while (text != "") {
         var open = string_pos("{", text);
@@ -115,7 +118,7 @@ function NovaUI_Runs(x, y, runs, size = 1, colour = NovaCream, align = 0, alpha 
             x += NovaUI_TextWidth(run.text, size);
         } else {
             // The spaces beside it are wide enough without its own edge
-            NovaUI_Glyph(run.binding, x - 2 * size, y + 7.5 * size, 16 * size, alpha * clamp((global.NovaUI.written - x) * 0.06, 0, 1));
+            NovaUI_Glyph(run.binding, x - 2 * size, y + 7.5 * size, 16 * size, alpha * clamp((global.NovaUI.written - x) * 0.06 * global.NovaUI.writing, 0, 1));
             x += NovaUI_GlyphWidth(run.binding, 16 * size) - 3 * size;
         }
     }
@@ -155,6 +158,7 @@ function NovaUI_WholeMarks(text) { return string_count("{", text) > string_count
 
 function NovaUI_Paragraph(x, y, text, width, size = 1, colour = NovaCream, align = 0, alpha = 1, step = 15) {
     var lines = NovaUI_Lines(text, width, size);
+    if (align == 0 && beyond_right_to_left(text)) align = 1;
     for (var i = 0; i < array_length(lines); i++) NovaUI_Text(x + width * align, y + i * step * size, lines[i], size, colour, align, alpha);
     return array_length(lines) * step * size;
 }
@@ -197,10 +201,10 @@ function NovaUI_DrawDistances(look, x, y, text, size, colour, alpha) {
     draw_set_alpha(alpha * ui.alpha);
     shader_set(shd_NovaSerif);
     shader_set_uniform_f(ui.serif_edge, 14 * scale * ui.pixels, look.bold);
-    shader_set_uniform_f(ui.serif_written, ui.written, 0.02);
+    shader_set_uniform_f(ui.serif_written, ui.written, 0.02 * ui.writing);
     for (var pass = ui.ink == undefined ? look.shades : 0; pass >= 0; pass--) {
         draw_set_color(pass > 0 ? NovaShade : colour);
-        for (var i = 0; i < array_length(known.parts); i++) draw_text_transformed(x + known.places[i] * size, y + (pass > 0 ? drop : 0), known.parts[i], scale, scale, 0);
+        for (var i = 0; i < array_length(known.parts); i++) beyond_draw_letters(x + known.places[i] * size, y + (pass > 0 ? drop : 0), known.parts[i], scale);
     }
     shader_reset();
     draw_set_color(c_white);
@@ -212,6 +216,7 @@ function NovaUI_HeadingWidth(text, size) { return NovaUI_Distances(global.NovaUI
 
 // `size` is that of the font: capitals are 0.7 times as high and begin at y
 function NovaUI_Heading(x, y, text, size = 18, align = 0, alpha = 1, colour = NovaWhite) {
+    text = beyond_visual_line(text);
     return NovaUI_DrawDistances(global.NovaUI.heading, x - (align == 0 ? 0 : NovaUI_HeadingWidth(text, size) * align), y, text, size, colour, alpha);
 }
 
