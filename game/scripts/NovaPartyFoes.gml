@@ -107,6 +107,7 @@ function NovaPartyFoes_Leaves() {
 
 // In the moment of whoever has struck it. A sword touches it in several steps, but only one of them counts
 function NovaPartyFoes_IsStruck() {
+    if (global.NovaOpenGame != undefined && Hit_Allowed) NovaOpen_Hit();
     if (!NovaParty_IsOn()) return;
     NovaStruckBy = beyond_party_now();
     if (Hit_Allowed) beyond_party_struck(id);

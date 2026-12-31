@@ -54,6 +54,7 @@ function NovaSetup_Open(player = -1) {
 }
 
 function NovaSetup_Begin() {
+    if (global.NovaOpenGame != undefined) NovaOpen_Prepare();
     if (global.Users[global.UserIndex].Name == "") {
         var before = global.Users[SetupPlayer].Prefs, chosen = [Pref.SFX, Pref.Music, Pref.CRT, Pref.ItemMsg];
         global.Users[global.UserIndex] = new User_Create();

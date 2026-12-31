@@ -137,6 +137,8 @@ bool Sdk::resolve(std::string& error) {
     if (!name) { error += " (missing EOS_" #name ")"; return false; }
     BEYOND_EPIC_FUNCTIONS(EPIC_LOAD)
 #undef EPIC_LOAD
+    LobbySearch_SetLobbyId = reinterpret_cast<decltype(LobbySearch_SetLobbyId)>(SDL_LoadFunction(library, "EOS_LobbySearch_SetLobbyId"));
+    Lobby_PromoteMember = reinterpret_cast<decltype(Lobby_PromoteMember)>(SDL_LoadFunction(library, "EOS_Lobby_PromoteMember"));
     resolved = true;
     return true;
 }

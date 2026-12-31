@@ -17,6 +17,11 @@ if(DB_Started){
 
 			case 1:
 
+				if(global.NovaOpenGame != undefined){
+					var _Approved = NovaOpen_Sale(oLink.ShopItemLook);
+					if(_Approved == 0) exit;
+					if(_Approved < 0) break;
+				}
 				oHUD.AddRupees -= oLink.ShopItemLook.Price_Modified;
 
 				if(Inventory_ItemIsEquiped){
