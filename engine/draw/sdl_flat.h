@@ -36,6 +36,7 @@ private:
     SDL_Texture* picture(const Graphics::Texture& texture);
     bool target(uint32_t name);
     SDL_Renderer* renderer_ = nullptr;
+    bool software_ = false;
     std::vector<Image> images_{1};
     std::vector<uint32_t> spare_;
     std::vector<SDL_Vertex> vertices_;
