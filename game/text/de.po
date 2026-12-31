@@ -7533,10 +7533,35 @@ msgctxt "system.form.percent"
 msgid "{number}%"
 msgstr "{number} %"
 
-#. Main menu row and page heading
+#. Main menu row and page heading for co-op over the internet, one short line
 msgctxt "together.title"
-msgid "Together"
-msgstr "Zusammen"
+msgid "Online co-op"
+msgstr "Online-Koop"
+
+#. Main menu row and page heading for co-op on the same network only, one short line
+msgctxt "together.lan"
+msgid "LAN co-op"
+msgstr "LAN-Koop"
+
+#. Below Invite a friend, how the host shares the code, one line
+msgctxt "together.share"
+msgid "Share a four-picture code."
+msgstr "Teile den Code aus vier Bildern."
+
+#. Below Join a friend, how the guest uses the code, one line
+msgctxt "together.enter"
+msgid "Enter your friend’s four pictures."
+msgstr "Gib die vier Bilder ein, die du bekommen hast."
+
+#. Below the two choices on editions with home and internet play, up to two lines
+msgctxt "together.network"
+msgid "Play on your home network or opt in to internet play."
+msgstr "Spielt im Heimnetz oder erlaubt das Spielen übers Internet."
+
+#. On the split-screen page of a copy without network play, up to two lines
+msgctxt "together.download"
+msgid "For online play, use the Windows, Mac or Linux download."
+msgstr "Spielt online mit der Version für Windows, Mac oder Linux."
 
 #. Together and Pause, one row
 msgctxt "together.invite"
@@ -7558,10 +7583,10 @@ msgctxt "together.join"
 msgid "Join a friend"
 msgstr "Mitspielen"
 
-#. Together, one row and a heading
+#. Main menu row and page heading for sharing one device, one short line
 msgctxt "together.couch"
-msgid "On one screen"
-msgstr "An einem Bildschirm"
+msgid "Split-screen co-op"
+msgstr "Koop im Splitscreen"
 
 #. How to join on one screen with another controller
 msgctxt "together.couch_detail"

@@ -87,17 +87,17 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 ## With friends
 
-**On one screen**, up to four can play on any system. Press a button on another controller while you play. Another hero steps out of Link, with a colour and a sign of their own. In one room you share the picture. In different rooms each room gets its part of it, and with three the map of the floor stands in the fourth. HD-2D draws all these rooms at once, so on a slow device it has fewer places, but always two. The flat view has four everywhere.
+**On one device**, choose **Split-screen co-op** in the main menu. Start a new adventure or continue your save. The page shows which button to press on another controller during play. Another hero steps out of Link, with a colour and a sign of their own. In one room you share the picture. In different rooms each room gets its part of it, and with three the map of the floor stands in the fourth. HD-2D draws all these rooms at once, so on a slow device it has fewer places, but always two. The flat view has four everywhere.
 
 **Touch buttons with a controller.** During a shared-screen adventure, touching the game can bring the buttons back. Pressing one while the controller is in use can add a second player. You can tap a menu without bringing the buttons back.
 
-**On separate devices**, up to four of you can play. Everyone needs the same version. On the same home network, use the installed game. Over the internet, use the Windows, macOS or Linux download.
+**On separate devices**, up to four of you can play. Everyone needs the same version. Open **Online co-op** in the main menu to play on your home network or over the internet. If the menu says **LAN co-op**, everyone must be on the same home network.
 
-**Together goes straight to On one screen?** That copy has no network play. In the browser, download the game for each device first. If you already have the game installed, check the version on each device and get the [latest release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest).
+**Only Split-screen co-op?** This edition has no network play. In the browser you can play together on one device. For separate devices, [download the game](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest) on each one. For internet play, use the Windows, macOS or Linux download.
 
-1. **Invite a friend.** In the main menu, choose **Together > Invite a friend**. Your adventure starts or continues. Already playing alone? Pause and choose **Invite a friend**.
+1. **Host.** Choose **Invite a friend**. Your adventure starts or continues. Already playing alone? Pause and choose **Invite a friend**.
 2. **Share the code.** If you’re in different homes, look below the four pictures for **Over the internet too**. If it appears, press the button beside it and answer **Yes** to **Play over the internet?** The game remembers your answer. Tell your friends the four picture names from left to right. Keep the invitation open while you wait.
-3. **Join a friend.** Each friend chooses **Together > Join a friend** in the main menu. Move left or right to pick a picture and up or down to change it. Match all four in order and choose **Join**. The game searches at home first. To play online, answer **Yes** to **Play over the internet?** if asked.
+3. **Join a friend.** Each friend opens the network co-op menu and chooses **Join a friend**. Move left or right to pick a picture and up or down to change it. Match all four in order and choose **Join**. The game searches at home first. To play online, answer **Yes** to **Play over the internet?** if asked.
 4. **Let your friends in.** When the game says a friend wants to join, the host checks the name and chooses **Yes** for each friend. **No** is selected first.
 
 **No game with this code.** If you declined internet play earlier, choose **Over the internet too** on this page to search online. To fix a wrong picture, choose **Try again**, correct the code and choose **Join**.

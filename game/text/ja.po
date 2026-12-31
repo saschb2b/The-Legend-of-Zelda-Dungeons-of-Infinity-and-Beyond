@@ -7415,10 +7415,35 @@ msgctxt "system.form.percent"
 msgid "{number}%"
 msgstr "{number}%"
 
-#. Main menu row and page heading
+#. Main menu row and page heading for co-op over the internet, one short line
 msgctxt "together.title"
-msgid "Together"
-msgstr "いっしょに遊ぶ"
+msgid "Online co-op"
+msgstr "オンラインで遊ぶ"
+
+#. Main menu row and page heading for co-op on the same network only, one short line
+msgctxt "together.lan"
+msgid "LAN co-op"
+msgstr "LANで遊ぶ"
+
+#. Below Invite a friend, how the host shares the code, one line
+msgctxt "together.share"
+msgid "Share a four-picture code."
+msgstr "4つの絵の合言葉を友だちに伝えます。"
+
+#. Below Join a friend, how the guest uses the code, one line
+msgctxt "together.enter"
+msgid "Enter your friend’s four pictures."
+msgstr "友だちから聞いた4つの絵を選びます。"
+
+#. Below the two choices on editions with home and internet play, up to two lines
+msgctxt "together.network"
+msgid "Play on your home network or opt in to internet play."
+msgstr "同じネットワークで遊べます。許可するとインターネットでも遊べます。"
+
+#. On the split-screen page of a copy without network play, up to two lines
+msgctxt "together.download"
+msgid "For online play, use the Windows, Mac or Linux download."
+msgstr "オンラインで遊ぶには、Windows版、Mac版、Linux版のいずれかをダウンロードしてください。"
 
 #. Together and Pause, one row
 msgctxt "together.invite"
@@ -7440,10 +7465,10 @@ msgctxt "together.join"
 msgid "Join a friend"
 msgstr "友だちの冒険に参加"
 
-#. Together, one row and a heading
+#. Main menu row and page heading for sharing one device, one short line
 msgctxt "together.couch"
-msgid "On one screen"
-msgstr "同じ画面で遊ぶ"
+msgid "Split-screen co-op"
+msgstr "画面分割で遊ぶ"
 
 #. How to join on one screen with another controller
 msgctxt "together.couch_detail"

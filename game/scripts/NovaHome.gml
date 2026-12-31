@@ -18,7 +18,9 @@ function NovaHome_Free() {
 
 function NovaHome_Layout() {
     var free = NovaHome_Free(), high = free[1] - free[0], more = high - 300, width = 168 + 0.29 * min(more, 280), above = 7 + 0.1 * min(more, 500);
-    var step = 26 + 0.03 * min(more, 300), rows = 6 * step, fingers = 4.77 * NovaTouch_Finger() / global.NovaScreen.scale;
+    // With a save, network play and Quit there is a seventh row. Take its space from the gap below the logo.
+    var count = max(6, array_length(NovaMenu_HomeRows()));
+    var step = 26 + 0.03 * min(more, 300), rows = count * step, fingers = 4.77 * NovaTouch_Finger() / global.NovaScreen.scale;
     // On the glass of a phone each row is as high as a finger, and the name leaves them their room
     if (fingers > rows) {
         if (more > 0) above = 4;
@@ -26,7 +28,7 @@ function NovaHome_Layout() {
     }
     // Below the last letters of the name, and in the middle of the strip with the buttons
     var top = free[0] + above, end_y = top + 0.428 * width, hints_y = free[1] - 21 - 0.04 * more;
-    var rows_y = lerp(82, (end_y + hints_y - rows) / 2 - 4.5, min(more / 100, 1));
+    var rows_y = lerp(238 - rows, (end_y + hints_y - rows) / 2 - 4.5, min(more / 100, 1));
     // The hero stands above the card, and where there is room one sees some of the path behind him as well. Buttons on the glass push the page up, but not the
     // place behind it. Where the card would cover him it goes above him, and where the strip with the hints would, that goes below him or above him, too.
     // Then the place goes `up` until the light in the gate stands above the card, as far as he has room below it
@@ -39,7 +41,7 @@ function NovaHome_Layout() {
     }
     var up = card_y > head ? 0 : max(0, min(middle - 68 - card_y, head - 4 - max(card_y + card_h, hints_y < head ? hints_y + 10 : 0)));
     // The letters of the name begin above the light around a row
-    return {name_x: 39.3 - 0.0315 * width, name_y: top, name_w: width, name_end: end_y, rows_x: 40, rows_y: rows_y, rows_w: 148, step: step, card_x: 197, card_y: card_y, card_w: 178, card_h: card_h, hints_y: hints_y, up: up};
+    return {name_x: 39.3 - 0.0315 * width, name_y: top, name_w: width, name_end: end_y, rows_x: 40, rows_y: rows_y, rows_w: 148, rows_h: rows, step: step, card_x: 197, card_y: card_y, card_w: 178, card_h: card_h, hints_y: hints_y, up: up};
 }
 
 // One extra line says where Continue leads. Two rows of hearts then need a taller card.
@@ -57,7 +59,7 @@ function NovaHome_CardMore() {
 // The rows and the card, for NovaMenu_Fit. The card stays below the hero when the page gets smaller between the buttons, because he stays, too
 function NovaHome_Boxes() {
     var layout = NovaHome_Layout();
-    return [[layout.rows_x, layout.rows_y, layout.rows_x + layout.rows_w, layout.rows_y + 6 * layout.step], [layout.card_x, layout.card_y, layout.card_x + layout.card_w, layout.card_y + layout.card_h, true]];
+    return [[layout.rows_x, layout.rows_y, layout.rows_x + layout.rows_w, layout.rows_y + layout.rows_h], [layout.card_x, layout.card_y, layout.card_x + layout.card_w, layout.card_y + layout.card_h, true]];
 }
 
 // L and R do nothing here. In a window that is not wider than it is high they lie where he stands, so they leave him his place

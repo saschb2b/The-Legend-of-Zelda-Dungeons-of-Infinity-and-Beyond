@@ -9,6 +9,10 @@ function NovaTogether_New(paused) {
     return {paused: paused, page: paused ? "" : "choose", choice: 0, answer: 0, delay: 0, why: "", code: [], wheel: 0, parent: "", visitor: 0, visit: 0, places: 0, ask: false, offer: "", settings: -1};
 }
 
+function NovaTogether_CouchRows() {
+    return is_struct(NovaSave_Of(global.UserIndex)) ? ["continue", "new"] : ["new"];
+}
+
 function NovaTogether_Name() {
     var name = global.Users[global.UserIndex].Name;
     return name == "" ? "Link" : name;
@@ -150,7 +154,7 @@ function NovaTogether_Back() {
         NovaTogether_Go("");
         Rows = NovaPause_RowsNow();
         if (array_get_index(Rows, Focus) < 0) Focus = NovaPauseRow.Resume;
-    } else if (page == "choose" || (page == "couch" && !beyond_net_can()) || (page == "failed" && Together.parent == "home")) {
+    } else if (page == "choose" || page == "couch" || (page == "failed" && Together.parent == "home")) {
         NovaTogether_Home();
     } else if (page == "guest" || (page == "failed" && Together.parent == "wheels")) {
         // Keep the four things and the chosen wheel. Only a fresh visit reads the file again.
@@ -249,15 +253,15 @@ function NovaTogether_Step(close) {
         audio_play_sound(Sound_Throw, 1, false);
         return;
     }
-    if (page == "couch") return;
     var way = NovaWay();
     if (NovaTogether_Diagonal()) return;
-    if (page == "choose") {
-        if (way.y != 0) {
-            Focus = (Focus + way.y + 3) mod 3;
+    if (page == "choose" || page == "couch") {
+        var count = page == "choose" ? 2 : array_length(NovaTogether_CouchRows());
+        if (way.y != 0 && count > 1) {
+            Focus = (Focus + way.y + count) mod count;
             audio_play_sound(Sound_Text, 1, false);
         }
-        Together.choice = Focus;
+        if (page == "choose") Together.choice = Focus;
     } else if (page == "wheels") {
         if (way.x != 0) Together.wheel = (Together.wheel + way.x + 4) mod 4;
         if (way.y != 0) {
@@ -281,9 +285,10 @@ function NovaTogether_Step(close) {
     audio_play_sound(Sound_TextDone, 1, false);
     input_clear_momentary(true);
     switch (page) {
-        case "choose":
-            if (Focus == 2) NovaTogether_Go("couch");
-            else NovaTogether_Request();
+        case "choose": NovaTogether_Request(); break;
+        case "couch":
+            if (NovaTogether_CouchRows()[Focus] == "continue") NovaMenu_Continue();
+            else NovaSetup_Open();
             break;
         case "code": case "host":
             if (Together.ask && NovaTogether_CanOffer() && !NovaTogether_Paired()) NovaTogether_Offer();

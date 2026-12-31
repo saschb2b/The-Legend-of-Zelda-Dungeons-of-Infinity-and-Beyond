@@ -28,6 +28,7 @@ function NovaMenu_Init() {
     Update = NovaUpdate_State();
     Draft = NovaSetup_Empty();
     SetupParent = "home";
+    SaveErrorParent = "home";
     SetupPlayer = 0;
     ChallengePage = 0;
     ChallengeList = NovaList_New();
@@ -124,13 +125,16 @@ function NovaMenu_QuitStep(close) {
 }
 
 function NovaMenu_HomeRows() {
-    var rows = ["new", "player", "together", "options"];
+    var rows = ["new", "player", "couch"];
+    if (beyond_net_can()) array_push(rows, "network");
+    array_push(rows, "options");
     if (beyond_can_quit()) array_push(rows, "quit");
     if (is_struct(NovaSave_Of(global.UserIndex))) array_insert(rows, 0, "continue");
     return rows;
 }
 
 function NovaMenu_Continue() {
+    SaveErrorParent = Page;
     var save = NovaSave_Of(global.UserIndex);
     if (!NovaSave_Complete(save) || (global.SaveVersionCheck && save.GameVersion != VERSION)) {
         NovaMenu_Go("save-error", 0);
@@ -171,6 +175,7 @@ function NovaMenu_Close() {
             NovaMenu_Go(SetupParent);
             break;
         case "challenges": case "replace": NovaMenu_Go("setup"); break;
+        case "save-error": NovaMenu_Go(SaveErrorParent); break;
         case "player": NovaMenu_Go("players"); break;
         case "rename": NovaMenu_Go("player"); break;
         case "credits": case "benchmark": NovaMenu_Go("options"); break;
@@ -193,10 +198,11 @@ function NovaMenu_Confirm() {
                 case "continue": NovaMenu_Continue(); break;
                 case "new": NovaSetup_Open(); break;
                 case "player": NovaMenu_Go("players", NovaPlayers_RowOf(global.UserIndex)); break;
-                case "together":
-                    NovaMenu_Go("together");
-                    if (!beyond_net_can()) NovaTogether_Go("couch");
+                case "couch":
+                    NovaMenu_Go("together", 0);
+                    NovaTogether_Go("couch");
                     break;
+                case "network": NovaMenu_Go("together", 0); break;
                 case "options":
                     Options.page = "list";
                     NovaMenu_Go("options", 0);
@@ -396,7 +402,8 @@ function NovaHome_RowName(row) {
         case "continue": return Say("menus.home.continue");
         case "new": return Say("menus.home.new");
         case "player": return Say("menus.home.player");
-        case "together": return Say("together.title");
+        case "couch": return Say("together.couch");
+        case "network": return NovaTogether_Title();
         case "options": return Say("menus.options");
         case "quit": return Say("menus.home.quit");
     }

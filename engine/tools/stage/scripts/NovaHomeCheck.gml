@@ -15,7 +15,7 @@ function NovaHome_Check(of_floor = false) {
     var home = NovaHome_Layout(), fit = NovaMenu_FindFit(NovaHome_Boxes()), hints = [NovaHint_Item("Updates"), NovaHint_Select()], ui = global.NovaUI, scale = ui.pixels;
     NovaMenu_Fit(NovaHome_Boxes());
     NovaHome_MakeRoom();
-    var rows = NovaHome_Rows(6, fit), strip = NovaHome_Strip(hints, fit), size = NovaHint_StripSize(hints), part = min(1, strip.width / size[0]);
+    var count = array_length(NovaMenu_HomeRows()), rows = NovaHome_Rows(count, fit), strip = NovaHome_Strip(hints, fit), size = NovaHint_StripSize(hints), part = min(1, strip.width / size[0]);
     var width = window_get_width(), height = window_get_height();
     var things = [
         NovaHome_CheckBox("the name", home.name_x + 4, home.name_y, home.name_w - 8, home.name_end - home.name_y),
@@ -38,7 +38,7 @@ function NovaHome_Check(of_floor = false) {
     NovaUI_CheckThat("the name can be read", home.name_w >= 120 && fit.scale > 0.75, true);
     NovaUI_End();
     show_debug_message("[home] " + string(width) + "x" + string(height) + ": " + string(global.NovaChecks.count) + " rules, " + string(global.NovaChecks.wrong) + " wrong; the page " + string(fit.scale)
-        + ", the name " + string(home.name_w) + ", a row " + string(rows.step) + (rows.step * 6 > rows.high + 0.1 ? ", to pull" : "") + ", the card " + string(home.card_h));
+        + ", the name " + string(home.name_w) + ", a row " + string(rows.step) + (rows.step * count > rows.high + 0.1 ? ", to pull" : "") + ", the card " + string(home.card_h));
 }
 
 // In pixels of the window

@@ -19,7 +19,7 @@ from scene import fill_memory  # noqa: E402
 
 BACK, CONFIRM, DEFAULTS, SHOULDER, START, UP, DOWN, LEFT, RIGHT = 0, 1, 2, 5, 9, 12, 13, 14, 15
 MENU = 400  # The step at which somebody opens the menu of the title
-OPTIONS = [START, DOWN, DOWN, DOWN, CONFIRM, SHOULDER]  # From the title to `Options > Display`. HDR is the third row from below there.
+OPTIONS = [START, UP, UP, CONFIRM, SHOULDER]  # From the title to `Options > Display`. HDR is the third row from below there.
 TRIAL, MOVED, GOOD, OFF = 'on trial, moved 0\n', 'on trial, moved %d\n', 'good on ', '[Display]\nHDR="0.000000"\nHDRLight="0.000000"\n'
 KEPT = OFF.replace('HDR="0', 'HDR="1') + 'HDRWhite="0.000000"\n'
 mistakes = []
@@ -167,7 +167,7 @@ def leaves(place):
     player.play(3000, presses=taps(MENU, START, UP, CONFIRM, between=24))
     player.check(True, '', '[Display]\nHDRWhite="0.000000"\n')
     # "Defaults" on a display without HDR: nothing comes, and nobody waits for it.
-    player.play(3000, presses=taps(MENU, *OPTIONS, DEFAULTS, DOWN, CONFIRM, BACK, UP, UP, UP, UP, CONFIRM, between=24), hdr=False)
+    player.play(3000, presses=taps(MENU, *OPTIONS, DEFAULTS, DOWN, CONFIRM, BACK, DOWN, CONFIRM, between=24), hdr=False)
     check('HDR="1.000000"' in player.read('savedata/options.ini'), f'{player.name}: "Defaults" is Automatic: {player.read("savedata/options.ini")!r}')
     check(not player.read('hdr.txt'), f'{player.name}: the page of the options still hears what one presses')
 
