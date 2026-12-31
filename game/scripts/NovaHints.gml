@@ -76,6 +76,8 @@ function NovaHint_Width(hint, label = undefined) {
 // The button first, as one looks for it, then what it does. y is the middle. `words`: these come and go beside a button that stays
 function NovaHint_Draw(x, y, hint, colour = NovaCream, alpha = 1, words = 1) {
     var size = NovaHint_Size(global.NovaUI.pixels), price = hint[$ "price"];
+    var left = x, rtl = beyond_right_to_left(hint.label);
+    if (rtl) x += NovaUI_TextWidth(hint.label) + NovaHintBeside;
     if (global.NovaUI.ink == undefined) NovaHint_ShadeButton(x, y, size, NovaUI_GlyphWidth(hint.binding, size), alpha);
     x += NovaUI_Glyph(hint.binding, x, y, size, alpha, hint[$ "pressed"]);
     var also = hint[$ "also"] ?? [];
@@ -86,8 +88,9 @@ function NovaHint_Draw(x, y, hint, colour = NovaCream, alpha = 1, words = 1) {
         x += NovaUI_Glyph(also[i][1], x, y, size, alpha);
         beyond_party_turn(before);
     }
-    x += NovaHintBeside;
-    if (hint.label != "") x = NovaUI_Text(x, y - 7.5, hint.label, 1, price == undefined ? colour : NovaGold, 0, alpha * words);
+    if (rtl) NovaUI_Text(left, y - 7.5, hint.label, 1, price == undefined ? colour : NovaGold, 0, alpha * words);
+    else if (hint.label != "") x = NovaUI_Text(x + NovaHintBeside, y - 7.5, hint.label, 1, price == undefined ? colour : NovaGold, 0, alpha * words);
+    else x += NovaHintBeside;
     if (hint[$ "notice"] != undefined) {
         NovaUI_Fill(x + 3, y - 2, 4, 4, NovaGold, alpha * words, 1.5);
         NovaUI_Text(x + 11, y - 7.5, hint.notice, 1, NovaGold, 0, alpha * words);

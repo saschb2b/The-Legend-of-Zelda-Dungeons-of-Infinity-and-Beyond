@@ -226,10 +226,14 @@ function NovaMenu_Block(text, width, height, size, step = 14) {
         size = max(0.65, size - 0.04);
         lines = NovaUI_Lines(text, width, size);
     }
-    return {lines: lines, size: size, step: step * size, height: array_length(lines) * step * size};
+    return {lines: lines, width: width, rtl: beyond_right_to_left(text), size: size, step: step * size, height: array_length(lines) * step * size};
 }
 
 function NovaMenu_DrawBlock(block, x, y, colour = NovaCream, align = 0) {
+    if (align == 0 && block.rtl) {
+        x += block.width;
+        align = 1;
+    }
     for (var i = 0; i < array_length(block.lines); i++) NovaUI_Text(x, y + i * block.step, block.lines[i], block.size, colour, align);
 }
 
@@ -239,7 +243,8 @@ function NovaMenu_Help(name, text, px, py, width, height, size) {
     var heading = clear ? 15 : 14.5;
     var block = NovaMenu_Block(text, width, height, size, clear ? 14 : 13);
     if (name != "" && heading + block.height <= height) {
-        NovaUI_Text(px, py, name, NovaUI_Fitting(name, width), NovaGold);
+        var rtl = beyond_right_to_left(name);
+        NovaUI_Text(rtl ? px + width : px, py, name, NovaUI_Fitting(name, width), NovaGold, rtl ? 1 : 0);
         py += heading;
     }
     NovaMenu_DrawBlock(block, px, py);

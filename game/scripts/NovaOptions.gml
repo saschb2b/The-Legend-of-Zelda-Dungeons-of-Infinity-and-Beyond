@@ -909,9 +909,14 @@ function NovaOptions_DrawRows(state, layout) {
         if (seen <= 0) continue;
         var info = NovaOption_Info(rows[i]);
         ui.alpha = before * seen;
-        var letters = NovaUI_Fitting(info.label, NovaOptions_NameWidth(info), ui.lettering == NovaLettering.Clear ? 1 : 1.05);
-        NovaUI_Row(layout.row_x + 7, py, 100, height, info.label, i == state.focus, "", letters);
-        if (info[$ "note"] != undefined) NovaUI_Text(layout.row_x + 13 + NovaUI_TextWidth(info.label, letters), py + height / 2 - 5.7, info.note, 0.85, NovaQuiet);
+        var width = NovaOptions_NameWidth(info), rtl = beyond_right_to_left(info.label);
+        if (rtl) width = min(width, layout.value_center - 45 - layout.row_x);
+        var letters = NovaUI_Fitting(info.label, width, ui.lettering == NovaLettering.Clear ? 1 : 1.05);
+        NovaUI_Row(layout.row_x + 7, py, width, height, info.label, i == state.focus, "", letters);
+        if (info[$ "note"] != undefined) {
+            var edge = layout.row_x + 7 + (rtl ? width : 0), offset = 6 + NovaUI_TextWidth(info.label, letters);
+            NovaUI_Text(rtl ? edge - offset : edge + offset, py + height / 2 - 5.7, info.note, 0.85, NovaQuiet, rtl ? 1 : 0);
+        }
         NovaOptions_DrawValue(rows[i], info, py + height / 2, i == state.focus);
         ui.alpha = before;
         if (list.hears) NovaTap_Option(state, i, rows[i], py, height);
@@ -930,7 +935,7 @@ function NovaOptions_DrawLooked(alpha) {
     NovaUI_Shrink((picture.x + picture.w / 2 - ui.x) / ui.pixels - layout.row_x - layout.row_w / 2, (picture.y + picture.h * part - ui.y) / ui.pixels - high / 2, 1);
     ui.alpha = alpha;
     NovaUI_Panel(layout.row_x - 3, 0, layout.row_w + 6, high);
-    NovaUI_Row(layout.row_x + 7, 0, 100, high, info.label, true, "", NovaUI_Fitting(info.label, NovaOptions_NameWidth(info), 1.05));
+    NovaUI_Row(layout.row_x + 7, 0, NovaOptions_NameWidth(info), high, info.label, true, "", NovaUI_Fitting(info.label, NovaOptions_NameWidth(info), 1.05));
     NovaOptions_DrawValue(row, info, high / 2, true);
     NovaUI_End();
 }

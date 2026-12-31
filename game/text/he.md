@@ -1,6 +1,6 @@
 # Hebrew
 
-How the game speaks Hebrew. Whoever changes [he.po](he.po) reads this first. The file is complete, but the game cannot show it yet: it has no Hebrew letters and writes from left to right only. Until then its head says `X-In-The-Game: no`.
+How the game speaks Hebrew. Whoever changes [he.po](he.po) reads this first. Choose עברית in Options > Game. Check both Clear and Classic under Accessibility.
 
 ## Who speaks how
 
@@ -68,7 +68,7 @@ The names of people are written by their sound: `פזו`, `דוריס`, `מרו�
 
 ## From right to left
 
-The file has every text in the order in which one reads and types it, without any invisible marks. Whoever teaches the game to write from right to left finds these cases in it:
+The file has every text in the order in which one reads and types it, without any invisible marks. Keep these examples in mind when checking a change on the screen.
 
 - **Latin words and numbers** in the middle of a sentence run from left to right: `ב-Music/Castle`, `W, A, S, D`, `128 × 448`.
 - **A sign stays with its number:** `הגנה +1` shows a plus and then a one, seen from the left, and `50%` its sign on the right.

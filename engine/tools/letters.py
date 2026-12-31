@@ -338,15 +338,20 @@ def letter_cell(job):
     font, sign, advance, left, top = job
     large = Image.new('L', (WIDE * FINER, HIGH * FINER))
     draw_sign(large, font, open_font(font, SIZE * FINER), sign, EDGE * FINER - left, EDGE * FINER - top)
+    field = distance_field(large, FINER)
+    return sign, field.resize((WIDE, HIGH), Image.BOX), round(advance) + 2 * EDGE
+
+
+def distance_field(large, finer):
     values = large.tobytes()
     width, height = large.size
     out = distances([value >= 128 for value in values], width, height)
     into = distances([value < 128 for value in values], width, height)
     fine = Image.new('L', large.size)
     # Between two pixels lies the edge, half a pixel from the middle of both
-    fine.putdata([max(0, min(255, round(255 * (0.5 + distance / FINER / (2 * SPREAD))))) for distance in
+    fine.putdata([max(0, min(255, round(255 * (0.5 + distance / finer / (2 * SPREAD))))) for distance in
                   (math.sqrt(into[y][x]) - 0.5 if values[y * width + x] >= 128 else 0.5 - math.sqrt(out[y][x]) for y in range(height) for x in range(width))])
-    return sign, fine.resize((WIDE, HIGH), Image.BOX), round(advance) + 2 * EDGE
+    return fine
 
 
 class Measured:
@@ -474,9 +479,29 @@ def all_but_sans(serif_file):
             *add_to_small(), *distance_sheet(serif_font(serif_file))]
 
 
+def hebrew_rows(signs):
+    import letters_he
+    pixels = read_drawings('letters_he.txt')
+    rows = {}
+    for c in sorted(signs):
+        if c not in pixels or c not in letters_he.STROKES:
+            raise ValueError(f'No Hebrew drawing for {c}. See engine/docs/TEXT.md.')
+        tile = Image.new('L', (CELL, CELL))
+        for x, y in pixels[c]:
+            tile.putpixel((x + MARGIN, y + 2), 255)
+        row = tile.tobytes() + shade_of(tile).tobytes()
+        for heading in (True, False):
+            field = distance_field(letters_he.ink(c, heading), 2).resize((40, 40), Image.Resampling.LANCZOS)
+            row += field.point(lambda n: round(n / 8) * 8).tobytes()
+        rows[c] = row
+    return rows
+
+
 def make_rows(code, signs):
     """The game's ink and shade, then two small distance fields. Keep the outlines outside the pack."""
     import letter_pages
+    if code == 'he':
+        return hebrew_rows(signs)
     global SIZE, FINER
     folder = HERE.parents[1] / 'build/fonts'
     faces = {'ja': ('fusion12/fusion-pixel-12px-monospaced-ja.ttf', 'zenantique/ZenAntique-Regular.ttf', 'zenkakugothicnew/ZenKakuGothicNew-Medium.ttf')}

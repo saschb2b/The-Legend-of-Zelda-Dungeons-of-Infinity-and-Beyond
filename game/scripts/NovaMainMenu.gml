@@ -410,7 +410,8 @@ function NovaHome_DrawRows(summary, fit) {
         var name = NovaHome_RowName(rows[i]), goes_on = rows[i] == "continue", told = goes_on ? Say("menus.floor", {number: summary.floor}) : (rows[i] == "player" ? summary.name : "");
         var wide = layout.rows_w - 20 - (told == "" ? 0 : NovaUI_TextWidth(told, 0.95) + 4);
         NovaUI_Row(layout.rows_x + 10, py, layout.rows_w - 20, step - 3, name, i == Focus, "", NovaUI_Fitting(name, wide, 1.25));
-        NovaUI_Text(right, text_y, told, 0.95, goes_on ? NovaGold : NovaQuiet, 1, goes_on ? 1 : 0.9);
+        var rtl = beyond_right_to_left(name);
+        NovaUI_Text(rtl ? layout.rows_x + 10 : right, text_y, told, 0.95, goes_on ? NovaGold : NovaQuiet, rtl ? 0 : 1, goes_on ? 1 : 0.9);
         ui.alpha = before;
         if (list.hears) NovaTap_Row(i, layout.rows_x, py - 1.5, layout.rows_w, step);
     }
