@@ -133,6 +133,8 @@ class Request(http.server.SimpleHTTPRequestHandler):
             data = file.read_bytes()
             if file.name == 'index.html':
                 data = with_ear(data)
+                if self.server.fault == 'home-screen':
+                    data = data.replace(b'<head>', b'<head><script>Object.defineProperty(navigator, "standalone", {value:true})</script>')
             if file.name == 'statistics.js':
                 data = data.replace(b"'saschb2b.github.io'", b"'127.0.0.1'")
             if file.name == 'page.css':
