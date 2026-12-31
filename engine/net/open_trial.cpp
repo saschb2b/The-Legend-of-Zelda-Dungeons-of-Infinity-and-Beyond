@@ -70,6 +70,7 @@ void Trial::receive(const Packet& message) {
         roster.term = in.get();
         roster.revision = in.get();
         roster.owner = in.get();
+        roster.committed = in.get();
         for (auto n = in.count(kSeats); n && in.good; --n) {
             const auto who = in.get(), visit = in.get(), willing = in.get();
             if (!who || !visit || willing > 1 || !roster.members.emplace(who, Member{visit, willing == 1}).second) return;

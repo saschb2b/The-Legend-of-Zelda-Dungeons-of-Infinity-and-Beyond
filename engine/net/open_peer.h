@@ -13,7 +13,7 @@ class Peer {
 public:
     using Mail = std::pair<Id, Packet>;
     // Keep service time separate from game steps. A missing owner or service freezes the run.
-    static bool loaded_packet(const Packet& packet, const Membership& roster, Id from);
+    static bool loaded_packet(const Packet& packet, const Membership& roster, Id from, uint32_t& tick, uint32_t& change);
     bool notice(const Membership& service, Id local);
     void offline();
     void receive(Id from, const Packet& packet);

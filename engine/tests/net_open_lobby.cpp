@@ -1,5 +1,6 @@
 // The network trial starts this process with a loopback socket. It supplies service
 // notices and forwards envelopes. It never simulates, steps or stores a dungeon.
+#include "net/open_recovery.h"
 #include "net/open_trial.h"
 
 #if defined(__linux__) && !defined(__ANDROID__)
@@ -19,7 +20,7 @@ using Address = sockaddr_in;
 struct Row {
     Lobby lobby;
     std::map<Id, Address> peers;
-    std::map<Id, uint32_t> loaded;
+    Recovery recovery;
 
     void send(int fd, const Address& address, TestMessage kind, Id id, const Packet& body = {}) const {
         Write out;
@@ -35,6 +36,7 @@ struct Row {
         out.put(lobby.term);
         out.put(lobby.revision);
         out.put(lobby.owner);
+        out.put(lobby.committed);
         out.put(static_cast<uint32_t>(lobby.members.size()));
         for (const auto& member : lobby.members) {
             out.put(member.first);
@@ -54,12 +56,8 @@ struct Row {
 
     void dispatch(int fd, Id from, TestMessage kind, Id target, const Packet& packet) {
         if (kind == TestMessage::kLeave) {
-            loaded.erase(from);
-            if (from == lobby.owner && !loaded.empty()) {
-                const auto next = std::max_element(loaded.begin(), loaded.end(),
-                    [](const auto& a, const auto& b) { return a.second < b.second; });
-                lobby.promote(from, lobby.term, next->first);
-                loaded.clear();
+            if (from == lobby.owner) {
+                if (auto next = recovery.successor(lobby)) lobby.promote(from, lobby.term, next);
             }
             lobby.depart(from, lobby.members.at(from).visit);
             peers.erase(from);
@@ -79,16 +77,11 @@ struct Row {
         Read in(packet);
         if (kind == TestMessage::kTransfer) {
             const auto term = in.get();
-            if (in.done() && loaded.count(target) && lobby.promote(from, term, target)) {
-                loaded.clear();
-                announce(fd);
-            }
+            if (in.done() && recovery.successor(lobby, target) && lobby.promote(from, term, target)) announce(fd);
         } else if (kind == TestMessage::kRelay && (from == lobby.owner || target == lobby.owner)) {
             // A lobby mock records which volunteers confirmed loading the copy. Never
             // promote a guest just because its connection outlived somebody else's.
-            if (target == lobby.owner && lobby.members.at(from).willing && Peer::loaded_packet(packet, lobby, from)) {
-                loaded[from] = in.input.u32(32);
-            }
+            if (target == lobby.owner) recovery.observe(lobby, from, packet);
             send(fd, peers.at(target), TestMessage::kRelay, from, packet);
         }
     }

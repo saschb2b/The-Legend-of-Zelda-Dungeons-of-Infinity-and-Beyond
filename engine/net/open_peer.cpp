@@ -16,11 +16,15 @@ uint32_t sum(const Packet& bytes) { return crc32({bytes.data(), bytes.size()}); 
 
 }  // namespace
 
-bool Peer::loaded_packet(const Packet& packet, const Membership& roster, Id from) {
+bool Peer::loaded_packet(const Packet& packet, const Membership& roster, Id from, uint32_t& tick, uint32_t& change) {
     Read in(packet);
-    return packet.size() == kHeader + 8 && (in.get() >> 8) == kProtocol && in.get() == roster.run &&
-           in.get() == roster.term && in.get() == roster.revision && roster.present(from, in.get()) &&
-           in.get() == static_cast<uint32_t>(Kind::kLoaded);
+    if (packet.size() != kHeader + 12 || (in.get() >> 8) != kProtocol || in.get() != roster.run ||
+        in.get() != roster.term || in.get() != roster.revision || !roster.present(from, in.get()) ||
+        in.get() != static_cast<uint32_t>(Kind::kLoaded) || in.get() != 12 || in.get() != 0) return false;
+    tick = in.get();
+    change = in.get();
+    in.get();  // the host checks the digest
+    return in.done();
 }
 
 bool Peer::notice(const Membership& service, Id local) {
@@ -40,7 +44,7 @@ bool Peer::notice(const Membership& service, Id local) {
     }
     const bool founder = !roster_.run && service.owner == local && service.term == 1;
     const bool holding = service.owner == local && service.members.at(local).willing && copy_.id == service.run;
-    if (service.owner == local && !founder && !holding) return false;
+    if (service.owner == local && ((!founder && !holding) || copy_.change < service.committed)) return false;
     if (service.term != roster_.term) {
         view_ = {};
         retiring_ = false;
@@ -120,9 +124,9 @@ void Peer::receive(Id from, const Packet& packet) {
     }
     if (!serving() || offset || total > kPart) return;
     if (kind == Kind::kLoaded) {
-        const auto tick = in.get(), digest = in.get();
+        const auto tick = in.get(), change = in.get(), digest = in.get();
         const auto targets = roster_.backups();
-        if (!in.done() || tick != stamp_ || digest != digest_ ||
+        if (!in.done() || tick != stamp_ || change != sending_ || digest != digest_ ||
             std::find(targets.begin(), targets.end(), from) == targets.end()) return;
         loaded_.insert(from);
         waiting_ = false;
@@ -153,6 +157,7 @@ void Peer::accept(Kind kind, const Packet& body) {
     copy_ = std::move(candidate);
     Write ack;
     ack.put(copy_.tick);
+    ack.put(copy_.change);
     ack.put(sum(body));
     send(roster_.owner, Kind::kLoaded, ack.data);
     silent_ = 0;

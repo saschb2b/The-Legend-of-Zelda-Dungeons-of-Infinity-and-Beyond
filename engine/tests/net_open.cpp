@@ -1,5 +1,5 @@
 // No account, SDK or game files. Drive the same membership, transactions and packets as the game.
-#include "net/open_peer.h"
+#include "net/open_recovery.h"
 #include "tests/system_checks.h"
 
 #include <algorithm>
@@ -167,6 +167,57 @@ void transfer(bool hard, int cut) {
     check(!second.serving() && second.expired(), "no owner on silence");
 }
 
+void lose_backup(bool both_loaded) {
+    Lobby lobby;
+    Recovery recovery;
+    std::array<Peer, 3> players;
+    for (Id i = 1; i <= 3; ++i) lobby.join(i, true);
+    for (Id i = 1; i <= 3; ++i) players[i - 1].notice(lobby, i);
+    auto& host = players[0];
+    auto& buyer = players[2];
+    Packet previous;
+    const auto play = [&](bool sale) {
+        for (auto& peer : players) {
+            peer.step({kRooms, 48, 96});
+            for (const auto& mail : peer.outgoing) {
+                if (sale && !both_loaded && peer.serving() && mail.first == 3 && mail.second.front() == kPackedState) continue;
+                if (mail.first == 1 && recovery.observe(lobby, peer.local(), mail.second) && peer.local() == 3 && !sale) previous = mail.second;
+                players[mail.first - 1].receive(peer.local(), mail.second);
+            }
+            peer.outgoing.clear();
+        }
+    };
+    for (int tick = 0; tick < 12; ++tick) play(false);
+    const auto pile = 48 + 96 * 2048;
+    check(buyer.ask({Act::kDrop, 0, kRooms, pile, 40, 60}), "buyer has funds");
+    for (int tick = 0; tick < 12; ++tick) play(false);
+    check(buyer.answer() == 1 && !previous.empty() && players[1].copy().checkpoint() == buyer.copy().checkpoint(),
+          "two backups at the same tick before the sale");
+    const Action purchase{Act::kSale, 0, kRooms, pile - 4, 36, 1, 50};
+    check(buyer.ask(purchase), "sale with two volunteers");
+    for (int tick = 0; tick < 12; ++tick) play(true);
+    check(buyer.answer() == 1 && players[1].copy().heroes.at(3).purse == 10, "one acknowledged sale");
+    check((buyer.copy().heroes.at(3).purse == 10) == both_loaded, "selective loss really happened");
+    check(!recovery.observe(lobby, 3, previous), "late confirmation cannot supersede a later purchase");
+    host.receive(3, previous);
+    lobby.depart(2, lobby.members.at(2).visit);
+    host.offline();  // no refresh between the two departures
+    auto next = recovery.successor(lobby);
+    if (!both_loaded) {
+        check(!next && !recovery.successor(lobby, 3), "do not promote a stale copy after the only current backup leaves");
+        check(lobby.promote(1, lobby.term, 3) && !buyer.notice(lobby, 3) && !buyer.serving(), "a stale owner must also refuse to serve");
+        return;
+    }
+    check(next == 3 && lobby.promote(1, lobby.term, next), "choose the current survivor");
+    lobby.depart(1, lobby.members.at(1).visit);
+    check(buyer.notice(lobby, 3) && buyer.serving(), "survivor takes over alone");
+    for (int tick = 0; tick < 6; ++tick) buyer.step({kRooms, 48, 96});
+    check(buyer.ask(purchase), "try the same purchase again");
+    for (int tick = 0; tick < 6; ++tick) buyer.step({kRooms, 48, 96});
+    const auto& hero = buyer.copy().heroes.at(3);
+    check(buyer.answer() == -1 && hero.purse == 10 && hero.bag.at(36) == 1, "the charge and purchase survive exactly once");
+}
+
 void simultaneous() {
     Lobby lobby;
     std::array<Peer, kSeats> players;
@@ -227,6 +278,8 @@ int main() {
     lifetime();
     rules();
     simultaneous();
+    lose_backup(false);
+    lose_backup(true);
     for (int i = 0; i < 100; ++i) transfer(i % 2 != 0, (i / 2) % 12);
     for (unsigned n : {4u, 8u, 16u, 32u}) {
         crowd(n, false);

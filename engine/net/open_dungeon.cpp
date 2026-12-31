@@ -44,7 +44,7 @@ void Lobby::depart(Id who, uint32_t visit) {
     members.erase(who);
     ++revision;
     if (members.empty()) {
-        owner = run = term = 0;
+        owner = run = term = committed = 0;
         aliases.clear();
     } else if (who == owner) {
         // Promotion must be an explicit service event, even with one guest left.

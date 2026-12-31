@@ -32,6 +32,7 @@ struct Member {
 // Only the lobby service assigns these numbers. No election from a timeout on a player's device.
 struct Membership {
     uint32_t run = 0, term = 0, revision = 0;
+    uint32_t committed = 0;  // highest transaction acknowledged in this run, even after its holder leaves
     Id owner = 0;
     std::map<Id, Member> members;
 

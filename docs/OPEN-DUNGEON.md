@@ -8,7 +8,7 @@
 
 - The staged Online co-op page offers Rain, Ember and Frost. One question covers joining, another covers company in boss rooms, and a third covers hosting and keeping a backup. Each defaults to No. Only the test harness can lend the game the required connected loopback socket.
 - The [host](../engine/net/open_dungeon.cpp) decides routes, key use, damage, personal claims, purse and stock. Each device builds a floor from the run and floor number, plays its own camera and controls, and sees the other heroes in its room. They cannot push each other. [The game](../game/scripts/NovaOpenDungeon.gml) sends requests from actual pickups, chests, shop offers and doors.
-- The [packet handler](../engine/net/open_peer.cpp) rejects stale visits, owners and revisions. It sends a checkpoint to up to two volunteers every two seconds and on a transaction. If a volunteer exists, a receipt waits for one confirmed copy. A new owner needs a service notice and a loaded copy. A disconnected player cannot appoint themselves by waiting.
+- The [packet handler](../engine/net/open_peer.cpp) rejects stale visits, owners and revisions. It sends a checkpoint to up to two volunteers every two seconds and on a transaction. If a volunteer exists, a receipt waits for one confirmed copy. A new owner needs a service notice and a loaded copy. A disconnected player cannot appoint themselves by waiting. The service remembers the latest confirmed transaction even when the volunteer who loaded it leaves. If the host then disappears and only a stale copy remains, the trial stops instead of reversing a purchase.
 - A [local service](../engine/tests/net_open_lobby.cpp) assigns seats and forwards messages between game processes. It holds no dungeon. A [separate SDK test](../engine/tests/net_epic_open.h) uses C callbacks for the actual Epic adapter. It supplies authenticated membership snapshots and simulates relay establishment. It never loads an Epic runtime or uses an account.
 
 **Boundaries.** Combat shares damage and clears. Enemy movement, collision and random draws still run on each device. The trial trusts the games to report their offers and attacks. A checkpoint keeps the host’s records, not a complete running copy of every floor or a crashed client’s renderer and script state. In-process returns keep the local player. Cold restoration, landing visits, lending gear, moderation and full public admission remain work for a later trial. The scenes and rules below describe the goal.
@@ -79,10 +79,10 @@ The [native load test](../engine/tests/net_open_load.cpp) steps the same host an
 
 | Players | Host bytes/s, crowd | Host bytes/s, separate rooms | Host step p99 in ms, crowd / separate |
 | ---: | ---: | ---: | ---: |
-| 4 | 8,520 | 5,766 | 0.009 / 0.006 |
-| 8 | 27,149 | 11,819 | 0.020 / 0.011 |
-| 16 | 94,822 | 24,012 | 0.062 / 0.022 |
-| 32 | 351,388 | 48,448 | 0.237 / 0.045 |
+| 4 | 8,520 | 5,766 | 0.006 / 0.003 |
+| 8 | 27,149 | 11,819 | 0.016 / 0.009 |
+| 16 | 94,822 | 24,012 | 0.056 / 0.018 |
+| 32 | 351,388 | 48,448 | 0.187 / 0.037 |
 
 These numbers include the game protocol, checkpoint copies and retries. At 32 the copies alone accounted for 3,341 and 4,354 bytes/s. The run has few items and no enemies. It excludes transport headers, relay overhead, graphics and the work of stepping the game scripts. Host step time here measures receipt, simulation of the shared records and packet generation on one Linux PC. The public cap is still open.
 
