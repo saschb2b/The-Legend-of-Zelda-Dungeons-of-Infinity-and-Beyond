@@ -1,1 +1,0 @@
-- **Open doors are easier to spot in HD-2D.** Between lit rooms, a little light falls across the floor just inside the doorway. Turn off *Doorway light* under *Options → Accessibility* to keep the old look.

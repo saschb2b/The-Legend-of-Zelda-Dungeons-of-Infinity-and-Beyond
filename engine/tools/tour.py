@@ -77,7 +77,7 @@ def play(character, floor):
 
 
 # Walks that are another one in the flat view, or none. Chance builds other floors there
-FLAT = {'items': 'items-flat', 'hurry': 'hurry-flat', 'taps-game': 'taps-items-flat', 'taps-answers': 'taps-answers-flat', 'first-press': 'first-press-flat',
+FLAT = {'options': 'options-flat', 'items': 'items-flat', 'hurry': 'hurry-flat', 'taps-game': 'taps-items-flat', 'taps-answers': 'taps-answers-flat', 'first-press': 'first-press-flat',
         'keys': 'keys-flat', 'ways': 'ways-flat', 'taps-display': None, 'look': None, 'run-timer': None, 'run-timer-again': None, 'door-light': None, 'door-light-again': None,
         'evening': None, 'hints': None, 'taps-phone-answers': 'taps-phone-answers-flat', 'taps-phone-sign': 'taps-phone-sign-flat', 'taps-phone': None,
         'taps-phone-layout-title': None, 'taps-phone-layout-upright': 'taps-phone-layout-upright-flat'}
@@ -119,6 +119,21 @@ def ON_GLASS(walk):
     walk = walk.replace('=options_Controls_row_0 A', '=options_Controls_row_0 down*4 A', 1)
     return walk.replace('=options_Controls_row_0 A', '=options_Controls_row_4 A').replace('=Controls_row_0', '=Controls_row_4')
 
+
+# Flat has CRT instead of the camera and HD-2D rows. Row 4 then controls blood and remains.
+DISPLAY_FLAT = '''down =Display_row_1 @display-crt down =Display_row_2_at_0 @display-pixels right =Display_row_2_at_1 left =Display_row_2_at_0
+        down =Display_row_3_at_0 @display-integer right =Display_row_3_at_1 left =Display_row_3_at_0 down =Display_row_4_at_1 @display-gore'''
+DISPLAY_HD = '''down @display-camera down @display-quality right @display-quality-low left
+        down @display-blur left left right right down =Display_row_4_at_0 @display-extended down @display-pixels down @display-integer down @display-gore'''
+OPTIONS = '''
+        up up A =options_Game_row_0 @game down @game-messages down @game-title down @game-seasons A @game-seasons-on A
+        down =Game_row_4_at_1 @game-lantern A =Game_row_4_at_0 @game-lantern-off X down A =Game_row_4_at_1 R =options_Display @display-view up @display-benchmark up @display-rate A @display-rate-on A @display-rate-details A
+        up @display-limit A @display-limit-30 A up @display-window A @display-full A down*4 =Display_row_0
+        {display}
+        R =options_Audio @music left*3 @music-quiet right*3 down @sound down @vibration R =options_Controls @gamepad down @keyboard
+        R =options_Accessibility @accessibility R =options_About @updates down @credits-row L L L L =options_Display X =asks_row_0 @defaults B =options_Display
+        R R R R =options_About_row_1 A =menu_credits @credits R @credits-2 R @credits-3 R @credits-4 R*3 @credits-last B =menu_options up A =menu_updates_error @updates-nowhere B
+        =menu_options B =menu_home'''
 
 THINGS = '[give Sword 2] [give Shield 1] [give Tunic 1] [give Gloves 1] [give Lamp 1] [give HeartPiece 0 3] [give Heart 0 2] [give Rupee 0 347] '
 MANY_THINGS = THINGS + '''[call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [call AddInventorySlot] [give BombBag] [give Bombs 0 12] [give ArrowQuiver] [give Arrows 0 24]
@@ -269,15 +284,8 @@ WALKS = {
         [call NovaTimerCheck 0] +30 @paused [call NovaTimerCheck 1] +30 [call NovaTimerCheck 2] +30 @finished [call NovaTimerCheck 3]
         SELECT +12 down A R down*4 =Display_row_4_at_1 down*4 =Display_row_8_at_1 @kept
         X =asks_row_0 down A =Display_row_8_at_0 @reset up*4 =Display_row_4_at_0 B B +20 =playing @without'''),
-    'options': ('book', MENU, '''
-        up up A =options_Game_row_0 @game down @game-messages down @game-title down @game-seasons A @game-seasons-on A
-        down =Game_row_4_at_1 @game-lantern A =Game_row_4_at_0 @game-lantern-off X down A =Game_row_4_at_1 R =options_Display @display-view up @display-benchmark up @display-rate A @display-rate-on A @display-rate-details A
-        up @display-limit A @display-limit-30 A up @display-window A @display-full A down*4 =Display_row_0 down @display-camera down @display-quality right @display-quality-low left
-        down @display-blur left left right right down =Display_row_4_at_0 @display-extended down @display-pixels down @display-integer down @display-gore
-        R =options_Audio @music left*3 @music-quiet right*3 down @sound down @vibration R =options_Controls @gamepad down @keyboard
-        R =options_Accessibility @accessibility R =options_About @updates down @credits-row L L L L =options_Display X =asks_row_0 @defaults B =options_Display
-        R R R R =options_About_row_1 A =menu_credits @credits R @credits-2 R @credits-3 R @credits-4 R*3 @credits-last B =menu_options up A =menu_updates_error @updates-nowhere B
-        =menu_options B =menu_home'''),
+    'options': ('book', MENU, OPTIONS.format(display=DISPLAY_HD)),
+    'options-flat': ('book', MENU, OPTIONS.format(display=DISPLAY_FLAT)),
     # On a device whose driver takes minutes for raised rooms, Display defaults leave them off, also after a player has turned them on.
     'display-defaults': ('book', MENU, '''
         up up A R [set global NovaSlowDriver 1] [set global NovaHDView 0] +10 =options_Display_row_0_at_0 @usual X down A =Display_row_0_at_0 @still-flat

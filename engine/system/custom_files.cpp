@@ -159,7 +159,8 @@ bool Files::open_custom() const {
     constexpr char kHex[] = "0123456789ABCDEF";
     for (const char letter : path) {
         const auto byte = static_cast<unsigned char>(letter);
-        if ((byte < 128 && SDL_isalnum(byte)) || letter == '/' || letter == ':' || letter == '-' || letter == '_' || letter == '.') url += letter;
+        const bool alphanumeric = (byte >= 'A' && byte <= 'Z') || (byte >= 'a' && byte <= 'z') || (byte >= '0' && byte <= '9');
+        if (alphanumeric || letter == '/' || letter == ':' || letter == '-' || letter == '_' || letter == '.') url += letter;
         else url += '%', url += kHex[byte >> 4], url += kHex[byte & 15];
     }
     return SDL_OpenURL(url.c_str()) == 0;

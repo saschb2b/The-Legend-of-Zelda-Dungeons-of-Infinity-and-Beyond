@@ -1,1 +1,0 @@
-- **Switching to Behind Link or entering the castle no longer stops to build shaders again.** On a first start the game prepares both views together, keeps unchanged shaders across updates, and shows clear progress when a view still needs a moment on this device.
