@@ -5143,6 +5143,26 @@ msgctxt "options.run_timer.help"
 msgid "Show the time that counts towards your best time."
 msgstr "ベストタイムの記録に使う時間を表示します。"
 
+#. Options > Display. One line for how local players share a screen.
+msgctxt "options.split_screen"
+msgid "Split screen"
+msgstr "画面分割"
+
+#. Split screen. Short choice. Nearby players share a view.
+msgctxt "options.split_screen.1"
+msgid "Dynamic"
+msgstr "自動"
+
+#. Split screen. Short choice. Each local player keeps a separate view.
+msgctxt "options.split_screen.2"
+msgid "Always split"
+msgstr "常に分割"
+
+#. Options > Display. Two lines below Split screen, or seven beside it on a phone.
+msgctxt "options.split_screen.help"
+msgid "In local co-op, Dynamic joins views up close. Always split keeps them apart."
+msgstr "同じ本体で遊ぶとき、「自動」では近づくと一画面に戻ります。「常に分割」なら別々のままです。"
+
 msgctxt "options.gore"
 msgid "Blood and remains"
 msgstr "血や死体"
@@ -5158,6 +5178,26 @@ msgstr "全画面表示"
 msgctxt "options.full_screen.help"
 msgid "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."
 msgstr "全画面とウィンドウを切り替えます。F11やAlt+Enterでも切り替えられます。"
+
+#. Short row label in Options > Display on Android.
+msgctxt "options.rotation"
+msgid "Rotation"
+msgstr "画面の回転"
+
+#. Let the screen turn with the device. One word in the Rotation row.
+msgctxt "options.rotation.1"
+msgid "Automatic"
+msgstr "自動"
+
+#. Keep the current screen orientation. One word in the Rotation row.
+msgctxt "options.rotation.2"
+msgid "Locked"
+msgstr "固定"
+
+#. Options > Display on Android. Two lines below the Rotation row.
+msgctxt "options.rotation.help"
+msgid "Let the screen turn with your device, or lock it as it is now."
+msgstr "端末に合わせて画面を回転させるか、今の向きに固定します。"
 
 msgctxt "options.smooth_motion"
 msgid "Smooth motion"

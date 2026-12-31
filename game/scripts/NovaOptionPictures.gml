@@ -8,6 +8,7 @@ function NovaOptions_DrawPicture(state, row, x, y, width, height) {
     }
     var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "camera", "shoulder", "crt", "square_pixels", "integer_scale"], row);
     if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
+    else if (row == "split_screen") NovaOptions_DrawSplit(x, y, width, height);
     else if (row == "run_timer") NovaTimer_DrawSample(x, y, width, height);
     else if (row == "frame_rate") NovaPace_DrawSample(x, y, width, height);
     else if (row == "smooth_motion") NovaSmooth_DrawSample(x, y, width, height);
@@ -311,6 +312,20 @@ function NovaOptions_DrawStage(x, y, width, height) {
     return {x: middle, y: ground};
 }
 
+// The same two heroes up close, with one view or a view each.
+function NovaOptions_DrawSplit(x, y, width, height) {
+    var count = global.NovaAlwaysSplit ? 2 : 1, wide = width / count, scale = min(1.8, (wide - 16) / 44, height / 54);
+    for (var i = 0; i < count; i++) {
+        var stage = NovaOptions_DrawStage(x + i * wide, y, wide, height);
+        for (var who = 0; who < 2; who++) {
+            var px = stage.x + (who == 0 ? -11 : 11) * scale;
+            NovaOptions_DrawHero(who == 0 ? LinkCharacter.Link : LinkCharacter.Fox, NovaFigure_Walking(), px, stage.y, scale);
+            if (count == 1 || who == i) NovaPartyStatus_Stones(px, stage.y - 30 * scale, who, 1);
+        }
+    }
+    if (count == 2) NovaUI_LineDown(x + wide, y, height, 1, NovaGold);
+}
+
 // Moving bars: waves for music, beats for sounds. `value` from 0 to 10
 function NovaOptions_DrawBars(px, py, value, beats) {
     var count = 11;
@@ -320,6 +335,24 @@ function NovaOptions_DrawBars(px, py, value, beats) {
         if (beats) wave = (1 - far * 0.8) * power(1 - frac(current_time / 900), 2) * (0.7 + 0.3 * sin(i * 2.3));
         var high = 2 + 34 * wave * value / 10;
         NovaUI_Fill(px - count * 3.6 + i * 7.2 + 1, py - high / 2, 5, high, value > 0 ? NovaGold : #4A4060, 1, 1, 0.25);
+    }
+}
+
+// A phone as it lies in the hand, with a turning arrow or the lock.
+function NovaOptions_DrawRotation(px, py, locked) {
+    static wide = NovaPen_Block(0, 0, 62, 34, 5), high = NovaPen_Block(0, 0, 34, 62, 5);
+    static turn = NovaPen_Round([9, 0, 9, 9, 0, 9, -9, 9, -9, 0, -9, -9, 0, -9, 6, -7], false);
+    static bow = NovaPen_Round([-5, 0, -5, -10, 5, -10, 5, 0], false);
+    var across = display_get_width() > display_get_height();
+    NovaPen_Stroke(across ? wide : high, px, py, 1, 1, 1.6, NovaPadInk, 1);
+    NovaPen_Dot(px, py - (across ? 14 : 28), 1, NovaPadInk);
+    if (locked) {
+        NovaPen_Stroke(bow, px, py, 1, 1, 2, NovaGold, 1);
+        NovaUI_Fill(px - 8, py - 1, 16, 11, NovaGold, 1, 1, 0.3);
+        NovaPen_Dot(px, py + 4, 1.6, #382334);
+    } else {
+        NovaPen_Stroke(turn, px, py, 1, 1, 2, NovaGold, 1);
+        NovaPen_Stroke([4, -12, 7, -6, 1, -4], px, py, 1, 1, 2, NovaGold, 1);
     }
 }
 
@@ -386,6 +419,7 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
             var shake = frac(current_time / 1400) < 0.3 ? sin(current_time / 14) * value * 0.16 : 0;
             NovaPad_DrawGamepad(px + shake, py - 35, 0.6);
             break;
+        case "rotation": NovaOptions_DrawRotation(px, py - 34, value); break;
         case "touch_way": case "touch_size": NovaPadGlass_DrawWish(row, px, py - 34); break;
         case "touch_clear":
             NovaOptions_DrawHero(global.LinkCharacterIndex, NovaFigure_Walking(), px, py + 3, 2.6);

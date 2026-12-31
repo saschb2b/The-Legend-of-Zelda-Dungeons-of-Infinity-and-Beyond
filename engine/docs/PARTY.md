@@ -28,7 +28,7 @@ for (var i = 0; i >= 0; i = beyond_party_next(i))
 
 In C++ that is `party.next(hero)`. A set of them is a number with a bit for each place, for example who shares a picture.
 
-The colours are green, red, blue and violet, made in the same way: his cap, the line of his card, the lamp of his controller, his crystal. **A colour is never alone.** One to four small stones say the same, for people who cannot tell two of the colours apart: on his card, over his head after he has come in, on the map, and with more than two also over his hearts in a picture of his own.
+The colours are green, red, blue and violet, made in the same way: his cap, the line of his card, the lamp of his controller, his crystal. **A colour is never alone.** One to four small stones say the same, for people who cannot tell two of the colours apart: on his card, over his head after he has come in, and on the map. In HD-2D the stones also stand over his own hearts with more than two players or on **Always split**.
 
 ## Whose moment it is
 
@@ -56,12 +56,14 @@ The first one plays with anything: keys, mouse, fingers and every controller tha
 
 Whoever presses something when all places are taken gets none, and `beyond_party_knocks()` says so for one step. A line in the middle answers, where two pictures meet, or at the lower edge of a picture for all (`NovaPartySight_DrawFull`).
 
-Another controller is always somebody else as long as there is room for one more. But somebody alone changes from the keys to a controller, too, and back. So keys and a controller are two people only while both are in use, and so are a finger and a controller:
+Another controller is always somebody else as long as there is room for one more. But somebody alone changes from the keys to a controller, too, and back. So keys and a controller are two people only while both are in use, and so are a finger and a controller except on Android.
 
 | What the first one has was used | A button or key that does something | A stick, the cross, or a key for walking |
 | --- | --- | --- |
 | in the last second | somebody else | somebody else, but a stick is nobody |
 | before that, or only in a menu | he goes on with it | he goes on with it |
+
+On an Android touch screen, the first player's controller keeps its place while the game reads the touch buttons. Neither can invite the other or take a guest's place. A second controller still joins as usual.
 
 A friend who presses while the first one rests has his hero for a moment. The first one soon touches what he had. If that is within four seconds, and hers is a controller that nobody had touched in this adventure, she steps out of him, and he has his hero back. In every other case she presses again while he plays. If it is in doubt nobody comes, because somebody alone with a keyboard and a controller must never get a second hero. While he has the pause page open somebody alone may take up anything. On every other page his own goes on, and whoever has pressed something else comes in if it closes within thirty seconds. A short pulse answers the press straight away.
 
@@ -107,7 +109,9 @@ Then every device calculates the whole game, and what both press comes to it ste
 
 ## Their picture
 
-There are as many pictures as rooms in which somebody is, not as many as heroes. Whoever is in one room with others shares a picture with them, unless they are far from each other in a large one, or he has a page open.
+On one device, **Options > Display > Split screen** starts on **Dynamic**. Players in one room share a picture unless they are far apart or have a page open. **Always split** gives each player a picture even when they are close. Both views read `[Display] AlwaysSplit` in `options.ini`. Only 1 keeps the views apart. Restoring Display defaults sets it to 0.
+
+A shared scene, the tent, players at the same table and a fallen friend following a hero still use their usual picture. The delay before rejoining and the shortcut into a neighbour’s picture at a door apply to Dynamic. On separate devices `NovaPartySight_LookAlone` chooses the picture before any local grouping.
 
 `NovaPartySight.gml` says before each picture (`NovaPartySight_Look`) who is together, where the eye of each is, and how far the pictures have come on their way from one division of the window to the next. `WindowParts` works out where each of them lies, and `Split` draws them one after the other. Each hero has an `HdView` of his own that goes on from picture to picture.
 
@@ -153,6 +157,10 @@ This is no list of windows: of all ways to lay them out `WindowParts::cells` tak
 
 They stand in the scripts, each at the top of its file. In short: every thing exists once, keys and maps belong to all. Whatever one of them carries or wears he can give to the friend beside him, a bag or a quiver with all that is in it. Friends push, lift and throw each other, and none of that hurts. Stairs, doors of bosses and the tent wait for all who stand. On the stairs and through the door of a boss whoever has waited longest goes first, the others follow right behind him, and beyond it they come out in the same order. Through any other door each goes when he wants, and two who go together go one behind the other: a door is as wide as one of them. Before the hole in the castle's wall one waits at its mouth, because nobody can be seen inside. Who has fallen is a small light at the side of the nearest friend until any of them gives him a heart or touches a small fairy: she gets up the nearest one who has fallen, and only if all stand she heals. The great fairy and the tent get up all of them. Whoever stands where a chest comes out of the floor or blocks rise steps out of it. Nobody is ever locked in: whoever is alone again in a place out of which only his friend could have thrown him stands where he came into the room. A room where several are has one or two enemies more for each beyond the first, never tougher ones and never more than six (`NovaPartyFoes.gml`), and the generator knows nothing of it: a seed is the same dungeon for one and for four.
 
+**A tower of friends.** With three or four, lift somebody who stands still with a friend on his hands. The one at the bottom walks and throws. The others land together and can throw again. Whoever gets off takes those above along. Each throw goes the usual four tiles. A pair with a pot cannot join a tower.
+
+`NovaPartyFriends` follows the hands from the bottom up. Each rider names the friend below in `NovaHeldBy`, and that friend holds him in `ItemHolding`. Only the lowest one in the air follows the arc and checks the ground. If he lands in a pit, he falls without losing a heart and the others land where he last had ground. The group `towers` in `tests/rules.py` tries both seat orders.
+
 Of swords, clothes, shields, gloves, lamps and bows each wears his best one, and the others lie under it: `NovaUnder` in his `ItemData`, from the first time that somebody comes in. So whoever gives a sword away has the one before it again, whoever is given a better one keeps his own, and when somebody steps back all of his lie with the first one's. Whoever has always been alone has no such pile, and for him a lesser one is gone as it was. Of a pile of arrows, bombs or food each takes what he has room for, and the rest stays there for his friend. Whoever has a thing already walks over the second one, and it stays there too, also while the first one plays on alone (`NovaPartyBags_KeepsAll`). Nothing is ever lost between them and nothing is there twice: `rules hands N` lets them play thousands of hands with full bags and counts after each of them (`tools/stage/scripts/NovaRulesHands.gml`, the group `hands` of `tests/rules.py`). It says which thing is gone, where it was before and what both are doing.
 
 An adventure that several have saved has the second one's bag in `NovaFriend`, and those of the third and the fourth in the list `NovaFriends`, each with its place. Whoever goes on alone keeps his things. Older versions pass over it. What the game writes down [at the stairs](MENUS.md#saved-at-the-stairs) has it as well: after an empty battery all have again what they came down with, and all but the first one are small lights until somebody plays them.
@@ -162,6 +170,7 @@ Whoever stands still beside a wall feels for himself whether air comes through i
 ## Trying it
 
 ```sh
+python3 tools/beyond.py tour split-screen split-screen-again --pictures
 python3 tools/beyond.py shot two --at 1:start --input 240:12:244 --shots 296,310,420 -- --second 300:1:306
 ```
 

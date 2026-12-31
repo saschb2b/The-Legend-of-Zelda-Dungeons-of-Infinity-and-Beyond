@@ -36,6 +36,12 @@ function NovaPartyStatus_Draw(layout, who, there, corner) {
         card.x = side == 0 ? NovaStatusLeft : width - NovaStatusLeft - NovaPartyCorner;
         card.y = NovaPartyStatus_CornerTop(status, layout, scale, row, rows);
         status.places = [[card.x - 6, card.y - 12, NovaPartyCorner + 12, 56], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+        // The empty part of a friend's card should not dim the hearts when a tower passes by it.
+        if (beyond_party_size() > 2) {
+            var high = ceil(global.Inventory.ItemData[ItemClass.HeartPiece].Amount / NovaPartyHearts) * 8.6;
+            var hearts_box = NovaStatus_InRoom([[card.x + 43, card.y - 8, 43, high + 9]], layout, scale);
+            if (NovaUI_Room(hearts_box[0], NovaPartySight_RiderBoxes(layout, scale)) < 0) half.waits = 40;
+        }
         NovaStatus_LookBehind(status, layout, scale);
     }
     var box = beside ? [card.x - NovaSidesMargin, card.y - NovaSidesMargin, NovaSidesWidth + 2 * NovaSidesMargin, (rows == 1 ? NovaSidesHeight : height / rows) + 2 * NovaSidesMargin]
@@ -178,9 +184,8 @@ function NovaPartyStatus_Worn(x, y) {
 
 // ---- Who it is
 
-// Whose picture this is if there may be more than two of them, or -1. Then everybody has to find his own among several at one glance, so his stones stand over the hearts of a picture that he
-// has for himself, too
-function NovaPartyStatus_Whose() { return NovaParty_IsOn() && !beyond_party_apart() && beyond_party_size() > 2 ? beyond_party_now() : -1; }
+// Put his stones over the hearts when there are several pictures to choose from, or two of the very same room.
+function NovaPartyStatus_Whose() { return NovaParty_IsOn() && !beyond_party_apart() && (global.NovaAlwaysSplit || beyond_party_size() > 2) ? beyond_party_now() : -1; }
 
 // A line in his colour with a stone in it, or with as many as his place says
 function NovaPartyStatus_Line(x, y, width, who) {

@@ -20,6 +20,7 @@ function NovaUI_Check() {
     NovaUI_CheckOver();
     NovaUI_CheckHearts();
     NovaUI_CheckHeartRows();
+    NovaUI_CheckSmallMap();
     NovaUI_CheckCounted();
     NovaUI_CheckBehind();
     NovaUI_CheckPageButtons();
@@ -363,6 +364,17 @@ function NovaUI_CheckOver() {
         }
     }
     oLink.y = y_before;
+}
+
+// A room in the corner gets the same space as one in the middle. An entire floor keeps its old size.
+function NovaUI_CheckSmallMap() {
+    var corner = NovaSides_MapView({x: 224, y: 0, w: 32, h: 32});
+    NovaUI_CheckThat("the room at the right", corner.x + 240 * corner.zoom, 24);
+    NovaUI_CheckThat("the room at the top", corner.y + 16 * corner.zoom, 24);
+    NovaUI_CheckThat("one square grows no bigger than one of three", corner.zoom, NovaSides_MapView({x: 0, y: 0, w: 96, h: 32}).zoom);
+    var small = NovaSides_MapView({x: 64, y: 64, w: 64, h: 128});
+    NovaUI_CheckThat("four squares use most of the paper", small.zoom * 128, 42);
+    NovaUI_CheckThat("the whole grid still fits", NovaSides_MapView({x: 0, y: 0, w: 256, h: 256}).zoom * 256, NovaSidesMapSize);
 }
 
 // Quarters of a heart, never empty as long as anything is left

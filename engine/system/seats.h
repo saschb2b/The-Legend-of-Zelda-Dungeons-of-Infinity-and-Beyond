@@ -91,6 +91,7 @@ private:
     uint32_t beside_keys_ = 0;                 // a bit for each controller that nobody touched when a key was pressed
     bool invites_ = false, shows_ = false;
     int touch_ = kNone;
+    int shared_ = kNone;  // on Android this slot belongs to the first player along with his controller
     int offered_ = kNone, left_ = 0;
     uint32_t seen_ = 0;  // which unused controllers have already been shown this adventure
     uint32_t used_ = 0;  // what the first one has used in this adventure: that is his, and no light asks there for a friend

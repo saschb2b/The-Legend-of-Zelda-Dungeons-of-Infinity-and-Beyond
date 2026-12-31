@@ -476,6 +476,22 @@ msgid "Run timer"
 msgctxt "options.run_timer.help"
 msgid "Show the time that counts towards your best time."
 
+#. Options > Display. One line for how local players share a screen.
+msgctxt "options.split_screen"
+msgid "Split screen"
+
+#. Split screen. Short choice. Nearby players share a view.
+msgctxt "options.split_screen.1"
+msgid "Dynamic"
+
+#. Split screen. Short choice. Each local player keeps a separate view.
+msgctxt "options.split_screen.2"
+msgid "Always split"
+
+#. Options > Display. Two lines below Split screen, or seven beside it on a phone.
+msgctxt "options.split_screen.help"
+msgid "In local co-op, Dynamic joins views up close. Always split keeps them apart."
+
 msgctxt "options.gore"
 msgid "Blood and remains"
 
@@ -487,6 +503,22 @@ msgid "Full screen"
 
 msgctxt "options.full_screen.help"
 msgid "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."
+
+#. Short row label in Options > Display on Android.
+msgctxt "options.rotation"
+msgid "Rotation"
+
+#. Let the screen turn with the device. One word in the Rotation row.
+msgctxt "options.rotation.1"
+msgid "Automatic"
+
+#. Keep the current screen orientation. One word in the Rotation row.
+msgctxt "options.rotation.2"
+msgid "Locked"
+
+#. Options > Display on Android. Two lines below the Rotation row.
+msgctxt "options.rotation.help"
+msgid "Let the screen turn with your device, or lock it as it is now."
 
 msgctxt "options.smooth_motion"
 msgid "Smooth motion"
