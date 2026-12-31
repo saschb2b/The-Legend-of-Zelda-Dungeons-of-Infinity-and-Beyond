@@ -101,6 +101,10 @@ function NovaParty_WhoIsAway() {
 
 // In each step, in the moment of each hero, before anything else of his
 function NovaParty_Step() {
+    if (global.NovaOpenGame != undefined) {
+        NovaOpen_Step();
+        return;
+    }
     if (beyond_party_now() == 0 && NovaParty_IsOn()) global.NovaParty.step++;
     NovaPartyScene_Step();
     if (NovaParty_IsOn()) {

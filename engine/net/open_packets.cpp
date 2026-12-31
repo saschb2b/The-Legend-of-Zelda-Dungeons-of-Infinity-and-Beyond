@@ -1,0 +1,198 @@
+#include "net/open_packets.h"
+
+#include <utility>
+
+#include "core/zip.h"
+
+namespace beyond::dungeon {
+
+Packet Run::checkpoint() const {
+    Write out;
+    out.put(id);
+    out.put(tick);
+    out.put(change);
+    for (auto ring : keys) out.put(ring);
+    out.list(routes);
+    out.put(static_cast<uint32_t>(heroes.size()));
+    for (const auto& entry : heroes) {
+        const auto& hero = entry.second;
+        out.put(entry.first);
+        out.pose(hero.pose);
+        out.put(hero.last);
+        out.put(hero.accepted);
+        out.put(hero.purse);
+        out.put(hero.landing);
+        out.put(hero.crystals);
+        out.put(hero.arena);
+        out.put(hero.down);
+        out.put(hero.finished);
+        out.put(hero.inviting);
+        out.put(hero.contributed);
+        out.list(hero.claims);
+        out.put(static_cast<uint32_t>(hero.bag.size()));
+        for (const auto& item : hero.bag) {
+            out.put(item.first);
+            out.put(item.second);
+        }
+    }
+    out.put(static_cast<uint32_t>(rooms.size()));
+    for (const auto& entry : rooms) {
+        out.put(entry.first);
+        out.put(entry.second.empty);
+        out.put(entry.second.pack);
+        out.put(entry.second.cleared);
+        out.list(entry.second.helped);
+        out.list(entry.second.flames);
+        out.put(static_cast<uint32_t>(entry.second.wounds.size()));
+        for (const auto& damage : entry.second.wounds) {
+            out.wide(damage.first);
+            out.put(damage.second);
+        }
+    }
+    out.put(static_cast<uint32_t>(offers.size()));
+    for (const auto& entry : offers) {
+        out.wide(entry.first);
+        out.put(entry.second.item);
+        out.put(entry.second.quantity);
+        out.put(entry.second.cost);
+    }
+    out.put(static_cast<uint32_t>(arenas.size()));
+    for (const auto& entry : arenas) {
+        out.put(entry.first);
+        out.list(entry.second);
+    }
+    if (out.data.size() > kCopy) return {};
+    return std::move(out.data);
+}
+
+bool Run::load(const Packet& packet) {
+    if (packet.size() > kCopy) return false;
+    Read in(packet);
+    Run trial;
+    trial.id = in.get();
+    trial.tick = in.get();
+    trial.change = in.get();
+    for (auto& ring : trial.keys) ring = in.get();
+    in.list(trial.routes);
+    for (auto n = in.count(); n && in.good; --n) {
+        const auto who = in.get();
+        if (!who || trial.heroes.count(who)) return false;
+        auto& hero = trial.heroes[who];
+        hero.pose = in.pose();
+        hero.last = in.get();
+        hero.accepted = in.get();
+        hero.purse = in.get();
+        hero.landing = in.get();
+        hero.crystals = in.get();
+        hero.arena = in.get();
+        hero.down = in.get() != 0;
+        hero.finished = in.get() != 0;
+        hero.inviting = in.get() != 0;
+        hero.contributed = in.get() != 0;
+        if (hero.accepted > hero.last || hero.landing >= kFloors * kRooms) return false;
+        in.list(hero.claims);
+        for (auto left = in.count(65536); left && in.good; --left) {
+            const auto item = in.get(), amount = in.get();
+            if (item > 65535 || amount > 65535 || !hero.bag.emplace(item, amount).second) return false;
+        }
+    }
+    for (auto n = in.count(kRooms * kFloors); n && in.good; --n) {
+        const auto where = in.get();
+        if (where >= kRooms * kFloors || trial.rooms.count(where)) return false;
+        auto& room = trial.rooms[where];
+        room.empty = in.get();
+        room.pack = in.get();
+        room.cleared = in.get() != 0;
+        if (room.empty > trial.tick || !room.pack) return false;
+        in.list(room.helped);
+        in.list(room.flames);
+        for (auto left = in.count(); left && in.good; --left) {
+            const auto key = in.wide();
+            const auto amount = in.get();
+            if (!amount || !room.wounds.emplace(key, amount).second) return false;
+        }
+    }
+    for (auto n = in.count(); n && in.good; --n) {
+        const auto place = in.wide();
+        Offer offer{in.get(), in.get(), in.get()};
+        if (!trial.offers.emplace(place, offer).second) return false;
+    }
+    for (auto n = in.count(kSeats); n && in.good; --n) {
+        const auto leader = in.get();
+        if (!leader || !trial.heroes.count(leader) || trial.arenas.count(leader)) return false;
+        auto& group = trial.arenas[leader];
+        in.list(group, 4);
+        for (auto who : group) if (!trial.heroes.count(who) || trial.heroes.at(who).arena != leader) return false;
+    }
+    for (const auto& entry : trial.heroes) {
+        const auto leader = entry.second.arena;
+        if (leader && (!trial.arenas.count(leader) || !trial.arenas.at(leader).count(entry.first))) return false;
+    }
+    if (!in.done() || !trial.id) return false;
+    *this = std::move(trial);
+    return true;
+}
+
+Packet Run::view(const Membership& roster, Id who) const {
+    const auto& mine = heroes.at(who);
+    const auto where = mine.pose.room;
+    Write out;
+    out.put(tick);
+    out.put(mine.last);
+    out.put(mine.accepted);
+    out.put(where);
+    out.put(keys[mine.pose.floor()]);
+    const auto room = rooms.find(where);
+    if (room == rooms.end()) return {};
+    out.put(room->second.pack);
+    out.put(room->second.cleared);
+    out.list(room->second.flames);
+    const auto& wounds = room->second.wounds;
+    const auto group = uint64_t{mine.arena} << 32;
+    const auto from = wounds.lower_bound(group), through = wounds.upper_bound(group | UINT32_MAX);
+    out.put(static_cast<uint32_t>(std::distance(from, through)));
+    for (auto it = from; it != through; ++it) {
+        out.put(static_cast<uint32_t>(it->first));
+        out.put(it->second);
+    }
+    const auto first = routes.lower_bound(uint64_t{where} << 32);
+    const auto end = routes.lower_bound(uint64_t{where + 1} << 32);
+    out.put(static_cast<uint32_t>(std::distance(first, end)));
+    for (auto it = first; it != end; ++it) out.put(static_cast<uint32_t>(*it));
+    for (const auto& member : roster.members) {
+        const auto& other = heroes.at(member.first);
+        if (member.first == who || other.pose.room != where || other.arena != mine.arena || other.finished) continue;
+        out.put(member.first);
+        out.pose(other.pose);
+    }
+    return std::move(out.data);
+}
+
+bool View::read(const Packet& packet) {
+    Read in(packet);
+    View next;
+    next.tick = in.get();
+    next.last = in.get();
+    next.accepted = in.get();
+    next.room = in.get();
+    next.keys = in.get();
+    next.pack = in.get();
+    next.cleared = in.get() != 0;
+    if (next.tick < tick || next.room >= kRooms * kFloors || next.accepted > next.last) return false;
+    in.list(next.flames);
+    for (auto n = in.count(); n && in.good; --n) {
+        const auto key = in.get(), amount = in.get();
+        if (!amount || !next.wounds.emplace(key, amount).second) return false;
+    }
+    for (auto n = in.count(); n && in.good; --n) next.routes.insert(in.get());
+    while (in.good && in.at < in.input.size) {
+        const auto who = in.get();
+        const auto pose = in.pose();
+        if (!who || pose.room != next.room || next.others.size() >= kSeats - 1 || !next.others.emplace(who, pose).second) return false;
+    }
+    if (!in.done()) return false;
+    *this = std::move(next);
+    return true;
+}
+
+}  // namespace beyond::dungeon

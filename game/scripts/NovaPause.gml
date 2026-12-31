@@ -48,6 +48,7 @@ function NovaPause_Saves(rows) {
 
 // With several, what ends the run is the affair of the first one. The others can step back, and friends whom nobody plays can be sent home
 function NovaPause_RowsNow() {
+    if (global.NovaOpenGame != undefined) return [NovaPauseRow.Resume, NovaPauseRow.QuitTitle];
     var rows = [NovaPauseRow.Resume, NovaPauseRow.Options, NovaPauseRow.Controls], parts = beyond_party_now() > 0;
     Together.places = NovaTogether_Places();
     if (Together.places != 0) return NovaTogether_Rows(Together.places);

@@ -1,0 +1,47 @@
+# Opt-in local trial of the open dungeon.
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. Online co-op choice and page heading
+msgctxt "open.title"
+msgid "Open dungeon"
+
+#. Below the trial choices
+msgctxt "open.trial"
+msgid "Local trial. No internet connection."
+
+#. While waiting for the host
+msgctxt "open.wait"
+msgid "Looking for a host…"
+
+#. When a trial dungeon cannot be joined
+msgctxt "open.failed"
+msgid "This dungeon is full or needs a host."
+
+#. First dungeon name
+msgctxt "open.rain"
+msgid "Rain"
+
+#. Second dungeon name
+msgctxt "open.ember"
+msgid "Ember"
+
+#. Third dungeon name
+msgctxt "open.frost"
+msgid "Frost"
+
+#. Ask before entering the local trial. Public play is still off.
+msgctxt "open.consent"
+msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
+
+#. Ask before matching players in boss rooms
+msgctxt "open.team"
+msgid "Join up to three other players for bosses? Choose No to fight alone."
+
+#. Separate consent for hosting and backing up. No joins as a guest only.
+msgctxt "open.host"
+msgid "Host or keep a backup? Your device may take over if the host leaves. Choose No to join only as a guest."
