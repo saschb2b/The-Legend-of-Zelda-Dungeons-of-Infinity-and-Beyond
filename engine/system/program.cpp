@@ -13,6 +13,8 @@
 #include <cstdio>
 #elif defined(__SWITCH__)
 #include "system/switch.h"
+#elif defined(__vita__)
+#include "system/vita.h"
 #else
 #include <fcntl.h>
 #include <signal.h>
@@ -51,7 +53,7 @@ static void take_libraries_of_windows() {
     if (found) reinterpret_cast<Choose>(reinterpret_cast<void*>(found))(LOAD_LIBRARY_SEARCH_SYSTEM32);
 }
 
-#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX) && !defined(__SWITCH__)
+#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX) && !defined(__SWITCH__) && !defined(__vita__)
 
 constexpr int kCrashSignals[] = {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT};
 
@@ -97,7 +99,7 @@ void find_console() {
     if ((!wants_output && !wants_errors) || !AttachConsole(ATTACH_PARENT_PROCESS)) return;
     if (wants_output) freopen("CONOUT$", "w", stdout);
     if (wants_errors) freopen("CONOUT$", "w", stderr);
-#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX) && !defined(__SWITCH__)
+#elif !defined(__EMSCRIPTEN__) && !defined(BEYOND_XBOX) && !defined(__SWITCH__) && !defined(__vita__)
     // Some launchers give a program none of the three. The next files that it opens would get their numbers, and whatever it says would go into those.
     for (const int number : {STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO}) {
         if (fcntl(number, F_GETFD) < 0) open("/dev/null", O_RDWR);  // takes the first number that is free
@@ -105,7 +107,11 @@ void find_console() {
 #endif
 }
 
-#if defined(__SWITCH__)
+#if defined(__vita__)
+void begin_program() { begin_vita(); }
+void end_program() { end_vita(); }
+void hurry(bool) {}
+#elif defined(__SWITCH__)
 void begin_program() { hold_switch(); }
 void end_program() { let_switch_go(); }
 void hurry(bool much_to_do) { hurry_switch(much_to_do); }

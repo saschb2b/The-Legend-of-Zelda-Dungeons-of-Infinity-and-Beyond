@@ -18,6 +18,10 @@
 #elif defined(__SWITCH__)
 #include <malloc.h>
 #include <switch.h>
+#elif defined(__vita__)
+#include <malloc.h>
+
+#include "system/vita.h"
 #elif defined(__linux__)
 #include <unistd.h>
 #endif
@@ -146,6 +150,8 @@ Device look() {
 Device look() { return {together("macOS", kernel("kern.osproductversion")), kernel("hw.model")}; }
 #endif
 
+#elif defined(__vita__)
+Device look() { return {"PlayStation Vita", {}}; }
 #elif defined(__SWITCH__)
 
 std::string name_of_switch() {
@@ -229,6 +235,8 @@ Device this_device() {
 int memory_of_device() {
 #if defined(__SWITCH__)
     return switch_memory();
+#elif defined(__vita__)
+    return kVitaHeapMiB;
 #else
     return SDL_GetSystemRAM();
 #endif
@@ -244,7 +252,7 @@ bool has_little_memory() {
 }
 
 int memory_in_use() {
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) || defined(__vita__)
     return static_cast<int>(mallinfo().arena >> 20);
 #elif defined(__linux__)
     // Its pages: all, and those that are in memory now

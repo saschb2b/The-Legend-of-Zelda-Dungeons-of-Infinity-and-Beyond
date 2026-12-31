@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "system/platform.h"
+#include "system/vita.h"
 #include "system/window.h"
 
 namespace beyond {
@@ -313,6 +314,9 @@ void Input::handle(const SDL_Event& event, const Window& window) {
 
 void take_events(Window& window, Input& input) {
     SDL_Event event;
+#if defined(__vita__)
+    vita_events();
+#endif
     SDL_PumpEvents();
     input.controllers.look();
     // A key comes after the button that it is the echo of, but SDL reports the keys first.

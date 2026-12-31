@@ -31,6 +31,7 @@ void check_kinds() {
     check_kind(facts("Xbox Series X Controller", 0x045e, 0x0b12, 2), ControllerKind::kXbox);
     check_kind(facts("Microsoft X-Box 360 pad", 0x045e, 0x028e, 1), ControllerKind::kXbox360);
     check_kind(facts("XInput Controller #1", 0, 0, 2), ControllerKind::kXbox);
+    check_kind(facts("PSVita Controller", 0, 0), ControllerKind::kPlayStation4);
     check_kind(facts("PLAYSTATION(R)3 Controller", 0x054c, 0x0268, 3), ControllerKind::kPlayStation3);
     check_kind(facts("Wireless Controller", 0x054c, 0x09cc, 4), ControllerKind::kPlayStation4);
     check_kind(facts("DualSense Wireless Controller", 0x054c, 0x0ce6, 7), ControllerKind::kPlayStation5);

@@ -193,6 +193,7 @@ ControllerKind kind_of(const ControllerFacts& facts) {
     if (maker == 0) read_numbers(name, maker, product);
     if (maker == kValve) return kind_of_valve(product);
     if (facts.reader == Reader::kSwitch) return ControllerKind::kSwitch;
+    if (name == "psvita controller") return ControllerKind::kPlayStation4;
     if (facts.is_built_in) return ControllerKind::kHandheld;
     if (facts.mapping.find("SDL_GAMECONTROLLER_USE_BUTTON_LABELS") != std::string::npos) return ControllerKind::kNintendo;
     switch (facts.type) {

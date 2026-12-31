@@ -77,7 +77,11 @@ bool SoundDevice::start_device() {
     if (SDL_GetDefaultAudioInfo(&name, &usual, 0) == 0 && usual.freq > 0) wanted.freq = usual.freq;
     SDL_free(name);
 #endif
+#if defined(__vita__)
+    wanted.format = AUDIO_S16SYS;  // the handheld accepts interleaved stereo directly
+#else
     wanted.format = AUDIO_F32SYS;
+#endif
     wanted.channels = 2;
     // Always a power of 2. For another number that it may change, SDL 2.32 makes its buffer too small and writes behind it.
     wanted.samples = 256;
