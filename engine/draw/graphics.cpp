@@ -7,6 +7,10 @@
 #include <type_traits>
 #include <utility>
 
+#if defined(BEYOND_SDL_FLAT)
+#include "draw/sdl_flat.h"
+#endif
+
 namespace beyond {
 
 bool Graphics::start(OpenGL::Find find, std::string& error, bool fine_colours) {
@@ -21,6 +25,12 @@ bool Graphics::start(OpenGL::Find find, std::string& error, bool fine_colours) {
 
 // What it needs in every context
 bool Graphics::open(OpenGL::Find find, std::string& error) {
+#if defined(BEYOND_SDL_FLAT)
+    flat_ = std::make_shared<SdlFlat>();
+    can_be_bright_ = false;
+    tried_depths_ = true;
+    return flat_->open(find, largest_texture_, error);
+#else
     if (const char* missing = gl_.load(find)) {
         error = std::string("OpenGL has no ") + missing;
         return false;
@@ -92,6 +102,7 @@ void main() {
     keep(turning_);
     gl_.GenBuffers(kBuffers, buffers_);
     return true;
+#endif
 }
 
 // The old names mean nothing in the new context, or something else. So they are only forgotten here.
@@ -170,6 +181,7 @@ void Graphics::not_again(const std::vector<int>& shaders) {
 }
 
 void Graphics::stop() {
+#if !defined(BEYOND_SDL_FLAT)
     if (!own_program_) return;
     forget_programs();
     for (size_t slot = 1; slot < textures_.size(); slot++) delete_texture(slot);
@@ -193,6 +205,7 @@ void Graphics::stop() {
     gl_.DeleteBuffers(1, &indices_);
     gl_.DeleteBuffers(1, &turning_);
     gl_.DeleteProgram(own_program_);
+#endif
     *this = {};
 }
 
@@ -391,6 +404,9 @@ int Graphics::add_shader(std::string_view name, std::string_view vertex, std::st
     shader.name = name;
     shader.vertex = vertex;
     shader.fragment = fragment;
+#if defined(BEYOND_SDL_FLAT)
+    SdlFlat::prepare(shader);
+#endif
     shaders_.push_back(std::move(shader));
     return static_cast<int>(shaders_.size() - 1);
 }
@@ -448,6 +464,9 @@ static bool is_kept_by_system([[maybe_unused]] const std::string& maker) {
 
 // Whose translated programs these are: the driver, its version and ours
 std::string Graphics::maker() const {
+#if defined(BEYOND_SDL_FLAT)
+    return "SDL";
+#endif
     std::string maker;
     for (const uint32_t what : {gl::kVendor, gl::kRenderer, gl::kVersion}) {
         const uint8_t* const text = gl_.GetString(what);

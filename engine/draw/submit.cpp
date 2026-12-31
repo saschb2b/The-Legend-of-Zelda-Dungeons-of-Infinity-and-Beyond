@@ -7,6 +7,10 @@
 #include "core/log.h"
 #include "draw/graphics.h"
 
+#if defined(BEYOND_SDL_FLAT)
+#include "draw/sdl_flat.h"
+#endif
+
 namespace beyond {
 
 constexpr uint32_t kArrays[] = {0, 1, 2};  // place, colour and texture's place of the vertices, as make_program gives them out
@@ -47,7 +51,9 @@ void Graphics::submit() {
 
 // Those of passes_
 void Graphics::send_passes() {
+#if !defined(BEYOND_SDL_FLAT)
     send_vertices();
+#endif
     order_passes();
     for (const int first : order_) {
         for (int number = first; number >= 0; number = passes_[index(number)].next) {
@@ -67,6 +73,9 @@ void Graphics::end_picture() {
 void Graphics::suspend() {
     submit();
     began_ = kNoPicture;
+#if defined(BEYOND_SDL_FLAT)
+    return;
+#endif
     send_target(state_);
     gl_.Disable(gl::kScissorTest);
     gl_.Disable(gl::kBlend);
@@ -195,6 +204,9 @@ bool Graphics::join_later(size_t place, int number) {
 // --- State -----------------------------------------------------------------------------------------------------------
 
 void Graphics::send(const Command& command) {
+#if defined(BEYOND_SDL_FLAT)
+    return flat_->send(*this, command);
+#endif
     const State& state = command.state;
     if (sent_.nothing) {
         for (const uint32_t what : {gl::kDepthTest, gl::kStencilTest, gl::kCullFace, gl::kDither}) gl_.Disable(what);

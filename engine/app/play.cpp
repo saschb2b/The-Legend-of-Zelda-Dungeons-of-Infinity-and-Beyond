@@ -233,7 +233,11 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     if (program.window.hdr.may_come) drawing_.graphics.expect_bright();
     if (!drawing_.start(engine.game, Window::find_function, error, !compared, program.meanwhile)) return false;
     program.meanwhile();
+#if defined(BEYOND_SDL_FLAT)
+    engine.menu_pack = program.pack.bytes();
+#else
     if (!options.counted()) recall_shaders();
+#endif
     engine.picture.start(program.window.width(), program.window.height());
 
     engine.sound_files.load(0, engine.game, engine.files, mixer_);
@@ -535,6 +539,9 @@ void Play::recall_shaders() {
 
 // A part of them. False if nothing is missing.
 bool Play::work_on_shaders() {
+#if defined(BEYOND_SDL_FLAT)
+    return false;
+#endif
     ShaderSet& shaders = engine_->hd_view.shaders();
     const double begin = Clock::now();
     if (!programs_ && shaders.for_title() && shaders.is_asked() && !program_->options.counted() && !has_head_start_ &&
