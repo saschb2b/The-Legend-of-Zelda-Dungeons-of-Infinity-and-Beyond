@@ -29,10 +29,14 @@ global.NovaChallenges = [
 ];
 
 // Named after Zelda's harder second rounds
+// The first three keep their old numbers. Explorer uses Hero's combat with a different rule for saving.
+#macro NovaExplorerPreset 3
+global.NovaExplorer = false;
 global.NovaPresets = [
     {label: Say("menus.presets.hero"), help: Say("menus.presets.hero.help"), values: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
     {label: Say("menus.presets.second"), help: Say("menus.presets.second.help"), values: [1, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0]},
-    {label: Say("menus.presets.master"), help: Say("menus.presets.master.help"), values: [2, 2, 1, 2, 1, 1, 2, 2, 2, 0, 0, 1]}
+    {label: Say("menus.presets.master"), help: Say("menus.presets.master.help"), values: [2, 2, 1, 2, 1, 1, 2, 2, 2, 0, 0, 1]},
+    {label: Say("menus.presets.explorer"), help: Say("menus.presets.explorer.help"), values: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}
 ];
 
 function NovaChallenges_None() { return array_create(NovaChallengeCount, 0); }
@@ -66,7 +70,8 @@ function NovaChallenges_Level(values) {
 }
 
 // The preset with these values, -1 for a mix of the player's own
-function NovaChallenges_Preset(values) {
+function NovaChallenges_Preset(values, explorer = false) {
+    if (explorer) return NovaExplorerPreset;
     for (var p = 0; p < array_length(global.NovaPresets); p++) if (array_equals(global.NovaPresets[p].values, values)) return p;
     return -1;
 }

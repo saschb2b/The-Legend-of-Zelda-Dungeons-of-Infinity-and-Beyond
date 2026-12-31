@@ -270,9 +270,10 @@ Keep these unless the requested change revises them. Look and size of pages: key
 - **First choice:** what the player has asked for, as in the original. Never dropping, deleting, starting over, quitting with a loss, giving away hearts or magic.
 - **One Options screen** for main and pause menu. Settings apply at once and explain themselves. Defaults restores one tab, after a question. A nested page keeps the tabs and names its parents, B is *Back* there. A question stands as a dialog over its page.
 - **Menu text** under Accessibility offers Clear (default) or Classic pixel letters.
-- **A new adventure** begins with one press, the very first one with the first touch on the title. The page explains the marked choice. The presets are Hero's Path, Second Quest and Master Quest.
-- **Players:** Delete stands only on the player's page. Continue goes on with the chosen player's save.
-- **Saving** happens only at Save Tents. What is saved stays until the next tent, a new adventure, death or victory. Death is written at once, so closing the game brings nobody back. After saving one can keep playing. Whatever quits the game says what is lost. What ends it without asking takes nothing away: *Continue* then leads [to the beginning of the floor](../engine/docs/MENUS.md#saved-at-the-stairs).
+- **New adventure** starts with one press, the first on the title. Explain the selection. Hero's Path is the default, Explorer's Path one step left, Second and Master Quest right.
+- **Players** owns Delete. Continue uses the selected player's save.
+- **[Explorer's Path](../engine/docs/MENUS.md#saving-a-room)** offers unlimited room retries and saving from Pause. Switching from Hero's Path lasts this adventure.
+- **Tents** save on every path. On one-life paths *Suspend and quit* allows one return. Death ends the run. Explain any loss on exit. Keep [floor recovery](../engine/docs/MENUS.md#saved-at-the-stairs).
 - **The picture:** the whole 256x224 playfield in 4:3 on every screen, its camera never widened. Around it the HD-2D view shows the place, nothing that helps. Options: square pixels, whole steps, [behind Link](../engine/docs/VIEW.md#an-eye-behind-the-player).
 - **In every window** what a player looks at in a fight stands at the picture, never in the corners ([INTERFACE.md](../engine/docs/INTERFACE.md#in-every-window)).
 - **The status display** stays through the way from room to room. Four-digit rupees and full rows of hearts fit. No hint for what the player cannot do.

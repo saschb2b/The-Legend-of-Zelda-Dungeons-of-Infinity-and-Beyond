@@ -30,6 +30,8 @@ MOMENTS = {
                     '315 get oFairy_Health WaitForSoundEnd;350 get oFairy_Health WaitForSoundEnd', (), 318, 'playing;'),
     'help': Moment('floor 1', '220 clear;410 place 128 140;411 as 1 place 106 140;470 safe 0;480 call HealthAdd -30;510 state;865 state;866 as 1 state',
                    ((214, 12, 220),), 300, 'floor 1 room 0 '),
+    'explorer': Moment('floor 1', '17 set global NovaExplorer 1;220 clear;365 safe 0;380 call HealthAdd -30;402 as 1 call HealthAdd -30;'
+                       '540 state;700 as 1 state;810 as 1 state;889 state;890 as 1 state', ((214, 12, 220), (460, 1), (805, 1)), 300, 'floor 1 room 0 '),
     'heart': Moment('floor 1', '221 clear;259 safe 0;260 call HealthAdd -30', ((1, 0), (824, 12)), 263, 'hearts 0/'),
     'boss': Moment('floor 13', '262 room 1', TALK, 1050, 'floor 13 room 1 '),
     'victory': Moment('floor 13', '262 room 1;1051 set oBoss_Aghanim Energy 0;2700 get global GameBeaten;2700 get oAghanim_End EndGraphics',
@@ -55,7 +57,7 @@ def buttons(moment):
         close.insert(3, (at + 135, 13, at + 165))  # walk out of the doorway
     if moment in (MOMENTS['bag'], MOMENTS['map'], MOMENTS['pause'], MOMENTS['fall'], MOMENTS['fairy']):
         close.insert(3, (at + 155, 12, at + 185))  # walk away from the stairs
-    if moment in (MOMENTS['heart'], MOMENTS['victory'], MOMENTS['help']):
+    if moment in (MOMENTS['heart'], MOMENTS['victory'], MOMENTS['help'], MOMENTS['explorer']):
         close = []
     return ','.join(f'{step}:{key}:{end[0] if end else step+3}' for step, key, *end in (*moment.presses, *close))
 

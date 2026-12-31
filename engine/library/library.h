@@ -24,6 +24,7 @@ void add_map_functions(Scripts& scripts);         // ds_map_*, ds_queue_*, ds_pr
 void add_buffer_functions(Scripts& scripts);      // buffer_*
 void add_file_functions(Scripts& scripts);        // file_*, filename_*, directory_exists
 void add_quiet_file_functions(Scripts& scripts);  // NovaQuiet_*, NovaDice_*, for the beginning of a floor
+void add_bookmark_functions(Scripts& scripts);   // Suspend, save and retry
 void add_ini_functions(Scripts& scripts);         // ini_*
 void add_date_functions(Scripts& scripts);        // date_*
 void add_instance_functions(Scripts& scripts);    // instance_*

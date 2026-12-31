@@ -20,6 +20,17 @@ PICTURE, BARE = Path('scripts/NovaPicture.gml'), {b'instance_exists(oHUD)': b'(i
 LINK, MADE = Path('scripts/__Link.gml'), {b'function Link_SetStartingPos(){': b'function Link_SetStartingPos(){ NovaFloorTold_Made();'}
 
 
+# Loading the whole room also brings back the old staging object. The test itself goes on.
+TRAIL, CLOCK = Path('scripts/NovaTrail.gml'), {
+    b'var single = !retry': b'keep.clock = [oNovaStage.Commands, oNovaStage.Next, oNovaStage.Frame]; var single = !retry',
+    b'function NovaTrail_Back(keep) {': b'''function NovaTrail_Back(keep) {
+        oNovaStage.Commands = keep.clock[0];
+        oNovaStage.Next = keep.clock[1];
+        oNovaStage.Frame = keep.clock[2];
+        oNovaStage.Steps = keep.clock[2] - NovaPassage_Stood();''',
+}
+
+
 def write(path, data):
     if not path.exists() or path.read_bytes() != data:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -39,7 +50,7 @@ def main():
     files[Path('objects/oInit/Create_0.gml')] += HOOK.encode()
     files[FIRST] = EARLY.encode() + files[FIRST]
     files[Path('additions.txt')] += b'\nobject oNovaStage\n  persistent\n\n' + files.pop(Path('later.txt'), b'')
-    for file, changes in ((PICTURE, BARE), (LINK, MADE)):
+    for file, changes in ((PICTURE, BARE), (LINK, MADE), (TRAIL, CLOCK)):
         for old, new in changes.items():
             if old not in files[file]:
                 parser.error(f'{file} no longer has "{old.decode()}", which the stage needs')

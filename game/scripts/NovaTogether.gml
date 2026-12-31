@@ -357,6 +357,7 @@ function NovaTogether_Rows(places) {
     if (!NovaTogether_IsHost()) return [NovaPauseRow.Resume, NovaPauseRow.Leave];
     var rows = [NovaPauseRow.Resume];
     if (NovaTogether_First(places, NovaTogetherPlace.Free) != 0) array_push(rows, NovaPauseRow.Code);
+    NovaPause_Saves(rows);
     if (NovaTogether_Count(places) > 2) {
         for (var i = 1; i < 4; i++) {
             if (NovaTogether_At(places, i) == NovaTogetherPlace.Playing) array_push(rows, NovaPauseRow.PartFirst + i - 1);

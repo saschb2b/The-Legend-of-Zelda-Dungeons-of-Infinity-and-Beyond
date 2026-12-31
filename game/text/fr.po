@@ -4332,6 +4332,96 @@ msgctxt "menus.challenges.wall_master.help"
 msgid "A Wall Master follows you through the dungeon and attacks."
 msgstr "La Main vous suit à travers le donjon et attaque."
 
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.presets.explorer"
+msgid "Explorer's Path"
+msgstr "Voie de l’explorateur"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.presets.explorer.help"
+msgid "Save anytime. If you fall, retry the room with full hearts."
+msgstr "Sauvegarde à tout moment. Si tu tombes, reprends la salle avec tous tes cœurs."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.retries"
+msgid "Unlimited retries"
+msgstr "Essais illimités"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.retry"
+msgid "Retry room"
+msgstr "Reprendre la salle"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.fallen"
+msgid "You fell"
+msgstr "À terre"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.wins"
+msgid "Explorer wins"
+msgstr "Victoires en exploration"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.save"
+msgid "Save"
+msgstr "Sauvegarder"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave"
+msgid "Save and quit"
+msgstr "Sauvegarder et quitter"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend"
+msgid "Suspend and quit"
+msgstr "Suspendre et quitter"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspended"
+msgid "Suspended"
+msgstr "En suspens"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.switch"
+msgid "Switch to Explorer's Path?"
+msgstr "Passer à la voie de l’explorateur ?"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.switch_help"
+msgid "Save anytime and retry rooms. You can’t switch back this adventure."
+msgstr "Sauvegarde et réessaie à volonté. Ce choix vaut pour toute l’aventure."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.save_help"
+msgid "Save here and keep playing."
+msgstr "Sauvegarde ici et continue à jouer."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave_help"
+msgid "Save and return to the title. Continue from here later."
+msgstr "Sauvegarde et reviens au titre. Reprends ici plus tard."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend_help"
+msgid "Resume here once. Death still ends the adventure."
+msgstr "Reprends ici une fois. La mort met toujours fin à l’aventure."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.lost"
+msgid "You’ll return to your last save."
+msgstr "Tu reprendras à ta dernière sauvegarde."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave_ask"
+msgid "Save and quit?"
+msgstr "Sauvegarder et quitter ?"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend_ask"
+msgid "Suspend and quit?"
+msgstr "Suspendre et quitter ?"
+
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.hero"
 msgid "Hero's Path"
@@ -4339,8 +4429,8 @@ msgstr "Voie du héros"
 
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.hero.help"
-msgid "The standard adventure, with no extra challenges."
-msgstr "L'aventure standard, sans défi en plus."
+msgid "The standard adventure. One life, no extra challenges."
+msgstr "L’aventure classique. Une vie, sans défi supplémentaire."
 
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.second"
