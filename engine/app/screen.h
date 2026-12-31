@@ -36,8 +36,12 @@ public:
     std::string maker() const { return text(gl::kVendor); }
     std::string chip() const;
     std::string driver() const { return text(gl::kVersion); }
+#if defined(BEYOND_SDL_FLAT)
+    const char* language() const { return "SDL geometry"; }
+#else
     const char* language() const { return gl_.takes_es_shaders ? "GLSL ES 1.00" : "GLSL 1.20"; }  // that shaders are given to it in
 
+#endif
     // Whether the pictures after this one may have to be shown again.
     void keep(bool on) { keeps_ = on; }
     // Before anybody draws something of a picture: follows the window's size and binds the framebuffer to draw into, which can be another one in the

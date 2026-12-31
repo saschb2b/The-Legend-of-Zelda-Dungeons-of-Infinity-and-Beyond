@@ -1,5 +1,7 @@
 #include "app/screen.h"
 
+#if !defined(BEYOND_SDL_FLAT)
+
 #include <algorithm>
 #include <cstddef>
 #include <utility>
@@ -226,3 +228,4 @@ void Screen::start_chip() {
 }
 
 }  // namespace beyond
+#endif
