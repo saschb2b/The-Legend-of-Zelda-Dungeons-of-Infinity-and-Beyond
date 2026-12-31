@@ -7619,10 +7619,35 @@ msgctxt "system.form.percent"
 msgid "{number}%"
 msgstr "{number}%"
 
-#. Main menu row and page heading
+#. Main menu row and page heading for co-op over the internet, one short line
 msgctxt "together.title"
-msgid "Together"
-msgstr "ביחד"
+msgid "Online co-op"
+msgstr "ביחד באינטרנט"
+
+#. Main menu row and page heading for co-op on the same network only, one short line
+msgctxt "together.lan"
+msgid "LAN co-op"
+msgstr "ביחד ברשת הביתית"
+
+#. Below Invite a friend, how the host shares the code, one line
+msgctxt "together.share"
+msgid "Share a four-picture code."
+msgstr "לשתף קוד של ארבע תמונות."
+
+#. Below Join a friend, how the guest uses the code, one line
+msgctxt "together.enter"
+msgid "Enter your friend’s four pictures."
+msgstr "להזין את ארבע התמונות שקיבלת."
+
+#. Below the two choices on editions with home and internet play, up to two lines
+msgctxt "together.network"
+msgid "Play on your home network or opt in to internet play."
+msgstr "אפשר לשחק ברשת הביתית או לבחור לשחק דרך האינטרנט."
+
+#. On the split-screen page of a copy without network play, up to two lines
+msgctxt "together.download"
+msgid "For online play, use the Windows, Mac or Linux download."
+msgstr "כדי לשחק באינטרנט יש להוריד את המשחק ל-Windows, ל-Mac או ל-Linux."
 
 #. Together and Pause, one row
 msgctxt "together.invite"
@@ -7644,10 +7669,10 @@ msgctxt "together.join"
 msgid "Join a friend"
 msgstr "להצטרף לחברים"
 
-#. Together, one row and a heading
+#. Main menu row and page heading for sharing one device, one short line
 msgctxt "together.couch"
-msgid "On one screen"
-msgstr "על מסך אחד"
+msgid "Split-screen co-op"
+msgstr "ביחד במסך מפוצל"
 
 #. How to join on one screen with another controller
 msgctxt "together.couch_detail"
