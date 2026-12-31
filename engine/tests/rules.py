@@ -710,13 +710,45 @@ def several(lab):
     yield 'three of four have fallen, and then the last one: whether it is over', ', '.join('yes' if over.told[step][0] else 'no' for step in (80, 180))
 
 
+def purses(lab):
+    """The purse in Bags, through the same buttons as any other cell. A long last press must only give once."""
+    def press(at, button):
+        return [f'{at} rules hold {button}', f'{at + 2} rules hold none']
+
+    opens = [line for i, button in enumerate(('START', 'R', 'right', 'right', 'right', 'right', 'A')) for line in press(1 + i * 6, button)]
+    eleven = [*press(44, 'left'), *press(50, 'up')]
+    nearby = '0 rules friend 14 0 left'
+    others = ('0 rules friend -20 0 right', '0 rules friend 0 24 up')
+    read = 'bag.Rupee friend:bag.Rupee friend2:bag.Rupee friend3:bag.Rupee'
+
+    def tries(*steps, amount=40, end='A'):
+        return lab.trial(110, f'0 give Rupee 0 {amount}', nearby, *opens, *steps, f'70 rules hold {end}', '96 rules hold none', sees=read)
+
+    gifts = {
+        'holds confirm on one rupee': tries(),
+        'picks eleven and goes back': tries(*eleven, end='B'),
+        'gives eleven to the next of three friends': tries(*others, *eleven, *press(57, 'R')),
+        'his friend walks away while another stays': tries(others[0], '39 as 1 rules hold right'),
+        'his friend starts to leave while another stays': tries(others[0], '68 call NovaParty_Part 1'),
+        'a purchase leaves him too little': tries(*eleven, '68 set oHUD AddRupees -35'),
+        'the last ten he found are still being counted': tries(*eleven, '68 set oHUD AddRupees 10', amount=11),
+        'the gift would no longer fit': tries(*eleven, '68 as 1 give Rupee 0 9989'),
+        'the challenge leaves room for just one': tries('0 rules apply 0,0,0,0,0,3,0,0,0,0,0,0', '1 as 1 give Rupee 0 199', '96 rules apply 0,0,0,0,0,0,0,0,0,0,0,0'),
+        'the last pickup fills the purse': tries('1 as 1 give Rupee 0 9979', '68 as 1 set oHUD AddRupees 20'),
+        'he has nothing to give': tries(amount=0),
+    }
+    yield
+    for name, trial in gifts.items():
+        yield name, ' '.join(short(trial.last(key)) for key in read.split() if trial.last(key) is not None)
+
+
 def hands(lab):
     """A game of chance with all that two of them have (NovaRulesHands.gml). It ends the program as soon as it is over."""
     lab.trial(60000, '0 rules friend 14 0 left', '1 rules hands 3000', way='right', at=(-60, 0))
     yield
 
 
-GROUPS = {function.__name__: function for function in (sword, hurt, move, foes, things, shops, bag, gems, challenges, chances, plans, together, several, hands)}
+GROUPS = {function.__name__: function for function in (sword, hurt, move, foes, things, shops, bag, gems, challenges, chances, plans, together, several, purses, hands)}
 
 
 def play(given, name):

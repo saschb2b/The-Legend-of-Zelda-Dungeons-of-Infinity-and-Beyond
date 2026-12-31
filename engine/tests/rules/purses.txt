@@ -1,0 +1,11 @@
+holds confirm on one rupee = 39 1
+picks eleven and goes back = 40 0
+gives eleven to the next of three friends = 29 0 11 0
+his friend walks away while another stays = 40 0 0
+his friend starts to leave while another stays = 40 0 0
+a purchase leaves him too little = 5 0
+the last ten he found are still being counted = 10 11
+the gift would no longer fit = 40 9989
+the challenge leaves room for just one = 39 200
+the last pickup fills the purse = 40 9999
+he has nothing to give = 0 0
