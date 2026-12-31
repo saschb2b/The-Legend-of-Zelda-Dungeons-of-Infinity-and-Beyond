@@ -17,6 +17,6 @@ Use the GamePad buttons. The flat view shares one picture between the GamePad an
 
 ## What has been checked
 
-The package check reads the Wii U executable inside the WUHB, its menu name, icon, version and SD layout. PowerPC tests cover little-endian data, archives and images. A host test exercises the first page and local installation with a small test archive.
+The package check reads the Wii U executable inside the WUHB, its menu name, icon, version and SD layout. Tests under PowerPC emulation cover little-endian files, archives, saved values, sprite sheets and the audio mixer. A computer test uses a small archive to check the first page and both retries after a missing or damaged file. Another uses SDL's virtual controller and silent audio driver to check all 16 buttons, both sticks, menu touches, audio pause and resume, and the quit event.
 
 A console run is still needed to check launch from Aroma, memory use in play, reading the text on the GamePad, TV output, buttons, touch, sound, saving and reloading, HOME, resume and exit.

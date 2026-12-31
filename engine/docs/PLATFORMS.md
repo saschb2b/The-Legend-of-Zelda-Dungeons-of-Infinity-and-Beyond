@@ -398,4 +398,6 @@ The RPX starts with a 64 KiB stack. `platforms/wiiu/main.cpp` uses a 2 MiB stack
 
 SDL owns ProcUI and the foreground transition. It presents one GX2 window on both displays, reads VPAD and connected controllers, and supplies normalized touches. On background events the window callback settles saves and the audio callback rests. SDL sends a quit event when the system exits. AX takes signed 16-bit stereo in the processor's byte order. Texture uploads are RGBA bytes, with separate channels for vertex colours.
 
+`test_core_bytes` builds with devkitPPC too. Use the same CMake configuration as the game and build that target to check how the compiler reads unaligned words and reals. The native tests also run on 32-bit big-endian PowerPC Linux under QEMU. That tests the file formats, while GX2, AX and ProcUI still need a console.
+
 The optional `wiiu` job makes the archive and `rules.txt` at the tag commit. The [release workflow](../../docs/TESTING.md#the-steps) verifies those rules against the published game's build. The same `platforms/wiiu/release.py` runs after packaging and before attachment. It checks every archive entry, the WUHB directories, title and icon, the PowerPC entry point and RPX flags, the section checksums and the presence of the game and Wii U interfaces.

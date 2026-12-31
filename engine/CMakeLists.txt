@@ -74,6 +74,8 @@ endif()
 # run with node and read files from the disk.
 if(EMSCRIPTEN)
   set(test_needs -sNODERAWFS -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -sEXIT_RUNTIME)
+elseif(NINTENDO_WIIU)
+  set(test_needs pthread)  # wut has no separate libdl
 else()
   set(test_needs pthread ${CMAKE_DL_LIBS})
 endif()
