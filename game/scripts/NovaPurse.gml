@@ -60,6 +60,11 @@ function NovaPurse_Settle(total) {
     oHUD.AddRupeesCount = 0;
 }
 
+function NovaPurse_Place(digit) {
+    static places = [1000, 100, 10, 1];
+    return places[digit];
+}
+
 function NovaPurse_Step(turn, tap) {
     var friends = NovaPurse_Friends(), count = array_length(friends), at = 0;
     // Keep the hero, not just a place that somebody else can take. Never cut the amount down on Confirm.
@@ -92,7 +97,7 @@ function NovaPurse_Step(turn, tap) {
         change = choice mod 2 == 0 ? 1 : -1;
     }
     if (change != 0 || way.x != 0) {
-        if (change != 0) Purse.amount = clamp(Purse.amount + change * power(10, 3 - Purse.digit), 1, Purse.friend.limit);
+        if (change != 0) Purse.amount = clamp(Purse.amount + change * NovaPurse_Place(Purse.digit), 1, Purse.friend.limit);
         else Purse.digit = clamp(Purse.digit + way.x, 0, 3);
         audio_play_sound_stopall(Sound_Text);
         return;
@@ -155,7 +160,7 @@ function NovaPurse_Draw() {
     NovaUI_Line(43, 139, 314, 0.6, NovaGold);
     NovaUI_Icon(sItem_Rupee, 2, 65, 165, 25);
     for (var i = 0; i < 4; i++) {
-        var px = 122 + i * 58, chosen = i == Purse.digit, value = (Purse.amount div power(10, 3 - i)) mod 10;
+        var px = 122 + i * 58, chosen = i == Purse.digit, value = (Purse.amount div NovaPurse_Place(i)) mod 10;
         NovaUI_Arrow(px, 153, 10, 2, chosen ? 1 : 0.45);
         NovaUI_Text(px, 165, string(value), 1.7, chosen ? NovaGold : NovaCream, 0.5);
         NovaUI_Arrow(px, 201, 10, 1, chosen ? 1 : 0.45);
