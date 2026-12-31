@@ -549,7 +549,7 @@ void MarkPainter::paint(const Pixels& picture, const GroundSkin& skin, const std
                 }
                 if (is_small) {
                     const uint32_t bright = is_near ? static_cast<uint32_t>(std::clamp(static_cast<float>(wide_texel(skin.small[from]) >> 24) * more, 0.0f, 255.0f) + 0.5f) : 0;
-                    to.small[target] = is_near ? small_texel((SkinPainter::kLevel & 0xffffff) | std::min(bright, 255u) << 24) : skin.small[from];
+                    to.small[target] = is_near ? small_texel((SkinPainter::kLevel & 0xffffff) | std::min<uint32_t>(bright, 255u) << 24) : skin.small[from];
                     continue;
                 }
                 uint8_t* const texel = &to.skin[target * 4];
