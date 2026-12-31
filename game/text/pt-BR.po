@@ -4646,6 +4646,56 @@ msgid_plural "{count} days ago"
 msgstr[0] "há {count} dia"
 msgstr[1] "há {count} dias"
 
+#. Online co-op choice and page heading
+msgctxt "open.title"
+msgid "Open dungeon"
+msgstr "Masmorra aberta"
+
+#. Below the trial choices
+msgctxt "open.trial"
+msgid "Local trial. No internet connection."
+msgstr "Teste local sem internet."
+
+#. While waiting for the host
+msgctxt "open.wait"
+msgid "Looking for a host…"
+msgstr "Procurando anfitrião…"
+
+#. When a trial dungeon cannot be joined
+msgctxt "open.failed"
+msgid "This dungeon is full or needs a host."
+msgstr "A masmorra está lotada ou precisa de anfitrião."
+
+#. First dungeon name
+msgctxt "open.rain"
+msgid "Rain"
+msgstr "Chuva"
+
+#. Second dungeon name
+msgctxt "open.ember"
+msgid "Ember"
+msgstr "Brasa"
+
+#. Third dungeon name
+msgctxt "open.frost"
+msgid "Frost"
+msgstr "Geada"
+
+#. Ask before entering the local trial. Public play is still off.
+msgctxt "open.consent"
+msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
+msgstr "Explorar uma masmorra com outras pessoas neste computador? Você pode perder o progresso do teste. Seus jogos salvos ficam separados."
+
+#. Ask before matching players in boss rooms
+msgctxt "open.team"
+msgid "Join up to three other players for bosses? Choose No to fight alone."
+msgstr "Enfrentar chefes com até três pessoas? Escolha Não para lutar sozinho."
+
+#. Separate consent for hosting and backing up. No joins as a guest only.
+msgctxt "open.host"
+msgid "Host or keep a backup? Your device may take over if the host leaves. Choose No to join only as a guest."
+msgstr "Hospedar ou manter uma cópia? Seu dispositivo pode assumir se o anfitrião sair. Escolha Não para ser apenas visitante."
+
 #. The row where one chooses the language, the first of all options. Behind your word stands the English one, so that somebody finds it who cannot read your language: "Langue / Language"
 msgctxt "options.language"
 msgid "Language"
@@ -5240,6 +5290,26 @@ msgctxt "options.run_timer.help"
 msgid "Show the time that counts towards your best time."
 msgstr "Mostra o tempo que conta para o seu recorde."
 
+#. Options > Display. One line for how local players share a screen.
+msgctxt "options.split_screen"
+msgid "Split screen"
+msgstr "Tela dividida"
+
+#. Split screen. Short choice. Nearby players share a view.
+msgctxt "options.split_screen.1"
+msgid "Dynamic"
+msgstr "Dinâmica"
+
+#. Split screen. Short choice. Each local player keeps a separate view.
+msgctxt "options.split_screen.2"
+msgid "Always split"
+msgstr "Sempre"
+
+#. Options > Display. Two lines below Split screen, or seven beside it on a phone.
+msgctxt "options.split_screen.help"
+msgid "In local co-op, Dynamic joins views up close. Always split keeps them apart."
+msgstr "No modo local, “Dinâmica” une as telas quando vocês se aproximam. “Sempre” as separa."
+
 msgctxt "options.gore"
 msgid "Blood and remains"
 msgstr "Sangue e corpos"
@@ -5255,6 +5325,26 @@ msgstr "Tela cheia"
 msgctxt "options.full_screen.help"
 msgid "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."
 msgstr "Usa a tela inteira ou uma janela. F11 e Alt+Enter também alternam."
+
+#. Short row label in Options > Display on Android.
+msgctxt "options.rotation"
+msgid "Rotation"
+msgstr "Rotação"
+
+#. Let the screen turn with the device. One word in the Rotation row.
+msgctxt "options.rotation.1"
+msgid "Automatic"
+msgstr "Automática"
+
+#. Keep the current screen orientation. One word in the Rotation row.
+msgctxt "options.rotation.2"
+msgid "Locked"
+msgstr "Bloqueada"
+
+#. Options > Display on Android. Two lines below the Rotation row.
+msgctxt "options.rotation.help"
+msgid "Let the screen turn with your device, or lock it as it is now."
+msgstr "Deixe a tela girar com o aparelho ou fixe a orientação atual."
 
 msgctxt "options.smooth_motion"
 msgid "Smooth motion"

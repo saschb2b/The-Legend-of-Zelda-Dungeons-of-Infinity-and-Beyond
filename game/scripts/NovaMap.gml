@@ -104,24 +104,27 @@ function NovaMap_Init(map_owned, compass_owned) {
 }
 
 // Whether a room is on the map, as Map_Init and Map_UpdateExploredRooms decide it
-function NovaMap_Shows(_RoomIndex) {
+function NovaMap_Shows(_RoomIndex, have_map) {
     var village = TemplateCheck(_RoomIndex, RoomTemplateClass.Village, RoomTemplateClass_Village.House);
     var house = village || TemplateCheck(_RoomIndex, RoomTemplateClass.Mines, RoomTemplateClass_Mines.House);
     if (Room.Visited && (!house || global.Level.Index == DungeonLevel.Start)) return true;
-    if (!MapOwned || house || Room.Secret != -1) return false;
-    if (!global.Level.IsBossLevel && TemplateCheck(_RoomIndex, RoomTemplateClass.Other, RoomTemplateClass_Other.Boss)) return false;
+    if (!have_map || house || Room.Secret != -1) return false;
+    // A rotated floor can have several possible boss rooms. Only one was drawn.
+    if ((!global.Level.IsBossLevel || _RoomIndex != global.Level.RoomIndex_Boss)
+        && TemplateCheck(_RoomIndex, RoomTemplateClass.Other, RoomTemplateClass_Other.Boss)) return false;
+    if (!sprite_exists(Room.MapSpr)) return false;
     if (global.Level.Index != DungeonLevel.Mines) return true;
     var cave = Room.GridY >= 5 || (Room.GridY == 4 && Room.GridX != 4 && Room.GridX != 5);
     return !cave && !(Room.GridX == 5 && Room.GridY == 1);
 }
 
-function NovaMap_Area() {
+function NovaMap_Area(have_map = MapOwned) {
     var left = 256;
     var top = 256;
     var right = 0;
     var bottom = 0;
     for (var _RoomIndex = 0; _RoomIndex < global.Level.RoomCount; _RoomIndex++) {
-        if (!NovaMap_Shows(_RoomIndex)) continue;
+        if (!NovaMap_Shows(_RoomIndex, have_map)) continue;
         left = min(left, Room.MapX);
         top = min(top, Room.MapY);
         right = max(right, Room.MapX + Room.MapW);
@@ -132,16 +135,16 @@ function NovaMap_Area() {
 }
 
 // The rooms in the colours of the flat map, for shd_NovaMap. Doors are red where one has been and green elsewhere.
-function NovaMap_DrawRooms() {
+function NovaMap_DrawRooms(have_map = MapOwned, have_compass = CompassOwned) {
     var world = matrix_get(matrix_world);
     matrix_set(matrix_world, matrix_build_identity());
     if (!surface_exists(global.MapSurface)) global.MapSurface = surface_create(256, 256);
     surface_set_target(global.MapSurface);
     draw_clear_alpha(c_black, 0);
-    if (MapOwned) draw_sprite(global.Level.Map_Sprite_All, 0, 0, 0);
+    if (have_map) draw_sprite(global.Level.Map_Sprite_All, 0, 0, 0);
     draw_sprite(global.Level.Map_Sprite_Explored, 0, 0, 0);
-    if (CompassOwned) {
-        if (MapOwned) draw_sprite_ext(global.Level.Map_Sprite_Doors_All, 0, 0, 0, 1, 1, 0, c_lime, 1);
+    if (have_compass) {
+        if (have_map) draw_sprite_ext(global.Level.Map_Sprite_Doors_All, 0, 0, 0, 1, 1, 0, c_lime, 1);
         draw_sprite_ext(global.Level.Map_Sprite_Doors_Explored, 0, 0, 0, 1, 1, 0, c_red, 1);
     }
     surface_reset_target();

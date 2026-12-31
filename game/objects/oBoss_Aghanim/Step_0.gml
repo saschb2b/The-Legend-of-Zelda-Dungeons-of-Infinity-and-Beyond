@@ -79,6 +79,7 @@ if(State != EnemyState.Killed && Energy <= 0){
 
 	global.Time_PlayingTotalEnd = Time_PlayingTotal();
 	global.GameBeaten = true;
+	NovaOpen_Victory();
 
 	Enemy_UpdateState(EnemyState.Killed);
 	with(oLink){

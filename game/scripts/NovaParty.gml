@@ -32,13 +32,14 @@
 #macro NovaPartyGlow 42      // and so long that flashes up
 #macro NovaPartyPocket 1200  // more places than this, eight by eight pixels each, are no pocket
 
+// `step`: one count for all heroes, so a group in flight moves only once.
 // `wish`: the slot of a controller or NovaPartyKeys, and `waits` how long it is still heard. `comes`: where each of them came in last, and when, as [x, y, time], or got up, with his colour.
 // `heroes`: their oLinks by their places, or noone. `goes`: all of them go through the same door now, and `row` in which order (NovaPartyDoors.gml), of which one hears `tickets`.
 // `descends`: they are on their way to the next floor. `sleeps`: all are in the tent. `lonely`: the last one has gone, and the first one may stand where only he could get him out.
 // `saved`: what those had who played along when the adventure was saved, until they are there again. `calm`: for so many steps all who are in the room of this one have been there.
 // `loud`: how loud the music is, 1 alone. `lit`: the slots of the controllers that shine in their colours. `song`: the fairies' one for whoever gets up, for `sings` more steps
 // `knocked`: when somebody has last pressed a button for whom there was no place
-global.NovaParty = {wish: -1, waits: 0, comes: array_create(NovaPartyMost, undefined), heroes: array_create(NovaPartyMost, noone), goes: false, row: [], tickets: 0, descends: false, sleeps: false,
+global.NovaParty = {step: 0, wish: -1, waits: 0, comes: array_create(NovaPartyMost, undefined), heroes: array_create(NovaPartyMost, noone), goes: false, row: [], tickets: 0, descends: false, sleeps: false,
     lonely: false, saved: [], calm: array_create(NovaPartyMost, 0), loud: 1, lit: array_create(NovaPartyMost, -1), song: noone, sings: 0, knocked: -10000};
 
 function NovaParty_IsOn() { return beyond_party_size() > 1; }
@@ -100,6 +101,11 @@ function NovaParty_WhoIsAway() {
 
 // In each step, in the moment of each hero, before anything else of his
 function NovaParty_Step() {
+    if (global.NovaOpenGame != undefined) {
+        NovaOpen_Step();
+        return;
+    }
+    if (beyond_party_now() == 0 && NovaParty_IsOn()) global.NovaParty.step++;
     NovaPartyScene_Step();
     if (NovaParty_IsOn()) {
         NovaPartyPads_Shine();

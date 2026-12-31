@@ -6,6 +6,7 @@
 #pragma once
 
 #include <array>
+#include <memory>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -41,6 +42,8 @@
 #include "world/world.h"
 
 namespace beyond {
+
+namespace dungeon { class Trial; }
 
 struct Engine {
     Engine(Game the_game, Drawing& the_drawing, Mixer& the_mixer, Files& the_files, Input& the_input, Window& the_window, Clock& the_clock,
@@ -102,6 +105,7 @@ struct Engine {
     std::vector<Value> said; // those of them that scripts have asked for and that are always the same (library/said.h)
     const Options& options;
     Session session;
+    std::shared_ptr<dungeon::Trial> open_dungeon;  // only the isolated, staged game can start one
     Outfits outfits;
     // Both scripts count the same steps from the host's clock, wherever the guest lives.
     struct SharedTime {

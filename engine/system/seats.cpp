@@ -45,6 +45,7 @@ bool Seats::any_of_theirs(Asks asks) const {
 // Whether nobody has this in his hands, and what is pressed there says that somebody has come.
 bool Seats::is_further(int slot) const {
     if (is_apart_ || slot < 0 || slot == hand_ || slot == taken_up_ || player_of(slot) > 0) return false;
+    if (shared_ != kNone && (slot == shared_ || (hand_ == kNone && slot != kKeys))) return false;
     // What the first one had before he touched the keys is still his.
     if (slot != kKeys && several()) return slot != former_ || hand_ != kKeys;
     if (!is_open_ || in_page_ || hand_ == kNone) return false;
@@ -71,6 +72,9 @@ void Seats::follow(const Controllers& controllers, const Keyboard& keyboard, int
     for (int slot = 0; slot < Controllers::kSlots; slot++) {
         if (controllers.is_touch(slot)) touch_ = slot;
     }
+    // Keep his real controller in hand for invitations and joins while the game reads the buttons on the screen.
+    shared_ = controllers.shares_touch() ? touch_ : kNone;
+    if (shared_ != kNone && hand == shared_) hand = hand_ == kKeys ? kNone : hand_;
     since_ = std::min(since_ + 1, kNever);
     if (closed_ > kInMenu && !several()) used_ = 0;
     const int now = hand == kKeys || controllers.connected(hand) ? hand : kNone;
