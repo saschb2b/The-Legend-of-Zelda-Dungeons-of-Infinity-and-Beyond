@@ -7,6 +7,7 @@
 #include <string>
 
 #include "core/line_words.h"
+#include "core/reading_order.h"
 #include "core/text.h"
 #include "language/keys.h"
 #include "library/engine.h"
@@ -254,6 +255,15 @@ Value beyond_plain(Call& call) {
     return plain;
 }
 
+Value beyond_right_to_left(Call& call) { return right_to_left(call.text(0)); }
+
+// The scripts split this into runs only after the marks have travelled with their words.
+Value beyond_visual_line(Call& call) {
+    const std::string_view text = call.text(0);
+    if (!right_to_left(text)) return call[0];
+    return visual_line(text, true);
+}
+
 // Undefined where the ordinary split at spaces suffices.
 Value beyond_line_words(Call& call) {
     const auto words = line_words(call.text(0));
@@ -280,6 +290,8 @@ Value beyond_line_end(Call& call) {
 }
 
 const Function said_functions[] = {
+    {"beyond_right_to_left", 1, 1, beyond_right_to_left},
+    {"beyond_visual_line", 1, 1, beyond_visual_line},
     {"beyond_line_end", 4, 4, beyond_line_end},
     {"beyond_line_words", 1, 1, beyond_line_words},
     {"Say", 1, kAnyNumber, say_one},

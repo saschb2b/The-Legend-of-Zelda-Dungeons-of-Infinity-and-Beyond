@@ -34,6 +34,10 @@ TouchLetters letters() {
 
 // So wide a browser makes them, with "letter-spacing: .06em".
 void check_words() {
+    TouchLetters hebrew;
+    hebrew.read("ת 600\nי 200\nק 600\n");
+    const TouchWord bag = hebrew.write("תיק");
+    check(bag.letters.size() == 3 && bag.letters[0].cell == 2 && bag.letters[2].cell == 0, "the bag on the glass reads from right to left");
     const TouchLetters all = letters();
     const TouchWord pause = all.write("Pause");
     check(near(pause.width, 3.435f) && near(all.write("BAG").width, 2.246f) && near(all.write("Status").width, 3.926f), "words are as wide as in a browser");

@@ -83,7 +83,7 @@ What somebody has *made* of a text, by cutting it into lines or painting it into
 
 ### Japanese letters
 
-Each build reads the texts of the game in `game/text/ja.po`, even while the language is being tried. `tools/letter_pages.py` takes just those signs from `game/pictures/letters_ja.png`, in the order of the file beside it. One grey row holds the ink and shade at 20 × 20 each, then the distances for headings and words in the world at 40 × 40 each. The four colours, the small letters and the first page use the same ink. Touch labels use the last of the three drawings. The same goes for `ko`, `zh-Hans`, `zh-Hant` and `ru`. Everybody gets the signs for the language list. The rest is read only when the player chooses that language. A sign may be written differently in another region. The local drawing comes first when the menu names have a drawing of it too.
+Each build reads the texts of the game in `game/text/ja.po`, even while the language is being tried. `tools/letter_pages.py` takes just those signs from `game/pictures/letters_ja.png`, in the order of the file beside it. One grey row holds the ink and shade at 20 × 20 each, then the distances for headings and words in the world at 40 × 40 each. The four colours, the small letters and the first page use the same ink. Touch labels use the last of the three drawings. The same goes for `ko`, `zh-Hans`, `zh-Hant`, `ru` and `he`. Everybody gets the signs for the language list. The rest is read only when the player chooses that language. A sign may be written differently in another region. The local drawing comes first when the menu names have a drawing of it too.
 
 The Russian capitals and small letters have eleven and eight rows of ink, as in the original. `tools/letters_ru.txt` supplies the strokes that differ from Latin. The right edge of the ink determines their advance, including in the headings and on touch buttons. Keep `LetterPages::advance` and `letter_pages.advance` together.
 
@@ -114,6 +114,16 @@ python3 engine/tools/letters.py --pages game/text/ru.po game/text/ko.po game/tex
 ```
 
 For another language with square signs, add its name to `NAMES` in `letter_pages.py` and its fonts to `make_rows` in `letters.py`, then make its drawings the same way.
+
+### Hebrew
+
+The 27 unpointed letters, including final forms, have our own drawings. The pixels for Classic are in `tools/letters_he.txt`. Clear and headings use the strokes in `tools/letters_he.py`. Like Cyrillic they are measured to the last stroke. To redraw a sheet, move both `letters_he` files out of `game/pictures` and run `python3 engine/tools/letters.py --pages game/text/he.po` with Pillow. No font files are needed.
+
+Keep [the translation](../../game/text/he.md) in reading order. Break lines and choose plural forms before drawing them. `core/reading_order.cpp` handles lines with Hebrew letters. It keeps Latin phrases, paths and signed numbers together. The digits on the treasure map have lines of their own and stay in order. A line with no Hebrew stays as it was.
+
+The first page, touch labels and ordinary drawing ask for this order themselves. Scripts use `beyond_visual_line` before splitting a line into gold words, buttons and kerned runs. `beyond_draw_letters` draws a run already in screen order. Each answer has its own run so its arrow and touch area stay with it. Speech starts at the right and appears towards the left. Short notices still stand in the middle.
+
+For a quick check, use `shot sword --at 1:4 --language he --do "215 call NovaUI_Say sword" --shots 265` and again with `--quality 0`. Try `map`, `warning` and `grave` in place of `sword` to check the number sequence and both arrows.
 
 ### Where lines end
 

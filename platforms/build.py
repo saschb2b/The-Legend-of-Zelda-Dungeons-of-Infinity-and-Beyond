@@ -292,9 +292,11 @@ def catalogue_pages(online):
     extra = linux_words()
     folder = ROOT / 'game/text'
     languages = {file.stem.split('.')[1] for file in folder.glob('site.*.json')}
+    # A translation can reach the game before the website. In that case the catalogue supplies its own paragraphs.
     pages = {}
-    for code in ['en', *sorted(languages - {'en'})]:
-        page = json.loads((folder / f'site.{code}.json').read_text(encoding='utf-8'))
+    local = {code for code, entry in extra.items() if 'intro' in entry}
+    for code in ['en', *sorted((languages | local) - {'en'})]:
+        page = json.loads((folder / f'site.{code}.json').read_text(encoding='utf-8')) if code in languages else extra[code]
         join = '' if code in ('ja', 'zh-Hans', 'zh-Hant') else ' '
         pages[locale_of(code)] = {
             'game': page['intro'] + join + page['runs.rules'],
@@ -400,7 +402,7 @@ def windows(version, program=None, out=DIST):
 
 # The languages that NSIS has its own words for, as it calls them. In others the installer speaks English.
 OF_INSTALLER = {'en': 'English', 'ca': 'Catalan', 'cs': 'Czech', 'cy': 'Welsh', 'da': 'Danish', 'de': 'German', 'es': 'Spanish', 'et': 'Estonian', 'eu': 'Basque',
-                'fi': 'Finnish', 'fr': 'French', 'gl': 'Galician', 'hr': 'Croatian', 'hu': 'Hungarian', 'is': 'Icelandic', 'it': 'Italian', 'ja': 'Japanese', 'lt': 'Lithuanian',
+                'fi': 'Finnish', 'fr': 'French', 'gl': 'Galician', 'he': 'Hebrew', 'hr': 'Croatian', 'hu': 'Hungarian', 'is': 'Icelandic', 'it': 'Italian', 'ja': 'Japanese', 'lt': 'Lithuanian',
                 'lv': 'Latvian', 'nb': 'Norwegian', 'nl': 'Dutch', 'pl': 'Polish', 'pt': 'Portuguese', 'pt-BR': 'PortugueseBR', 'ro': 'Romanian', 'sk': 'Slovak',
                 'sl': 'Slovenian', 'sv': 'Swedish', 'tr': 'Turkish', 'ru': 'Russian', 'ko': 'Korean', 'zh-Hans': 'SimpChinese', 'zh-Hant': 'TradChinese'}
 
@@ -506,6 +508,7 @@ def ios_privacy(language='en'):
         'de': 'Finde Freunde in deinem Heimnetz, um zusammen zu spielen.',
         'es': 'Busca amigos en tu red local para jugar juntos.',
         'fr': 'Retrouve tes amis sur ton réseau local pour jouer ensemble.',
+        'he': 'חיפוש חברים ברשת הביתית כדי לשחק יחד.',
         'pt-BR': 'Encontre amigos na sua rede local para jogar juntos.',
         'ja': '同じネットワークにいる友だちを見つけて、一緒に遊びます。',
     }

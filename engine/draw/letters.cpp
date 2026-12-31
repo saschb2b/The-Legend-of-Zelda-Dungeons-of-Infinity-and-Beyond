@@ -94,8 +94,8 @@ void LetterPages::read(const Archive& pack, const std::string& code, bool pixels
 int LetterPages::advance(size_t index, std::string_view sprite) const {
     const bool title = sprite == "sNovaSerif", smooth = title || sprite == "sNovaSans";
     if (signs[index] == 0x3000) return smooth ? 17 : 6;
-    if (signs[index] >= 0x400 && signs[index] <= 0x4ff) {
-        // Cyrillic, as in tools/letter_pages.py. Measure to the rightmost stroke, leaving room before the next.
+    if ((signs[index] >= 0x400 && signs[index] <= 0x4ff) || (signs[index] >= 0x5d0 && signs[index] <= 0x5ea)) {
+        // Cyrillic and Hebrew, as in tools/letter_pages.py. Measure to the rightmost stroke, leaving room before the next.
         const uint8_t* source = smooth ? (title ? heading : world).data() + index * 1600 : pixels.data() + index * 800;
         const int size = smooth ? 40 : 20;
         int right = 0;

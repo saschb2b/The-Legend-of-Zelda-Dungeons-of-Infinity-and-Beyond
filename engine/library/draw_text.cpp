@@ -33,6 +33,12 @@ Value draw_text(Call& call) {
     drawing(call).text(call.real(0), call.real(1), call.text(2));
     return {};
 }
+// A run of letters in screen order, from beyond_visual_line. Never turn its Hebrew a second time.
+Value beyond_draw_letters(Call& call) {
+    const double scale = call.real(3);
+    drawing(call).text_ext_transformed(call.real(0), call.real(1), call.text(2), -1, -1, scale, scale, 0, true);
+    return {};
+}
 Value draw_text_ext(Call& call) {
     drawing(call).text_ext(call.real(0), call.real(1), call.text(2), call.real(3), call.real(4));
     return {};
@@ -90,6 +96,7 @@ const Function draw_text_functions[] = {
     {"draw_set_halign", 1, 1, draw_set_halign},
     {"draw_get_halign", 0, 0, draw_get_halign},
     {"draw_set_valign", 1, 1, draw_set_valign},
+    {"beyond_draw_letters", 4, 4, beyond_draw_letters},
     {"draw_text", 3, 3, draw_text},
     {"draw_text_ext", 5, 5, draw_text_ext},
     {"draw_text_transformed", 6, 6, draw_text_transformed},

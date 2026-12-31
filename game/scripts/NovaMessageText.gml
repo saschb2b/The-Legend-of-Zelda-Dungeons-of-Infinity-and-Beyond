@@ -129,11 +129,11 @@ function NovaMessage_ReadRows(message, box) {
         var width = NovaUI_RunsWidth(runs, 1);
         // The name of a key may be longer than the word that stood there
         var size = min(1, NovaMessageLine / max(width, 1));
-        message.rows[i] = {runs: runs, width: width * size, size: size, colour: title ? NovaGold : NovaCream, middle: false, line: i, price: undefined, shown: 0};
+        message.rows[i] = {runs: runs, width: width * size, size: size, colour: title ? NovaGold : NovaCream, middle: false, rtl: beyond_right_to_left(lines[i]), line: i, price: undefined, shown: 0};
     }
     message.most_rows = 1;
     for (var page = 0; page < pages; page++) message.most_rows = max(message.most_rows, NovaMessage_RowsOf(message, page).count);
-    // Speech begins at the left, a sign or a short word of the game itself stands in the middle
+    // Speech begins at the reading edge, a sign or a short word of the game itself stands in the middle
     if (box.CenterText || (name == "" && (pages == 1 || message.most_rows == 1) && !box.NovaTitle)) for (var i = 0; i < count; i++) message.rows[i].middle = true;
 }
 
