@@ -154,7 +154,7 @@ function NovaOver_Reach(over, i) {
 function NovaOver_DrawHint(layout, part) {
     var hint = {binding: NovaConfirmBinding(), label: Say("menus.hint.select")};
     if (!NovaTouch_There()) {
-        NovaPrompt_DrawRow(layout, [hint], part, false, true);
+        NovaPrompt_DrawRow(layout, [hint], part, false, true, global.NovaExplorer);
         return;
     }
     NovaUI_BeginOver();

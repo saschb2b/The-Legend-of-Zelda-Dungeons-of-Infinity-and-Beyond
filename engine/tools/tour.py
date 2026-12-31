@@ -411,7 +411,7 @@ WALKS = {
     'taps-phone-late': ('book', MENU, '''
         +60 80,136~50 +160 =menu_players_row_0 365,241~50 +160 =menu_home_row_2 80,205~50 +160 =menu_options_Game_row_0 X +160 =asks_row_0 200,116~50 +160 down +80 =options_Game_row_1 365,241~50 +160 =menu_home_row_4'''),
     'taps-phone-game': (None, play(0, 6), MANY_THINGS + '''
-        SELECT +12 @pause 110,182>110,48~16 +35 110,164 =pause_row_3_asks_row_0 @start-over 200,117 =pause_row_3 110,198 =pause_row_4_asks_row_0 @quit 200,120 =pause_row_4 110,46>110,192~16 +35 110,58 =pause_options_Game_row_0 365,241 =pause_row_1 110,22 +12 =playing
+        SELECT +12 @pause 110,182>110,48~16 +35 110,124 =pause_row_3_asks_row_0 @start-over 200,117 =pause_row_3 110,164 =pause_row_4_asks_row_0 @quit 200,120 =pause_row_4 110,46>110,192~16 +35 110,58 =pause_options_Game_row_0 365,241 =pause_row_1 110,22 +12 =playing
         [spawn oSave] +20 =saved_row_0 @saved 300,89 +12 =playing'''),
     # Somebody makes the buttons larger over the game, which is seen meanwhile, takes the D-pad, and has everything as before with Defaults
     'taps-phone-glass': (None, play(0, 6), '''[room 3] [clear] +20 @before SELECT +12 110,58 =pause_options_Game_row_0 222,13 =options_Controls_row_0_at_1 151,48 =Controls_row_0_at_0 @way

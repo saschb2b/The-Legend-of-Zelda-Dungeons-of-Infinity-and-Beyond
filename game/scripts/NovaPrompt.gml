@@ -68,11 +68,11 @@ function NovaPrompt_Corner(layout, scale) {
 
 // Several of them there. `above`: at the screens of the arcade, which reach further down. On a phone that takes the upper edge, where neither
 // hearts nor counters are then. `on_page`: beside the letters of a page
-function NovaPrompt_DrawRow(layout, prompts, alpha = 1, above = false, on_page = false) {
+function NovaPrompt_DrawRow(layout, prompts, alpha = 1, above = false, on_page = false, menu_letters = false) {
     var scale = NovaStatus_Scale(layout);
     if (on_page) NovaUI_Begin(layout.stage_left, layout.stage_top, scale);
     else NovaUI_BeginWorld(layout.stage_left, layout.stage_top, scale);
-    if (on_page && global.NovaExplorer && instance_exists(oLinkDeath)) global.NovaUI.lettering = global.NovaMenuText;
+    if (menu_letters) global.NovaUI.lettering = global.NovaMenuText;
     var corner = NovaPrompt_Corner(layout, scale);
     var left = 14, right = corner[0], y = corner[1];
     var front = (NovaArcadeFront_RightEnd(layout) - layout.stage_left) / scale - 5;

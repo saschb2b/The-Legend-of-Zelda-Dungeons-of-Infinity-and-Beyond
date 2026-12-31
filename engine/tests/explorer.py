@@ -98,6 +98,39 @@ def run(given):
         assert friend in said
         print('The first player brings back both bags, also before the second controller returns.')
 
+    with tempfile.TemporaryDirectory() as folder:
+        one = Player(given, folder, 14)
+        # Simulate a card that refuses the replacement. Do not send the player away.
+        (one.folder / 'pause-0.new').mkdir()
+        said = one.play([*EXPLORE, '530 state'], pause(5), steps=545)
+        check(said, 'Adventure: save failed', '530 pause row 19')
+        (one.folder / 'pause-0.new').rmdir()
+        check(one.play(MENU, CONTINUE, steps=150), '130 playing; floor 1 room 3', 'hearts 4/4 rupees 0')
+        print('A failed write leaves Pause open and the entrance intact.')
+
+    with tempfile.TemporaryDirectory() as folder:
+        one = Player(given, folder, 14)
+        said = one.play([*EXPLORE, '240 save 6', '600 spawn oSave', '720 state'], press(730, DOWN, CONFIRM), steps=890)
+        check(said, '720 saved row 0')
+        assert not (one.folder / 'room-0').exists()
+        said = one.play(['2 menu', '50 state', '350 state', '356 get global NovaExplorer'], CONTINUE, steps=400)
+        check(said, '50 menu home row 0 Continue', '350 playing; floor 5 room 0', 'rupees 123', '356 global NovaExplorer 1')
+        print('A tent keeps Explorer’s Path.')
+
+    with tempfile.TemporaryDirectory() as folder:
+        one = Player(given, folder, 14)
+        boss = ['2 play 0', '16 floor 13', '17 set global NovaExplorer 1', '262 room 1', '1030 state']
+        talk = [(at, (at // 54) % 2, at + 3) for at in range(550, 1050, 54)]
+        said = one.play([*boss, '1100 call HealthAdd -80', '1500 state', '1620 state'], talk + press(1520, CONFIRM), steps=1640)
+        check(said, '1030 playing; floor 13 room 1', '1500 over row 0', '1620 dialogue; floor 13 room 1', 'hearts 4/4 rupees 0')
+        said = one.play([*boss, '1051 set oBoss_Aghanim Energy 0', '2700 get global GameBeaten'],
+                        talk + press(1750, 0) + press(1858, CONFIRM), steps=2720)
+        check(said, '2700 global GameBeaten 1')
+        assert not (one.folder / 'room-0').exists()
+        said = one.play(['2 menu', '50 state', '53 get global Users'], steps=60)
+        check(said, '50 menu home row 0 New adventure', 'NovaExplored : 1', 'Stats : [ 0,0,0,1,0,0,0,0 ]')
+        print('The last boss can be retried. Victory counts separately and closes the adventure.')
+
     assert not stairs.wrong
 
 
