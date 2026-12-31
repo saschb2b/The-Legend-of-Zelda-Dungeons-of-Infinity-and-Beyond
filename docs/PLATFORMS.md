@@ -93,7 +93,7 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 **Options > Display > Split screen** starts on **Dynamic**. You share a view when you are close and get separate views when you go your own ways. Choose **Always split** to keep a view each, even when you fight side by side. With three views the fourth space shows the floor map. You still share the pool table and story scenes.
 
-**Touch buttons with a controller.** During a shared-screen adventure, touching the game can bring the buttons back. Pressing one while the controller is in use can add a second player. You can tap a menu without bringing the buttons back.
+**Touch buttons with a controller.** Tap during play to bring back the buttons. Tapping a menu still chooses what you touch. On Android the screen and your controller play the same hero. Press a button or push a stick on your controller to hide the touch buttons again. A friend can join with another controller. On other touch screens a friend can also join by using the touch buttons while you play with the controller.
 
 **On separate devices**, up to four of you can play. Everyone needs the same version. On the same home network, use the installed game. Over the internet, use the Windows, macOS or Linux download.
 
