@@ -295,17 +295,20 @@ bool Things::find_stand(Instance& instance, const Layer& layer, Stand& stand) {
     stand.middle = middle;
     const int floor = floor_of(instance, level);
     const RoomModel* const room = rooms_.room_at(middle, foot);
+    const bool tall = room && room->relief.tall;
+    // From above, keep a flying enemy on its course. The nearest wall face can change from one step to the next at a corner.
+    const bool crosses_walls = type.stays && level == kLevelHighest && !AllAround::is_on() && read(instance, known_.ignore_walls) > 0;
     // A ghost belongs to the upper floor, which brings him over everything in the flat picture, even where there is only the lower one.
-    const bool is_over_none = type.spirit > 0 && room && room->relief.tall;
+    const bool is_over_none = type.spirit > 0 && tall;
     if (is_over_none) stand.level = kLevelLower;
-    stand.low = is_over_none || floor == kFloorLower || (floor == kFloorBoth && rooms_.is_low(middle, foot));
-    stand.tall = stand.low && room && room->relief.tall;
+    stand.low = is_over_none || (crosses_walls && tall) || floor == kFloorLower || (floor == kFloorBoth && rooms_.is_low(middle, foot));
+    stand.tall = stand.low && tall;
 
     if (instance.object == house_door_ && rooms_.is_dark(middle, instance.y + 1)) return false;  // the game shows no door there either
     // A sign hangs on a house, and a switch lies on the plate of a pot.
     const bool painted = type.kind == ThingType::kPainted;
     stand.raised = painted && type.placed && rooms_.find_roof(middle, end - 2, stand.spot);
-    if (!stand.raised) stand.raised = rooms_.find_spot(middle, end - 2, stand.low, stand.spot) && (stand.spot.step || (type.placed && !painted));
+    if (!stand.raised && !crosses_walls) stand.raised = rooms_.find_spot(middle, end - 2, stand.low, stand.spot) && (stand.spot.step || (type.placed && !painted));
     if (stand.raised) {
         if (stand.spot.foot == end - 2) stand.spot.foot += 2, stand.spot.y += 2;
         const double rise = stand.spot.z - (stand.low ? kLowerFloor : 0);
@@ -330,7 +333,7 @@ bool Things::find_stand(Instance& instance, const Layer& layer, Stand& stand) {
     // The picture of a hole in a wall is not cut out, so he is drawn over it.
     if (stand.gate && stand.gate->hole) stand.spot.order = std::max(order, stand.gate->y + Door::kDeep + 2);
     if (!stand.gate) {
-        place(type, foot, end, stand);
+        if (!crosses_walls) place(type, foot, end, stand);
         if (floor == kFloorBoth) stand.spot.z = glide(instance, kHeight, stand.spot.z);
         // What flies over a table is in front of it.
         Spot table;

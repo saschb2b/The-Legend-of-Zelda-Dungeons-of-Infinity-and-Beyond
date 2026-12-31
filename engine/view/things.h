@@ -325,7 +325,7 @@ private:
     struct Known {  // the game's own variables
         explicit Known(Names& names);
         Name foot, width, height, floor, state, colour, lit, lighting, which, shows_price, price, player, player_foot, pusher, leaves, load, ring,
-            screen, front, prizes, timer, blinks, shield, rod, facing, picked_up, spawns, high, holds, moved, up, drawn_at, flashes, stopped, stoned;
+            screen, front, prizes, timer, blinks, shield, rod, facing, picked_up, spawns, high, holds, moved, up, drawn_at, flashes, stopped, stoned, ignore_walls;
     };
     const Known known_;
     const SwitchRing low_walls_;

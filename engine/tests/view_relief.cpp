@@ -3,18 +3,26 @@
 #include <array>
 #include <cmath>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "system_checks.h"
+#include "view/arcade_scenes.h"
 #include "view/height_map.h"
 #include "view/relief.h"
+#include "view/things.h"
 #include "view/wall_faces.h"
 #include "view/wall_stones.h"
+#include "world/world.h"
 
 using namespace beyond;
+
+namespace beyond {
+struct Engine {};  // No calls to the library.
+}  // namespace beyond
 
 namespace {
 
@@ -132,6 +140,46 @@ void test_walls() {
     check(relief.find_place(pixels(28.99), pixels(14), false, place) && is_near(place.x, pixels(26) + Walls::kAside, 0.1),
           "a wall at the side leans back more, so that it is seen");
     check(relief.walls->find_foot(pixels(16), pixels(4), place) && is_near(place.y, pixels(6)) && place.z == 0, "and one can ask where it stands");
+}
+
+// At the north-west corner, the nearest wall face changes in a single step.
+void test_flight(bool lower) {
+    Game game;
+    game.objects.emplace_back().name = "oEnemy";
+    Memory memory;
+    Engine engine;
+    Scripts scripts(memory, engine);
+    Drawing drawing;
+    World world(game, memory, scripts, drawing);
+    scripts.load(game);
+    scripts.set_instances(world);
+    RoomModels rooms(world, drawing.graphics);
+    auto room = std::make_unique<RoomModel>();
+    room->right = pixels(32);
+    room->bottom = pixels(28);
+    room->relief = build(hall('#', lower ? '_' : '.'));
+    rooms.show(std::move(room));
+    const ArcadeScenes games(game);
+    Things things(world, rooms, games);
+    Instance& enemy = world.create(0, 0, 0, 100.0f);  // ObjsHighest
+    const Layer& layer = *world.layers.find(enemy.lies_on);
+    const auto at = [&](double along) {
+        enemy.x = pixels(4) + along;
+        const double foot = pixels(4) - along;
+        enemy.y = foot - 12;
+        enemy.set("y_base", foot);
+        Stand stand;
+        things.begin();
+        check(things.find_stand(enemy, layer, stand) && stand.level == kLevelHighest, "the enemy is drawn above the room");
+        return stand.spot;
+    };
+    enemy.set("IgnoreWalls", 1);
+    for (const double along : {-1.0, 0.0, 1.0, 0.0, -1.0}) {
+        const Spot spot = at(along);
+        check(spot.aside == 0 && spot.y == spot.foot && spot.z == (lower ? kLowerFloor : 0), "a flying enemy keeps its course across the corner");
+    }
+    enemy.set("IgnoreWalls", 0);
+    check(at(-1).aside > 0 && at(1).y > pixels(4), "the two faces still carry an enemy that follows the wall");
 }
 
 // The nearest floor to every place in a wall, once more by asking all tiles around it. The walls themselves look only as far as they have to.
@@ -559,6 +607,8 @@ void test_matter() {
 
 int main() {
     test_walls();
+    test_flight(false);
+    test_flight(true);
     test_nearest_floor();
     test_room_beside();
     test_floor();
