@@ -9,16 +9,16 @@ namespace {
 
 Session& session(Call& call) { return call.engine().session; }
 
-Value can(Call& call) {
+// The Xbox UWP package allows downloads but lacks private network access.
 #if defined(BEYOND_XBOX)
-    // The UWP package can download the game but has no permission to accept invitations or use the home network.
-    (void)call;
-    return 0;
+constexpr bool kNetworkPlay = false;
 #else
-    return session(call).can() ? 1 : 0;
+constexpr bool kNetworkPlay = true;
 #endif
-}
-Value at_home(Call& call) { return session(call).at_home() ? 1 : 0; }
+
+Value can(Call& call) { return kNetworkPlay && session(call).can() ? 1 : 0; }
+Value at_home(Call& call) { return kNetworkPlay && session(call).at_home() ? 1 : 0; }
+Value internet(Call& call) { return kNetworkPlay && session(call).online() ? 1 : 0; }
 Value firewall(Call& call) {
 #if defined(_WIN32) && !defined(BEYOND_XBOX)
     return session(call).waiting_for_knock(Clock::now());
@@ -27,7 +27,6 @@ Value firewall(Call& call) {
     return false;
 #endif
 }
-Value internet(Call& call) { return session(call).online() ? 1 : 0; }
 Value allowed(Call& call) { return session(call).allowed() ? 1 : 0; }
 Value returns(Call& call) { return static_cast<double>(call.engine().window.returns()); }
 Value settings(Call& call) {

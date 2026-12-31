@@ -154,7 +154,8 @@ FIRST_PRESS = THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 
 WALKS = {
     # On a copy without network play, Options follows the one co-op row. A second controller joins only in play.
     'together-offline': (None, MENU, """down*2 =home_row_2_Split-screen_co-op @home down =home_row_3_Options up A =together_couch_off =row_0_New_adventure @couch
-        A =menu_setup_row_3 B =together_couch_off B =home_row_2_Split-screen_co-op A A A +400 =playing =seats_0_light_1 2START +60 =seats_0_1_light_-1"""),
+        A =menu_setup_row_3 B =together_couch_off B =home_row_2_Split-screen_co-op A A A +400 =playing =seats_0_light_1
+        SELECT +12 down*3 =pause_row_17 @no-invite B +12 =playing 2START +60 =seats_0_1_light_-1"""),
     'together-home': (None, MENU, """down*2 =home_row_2_Split-screen_co-op A =together_couch_off @couch B =home_row_2_Split-screen_co-op
         down =home_row_3_LAN_co-op @home A =together_choose_off @choose down A =wheels_off @wheels B =together_choose_off =row_1 B =home_row_3_LAN_co-op"""),
     'together-title': (None, MENU, """down*3 =home_row_3_Online_co-op @home A =together_choose_off =row_0 @choose down @join up A +300 =pause_together_host_open @waiting
