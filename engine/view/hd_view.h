@@ -311,7 +311,8 @@ private:
     TiltedCamera::Point ahead() const;  // how far this view's is ahead of it, between two rooms
     bool is_low(double x, double y) const;
     double global(Name name, double otherwise) const;
-    bool wants_around() const { return global(around_, 1) > 0.5 && has_time_around(); }
+    bool is_full_view() const { return global(extended_view_, 0) < 0.5; }
+    bool wants_around() const { return global(around_, 1) > 0.5 && global(extended_view_, 0) < 1.5 && has_time_around(); }
 
     World& world_;
     Drawing& drawing_;
@@ -355,7 +356,7 @@ private:
     double flown_ = 1;                  // how far the eye has come on its way there, from 0 to 1,
     bool is_fine_ = true;               // with more pixels than the largest screens have,
     double aspect_ = 16.0 / 9;          // in a picture so much wider than high
-    const Name wanted_, wanted_quality_, wanted_eye_, motion_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, speed_, frame_, shown_width_, shown_height_, shown_left_, shown_top_, around_, leaves_, curtain_, width_, height_, palette_,
+    const Name wanted_, wanted_quality_, wanted_eye_, motion_, blur_, room_, camera_x_, camera_y_, passes_, end_x_, end_y_, speed_, frame_, shown_width_, shown_height_, shown_left_, shown_top_, around_, extended_view_, leaves_, curtain_, width_, height_, palette_,
         third_, third_turn_, third_down_, third_away_, third_high_, third_view_, third_flight_, third_x_, third_y_, third_through_, third_door_, third_holds_, third_side_, third_talks_, third_off_, third_shoulder_;
     const int pond_;                    // the object of water that is not made of tiles, or -1
     bool on_ = false;
@@ -376,6 +377,7 @@ private:
     WideForest forest_;                 // around the rooms of the first floor
     WindowPicture window_;              // what the window shows around the game's picture,
     bool shows_around_ = false;         // whether there is time for that,
+    int extended_mode_ = -1;            // last NovaExtendedView mode seen, so changes in Options take effect at once
     bool is_drawn_around_ = false;      // whether a script has drawn it,
     Size window_size_;                  // and how large that is
     std::optional<Travel> travel_;      // where in it the game's picture is, if it moves,

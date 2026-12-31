@@ -13,7 +13,7 @@ function NovaOptions_DrawPicture(state, row, x, y, width, height) {
     else if (row == "smooth_motion") NovaSmooth_DrawSample(x, y, width, height);
     else if (row == "frame_limit") NovaSmooth_DrawSample(x, y, width, height, NovaLimit_Pictures());
     else if (row == "hdr" || row == "hdr_white") NovaHDR_DrawSample(x, y, width, height);
-    else if ((shown && (row != "camera" || global.NovaCamera == 0)) || row == "full_screen" || row == "app_list") NovaOptions_DrawModel(row, x, y, width, height);
+    else if ((shown && (row != "camera" || global.NovaCamera == 0)) || row == "extended_view" || row == "full_screen" || row == "app_list") NovaOptions_DrawModel(row, x, y, width, height);
     else NovaOptions_DrawScene(row, x, y, width, height);
 }
 
@@ -84,16 +84,16 @@ function NovaModel_Free() {
     model.key = "";
 }
 
-function NovaModel_MakeRoom(detail) {
+function NovaModel_MakeRoom(detail, extra) {
     var model = global.NovaModel;
     var look = global.NovaModelLooks[global.NovaHDQuality];
     var blur = global.NovaHDView ? global.NovaHDBlur : 0;
-    var key = string(round(model.height * 50)) + "," + string(global.NovaHDQuality) + "," + string(blur) + "," + string(detail);
+    var key = string(round(model.height * 50)) + "," + string(global.NovaHDQuality) + "," + string(blur) + "," + string(detail) + "," + string(extra);
     if (model.key == key && surface_exists(model.room)) return;
     NovaModel_Free();
     model.key = key;
     model.detail = detail;
-    var plate = NovaMap_MakeRoom(NovaModelPlan, NovaModelW, NovaModelRoomH, detail, [model.height, look[0], look[1]]);
+    var plate = NovaMap_MakeRoom(NovaModelPlan, NovaModelW + 2 * extra, NovaModelRoomH, detail, [model.height, look[0], look[1]]);
     var width = NovaModelW * detail;
     var height = NovaModelH * detail;
     model.scene = surface_create(width, height);
@@ -103,7 +103,7 @@ function NovaModel_MakeRoom(detail) {
     NovaUI_Begin(0, 0, detail);
     NovaSoft_Draw(NovaSoft.Pool, -6, 2, NovaModelW + 12, NovaModelH - 2, #B08058, 0.32 * look[1] * model.height);
     NovaUI_End();
-    draw_surface(plate, 0, (NovaModelH - NovaModelRoomH) / 2 * detail);
+    draw_surface(plate, -extra * detail, (NovaModelH - NovaModelRoomH) / 2 * detail);
     surface_reset_target();
     surface_free(plate);
     if (blur > 0) NovaModel_Blur(model.room, blur * detail * 0.03);
@@ -133,10 +133,10 @@ function NovaModel_Blur(picture, reach) {
 }
 
 // The room with the hero who walks in it, `rows` of the picture from its middle
-function NovaModel_Draw(x, y, width, height, rows) {
+function NovaModel_Draw(x, y, width, height, rows, extra = 0) {
     var world = matrix_get(matrix_world);
     matrix_set(matrix_world, matrix_build_identity());
-    NovaModel_MakeRoom(clamp(ceil(global.NovaUI.pixels * width / NovaModelW), 3, 9));
+    NovaModel_MakeRoom(clamp(ceil(global.NovaUI.pixels * width / NovaModelW), 3, 9), extra);
     var model = global.NovaModel;
     var raised = model.height;
     surface_set_target(model.scene);
@@ -179,7 +179,7 @@ function NovaOptions_DrawModel(row, x, y, width, height) {
     var quick = passed > 250 ? 1 : 1 - power(0.82, passed * 0.06);
     model.height = lerp(model.height, global.NovaHDView, quick);
     if (abs(model.height - global.NovaHDView) < 0.01) model.height = global.NovaHDView;
-    if (row == "square_pixels" || row == "integer_scale" || row == "full_screen" || row == "app_list") {
+    if (row == "square_pixels" || row == "integer_scale" || row == "extended_view" || row == "full_screen" || row == "app_list") {
         NovaUI_Fill(x, y, width, height, #15101D, 1, 2, 0.05);
         NovaOptions_DrawScreen(row, x, y, width, height, quick);
         return;
@@ -193,10 +193,10 @@ function NovaOptions_DrawModel(row, x, y, width, height) {
 
 // The screen of this device in small, with the borders that the game has on it
 function NovaOptions_DrawScreen(row, x, y, width, height, quick) {
-    var desk = row == "full_screen" || row == "app_list";
+    var desk = row == "full_screen" || row == "app_list" || row == "extended_view";
     var game = NovaTouch_Part(); // it does not go on behind the buttons of a phone
-    var screen_w = desk ? 16 : max(1, game[2]);
-    var screen_h = desk ? 10 : max(1, game[3]);
+    var screen_w = row == "extended_view" ? 21 : (desk ? 16 : max(1, game[2]));
+    var screen_h = row == "extended_view" ? 9 : (desk ? 10 : max(1, game[3]));
     var fit = min((width - 14) / screen_w, (height - 34) / screen_h);
     var wide = screen_w * fit;
     var high = screen_h * fit;
@@ -207,6 +207,10 @@ function NovaOptions_DrawScreen(row, x, y, width, height, quick) {
     NovaUI_Fill(x + width / 2 - 22, top + high + 9, 44, 4, #4A3E5C, 1, 1.4, 0.1);
     NovaUI_Fill(left - 3.5, top - 3.5, wide + 7, high + 7, #4A3E5C, 1, 2, 0.12);
     NovaUI_Fill(left, top, wide, high, c_black);
+    if (row == "extended_view") {
+        NovaOptions_DrawExtended(left, top, wide, high);
+        return;
+    }
     if (!desk) {
         var world = NovaWorldRect(screen_w, screen_h);
         NovaModel_Draw(left + world.x * fit, top + world.y * fit, world.w * fit, world.h * fit, NovaModelRoomH);
@@ -233,6 +237,31 @@ function NovaOptions_DrawScreen(row, x, y, width, height, quick) {
     NovaUI_Fill(window_x, window_y, window_w, window_h, c_black);
     var world_w = min(window_w, window_h * 4 / 3);
     NovaModel_Draw(window_x + (window_w - world_w) / 2, window_y, world_w, window_h, NovaModelRoomH);
+}
+
+// A wide screen in small: full bright view with panels at the edges, framed sides with panels near the middle, or 4:3 alone
+function NovaOptions_DrawExtended(left, top, wide, high) {
+    var mode = global.NovaExtendedView, stage_w = high * 4 / 3, stage_x = left + (wide - stage_w) / 2;
+    // The usual model has a margin and walls on either side. Build those outside the screen so the floor reaches both edges.
+    NovaModel_Draw(left, top, wide, high, NovaModelW * high / wide, 10);
+    if (mode != 0) {
+        var shade = mode == 1 ? 0.62 : 1;
+        NovaUI_Fill(left, top, stage_x - left, high, c_black, shade);
+        NovaUI_Fill(stage_x + stage_w, top, stage_x - left, high, c_black, shade);
+    }
+    var panel_w = 7.5, panel_h = high * 0.56;
+    var px = mode == 0 ? left + 2.5 : stage_x - panel_w - 2.5;
+    var rx = mode == 0 ? left + wide - 2.5 - panel_w : stage_x + stage_w + 2.5;
+    var py = mode == 0 ? top + high * 0.30 : top + (high - panel_h) / 2;
+    NovaUI_Fill(px, py, panel_w, panel_h, #1A1426, 0.92, 1);
+    NovaUI_Fill(rx, py, panel_w, panel_h, #1A1426, 0.92, 1);
+    NovaUI_Line(px + 1, py + 1, panel_w - 2, 0.7, NovaGold);
+    NovaUI_Line(rx + 1, py + 1, panel_w - 2, 0.7, NovaGold);
+    var lx = mode == 0 ? left + 2.5 : stage_x + 2.5;
+    NovaUI_Fill(lx, top + 2.6, 2.2, 6.2, NovaMagicGreen, 1, 0.6);
+    NovaUI_Fill(lx + 3.4, top + 2.6, 5.2, 5.2, #1A1426, 0.92, 0.8);
+    var hx = mode == 0 ? left + wide - 12 : stage_x + stage_w - 12;
+    for (var i = 0; i < 3; i++) NovaUI_Fill(hx + i * 3.4, top + 3.2, 2.4, 2.4, #E84040, 1, 1);
 }
 
 // The apps of a computer as plain tiles, and in their middle the game. `listed` goes from 0 to 1 when it comes

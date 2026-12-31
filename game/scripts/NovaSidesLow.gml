@@ -22,7 +22,9 @@ function NovaSidesLow_Find(layout) {
     var wide = (layout.stage_width / unit - 16) / (NovaSidesLowThings + NovaSidesLowApart + NovaSidesLowWay);
     var fits = min(1, wide, (free - above - NovaSidesLowAir) / NovaSidesLow);
     if (fits < max(0.75, 1.5 / unit)) return undefined;
-    return {y: first + unit * (first == picture ? above : (free - NovaSidesLow * fits) / 2), fits: fits};
+    var space = free - NovaSidesLow * fits;
+    var offset = first != picture ? space / 2 : (layout.full ? space - NovaSidesLowAir : above);
+    return {y: first + unit * offset, fits: fits};
 }
 
 // As NovaSides_FindPlace. Both together stand in the middle

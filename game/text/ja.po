@@ -4996,6 +4996,31 @@ msgctxt "options.hd2d_blur.help"
 msgid "How much the near and far ends of a room blur in the HD-2D view. Set to zero to keep all of it sharp."
 msgstr "HD-2Dで部屋の手前と奥をぼかす強さです。0にすると全体がくっきり見えます。"
 
+#. Options > Display. Short label for the view on wide and tall screens.
+msgctxt "options.extended_view"
+msgid "Extended view"
+msgstr "画面の広さ"
+
+#. Extended view. The room fills the screen.
+msgctxt "options.extended_view.1"
+msgid "Full"
+msgstr "全体"
+
+#. Extended view. The edges are dimmer.
+msgctxt "options.extended_view.2"
+msgid "Framed"
+msgstr "わく付き"
+
+#. Extended view. Only the original playfield is shown.
+msgctxt "options.extended_view.3"
+msgid "Off"
+msgstr "オフ"
+
+#. Options > Display. Two lines below the choices for wide and tall screens.
+msgctxt "options.extended_view.help"
+msgid "Full shows more of the room and moves hearts and panels to the edges. Framed dims the edges and keeps the display near the centre."
+msgstr "「全体」は画面の端まで部屋が見え、パネルとハートも端に並びます。「わく付き」は周りが暗くなり、パネルとハートは内に入ります。"
+
 msgctxt "options.crt"
 msgid "CRT effect"
 msgstr "ブラウン管風"

@@ -72,7 +72,7 @@ void each_cell_beside(const Placing& placing, int cells, Draw&& draw) {
     }
 }
 // The further away from the game's picture, the darker it gets, so that the eye stays there. Over a finished picture of the window that covers this
-// rectangle, with `much` from 0 to 1. That shows so many pixels of the game on its sides. Where the window needs more, all is black.
-void darken_beside(Graphics& graphics, const Placing& placing, const TiltedCamera::Sides& sides, const Rectangle& window, float much = 1);
+// rectangle, with `much` from 0 to 1. In Full only the end of the camera's reach fades to black, where the window needs more than the camera sees.
+void darken_beside(Graphics& graphics, const Placing& placing, const TiltedCamera::Sides& sides, const Rectangle& window, float much = 1, bool full = false);
 
 }  // namespace beyond

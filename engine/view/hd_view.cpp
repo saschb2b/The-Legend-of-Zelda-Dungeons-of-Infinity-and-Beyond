@@ -43,7 +43,7 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
       camera_y_(world.memory.names.number("Y")), passes_(world.memory.names.number("RoomTransition")),
       end_x_(world.memory.names.number("TransitionEndX")), end_y_(world.memory.names.number("TransitionEndY")), speed_(world.memory.names.number("MoveSpeed")), frame_(world.memory.names.number("NovaFrame")),
       shown_width_(world.memory.names.number("NovaShownWidth")), shown_height_(world.memory.names.number("NovaShownHeight")),
-      shown_left_(world.memory.names.number("NovaShownLeft")), shown_top_(world.memory.names.number("NovaShownTop")), around_(world.memory.names.number("NovaAround")), leaves_(world.memory.names.number("OutsideCameraDestroy")),
+      shown_left_(world.memory.names.number("NovaShownLeft")), shown_top_(world.memory.names.number("NovaShownTop")), around_(world.memory.names.number("NovaAround")), extended_view_(world.memory.names.number("NovaExtendedView")), leaves_(world.memory.names.number("OutsideCameraDestroy")),
       curtain_(world.memory.names.number("DarkScreenAlpha")), width_(world.memory.names.number("W")), height_(world.memory.names.number("H")),
       palette_(world.memory.names.number("Palette")), third_(world.memory.names.number("NovaThird")),
       third_turn_(world.memory.names.number("NovaThirdTurn")), third_down_(world.memory.names.number("NovaThirdDown")),
@@ -1113,6 +1113,7 @@ void HdView::finish(int scene, const TiltedCamera& camera, const Lighting& light
                          static_cast<float>(fitting_.finished.height) / static_cast<float>(fitting_.scene.height)};
     }
     if (!old_view_ || graphics_.target() != old_view_) from.around = &window_;
+    from.full_view = is_full_view();
     from.strikes = &strikes_;
     // An eye that goes around finds out itself what hides a lamp.
     size_t count = camera.is_around() ? from.pillars.size() : 0;
