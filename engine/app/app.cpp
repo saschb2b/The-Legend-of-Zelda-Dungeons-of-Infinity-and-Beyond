@@ -147,10 +147,18 @@ WindowSettings App::window_settings() {
     WindowSettings window;
     window.title = kName;
     window.hidden = options_.hidden;
+#if defined(__WIIU__)
+    // One window for both displays. GX2 scales from the size of the GamePad to the TV.
+    window.width = 854;
+    window.height = 480;
+    window.fixed = true;
+    window.full_screen = false;
+#else
     window.width = options_.width;
     window.height = options_.height;
     window.full_screen = !options_.window && options_.width == 0;
     window.fixed = options_.width > 0;
+#endif
     window.hdr = options_.hdr;
     window.hdr.is_away = is_hdr_away();
     window.hdr.is_black = options_.hidden && environment("BEYOND_TEST_HDR_BLACK") == "1";

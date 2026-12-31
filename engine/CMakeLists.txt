@@ -291,6 +291,11 @@ if(program)
     target_link_options(speaker PRIVATE --no-entry -sSTANDALONE_WASM -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -sFILESYSTEM=0)
     add_dependencies(beyond speaker)
   endif()
+  if(NINTENDO_WIIU)
+    wut_create_rpx(beyond)
+    wut_create_wuhb(beyond NAME "Dungeons of Infinity and Beyond" SHORTNAME "Dungeons of Infinity and Beyond"
+                    AUTHOR "Dungeons of Infinity" ICON "${CMAKE_CURRENT_SOURCE_DIR}/../platforms/linux/beyond.png")
+  endif()
   if(NINTENDO_SWITCH)  # beyond.nro is the program with a picture and a few words for the menu. The log needs beyond.elf to name a place
     set(version ${BEYOND_VERSION})
     if(NOT version)

@@ -32,7 +32,7 @@ void remove_file(const std::string& path);
 // one of them, then both are as they were.
 bool rename_file(const std::string& from, const std::string& to, std::string& error);
 // The Switch refuses a name that is taken. So there rename_file() does this: the older file is called TO.before for a moment.
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) || defined(__WIIU__)
 constexpr bool kRenamesInSteps = true;
 #else
 constexpr bool kRenamesInSteps = false;
