@@ -93,6 +93,37 @@ int main() {
             }
         }
     }
+    // A tile turned clockwise. One diagonal alone cannot tell a turn from a mirror.
+    const int tile = graphics.add_texture({2, 2, {230, 0, 0, 255, 0, 190, 0, 255, 0, 0, 160, 255, 204, 204, 0, 255}});
+    const Vertex turns[] = {{0, 0, 0xffffffff, 0, 1}, {16, 0, 0xffffffff, 0, 0},
+                            {16, 16, 0xffffffff, 1, 0}, {0, 16, 0xffffffff, 1, 1}};
+    const int tiles = graphics.add_block();
+    graphics.fill_block(tiles, turns, 1);
+    graphics.draw_block(tiles, tile);
+    graphics.end_picture();
+    graphics.read(0, {0, 0, 16, 16}, pixels);
+    if (!right(pixels, 0, 0, 160) || !right(pixels + 4 * 15, 230, 0, 0) || !right(pixels + 4 * 255, 0, 190, 0)) return 7;
+
+    // The room shader reads alpha separately and recolours sprites from the selected column.
+    const int palette = graphics.add_page(2, 1, [](Pixels& picture) {
+        picture = {2, 1, {12, 31, 52, 255, 201, 168, 50, 255}};
+        return true;
+    });
+    const int room = graphics.add_shader("shd_PixelRender", "", "");
+    graphics.set_shader(room);
+    const float uv[] = {0.25f, 0.5f, 1, 1}, one = 1;
+    const int enabled = 1;
+    graphics.set_uniform(graphics.find_uniform(room, "Alpha"), &one, 1);
+    graphics.set_uniform(graphics.find_uniform(room, "PaletteStatus"), &enabled, 1);
+    graphics.set_uniform(graphics.find_uniform(room, "u_Uvs"), uv, 4);
+    graphics.set_uniform(graphics.find_uniform(room, "u_paletteId"), &one, 1);
+    graphics.set_stage(graphics.find_sampler(room, "u_palTexture"), palette);
+    for (int i = 0; i < 2; ++i) {
+        rectangle(page, 0x7fffffff, 64, 128);
+        graphics.end_picture();
+    }
+    graphics.read(0, {64, 128, 16, 16}, pixels);
+    if (reads != 2 || !right(pixels + 4 * (8 * 16 + 8), 201, 168, 50)) return 8;
     graphics.stop();
     SDL_DestroyRenderer(renderer);
     SDL_FreeSurface(screen);

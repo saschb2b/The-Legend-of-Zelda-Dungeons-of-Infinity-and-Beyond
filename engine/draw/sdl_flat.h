@@ -32,7 +32,14 @@ private:
         uint64_t last = 0;
         size_t bytes = 0;
     };
+    struct Palette {
+        uint32_t source = 0, table = 0, page = 0;
+        std::array<float, 4> box{};
+        float column = 0;
+    };
     uint32_t next();
+    uint32_t colours(uint32_t source, uint32_t table, const std::array<float, 4>& box, float column);
+    std::array<Palette, 16> colours_{};
     SDL_Texture* picture(const Graphics::Texture& texture, bool heart);
     bool target(uint32_t name);
     SDL_Renderer* renderer_ = nullptr;
