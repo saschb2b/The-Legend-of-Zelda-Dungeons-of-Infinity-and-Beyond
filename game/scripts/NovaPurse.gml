@@ -137,8 +137,7 @@ function NovaPurse_DrawBalance(who, x, total, after) {
 }
 
 function NovaPurse_Draw() {
-    NovaUI_BeginOver();
-    NovaMenu_Fit();
+    NovaInventory_BeginPage();
     NovaMenu_Appear("purse", NovaInventory_Alpha());
     NovaUI_Panel(25, 12, 350, 206);
     var title = Say("play.bag.give_rupees"), friend = Purse.friend;
@@ -147,7 +146,7 @@ function NovaPurse_Draw() {
     NovaPurse_DrawBalance(friend.who, 283, friend.theirs, friend.theirs + Purse.amount);
     NovaUI_Arrow(200, 82, 16, 3);
     if (Purse.several) {
-        var size = NovaHint_Size(), previous = NovaPage_Binding("nova_bag_previous"), next = NovaPage_Binding("nova_bag_next");
+        var size = min(28, NovaHint_Size()), previous = NovaPage_Binding("nova_bag_previous"), next = NovaPage_Binding("nova_bag_next");
         NovaUI_Glyph(previous, 241 - NovaUI_GlyphWidth(previous, size) / 2, 82, size);
         NovaUI_Glyph(next, 325 - NovaUI_GlyphWidth(next, size) / 2, 82, size);
         NovaPurse_Tap(8, 218, 57, 46, 45);

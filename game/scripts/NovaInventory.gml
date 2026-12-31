@@ -515,6 +515,20 @@ function NovaInventory_DrawItem(bag, slot, px, py) {
     Inventory_DrawItem(bag, slot, px - oCamera.X - place.X, py - oCamera.Y - place.Y);
 }
 
+// On a shared touch screen the buttons are laid out for the whole phone. Each inventory has only its hero's part of it.
+// Keep the page between the buttons, including after a turn of the phone while a gift is open.
+function NovaInventory_BeginPage() {
+    var part = NovaTouch_Part(), wide = window_get_width(), high = window_get_height();
+    if (NovaParty_IsOn() && !beyond_party_apart() && NovaTouch_There() && (part[2] > wide || part[3] > high)) {
+        NovaTouch_Need(NovaMenu_Verbs());
+        var free = NovaTouch_Free(NovaSidesButtons, high);
+        NovaUI_BeginPage(0, free[0], wide, max(1, free[1] - free[0]));
+    } else {
+        NovaUI_BeginPage(part[0], part[1], part[2], part[3]);
+        NovaMenu_Fit();
+    }
+}
+
 // ---- Hints, drawn over the finished picture (NovaPicture)
 
 // The text about an item is open

@@ -383,8 +383,7 @@ function NovaItems_DrawOver() {
     var part = NovaUI_Ease(NovaInventory_Alpha());
     NovaMenu_Backdrop(oRender.NovaFrame, part);
     if (Purse != undefined) return NovaPurse_Draw();
-    NovaUI_BeginOver();
-    NovaMenu_Fit();
+    NovaInventory_BeginPage();
     Higher = NovaMenu_Grow(NovaItemsHigher, 140);
     global.NovaPartyWire.high = Higher > 0; // his friend's device has to know it
     NovaMenu_Appear("items", part);
