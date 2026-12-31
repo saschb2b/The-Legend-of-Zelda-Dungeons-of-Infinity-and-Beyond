@@ -70,7 +70,7 @@ function NovaCredits_Draw() {
 }
 
 function NovaCredits_DrawHeading(lines, px, py) {
-    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(px, py + i * 15, lines[i], 1.05, NovaGold, 0.5);
+    for (var i = 0; i < array_length(lines); i++) NovaUI_Text(px, py + i * 15, lines[i], NovaUI_Fitting(lines[i], px == 200 ? 320 : 156, 1.05), NovaGold, 0.5);
     py += array_length(lines) * 15;
     NovaUI_Line(px - 55, py + 3, 110, 0.6, NovaGold);
     return py + 9;
@@ -79,7 +79,7 @@ function NovaCredits_DrawHeading(lines, px, py) {
 // Answers where it ends
 function NovaCredits_DrawGroup(group, px, py) {
     py = NovaCredits_DrawHeading(group.heading, px, py);
-    for (var i = 0; i < array_length(group.names); i++) NovaUI_Text(px, py + i * 15.5, group.names[i], 0.95, NovaCream, 0.5);
+    for (var i = 0; i < array_length(group.names); i++) NovaUI_Text(px, py + i * 15.5, group.names[i], NovaUI_Fitting(group.names[i], 156, 0.95), NovaCream, 0.5);
     return py + array_length(group.names) * 15.5;
 }
 
@@ -90,7 +90,7 @@ function NovaCredits_DrawList(group) {
     var step = min(19, 142 / rows);
     for (var i = 0; i < count; i++) {
         var nearer = NovaCredits_GoesOn(group.names, i + 1) * 3 - NovaCredits_GoesOn(group.names, i) * 3;
-        NovaUI_Text(91 + (i div rows) * 109, top + 3 + (i mod rows) * step + nearer, string_trim(group.names[i]), 0.95, NovaCream, 0.5);
+        NovaUI_Text(91 + (i div rows) * 109, top + 3 + (i mod rows) * step + nearer, string_trim(group.names[i]), NovaUI_Fitting(string_trim(group.names[i]), 104, 0.95), NovaCream, 0.5);
     }
 }
 

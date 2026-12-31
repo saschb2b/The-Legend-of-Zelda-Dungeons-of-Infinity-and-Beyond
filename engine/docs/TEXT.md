@@ -79,7 +79,7 @@ What somebody has *made* of a text, by cutting it into lines or painting it into
 
 ## Letters
 
-`engine/tools/letters.py` draws the letters that the original's fonts lack: all of Latin-1 and Latin Extended-A in the four colours of the dialogue font, in the small one, and in the serif of our headings. An accent is one drawing that is laid over many letters (`letters.txt`, `letters_small.txt`). It writes the pictures and `game/pictures/letters.txt`, which says what they show, and `font_add_letters` makes a font of them. Without the file of a font it only makes the smooth letters of what stands in the room, `sNovaSans`, from the font of our website. That has those of Western Europe. A text with others, like a Polish or a Turkish one, is written there in the game's letters, too (`NovaUI_IsSmooth`). The first page has letters of its own, from the same tool (`app/page_letters.cpp`).
+`engine/tools/letters.py` draws the letters that the original's fonts lack: all of Latin-1 and Latin Extended-A in the four colours of the dialogue font, in the small one, and in the serif of our headings. An accent is one drawing that is laid over many letters (`letters.txt`, `letters_small.txt`). It writes the pictures and `game/pictures/letters.txt`, which says what they show, and `font_add_letters` makes a font of them. Without the file of a font it only makes the smooth letters of the room and Clear menus, `sNovaSans`, from the font of our website. That has those of Western Europe. A text with others, like a Polish or a Turkish one, is written there in the game's letters, too (`NovaUI_SmoothWidth`). The first page has letters of its own, from the same tool (`app/page_letters.cpp`).
 
 ### Japanese letters
 

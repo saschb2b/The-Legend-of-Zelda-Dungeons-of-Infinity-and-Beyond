@@ -383,8 +383,11 @@ function NovaRemap_KeyPlace(index) { return [index == 0 ? 121 : 163, 41]; }
 function NovaRemap_DrawKeys(item, middle, state, alpha, waits) {
     for (var i = 0; i < 2; i++) {
         var place = NovaRemap_KeyPlace(i), key = item.kind == "fixed" ? NovaRemap_Fixed(item.verb, i) : NovaRemap_Binding(item.verb, state.device, i);
-        if (waits && i == state.bind_key) NovaUI_Text(place[0], middle - 7.5 * 0.95, Say("options.remap.press"), 0.95, NovaGold, 0.5, alpha);
-        else if (NovaRemap_HasKeys(item) || key.__type != undefined) NovaRemap_DrawBinding(key, place[0], middle, alpha, 0.5, place[1]);
+        if (waits && i == state.bind_key) {
+            // The other key stays visible while we wait. Leave the corners of the cursor clear.
+            var prompt = Say("options.remap.press"), size = NovaUI_Fitting(prompt, place[1] - 4, 0.95);
+            NovaUI_Text(place[0], middle - 7.5 * size, prompt, size, NovaGold, 0.5, alpha);
+        } else if (NovaRemap_HasKeys(item) || key.__type != undefined) NovaRemap_DrawBinding(key, place[0], middle, alpha, 0.5, place[1]);
     }
 }
 

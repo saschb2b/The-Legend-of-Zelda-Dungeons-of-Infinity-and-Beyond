@@ -128,7 +128,8 @@ function NovaTogether_DrawPlayers(layout) {
     if (NovaPad_Lost() > 0) NovaPause_DrawLost(left, left + width, layout.help_y);
     else {
         NovaUI_Line(left, layout.help_y - 6, width, 0.55, NovaGold);
-        NovaUI_Paragraph(left, layout.help_y, NovaPause_Help(), width, 0.85, NovaCream, 0, 1, 14);
+        var help = NovaMenu_Block(NovaPause_Help(), width, layout.top + layout.height - layout.help_y - 4, 0.85);
+        NovaMenu_DrawBlock(help, left, layout.help_y);
     }
 }
 

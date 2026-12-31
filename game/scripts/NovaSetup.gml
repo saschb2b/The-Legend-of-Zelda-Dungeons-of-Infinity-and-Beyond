@@ -217,9 +217,11 @@ function NovaSetup_DrawRows() {
 
     var py = gear.text;
     var focused = Focus == 1;
-    NovaUI_Text(left, py, Say("menus.setup.gear"), 1.05, focused ? c_white : NovaQuiet);
+    var gear_name = Say("menus.setup.gear"), challenge_name = Say("menus.setup.challenges");
+    var label_size = min(1.05, (center - left - 62) / max(1, NovaUI_TextWidth(gear_name), NovaUI_TextWidth(challenge_name)));
+    NovaUI_Text(left, py, gear_name, label_size, focused ? c_white : NovaQuiet);
     var label = global.NovaBonuses[Draft.bonus].label;
-    NovaUI_Text(center, py, label, 1.05, focused ? NovaGold : NovaCream, 0.5);
+    NovaUI_Text(center, py, label, NovaUI_Fitting(label, 100, 1.05), focused ? NovaGold : NovaCream, 0.5);
     if (focused) NovaMenu_Arrows(center - 56, center + 56, py + 8);
     if (Draft.bonus != StartingGear.None) NovaUI_Icon(global.GearSprites[Draft.bonus * 4], global.GearSprites[Draft.bonus * 4 + 1], right - 21, py - 2, 20);
 
@@ -227,10 +229,11 @@ function NovaSetup_DrawRows() {
     focused = Focus == 2;
     var preset = NovaChallenges_Preset(Draft.challenges);
     var level = NovaChallenges_Level(Draft.challenges);
-    NovaUI_Text(left, py, Say("menus.setup.challenges"), 1.05, focused ? c_white : NovaQuiet);
-    NovaUI_Text(center, py, NovaChallenges_Label(preset), 1.05, focused || level > 0 ? NovaGold : NovaCream, 0.5);
+    NovaUI_Text(left, py, challenge_name, label_size, focused ? c_white : NovaQuiet);
+    var preset_name = NovaChallenges_Label(preset), level_name = Say("menus.level", {number: level});
+    NovaUI_Text(center, py, preset_name, NovaUI_Fitting(preset_name, 100, 1.05), focused || level > 0 ? NovaGold : NovaCream, 0.5);
     if (focused) NovaMenu_Arrows(center - 56, center + 56, py + 8);
-    NovaUI_Text(right, py, Say("menus.level", {number: level}), 0.95, level > 0 ? NovaGold : NovaQuiet, 1);
+    NovaUI_Text(right, py, level_name, NovaUI_Fitting(level_name, right - center - 62, 0.95), level > 0 ? NovaGold : NovaQuiet, 1);
     py += 18;
     if (level == 0) NovaUI_Text(center, py, Say("menus.setup.no_challenges"), 0.85, NovaQuiet, 0.5, 0.8);
     else {
@@ -268,8 +271,8 @@ function NovaSetup_Draw() {
         case 2: NovaMenu_Cursor(menu.left + 6, layout.challenges.light, menu.width - 12, layout.challenges.light_h); break;
         case 3: NovaMenu_Cursor(button.x, button.y, button.width, button.height); break;
     }
-    var lines = NovaUI_Lines(NovaSetup_Help(), help.width, 0.88), count = array_length(lines);
-    for (var i = 0; i < count; i++) NovaUI_Text(help.x, help.y + (i - count / 2) * 12, lines[i], 0.88, NovaCream, help.align);
+    var block = NovaMenu_Block(NovaSetup_Help(), help.width, help.align == 0 ? button.height : 26, 0.88);
+    NovaMenu_DrawBlock(block, help.x, help.y - block.height / 2, NovaCream, help.align);
 
     var prompts = [];
     if (Focus == 0) array_push(prompts, NovaHint_Item(Say("menus.hint.random")));
@@ -318,7 +321,8 @@ function NovaSetup_DrawChallenges() {
     var chosen = Draft.challenges[rows[Focus]];
     var large = max(1, floor(40 / max(sprite_get_width(picture.icon), sprite_get_height(picture.icon)) * 4) / 4);
     NovaOptions_DrawThing(picture.icon, picture.frame, stage.x, stage.y, large, chosen != 0 ? c_white : #8A7F98);
-    NovaUI_Text(stage.x, below - 44, NovaChallenges_Label(NovaChallenges_Preset(Draft.challenges)), 1, level > 0 ? NovaGold : NovaCream, 0.5);
+    var label = NovaChallenges_Label(NovaChallenges_Preset(Draft.challenges));
+    NovaUI_Text(stage.x, below - 44, label, NovaUI_Fitting(label, layout.picture_w - 12), level > 0 ? NovaGold : NovaCream, 0.5);
     NovaSetup_DrawLevel(stage.x - 34.2, below - 26, level);
     NovaUI_Text(stage.x, below - 19, Say("menus.level", {number: level}), 0.85, NovaQuiet, 0.5);
 
@@ -341,7 +345,8 @@ function NovaSetup_DrawChallengeRows(layout) {
         ui.alpha = before * seen;
         NovaUI_Icon(challenge.icon, challenge.frame, layout.row_x + 5, middle - 8, 16, value != 0 || focused ? 1 : 0.6);
         NovaUI_Row(layout.row_x + 27, py, 90, height, challenge.label, focused, "", NovaUI_Fitting(challenge.label, layout.value_center - 35 - (layout.row_x + 27), 1.05));
-        NovaUI_Text(layout.value_center + 4, middle - 7.5, challenge.values[value], 1, value != 0 || focused ? NovaGold : NovaQuiet, 0.5);
+        var size = NovaUI_Fitting(challenge.values[value], 54);
+        NovaUI_Text(layout.value_center + 4, middle - 7.5 * size, challenge.values[value], size, value != 0 || focused ? NovaGold : NovaQuiet, 0.5);
         if (focused) NovaMenu_Arrows(layout.value_center - 29, layout.value_right - 1, middle);
         // Besides the colour, so nobody has to tell colours apart
         else if (value != 0) NovaUI_Fill(layout.value_right - 3, middle - 2.2, 4.4, 4.4, NovaGold, 1, 2.2);

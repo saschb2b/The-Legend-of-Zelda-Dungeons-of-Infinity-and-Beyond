@@ -41,6 +41,9 @@
 #macro NovaShade #08050E
 #macro NovaWhole 100000
 
+// The first two are the choices in Accessibility. Labels in the room always keep their own scale.
+enum NovaLettering {Clear, Classic, World}
+
 enum NovaGlass {
     Panel,   // a line of gold
     Plain,   // a line that nobody looks at
@@ -79,7 +82,7 @@ function NovaUI_Uniforms(ui) {
 
 function NovaUI_Init() {
     if (global.NovaUI != undefined) return;
-    var ui = {scale: 1, pixels: 1, x: 0, y: 0, more: 0, alpha: 1, written: NovaWhole, ink: undefined, smooth: false, stack: [], backdrop: -1, backdrop_ends: false};
+    var ui = {scale: 1, pixels: 1, x: 0, y: 0, more: 0, alpha: 1, written: NovaWhole, ink: undefined, lettering: NovaLettering.Classic, stack: [], backdrop: -1, backdrop_ends: false};
     ui.letters = font_add_letters(sNovaLetters, -5);
     ui.serif = font_add_letters(sNovaSerif, -20);
     ui.kerning = NovaUI_Kerning(NovaUI_SerifPairs());
@@ -115,7 +118,7 @@ function NovaUI_Begin(x, y, scale, pixels = scale) {
     ui.pixels = pixels;
     ui.more = 0;
     ui.alpha = 1;
-    ui.smooth = false;
+    ui.lettering = NovaLettering.Classic;
     matrix_set(matrix_world, matrix_build(x, y, 0, 0, 0, 0, scale, scale, 1));
     gpu_set_texfilter(true);
     draw_set_alpha(1);
@@ -125,13 +128,13 @@ function NovaUI_Begin(x, y, scale, pixels = scale) {
 // What stands in the room has no page's letters, but small, smooth ones, as the names of the places do
 function NovaUI_BeginWorld(x, y, scale) {
     NovaUI_Begin(x, y, scale);
-    global.NovaUI.smooth = true;
+    global.NovaUI.lettering = NovaLettering.World;
 }
 
 // What follows until its End may be moved without a trace
 function NovaUI_Keep() {
     var ui = global.NovaUI;
-    array_push(ui.stack, {world: matrix_get(matrix_world), filter: gpu_get_texfilter(), x: ui.x, y: ui.y, scale: ui.scale, pixels: ui.pixels, more: ui.more, alpha: ui.alpha, smooth: ui.smooth});
+    array_push(ui.stack, {world: matrix_get(matrix_world), filter: gpu_get_texfilter(), x: ui.x, y: ui.y, scale: ui.scale, pixels: ui.pixels, more: ui.more, alpha: ui.alpha, lettering: ui.lettering});
 }
 
 // From here on a page begins at (x, y) of what it was, and is smaller by this `part`
@@ -155,7 +158,7 @@ function NovaUI_End() {
     ui.pixels = before.pixels;
     ui.more = before.more;
     ui.alpha = before.alpha;
-    ui.smooth = before.smooth;
+    ui.lettering = before.lettering;
     draw_set_alpha(1);
     draw_set_color(c_white);
     draw_set_halign(fa_left);
@@ -187,12 +190,12 @@ function NovaUI_BeginPixels(x, y, pixels) {
     var world = matrix_get(matrix_world);
     x = NovaUI_SnapX(x);
     y = NovaUI_SnapY(y);
-    var left = ui.x + x * ui.pixels, top = ui.y + y * ui.pixels, alpha = ui.alpha, smooth = ui.smooth;
+    var left = ui.x + x * ui.pixels, top = ui.y + y * ui.pixels, alpha = ui.alpha, lettering = ui.lettering;
     NovaUI_Begin(world[12] + x * ui.scale, world[13] + y * ui.scale, pixels * ui.scale / ui.pixels, pixels);
     ui.x = left;
     ui.y = top;
     ui.alpha = alpha;
-    ui.smooth = smooth;
+    ui.lettering = lettering;
 }
 
 // Around what is written beside something in the room and fills this box. All of it stands on whole pixels as one piece, however far the picture has
@@ -200,7 +203,7 @@ function NovaUI_BeginPixels(x, y, pixels) {
 function NovaUI_BeginSign(whose, which, x, y, width, height) {
     var ui = global.NovaUI;
     var world = matrix_get(matrix_world);
-    var left = ui.x + x * ui.pixels, top = ui.y + y * ui.pixels, alpha = ui.alpha, smooth = ui.smooth;
+    var left = ui.x + x * ui.pixels, top = ui.y + y * ui.pixels, alpha = ui.alpha, lettering = ui.lettering;
     var right = round(left) - left, down = round(top) - top, unit = ui.scale / ui.pixels;
     var from_x = ui.x + right, from_y = ui.y + down;
     NovaHD_Tie(whose, which, left, top, width * ui.pixels, height * ui.pixels);
@@ -208,7 +211,7 @@ function NovaUI_BeginSign(whose, which, x, y, width, height) {
     ui.x = from_x;
     ui.y = from_y;
     ui.alpha = alpha;
-    ui.smooth = smooth;
+    ui.lettering = lettering;
 }
 function NovaUI_EndSign() {
     NovaUI_End();
@@ -324,7 +327,7 @@ function NovaUI_Row(x, y, width, height, label, chosen = false, value = "", size
 // One name in a row of pages. The open one stands in gold over a line with a diamond. Answers its width
 function NovaUI_Tab(x, y, label, open, size = 1.25, alpha = 1) {
     var width = NovaUI_TextWidth(label, size);
-    NovaUI_Text(x, y, label, size, open ? NovaGold : NovaQuiet, 0, alpha * (open ? 1 : 0.85));
+    NovaUI_Text(x, y, label, size, open ? NovaGold : NovaQuiet, 0, alpha * (open || global.NovaUI.lettering == NovaLettering.Clear ? 1 : 0.85));
     if (open) NovaUI_Line(x - 5, y + 16.5 * size, width + 10, alpha, NovaGold);
     return width;
 }
