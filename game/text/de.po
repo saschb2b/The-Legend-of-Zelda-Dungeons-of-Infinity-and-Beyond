@@ -7287,6 +7287,11 @@ msgctxt "start.missing_media"
 msgid "The pictures and sounds are missing."
 msgstr "Bilder und Töne fehlen."
 
+#. On Xbox when the original is missing or damaged. Keep the file and folder names as shown.
+msgctxt "start.xbox.help"
+msgid "In Xbox Device Portal, upload zeldadoi.port to LocalState and restart the game."
+msgstr "Lade zeldadoi.port im Xbox Device Portal in LocalState hoch und starte das Spiel neu."
+
 #. The large line
 msgctxt "start.wrong_file"
 msgid "What came is not the right file."

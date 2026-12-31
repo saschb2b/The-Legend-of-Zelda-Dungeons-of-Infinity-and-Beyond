@@ -151,7 +151,7 @@ bool Controllers::start(bool devices) {
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");     // Input decides about that
     SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
     SDL_SetHint(SDL_HINT_TV_REMOTE_AS_JOYSTICK, "0");                // it is a keyboard then, and so are the phones' fingerprint sensors (take_pad_keys)
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
     // In Wine a thread of this library goes on for a moment after SDL has unloaded it, and crashes. So it stays loaded.
     SDL_LoadObject("XInput1_4.dll");
 #elif defined(__linux__) && !defined(__ANDROID__)

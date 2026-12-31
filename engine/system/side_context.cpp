@@ -2,7 +2,7 @@
 
 #include <SDL.h>
 #include <type_traits>
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
 #include <windows.h>
 #endif
 
@@ -19,13 +19,13 @@ constexpr int32_t kWidth = 0x3057, kHeight = 0x3056, kVersion = 0x3098, kEnd = 0
 }  // namespace
 
 SideContext::~SideContext() {
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
     if (thread_) CloseHandle(thread_);
 #endif
 }
 
 bool SideContext::ended() const {
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
     if (thread_) return WaitForSingleObject(thread_, 0) == WAIT_OBJECT_0;
 #endif
     return true;
@@ -54,8 +54,12 @@ bool SideContext::Egl::load() {
 
 // Where the window has its context from somebody else there may be such functions all the same, but no display.
 bool SideContext::open() {
+#if defined(BEYOND_XBOX)
+    return false;
+#else
     display_ = egl_.load() && egl_.QueryAPI() == kEmbedded ? egl_.GetCurrentDisplay() : nullptr;
     return display_ != nullptr;
+#endif
 }
 
 bool SideContext::open_for_programs() {
@@ -70,7 +74,7 @@ bool SideContext::open_for_programs() {
 }
 
 bool SideContext::open_for_driver() {
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
     // Keep only the format and the API. Neither the window nor its context goes to the thread.
     int profile = 0;
     if (SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile) != 0) return false;
@@ -87,7 +91,7 @@ bool SideContext::open_for_driver() {
 #endif
 }
 
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
 // A hidden window of our own. On Radeon sharing even one program with the visible window stops it during a link or the first draw.
 // The driver recognises our ES shaders later only if an ordinary context was current here first, as in SDL's window.
 bool SideContext::enter_window() {
@@ -119,7 +123,7 @@ bool SideContext::enter_window() {
 
 // The same version as the window asks for: a driver gives the newest one that goes with it, so both get the same.
 bool SideContext::enter() {
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
     if (format_) {
         if (enter_window()) return true;
         leave();
@@ -140,14 +144,14 @@ bool SideContext::enter() {
 
 // Even a window that nobody sees receives changes to the display and controllers. The sender can be waiting for our answer.
 void SideContext::answer() const {
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
     MSG message;
     while (PeekMessageW(&message, static_cast<HWND>(surface_), 0, 0, PM_REMOVE)) DispatchMessageW(&message);
 #endif
 }
 
 void SideContext::leave() {
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
     if (format_) {
         make_current_(nullptr, nullptr);
         if (context_) destroy_(context_);

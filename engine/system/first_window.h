@@ -19,7 +19,7 @@ struct FirstDisplay {
     int width = 0, height = 0, available_mb = 0;
 };
 
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
 FirstDisplay first_display();
 #endif
 
@@ -72,7 +72,7 @@ public:
     void stop();
 
 private:
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
     struct State;
     std::shared_ptr<State> state_;
 #endif

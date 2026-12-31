@@ -356,7 +356,9 @@ bool FolderLock::take_file(const std::string& file) { return hold(file, file + "
 // Windows needs a file as a sign.
 bool FolderLock::hold([[maybe_unused]] const std::string& path, [[maybe_unused]] const std::string& sign) {
     if (handle_ != -1) return true;
-#if defined(_WIN32)
+#if defined(BEYOND_XBOX)
+    return true;  // A single app owns LocalState.
+#elif defined(_WIN32)
     // A file that nobody else can open, and that goes when it is closed.
     const fs::path place = fs::u8path(sign);
     const HANDLE file = CreateFileW(place.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_DELETE_ON_CLOSE, nullptr);

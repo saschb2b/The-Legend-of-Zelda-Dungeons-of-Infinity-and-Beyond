@@ -23,7 +23,9 @@ namespace beyond::home {
 namespace {
 
 void collect(Broadcasts& out) {
-#ifdef _WIN32
+#if defined(BEYOND_XBOX)
+    (void)out;  // Use the ordinary broadcast address without loading the desktop adapter library.
+#elif defined(_WIN32)
     static HMODULE const library = LoadLibraryExW(L"iphlpapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     static const auto adapters = function_of<decltype(&GetAdaptersAddresses)>(library, "GetAdaptersAddresses");
     if (!adapters) return;

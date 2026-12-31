@@ -1,6 +1,6 @@
 #include "system/shader_process.h"
 
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
 #include <windows.h>
 
 #include <filesystem>
@@ -18,7 +18,7 @@
 
 namespace beyond {
 
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
 
 bool ShaderQueue::create() {
     SECURITY_ATTRIBUTES security = {sizeof security, nullptr, TRUE};

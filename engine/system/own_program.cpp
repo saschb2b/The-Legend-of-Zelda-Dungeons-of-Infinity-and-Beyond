@@ -8,14 +8,14 @@
 #include <filesystem>
 #include <string_view>
 #include <system_error>
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
 #include <windows.h>
 #include <tlhelp32.h>
 #elif defined(__SWITCH__)
 #include <switch.h>
 #elif defined(__EMSCRIPTEN__)
 #include <emscripten.h>
-#else
+#elif !defined(_WIN32)
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/stat.h>
@@ -53,7 +53,7 @@ EM_JS(void, load_page_at_end, (), {
 });
 #endif
 
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
 fs::path replaced(const std::string& program) { return real(program + ".old"); }
 
 std::wstring this_program() {
@@ -131,7 +131,7 @@ std::string find_app_image() {
 }  // namespace
 
 std::string program_file() {
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
     return fs::path(this_program()).u8string();
 #elif defined(__linux__) && !defined(__ANDROID__)
     if (const std::string image = app_image(); !image.empty()) return image;
@@ -169,7 +169,7 @@ bool is_image_mounted() {
 std::string app_image_icon() { return app_image().empty() ? std::string() : environment("APPDIR") + "/.DirIcon"; }
 
 void tell_windows([[maybe_unused]] const std::string& version) {
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
     CreateMutexW(nullptr, FALSE, L"DungeonsOfInfinityAndBeyond");  // it goes with the program
     HKEY entry;
     const wchar_t* const place = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Dungeons of Infinity and Beyond";
@@ -185,7 +185,11 @@ void tell_windows([[maybe_unused]] const std::string& version) {
 
 bool replace_program(const std::string& program, const std::string& fresh, std::string& error) {
     std::error_code problem;
-#if defined(_WIN32)
+#if defined(BEYOND_XBOX)
+    (void)program;
+    (void)fresh;
+    problem = std::make_error_code(std::errc::operation_not_supported);
+#elif defined(_WIN32)
     // It can get another name while it runs. Between the two steps there is no program for a moment too short for anything to happen. ReplaceFile
     // takes the same two, and the new program would get the old one's sign that it comes from the internet: Windows would warn after each update.
     remove_replaced_program(program);
@@ -211,7 +215,7 @@ bool replace_program(const std::string& program, const std::string& fresh, std::
 }
 
 void wait_for_previous_program() {
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
     const std::wstring here = this_program(), old = here + L".old";
     if (here.empty() || GetFileAttributesW(old.c_str()) == INVALID_FILE_ATTRIBUTES) return;
     // Older versions pass no handle to start_again. Find the parent and make sure it is this very installation.
@@ -244,14 +248,17 @@ void wait_for_previous_program() {
 }
 
 void remove_replaced_program([[maybe_unused]] const std::string& program) {
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
     std::error_code unknown;
     if (!program.empty()) fs::remove(replaced(program), unknown);
 #endif
 }
 
 bool start_again(const std::string& program, [[maybe_unused]] char** arguments) {
-#if defined(_WIN32)
+#if defined(BEYOND_XBOX)
+    (void)program;
+    return false;
+#elif defined(_WIN32)
     std::wstring line = GetCommandLineW();  // the arguments as they were written, with all quotes
     STARTUPINFOW how = {};
     how.cb = sizeof how;
@@ -318,7 +325,7 @@ void Trial::start([[maybe_unused]] const std::string& program) {
     stop();
     good_ = false;
     until_ = Clock::now() + kLongest;
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
     std::wstring line = L"\"" + real(program).wstring() + L"\" --version";
     STARTUPINFOW how = {};
     how.cb = sizeof how;
@@ -348,7 +355,7 @@ void Trial::start([[maybe_unused]] const std::string& program) {
 bool Trial::runs() {
     if (process_ == 0) return false;
     bool ended = false;
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
     DWORD code = 1;
     ended = WaitForSingleObject(reinterpret_cast<HANDLE>(process_), 0) == WAIT_OBJECT_0;
     if (ended) {
@@ -367,7 +374,7 @@ bool Trial::runs() {
 
 void Trial::stop() {
     if (process_ == 0) return;
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
     TerminateProcess(reinterpret_cast<HANDLE>(process_), 1);
     CloseHandle(reinterpret_cast<HANDLE>(process_));
 #elif defined(BEYOND_STARTS_OTHERS)

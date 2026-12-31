@@ -19,6 +19,8 @@ UpdateSteps::Platform Updates::this_platform() {
     return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-iOS.ipa", "", text::menus_updates_says_side_store};
 #elif defined(__APPLE__)
     return {Way::kOpensPage, "Dungeons-of-Infinity-and-Beyond-macOS.dmg", ""};
+#elif defined(BEYOND_XBOX)
+    return {Way::kLauncher, "", ""};
 #elif defined(_WIN32)
     return {Way::kReplaces, "Dungeons-of-Infinity-and-Beyond-Windows.zip", "Dungeons of Infinity and Beyond.exe"};
 #elif defined(__SWITCH__)

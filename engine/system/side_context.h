@@ -43,7 +43,7 @@ private:
         bool load();
     };
 
-#if defined(_WIN64)
+#if defined(_WIN64) && !defined(BEYOND_XBOX)
     // The Windows packages are 64 bit. WGL uses the same calling convention there as the rest of the program.
     bool enter_window();
     bool embedded_ = false;

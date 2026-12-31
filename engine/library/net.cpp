@@ -12,7 +12,7 @@ Session& session(Call& call) { return call.engine().session; }
 Value can(Call& call) { return session(call).can() ? 1 : 0; }
 Value at_home(Call& call) { return session(call).at_home() ? 1 : 0; }
 Value firewall(Call& call) {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(BEYOND_XBOX)
     return session(call).waiting_for_knock(Clock::now());
 #else
     (void)call;

@@ -174,8 +174,10 @@ bool show_box([[maybe_unused]] const std::string& title, [[maybe_unused]] const 
 #endif
 }
 
-void open_page(const std::string& address) {
+void open_page([[maybe_unused]] const std::string& address) {
+#if !defined(BEYOND_XBOX)
     if (address.compare(0, 8, "https://") == 0) SDL_OpenURL(address.c_str());
+#endif
 }
 
 bool open_app_settings() {
@@ -222,7 +224,7 @@ int calm_picture() {
     const Activity activity;
     const jmethodID method = activity.find("reduceMotion", "()Z");
     return method && activity.java->CallBooleanMethod(activity.self, method) == JNI_TRUE && !activity.java->ExceptionCheck() ? 1 : 0;
-#elif defined(_WIN32)
+#elif defined(_WIN32) && !defined(BEYOND_XBOX)
     BOOL animations = TRUE;
     return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0) && !animations ? 1 : 0;
 #else
@@ -299,7 +301,7 @@ bool has_buttons_beside_screen() {
 
 bool has_windows() {
     // Linux with another processor is a handheld
-#if defined(_WIN32) || defined(__MACOSX__) || (defined(__linux__) && defined(__x86_64__) && !defined(__ANDROID__))
+#if (defined(_WIN32) && !defined(BEYOND_XBOX)) || defined(__MACOSX__) || (defined(__linux__) && defined(__x86_64__) && !defined(__ANDROID__))
     const char* driver = SDL_GetCurrentVideoDriver();
     return driver && SDL_strcasecmp(driver, "KMSDRM") != 0;
 #else
