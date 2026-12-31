@@ -910,7 +910,8 @@ function NovaOptions_DrawRows(state, layout) {
         var info = NovaOption_Info(rows[i]);
         ui.alpha = before * seen;
         var width = NovaOptions_NameWidth(info), rtl = beyond_right_to_left(info.label);
-        if (rtl) width = min(width, layout.value_center - 45 - layout.row_x);
+        // Leave a full space between the last ink of a Hebrew label and the selector arrow.
+        if (rtl) width = min(width, layout.value_center - 50 - layout.row_x);
         var letters = NovaUI_Fitting(info.label, width, ui.lettering == NovaLettering.Clear ? 1 : 1.05);
         NovaUI_Row(layout.row_x + 7, py, width, height, info.label, i == state.focus, "", letters);
         if (info[$ "note"] != undefined) {

@@ -322,7 +322,7 @@ function NovaUI_Row(x, y, width, height, label, chosen = false, value = "", size
     var text_y = y + (height - 11 * size) / 2 - 2 * size;
     var rtl = beyond_right_to_left(label);
     NovaUI_Text(rtl ? x + width : x, text_y, label, size, chosen ? c_white : NovaQuiet, rtl ? 1 : 0, alpha);
-    if (value != "") NovaUI_Text(x + width, text_y, value, size, chosen ? NovaGold : NovaQuiet, 1, alpha);
+    if (value != "") NovaUI_Text(rtl ? x : x + width, text_y, value, size, chosen ? NovaGold : NovaQuiet, rtl ? 0 : 1, alpha);
 }
 
 // One name in a row of pages. The open one stands in gold over a line with a diamond. Answers its width

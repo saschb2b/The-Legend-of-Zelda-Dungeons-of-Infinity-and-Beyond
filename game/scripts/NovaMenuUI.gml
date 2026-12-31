@@ -168,12 +168,16 @@ function NovaMenu_Heading(trail) {
     if (!is_array(trail)) trail = [trail];
     var wide = (array_length(trail) - 1) * 15;
     for (var i = 0; i < array_length(trail); i++) wide += NovaUI_HeadingWidth(trail[i], 18);
-    if (wide > layout.heading_w) trail = [trail[array_length(trail) - 1]];
-    var px = layout.heading_x;
+    var rtl = beyond_right_to_left(trail[0]);
+    if (wide > layout.heading_w) {
+        trail = [trail[array_length(trail) - 1]];
+        wide = NovaUI_HeadingWidth(trail[0], 18);
+    }
+    var px = layout.heading_x + (rtl ? layout.heading_w - wide : 0);
     for (var i = 0; i < array_length(trail); i++) {
-        var last = i == array_length(trail) - 1;
-        px = NovaUI_Heading(px, layout.heading_y, trail[i], 18, 0, last ? 1 : 0.55);
-        if (!last) {
+        var page = rtl ? array_length(trail) - 1 - i : i;
+        px = NovaUI_Heading(px, layout.heading_y, trail[page], 18, 0, page == array_length(trail) - 1 ? 1 : 0.55);
+        if (i < array_length(trail) - 1) {
             NovaUI_Fill(px + 5, layout.heading_y + 4, 5, 5, NovaGold, 0.9, 2.5);
             px += 15;
         }

@@ -4329,6 +4329,96 @@ msgctxt "menus.challenges.wall_master.help"
 msgid "A Wall Master follows you through the dungeon and attacks."
 msgstr "יד הקיר רודפת אותך בכל הצינוק ותוקפת."
 
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.presets.explorer"
+msgid "Explorer's Path"
+msgstr "דרך החוקר"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.presets.explorer.help"
+msgid "Save anytime. If you fall, retry the room with full hearts."
+msgstr "אפשר לשמור בכל רגע. אחרי נפילה מתחילים את החדר שוב עם כל הלבבות."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.retries"
+msgid "Unlimited retries"
+msgstr "ניסיונות בלי הגבלה"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.retry"
+msgid "Retry room"
+msgstr "לנסות שוב"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.fallen"
+msgid "You fell"
+msgstr "נפלת"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.wins"
+msgid "Explorer wins"
+msgstr "ניצחונות בדרך החוקר"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.save"
+msgid "Save"
+msgstr "לשמור"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave"
+msgid "Save and quit"
+msgstr "לשמור ולצאת"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend"
+msgid "Suspend and quit"
+msgstr "להשהות ולצאת"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspended"
+msgid "Suspended"
+msgstr "מושהה"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.switch"
+msgid "Switch to Explorer's Path?"
+msgstr "לעבור לדרך החוקר?"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.switch_help"
+msgid "Save anytime and retry rooms. You can’t switch back this adventure."
+msgstr "אפשר לשמור בכל רגע ולנסות חדרים שוב. אי אפשר לחזור לדרך הקודמת בהרפתקה הזאת."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.save_help"
+msgid "Save here and keep playing."
+msgstr "לשמור כאן ולהמשיך לשחק."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave_help"
+msgid "Save and return to the title. Continue from here later."
+msgstr "לשמור ולחזור למסך הפתיחה. אפשר להמשיך מכאן אחר כך."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend_help"
+msgid "Resume here once. Death still ends the adventure."
+msgstr "אפשר להמשיך מכאן פעם אחת. מוות עדיין מסיים את ההרפתקה."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.lost"
+msgid "You’ll return to your last save."
+msgstr "חוזרים לשמירה האחרונה."
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave_ask"
+msgid "Save and quit?"
+msgstr "לשמור ולצאת?"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend_ask"
+msgid "Suspend and quit?"
+msgstr "להשהות ולצאת?"
+
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.hero"
 msgid "Hero's Path"
@@ -4336,8 +4426,8 @@ msgstr "דרך הגיבור"
 
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.hero.help"
-msgid "The standard adventure, with no extra challenges."
-msgstr "ההרפתקה הרגילה, בלי אתגרים נוספים."
+msgid "The standard adventure. One life, no extra challenges."
+msgstr "ההרפתקה הרגילה. חיים פעם אחת, בלי אתגרים נוספים."
 
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.second"

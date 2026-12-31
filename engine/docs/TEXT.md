@@ -123,7 +123,7 @@ Keep [the translation](../../game/text/he.md) in reading order. Break lines and 
 
 The first page, touch labels and ordinary drawing ask for this order themselves. Scripts use `beyond_visual_line` before splitting a line into gold words, buttons and kerned runs. `beyond_draw_letters` draws a run already in screen order. Each answer has its own run so its arrow and touch area stay with it. Speech starts at the right and appears towards the left. Short notices still stand in the middle.
 
-For a quick check, use `shot sword --at 1:4 --language he --do "215 call NovaUI_Say sword" --shots 265` and again with `--quality 0`. Try `map`, `warning` and `grave` in place of `sword` for the riddle and its two neighbouring tests of arrows.
+For a quick check, use `shot sword --at 1:4 --language he --do "215 call NovaUI_Say sword" --shots 265` and again with `--quality 0`. Try `map`, `warning` and `grave` in place of `sword` to check the number sequence and both arrows.
 
 ### Where lines end
 
