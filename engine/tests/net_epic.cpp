@@ -4,6 +4,7 @@
 #ifdef BEYOND_EOS
 #include "tests/net_epic_live.h"
 #include "tests/net_epic_service.h"
+#include "tests/net_epic_open.h"
 #endif
 
 #include <algorithm>
@@ -139,6 +140,7 @@ int main(int argc, char** argv) {
 #ifdef BEYOND_EOS
         epic::test::orders();
         epic::test::four();
+        epic::test::open_dungeon();
 #endif
         const auto game = epic_meeting("missing-file-for-epic-test.ini");
         check(!epic_available("missing-file-for-epic-test.ini"), "unconfigured program");

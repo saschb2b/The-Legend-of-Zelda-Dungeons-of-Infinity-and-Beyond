@@ -88,12 +88,29 @@ inline void orders() {
         host.knock(second);
         check(!first.kicked && second.kicked == 1, "only one guest when two can play");
     }
+    {
+        Device host("Host"), first("One", &host), second("Two", &host);
+        host.link->requested(first.link->me);
+        host.knock(first);
+        host.game->step(1);
+        host.game->answer(true);
+        first.game->step(1);
+        host.game->step(1.1);
+        check(host.game->state(1) == State::kTogether, "connected before the session takes the wire");
+        host.notice(first, EOS_ELobbyMemberStatus::EOS_LMS_LEFT);
+        check(host.game->state(1) == State::kOff, "no unclaimed wire holds a place");
+        host.link->requested(second.link->me);
+        host.knock(second);
+        host.game->step(2);
+        check(host.game->friend_name(1) == "Two", "the next guest takes the free place");
+    }
     std::array<size_t, 3> order{0, 1, 2};
     do {
         Device host("Host"), first("One", &host), second("Two", &host), third("Three", &host);
         Device* guests[] = {&first, &second, &third};
         auto& game = *host.game;
         for (auto* guest : guests) host.link->requested(guest->link->me);
+        std::array<std::unique_ptr<Wire>, 3> admitted;
         int place = 0;
         for (auto n : order) {
             Device& guest = *guests[n];
@@ -106,12 +123,19 @@ inline void orders() {
             guest.game->step(place);
             game.step(place + 0.1);
             check(game.state(place) == State::kTogether && guest.game->friend_name() == "Host", "one host per guest");
+            // As in the running session, take the wire so a lost guest holds their place until part().
+            admitted[n] = game.take_wire(place);
+            check(admitted[n] != nullptr, "admitted wire");
         }
         // Only the middle guest has sent nothing for thirty seconds.
         for (auto i : {0u, 2u}) host.inbox.push_back({guests[order[i]]->link->me, 0, {2}});
         game.step(33);
         check(game.state(1) == State::kTogether && game.state(2) == State::kFailed && game.state(3) == State::kTogether,
               "only the quiet guest times out");
+        for (auto i : {0u, 1u, 2u}) {
+            const auto& wire = admitted[order[i]];
+            check(wire && wire->state() == (i == 1 ? Wire::State::kClosed : Wire::State::kOpen), "only the quiet wire closes");
+        }
         game.leave();
     } while (std::next_permutation(order.begin(), order.end()));
     std::puts("Six arrival orders, one timeout in each, the other lines stay open");

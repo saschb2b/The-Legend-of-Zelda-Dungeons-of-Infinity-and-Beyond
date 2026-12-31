@@ -41,6 +41,7 @@ if(State == LinkState.Descending){
 }
 
 
+if(global.NovaOpenGame != undefined) NovaOpen_Draw();
 Link_PixelRender();
 
 
