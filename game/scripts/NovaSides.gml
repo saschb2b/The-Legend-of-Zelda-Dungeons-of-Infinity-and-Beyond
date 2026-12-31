@@ -10,12 +10,13 @@
 #macro NovaSidesMargin 7   // around them, for their shade
 #macro NovaSidesMapX 5
 #macro NovaSidesMapSize 48
+#macro NovaSidesMapInset 3  // the arrow reaches four units, and the parchment goes one further than the map
 #macro NovaSidesLightRows 8  // of the light in each bar beside the picture
 #macro NovaSidesSigns [[3, 0], [7, 0], [11, 0], [6, 1], [10, 2]]  // the floors with a boss, then the village and the town of the dwarves, and their pictures
 #macro NovaSidesButtons [NovaTouch.L, NovaTouch.R, NovaTouch.Select, NovaTouch.Start, NovaTouch.Pad, NovaTouch.Y]  // of a touch screen, above and below them
 
 function NovaSides_New() {
-    return {motion: NovaUI_NewMotion(), height: NovaSidesHeight, left: -1, right: -1, seen: "", asked: 0, scale: 0, things: [], news: [], map: -1, light: -1, now: -1, takes: false, lies_low: false, form: undefined, open: false};
+    return {motion: NovaUI_NewMotion(), height: NovaSidesHeight, left: -1, right: -1, seen: "", asked: 0, scale: 0, things: [], news: [], map: -1, fit: undefined, light: -1, now: -1, takes: false, lies_low: false, form: undefined, open: false};
 }
 
 function NovaSides_Free() {
@@ -178,8 +179,11 @@ function NovaSides_Draw(layout, open, there) {
     if (place == undefined) return;
     var scale = place.scale, x = place.x, y = place.y, right = place.right;
 
-    // To ask for everything takes longer than to draw them, ten times a second are enough
-    var again = sides.scale != scale || !surface_exists(sides.left) || !surface_exists(sides.right);
+    // A map can go away in a single step. Ask about the rest just ten times a second.
+    var fit = sides.fit, level = global.Level;
+    var changed = global.MapHidden ? fit != undefined : fit == undefined || fit.floor != level.Index || fit.plan != level.Map_Sprite_All
+        || fit.owned != oHUD.DrawMap || fit.compass != oHUD.DrawCompass || fit.visits != level.RoomsVisted || !surface_exists(sides.map);
+    var again = changed || sides.scale != scale || !surface_exists(sides.left) || !surface_exists(sides.right);
     if (again || abs(current_time - sides.asked) >= 100) {
         sides.asked = current_time;
         var things = NovaSides_Things();
@@ -188,11 +192,14 @@ function NovaSides_Draw(layout, open, there) {
         sides.seen = seen;
         NovaSides_FindNews(sides, things);
     }
+    var low = sides.height == NovaSidesLow;
     if (again) {
         sides.scale = scale;
-        NovaSides_MakeMap();
-        var low = sides.height == NovaSidesLow;
+        if (changed) NovaSides_MakeMap();
         sides.left = NovaSides_Paint(sides.left, scale, low ? NovaSidesLowThings : NovaSidesWidth, low ? NovaSidesLow_PaintThings : NovaSides_PaintThings);
+    }
+    var moving = NovaSides_MoveMap();
+    if (again || moving) {
         sides.right = NovaSides_Paint(sides.right, scale, low ? NovaSidesLowWay : NovaSidesWidth, low ? NovaSidesLow_PaintWay : NovaSides_PaintWay);
     }
     NovaUI_Begin(place.from, 0, scale);
@@ -202,7 +209,7 @@ function NovaSides_Draw(layout, open, there) {
     NovaUI_DrawSurface(sides.right, right - margin, y - margin, alpha);
     global.NovaUI.alpha = alpha;
     NovaSides_DrawNews(sides, x, y);
-    NovaSides_Hero(right, sides.height == NovaSidesLow ? y + 1 : y);
+    NovaSides_Hero(NovaUI_SnapX(right - margin) + margin, NovaUI_SnapY(y - margin) + margin + (low ? 1 : 0));
     NovaUI_End();
 }
 
@@ -354,21 +361,49 @@ function NovaSides_PaintWay() {
     NovaSides_PaintFloors(59.5);
 }
 
-// The plan of the small map, that is drawn like the large one (NovaMapSheet.gml)
+// The first three squares keep one size. Give the arrow some air on small floors, but never shrink a full grid.
+function NovaSides_MapView(area) {
+    var zoom = max(NovaSidesMapSize / 256, (NovaSidesMapSize - 2 * NovaSidesMapInset) / max(3 * 32, area.w, area.h));
+    var middle = NovaSidesMapSize / 2;
+    return {x: middle - (area.x + area.w / 2) * zoom, y: middle - (area.y + area.h / 2) * zoom, zoom: zoom};
+}
+
+// Ease only discoveries. A new floor or a loss of sight must leave no trace of the old plan.
+function NovaSides_FitMap(area) {
+    var fit = Sides.fit, to = NovaSides_MapView(area), level = global.Level, from = undefined;
+    if (fit != undefined && fit.floor == level.Index && fit.plan == level.Map_Sprite_All
+        && fit.visits <= level.RoomsVisted && (!fit.owned || oHUD.DrawMap)) {
+        fit.visits = level.RoomsVisted;
+        fit.owned = oHUD.DrawMap;
+        fit.compass = oHUD.DrawCompass;
+        if (fit.to.x == to.x && fit.to.y == to.y && fit.to.zoom == to.zoom) return;
+        from = fit.view;
+    }
+    Sides.fit = {floor: level.Index, plan: level.Map_Sprite_All, visits: level.RoomsVisted, owned: oHUD.DrawMap, compass: oHUD.DrawCompass,
+                 view: to, from: from, to: to, time: current_time};
+}
+
+// Move the origin and scale together so each point takes a straight path. Only the right panel needs repainting.
+function NovaSides_MoveMap() {
+    var fit = Sides.fit;
+    if (fit == undefined || fit.from == undefined) return false;
+    var part = NovaUI_Ease((current_time - fit.time) / 150);
+    var from = fit.from, to = fit.to;
+    fit.view = {x: lerp(from.x, to.x, part), y: lerp(from.y, to.y, part), zoom: lerp(from.zoom, to.zoom, part)};
+    if (part >= 1) fit.from = undefined;
+    return true;
+}
+
+// The plan of the small map, drawn like the large one (NovaMapSheet.gml)
 function NovaSides_MakeMap() {
     if (surface_exists(Sides.map)) surface_free(Sides.map);
     Sides.map = -1;
-    if (global.MapHidden) return;
-    if (!surface_exists(global.MapSurface)) global.MapSurface = surface_create(256, 256);
-    surface_set_target(global.MapSurface);
-    draw_clear_alpha(c_black, 0);
-    if (oHUD.DrawMap) draw_sprite(global.Level.Map_Sprite_All, 0, 0, 0);
-    draw_sprite(global.Level.Map_Sprite_Explored, 0, 0, 0);
-    if (oHUD.DrawCompass) {
-        if (oHUD.DrawMap) draw_sprite_ext(global.Level.Map_Sprite_Doors_All, 0, 0, 0, 1, 1, 0, c_lime, 1);
-        draw_sprite_ext(global.Level.Map_Sprite_Doors_Explored, 0, 0, 0, 1, 1, 0, c_red, 1);
+    if (global.MapHidden) {
+        Sides.fit = undefined;
+        return;
     }
-    surface_reset_target();
+    NovaSides_FitMap(NovaMap_Area(oHUD.DrawMap));
+    NovaMap_DrawRooms(oHUD.DrawMap, oHUD.DrawCompass);
     var plan = NovaMap_SortPlan(-1);
     Sides.map = NovaMap_HalvePlan(plan);
     surface_free(plan);
@@ -379,8 +414,12 @@ function NovaSides_PaintMap(x, y) {
     var light = merge_color(NovaParchment_Light(), c_black, 0.22);
     NovaParchment_Draw(x - 2, y - 1, NovaSidesMapSize + 4, NovaSidesMapSize + 2, global.Level.Index + 1, {worn: 0.5, folds_x: 1, folds_y: 1, shade: 2, light: light});
     if (!surface_exists(Sides.map)) return;
-    var size = surface_get_width(Sides.map);
-    NovaMap_DrawInk(Sides.map, {x: 0, y: 0, w: size, h: size}, x, y, NovaSidesMapSize / size, global.Level.Index, false);
+    // Clip only the source. Even a room in the very corner stays centred on the parchment.
+    var view = Sides.fit.view, zoom = 2 * view.zoom; // the plan was halved
+    var left = max(0, -view.x / zoom), top = max(0, -view.y / zoom);
+    var right = min(128, (NovaSidesMapSize - view.x) / zoom), bottom = min(128, (NovaSidesMapSize - view.y) / zoom);
+    var part = {x: left, y: top, w: right - left, h: bottom - top};
+    NovaMap_DrawInk(Sides.map, part, x + max(0, view.x), y + max(0, view.y), zoom, global.Level.Index, false);
 }
 
 // A thread with a diamond for each floor, down to Agahnim. The one he is on is lit. The short form has the four around him, and Agahnim
@@ -436,15 +475,22 @@ function NovaSides_PaintAgahnim(x, y) {
     NovaUI_DrawGlass({glass: [0, 0, 0, 0], line: [0.973, 0.816, 0.376, 0.7], shape: [0, 0.3, 0.6, 0], shade: [0, 0, 0, 0], sheen: 0}, x - 0.4, y - 0.4, 34.8, 15.8, 1);
 }
 
-// Where he is on the small map
+// A marker can be ahead of the ink for a few steps at a door. Keep it on the paper without moving the plan.
+function NovaSides_MapPoint(place, low) {
+    var view = Sides.fit.view, high = NovaSidesMapSize - low;
+    return {x: clamp(view.x + place.x * view.zoom, low, high), y: clamp(view.y + place.y * view.zoom, low, high)};
+}
+
 function NovaSides_Hero(x, y) {
-    if (global.MapHidden) return;
-    var link = NovaMap_Link();
-    var size = NovaSidesMapSize / 256;
-    var hero_x = x + NovaSidesMapX + link.x * size;
-    var hero_y = y + 4 + link.y * size;
+    if (Sides.fit == undefined) return;
+    var link = NovaSides_MapPoint(NovaMap_Link(), oLink.House_Inside ? 1 : NovaSidesMapInset);
+    var hero_x = x + NovaSidesMapX + link.x;
+    var hero_y = y + 4 + link.y;
     var friends = NovaPartyStatus_FriendsOnMap();
-    for (var i = 0; i < array_length(friends); i++) NovaPartyStatus_DotOnMap(x + NovaSidesMapX + friends[i].x * size, y + 4 + friends[i].y * size, friends[i].who);
+    for (var i = 0; i < array_length(friends); i++) {
+        var dot = NovaSides_MapPoint(friends[i], 1.2);
+        NovaPartyStatus_DotOnMap(x + NovaSidesMapX + dot.x, y + 4 + dot.y, friends[i].who);
+    }
     if (!oLink.House_Inside) {
         NovaMap_DrawArrow(hero_x, hero_y, 0, 4.4, #FFFFF0, NovaSepia);
         return;
