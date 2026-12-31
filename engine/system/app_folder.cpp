@@ -9,6 +9,7 @@
 #include "system/platform.h"
 #include "system/real_files.h"
 #include "system/switch.h"
+#include "system/vita.h"
 
 namespace beyond {
 
@@ -20,10 +21,10 @@ constexpr const char* kSaves = "/savedata";
 #if defined(_WIN32) || defined(__APPLE__)
 [[maybe_unused]] constexpr const char* kName = "Dungeons of Infinity and Beyond";
 #else
-constexpr const char* kName = "dungeons-of-infinity-and-beyond";
+[[maybe_unused]] constexpr const char* kName = "dungeons-of-infinity-and-beyond";
 #endif
 
-std::string without_end(std::string path) {
+[[maybe_unused]] std::string without_end(std::string path) {
     while (path.size() > 1 && (path.back() == '/' || path.back() == '\\')) path.pop_back();
     return path;
 }
@@ -42,7 +43,7 @@ bool has_beta(const std::string& folder) { return exists(folder + kSaves + "/Use
 // Where the player may keep things beside the program. On macOS that lies deep inside of its app, and what the player sees is the folder with the
 // app. On the Switch all homebrew lies in one folder, and nobody wants our files among those of others. On iOS nobody can put anything there.
 std::string folder_beside_program() {
-#if defined(__SWITCH__) || defined(__WIIU__) || defined(__IPHONEOS__)
+#if defined(__SWITCH__) || defined(__WIIU__) || defined(__vita__) || defined(__IPHONEOS__)
     return {};
 #else
     const std::string folder = program_folder();
@@ -54,6 +55,8 @@ std::string folder_beside_program() {
 std::string systems_place() {
 #if defined(__SWITCH__)
     return kSwitchFolder;
+#elif defined(__vita__)
+    return kVitaFolder;
 #elif defined(__WIIU__)
     // wut mounts the card here before main. The WUHB itself can be opened from a different directory.
     return std::string("fs:/vol/external01/wiiu/apps/") + kName;
@@ -102,8 +105,8 @@ AppFolder find_app_folder(const std::string& wanted) {
 }
 
 std::string rename_places_of_beta(AppFolder& folder) {
-#if defined(__WIIU__)
-    return {};  // no previous Wii U release. Other apps own the folders beside ours.
+#if defined(__WIIU__) || defined(__vita__)
+    return {};  // No earlier releases here. Neighbouring folders belong to other applications.
 #endif
     if (by_launcher()) return {};  // the folders beside this one can belong to other games
     const fs::path around = fs::u8path(folder.path).parent_path();
@@ -122,7 +125,7 @@ std::string rename_places_of_beta(AppFolder& folder) {
 std::string home_folder() {
 #if defined(_WIN32)
     return environment("USERPROFILE");
-#elif defined(__ANDROID__) || defined(__EMSCRIPTEN__) || defined(__SWITCH__) || defined(__WIIU__)
+#elif defined(__ANDROID__) || defined(__EMSCRIPTEN__) || defined(__SWITCH__) || defined(__WIIU__) || defined(__vita__)
     return {};
 #else
     return environment("HOME");

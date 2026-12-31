@@ -288,7 +288,7 @@ bool made_for_fingers() {
 }
 
 bool has_buttons_beside_screen() {
-#if defined(__SWITCH__) || defined(__WIIU__) || defined(__3DS__)
+#if defined(__SWITCH__) || defined(__WIIU__) || defined(__3DS__) || defined(__vita__)
     return true;
 #elif defined(__ANDROID__)
     const Activity activity;
@@ -376,7 +376,9 @@ void print_line(std::string_view text) {
 
 FILE* take_standard_output() {
     fflush(stdout);
-#if defined(_WIN32)
+#if defined(__vita__)
+    return nullptr;  // There is no second file descriptor for a command-line film.
+#elif defined(_WIN32)
     const int own = _dup(_fileno(stdout));
     if (own < 0) return nullptr;
     _dup2(_fileno(stderr), _fileno(stdout));

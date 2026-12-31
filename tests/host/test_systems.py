@@ -57,6 +57,14 @@ class SystemsTests(unittest.TestCase):
                 self.assertIn(system, build.TARGETS)
                 self.assertTrue((ROOT / 'platforms' / system / 'release.py').is_file())
 
+    def test_each_optional_build_can_add_its_own_download_on_a_tag(self):
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+        for system, job in {'mac': 'mac', 'iphone': 'iphone', **systems.HOMEBREW}.items():
+            with self.subTest(system=system):
+                if system in systems.HOMEBREW:
+                    self.assertEqual(systems.of([f'platforms/{system}/release.py']), [system])
+                self.assertEqual(workflow.count(f"  add-{system}:\n    needs: {job}\n    if: github.event_name == 'push' && github.ref_type == 'tag'\n"), 1)
+
     def test_every_file_of_a_package_has_its_systems(self):
         """A new folder in platforms/ whose package nobody makes before the night would go unseen."""
         others = ('platforms/site.py', 'platforms/serve.py', 'platforms/icons.py', 'platforms/sign.svg', 'platforms/recomplauncher.json', 'platforms/licenses/')  # the website, the pictures and the lists

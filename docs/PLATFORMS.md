@@ -11,6 +11,7 @@ There is one file for each system, below the text of each [release](https://gith
 | [Android](#android) | `Dungeons-of-Infinity-and-Beyond-Android.apk` | 64-bit Android 7 or newer |
 | [New Nintendo 3DS](#new-nintendo-3ds) | `Dungeons-of-Infinity-and-Beyond-3DS.zip` when available | New 3DS, New 3DS XL or New 2DS XL, Homebrew Launcher and your original game |
 | [Nintendo Switch](#nintendo-switch) | `Dungeons-of-Infinity-and-Beyond-Switch.nro` | A console with Atmosphère, 150 MB on the SD card |
+| [PlayStation Vita](#playstation-vita) | `Dungeons-of-Infinity-and-Beyond-Vita.vpk` when listed | Homebrew, a copy of the original game and a memory card |
 | [Wii U](WIIU.md) | `Dungeons-of-Infinity-and-Beyond-WiiU.zip` when available | Aroma, SD card and your copy of the original game. Experimental |
 | [Xbox Series X and S](#xbox-series-x-and-s) | `Dungeons-of-Infinity-and-Beyond-Xbox-UWP.zip` | Developer Mode and a computer on the same network |
 | [iPhone and iPad](#iphone-and-ipad) | `Dungeons-of-Infinity-and-Beyond-iOS.ipa` | iOS 14 or newer, and SideStore or AltStore Classic |
@@ -72,6 +73,16 @@ The built-in buttons control the game on the top screen. The lower screen shows 
 ## Nintendo Switch
 
 Copy the file into the folder `switch` of the SD card. Hold **R** while you open any game, so that the Homebrew Menu has the memory of a whole game, and choose **Dungeons of Infinity and Beyond** there.
+
+## PlayStation Vita
+
+This is an experimental offline version. It uses the flat view, the Vita buttons and the sticks. The package and pictures can be checked on a computer. Starting the game, reading the text on the display, sound, sleep and returning to LiveArea still need a test on a Vita.
+
+1. If this release lists the Vita file, check it against the release's checksums. Install the VPK with your usual homebrew installer.
+2. Copy your installed `zeldadoi.port` or the original `zeldadoi.zip` from PortMaster into `ux0:data/dungeons-of-infinity-and-beyond/`. Leave the ZIP closed. The VPK contains neither file.
+3. Start the game from LiveArea. If the file is missing, the first page names the folder. After copying the file, try again.
+
+For an update, close the game, back up `savedata` and install the new VPK over the old one. Keep the folder under `ux0:data`. No download or update runs on the Vita.
 
 ## Xbox Series X and S
 
@@ -154,6 +165,7 @@ In the folder `savedata` of the game's own folder:
 | Linux | `~/.local/share/dungeons-of-infinity-and-beyond/` |
 | New Nintendo 3DS | `3ds/beyond/` on the SD card |
 | Nintendo Switch | `switch/dungeons-of-infinity-and-beyond/` on the SD card |
+| PlayStation Vita | `ux0:data/dungeons-of-infinity-and-beyond/` |
 | Wii U | `wiiu/apps/dungeons-of-infinity-and-beyond/` on the SD card |
 | Xbox Series X and S | The app's `LocalState` folder in Xbox Device Portal. Back up `savedata` before uninstalling. Removing the app deletes it |
 | iPhone and iPad | In the app *Files* under **On My iPhone > Dungeons**. Removing the app deletes them |

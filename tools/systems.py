@@ -24,6 +24,7 @@ OWN = {
     'handheld': ('platforms/handheld/',),
     'linux': ('platforms/linux/', 'platforms/recomplauncher.json', *SHARED),
     'switch': ('platforms/switch/',),
+    'vita': ('platforms/vita/', 'engine/system/vita.cpp', 'engine/system/vita.h', 'tests/platforms/vita_paths.cpp'),
     'web': ('platforms/browser/', 'engine/sound/browser/', 'engine/sound/page.cpp', 'tests/platforms/browser_sound.mjs',
             'tests/platforms/speaker.mjs', 'tests/platforms/browser.mjs', 'tests/platforms/chrome.mjs', 'tests/platforms/original.sh'),
     'wiiu': ('platforms/wiiu/', 'tests/platforms/test_wiiu.py'),

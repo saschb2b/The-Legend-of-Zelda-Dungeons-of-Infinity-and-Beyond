@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the package of a platform around the program in engine/ into dist/. engine/docs/PLATFORMS.md describes the packages.
 
-  python3 platforms/build.py 3ds|android|handheld|ios|linux|macos|switch|web|wiiu|windows [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE] [--eos FOLDER]
+  python3 platforms/build.py 3ds|android|handheld|ios|linux|macos|switch|vita|web|wiiu|windows [--version X.Y.Z[-beta.N|-rc.N]] [--program FILE] [--eos FOLDER]
 
 The compilers are Docker images, made from platforms/docker. JOBS=3 leaves them three processors and 4 GB of memory. Only the apps for
 macOS and iOS are made by the Mac on which this runs, the latter with Xcode. Nobody has signed the app for Android yet, see
@@ -607,6 +607,19 @@ def switch(version, program=None, out=DIST):
     return result_of(work, out / f'{NAME}-Switch.nro')
 
 
+def vita(version, program=None, out=DIST):
+    """The game in a VPK. An optional prebuilt input is the linked ELF before VitaSDK removes the symbols."""
+    sys.path.insert(0, str(ROOT))
+    from platforms.vita.package import package
+
+    work = WORK / 'vita'
+    work.mkdir(parents=True, exist_ok=True)
+    if not program:
+        number_anew(work)
+        additions(work)
+    return package(work, version, program, licenses('vita'), write_zip, out)
+
+
 # Android
 
 ABIS = ('arm64-v8a', 'x86_64')
@@ -684,7 +697,7 @@ def nintendo_3ds(version, program=None, out=DIST):
     return port['package'](sys.modules[__name__], version, program, out)
 
 
-TARGETS = {'3ds': nintendo_3ds, 'android': android, 'handheld': handheld, 'ios': ios, 'linux': linux, 'macos': macos, 'switch': switch, 'web': web, 'wiiu': wiiu, 'windows': windows}
+TARGETS = {'3ds': nintendo_3ds, 'android': android, 'handheld': handheld, 'ios': ios, 'linux': linux, 'macos': macos, 'switch': switch, 'vita': vita, 'web': web, 'wiiu': wiiu, 'windows': windows}
 
 
 def version(text):

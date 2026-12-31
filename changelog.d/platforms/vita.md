@@ -1,0 +1,1 @@
+- **PlayStation Vita gets an experimental offline version.** If the release lists a VPK, [install the game](docs/PLATFORMS.md#playstation-vita) with your own copy of the original and play in the flat view. A test on the handheld is still needed.

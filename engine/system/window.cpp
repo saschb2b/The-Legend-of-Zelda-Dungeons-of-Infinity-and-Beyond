@@ -133,12 +133,24 @@ bool Window::open(const WindowSettings& settings, std::string& error) {
     current_surface = flat_surface(pixel_width_, pixel_height_);
     if (current_surface) current_renderer = SDL_CreateSoftwareRenderer(current_surface);
 #else
+#if defined(__vita__)
+    constexpr int width = 960, height = 544;
+#else
     SDL_DisplayMode display{};
     SDL_GetCurrentDisplayMode(0, &display);
     const int width = settings.width ? settings.width : display.w;
     const int height = settings.height ? settings.height : display.h;
+#endif
     window_ = SDL_CreateWindow(settings.title.c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, width, height, settings.hidden ? SDL_WINDOW_HIDDEN : 0);
     if (window_) current_renderer = SDL_CreateRenderer(window_, -1, SDL_RENDERER_TARGETTEXTURE | (settings.hidden ? 0 : SDL_RENDERER_PRESENTVSYNC));
+#if defined(__vita__)
+    SDL_RendererInfo driver{};
+    if (current_renderer && (SDL_GetRendererInfo(current_renderer, &driver) || std::strcmp(driver.name, "VITA gxm") != 0)) {
+        error = "SDL could not open the Vita GXM display";
+        close();
+        return false;
+    }
+#endif
 #endif
     if (!current_renderer) {
         error = std::string("SDL cannot open the display: ") + SDL_GetError();

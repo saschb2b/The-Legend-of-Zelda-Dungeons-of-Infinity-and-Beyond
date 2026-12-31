@@ -77,8 +77,8 @@ bool SoundDevice::start_device() {
     if (SDL_GetDefaultAudioInfo(&name, &usual, 0) == 0 && usual.freq > 0) wanted.freq = usual.freq;
     SDL_free(name);
 #endif
-#if defined(__WIIU__)
-    wanted.format = AUDIO_S16SYS;  // AX takes signed, big-endian stereo on both the GamePad and TV
+#if defined(__WIIU__) || defined(__vita__)
+    wanted.format = AUDIO_S16SYS;  // Signed stereo in native byte order on both AX and Vita.
 #else
     wanted.format = AUDIO_F32SYS;
 #endif
