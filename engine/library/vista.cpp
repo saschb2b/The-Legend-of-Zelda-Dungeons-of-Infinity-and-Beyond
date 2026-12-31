@@ -106,6 +106,7 @@ Value draw(Call& call) {
     take("play_top", view.play_top);
     take("play_wide", view.play_wide);
     take("play_high", view.play_high);
+    if (view.play > 0) view.full_view = call.engine().hd_view.is_full_view() && call.engine().hd_view.goes_on();
     take("storm", view.storm);
     take("wait", view.wait);
     take("strikes", view.strikes);

@@ -25,7 +25,7 @@ function NovaPrompt_DrawStatus(layout, scale, own) {
     if (there <= 0) return;
     var place = places[Known.side];
     global.NovaUI.alpha = oHUD.MainAlpha * NovaUI_Ease(Known.corner) * there * own * NovaStatus_Shown(Status.corner);
-    NovaHint_DrawStrip([hint], place[0] + place[2], corner[1], width);
+    NovaHint_DrawStrip([hint], place[0] + place[2], corner[1], layout.wide_edge ? (layout.stage_width + 2 * layout.beside) / scale : width);
     Status.places[3] = place;
 }
 
@@ -53,6 +53,14 @@ function NovaPrompt_FindSide(places, across, down) {
 function NovaPrompt_Corner(layout, scale) {
     var corner = NovaHint_Corner(layout.stage_width / scale, layout.stage_height / scale), high = NovaHintHeight * NovaHint_Pixels() / scale;
     if (layout.touch) return [min(corner[0], (NovaTouch_RightEnd(layout) - layout.stage_left) / scale - 4), corner[1] - layout.covered_bottom / scale];
+    if (layout.wide_edge) {
+        var side = layout.beside / scale;
+        corner[0] = layout.stage_width / scale + side - (layout.stacked_y != undefined || layout.sides != NovaSidesHeight ? NovaStatusLeft : NovaSidesWidth + 24);
+    }
+    if (layout.full && !oRender.Sides.lies_low && layout.below > 0) {
+        var edge_y = (layout.stage_height + layout.below) / scale - NovaPromptApart - high / 2;
+        return [corner[0], max(corner[1], edge_y)];
+    }
     var free = oRender.Sides.lies_low ? (layout.low.y - layout.stage_top) / scale + NovaSidesLow * layout.low.fits : layout.stage_height / scale;
     var room = (layout.stage_height + layout.below) / scale - free;
     return room < high + 2 * NovaPromptApart ? corner : [corner[0], free + NovaPromptApart + high / 2];

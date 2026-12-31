@@ -34,8 +34,8 @@ public:
         double first = 0.27, last = 0.80, way = 0.30;  // whatever the player does
     };
     void focus_on(const Rows& rows) { rows_ = rows; }  // these at once
-    // Those of the game's picture where a window shows so much more above and below it. There the blur has a longer way.
-    static Rows within(const TiltedCamera::Sides& around, const Rows& rows);
+    // Those of the game's picture where a window shows so much more above and below it. With `full`, a tall window keeps the extended view sharp too.
+    static Rows within(const TiltedCamera::Sides& around, const Rows& rows, bool full = false);
     // Where a crown before the castle covers only a part of a pixel, the row of that pixel is between those of both (Graphics::set_alpha_mark). It has as
     // much air before it as there is of the crown in it, or a black line would run around that: none up to this row, and all of it 1 / `part` after that.
     struct Edge {
@@ -63,6 +63,7 @@ public:
             float begins = 0, thicker = 0, most = 0;
         } far = {};
         const WindowPicture* around = nullptr;  // what the window shows of it beside the game's picture, if it does
+        bool full_view = false;                 // whether the extended view stays bright and sharp to the edges of the window
         const Strikes* strikes = nullptr;       // what comes at the player from where such an eye does not look
         float light = 1;                 // what is left on the way through the dark between two rooms
         std::array<UpperStorey::Pillar, 2> pillars{};  // which stand before the room, and hide the light in the air behind them. Those without any height are not there

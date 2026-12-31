@@ -207,7 +207,7 @@ function NovaSides_Draw(layout, open, there) {
 }
 
 // The left one stands at x and the right one at `right`, counted in `scale` from the pixel `from` on. That is the edge of the window, or that of a picture of
-// 16:9 where the window is wider
+// 16:9 where Framed keeps the panels near the stage
 function NovaSides_FindPlace(sides, layout, part) {
     var scale = NovaStatus_Scale(layout), from = layout.stage_left - layout.beside, bottom = layout.stage_top + layout.stage_height;
     var bar = layout.beside / scale, width = (layout.stage_width + 2 * layout.beside) / scale;
@@ -233,12 +233,19 @@ function NovaSides_FindPlace(sides, layout, part) {
     return {scale: scale, from: from, x: x, right: width - x - NovaSidesWidth, y: y};
 }
 
+// The distance from the edge for both the equipment panels and the cards of players sharing a picture.
+function NovaSides_Inset(layout, bar) {
+    var middle = (bar - NovaSidesWidth) / 2;
+    return layout.wide_edge ? min(12, middle) : max(bar - NovaSidesWidth - 12, middle);
+}
+
 // Where the left one stands beside the picture
 function NovaSides_PlaceBeside(layout) {
     var free = NovaSides_FreeRows(layout), scale = NovaStatus_Scale(layout);
     scale *= min(1, (free[1] - free[0]) / scale / (layout.sides + 4));
     var bar = layout.beside / scale;
-    return {scale: scale, x: max(bar - NovaSidesWidth - 12, (bar - NovaSidesWidth) / 2), y: ((free[0] + free[1]) / scale - layout.sides) / 2};
+    var y = layout.stacked_y ?? ((free[0] + free[1]) / scale - layout.sides) / 2;
+    return {scale: scale, x: NovaSides_Inset(layout, bar), y: y};
 }
 
 function NovaSides_Paint(surface, scale, width, paint) {

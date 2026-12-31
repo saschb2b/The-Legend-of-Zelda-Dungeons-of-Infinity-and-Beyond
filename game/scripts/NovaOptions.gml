@@ -15,6 +15,7 @@ global.NovaHDView = true;
 global.NovaSlowDriver = false;
 global.NovaHDQuality = 0;  // chosen by the program, or 1 to 4
 global.NovaHDBlur = 5;
+global.NovaExtendedView = 0;  // 0 full, 1 framed, 2 off
 global.NovaCheckUpdates = false;
 global.NovaAppList = true;  // the program puts the game into the list of apps, where it can
 
@@ -57,6 +58,7 @@ function NovaOptions_ReadDevice() {
     global.NovaHDView = ini_read_real("Display", "HD2D", 1) == 1;
     global.NovaHDQuality = clamp(round(ini_read_real("Display", "HD2DQuality", 0)), 0, 4);
     global.NovaHDBlur = clamp(round(ini_read_real("Display", "HD2DBlur", 5)), 0, 10);
+    global.NovaExtendedView = clamp(round(ini_read_real("Display", "ExtendedView", 0)), 0, 2);
     global.NovaCamera = ini_read_real("Display", "Camera", 0) == 1 ? 1 : 0;
     global.NovaShoulder = ini_read_real("Display", "Shoulder", 0) == 1 ? 1 : 0;
     global.NovaLookSpeed = clamp(round(ini_read_real("Controls", "LookSpeed", 5)), 0, 10);
@@ -180,7 +182,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             var rows = ["hd2d"];
             if (complete || (global.NovaHDView && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "camera");
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "shoulder");
-            if (global.NovaHDView || complete) array_push(rows, "hd2d_quality", "hd2d_blur");
+            if (global.NovaHDView || complete) array_push(rows, "hd2d_quality", "hd2d_blur", "extended_view");
             if (!global.NovaHDView || complete) array_push(rows, "crt");
             array_push(rows, "square_pixels", "integer_scale", "gore", "run_timer");
             if (NovaWindow_Choice()) array_push(rows, "full_screen");
@@ -250,6 +252,7 @@ function NovaOption_Info(row) {
         case "camera": return {label: Say("options.camera"), kind: "choice", names: SayAll("options.camera"), fallback: 0, help: Say("options.camera.help"), note: NovaHD_Strains() > 0 ? Say("options.camera.slower") : ""};
         case "hd2d_quality": return {label: Say("options.hd2d_quality"), kind: "choice", names: SayAll("options.hd2d_quality"), fallback: 0, help: Say("options.hd2d_quality.help")};
         case "hd2d_blur": return {label: Say("options.hd2d_blur"), kind: "volume", fallback: 5, help: Say("options.hd2d_blur.help")};
+        case "extended_view": return {label: Say("options.extended_view"), kind: "choice", names: SayAll("options.extended_view"), fallback: 0, help: Say("options.extended_view.help")};
         case "crt": return {label: Say("options.crt"), kind: "toggle", fallback: 0, help: Say("options.crt.help")};
         case "square_pixels": return {label: Say("options.square_pixels"), kind: "toggle", fallback: 0, help: Say("options.square_pixels.help")};
         case "run_timer": return {label: Say("options.run_timer"), kind: "toggle", fallback: 0, help: Say("options.run_timer.help")};
@@ -311,6 +314,7 @@ function NovaOption_Get(row) {
         case "shoulder": return global.NovaShoulder;
         case "hd2d_quality": return global.NovaHDQuality;
         case "hd2d_blur": return global.NovaHDBlur;
+        case "extended_view": return global.NovaExtendedView;
         case "square_pixels": return global.NovaSquarePixels ? 1 : 0;
         case "run_timer": return global.NovaRunTimer ? 1 : 0;
         case "integer_scale": return global.NovaIntegerScale ? 1 : 0;
@@ -416,6 +420,10 @@ function NovaOption_Set(row, value) {
         case "hd2d_blur":
             global.NovaHDBlur = value;
             NovaOption_Write("Display", "HD2DBlur", value);
+            break;
+        case "extended_view":
+            global.NovaExtendedView = value;
+            NovaOption_Write("Display", "ExtendedView", value);
             break;
         case "square_pixels":
             global.NovaSquarePixels = value == 1;

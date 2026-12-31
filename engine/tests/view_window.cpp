@@ -8,6 +8,7 @@
 #include "draw_context.h"
 #include "system_checks.h"
 #include "view/atlas.h"
+#include "view/lens.h"
 #include "view/room_slide.h"
 #include "view/shader_tools.h"
 
@@ -341,11 +342,11 @@ void test_end(Graphics& graphics) {
     constexpr int kHighest = 600;
     const int copy = graphics.add_surface(64, kHighest);
     WindowPicture window(graphics);
-    const auto lights = [&](const Placing& placing, const TiltedCamera::Sides& sides) {
+    const auto lights = [&](const Placing& placing, const TiltedCamera::Sides& sides, bool full = false) {
         window.fit(placing, placing.shown, true, false);
         window.begin();
         graphics.clear(0xffffffff);
-        darken_beside(graphics, placing, sides, window.all());
+        darken_beside(graphics, placing, sides, window.all(), 1, full);
         window.end();
         graphics.set_target(copy);
         graphics.set_blending(false);
@@ -370,8 +371,24 @@ void test_end(Graphics& graphics) {
     const auto whole = lights(lower, {0, all, 0, all}), nearly = lights(lower, {0, all - 0.5, 0, all - 3});
     check(whole(all - 5) > 40 && whole(5 - all) > 40 && nearly(all - 5) == whole(all - 5), "and a picture that reaches the edge of the window stays as it is there");
     check(nearly(5 - all) < whole(5 - all) && nearly(20 - all) == whole(20 - all), "the light only goes out over a few pixels where a few are missing");
+    const auto full_high = lights(high, Placing::most(), true), full_whole = lights(lower, {0, all, 0, all}, true);
+    check(full_whole(all - 5) == 255 && full_whole(5 - all) == 255, "in full extended view the live surroundings keep all of their light");
+    check(full_high(230) == 255 && full_high(-470) == 255 && full_high(262) > 40 && full_high(262) < 200 && full_high(290) == 0 && full_high(-530) == 0, "and still fade softly to black where the camera ends");
     window.close();
     graphics.remove_texture(copy);
+}
+
+// In full extended view, tall displays (like 8:9 DualUp) keep the upper and lower extensions sharp instead of blurring them out.
+void test_full_focus() {
+    const Lens::Rows plain;
+    const Lens::Rows same_wide = Lens::within({213, 0, 213, 0}, plain, true);
+    check(same_wide.first == plain.first && same_wide.last == plain.last && same_wide.way == plain.way, "wide screens keep the exact same focus rows");
+    const auto one_more = Lens::within({0, 1, 0, 0}, plain, true);
+    check(std::abs(one_more.first - plain.first) < 0.01 && std::abs(one_more.last - plain.last) < 0.01, "one more row at the top makes no jump in focus");
+    const TiltedCamera::Sides dualup{0, 56, 0, 56};
+    const Lens::Rows framed = Lens::within(dualup, plain, false), full = Lens::within(dualup, plain, true);
+    check(framed.first > 0.30 && framed.last < 0.72, "framed mode focuses on the 4:3 stage");
+    check(full.first <= 0.08 && full.last >= 0.92 && full.way > 0.15, "full mode keeps the tall screen sharp almost to its edges");
 }
 
 // What a script lays over the whole picture is found again, and nothing else is.
@@ -417,6 +434,7 @@ int main() {
     test_places();
     test_tops();
     test_flat_pictures();
+    test_full_focus();
     test_lines();
     if (!test::open_context(16, 16)) return 1;
     Graphics graphics;

@@ -1,13 +1,16 @@
 // Where the picture of the game, its side panels and hints are on a screen of any size.
 //
-// The 256x224 of the game are the stage: as large as they fit, in the middle of the window or above the buttons of a phone that is held upright. What a
-// player looks at in a fight stands at the stage and not in the corners of the window. Over the HD-2D picture:
+// The 256x224 of the game are the stage: as large as they fit, in the middle of the window or above the buttons of a phone that is held upright.
+// In the HD-2D picture:
 //
 //   magic, item, counters and hearts   right above the stage (`raised`), or in its upper corners where a window has no room there
 //   the panels                         beside it, or below it (`sides`). Where neither has room they come over it when somebody asks for them
 //   hints and messages                 as far down below the stage as there is room, or over its lower edge
 //
-// Nothing of it is further away from the stage than the edge of a picture of 16:9, however wide the window is.
+// Framed keeps the panels within 16:9. Full uses the outer edges of a wide or high window. Prompts for things in the room stay at those things.
+
+// Whether wide and tall windows use the whole screen and push the display to its edges (Options > Display > Extended view). Touch screens keep their button layout.
+function NovaLayout_IsFull() { return global.NovaHDView && global.NovaExtendedView == 0 && !NovaTouch_There(); }
 
 // 4:3 as on the SNES, or 8:7 with square pixels. Every other shape has something free beside it, or above and below it
 function NovaLayout_StageIn(width, height) {
@@ -59,6 +62,7 @@ function NovaHUDLayout(width, height, tilted = NovaHD_On()) {
         screen_width: width, screen_height: height, panel_scale: panel_scale, docked: panel_scale >= 2,
         panel_y: floor((free[0] + free[1] - 224 * panel_scale) / 2),
         above: 0, below: 0, beside: stage.x, raised: false, sides: 0, low: undefined, touch: false, covered_bottom: 0,
+        full: false, wide_edge: false, stacked_y: undefined,
         right: left + (columns - 16) * scale, footer_y: top + (rows - 15) * scale,
         footer_left: left + 16 * scale, footer_width: (columns - 32) * scale};
     if (tilted) NovaLayout_Arrange(layout);
@@ -70,11 +74,20 @@ function NovaLayout_Arrange(layout) {
     var lost = NovaWindow_Edges(), right = layout.screen_width - layout.stage_left - layout.stage_width;
     layout.above = max(0, layout.stage_top - lost[1]);
     layout.below = max(0, layout.screen_height - layout.stage_top - layout.stage_height - lost[3]);
-    layout.beside = max(0, min(layout.stage_left - lost[0], right - lost[2], ceil((layout.screen_height * 16 / 9 - layout.stage_width) / 2)));
     layout.touch = NovaTouch_There();
+    layout.full = NovaLayout_IsFull();
+    layout.wide_edge = layout.full && layout.screen_width > ceil(layout.screen_height * 16 / 9);
+    layout.beside = max(0, min(layout.stage_left - lost[0], right - lost[2]));
+    if (!layout.wide_edge) layout.beside = min(layout.beside, ceil((layout.screen_height * 16 / 9 - layout.stage_width) / 2));
     if (layout.touch) layout.covered_bottom = max(0, layout.stage_top + layout.stage_height - NovaTouch_Free([NovaTouch.Select, NovaTouch.Start], layout.screen_height)[1]);
     layout.low = NovaSidesLow_Find(layout);
     layout.sides = NovaSides_Fit(layout);
+    if (layout.wide_edge && layout.sides == NovaSidesHeight) {
+        // Leave the top corners for the item and hearts, the bottom ones for hints. In a short window they stand beside the panels.
+        var scale = NovaStatus_Scale(layout), start = NovaStatusTall + 10;
+        var bottom = NovaHint_Corner(layout.stage_width, layout.stage_height)[1] / scale - 15;
+        if (bottom - start >= NovaSidesHeight + 6) layout.stacked_y = layout.stage_top / scale + (start + bottom - NovaSidesHeight) / 2;
+    }
     layout.docked = layout.sides == NovaSidesHeight || layout.sides == NovaSidesLow;
     layout.raised = NovaStatus_FitsAbove(layout);
 }

@@ -50,6 +50,7 @@ public:
         double play_x = 768, play_y = 1296;    // whose picture has its corner there,
         double play_left = 0, play_top = 0;    // and in the window here, where it is so large. Around it the same place goes on
         double play_wide = 1, play_high = 1;
+        bool full_view = false;                // the edges keep their light on the way to the game's picture
         double storm = 1;                      // how hard it rains, from 0 to 1
         double wait = -1;                      // steps until lightning strikes. Below 0 none is coming
         double strikes = 0;                    // whether it does now

@@ -5079,6 +5079,31 @@ msgctxt "options.hd2d_blur.help"
 msgid "How much the near and far ends of a room blur in the HD-2D view. Set to zero to keep all of it sharp."
 msgstr "À quel point le devant et le fond d'une salle sont flous dans la vue HD-2D. À zéro, tout reste net."
 
+#. Options > Display. Short label for the view on wide and tall screens.
+msgctxt "options.extended_view"
+msgid "Extended view"
+msgstr "Vue étendue"
+
+#. Extended view. The room fills the screen.
+msgctxt "options.extended_view.1"
+msgid "Full"
+msgstr "Pleine"
+
+#. Extended view. The edges are dimmer.
+msgctxt "options.extended_view.2"
+msgid "Framed"
+msgstr "Cadrée"
+
+#. Extended view. Only the original playfield is shown.
+msgctxt "options.extended_view.3"
+msgid "Off"
+msgstr "Non"
+
+#. Options > Display. Two lines below the choices for wide and tall screens.
+msgctxt "options.extended_view.help"
+msgid "Full moves hearts and panels to the screen edges. Framed dims the edges. Off hides the extra scenery."
+msgstr "Pleine place les cœurs et les panneaux aux bords. Cadrée assombrit les bords. « Non » masque le décor supplémentaire."
+
 msgctxt "options.crt"
 msgid "CRT effect"
 msgstr "Effet CRT"

@@ -76,10 +76,16 @@ std::vector<WindowLine> lines_of(int window, int first, int shown, int cells) {
     return lines;
 }
 
-void darken_beside(Graphics& graphics, const Placing& placing, const TiltedCamera::Sides& sides, const Rectangle& window, float much) {
+void darken_beside(Graphics& graphics, const Placing& placing, const TiltedCamera::Sides& sides, const Rectangle& window, float much, bool full) {
     constexpr int kCells = 16;
     constexpr float kDark = 0.82f, kDarkest = 170;  // so many pixels of the game beside its picture. A screen of 32:9 ends after 213
+    constexpr double kRounded = 1;
     constexpr float kWidth = static_cast<float>(TiltedCamera::kWidth), kHeight = static_cast<float>(TiltedCamera::kHeight);
+    const auto pixels = [](int bar, int own, double game) { return bar * game / std::max(own, 1); };
+    const Size &all = placing.window, &shown = placing.shown;
+    const TiltedCamera::Sides needed{pixels(placing.left, shown.width, TiltedCamera::kWidth), pixels(placing.top, shown.height, TiltedCamera::kHeight),
+                                     pixels(all.width - placing.left - shown.width, shown.width, TiltedCamera::kWidth), pixels(all.height - placing.top - shown.height, shown.height, TiltedCamera::kHeight)};
+    if (full && needed.left <= sides.left + kRounded && needed.right <= sides.right + kRounded && needed.top <= sides.top + kRounded && needed.bottom <= sides.bottom + kRounded) return;
     const Graphics::Settings before = graphics.settings();
     graphics.set_shader(-1);
     graphics.set_blending(true);
@@ -90,18 +96,14 @@ void darken_beside(Graphics& graphics, const Placing& placing, const TiltedCamer
     // Where the camera shows no more the rest of the light goes out as well: there is an end to that (fitting.h), and for some pictures after somebody has pulled at
     // the window it is still where that was. Over fewer pixels where little is missing, or the edges would flicker.
     const auto end = [](float away, double needs, double there) {
-        constexpr double kLast = 40, kRounded = 1, kSoft = 4;
+        constexpr double kLast = 40, kSoft = 4;
         const double missing = needs - there;
         return away > 0 && missing > kRounded ? softly(part_of(away, static_cast<float>(there - std::min(missing * kSoft, kLast)), static_cast<float>(there))) : 0;
     };
-    const auto pixels = [](int bar, int own, double game) { return bar * game / std::max(own, 1); };
-    const Size &all = placing.window, &shown = placing.shown;
-    const TiltedCamera::Sides needed{pixels(placing.left, shown.width, TiltedCamera::kWidth), pixels(placing.top, shown.height, TiltedCamera::kHeight),
-                                     pixels(all.width - placing.left - shown.width, shown.width, TiltedCamera::kWidth), pixels(all.height - placing.top - shown.height, shown.height, TiltedCamera::kHeight)};
     const auto dark = [&](const WindowLine& column, const WindowLine& row) {
         const float across = beside(column, kWidth), down = beside(row, kHeight);
         const float last = std::max(column.there < 0 ? end(across, needed.left, sides.left) : end(across, needed.right, sides.right), row.there < 0 ? end(down, needed.top, sides.top) : end(down, needed.bottom, sides.bottom));
-        const float most = much * kDark * softly(part_of(std::hypot(across, down), 0, kDarkest)), there = most + (much - most) * last;
+        const float most = full ? 0 : much * kDark * softly(part_of(std::hypot(across, down), 0, kDarkest)), there = most + (much - most) * last;
         return Vertex{window.left + (window.right - window.left) * column.at, window.top + (window.bottom - window.top) * row.at, static_cast<uint32_t>(std::lround(there * 255)) << 24, plain.u, plain.v};
     };
     each_cell_beside(placing, kCells, [&](const WindowLine& left, const WindowLine& top, const WindowLine& right, const WindowLine& bottom) {

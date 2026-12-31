@@ -40,7 +40,8 @@ function NovaPace_Draw() {
         pace.scale = scale;
         NovaPace_Make(pace, details);
     }
-    NovaUI_Begin(part[0] + (width - high * 4 / 3) / 2, part[1] + (height - high) / 2, scale);
+    var full = NovaLayout_IsFull(), lost = full ? NovaWindow_Edges() : [0, 0, 0, 0];
+    NovaUI_Begin(full ? part[0] + lost[0] : part[0] + (width - high * 4 / 3) / 2, full ? part[1] + lost[1] : part[1] + (height - high) / 2, scale);
     NovaUI_DrawSurface(pace.surface, 0, 0, 1);
     if (details) {
         draw_set_alpha(0.8);

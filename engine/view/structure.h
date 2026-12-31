@@ -34,7 +34,7 @@ public:
     Structure(Graphics& graphics, const ShaderSet& shaders, const RoomModels& rooms) : graphics_(graphics), shaders_(shaders), rooms_(rooms), skins_(graphics, rooms), soot_(graphics, rooms), bodies_(graphics, shaders), pieces_(graphics, rooms.grit()) {}
 
     void open(Quality quality, const Atlas& atlas);
-    static Size size_for(Quality quality, const Atlas& atlas);  // of its canvas, the largest of all
+    static Size size_for(const Atlas& atlas);      // of its canvas before the finer drawing of the skins
     void resize(const Atlas& atlas);               // whose pictures have another size now. All that is painted stays
     void close();
     Skins& skins() { return skins_; }              // which the workshop paints (workshop.h)

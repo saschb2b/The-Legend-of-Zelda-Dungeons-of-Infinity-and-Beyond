@@ -432,6 +432,26 @@ msgid "HD-2D blur"
 msgctxt "options.hd2d_blur.help"
 msgid "How much the near and far ends of a room blur in the HD-2D view. Set to zero to keep all of it sharp."
 
+#. Options > Display. Short label for the view on wide and tall screens.
+msgctxt "options.extended_view"
+msgid "Extended view"
+
+#. Extended view. The room fills the screen.
+msgctxt "options.extended_view.1"
+msgid "Full"
+
+#. Extended view. The edges are dimmer.
+msgctxt "options.extended_view.2"
+msgid "Framed"
+
+#. Extended view. Only the original playfield is shown.
+msgctxt "options.extended_view.3"
+msgid "Off"
+
+#. Options > Display. Two lines below the choices for wide and tall screens.
+msgctxt "options.extended_view.help"
+msgid "Full moves hearts and panels to the screen edges. Framed dims the edges. Off hides the extra scenery."
+
 msgctxt "options.crt"
 msgid "CRT effect"
 
