@@ -1,5 +1,8 @@
 #include "library/bookmarks.h"
 
+#include <cstring>
+
+#include "core/bytes.h"
 #include "core/log.h"
 #include "core/zip.h"
 #include "library/engine.h"
@@ -19,10 +22,6 @@ std::string name(Call& call) {
     const auto player = call.whole(0);
     if (player < 0 || player >= 5) return {};
     return (call.yes(1) ? "room-" : "pause-") + std::to_string(player);
-}
-
-void word(Block& file, uint32_t value) {
-    for (int i = 0; i < 4; ++i) file.push_back(static_cast<uint8_t>(value >> (i * 8)));
 }
 
 // Script numbers and references into the large data files belong to one build. A different
@@ -88,15 +87,13 @@ const Function functions[] = {
 bool Bookmarks::write(Engine& engine, std::string& error) {
     const auto state = WholeState::pack(engine, error);
     if (state.empty()) return false;
-    Block bytes;
-    bytes.reserve(kHeader + card.size() + state.size());
-    word(bytes, kFormat);
-    word(bytes, rules);
-    word(bytes, static_cast<uint32_t>(card.size()));
-    const auto sum = crc32({reinterpret_cast<const uint8_t*>(card.data()), card.size()});
-    word(bytes, crc32({state.data(), state.size()}, sum));
-    bytes.insert(bytes.end(), card.begin(), card.end());
-    bytes.insert(bytes.end(), state.begin(), state.end());
+    Block bytes(kHeader + card.size() + state.size());
+    auto* body = bytes.data() + kHeader;
+    std::memcpy(body, card.data(), card.size());
+    std::memcpy(body + card.size(), state.data(), state.size());
+    const uint32_t header[] = {kFormat, rules, static_cast<uint32_t>(card.size()), crc32({body, bytes.size() - kHeader})};
+    static_assert(sizeof header == kHeader);
+    std::memcpy(bytes.data(), header, kHeader);
     return engine.files.write(file, {bytes.data(), bytes.size()}, error) && engine.files.settle(error);
 }
 
