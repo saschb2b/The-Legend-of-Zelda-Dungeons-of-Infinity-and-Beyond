@@ -619,26 +619,26 @@ msgid "Continue"
 #. After the last fight
 msgctxt "play.end.thanks"
 msgid ""
-"Thanks Link, you're\n"
-"the hero of Hyrule."
+"Thank you!\n"
+"You're our hero."
 
 #. After the last fight, when two have played together
 msgctxt "play.end.thanks_both"
 msgid ""
-"Thanks to both of you,\n"
-"the heroes of Hyrule."
+"Thank you both!\n"
+"You're our heroes."
 
 #. After the last fight, when three or four have played together
 msgctxt "play.end.thanks_all"
 msgid ""
-"Thanks to all of you,\n"
-"the heroes of Hyrule."
+"Thank you all!\n"
+"You're our heroes."
 
 #. After the last fight
 msgctxt "play.end.peace"
 msgid ""
-"Finally,\n"
-"peace returns to Hyrule."
+"At last,\n"
+"the kingdom is at peace."
 
 #. After the last fight
 msgctxt "play.end.time"
