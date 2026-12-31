@@ -37,7 +37,9 @@ TiltedCamera::Sides HdView::beside(const Size& shown) {
     if (from_behind_) return {};  // whose picture is as wide as the window
     if (choice.on() && unchanged_ < kSteady && !travel_) return scene_.camera.sides();
     const TiltedCamera::Sides more = travel_ ? sides_of(travel_->from, fitting_.scene).with(sides_of(travel_->to, fitting_.scene)) : sides_of(placing(shown), fitting_.scene);
-    if (!choice.on() || is_black() || unchanged_ == kSteady) shows_around_ = wants_around();
+    const int mode = static_cast<int>(std::lround(global(extended_view_, 0)));
+    const bool mode_changed = mode != std::exchange(extended_mode_, mode);
+    if (!choice.on() || is_black() || unchanged_ == kSteady || mode_changed) shows_around_ = wants_around();
     shows_around_ = shows_around_ && has_room_for(more);
     return shows_around_ ? more : TiltedCamera::Sides();
 }
@@ -65,13 +67,14 @@ bool HdView::has_time_around() const {
     return choice.has_time_around(static_cast<double>(whole.width) * whole.height / std::max(static_cast<double>(shown.width) * shown.height, 1.0));
 }
 
-// Whether the chip can have canvases as large as that takes. Of all windows only one of 32:9 in the better qualities needs more than 4096 pixels in a row.
+// Whether the chip can hold the flat pictures and at least native-pixel extended scene canvases. Structure steps down texel density and fit_scene caps supersampling before giving up.
 bool HdView::has_room_for(const TiltedCamera::Sides& more) const {
     Atlas atlas;
     atlas.show_beside(more);
-    const Size largest = Structure::size_for(quality_, atlas), &scene = fitting_.scene;
-    const double wide = scene.width * (1 + (more.left + more.right) / TiltedCamera::kWidth), high = scene.height * (1 + (more.top + more.bottom) / TiltedCamera::kHeight);
-    return std::max({static_cast<double>(largest.width), static_cast<double>(largest.height), wide, high}) <= graphics_.largest_texture();
+    const Size base = Structure::size_for(atlas), &finished = fitting_.finished;
+    const double wide = finished.width * (1 + (more.left + more.right) / TiltedCamera::kWidth), high = finished.height * (1 + (more.top + more.bottom) / TiltedCamera::kHeight);
+    const int limit = graphics_.largest_texture();
+    return std::max({atlas.canvas_height(), base.width, base.height}) <= limit && std::max(wide, high) <= limit;
 }
 
 // The camera shows so much more around the game's picture. True if other canvases are needed for that.
@@ -85,11 +88,18 @@ bool HdView::look_around(const TiltedCamera::Sides& more) {
     return scene_.atlas.part != before;
 }
 
-// The pixels of the whole scene, of which the game's picture has as many as before.
+// The pixels of the whole scene, of which the game's picture has as many as before. Supersampling steps down if the extended canvas would exceed the chip's limit.
 void HdView::fit_scene(const Size& shown) {
     const TiltedCamera& camera = scene_.camera;
     const auto pixels = [](double all, int own, double game) { return static_cast<int>(std::lround(all * own / game)); };
-    scene_.set_size({pixels(camera.width(), fitting_.scene.width, TiltedCamera::kWidth), pixels(camera.height(), fitting_.scene.height, TiltedCamera::kHeight)}, rooms_.floor() == 13);
+    int width = pixels(camera.width(), fitting_.scene.width, TiltedCamera::kWidth), height = pixels(camera.height(), fitting_.scene.height, TiltedCamera::kHeight);
+    const int limit = graphics_.largest_texture();
+    if (const int longest = std::max(width, height); longest > limit && limit > 0) {
+        const double part = static_cast<double>(limit) / longest;
+        width = std::max(static_cast<int>(std::floor(width * part)), 1);
+        height = std::max(static_cast<int>(std::floor(height * part)), 1);
+    }
+    scene_.set_size({width, height}, rooms_.floor() == 13);
     window_.fit(travel_ ? all_the_way_ : placing(shown), fitting_.finished, camera.sides() != TiltedCamera::Sides(), graphics_.is_bright(picture_.application_surface()));
 }
 

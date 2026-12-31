@@ -26,18 +26,16 @@ int best_fine(Quality quality) { return is_full(quality) ? SkinPainter::kBestFin
 
 }  // namespace
 
-Size Structure::size_for(Quality quality, const Atlas& atlas) {
-    const int fine = best_fine(quality);
+Size Structure::size_for(const Atlas& atlas) {
     const int below = atlas.is_around ? (Atlas::kPlaces + atlas.columns - 1) / atlas.columns : atlas.rows_below();
     const int rows = atlas.is_tall() ? std::max(static_cast<int>(Atlas::kCells), atlas.high) : top_of_stones(atlas) + WallStones::kHeight + below * atlas.part.height;
-    return {atlas.canvas_width() * fine, rows * fine};
+    return {atlas.canvas_width(), rows};
 }
 
-// For an eye that goes around the player the pictures may be so large that no canvas can have as many as there should be.
+// Where a wide window or an eye behind the player makes the canvas larger than the graphics chip allows, step down the texel density instead of dropping it.
 int Structure::fine_for(const Atlas& atlas) const {
-    const Size size = size_for(quality_, atlas);
-    const int best = best_fine(quality_), longest = std::max(size.width, size.height) / best;
-    return atlas.is_around ? std::clamp(graphics_.largest_texture() / longest, 1, best) : best;
+    const Size size = size_for(atlas);
+    return std::clamp(graphics_.largest_texture() / std::max(size.width, size.height), 1, best_fine(quality_));
 }
 
 int Structure::add(int width, int height) const {
@@ -45,9 +43,9 @@ int Structure::add(int width, int height) const {
 }
 
 void Structure::add_canvas(const Atlas& atlas) {
-    const Size size = size_for(quality_, atlas);
-    width_ = size.width / best_fine(quality_);
-    height_ = size.height / best_fine(quality_);
+    const Size size = size_for(atlas);
+    width_ = size.width;
+    height_ = size.height;
     canvas_ = add(width_, height_);
 }
 

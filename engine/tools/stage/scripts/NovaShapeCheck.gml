@@ -83,7 +83,7 @@ function NovaShape_CheckStatus(shape) {
     var share = NovaStatus_Share(layout, scale), first = share.first, counters = share.counters;
     NovaUI_End();
     shape.status = [NovaShape_Pixels([first, share.top, counters - first - 9, share.raised ? 27 : 46], left, top, scale),
-        NovaShape_Pixels([counters, (share.raised ? NovaStatusMiddle : 18) - 8, share.wide, share.folded ? 33 : 16], left, top, scale)];
+        NovaShape_Pixels([counters, share.middle - 8, share.wide, share.folded ? 33 : 16], left, top, scale)];
     // Hearts lie on none of all buttons as long as five of them, and so four rows, have room anywhere beside each other, with room for the rest on one side
     var wide = 5 * (layout.stage_width / scale < 300 ? 8.6 : 9.8), buttons = shape.buttons;
     if (share.raised || !NovaTouch_IsMoved() || NovaShape_HasRow(shape, wide)) buttons = NovaShape_Buttons(layout, true);
@@ -94,7 +94,7 @@ function NovaShape_CheckStatus(shape) {
         share = NovaStatus_Share(layout, scale, hearts);
         NovaUI_End();
         var rows = ceil(hearts / share.columns), across = min(hearts, share.columns) * share.step, high = rows * share.step;
-        var box = NovaShape_Pixels([NovaStatus_HeartsLeft(share, hearts), share.raised ? NovaStatusMiddle - high / 2 : 12, across, high], left, top, scale), what = string(hearts) + " hearts";
+        var box = NovaShape_Pixels([NovaStatus_HeartsLeft(share, hearts), share.raised ? share.middle - high / 2 : 12, across, high], left, top, scale), what = string(hearts) + " hearts";
         NovaShape_CheckIn(what, box, shape);
         NovaShape_CheckFree(what + " and the counters", box, shape.status);
         NovaShape_CheckFree(what + " and the buttons", box, buttons);

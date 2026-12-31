@@ -378,7 +378,7 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **Small screens first.** On 640x480 no letter is smaller than 14 pixels, on every other screen not smaller for the eye. Then square ones, 16:9, and phones, where thumbs and touch buttons cover the corners.
 
-**The picture is the stage, in every window.** What the eye needs in a fight stands at it and never in the corners of the screen. What finds room above, below or beside it covers nothing of the room. There it lies on glass or on one soft shade, so that it can be read over snow, over a sunny field and over black.
+**The stage stays whole.** Full shows the room to the edges by default. Hearts and panels move out on wide and tall screens. Framed keeps them near the stage. What fits around the stage covers none of it. Shade follows each number and row of hearts. The room stays bright between them.
 
 **Quick.** A page takes buttons from its first step. Things come in 5 to 10 steps and stay.
 

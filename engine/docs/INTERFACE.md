@@ -57,7 +57,13 @@ The timer reads `Time_PlayingTotal()`. During a pause it uses the start of the p
 
 ## In every window
 
-The 256x224 of the game are the stage. They stand in the middle of the window as large as they fit, 4:3 or 8:7 with square pixels, and above the buttons of a phone that is held upright. What a player looks at in a fight stands at the stage and never in the corners of the window (the owner, 26 December 2026: "the HUD would be probably placed way where it shouldn't be"), so nobody has to look for his hearts, and they are at the same place in every room. `NovaHUDLayout` measures what is free around the stage, up to a notch (`NovaWindow_Edges`), and decides once for all scripts:
+The 256x224 of the game are the stage. They stand in the middle of the window as large as they fit, 4:3 or 8:7 with square pixels, and above the buttons of a phone that is held upright. `NovaHUDLayout` measures what is free around the stage, up to a notch (`NovaWindow_Edges`), and decides once for all scripts.
+
+With [Extended view](VIEW.md#around-the-games-picture) set to Full, windows wider than 16:9 put the panels at the outer edges. Magic, the item and counters go above the left panel, hearts and the run timer above the right. In a short window they stand just inside the panels. The Status hint goes to the lower corner. On a tall screen the top row moves up to the edge. The two low panels sit at the bottom. Touch buttons keep their places and the display makes room for them as before.
+
+Where the room shows behind the counters, `NovaUI_Breath` shades only the digits and each row of hearts up to its last heart. The icons cast their own shadows. The letter on a controller button is cut out, so `NovaHint_ShadeButton` keeps snow from showing through it.
+
+Framed and Off keep the following arrangement.
 
 | What | With room around the stage | Without |
 | --- | --- | --- |
@@ -71,7 +77,7 @@ The 256x224 of the game are the stage. They stand in the middle of the window as
 | 4:3, 3:2, 16:10, 5:4, 6:5, 8:7 | in the corners | when asked for |
 | 1:1 | above | when asked for |
 | 8:9, 9:16 | above | below |
-| 16:9, 21:9, 32:9, a phone held across | in the corners | beside, never further out than on 16:9 |
+| 16:9, 21:9, 32:9, a phone held across | in the corners of the stage | beside, within 16:9 |
 | A phone held upright | above, below its notch | below its buttons, on a short one when asked for |
 | A tablet of 3:4 or an unfolded phone held upright | in the corners | when asked for |
 | A tablet or an unfolded phone held across | above, between L, STATUS and R | beside |
