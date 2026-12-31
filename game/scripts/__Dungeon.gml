@@ -646,7 +646,10 @@ function Dungeon_CreateStruct_Door() constructor{
 function Dungeon_InitLevel(_LevelIndex){
 
 	Dungeon_Clear();
-	NovaStairs_Note(_LevelIndex, false);
+	if(global.NovaOpenGame != undefined){
+		random_set_seed(beyond_open_info(NovaOpenField.Run) + _LevelIndex * 65537);
+		DungeonSeq_Init(global.UserIndex);
+	}else NovaStairs_Note(_LevelIndex, false);
 
 	global.Level = new Dungeon_CreateStruct_Level(_LevelIndex);
 

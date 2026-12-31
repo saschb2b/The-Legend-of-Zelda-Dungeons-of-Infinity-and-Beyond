@@ -476,6 +476,22 @@ msgid "Run timer"
 msgctxt "options.run_timer.help"
 msgid "Show the time that counts towards your best time."
 
+#. Options > Display. One line for how local players share a screen.
+msgctxt "options.split_screen"
+msgid "Split screen"
+
+#. Split screen. Short choice. Nearby players share a view.
+msgctxt "options.split_screen.1"
+msgid "Dynamic"
+
+#. Split screen. Short choice. Each local player keeps a separate view.
+msgctxt "options.split_screen.2"
+msgid "Always split"
+
+#. Options > Display. Two lines below Split screen, or seven beside it on a phone.
+msgctxt "options.split_screen.help"
+msgid "In local co-op, Dynamic joins views up close. Always split keeps them apart."
+
 msgctxt "options.gore"
 msgid "Blood and remains"
 

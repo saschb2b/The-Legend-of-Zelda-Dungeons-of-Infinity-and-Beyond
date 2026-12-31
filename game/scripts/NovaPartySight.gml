@@ -1,4 +1,4 @@
-// One picture for all heroes who are together, and a part of the screen for each of these pictures.
+// By default heroes who are together share one picture. Each picture has its own part of the screen.
 //
 // Together the picture is the usual one, with its camera in the middle between them. What there is to know about each of them stands in his corner of it
 // (NovaPartyStatus.gml). Whoever is alone in his picture has everything that a window of this shape has. Whenever they part or meet the pictures slide apart along seams of
@@ -193,10 +193,15 @@ function NovaPartySight_Group(sight, heroes, passed) {
         everybody |= 1 << i;
     }
     if (global.NovaParty.sleeps) return [everybody]; // the page about it is for all of them
+    // A story is for everyone. At a shared game the players and nearby spectators see the same table.
+    // Keep the delay for distance and doors out of these reunions when only the setting kept the views apart.
+    var split = global.NovaAlwaysSplit && NovaPartySight_Teller(heroes, stands) == undefined;
     for (var n = 0; n < array_length(stands); n++) for (var m = 0; m < n; m++) {
-        var is_apart = NovaPartySight_RestApart(sight, heroes, stands[m], stands[n], passed, NovaPartySight_AreApart(heroes[stands[m]], heroes[stands[n]], NovaPartySight_WereApart(sight, stands[m], stands[n])));
-        apart[stands[n]][stands[m]] = is_apart;
-        apart[stands[m]][stands[n]] = is_apart;
+        var a = stands[m], b = stands[n], game = heroes[a].game;
+        var separate = split && (game == 0 || abs(game) != abs(heroes[b].game));
+        var is_apart = separate || NovaPartySight_RestApart(sight, heroes, a, b, passed, NovaPartySight_AreApart(heroes[a], heroes[b], NovaPartySight_WereApart(sight, a, b)));
+        apart[b][a] = is_apart;
+        apart[a][b] = is_apart;
     }
     var groups = [], from = []; // and from which of the pictures that there were each of them goes on, or -1
     for (var g = 0; g < array_length(sight.groups); g++) {
@@ -204,7 +209,7 @@ function NovaPartySight_Group(sight, heroes, passed) {
         for (var n = 0; n < array_length(stands); n++) if ((sight.groups[g] >> stands[n]) & 1) NovaPartySight_PutIn(groups, first, stands[n], apart);
         while (array_length(from) < array_length(groups)) array_push(from, g);
     }
-    if (beyond_party_size() > 2) NovaPartySight_GoOver(sight, heroes, groups, from);
+    if (!split && beyond_party_size() > 2) NovaPartySight_GoOver(sight, heroes, groups, from);
     for (var n = 0; n < array_length(stands); n++) if (NovaPartySight_FindGroup(groups, stands[n]) < 0) {
         array_push(groups, 1 << stands[n]);
         array_push(from, -1);
