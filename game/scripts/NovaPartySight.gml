@@ -656,7 +656,7 @@ function NovaPartySight_OverPart() {
             if (instance_exists(oLink)) NovaPartyCrystal_Draw(layout, who[n], NovaPartyCrystal_Point(oLink.id), free, true);
         }
     }
-    var boxes = [];
+    var boxes = NovaPartySight_RiderBoxes(layout, NovaStatus_Scale(layout));
     for (var n = 0; n < array_length(who); n++) { // words over all of that
         beyond_party_turn(who[n]);
         with (oRender) {
@@ -777,7 +777,7 @@ function NovaPartySight_DrawCards(sight, pictures, others, shown) {
 function NovaPartySight_OverAlone(only) {
     var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height()), sight = global.NovaSight, before = beyond_party_turn(only), reads = NovaPartySight_Reads();
     var shown = NovaEnd_Comes() || NovaBench_Runs() || NovaPartySight_IsHome() || reads ? 0 : 1 - NovaPartySight_Covered(), feet = array_create(NovaPartyMost, undefined);
-    for (var i = 0; i >= 0; i = beyond_party_next(i)) feet[i] = NovaHD_Point(global.NovaParty.heroes[i].x, global.NovaParty.heroes[i].y); // as his camera sees them
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) feet[i] = NovaPartySight_Feet(global.NovaParty.heroes[i]); // as his camera sees them
     var rows = max(beyond_party_size() - 1, 1), row = 0;
     for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
@@ -839,15 +839,40 @@ function NovaPartySight_DrawGlow(upright, from, long, far, alpha) {
     else NovaUI_Shade(from, -0.2, long, 0.4, far, alpha, NovaGold);
 }
 
+function NovaPartySight_Feet(hero) {
+    var leans = beyond_party_size() > 2 ? NovaPartyFriends_Lean(hero) : undefined;
+    return leans == undefined ? NovaHD_Point(hero.x, hero.y) : NovaHD_Point(leans[0], leans[1]);
+}
+
+// A word keeps clear of the riders too, and hearts in front of one turn clear just as they do for the one below.
+function NovaPartySight_RiderBoxes(layout, scale) {
+    var boxes = [];
+    if (beyond_party_size() < 3) return boxes;
+    var across = layout.world_x / scale, down = layout.world_y / scale;
+    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
+        var hero = global.NovaParty.heroes[i];
+        if (!instance_exists(hero) || (hero.NovaDoes != NovaPartyDoes.Rides && hero.NovaDoes != NovaPartyDoes.Flies)) continue;
+        if (NovaParty_RoomOf(i) != global.CurrentRoomIndex) continue;
+        var feet = NovaPartySight_Feet(hero);
+        array_push(boxes, [(feet[0] - 10) * across, (feet[1] - 24) * down, 20 * across, 25 * down]);
+    }
+    return boxes;
+}
+
 // Who is who, as soon as they are in one picture again: a small sign over each head, one stone for the first one and one more for each after him. Under a door nobody is seen, so there
 // it is gone as well, and its time goes on behind it
 function NovaPartySight_DrawSign(layout, sight, who, feet = undefined) {
     if (!NovaHD_On() && NovaPlay_Plays(oNovaIce)) return;
     var comes = global.NovaParty.comes[who], age = (current_time - max(sight.heroes[who].one, comes == undefined ? 0 : comes[2])) / NovaPartyMarked;
     if (age >= 1 || !instance_exists(oLink) || NovaPartyCrystal_IsThere()) return;
-    feet ??= NovaHD_Point(oLink.x, oLink.y);
+    feet ??= NovaPartySight_Feet(oLink.id);
     var scale = NovaStatus_Scale(layout), shown = NovaUI_Ease(age * 8) * NovaUI_Ease((1 - age) * 4) * (1 - NovaUI_Move(sight.heroes[who].under, NovaPartySight_IsUnderDoor(), 6));
     var x = feet[0] * layout.world_x / scale, y = (feet[1] - 27 * max(feet[2], 1)) * layout.world_y / scale - 3 * NovaUI_EaseOut(age * 5);
+    // When another pair of feet is over his cap, place his stones beside his face.
+    if (beyond_party_size() > 2 && NovaPartyFriends_Above(oLink.id) != noone) {
+        x += (feet[0] > CAM_W - 32 ? -19 : 19) * layout.world_x / scale;
+        y = (feet[1] - 8 * max(feet[2], 1)) * layout.world_y / scale;
+    }
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
     NovaUI_BeginSign(oLink.id, 2 + who, x - 8, y - 4, 16, 8);
     NovaPartyStatus_Stones(x, y, who, shown);
