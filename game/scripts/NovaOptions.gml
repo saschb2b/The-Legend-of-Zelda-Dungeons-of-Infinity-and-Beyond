@@ -190,7 +190,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (!NovaWindow_FlatOnly() && (!global.NovaHDView || complete)) array_push(rows, "crt");
             array_push(rows, "square_pixels", "integer_scale", "gore", "run_timer");
             if (global.NovaRotation >= 0) array_push(rows, "rotation");
-            array_push(rows, "split_screen");
+            if (complete || beyond_couch_can()) array_push(rows, "split_screen");
             if (global.NovaRotation < 0 && NovaWindow_Choice()) array_push(rows, "full_screen");
             rows = array_concat(rows, NovaSmooth_Rows(complete), NovaLimit_Rows(complete), NovaHDR_Rows(complete));
             array_push(rows, "frame_rate");
