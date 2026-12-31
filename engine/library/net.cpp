@@ -9,7 +9,15 @@ namespace {
 
 Session& session(Call& call) { return call.engine().session; }
 
-Value can(Call& call) { return session(call).can() ? 1 : 0; }
+Value can(Call& call) {
+#if defined(BEYOND_XBOX)
+    // The UWP package can download the game but has no permission to accept invitations or use the home network.
+    (void)call;
+    return 0;
+#else
+    return session(call).can() ? 1 : 0;
+#endif
+}
 Value at_home(Call& call) { return session(call).at_home() ? 1 : 0; }
 Value firewall(Call& call) {
 #if defined(_WIN32) && !defined(BEYOND_XBOX)

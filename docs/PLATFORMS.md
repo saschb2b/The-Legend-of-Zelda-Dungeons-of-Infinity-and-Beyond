@@ -93,7 +93,7 @@ Every controller works as soon as it is connected, and the hints show what stand
 
 **On separate devices**, up to four of you can play. Everyone needs the same version. Open **Online co-op** in the main menu to play on your home network or over the internet. If the menu says **LAN co-op**, everyone must be on the same home network.
 
-**Only Split-screen co-op?** This edition has no network play. In the browser you can play together on one device. For separate devices, [download the game](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest) on each one. For internet play, use the Windows, macOS or Linux download.
+**Only Split-screen co-op?** This edition has no network play. In the browser and on Xbox you can play together on one device. For separate devices, [download the game](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest) on each one. For internet play, use the Windows, macOS or Linux download.
 
 1. **Host.** Choose **Invite a friend**. Your adventure starts or continues. Already playing alone? Pause and choose **Invite a friend**.
 2. **Share the code.** If you’re in different homes, look below the four pictures for **Over the internet too**. If it appears, press the button beside it and answer **Yes** to **Play over the internet?** The game remembers your answer. Tell your friends the four picture names from left to right. Keep the invitation open while you wait.

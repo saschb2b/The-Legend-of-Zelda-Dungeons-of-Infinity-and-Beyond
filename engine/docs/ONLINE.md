@@ -1,6 +1,6 @@
 # Playing together
 
-The same four pictures work at home and over the internet. The browser only offers play on one screen. Other builds open a home invitation as soon as the host sees the pictures. No socket is needed on the menu before that.
+The same four pictures work at home and over the internet. The browser and Xbox UWP only offer play on one screen. The Xbox package can download the game, but the menu hides network play because the package lacks private network access. Network editions open a home invitation as soon as the host sees the pictures. No socket is needed on the menu before that.
 
 ## At home
 
