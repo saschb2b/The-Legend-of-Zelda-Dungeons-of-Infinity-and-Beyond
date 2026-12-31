@@ -3,18 +3,26 @@
 #include <array>
 #include <cmath>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "system_checks.h"
+#include "view/arcade_scenes.h"
 #include "view/height_map.h"
 #include "view/relief.h"
+#include "view/things.h"
 #include "view/wall_faces.h"
 #include "view/wall_stones.h"
+#include "world/world.h"
 
 using namespace beyond;
+
+namespace beyond {
+struct Engine {};  // No calls to the library.
+}  // namespace beyond
 
 namespace {
 
@@ -361,10 +369,14 @@ void test_wall_behind_low_one() {
     check(kind(14, 22) == Walls::kEmpty && kind(14, 23) == Walls::kHigh && kind(16, 23) == Walls::kHigh && kind(17, 23) == Walls::kEmpty, "from right behind it on");
 }
 
-void test_stairs() {
+Relief with_stairs() {
     Rows rows = two_floors();
     for (size_t row = 12; row < 15; row++) rows[row] = "######%%%%%%%%____%%%%%%%%######";
-    const Relief relief = build(rows, {{14 * kTile, 12 * kTile, 4 * kTile, true}});
+    return build(rows, {{14 * kTile, 12 * kTile, 4 * kTile, true}});
+}
+
+void test_stairs() {
+    const Relief relief = with_stairs();
     for (const bool deep : {false, true}) {
         bool climbs = true;
         double last = height(relief, 16, 15.9, deep);
@@ -375,6 +387,51 @@ void test_stairs() {
         }
         check(climbs && last > -0.001, "and lead up to the other, also for what still counts as being up there");
     }
+}
+
+// At the north-west corner, the nearest wall face changes in a single step.
+void test_flight(bool lower) {
+    Game game;
+    game.objects.emplace_back().name = "oEnemy";
+    Memory memory;
+    Engine engine;
+    Scripts scripts(memory, engine);
+    Drawing drawing;
+    World world(game, memory, scripts, drawing);
+    scripts.load(game);
+    scripts.set_instances(world);
+    RoomModels rooms(world, drawing.graphics);
+    auto room = std::make_unique<RoomModel>();
+    room->left = room->top = pixels(0);
+    room->right = pixels(32);
+    room->bottom = pixels(28);
+    room->relief = lower ? build(hall('#', '_')) : with_stairs();
+    rooms.show(std::move(room));
+    const ArcadeScenes games(game);
+    Things things(world, rooms, games);
+    Instance& enemy = world.create(0, 0, 0, 100.0f);  // ObjsHighest
+    const Layer& layer = *world.layers.find(enemy.lies_on);
+    const auto at = [&](double x, double foot) {
+        enemy.x = x;
+        enemy.y = foot - 12;
+        enemy.set("y_base", foot);
+        Stand stand;
+        things.begin();
+        check(things.find_stand(enemy, layer, stand) && stand.level == kLevelHighest, "the enemy is drawn above the room");
+        return stand.spot;
+    };
+    const auto corner = [&](double along) { return at(pixels(4) + along, pixels(4) - along); };
+    enemy.set("IgnoreWalls", 1);
+    for (const double along : {-1.0, 0.0, 1.0, 0.0, -1.0}) {
+        const Spot spot = corner(along);
+        check(spot.aside == 0 && spot.y == spot.foot && spot.z == (lower ? kLowerFloor : 0), "a flying enemy keeps its course across the corner");
+    }
+    if (!lower) {
+        const Spot over = at(pixels(16), pixels(14));
+        check(over.z < 0 && over.z > kLowerFloor, "over stairs it still glides down towards the lower floor");
+    }
+    enemy.set("IgnoreWalls", 0);
+    check(corner(-1).aside > 0 && corner(1).y > pixels(4), "the two faces still carry an enemy that follows the wall");
 }
 
 // Quads of a pass that show the top of something at a height, and how many of them show the slabs of a narrow ledge.
@@ -569,6 +626,8 @@ int main() {
     test_heights();
     test_wall_behind_low_one();
     test_stairs();
+    test_flight(false);
+    test_flight(true);
     test_lower_tops();
     test_ledges();
     test_pits();

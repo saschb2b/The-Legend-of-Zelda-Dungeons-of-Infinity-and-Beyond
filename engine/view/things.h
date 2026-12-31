@@ -307,7 +307,7 @@ private:
     int raised(const Instance& ring, double picture);
     double order_over(const Instance& instance, bool lower) const;
     bool stand_off(const ThingType& type, double foot, double end, Stand& stand, Walls::Place& off) const;
-    void place(const ThingType& type, double foot, double end, Stand& stand) const;
+    void place(const ThingType& type, double foot, double end, bool crosses_walls, Stand& stand) const;
     const Form* form_of(Instance& instance, const Size& size) const;
     const WallPicture* hung_as(const Instance& instance) const;
     void add_ring(Instance& instance, const Stand& ring, std::vector<Stand>& to);
@@ -325,7 +325,7 @@ private:
     struct Known {  // the game's own variables
         explicit Known(Names& names);
         Name foot, width, height, floor, state, colour, lit, lighting, which, shows_price, price, player, player_foot, pusher, leaves, load, ring,
-            screen, front, prizes, timer, blinks, shield, rod, facing, picked_up, spawns, high, holds, moved, up, drawn_at, flashes, stopped, stoned;
+            screen, front, prizes, timer, blinks, shield, rod, facing, picked_up, spawns, high, holds, moved, up, drawn_at, flashes, stopped, stoned, ignore_walls;
     };
     const Known known_;
     const SwitchRing low_walls_;
