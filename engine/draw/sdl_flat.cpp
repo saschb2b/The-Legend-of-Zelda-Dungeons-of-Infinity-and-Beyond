@@ -86,6 +86,33 @@ void light_shape(SDL_Renderer* renderer, const SDL_FRect& box, const std::array<
     }
 }
 
+// SDL software recognises rectangles by their screen corners alone. It truncates the source
+// edges and reads only one diagonal, which loses quarter turns. Tile blocks have exact texel edges.
+void draw_tiles(SDL_Renderer* renderer, SDL_Texture* image, const SDL_Vertex* vertices, uint32_t count) {
+    int width = 0, height = 0;
+    SDL_QueryTexture(image, nullptr, nullptr, &width, &height);
+    SDL_SetTextureColorMod(image, vertices->color.r, vertices->color.g, vertices->color.b);
+    SDL_SetTextureAlphaMod(image, vertices->color.a);
+    for (uint32_t at = 0; at + 3 < count; at += 4) {
+        const SDL_Vertex* quad = vertices + at;
+        const auto& a = quad[0];
+        const auto& c = quad[2];
+        const int ax = static_cast<int>(std::lround(a.tex_coord.x * static_cast<float>(width)));
+        const int ay = static_cast<int>(std::lround(a.tex_coord.y * static_cast<float>(height)));
+        const int cx = static_cast<int>(std::lround(c.tex_coord.x * static_cast<float>(width)));
+        const int cy = static_cast<int>(std::lround(c.tex_coord.y * static_cast<float>(height)));
+        const SDL_Rect source{std::min(ax, cx), std::min(ay, cy), std::abs(ax - cx), std::abs(ay - cy)};
+        const bool turned = a.tex_coord.x == quad[1].tex_coord.x;
+        const bool mirror = ax > cx, flip = (ay > cy) != turned;
+        const float wide = c.position.x - a.position.x, high = c.position.y - a.position.y;
+        const float offset = turned ? (wide - high) / 2 : 0;
+        const SDL_FRect destination{a.position.x + offset, a.position.y - offset, turned ? high : wide, turned ? wide : high};
+        const auto how = static_cast<SDL_RendererFlip>((mirror ? SDL_FLIP_HORIZONTAL : 0) | (flip ? SDL_FLIP_VERTICAL : 0));
+        if (turned || flip || mirror) SDL_RenderCopyExF(renderer, image, &source, &destination, turned ? 90 : 0, nullptr, how);
+        else SDL_RenderCopyF(renderer, image, &source, &destination);
+    }
+}
+
 }  // namespace
 
 bool SdlFlat::open(OpenGL::Find find, int& largest, std::string& error) {
@@ -140,6 +167,12 @@ void SdlFlat::make(Graphics::Texture& texture, const void* pixels, bool surface)
 
 void SdlFlat::remove(uint32_t name) {
     if (!name) return;
+    for (Palette& palette : colours_) {
+        if (palette.source != name && palette.table != name) continue;
+        const uint32_t page = palette.page;
+        palette = {};
+        remove(page);
+    }
     Image& image = images_[name];
     if (image.texture && SDL_GetRenderTarget(renderer_) == image.texture.get()) target(0);
     if (image.decode) pages_ -= image.bytes;
@@ -156,6 +189,61 @@ size_t SdlFlat::memory() const {
 void SdlFlat::fill(uint32_t name, const Area& part, const void* pixels, bool small) {
     const SDL_Rect box{part.x, part.y, part.width, part.height};
     if (SDL_UpdateTexture(images_[name].texture.get(), &box, pixels, part.width * (small ? 2 : 4))) log_line("SDL: %s", SDL_GetError());
+}
+
+// Like the flat picture's PixelRender, replace only matches from the first column and keep the sprite's alpha.
+// A palette can change with the room. Its coloured page shares the same eviction budget as all the original pages.
+uint32_t SdlFlat::colours(uint32_t source, uint32_t table, const std::array<float, 4>& box, float column) {
+    if (!images_[source].decode || !images_[table].decode) return source;
+    Palette* place = &colours_.front();
+    for (Palette& palette : colours_) {
+        if (palette.source == source && palette.table == table && palette.box == box && palette.column == column) return palette.page;
+        if (images_[palette.page].last < images_[place->page].last) place = &palette;
+    }
+    remove(place->page);
+    const uint32_t page = next();
+    *place = {source, table, page, box, column};
+    images_[page].decode = [this, source, table, box, column](Pixels& sprite) {
+        struct Row {
+            Uint8 from[4], to[3];
+        };
+        std::array<Row, 32> rows;
+        std::array<bool, 256> reds{};
+        size_t count = 0;
+        {
+            Pixels palette;
+            if (!images_[table].decode(palette)) return false;
+            const auto across = [&](float u) { return static_cast<int>(std::lround(u * static_cast<float>(palette.width) - 0.5f)); };
+            const int left = across(box[0]), top = static_cast<int>(box[1] * static_cast<float>(palette.height));
+            const int end = static_cast<int>(std::lround(box[3] * static_cast<float>(palette.height)));
+            const int at = static_cast<int>(std::floor(column));
+            const float part = column - static_cast<float>(at);
+            if (left < 0 || top < 0 || end > palette.height || left + at + (part > 0) >= palette.width) return false;
+            for (int y = top; y < end && count < rows.size(); ++y) {
+                const auto* colour = palette.rgba.data() + static_cast<size_t>(y * palette.width + left) * 4;
+                auto& row = rows[count++];
+                reds[colour[0]] = true;
+                std::copy_n(colour, 4, row.from);
+                const auto* picked = colour + at * 4;
+                for (int i = 0; i < 3; ++i) {
+                    const float more = part > 0 ? part * (picked[i + 4] - picked[i]) : 0;
+                    row.to[i] = static_cast<Uint8>(picked[i] + more + 0.5f);
+                }
+            }
+        }
+        if (!images_[source].decode(sprite)) return false;
+        for (size_t i = 0; i < sprite.rgba.size(); i += 4) {
+            auto* pixel = sprite.rgba.data() + i;
+            if (!pixel[3] || !reds[pixel[0]]) continue;
+            for (size_t j = 0; j < count; ++j) {
+                if (std::memcmp(pixel, rows[j].from, 4)) continue;
+                std::copy_n(rows[j].to, 3, pixel);
+                break;
+            }
+        }
+        return true;
+    };
+    return page;
 }
 
 // Discard pages before decoding the next. Surfaces and pictures made by scripts are never evicted.
@@ -227,7 +315,13 @@ void SdlFlat::prepare(Shader& shader) {
         shader.wanted.resize(uniform.first + 4);
     };
     const auto name = shader.name;
-    if (name == "shd_NovaPanel" || name == "shd_NovaLight" || name == "shd_NovaShade" || name == "shd_NovaWritten") {
+    if (name == "shd_PixelRender") {
+        add("Alpha");
+        add("PaletteStatus");
+        add("u_Uvs");
+        add("u_paletteId");
+        shader.samplers = {"gm_BaseTexture", "u_palTexture"};
+    } else if (name == "shd_NovaPanel" || name == "shd_NovaLight" || name == "shd_NovaShade" || name == "shd_NovaWritten") {
         add("u_Box");
         add("u_Look");
         add("u_Glass");
@@ -277,13 +371,15 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
     const Shader* shader = state.shader >= 0 ? &graphics.shaders_[static_cast<size_t>(state.shader)] : nullptr;
     const auto name = shader ? shader->name : std::string_view();
     if (name == "shd_NovaSpark" || name == "shd_NovaSoft" || name == "shd_NovaStage") return;
-    if (shader && !shader->uniforms.empty()) {
-        const auto uniform = [&](size_t i) {
-            std::array<float, 4> values{};
-            const auto first = graphics.uniform_places_[state.uniforms + i];
-            std::memcpy(values.data(), &graphics.uniform_values_[first], sizeof values);
-            return values;
-        };
+    const auto uniform = [&](size_t i) {
+        std::array<float, 4> values{};
+        const auto first = graphics.uniform_places_[state.uniforms + i];
+        std::memcpy(values.data(), &graphics.uniform_values_[first], sizeof values);
+        return values;
+    };
+    const bool pixel = name == "shd_PixelRender";
+    const Uint8 alpha = pixel ? channel(uniform(0)[0]) : 255;
+    if (shader && !shader->uniforms.empty() && !pixel) {
         const auto area = uniform(0), look = uniform(1), fill_colour = uniform(2), line = uniform(3), light = uniform(4), shape = uniform(5);
         const auto a = point(area[0], area[1]), b = point(area[2], area[3]);
         const SDL_FRect bounds{std::min(a.x, b.x), std::min(a.y, b.y), std::abs(b.x - a.x), std::abs(b.y - a.y)};
@@ -310,7 +406,13 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
 
     const auto& texture = graphics.textures_[static_cast<size_t>(state.textures[0])];
     const bool heart = name == "shd_NovaHeart";
-    SDL_Texture* image = picture(texture, heart);
+    SDL_Texture* image = nullptr;
+    if (pixel && uniform(1)[0] != 0 && uniform(3)[0] > 0) {
+        const auto& palette = graphics.textures_[static_cast<size_t>(state.textures[1])];
+        auto painted = texture;
+        painted.name = colours(texture.name, palette.name, uniform(2), uniform(3)[0]);
+        image = picture(painted, false);
+    } else image = picture(texture, heart);
     if (!image) return;
     SDL_SetTextureBlendMode(image, blend);
     const bool smooth = name == "shd_NovaSerif" || name == "shd_NovaGlyph" || name == "shd_NovaHeart" || (state.sampling & Graphics::kFiltered);
@@ -320,7 +422,7 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
         vertices_.resize(count);
         for (uint32_t i = 0; i < count; i++) {
             const Vertex& v = source[base + i];
-            auto tint = colour_of(v.colour);
+            auto tint = pixel ? SDL_Color{255, 255, 255, alpha} : colour_of(v.colour);
             if (name == "shd_NovaLogo") tint = {255, 255, 255, static_cast<Uint8>(tint.r * tint.a / 255)};
             float u = std::clamp(v.u, 0.0f, 1.0f);
             if (heart) {
@@ -328,6 +430,10 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
                 tint = {255, 255, 255, tint.a};
             }
             vertices_[i] = {point(v.x, v.y), tint, {u, std::clamp(v.v, 0.0f, 1.0f)}};
+        }
+        if (software_ && command.block) {
+            draw_tiles(renderer_, image, vertices_.data(), count);
+            continue;
         }
         if (SDL_RenderGeometry(renderer_, image, vertices_.data(), static_cast<int>(count), indices_.data(), static_cast<int>(count / 4 * 6))) {
             log_line("SDL geometry: %s", SDL_GetError());
