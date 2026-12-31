@@ -38,7 +38,7 @@
 // `saved`: what those had who played along when the adventure was saved, until they are there again. `calm`: for so many steps all who are in the room of this one have been there.
 // `loud`: how loud the music is, 1 alone. `lit`: the slots of the controllers that shine in their colours. `song`: the fairies' one for whoever gets up, for `sings` more steps
 // `knocked`: when somebody has last pressed a button for whom there was no place
-global.NovaParty = {wish: -1, waits: 0, comes: array_create(NovaPartyMost, undefined), heroes: array_create(NovaPartyMost, noone), goes: false, row: [], tickets: 0, descends: false, sleeps: false,
+global.NovaParty = {step: 0, wish: -1, waits: 0, comes: array_create(NovaPartyMost, undefined), heroes: array_create(NovaPartyMost, noone), goes: false, row: [], tickets: 0, descends: false, sleeps: false,
     lonely: false, saved: [], calm: array_create(NovaPartyMost, 0), loud: 1, lit: array_create(NovaPartyMost, -1), song: noone, sings: 0, knocked: -10000};
 
 function NovaParty_IsOn() { return beyond_party_size() > 1; }
@@ -100,6 +100,7 @@ function NovaParty_WhoIsAway() {
 
 // In each step, in the moment of each hero, before anything else of his
 function NovaParty_Step() {
+    if (beyond_party_now() == 0 && NovaParty_IsOn()) global.NovaParty.step++;
     NovaPartyScene_Step();
     if (NovaParty_IsOn()) {
         NovaPartyPads_Shine();

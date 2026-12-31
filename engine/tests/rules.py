@@ -738,13 +738,15 @@ def towers(lab):
     for order in ((0, 1, 2), (2, 1, 0), (0, 1, 2, 3), (3, 2, 1, 0)):
         a, b = order[:2]
         moves[order] = build(order, *hold(a, 115, 'down', 8), *hold(a, 125, 'right', 12), *hold(a, 140), *hold(b, 172, 'right', 6), *hold(b, 185))
+    both = {order: build(order, *(line for i in order for line in hold(i, 140, steps=50))) for order in ((0, 2, 1, 3), (3, 1, 2, 0))}
     order = (0, 1, 2, 3)
     hop = build(order, *hold(2, 120), *hold(2, 145))
     hit = build(order, '120 let oLink LinkHit 180 1 10 1')
     leaves = build(order, '120 call NovaParty_TakeBack 1', '160 rules friend 14 0 left', *hold(1, 170), *hold(1, 205), steps=260)
     wall = build(order, '118 rules wall -3 -3 2 6', *hold(0, 120))
     pit = build(order, '118 rules ground hole -4 -3 14 6', *hold(0, 120), steps=330)
-    pot = lab.trial(100, '0 rules friend 14 0 right', '0 rules pot 32 0', *hold(1, 5), *hold(0, 50), '80 rules read #oPot friend:oLink.NovaDoes friend:oLink.ItemHolding', way='right', sees=watches)
+    pot = lab.trial(140, '0 rules friend 14 0 right', '0 rules friend -14 0 right', '0 rules pot 32 0', *hold(1, 5), *hold(0, 50), *hold(2, 85),
+                    '120 rules read friend:#oPot friend:oLink.ItemHolding', way='right', sees=watches)
     yield
     for order, it in moves.items():
         a, b, c = order[:3]
@@ -754,6 +756,11 @@ def towers(lab):
         yield f'{name} pixels down, right, thrown, walked by the next one and thrown again', ' '.join(short(distance) for distance in (
             at(it, a, 139, 'y') - at(it, a, 114, 'y'), at(it, a, 139, 'x') - at(it, a, 114, 'x'), at(it, b, 170, 'x') - at(it, a, 139, 'x'),
             at(it, b, 184, 'x') - at(it, b, 170, 'x'), at(it, c, 215, 'x') - at(it, b, 184, 'x')))
+    for order, it in both.items():
+        a, b = order[:2]
+        flight = [x for x, state in zip(it.of(seats[b] + 'oLink.x'), it.of(seats[b] + 'oLink.NovaDoes')) if state == flies]
+        yield f'all hold the button with seat {a} at the bottom, one throw in three-pixel steps', (flight == [at(it, a, 139, 'x') + 3 * n for n in range(1, 22)]
+            and together(it, order[1:], 151, flies) and together(it, order[1:], 205))
     yield 'the third one gets off with the fourth and throws him', (together(hop, (0, 1), 140) and together(hop, (2, 3), 140)
         and at(hop, 2, 140, 'x') - at(hop, 0, 140, 'x') == 18 and at(hop, 3, 180, 'x') - at(hop, 2, 180, 'x') == 66)
     yield 'after a hit the other three stand behind him', together(hit, (1, 2, 3), 160) and at(hit, 1, 160, 'x') < at(hit, 0, 160, 'x')
@@ -762,7 +769,7 @@ def towers(lab):
     yield 'thrown at a wall, all three stop on this side', together(wall, (1, 2, 3), 170) and 0 < at(wall, 1, 170, 'x') - at(wall, 0, 170, 'x') < 36
     yield 'thrown into a pit, all four come back with all their hearts and can be hurt again', all(at(pit, i, -1) == himself and not at(pit, i, -1, 'Invincible')
         and pit.last(seats[i] + 'bag.Heart') == 16 for i in range(4))
-    yield 'he cannot lift somebody with a pot on his hands', pot.told[80][0] == 1 and pot.told[80][1] == himself and pot.told[80][2] > 0
+    yield 'a pair with a pot keeps it and cannot become a tower of three', together(pot, (0, 1), 120) and pot.told[120][0] == 1 and pot.told[120][1] > 0
 
 
 def hands(lab):

@@ -843,6 +843,11 @@ function NovaPartySight_DrawSign(layout, sight, who, feet = undefined) {
     feet ??= NovaHD_Point(oLink.x, oLink.y);
     var scale = NovaStatus_Scale(layout), shown = NovaUI_Ease(age * 8) * NovaUI_Ease((1 - age) * 4) * (1 - NovaUI_Move(sight.heroes[who].under, NovaPartySight_IsUnderDoor(), 6));
     var x = feet[0] * layout.world_x / scale, y = (feet[1] - 27 * max(feet[2], 1)) * layout.world_y / scale - 3 * NovaUI_EaseOut(age * 5);
+    // When another pair of feet is over his cap, place his stones beside his face.
+    if (beyond_party_size() > 2 && NovaPartyFriends_Above(oLink.id) != noone) {
+        x += (feet[0] > CAM_W - 32 ? -19 : 19) * layout.world_x / scale;
+        y = (feet[1] - 8 * max(feet[2], 1)) * layout.world_y / scale;
+    }
     NovaUI_Begin(layout.world_left, layout.world_top, scale);
     NovaUI_BeginSign(oLink.id, 2 + who, x - 8, y - 4, 16, 8);
     NovaPartyStatus_Stones(x, y, who, shown);

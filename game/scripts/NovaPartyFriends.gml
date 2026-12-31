@@ -1,7 +1,7 @@
 // Friends in one room push, lift and throw each other. None of that hurts.
 //
 // Whoever stands still is lifted like a pot, with the same button. He stands on his friend's hands then, looks where he wants, and gets off with that button,
-// too. Thrown, he flies four tiles, over pits and all that is low, and comes down on his feet. Whoever has been thrown into a pit loses no heart for it.
+// too. A friend on his hands goes with him. Thrown, he flies four tiles, over pits and all that is low, and comes down on his feet. Whoever has been thrown into a pit loses no heart for it.
 //
 // The functions belong to oLink, in his own moment. What he does then is in `NovaDoes`: nothing of his own step runs as long as he doesn't walk by himself.
 
@@ -38,7 +38,7 @@ function NovaPartyFriends_Begin(hero) {
         NovaHelps = noone;     // the one he chose when he pressed, even if somebody else comes nearer
         NovaHelper = noone;    // who is helping him
         NovaGlow = 0;          // how much of his crystal shines, also while the light sinks back
-        NovaHeldBy = noone;    // who has lifted him last
+        NovaHeldBy = noone;    // whose hands he stands on
         NovaFallen = false;    // he has lost his last heart
         NovaWakes = 0;         // his pendant brings him back in so many steps
         NovaHeart = undefined; // the heart that a friend gives him is on its way: how much of one, for how many steps still, from where and from whom
@@ -60,10 +60,7 @@ function NovaPartyFriends_End(friend, gift) {
     if (friend.NovaHeart != undefined && friend.NovaHeart.from == beyond_party_now() && friend.NovaHeart.cost > 0) HealthAdd(friend.NovaHeart.cost); // it comes back to him
     if (NovaHelps == friend) NovaPartyLight_StopHelping();
     if (NovaHelper == friend) NovaHelper = noone; // so that another one can
-    if (ItemHolding == friend) {
-        ItemHolding = noone;
-        UpdateState(LinkState.Standing);
-    }
+    if (ItemHolding == friend) NovaPartyFriends_FreeHands();
     if (beyond_party_size() > 2) {
         if (beyond_party_now() > 0 || NovaDoes != NovaPartyDoes.Floats) return;
         var others = NovaParty_Others(), stands = false;
@@ -86,7 +83,9 @@ function NovaPartyFriends_Step() {
     }
     switch (NovaDoes) {
         case NovaPartyDoes.Rides: NovaPartyFriends_Ride(); return true;
-        case NovaPartyDoes.Flies: NovaPartyFriends_Fly(); return true;
+        case NovaPartyDoes.Flies:
+            if (NovaFlight.launched != global.NovaParty.step) NovaPartyFriends_Fly();
+            return true;
         case NovaPartyDoes.Floats: NovaPartyLight_Float(); return true;
         case NovaPartyDoes.Rests: NovaPartyDoors_Rest(); return true;
     }
@@ -103,7 +102,8 @@ function NovaPartyFriends_Step() {
     NovaPartyLight_Raise();
     if (NovaPartyFriends_Carries()) {
         // Nobody goes through a door with a friend on his hands
-        if (InDoor || InDoor_House || StairsAutoMove || oCamera.RoomTransition != NONE || State == LinkState.AutoMove || State == LinkState.Warping) NovaPartyFriends_LetGo();
+        if (InDoor || InDoor_House || StairsAutoMove || oCamera.RoomTransition != NONE || State == LinkState.AutoMove || State == LinkState.Warping
+            || State == LinkState.Descending || State == LinkState.Falling || State == LinkState.FallingOverEdge) NovaPartyFriends_LetGo();
     } else NovaPartyFriends_Push();
     NovaPartyFriends_MakeRoom();
     NovaPartyFriends_StepOut();
@@ -113,8 +113,13 @@ function NovaPartyFriends_Step() {
 // What the word stands over that says what he could do with his friend: over that one's head, or his crystal (NovaThing_Stand)
 function NovaPartyFriends_BelowWord(friend) {
     if (NovaPartyLight_IsOne(friend)) return NovaPartyCrystal_Stand(friend);
-    var carried = friend.NovaDoes == NovaPartyDoes.Rides;
-    return {x: friend.x, foot: carried ? oLink.y + 2 : friend.y + 2, wide: 18, high: carried ? 46 : 26, looks: NovaThird_Seen(oLink.Facing), carried: carried, at_feet: false};
+    var carried = friend.NovaDoes == NovaPartyDoes.Rides, high = carried ? 46 : 26, top = friend;
+    repeat (NovaPartyMost - 1) {
+        top = NovaPartyFriends_Above(top);
+        if (top == noone) break;
+        high += NovaPartyHands;
+    }
+    return {x: friend.x, foot: carried ? oLink.y + 2 : friend.y + 2, wide: 18, high: high, looks: NovaThird_Seen(oLink.Facing), carried: carried, at_feet: false};
 }
 
 function NovaPartyFriends_Carries() { return ItemHolding != noone && NovaParty_PlaceOf(ItemHolding) >= 0; }
@@ -129,16 +134,38 @@ function NovaPartyFriends_Ahead(facing) {
     return [0, 1];
 }
 
-// The friend who stands right before him, or noone. `near` and `far`: so many pixels away. Of several the nearest, and nobody who has another one on his hands or gets one up
-function NovaPartyFriends_Before(near, far) {
-    if (ItemHolding != noone) return noone;
+// Both ends of a hold have to agree. A pot, a departing friend and somebody in flight are never another step of the tower.
+function NovaPartyFriends_Above(hero) {
+    var rider = hero.ItemHolding;
+    if (rider == noone || NovaParty_PlaceOf(rider) < 0 || rider.NovaDoes != NovaPartyDoes.Rides || rider.NovaHeldBy != hero) return noone;
+    return rider;
+}
+
+// An ordinary pair may still have an item. Only a chain of friends can be lifted together.
+function NovaPartyFriends_CanLift(friend) {
+    var hero = friend;
+    repeat (NovaPartyMost - 1) {
+        if (hero == id || hero.NovaAway || hero.NovaParts || hero.NovaWaits != noone || hero.InDoor_House || hero.StairsAutoMove) return false;
+        if (NovaParty_RoomOf(NovaParty_PlaceOf(hero)) != global.CurrentRoomIndex) return false;
+        if (hero.ItemHolding == noone) return true;
+        if (NovaParty_PlaceOf(hero.ItemHolding) < 0) return hero == friend;
+        hero = NovaPartyFriends_Above(hero);
+        if (hero == noone) return false;
+    }
+    return false;
+}
+
+// The nearest friend right before him. Whoever carries a friend may be lifted, but never pushed.
+function NovaPartyFriends_Before(near, far, lift = false) {
+    if (ItemHolding != noone || NovaDoes != NovaPartyDoes.Himself) return noone;
     var others = NovaParty_Others(), way = NovaPartyFriends_Ahead(Facing), found = noone, nearest = far;
     for (var i = 0; i < array_length(others); i++) {
         var friend = others[i];
         if (friend.NovaDoes != NovaPartyDoes.Himself || friend.State != LinkState.Standing || friend.FloorLevel != FloorLevel || friend.InDoor) continue;
-        if (friend.NovaRaises > 0 || (friend.ItemHolding != noone && NovaParty_PlaceOf(friend.ItemHolding) >= 0)) continue;
+        if (friend.NovaRaises > 0) continue;
         var across = friend.x - x, down = friend.y - y, ahead = across * way[0] + down * way[1], aside = abs(across * way[1]) + abs(down * way[0]);
         if (ahead <= near || ahead >= nearest || aside >= 10) continue;
+        if (lift ? !NovaPartyFriends_CanLift(friend) : (friend.ItemHolding != noone && NovaParty_PlaceOf(friend.ItemHolding) >= 0)) continue;
         found = friend;
         nearest = ahead;
     }
@@ -248,6 +275,29 @@ function NovaPartyFriends_GoUp() {
     friend.x = x + lerp(across, 0, up);
     friend.y_base = y + lerp(down, 0.5, up);
     friend.y = friend.y_base - lerp(high, NovaPartyHands + 0.5, up);
+    NovaPartyFriends_CarryAbove(friend);
+}
+
+// Only the one whose feet move places the whole tower, from the bottom up. The walking bob belongs to the first pair alone.
+// The ground stays under all of them. A fraction of a pixel puts each pair of boots in front of the hands below.
+function NovaPartyFriends_CarryAbove(hero) {
+    repeat (NovaPartyMost - 1) {
+        var rider = NovaPartyFriends_Above(hero);
+        if (rider == noone) return;
+        rider.x = hero.x;
+        rider.y = hero.y - NovaPartyHands;
+        rider.y_base = (hero.y_base ?? hero.y) + 0.25;
+        rider.FloorLevel = hero.FloorLevel;
+        rider.layer = hero.layer;
+        hero = rider;
+    }
+}
+
+// He can still be on somebody else's hands, or in the air, when his own rider gets off or leaves.
+function NovaPartyFriends_FreeHands() {
+    ItemHolding = noone;
+    if (State == LinkState.PickUp) UpdateState(LinkState.Standing);
+    else UpdateSprites();
 }
 
 // Nothing hurts him from now on or throws him back, and he pushes nothing any more
@@ -266,21 +316,33 @@ function NovaPartyFriends_Spare() {
 function NovaPartyFriends_Ride() {
     var friend = NovaHeldBy;
     if (NovaParty_PlaceOf(friend) < 0) return NovaPartyFriends_Leap(x, y_base ?? y, [0, 0], 0);
-    if (friend.ItemHolding != id) return NovaPartyFriends_Leap(friend.x, friend.y, [0, 0], 0);
-    if (friend.State != LinkState.PickUp) y_base = friend.y + 0.5;
+    if (friend.ItemHolding != id) return NovaPartyFriends_Leap(friend.x, friend.y_base ?? friend.y, [0, 0], 0);
     var facing = input_check("up") ? UP : (input_check("down") ? DOWN : (input_check("left") ? LEFT : (input_check("right") ? RIGHT : Facing)));
     if (facing != Facing) {
         Facing = facing;
         UpdateSprites();
     }
-    if (friend.State == LinkState.PickUp || !input_check_pressed("action")) return;
-    friend.ItemHolding = noone;
-    NovaPartyFriends_Leap(friend.x, friend.y, NovaPartyFriends_Ahead(Facing), NovaPartyHop);
+    if (!input_check_pressed("action")) return;
+    // Until the lift or throw ends they go together. If several press at once the lowest one takes those above along, in either seat order.
+    var base = friend;
+    repeat (NovaPartyMost - 1) {
+        if (base.State == LinkState.PickUp || base.NovaDoes == NovaPartyDoes.Flies) return;
+        if (beyond_party_size() > 2) {
+            var before = beyond_party_turn(NovaParty_PlaceOf(base)), pressed = input_check_pressed("action");
+            beyond_party_turn(before);
+            if (pressed) return;
+        }
+        if (base.NovaDoes != NovaPartyDoes.Rides) break;
+        base = base.NovaHeldBy;
+        if (NovaParty_PlaceOf(base) < 0) return;
+    }
+    with (friend) NovaPartyFriends_FreeHands();
+    NovaPartyFriends_Leap(base.x, base.y, NovaPartyFriends_Ahead(Facing), NovaPartyHop, 12, 7, base == friend ? NovaPartyHands : base.y - y);
 }
 
 // LinkThrow: he throws his friend, or lets go of him when he is hit himself or loses the ground
 function NovaPartyFriends_Throw(friend) {
-    var way = NovaPartyFriends_Ahead(Facing), from_x = x, from_y = y, thrown = State == LinkState.Throwing;
+    var way = NovaPartyFriends_Ahead(Facing), from_x = x, from_y = y_base ?? y, thrown = State == LinkState.Throwing;
     with (friend) {
         if (thrown) NovaPartyFriends_Leap(from_x, from_y, way, NovaPartyThrow, 22, 15);
         else NovaPartyFriends_Leap(from_x, from_y, [-way[0], -way[1]], NovaPartyHop);
@@ -299,7 +361,10 @@ function NovaPartyFriends_LetGo() {
 // From his friend's hands so far that way, in so many steps, and so much higher in between
 function NovaPartyFriends_Leap(from_x, from_y, way, far, steps = 12, high = 7, from = NovaPartyHands) {
     NovaDoes = NovaPartyDoes.Flies;
-    NovaFlight = {x: from_x, y: from_y, across: way[0] * far / steps, down: way[1] * far / steps, way: way, age: 0, steps: steps, high: high, from: from, free: [from_x, from_y], again: from < NovaPartyHands};
+    NovaHeldBy = noone;
+    // The first step happens here. A tower must not move again if its new base still has a turn this step.
+    var launched = NovaPartyFriends_Carries() ? global.NovaParty.step : -1;
+    NovaFlight = {launched: launched, x: from_x, y: from_y, across: way[0] * far / steps, down: way[1] * far / steps, way: way, age: 0, steps: steps, high: high, from: from, free: [from_x, from_y], again: from < NovaPartyHands};
     NovaPartyFriends_Spare();
     NovaPartyFriends_Fly();
 }
@@ -317,6 +382,7 @@ function NovaPartyFriends_Fly() {
     y_base = flight.y;
     y = flight.y - flight.from * (1 - part) - flight.high * 4 * part * (1 - part);
     if (part >= 1) NovaPartyFriends_ComeDown();
+    else NovaPartyFriends_CarryAbove(id);
 }
 
 // Something that stops whatever flies, a door, or the edge of the room
@@ -342,6 +408,15 @@ function NovaPartyFriends_CanLand(px, py) { return NovaParty_CanStand(px, py, No
 function NovaPartyFriends_ComeDown() {
     var flight = NovaFlight;
     if (NovaParty_IsPit(flight.x, flight.y, NovaPartyFriends_Below(flight.x, flight.y))) {
+        // The lowest one falls as usual. The others get off at the last safe place, without a second throw.
+        var lower = id;
+        repeat (NovaPartyMost - 1) {
+            var rider = NovaPartyFriends_Above(lower);
+            if (rider == noone) break;
+            lower.ItemHolding = noone;
+            with (rider) NovaPartyFriends_Stand(flight.free[0], flight.free[1]);
+            lower = rider;
+        }
         NovaThrown = true;
         return NovaPartyFriends_Stand(flight.x, flight.y);
     }
@@ -368,6 +443,7 @@ function NovaPartyFriends_ComeDown() {
 // He is himself again, and nothing can hurt him for a moment
 function NovaPartyFriends_Stand(px, py) {
     NovaDoes = NovaPartyDoes.Himself;
+    NovaHeldBy = noone;
     NovaFlight = undefined;
     x = px;
     y = py;
@@ -381,4 +457,5 @@ function NovaPartyFriends_Stand(px, py) {
     Invincible = true;
     HitFlashingStatus = false;
     alarm[4] = 24;
+    if (NovaPartyFriends_Carries()) UpdateCarryItem();
 }
