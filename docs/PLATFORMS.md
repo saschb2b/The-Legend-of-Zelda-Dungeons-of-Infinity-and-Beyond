@@ -103,6 +103,8 @@ New Nintendo 3DS supports one player only.
 
 **On one screen.** With local co-op, press a button on another controller. Another hero steps out of Link with their own colour and sign. HD-2D fits at least two players even on slow devices. The flat view fits up to four.
 
+**Pick your look when you join.** Find the card with your coloured stones. Use the buttons beside the hero to browse, then choose **Play**. To keep your usual look, press Back, start walking or let the card close. Each guest chooses just for this visit. The host keeps their hero. See [custom outfits](CUSTOM-FILES.md#playing-together) for your own pictures.
+
 **Options > Display > Split screen** starts on **Dynamic**. You share a view when you are close and get separate views when you go your own ways. Choose **Always split** to keep a view each, even when you fight side by side. With three views the fourth space shows the floor map. You still share the pool table and story scenes.
 
 **Touch buttons with a controller.** Tap during play to bring back the buttons. Tapping a menu still chooses what you touch. On Android the screen and your controller play the same hero. Press a button or push a stick on your controller to hide the touch buttons again. A friend can join with another controller. On other touch screens a friend can also join by using the touch buttons while you play with the controller.

@@ -65,6 +65,7 @@ function Run(words) {
     switch (words[1]) {
         case "state": return State();
         case "seats": return Seats();
+        case "looks": return GuestLooks();
         case "join": return JoinSpot();
         case "auto": return NovaBot_Add(words);
         case "rules": return NovaRules_Do(words);
@@ -1071,6 +1072,17 @@ function JoinSpot() {
     if (NovaHD_On() && oRender.PromptBox != undefined && NovaUI_Apart(light.box, oRender.PromptBox) < -0.5) return "join covers the action";
     if (!NovaThing_IsFree(light.box, [NovaThing_Hero(across, down)], layout.world_width / scale, layout.world_height / scale)) return "join over the hero or the edge";
     return "join clear";
+}
+
+// The adventure's character, then the choice at each occupied place. A preview is not a choice yet.
+function GuestLooks() {
+    var looks = "looks " + string(global.LinkCharacterIndex);
+    for (var i = beyond_party_next(0); i >= 0; i = beyond_party_next(i)) {
+        var card = global.NovaGuestCards[i];
+        looks += " " + string(global.NovaGuestLooks[i]);
+        if (card != undefined) looks += " picking " + string(card.choice);
+    }
+    return looks;
 }
 
 // What each player holds. The first one's slot alone would also report a connected controller while he uses the keys.

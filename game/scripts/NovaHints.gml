@@ -133,8 +133,8 @@ function NovaHint_StripPixels(hints, pixels) {
 
 // How many one of a letter has where the strip gets so much room. Only between the buttons of a phone it can be too little, and its display is
 // so dense that nobody sees a part of a pixel
-function NovaHint_Fit(hints, room) {
-    var pixels = NovaHint_Pixels();
+function NovaHint_Fit(hints, room, least = 0) {
+    var pixels = max(least, NovaHint_Pixels());
     return pixels * min(1, room / NovaHint_StripPixels(hints, pixels));
 }
 
@@ -146,10 +146,10 @@ function NovaHint_StripSize(hints) {
 
 // (x, y) and `available`, the room to the left of it, are in the units of now. Answers how much of it the strip takes. The words can come and
 // go on it by themselves. On a page a tap on one of them does the same as its button. `apart`: another one stands so far below it
-function NovaHint_DrawStrip(hints, x, y, available = 10000, words = 1, on_page = false, apart = 10000) {
+function NovaHint_DrawStrip(hints, x, y, available = 10000, words = 1, on_page = false, apart = 10000, least = 0) {
     if (array_length(hints) == 0 || NovaClose_Covers()) return 0; // that question has a strip of its own in this place
     var unit = global.NovaUI.pixels;
-    var pixels = NovaHint_Fit(hints, available * unit);
+    var pixels = NovaHint_Fit(hints, available * unit, least);
     NovaUI_BeginPixels(x, y, pixels);
     var width = NovaHint_StripWidth(hints);
     var left = NovaHintEdge - width;

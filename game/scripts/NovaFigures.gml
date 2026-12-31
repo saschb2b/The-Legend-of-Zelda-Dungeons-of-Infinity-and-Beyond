@@ -23,7 +23,9 @@ global.NovaFigures = -1;
 global.NovaFiguresDress = [-1, 0, 0];
 
 function NovaFigures_Dress(character, tunic) {
-    var friend = character >= 0 && NovaPartyLook_HasDress() ? beyond_party_now() : 0;
+    var who = beyond_party_now();
+    var dyed = global.NovaGuestLooks[who] >= 0 && global.NovaGuestLooks[who] == character;
+    var friend = character >= 0 && (dyed ? global.NovaGuestDyes[who] != noone : NovaPartyLook_HasDress()) ? who : 0;
     var dress = tunic + friend > 0 ? [character, tunic, friend] : [-1, 0, 0];
     if (array_equals(dress, global.NovaFiguresDress)) return;
     global.NovaFiguresDress = dress;
@@ -46,6 +48,15 @@ global.NovaFigureParts = [
     [[16, 0, 1, 2], [96, 288, 1, 10, -1]]
 ];
 
+// A single pose, also for the guest who tries on a new colour without changing the figures on anybody else's page
+function NovaFigure_Parts(character, pose, px, py, scale = 1) {
+    var sheet = global.LinkCharacterSpr[character], parts = global.NovaFigureParts[pose], head = parts[0], body = parts[1];
+    var turn = pose == NovaPose.Left ? -scale : scale;
+    if (turn < 0) px += 18 * scale;
+    draw_sprite_part_ext(sheet, 0, body[0], body[1], 16, 16, px + (body[2] + (body[4] < 0 ? 16 : 0)) * turn, py + body[3] * scale, turn * body[4], scale, c_white, 1);
+    draw_sprite_part_ext(sheet, 0, head[0], head[1], 16, 16, px + head[2] * turn, py + head[3] * scale, turn, scale, c_white, 1);
+}
+
 // All of them on one surface: a row for each hero, a column for each pose, with an empty border around every picture
 function NovaFigures_Make() {
     if (surface_exists(global.NovaFigures)) return;
@@ -60,19 +71,12 @@ function NovaFigures_Make() {
     draw_clear_alpha(c_black, 0);
     for (var character = 0; character < NovaFigureRows; character++) {
         var dressed = character == global.NovaFiguresDress[0] && global.LinkCharacterPal[character] != noone;
-        if (dressed) PixelRender(false, false, true, global.LinkCharacterPal[character], global.NovaFiguresDress[1] + min(global.NovaFiguresDress[2], 1), false, []);
-        for (var pose = 0; pose < NovaPose.Count; pose++) {
-            var sheet = global.LinkCharacterSpr[character];
-            var parts = global.NovaFigureParts[pose];
-            var px = pose * NovaFigureW + 3;
-            var py = character * NovaFigureH + 2;
-            var head = parts[0];
-            var body = parts[1];
-            var turned = pose == NovaPose.Left ? -1 : 1;
-            if (turned < 0) px += 18;
-            draw_sprite_part_ext(sheet, 0, body[0], body[1], 16, 16, px + (body[2] + (body[4] < 0 ? 16 : 0)) * turned, py + body[3], turned * body[4], 1, c_white, 1);
-            draw_sprite_part_ext(sheet, 0, head[0], head[1], 16, 16, px + head[2] * turned, py + head[3], turned, 1, c_white, 1);
+        if (dressed) {
+            var friend = global.NovaFiguresDress[2];
+            var palette = global.NovaGuestLooks[friend] == character ? global.NovaGuestDyes[friend] : global.LinkCharacterPal[character];
+            PixelRender(false, false, true, palette, global.NovaFiguresDress[1] + min(friend, 1), false, []);
         }
+        for (var pose = 0; pose < NovaPose.Count; pose++) NovaFigure_Parts(character, pose, pose * NovaFigureW + 3, character * NovaFigureH + 2);
         if (dressed) shader_reset();
     }
     surface_reset_target();

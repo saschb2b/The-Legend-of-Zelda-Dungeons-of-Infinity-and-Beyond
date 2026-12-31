@@ -143,6 +143,7 @@ function NovaTap_Setting(index, x, y, width, height, middle, far) {
 
 // A hint on its strip, also that of a question. While somebody asks something only his own ones hear it (`answers`)
 function NovaTap_Hint(hint, x, y, width, height) {
+    if (beyond_party_apart() && hint[$ "wire"] != undefined) return NovaTap_Choose(NovaTap_Place(x, y, width, height), hint.wire);
     var press = NovaPress_On(!instance_exists(oDialogueBox) || hint[$ "answers"] != undefined ? NovaTap_Place(x, y, width, height) : undefined);
     if (press == NovaPress.Up) NovaTap_Follow(hint);
     return press;
@@ -161,6 +162,7 @@ function NovaTap_FlatHints(hints) {
 function NovaTap_FlatHint(hint, left = hint.x - hint.size / 2, right = hint.x + hint.width + hint.size / 2) {
     var finger = NovaTouch_Finger(), top = finger > 2 * hint.size ? min(hint.y - 0.7 * hint.size, display_get_gui_height() - finger) : hint.y - hint.size;
     var place = [left, top, right - left, max(2 * hint.size, finger)];
+    if (beyond_party_apart() && hint[$ "wire"] != undefined) return NovaTap_Choose(place, hint.wire);
     var press = NovaPress_On(current_time >= global.NovaTapRests ? place : undefined);
     if (press == NovaPress.Up) NovaTap_Follow(hint);
     if (press == NovaPress.Down) NovaTap_DrawPress(hint.x - 0.25 * hint.size, hint.y - 0.65 * hint.size, hint.width + 0.5 * hint.size, 1.3 * hint.size);

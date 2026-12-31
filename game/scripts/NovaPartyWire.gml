@@ -48,7 +48,7 @@ function NovaPartyWire_Page(verb, now) {
 }
 
 // A tap means the same cell or answer on both devices, wherever it was drawn here. Bits 23 to 30 follow the verbs. Bit 31 is for a lost controller.
-enum NovaWireTap { Thing = 1, Action = 193, Reply = 209, Fate = 225 }
+enum NovaWireTap { Thing = 1, Action = 193, Purse = 197, Reply = 209, Fate = 225 }
 function NovaPartyWire_Tap(choice) {
     var wire = global.NovaPartyWire;
     wire.tap = choice;
