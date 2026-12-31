@@ -64,6 +64,9 @@ def check(path: Path, version: str):
         if (not isinstance(record, dict) or record.get('version') != version or record.get('target') != '3ds'
                 or not re.fullmatch('[a-f0-9]{40}', str(record.get('commit'))) or not re.fullmatch('[a-f0-9]{8}', str(record.get('rules')))):
             raise ValueError('Wrong target, version, commit or rules')
+        rules = path.with_name('rules.txt')
+        if rules.exists() and rules.read_text().strip() != record['rules']:
+            raise ValueError('The rules in the archive do not match the ones beside it')
         sums = {}
         for name in sorted(CONTENTS):
             data = archive.read(name)

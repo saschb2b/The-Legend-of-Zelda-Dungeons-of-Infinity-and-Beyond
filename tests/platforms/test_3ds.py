@@ -62,6 +62,11 @@ class ThreeDSTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'manifest'):
             self.check()
 
+    def test_rules_in_the_manifest_match_the_artifact(self):
+        self.path.with_name('rules.txt').write_text('12345678\n')
+        with self.assertRaisesRegex(ValueError, 'rules'):
+            self.check()
+
     def test_no_player_data_or_unexpected_files(self):
         for extra in ('3ds/beyond/zeldadoi.port', '3ds/beyond/savedata/Users', '../other'):
             self.files[extra] = b'wrong'

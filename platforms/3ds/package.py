@@ -89,8 +89,8 @@ def package(build, version, program, out):
     manifest = {'target': '3ds', 'version': version, 'commit': commit, 'rules': build.game_rules('3ds'), 'sha256': sums}
     files[PORT['MANIFEST']] = json.dumps(manifest, indent=2, sort_keys=True) + '\n'
     path = build.write_zip(out / PORT['ASSET'], files)
+    (out / 'rules.txt').write_text(manifest['rules'] + '\n')
     if PORT['check'](path, version) != manifest:
         raise ValueError('Unexpected manifest after packaging')
     print(f'New 3DS {commit}: {hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}')
-    (out / 'rules.txt').write_text(manifest['rules'] + '\n')
     return path
