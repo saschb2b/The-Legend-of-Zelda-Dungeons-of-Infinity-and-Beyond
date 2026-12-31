@@ -581,7 +581,8 @@ WALKS = {
         [save 6] +230 =playing down~4 right~80 +20 A +40 =dialogue B +20 =playing A +40 =dialogue A +90 =saved_row_0'''),
     'guest-look': (None, play(0, 1), '''[room 0] [clear] up~6 +30 2A~28 =looks_0_-1_picking_-1 R =looks_0_-1_picking_-1
         2R*3 =looks_0_-1_picking_3 @choosing 2A +20 =looks_0_3 @together 2SELECT +15 =looks_0_3 @pause 2B +20 =looks_0_3'''),
-    'guest-keep': (None, play(3, 1), '''[room 0] [clear] up~6 +30 2START +30 2L =looks_3_-1_picking_2 2B +16 2R 2A +20 =looks_3_-1'''),
+    'guest-keep': (None, play(3, 1), '''[room 0] [clear] up~6 +30 2START +30 2L =looks_3_-1_picking_2
+        2SELECT +20 =looks_3_-1_picking_2 2B +25 =looks_3_-1_picking_2 2B +16 2R 2A +20 =looks_3_-1'''),
     # The light for the second controller and the prompt are there together. The space after item needs a further hint: the price in HD-2D, Inspect in the flat view.
     # Start there brings the friend
     'invitation': (None, play(0, 6), THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 A +60 =dialogue_asks_0 B +60 =playing =seats_0_light_1 =hints_status_item_ =join_clear @invitation

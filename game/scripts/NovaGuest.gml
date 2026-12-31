@@ -124,8 +124,8 @@ function NovaGuest_Card(who, card, x) {
     var character = card.choice < 0 ? global.LinkCharacterIndex : card.choice;
     var own = card.choice < 0 && NovaOutfit_Wearing(who);
     var name = own ? Say("options.custom_outfit") : NovaCustom_Name(character);
-    var play = NovaHint_Select(Say("together.hint.play")), room = NovaHint_AloneWidth(play);
-    var lines = NovaUI_TextWidth(name, 0.8) + room > 100;
+    var play = NovaHint_Select(Say("together.hint.play")), room = min(NovaHint_AloneWidth(play), 52);
+    var lines = NovaUI_TextWidth(name, 0.8) + room > 100 || NovaUI_TextWidth(play.label, 0.8) > 36;
     NovaUI_Panel(x - 61, 0, 122, lines ? 81 : 67);
     NovaPartyStatus_Stones(x - 44, 11, who, 1);
     NovaUI_Shade(x - 8, 15, 16, 16, 15, 0.4, NovaPartyLook_Colour(who));
@@ -144,9 +144,10 @@ function NovaGuest_Card(who, card, x) {
     if (lines) {
         while (string_length(name) > 2 && NovaUI_TextWidth(name, 0.8) > 104) name = string_copy(name, 1, string_length(name) - 2) + "…";
         NovaUI_Text(x, 44, name, NovaUI_Fitting(name, 104, 0.9), NovaGold, 0.5);
-        NovaHint_DrawAlone(play, x + min(room, 104) / 2, 68, NovaCream, 1, 104);
+        room = min(90, NovaHint_AloneWidth(play));
+        NovaHint_DrawAlone(play, x + room / 2, 68, NovaCream, 1, room);
     } else {
         NovaUI_Text(x - 52, 48, name, NovaUI_Fitting(name, 100 - room, 0.9), NovaGold);
-        NovaHint_DrawAlone(play, x + 52, 54);
+        NovaHint_DrawAlone(play, x + 52, 54, NovaCream, 1, room);
     }
 }
