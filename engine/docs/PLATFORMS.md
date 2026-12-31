@@ -35,6 +35,8 @@ With `beyond FOLDER`, as in the tests, FOLDER holds the game, nothing is loaded 
 
 ## The first start
 
+Platforms built with `-DBEYOND_OFFLINE=ON` only look in DATA. Copy an installed `zeldadoi.port` there or put the original `zeldadoi.zip` from PortMaster there for the first start. The page names the folder if the file is absent or damaged. A button makes it look again. There is no downloader, update page or statistics prompt in these builds.
+
 Without `zeldadoi.port` the program shows a page of its own: the title, one line that says what happens, a bar. It begins at once, the player has to press nothing.
 
 - The program first asks for [the December 2024 ZIP](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip), 45,939,526 bytes. If it is missing, damaged or unreachable, the program tries [the December 2026 ZIP](https://github.com/PortsMaster-MV/PortMaster-MV-New/releases/download/2026-12-12_2010/zeldadoi.zip), 44,244,370 bytes. It starts again at byte zero. The same offset means different things in the two files.

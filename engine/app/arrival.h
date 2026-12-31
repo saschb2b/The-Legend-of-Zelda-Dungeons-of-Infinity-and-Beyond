@@ -22,7 +22,7 @@ public:
     struct Request {
         std::string folder;          // where zeldadoi.port will lie
         std::string beside_program;  // where else the player may have put zeldadoi.zip, or empty
-        std::string address = kAddress;
+        std::string address = kAddress;  // empty for an offline installation
         bool fingers = false;        // see FirstStart::Words
         OriginalGame original;       // tests take a smaller one
         std::string second = {};     // only when the program chooses the servers
