@@ -464,7 +464,7 @@ function NovaPause_DrawRows(layout) {
         ui.alpha = before * seen;
         var label = NovaPause_Name(Rows[i]);
         var person = Rows[i] >= NovaPauseRow.PartFirst && Rows[i] <= NovaPauseRow.PartThird;
-        NovaUI_Row(layout.rows_x + 9, py + 2, layout.rows_w, step - 4, label, Rows[i] == Focus, "", NovaUI_Fitting(label, layout.rows_w - (person ? 50 : 16), 1.25));
+        NovaUI_Row(layout.rows_x + 9, py + 2, layout.rows_w - (person ? 50 : 18), step - 4, label, Rows[i] == Focus, "", NovaUI_Fitting(label, layout.rows_w - (person ? 50 : 16), 1.25));
         if (person) {
             var who = Rows[i] - NovaPauseRow.PartFirst + 1;
             NovaPartyStatus_Stones(layout.rows_x + layout.rows_w - 23, py + step / 2 + (who >= 2 ? 3.75 : 0), who, 1);
