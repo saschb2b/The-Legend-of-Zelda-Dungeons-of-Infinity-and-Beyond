@@ -65,27 +65,24 @@ function NovaStatus_Draw(layout, there, playing) {
     }
     NovaStatus_LookForNew(status);
     var scale = NovaStatus_Scale(layout);
-    var width = layout.stage_width / scale;
     var alpha = part * oHUD.MainAlpha;
     NovaUI_Begin(layout.stage_left, layout.stage_top, scale);
     var capacity = global.Inventory.ItemData[ItemClass.HeartPiece].Amount;
     var share = NovaStatus_Share(layout, scale, capacity);
     var hearts_x = NovaStatus_HeartsLeft(share, capacity);
-    var tall = ceil(capacity / share.columns) * share.grown;
     var raised = share.raised;
+    var wide = min(capacity, share.columns) * share.step, high = ceil(capacity / share.columns) * share.step;
+    var hearts_y = raised ? share.middle - high / 2 : 12;
     NovaStatus_LookBehind(status, layout, scale);
     if (share.band) NovaStatus_DrawBand(layout, scale, alpha);
-    var soft = NovaThird_On() ? 36 : 0; // how much farther their shade goes for the eye behind Link (NovaStatus_Shade)
-    var right_end = max(width, share.edge + NovaStatusLeft);
-    if (status.any) NovaStatus_DrawHalf(status.halves[0], layout, NovaStatus_Things(status, share), raised ? [share.first - 54 - soft, share.middle - 62 - soft, share.counters + share.wide + share.gap + 90 - share.first + 2 * soft, 124 + 2 * soft]
-        : [share.from - 54 - soft, -64 - soft, share.counters + share.wide + share.gap + 90 - share.from + 2 * soft, (share.folded ? 144 : 130) + 2 * soft], alpha, NovaStatus_PaintThings, share); // as far as its shade goes, with ten keys, too
-    NovaStatus_DrawHalf(status.halves[1], layout, [hearts_x, share.step, share.columns, share.shade[0], share.shade[1], capacity, NovaStatus_Health(capacity), oHUD.HealthLowPulse > 0, raised, share.middle, share.band, share.edge, layout.wide_edge, NovaPartyStatus_Whose()],
-        raised ? [hearts_x - 34 - share.shade[0] - soft, share.middle - 62 - soft, right_end + 98 + share.shade[0] - hearts_x + 2 * soft, 124 + 2 * soft]
-        : [hearts_x - 34 - share.shade[0] - soft, -64 - soft, right_end + 98 + share.shade[0] - hearts_x + 2 * soft, 108 + 9 * tall + 2 * soft], alpha, NovaStatus_PaintHearts, [hearts_x, capacity, share, layout.wide_edge]);
+    // Keep room for the button below the item, a second digit on the keys and the player's line over a short row of hearts.
+    if (status.any) NovaStatus_DrawHalf(status.halves[0], layout, NovaStatus_Things(status, share),
+        [share.from - 24, share.top - 16, share.counters + share.wide + share.gap + 44 - share.from, raised ? 60 : 84], alpha, NovaStatus_PaintThings, share);
+    var strip = max(wide, 43);
+    NovaStatus_DrawHalf(status.halves[1], layout, [hearts_x, hearts_y, share.step, share.columns, capacity, NovaStatus_Health(capacity), oHUD.HealthLowPulse > 0, raised, share.band, NovaPartyStatus_Whose()],
+        [hearts_x + wide - strip - 12, hearts_y - 12, strip + 24, high + 24], alpha, NovaStatus_PaintHearts, [hearts_x, hearts_y, capacity, share]);
     if (playing && NovaTimer_Here()) {
-        var right = hearts_x + min(capacity, share.columns) * share.step - 1;
-        var high = ceil(capacity / share.columns) * share.step;
-        var top = raised ? share.middle + high / 2 + 2 : 14 + high;
+        var right = hearts_x + wide - 1, top = hearts_y + high + 2;
         if (raised && share.band && global.NovaFrameRate > 0 && top > -13) top = 12;
         if (!raised && share.folded && top < 42 && right - share.counters - share.wide < 66) top = 42;
         global.NovaUI.alpha = alpha * NovaStatus_Shown(status.halves[1]);
@@ -139,7 +136,7 @@ function NovaStatus_DrawHalf(half, layout, shown, box, alpha, paint, given) {
 // room. Above the picture two rows of them always have it. All of it makes room for buttons. If the player has put so many there that something would
 // lie on something else, it finds other places in its row (NovaStatusMoved.gml), and if there are none it only makes room for those that lie where they
 // always do (`around_all`). The size is that of sixteen hearts, so it stays when he gets a new one. Only beside buttons that somebody has put there it is for just as many as
-// there are. `from` is where the shade of the first half begins, and `shade` how far that of the hearts goes beside them
+// there are. `from` is the left edge of the area that turns clear when somebody stands behind the counters.
 function NovaStatus_Share(layout, scale, hearts = 16, around_all = true) {
     var width = layout.stage_width / scale, raised = layout.raised;
     var middle = raised ? (layout.full ? min(NovaStatusMiddle, -layout.above / scale + 26) : NovaStatusMiddle) : 18;
@@ -170,7 +167,7 @@ function NovaStatus_Share(layout, scale, hearts = 16, around_all = true) {
     var rows = NovaStatus_HeartRows(room, usual, seen, clamp(floor(room / usual), 5, 10), hearts);
     return {raised: raised, band: raised && !layout.full, middle: middle, first: first, from: raised ? first - NovaStatusLeft : min(0, first - NovaStatusLeft), top: raised ? middle - 13.5 : 12,
         counters: counters, wide: wide, gap: gap, folded: folded,
-        step: rows.step, columns: rows.columns, edge: free.edge, left: undefined, shade: [6, 44], grown: rows.step / usual};
+        step: rows.step, columns: rows.columns, edge: free.edge, left: undefined, grown: rows.step / usual};
 }
 
 // Whether the row above the picture has room for all of it, also between the buttons of a tablet and with a key that has a long name
@@ -391,30 +388,19 @@ function NovaStatus_Things(status, share) {
     return shown;
 }
 
-// Behind hearts and counters it is a little darker, so that they can be read on anything. The eye behind Link often has a bright sky there, on
-// which that would be a stain, so for it the shade is fainter and has no edge
-function NovaStatus_Shade(x, y, width, height, alpha) {
-    if (NovaThird_On()) NovaUI_Shade(x, y, width, height - 10, 70, 0.5 * alpha);
-    else NovaUI_Shade(x, y, width, height, 34, alpha);
-}
-
 function NovaStatus_PaintThings(status, share) {
     var parts = status.parts, raised = share.raised, top = share.top;
     var counters = NovaStatus_ReadCounters(status, share.gap);
     var item_x = share.first + 13 * NovaStatus_Room(parts[NovaStatusPart.Bar]);
     var counters_x = item_x + (36 + (raised ? NovaStatus_ButtonWidth() : 0)) * NovaStatus_Room(parts[NovaStatusPart.Slot]);
     var ways = NovaStatus_CounterWays(counters, share.folded), end_x = counters_x + ways[4];
-    var any = max(parts[NovaStatusPart.Bar], parts[NovaStatusPart.Slot]);
-    for (var i = 0; i < 4; i++) any = max(any, counters[i].part);
     if (raised) {
         status.places[0] = [share.from, share.middle - 18.5, end_x - share.gap - share.from, 33];
         status.places[1] = status.places[0];
-        if (!share.band && any > 0) NovaStatus_Shade(share.first - 20, share.middle - 28, end_x + 10 - share.first, 56, 0.42 * NovaUI_Ease(any));
     } else {
         var from = share.from;
         status.places[0] = [from, 0, counters_x - 9 - from, 60];
         status.places[1] = [from, 0, end_x - share.gap - from, share.folded ? 45 : 28];
-        NovaStatus_Shade(from - 20, -30, end_x + 10 - from, share.folded ? 76 : 62, 0.42 * NovaUI_Ease(any));
     }
     var alpha = global.NovaUI.alpha;
     global.NovaUI.alpha = alpha * NovaStatus_Light(parts[NovaStatusPart.Bar]);
@@ -423,7 +409,7 @@ function NovaStatus_PaintThings(status, share) {
     moves = (parts[NovaStatusPart.Slot] > 0 && NovaStatus_Item(status, item_x, top, raised)) || moves;
     for (var i = 0; i < 4; i++) {
         global.NovaUI.alpha = alpha * NovaStatus_Light(counters[i].part);
-        if (counters[i].part > 0) NovaStatus_Counter(counters[i], counters_x + ways[i], share.middle + (share.folded && i > 1 ? 17 : 0));
+        if (counters[i].part > 0) NovaStatus_Counter(counters[i], counters_x + ways[i], share.middle + (share.folded && i > 1 ? 17 : 0), !share.band);
         moves = moves || counters[i].moves > 0 || counters[i].goes;
     }
     global.NovaUI.alpha = alpha;
@@ -511,9 +497,11 @@ function NovaStatus_Item(status, x, y, beside) {
     var number = clamp(NovaWindow_Density() / global.NovaUI.scale, 0.72, 1), number_x = x + size - 2.5, number_y = y + 23 - 13.2 * number;
     if (counted >= 0) NovaStatus_Number(status.counters[counted], number_x, number_y, number, c_white, 1);
     else if (item.Amount > 1 || global.ItemData[item.ItemClass].Type == ItemType.Inv_Chrg) NovaUI_Text(number_x, number_y, string(item.Amount), number, c_white, 1);
-    var binding = NovaBinding("item"), button = NovaHint_Size();
-    if (beside) NovaUI_Glyph(binding, x + size + 3, y + size / 2, button, NovaUI_Ease(Known.item_button));
-    else NovaUI_Glyph(binding, x + (size - NovaUI_GlyphWidth(binding, button)) / 2, y + size + 3, button, NovaUI_Ease(Known.item_button));
+    var binding = NovaBinding("item"), button = NovaHint_Size(), width = NovaUI_GlyphWidth(binding, button);
+    var bx = beside ? x + size + 3 : x + (size - width) / 2, by = beside ? y + size / 2 : y + size + 3;
+    var alpha = NovaUI_Ease(Known.item_button);
+    if (NovaGlyph(binding) >= 0) NovaHint_ShadeButton(bx, by, button, width, alpha);
+    NovaUI_Glyph(binding, bx, by, button, alpha);
     return status.item_new < 1;
 }
 
@@ -557,7 +545,7 @@ function NovaStatus_ReadCounters(status, gap) {
     return status.counters;
 }
 
-function NovaStatus_Counter(counter, x, y) {
+function NovaStatus_Counter(counter, x, y, over_room = false) {
     var alpha = counter.last > 0 || counter.master || counter.moves > 0 ? 1 : 0.64;
     // A new key falls to its place, everything else hops
     var hop = NovaStatus_Hop(counter);
@@ -571,6 +559,8 @@ function NovaStatus_Counter(counter, x, y) {
         NovaUI_Sprite(sHUD_Infinite, 0, x + sprite_get_xoffset(sHUD_Infinite), y - 3 + sprite_get_yoffset(sHUD_Infinite), 1, alpha);
         return;
     }
+    // The icon already casts its own shadow. Only the digits need help against snow.
+    if (over_room) NovaUI_Breath(x, y, NovaUI_TextWidth(string(counter.last)), 0.75, 0.7);
     NovaStatus_Number(counter, x, y - 7.5, 1, merge_color(NovaCream, c_white, counter.moves), 0, alpha);
 }
 
@@ -587,20 +577,19 @@ function NovaStatus_Number(counter, x, y, size, colour, align, alpha = 1) {
 
 function NovaStatus_Health(capacity) { return clamp(LinkHealth - oHUD.AddHealth, 0, capacity); }
 
-// `given` is [x, capacity, NovaStatus_Share, wide_edge]. Empty hearts need a little more shade over the lit scenery at the edges.
+// Each row casts shade only as far as its last heart, even when the row above is longer.
 function NovaStatus_PaintHearts(status, given) {
-    var share = given[2];
-    var width = min(given[1], share.columns) * share.step;
-    var rows = ceil(given[1] / share.columns), high = rows * share.step, top = share.raised ? share.middle - high / 2 : 12;
-    if (share.raised) {
-        status.places[2] = [given[0], share.middle - 18.5, width, 35];
-        if (!share.band) NovaStatus_Shade(given[0] - share.shade[0], top - 22, share.shade[0] + width + share.shade[1], high + 44, 0.54);
-    } else {
-        status.places[2] = [given[0], 0, width, 12 + high];
-        NovaStatus_Shade(given[0] - share.shade[0], -30, share.shade[0] + width + share.shade[1], 40 + 9 * rows * share.grown, given[3] ? 0.54 : 0.38);
+    var left = given[0], top = given[1], capacity = given[2], share = given[3];
+    var width = min(capacity, share.columns) * share.step, rows = ceil(capacity / share.columns);
+    status.places[2] = share.raised ? [left, share.middle - 18.5, width, 35] : [left, 0, width, top + rows * share.step];
+    if (!share.band) {
+        for (var row = 0; row < rows; row++) {
+            var count = min(share.columns, capacity - row * share.columns);
+            NovaUI_Breath(left, top + (row + 0.5) * share.step, count * share.step, share.step / 12);
+        }
     }
-    if (NovaPartyStatus_Whose() >= 0) NovaPartyStatus_Line(given[0] + width - max(width, 43), top - 4.5, max(width, 43), NovaPartyStatus_Whose());
-    return NovaStatus_Hearts(status, given[0], top, share.step, given[1], status.passed, share.columns, share.grown);
+    if (NovaPartyStatus_Whose() >= 0) NovaPartyStatus_Line(left + width - max(width, 43), top - 4.5, max(width, 43), NovaPartyStatus_Whose());
+    return NovaStatus_Hearts(status, left, top, share.step, capacity, status.passed, share.columns, share.grown);
 }
 
 // `status` remembers how each of them stood. The inventory has its own (NovaItems.gml). `grown` is how much larger they are than usual.

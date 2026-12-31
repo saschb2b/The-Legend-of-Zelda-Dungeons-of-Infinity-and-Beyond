@@ -59,7 +59,9 @@ The timer reads `Time_PlayingTotal()`. During a pause it uses the start of the p
 
 The 256x224 of the game are the stage. They stand in the middle of the window as large as they fit, 4:3 or 8:7 with square pixels, and above the buttons of a phone that is held upright. `NovaHUDLayout` measures what is free around the stage, up to a notch (`NovaWindow_Edges`), and decides once for all scripts.
 
-With [Extended view](VIEW.md#around-the-games-picture) set to Full, windows wider than 16:9 put the panels at the outer edges. Magic, the item and counters go above the left panel, hearts and the run timer above the right. In a short window they stand just inside the panels. The Status hint goes to the lower corner. On a tall screen the top row moves up to the edge, with shade just behind the numbers and hearts. The two low panels sit at the bottom. Touch buttons keep their places and the display makes room for them as before.
+With [Extended view](VIEW.md#around-the-games-picture) set to Full, windows wider than 16:9 put the panels at the outer edges. Magic, the item and counters go above the left panel, hearts and the run timer above the right. In a short window they stand just inside the panels. The Status hint goes to the lower corner. On a tall screen the top row moves up to the edge. The two low panels sit at the bottom. Touch buttons keep their places and the display makes room for them as before.
+
+Where the room shows behind the counters, `NovaUI_Breath` shades only the digits and each row of hearts up to its last heart. The icons cast their own shadows. The letter on a controller button is cut out, so `NovaHint_ShadeButton` keeps snow from showing through it.
 
 Framed and Off keep the following arrangement.
 

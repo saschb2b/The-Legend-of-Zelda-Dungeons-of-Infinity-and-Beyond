@@ -30,7 +30,7 @@ function NovaStatus_ShareMoved(layout, scale, usual, seen, hearts) {
     var room = found.is_left ? min(found.till, first - 8) - found.from : found.till - max(found.from, counters + wide + 8);
     var rows = NovaStatus_HeartRows(room, usual, seen, clamp(floor(room / usual), 5, 10), hearts);
     return {raised: false, band: false, middle: 18, first: first, from: max(0, first - NovaStatusLeft), top: 12, counters: counters, wide: wide, gap: gap, folded: folded, step: rows.step, columns: rows.columns,
-        edge: found.till, left: found.is_left ? found.from : undefined, shade: found.is_left ? [34, -20] : [6, found.till == till ? 44 : 6], grown: rows.step / usual};
+        edge: found.till, left: found.is_left ? found.from : undefined, grown: rows.step / usual};
 }
 
 // From the bar to the last counter, as near to each other as they can be
