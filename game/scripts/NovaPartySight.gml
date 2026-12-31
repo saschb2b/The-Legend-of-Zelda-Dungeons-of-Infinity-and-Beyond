@@ -700,7 +700,7 @@ function NovaPartySight_SpeaksBeside(bits, who) {
 function NovaPartySight_Over() {
     if (beyond_party_only() >= 0) return;
     // The first hero has the touch screen. A friend drawn later may still be walking, but the stick must not take taps on the inventory.
-    if (instance_exists(oInventory) && NovaTouch_There()) NovaTouch_SetUse(NovaTouchUse.Page);
+    if (instance_exists(oInventory) && NovaTouch_There() && !NovaTouchPage_IsOpen()) NovaTouch_SetUse(NovaTouchUse.Page);
     var sight = global.NovaSight;
     NovaPartySight_DrawSeams(sight);
     NovaPartySight_DrawFull();
