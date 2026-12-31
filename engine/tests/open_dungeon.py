@@ -65,6 +65,15 @@ def message(server, *, show=True):
         return line
 
 
+def profile(folder):
+    # Compare every save, including Users and any new files. Omit only the
+    # script, its log and the pictures requested by the harness.
+    def evidence(path):
+        return path.parent == folder and (path.name in ('nova-stage.txt', 'output.txt') or
+                                          re.fullmatch(r'shot_[0-9]+\.png', path.name))
+    return {p.relative_to(folder): p.read_bytes() for p in folder.rglob('*') if p.is_file() and not evidence(p)}
+
+
 def menus(args, root, env, relay, service):
     # Same controller presses to open Online co-op, once without the trial socket.
     home = '60:13:63,68:13:71,76:1:79'
@@ -107,7 +116,9 @@ def menus(args, root, env, relay, service):
             labels = ''.join(line.split(' ', 9)[-1] for line in text.splitlines() if line.startswith('[text] 210 '))
             assert all(word in labels for word in ('Rain', 'Ember', 'Frost')), 'choice'
             assert '[state] 470 playing;' in text and message(service) == 'members 1 term 1', 'opt-in'
-    print('Ordinary menu, No then Back, separate questions, three rows and first host passed.')
+    ordinary = profile(root / 'ordinary')
+    assert Path('Users') in ordinary and ordinary == profile(root / 'decline') == profile(root / 'trial'), 'menu saves'
+    print('Ordinary menu, No then Back, separate questions, three rows, first host and unchanged saves passed.')
 
 
 def pace(name, log):
@@ -147,7 +158,7 @@ def run(args):
             lines.append(line)
             (folder / 'options.ini').write_text(f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="{int(args.hd)}"\r\nHD2DQuality="{int(args.hd)}"\r\n')
             (folder / 'records.ini').write_text('[Previous]\nScore="123"\n')
-            profiles[folder] = {file.name: file.read_bytes() for file in folder.glob('*.ini')}
+            profiles[folder] = profile(folder)
             (folder / 'nova-stage.txt').write_text(commands(host, args.cut, args.fight, args.late))
             output = stack.enter_context((folder / 'output.txt').open('w'))
             call = [args.build / 'beyond', '--hidden', '--strict', '--screen', args.size,
@@ -208,8 +219,7 @@ def run(args):
             next_run.send(struct.pack('<II', 3, 0))
             assert message(service) == 'members 1 term 1' and message(service) == 'members 0 term 0'
         for folder in (root / 'host', root / 'guest'):
-            assert {file.name: file.read_bytes() for file in folder.glob('*.ini')} == profiles[folder], 'profile changed'
-            assert not list(folder.glob('stairs-*')) and not list(folder.glob('trail-*'))
+            assert profile(folder) == profiles[folder], 'profile changed'
             log = (folder / 'output.txt').read_text(errors='replace')
             wrong = re.findall(r'(?m)^.*(?:script error|\[stage\] \d+ error).*$', log)
             assert not wrong, wrong[:3]
