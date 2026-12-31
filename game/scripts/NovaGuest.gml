@@ -55,7 +55,7 @@ function NovaGuest_Step() {
     }
     if (--card.left <= 0) return NovaGuest_Close(who);
     if (!card.ready) {
-        card.ready = !NovaPage_Down("nova_bag_previous") && !NovaPage_Down("nova_bag_next") && !input_check([NovaVerb_Confirm, NovaVerb_Back]);
+        card.ready = !NovaPage_Down("nova_bag_previous") && !NovaPage_Down("nova_bag_next") && !input_check(["menu_input", NovaVerb_Confirm, NovaVerb_Back]);
         return;
     }
     var turn = NovaPage_Pressed("nova_bag_next") - NovaPage_Pressed("nova_bag_previous");
@@ -65,8 +65,10 @@ function NovaGuest_Step() {
         card.dye = card.choice < 0 ? noone : NovaPartyLook_Tint(who, global.LinkCharacterPal[card.choice]);
         card.left = NovaGuestTime;
     } else {
-        var back = beyond_party_apart() ? input_check_pressed(NovaVerb_Back) : NovaBackPressed();
-        if (!back && !input_check_pressed(NovaVerb_Confirm)) {
+        // Enter also opens the bag. Give it to the card while its hint is here. Only the local keyboard reads Alt and Escape directly.
+        var keys = beyond_party_slot() == NovaPartyKeys, back = keys ? NovaBackPressed() : input_check_pressed(NovaVerb_Back);
+        var take = keys ? NovaConfirmPressed() : input_check_pressed(["menu_input", NovaVerb_Confirm]);
+        if (!back && !take) {
             var thumb = input_xy("left", "right", "up", "down", 0, true);
             var walk = input_check_pressed(["left", "right", "up", "down"]) && max(abs(thumb.x), abs(thumb.y)) >= 0.5;
             if (walk || input_check_pressed(["item", "action", "sword"])) NovaGuest_Close(who);
@@ -80,7 +82,7 @@ function NovaGuest_Step() {
         NovaGuest_Close(who);
     }
     input_clear_momentary(true);
-    input_verb_consume(["sword", "action", "item"]);
+    input_verb_consume(["sword", "action", "item", "inventory"]);
 }
 
 function NovaGuest_Character() {

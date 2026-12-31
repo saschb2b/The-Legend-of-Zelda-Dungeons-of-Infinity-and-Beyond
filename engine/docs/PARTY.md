@@ -81,7 +81,7 @@ Whoever's controller goes is a small light at the side of the nearest friend unt
 
 `NovaGuestLooks` holds one index per place for this visit. Minus one keeps the ordinary party colours or the existing online outfit. Only the built-in heroes travel as choices over a wire. The same page turns reach every device through `NovaPartyWire`. A later arrival gets the choices with the game. A selected sheet goes through `Outfits::prepare` in a drawing bank of its own. A missing sheet falls back to the usual poses. The character of the adventure, its collision masks and the settings for sharing files stay as they were.
 
-`tour guest-look guest-keep` checks the preview, confirmation, pause and cancellation. The two programs of `engine/tests/online.py --pictures` check the choice at the start, on the next floor and through a door.
+`tour guest-look guest-keys guest-keep` checks the preview, confirmation on a controller or the keyboard, pause and cancellation. The two programs of `engine/tests/online.py --pictures` check the choice at the start, on the next floor and through a door.
 
 ## Each on a device of his own
 
