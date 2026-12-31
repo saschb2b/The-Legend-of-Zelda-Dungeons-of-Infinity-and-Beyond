@@ -127,6 +127,7 @@ jobs:
       version: ${{ steps.systems.outputs.version }}
       packages: ${{ steps.systems.outputs.packages }}
       starts: ${{ steps.systems.outputs.starts }}
+      n3ds: ${{ steps.systems.outputs.n3ds }}
       apple: ${{ steps.systems.outputs.apple }}
       xbox: ${{ steps.systems.outputs.xbox }}
       wiiu: ${{ steps.systems.outputs.wiiu }}
@@ -157,6 +158,43 @@ jobs:
           mkdir -p "$out"
           python3 engine/compiler/compile.py --scripts game --names game/names.json --additions game/additions.txt --out "$out"
           echo "rules=$(cat "$out/rules.txt")" >> "$GITHUB_OUTPUT"
+
+  n3ds:
+    name: 3ds
+    needs: systems
+    if: needs.systems.outputs.n3ds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Check both LCD layouts and the processor fallback with synthetic data
+        run: |
+          clang++ -std=c++17 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror -Iengine \
+            -fsanitize=address,undefined -fno-sanitize-recover=all tests/platforms/3ds.cpp platforms/3ds/panel.cpp \
+            engine/core/{png,zip,crc32,unzip,unzip_stream}.cpp -o "$RUNNER_TEMP/test-3ds"
+          "$RUNNER_TEMP/test-3ds"
+      - name: Check cropped room surfaces, sprite sheets and the mixer on the host
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev
+          JOBS=2 bash platforms/3ds/host-test.sh "$RUNNER_TEMP/3ds-host"
+      - run: python platforms/build.py 3ds --version "$VERSION"
+        env:
+          JOBS: '2'
+          VERSION: ${{ needs.systems.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: 3ds
+          path: |
+            dist/Dungeons-of-Infinity-and-Beyond-3DS.zip
+            dist/rules.txt
+          if-no-files-found: error
+          retention-days: ${{ github.ref_type == 'tag' && 7 || 1 }}
 
   # UWP needs Visual Studio's Store libraries. This job has no secrets or original game data.
   xbox:
@@ -557,6 +595,20 @@ jobs:
 
   add-mac:
     needs: mac
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - run: gh workflow run apple.yml --ref main -f tag="$GITHUB_REF_NAME"
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+
+  add-3ds:
+    needs: n3ds
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

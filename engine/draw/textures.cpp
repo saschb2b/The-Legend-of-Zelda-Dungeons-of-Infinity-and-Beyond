@@ -199,16 +199,28 @@ size_t Graphics::corners_memory() const {
 
 // --- Surfaces --------------------------------------------------------------------------------------------------------
 
+#if defined(__3DS__)
+// NovaPicture and oRender's mosaic draw at four times the room's pixel size. Allocate that room and
+// the two side panels at their native resolution from the start. Keep the HUD and the map pixel for pixel.
+static Graphics::Detail initial_detail(int width, int height) {
+    if ((width == 1600 && height == 900) || (width == 1024 && height == 896)) return {0.25f, 0.25f};
+    return {};
+}
+#else
+static Graphics::Detail initial_detail(int, int) { return {}; }
+#endif
+
 int Graphics::add_surface(int width, int height) { return add_surface(width, height, false); }
 int Graphics::add_small_surface(int width, int height) { return add_surface(width, height, true); }
 
 int Graphics::add_surface(int width, int height, bool small) {
+    const Detail wanted = initial_detail(width, height);
     // Some objects make a surface and remove it again in every picture. Those get the same one each time.
     size_t slot = 0;
     const bool are_free = holds_back_ || held_.empty();  // What is held back may still need them, unless this one comes after it.
     for (size_t i = 0; are_free && i < free_spares_; i++) {
         const Texture& spare = textures_[spare_surfaces_[i]];
-        if (spare.width != width || spare.height != height || spare.small != small || spare.bright || spare.detail != Detail{}) continue;
+        if (spare.width != width || spare.height != height || spare.small != small || spare.bright || spare.detail != wanted) continue;
         if (watches_ && spare.removed + 2 > picture_) continue;  // What is left out still draws with it.
         slot = spare_surfaces_[i];
         spare_surfaces_.erase(spare_surfaces_.begin() + static_cast<ptrdiff_t>(i));
@@ -217,6 +229,7 @@ int Graphics::add_surface(int width, int height, bool small) {
     }
     if (slot == 0) {
         slot = new_place(width, height, small);
+        textures_[slot].detail = wanted;
         make_surface(slot, nullptr);
     }
     if (std::exchange(textures_[slot].has_smaller, false)) textures_[slot].sampling = kUnknown;  // those of its last picture
@@ -334,7 +347,7 @@ void Graphics::resize_surface(int surface, int width, int height) {
     Texture& texture = textures_[slot];
     texture.width = std::clamp(width, 1, largest_texture_);
     texture.height = std::clamp(height, 1, largest_texture_);
-    texture.detail = {};
+    texture.detail = initial_detail(width, height);
     texture.port = {};
     give_pixels(slot);
 }
@@ -457,6 +470,9 @@ void Graphics::read_sent(int surface, const Area& part, uint8_t* rgba) {
 // A surface with other pixels is drawn on one with those that its size names first.
 void Graphics::read_coarse(int surface, const Area& part, uint8_t* rgba) {
     const int whole = add_surface(part.width, part.height);
+#if defined(__3DS__)
+    set_detail(whole, {});  // read() needs every logical pixel, even for a whole room
+#endif
     copy(whole, 0, 0, surface, part);
     read(whole, {0, 0, part.width, part.height}, rgba);
     remove_texture(whole);

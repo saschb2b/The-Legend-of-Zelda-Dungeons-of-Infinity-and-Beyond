@@ -65,7 +65,7 @@ private:
         knows_checksum_ = files_.find_checksum(name_, checksum_);
         if (knows_checksum_ && !options_.keep.empty()) {
             char made_of[100];
-            snprintf(made_of, sizeof made_of, "beyond, form %d, of %zu bytes with the checksum %08x\n", kPackedForm, size_, checksum_);
+            snprintf(made_of, sizeof made_of, "beyond, form %d, of %zu bytes with the checksum %08x\n", kPackedForm, size_, static_cast<unsigned>(checksum_));
             line_ = made_of;
             kept_ = options_.keep + "/" + name_.substr(name_.find_last_of("/\\") + 1) + ".cache";  // all of the name if it is in no folder
             std::vector<uint8_t> file;

@@ -318,7 +318,7 @@ void plant_there(const std::vector<Corner>& plant, double x, double y, double z,
     for (Corner corner : plant) {
         if (mirrored) {
             corner.x = -corner.x;
-            corner.colour = (corner.colour & ~0xffu) | (256 - std::max(corner.colour & 0xff, 1u));
+            corner.colour = (corner.colour & ~0xffu) | (256 - std::max<uint32_t>(corner.colour & 0xff, 1u));
             if (is_wood(corner)) mirror_wood(corner);
         }
         corner.x += static_cast<float>(x);

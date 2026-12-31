@@ -173,7 +173,7 @@ void Surroundings::add_land(Relief& relief) const {
                 Corner corner = path[at + (turns_back ? 3 - i : i)];
                 const double from = static_cast<double>(corner.y);
                 corner.y = number(begin + (turns_back ? kLast - from : from - kFirst));
-                if (turns_back) corner.colour = (corner.colour & 0xffff00ffu) | std::min(256 - (corner.colour >> 8 & 0xff), 255u) << 8;
+                if (turns_back) corner.colour = (corner.colour & 0xffff00ffu) | std::min<uint32_t>(256 - (corner.colour >> 8 & 0xff), 255u) << 8;
                 relief.corners.push_back(corner);
             }
         }

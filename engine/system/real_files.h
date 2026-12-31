@@ -31,8 +31,8 @@ void remove_file(const std::string& path);
 // Takes the place of an older file, in one step where the system can do that. False with a reason if there is no such file or somebody holds
 // one of them, then both are as they were.
 bool rename_file(const std::string& from, const std::string& to, std::string& error);
-// On the Switch and Wii U, a rename on the card can refuse a name that is taken. There the older file is called TO.before for a moment.
-#if defined(__SWITCH__) || defined(__WIIU__)
+// On the Switch, Wii U and 3DS, a rename on the card can refuse a name that is taken. There the older file is called TO.before for a moment.
+#if defined(__SWITCH__) || defined(__WIIU__) || defined(__3DS__)
 constexpr bool kRenamesInSteps = true;
 #else
 constexpr bool kRenamesInSteps = false;

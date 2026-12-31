@@ -288,7 +288,7 @@ bool made_for_fingers() {
 }
 
 bool has_buttons_beside_screen() {
-#if defined(__SWITCH__) || defined(__WIIU__)
+#if defined(__SWITCH__) || defined(__WIIU__) || defined(__3DS__)
     return true;
 #elif defined(__ANDROID__)
     const Activity activity;
