@@ -318,9 +318,9 @@ function NovaPause_DrawRun() {
     NovaUI_Panel(layout.run_x, layout.top, layout.run_w, layout.height);
 
     var name = global.Users[global.UserIndex].Name;
-    NovaFigures_Dress(global.LinkCharacterIndex, max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0));
+    NovaFigures_Dress(NovaGuest_Character(), max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0));
     NovaFigure_Ground(left + 16 + 5 * air, down + 64 + 17 * air, 29 + 9 * air);
-    NovaFigure_Draw(global.LinkCharacterIndex, NovaPose.Down, left + 16 + 5 * air, down + 65 + 17 * air, 1.9 + 0.6 * air);
+    NovaFigure_Draw(NovaGuest_Character(), NovaPose.Down, left + 16 + 5 * air, down + 65 + 17 * air, 1.9 + 0.6 * air);
     var width = right - beside;
     if (name == "") name = "Link";
     NovaUI_Text(beside, down + 18 + 4 * air, name, NovaUI_Fitting(name, width, 1.25), c_white);

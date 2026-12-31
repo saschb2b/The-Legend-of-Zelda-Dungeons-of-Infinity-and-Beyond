@@ -37,6 +37,37 @@ Value construct(Call& call) {
 
 const Function builder[] = {{"LinkSprites_Construct", 2, 2, construct}};
 
+void guests(Engine& engine, Packets& guest, Pixels& sheet, int first, int pose) {
+    auto& draw = engine.drawing;
+    auto& looks = engine.outfits;
+    const auto dice = engine.random.state();
+    std::string error;
+    Pixels pixels;
+    // Like a couch guest, choose from the sheets already loaded here. No offer or connection.
+    sheet.rgba[0] = 171;
+    const int second = draw.add_sprite(sheet, 1, 0, 0);
+    const auto choices = engine.memory.make_array(), sheets = engine.memory.make_array();
+    sheets->values = {first, second};
+    for (int i = 1; i < Party::kMost; ++i) check(engine.world.party.join() == i, "the guest has a place");
+    choices->values = {0, 1, 0, 42};
+    engine.scripts.globals().set("LinkCharacterSpr", sheets);
+    engine.scripts.globals().set("NovaGuestLooks", choices);
+    const auto chosen = WholeState::pack(engine, error);
+    looks.prepare(engine, nullptr);
+    check(!looks.wearing(0) && !looks.wearing(3), "host and missing choices use the usual poses");
+    check(looks.wearing(1) && draw.read_picture(looks.pose(1, pose), 0, pixels) && pixels.rgba[0] == 171, "first guest has the second sheet");
+    check(looks.wearing(2) && draw.read_picture(looks.pose(2, pose), 0, pixels) && pixels.rgba[0] == 51, "second guest has the first sheet");
+    looks.finish();
+    check(!chosen.empty() && WholeState::pack(engine, error) == chosen && engine.random.state() == dice, "only the drawing changed");
+    choices->values[1] = -1;
+    looks.prepare(engine, nullptr);
+    check(!draw.has_local(1) && looks.wearing(2), "one departure leaves the other guest dressed");
+    looks.finish();
+    looks.prepare(engine, &guest);
+    check(!looks.wearing(2) && !draw.has_local(2) && !guest.outfit(2), "a local custom sheet never follows an invitation");
+    looks.finish();
+}
+
 void outfits() {
     TestEngine game;
     Engine& engine = net_room(game);
@@ -103,7 +134,10 @@ void outfits() {
     game.call("NovaCustom_Offer", {false, kNoone, kNoone});
     looks.prepare(engine, &guest);
     check(!looks.wearing(1) && !draw.has_local(1), "turning sharing off releases poses");
-    check(draw.add_sprite(sheet, 1, 0, 0) == colours + 1, "no game sprite numbers spent");
+    const int first = draw.add_sprite(sheet, 1, 0, 0);
+    check(first == colours + 1, "no game sprite numbers spent");
+
+    guests(engine, guest, sheet, first, base.reference().number);
     game.engine.reset();
     draw.stop();
 }

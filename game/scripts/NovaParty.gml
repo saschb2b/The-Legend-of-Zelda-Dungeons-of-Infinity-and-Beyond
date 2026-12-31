@@ -103,7 +103,10 @@ function NovaParty_Step() {
     NovaPartyScene_Step();
     if (NovaParty_IsOn()) {
         NovaPartyPads_Shine();
-        if (beyond_party_now() > 0) NovaPartyPads_Step();
+        if (beyond_party_now() > 0) {
+            NovaPartyPads_Step();
+            NovaGuest_Step();
+        }
         // If nobody else plays on the game stops for the first one, as it does for somebody who is alone (NovaLost.gml)
         if (beyond_party_now() > 0 || NovaParty_PlaysOn()) with (oLink) if (NovaDoes != NovaPartyDoes.Floats && NovaPartyLight_IsAway() && NovaPartyLight_CanBecome()) NovaPartyLight_Become();
     }
@@ -494,6 +497,7 @@ function NovaParty_Leave(who, goes_on) {
     }
     beyond_party_leave(who);
     party.heroes[who] = noone;
+    NovaGuest_Clear(who);
     party.lit[who] = -1;
     NovaPartyLook_Free(who);
     if (!is_last) return;

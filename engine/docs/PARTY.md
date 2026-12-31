@@ -75,6 +75,14 @@ The Input library of the game knows one player. What its verbs are doing right n
 
 Whoever's controller goes is a small light at the side of the nearest friend until it is back, and the others play on. The first one is there again with a key, too, unless the keys are somebody else's. Whoever presses a button on a controller that is nobody's goes on as the one who has none. Those that slept go back to whoever held them, whichever wakes up first, also those that come through Steam ([SYSTEM.md](SYSTEM.md#controllers)). Somebody who steps back in his pause page is such a light, too, and that one flies into the first one while his picture closes (`NovaParty_GoHome`, `NovaParty_TakeBack`). Whoever becomes one in another room does not jump: a circle closes around him there and opens at his friend's side (`NovaLeaves`).
 
+## A look on arrival
+
+`NovaGuest.gml` listens once when a guest takes a place, including a friend from a save. Each card reads only its own page buttons. A preview stays on the card until Confirm. Back, walking away and a timeout keep the previous choice. The adventure continues throughout. Taking another controller does not change an active guest's look. Leaving frees the card, choice and extra palette.
+
+`NovaGuestLooks` holds one index per place for this visit. Minus one keeps the ordinary party colours or the existing online outfit. Only the installed heroes travel as choices over a wire. The same page turns reach every device through `NovaPartyWire`. A later arrival gets the choices with the game. A selected sheet goes through `Outfits::prepare` in a drawing bank of its own. A missing sheet falls back to the usual poses. The character of the adventure, its collision masks and the settings for sharing files stay as they were.
+
+`tour guest-look guest-keep` checks the preview, confirmation, pause and cancellation. The two programs of `engine/tests/online.py --pictures` check the choice at the start, on the next floor and through a door.
+
 ## Each on a device of his own
 
 Then every device calculates the whole game, and what both press comes to it step by step. So nothing that a hero does may depend on something that is only there: a key, the size of the window, an option of that device. What is different on both is the picture.

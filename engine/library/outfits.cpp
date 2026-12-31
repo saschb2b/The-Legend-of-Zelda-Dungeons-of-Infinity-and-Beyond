@@ -27,6 +27,20 @@ bool read(Drawing& drawing, int sprite, int width, int height, Pixels& picture) 
            drawing.read_picture(sprite, 0, picture);
 }
 
+// Read the character the guest chose, never a sprite number supplied by a peer. Invitations
+// use only the game's sheets. Private pictures still have to come through the two-sided offer.
+int guest_sheet(Engine& engine, int who, bool apart) {
+    if (!who || !engine.world.party.has(who)) return -1;
+    auto& globals = engine.scripts.globals();
+    const int choice = read_whole(read_item(globals.find("NovaGuestLooks"), who), -1);
+    if (choice < 0) return -1;
+    const int sheet = read_whole(read_item(globals.find("LinkCharacterSpr"), choice), -1);
+    const auto* source = engine.drawing.find_sprite(sheet);
+    if (!source || Drawing::local_sprite(sheet) || (apart && source->made) || source->pictures.size() != 1 ||
+        source->width != 128 || source->height != 448) return -1;
+    return sheet;
+}
+
 }  // namespace
 
 void Outfits::offer(Engine& engine, bool enabled, int sheet, int palette_number) {
@@ -52,7 +66,7 @@ void Outfits::connect(Packets* packets) {
 }
 
 bool Outfits::wearing(int who) const {
-    return enabled_ && static_cast<size_t>(who) < looks_.size() && !looks_[static_cast<size_t>(who)].poses.empty();
+    return static_cast<size_t>(who) < looks_.size() && !looks_[static_cast<size_t>(who)].poses.empty();
 }
 
 int Outfits::palette(int who) const { return wearing(who) ? looks_[static_cast<size_t>(who)].palette : -1; }
@@ -73,7 +87,7 @@ int Outfits::actor(const Instance* instance, int who, int base) const {
 void Outfits::clear(Drawing& drawing) {
     for (int who = 0; who < Party::kMost; ++who) {
         Look& look = looks_[static_cast<size_t>(who)];
-        if (look.picture) drawing.clear_local(who);
+        if (look.picture || look.sheet >= 0) drawing.clear_local(who);
         look = {};
     }
     stand_ = -1;
@@ -82,7 +96,7 @@ void Outfits::clear(Drawing& drawing) {
 
 void Outfits::prepare(Engine& engine, Packets* packets) {
     static_assert(Party::kMost == Drawing::kLocalBanks);
-    if (!enabled_ || !packets) {
+    if ((!enabled_ || !packets) && !engine.world.party.on()) {
         if (stand_ >= 0) clear(engine.drawing);
         return;
     }
@@ -98,11 +112,13 @@ void Outfits::prepare(Engine& engine, Packets* packets) {
     if (stand_ < 0) return;
     for (int who = 0; who < Party::kMost; ++who) {
         Look& look = looks_[static_cast<size_t>(who)];
-        auto picture = packets->outfit(who);
-        if (picture == look.picture) continue;
-        if (look.picture) engine.drawing.clear_local(who);
+        const int sheet = guest_sheet(engine, who, packets != nullptr);
+        auto picture = sheet < 0 && enabled_ && packets ? packets->outfit(who) : Packets::Outfit{};
+        if (sheet == look.sheet && picture == look.picture) continue;
+        if (look.picture || look.sheet >= 0) engine.drawing.clear_local(who);
         look = {};
-        if (!picture) continue;
+        if (sheet < 0 && !picture) continue;
+        look.sheet = sheet;
         look.picture = std::move(picture);
         if (!make(engine, who, look)) {
             engine.drawing.clear_local(who);
@@ -118,15 +134,22 @@ bool Outfits::make(Engine& engine, int who, Look& look) {
     // Between rooms a sheet may arrive before the hero. Try it again on the next picture.
     Instance* hero = engine.world.first(hero_);
     if (!hero) {
-        look.picture.reset();
+        look = {};
         return false;
     }
 
-    const auto& bytes = *look.picture;
-    if (bytes.size() != Packets::kOutfitSheet && bytes.size() != Packets::kOutfitSheet + Packets::kOutfitPalette) return false;
-    const auto last = bytes.begin() + Packets::kOutfitSheet;
-    Pixels sheet{128, 448, {bytes.begin(), last}};
-    if (!clean(sheet)) return false;
+    Pixels sheet, colours;
+    if (look.picture) {
+        const auto& bytes = *look.picture;
+        if (bytes.size() != Packets::kOutfitSheet && bytes.size() != Packets::kOutfitSheet + Packets::kOutfitPalette) return false;
+        const auto last = bytes.begin() + Packets::kOutfitSheet;
+        sheet = {128, 448, {bytes.begin(), last}};
+        if (!clean(sheet)) return false;
+        if (last != bytes.end()) {
+            colours = {4, 15, {last, bytes.end()}};
+            clean(colours);
+        }
+    }
 
     Scripts& scripts = engine.scripts;
     const int build = scripts.find_function("LinkSprites_Construct");
@@ -165,12 +188,8 @@ bool Outfits::make(Engine& engine, int who, Look& look) {
     graphics.set_blend_mode(0);
     graphics.set_colour_writes(true, true, true, true);
     graphics.set_depth(0);
-    const int source = drawing.add_sprite(sheet, 1, 0, 0);
-    if (last != bytes.end()) {
-        Pixels colours{4, 15, {last, bytes.end()}};
-        clean(colours);
-        look.palette = drawing.add_sprite(colours, 1, 0, 0);
-    }
+    const int source = look.sheet >= 0 ? look.sheet : drawing.add_sprite(sheet, 1, 0, 0);
+    if (!colours.rgba.empty()) look.palette = drawing.add_sprite(colours, 1, 0, 0);
     scripts.call(Value::reference(Thing::kScript, build), hero, hero, {0, source});
     for (auto& pose : saved) {
         Value& value = globals.values[pose.place];

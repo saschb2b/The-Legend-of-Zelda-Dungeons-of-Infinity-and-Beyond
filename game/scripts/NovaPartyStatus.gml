@@ -66,7 +66,7 @@ function NovaPartyStatus_AtTable(status, who) {
 function NovaPartyStatus_Shown(status, card) {
     var items = global.Inventory.ItemData, capacity = items[ItemClass.HeartPiece].Amount;
     return array_concat(NovaStatus_Things(status, {gap: 4, raised: false, folded: false, first: card.x, from: card.x}), [card.y, capacity, NovaStatus_Health(capacity), oHUD.HealthLowPulse > 0,
-        items[ItemClass.Sword].Index, items[ItemClass.Tunic].Index, items[ItemClass.Shield].Index, global.LinkCharacterIndex, global.NovaPartyDress, oLink.NovaDoes, card.small]);
+        items[ItemClass.Sword].Index, items[ItemClass.Tunic].Index, items[ItemClass.Shield].Index, NovaGuest_Character(), global.NovaPartyDress, oLink.NovaDoes, card.small]);
 }
 
 // Half as high, or a third: he stands beside what he has in his hand, with smaller hearts below. On the smallest there are no counters
@@ -201,7 +201,7 @@ function NovaPartyStatus_Stones(x, y, who, alpha) {
 
 // The hero himself in what he wears, on a surface of his own: all figures are painted anew for each other dress (NovaFigures.gml)
 function NovaPartyStatus_MakeFigure(status) {
-    var character = global.LinkCharacterIndex, tunic = max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0), scale = global.NovaUI.pixels, worn = [character, tunic, scale, global.NovaPartyDress];
+    var character = NovaGuest_Character(), tunic = max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0), scale = global.NovaUI.pixels, worn = [character, tunic, scale, global.NovaPartyDress];
     if (surface_exists(status.figure) && array_equals(worn, status.worn)) return;
     NovaFigures_Dress(character, tunic);
     status.figure = NovaUI_BeginSurface(status.figure, ceil(30 * scale), ceil(36 * scale), 15 * scale, 33 * scale, scale);

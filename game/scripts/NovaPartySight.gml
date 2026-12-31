@@ -702,6 +702,7 @@ function NovaPartySight_Over() {
     var sight = global.NovaSight;
     NovaPartySight_DrawSeams(sight);
     NovaPartySight_DrawFull();
+    NovaGuest_Draw();
     if (!sight.moves || NovaEnd_Comes() || NovaBench_Runs()) return;
     NovaPartySight_DrawCards(sight, sight.starts, sight.goals, 1 - clamp(sight.done * 2.5, 0, 1));
     NovaPartySight_DrawCards(sight, sight.goals, sight.starts, clamp(sight.done * 2.5 - 1.5, 0, 1));
@@ -783,6 +784,7 @@ function NovaPartySight_OverAlone(only) {
             if (i == only) NovaPartySight_DrawWaits(layout, sight, shown);
         }
     }
+    if (shown > 0) NovaGuest_Draw(only);
     beyond_party_turn(before);
 }
 

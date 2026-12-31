@@ -215,11 +215,11 @@ function NovaItems_DrawHero(passed) {
     var layout = NovaItems_Layout(), box = layout.hero, x = layout.x, y = layout.y;
     NovaUI_Glass(Page == NovaInventoryPage.Gear ? NovaGlass.Panel : NovaGlass.Plain, box[0], box[1], box[2], box[3]);
     var tunic = max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0);
-    NovaFigures_Dress(global.LinkCharacterIndex, tunic);
+    NovaFigures_Dress(NovaGuest_Character(), tunic);
     NovaStage_Beam(x, 14, y + 2, 50, 0.9, 6);
     NovaSoft_Draw(NovaSoft.Pool, x - 24, y - 14, 48, 22, #D8A868, 0.30);
     NovaFigure_Ground(x, y - 1, 27);
-    NovaFigure_Draw(global.LinkCharacterIndex, NovaPose.Down, x, y, layout.size);
+    NovaFigure_Draw(NovaGuest_Character(), NovaPose.Down, x, y, layout.size);
     // How strong he is with all of it
     NovaUI_Icon(sHUD_Icon_Attack, 0, x - 21, 20, 10);
     NovaUI_Text(x - 10, 18, string(oLink.AttackPoints), 0.9, NovaCream);

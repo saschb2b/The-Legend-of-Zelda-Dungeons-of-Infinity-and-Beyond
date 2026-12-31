@@ -23,7 +23,9 @@ global.NovaFigures = -1;
 global.NovaFiguresDress = [-1, 0, 0];
 
 function NovaFigures_Dress(character, tunic) {
-    var friend = character >= 0 && NovaPartyLook_HasDress() ? beyond_party_now() : 0;
+    var who = beyond_party_now();
+    var dyed = global.NovaGuestLooks[who] >= 0 && global.NovaGuestLooks[who] == character;
+    var friend = character >= 0 && (dyed ? global.NovaGuestDyes[who] != noone : NovaPartyLook_HasDress()) ? who : 0;
     var dress = tunic + friend > 0 ? [character, tunic, friend] : [-1, 0, 0];
     if (array_equals(dress, global.NovaFiguresDress)) return;
     global.NovaFiguresDress = dress;
@@ -60,7 +62,11 @@ function NovaFigures_Make() {
     draw_clear_alpha(c_black, 0);
     for (var character = 0; character < NovaFigureRows; character++) {
         var dressed = character == global.NovaFiguresDress[0] && global.LinkCharacterPal[character] != noone;
-        if (dressed) PixelRender(false, false, true, global.LinkCharacterPal[character], global.NovaFiguresDress[1] + min(global.NovaFiguresDress[2], 1), false, []);
+        if (dressed) {
+            var friend = global.NovaFiguresDress[2];
+            var palette = global.NovaGuestLooks[friend] == character ? global.NovaGuestDyes[friend] : global.LinkCharacterPal[character];
+            PixelRender(false, false, true, palette, global.NovaFiguresDress[1] + min(friend, 1), false, []);
+        }
         for (var pose = 0; pose < NovaPose.Count; pose++) {
             var sheet = global.LinkCharacterSpr[character];
             var parts = global.NovaFigureParts[pose];

@@ -28,10 +28,12 @@ def stage(host, at):
 2 play 0
 205 safe
 490 state
+491 looks
 520 floor 1
 750 clear
 780 state
 780 as 1 state
+781 looks
 785 get global NovaHDView
 786 get global NovaSquarePixels
 820 doors 0
@@ -40,6 +42,7 @@ def stage(host, at):
 1010 clear
 1060 state
 1060 as 1 state
+1061 looks
 1100 net leave 1
 1260 net tell
 '''
@@ -108,6 +111,9 @@ def check(args, host, guest):
             if error > 12:
                 raise RuntimeError(f'The two pictures of {name} differ')
     for out in (host, guest):
+        for step in (491, 781, 1061):
+            if f'[stage] {step} looks 0 3\n' not in out:
+                raise RuntimeError(f'The guest did not keep the chosen look at step {step}')
         rooms = re.findall(r'^\[(?:state|stage)\] (?:780|1060) .*?floor 1 room (\d+) ', out, re.M)
         if len(rooms) != 4 or rooms[:2] != ['0', '0'] or rooms[2] == '0' or rooms[2] != rooms[3]:
             raise RuntimeError(f'The heroes missed the door: {rooms}')
