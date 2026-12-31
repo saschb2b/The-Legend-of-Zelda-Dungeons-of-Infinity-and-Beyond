@@ -299,6 +299,17 @@ bool has_buttons_beside_screen() {
 #endif
 }
 
+int set_rotation([[maybe_unused]] int direction) {
+#if defined(__ANDROID__)
+    const Activity activity;
+    if (const jmethodID method = activity.find("setRotation", "(I)I")) {
+        const int chosen = activity.java->CallIntMethod(activity.self, method, direction);
+        if (!activity.java->ExceptionCheck()) return chosen;
+    }
+#endif
+    return -1;
+}
+
 bool has_windows() {
     // Linux with another processor is a handheld
 #if (defined(_WIN32) && !defined(BEYOND_XBOX)) || defined(__MACOSX__) || (defined(__linux__) && defined(__x86_64__) && !defined(__ANDROID__))
