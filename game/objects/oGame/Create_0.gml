@@ -1,3 +1,4 @@
+NovaTrail_Begin();
 global.Paused = false;
 
 global.MenuInst = noone;

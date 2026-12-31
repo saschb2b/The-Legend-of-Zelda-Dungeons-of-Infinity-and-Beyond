@@ -1,7 +1,7 @@
 // "New adventure": character, bonus and challenges. These are functions of oMenu.
 
 function NovaSetup_Empty() {
-    return {character: 0, bonus: StartingGear.None, challenges: NovaChallenges_None(), custom: undefined};
+    return {character: 0, bonus: StartingGear.None, challenges: NovaChallenges_None(), custom: undefined, explorer: false};
 }
 
 function NovaSetup_Key(player) { return "Player" + string(player); }
@@ -12,6 +12,7 @@ function NovaSetup_Save() {
     for (var i = 0; i < NovaChallengeCount; i++) text += "," + string(Draft.challenges[i]);
     ini_open("nova-menu.ini");
     NovaCustom_Remember(global.UserIndex, Draft.character);
+    ini_write_real("Explorer", NovaSetup_Key(global.UserIndex), Draft.explorer);
     ini_write_string("Setup", NovaSetup_Key(global.UserIndex), text);
     ini_close();
 }
@@ -19,6 +20,7 @@ function NovaSetup_Save() {
 function NovaSetup_Forget(player) {
     ini_open("nova-menu.ini");
     NovaCustom_Remember(player, -1);
+    ini_key_delete("Explorer", NovaSetup_Key(player));
     ini_key_delete("Setup", NovaSetup_Key(player));
     ini_close();
 }
@@ -28,6 +30,7 @@ function NovaSetup_Load(player) {
     var draft = NovaSetup_Empty();
     ini_open("nova-menu.ini");
     var chosen = NovaCustom_Find(ini_read_string("Looks", NovaSetup_Key(player), ""));
+    var explorer = ini_read_real("Explorer", NovaSetup_Key(player), 0);
     var parts = string_split(ini_read_string("Setup", NovaSetup_Key(player), ""), ",");
     ini_close();
     var valid = array_length(parts) == 2 + NovaChallengeCount;
@@ -36,6 +39,7 @@ function NovaSetup_Load(player) {
         draft.character = chosen >= 0 ? chosen : clamp(real(parts[0]), 0, LinkCharacters - 1);
         draft.bonus = clamp(real(parts[1]), 0, GearItems - 1);
         for (var i = 0; i < NovaChallengeCount; i++) draft.challenges[i] = clamp(real(parts[2 + i]), 0, i < ChallengeOptionCount ? 3 : 1);
+        draft.explorer = explorer == 1 && NovaChallenges_Level(draft.challenges) == 0;
     } else draft.character = NovaSave_Summary(player).character;
     return draft;
 }
@@ -66,6 +70,7 @@ function NovaSetup_Begin() {
     NovaCustom_Choose(Draft.character);
     global.LinkCharacterIndex = Draft.character < LinkCharacters ? Draft.character : LinkCharacter.Link;
     global.StartingGear = Draft.bonus;
+    global.NovaExplorer = Draft.explorer;
     NovaChallenges_Apply(Draft.challenges);
     global.Continue = false;
     global.SaveLevel = false;
@@ -83,15 +88,16 @@ function NovaSetup_Cycle(delta) {
 
 // The player's own mix stays reachable, as one more entry after the presets
 function NovaSetup_CyclePreset(delta) {
-    var presets = array_length(global.NovaPresets);
-    var current = NovaChallenges_Preset(Draft.challenges);
+    var order = [NovaExplorerPreset, 0, 1, 2];
+    var current = NovaChallenges_Preset(Draft.challenges, Draft.explorer);
     if (current < 0) {
         Draft.custom = NovaChallenges_Copy(Draft.challenges);
-        current = presets;
     }
-    var count = presets + (is_array(Draft.custom) ? 1 : 0);
-    current = (current + delta + count) mod count;
-    Draft.challenges = NovaChallenges_Copy(current < presets ? global.NovaPresets[current].values : Draft.custom);
+    if (is_array(Draft.custom)) array_push(order, -1);
+    var count = array_length(order);
+    current = order[(array_get_index(order, current) + delta + count) mod count];
+    Draft.explorer = current == NovaExplorerPreset;
+    Draft.challenges = NovaChallenges_Copy(current < 0 ? Draft.custom : global.NovaPresets[current].values);
 }
 
 // Another character, never the same one again
@@ -107,7 +113,7 @@ function NovaSetup_Random() {
 // of the heroes
 function NovaSetup_Layout() {
     var layout = {stage_y: 12, stage_h: 98, part: 1, value_center: 206, gear: {y: 113, height: 27, text: 119, light: 116.5, light_h: 20},
-        challenges: {y: 140, height: 36, text: 141, light: 139, light_h: 34}, button: {x: 100, y: 180, width: 200, height: 20}, help: {x: 200, y: 213, width: 340, align: 0.5}};
+        challenges: {y: 140, height: 36, text: 141, light: 139, light_h: 32}, button: {x: 100, y: 180, width: 200, height: 20}, help: {x: 200, y: 213, width: 340, align: 0.5}};
     var bottom = NovaMenu_Bottom(), row = min(NovaMenu_Finger(), (bottom - 92) / 3);
     if (row <= 27) return layout;
     layout.stage_h = bottom - 22 - 3 * row;
@@ -126,7 +132,7 @@ function NovaSetup_Help() {
         case 0: return Say("menus.setup.help.hero");
         case 1: return global.NovaBonuses[Draft.bonus].help;
         case 2:
-            var preset = NovaChallenges_Preset(Draft.challenges);
+            var preset = NovaChallenges_Preset(Draft.challenges, Draft.explorer);
             return preset < 0 ? Say("menus.setup.help.challenges") : global.NovaPresets[preset].help;
     }
     return is_struct(NovaSave_Of(global.UserIndex)) ? Say("menus.setup.help.replaces") : Say("menus.setup.help.begins");
@@ -227,7 +233,7 @@ function NovaSetup_DrawRows() {
 
     py = challenges.text;
     focused = Focus == 2;
-    var preset = NovaChallenges_Preset(Draft.challenges);
+    var preset = NovaChallenges_Preset(Draft.challenges, Draft.explorer);
     var level = NovaChallenges_Level(Draft.challenges);
     NovaUI_Text(left, py, challenge_name, label_size, focused ? c_white : NovaQuiet);
     var preset_name = NovaChallenges_Label(preset), level_name = Say("menus.level", {number: level});
@@ -235,7 +241,8 @@ function NovaSetup_DrawRows() {
     if (focused) NovaMenu_Arrows(center - 56, center + 56, py + 8);
     NovaUI_Text(right, py, level_name, NovaUI_Fitting(level_name, right - center - 62, 0.95), level > 0 ? NovaGold : NovaQuiet, 1);
     py += 18;
-    if (level == 0) NovaUI_Text(center, py, Say("menus.setup.no_challenges"), 0.85, NovaQuiet, 0.5, 0.8);
+    if (Draft.explorer) NovaUI_Text(center, py, Say("menus.explorer.retries"), 0.85, NovaCream, 0.5);
+    else if (level == 0) NovaUI_Text(center, py, Say("menus.setup.no_challenges"), 0.85, NovaQuiet, 0.5, 0.8);
     else {
         var changed = 0;
         for (var i = 0; i < NovaChallengeCount; i++) changed += Draft.challenges[i] != 0;
@@ -247,7 +254,7 @@ function NovaSetup_DrawRows() {
             px += step;
         }
     }
-    NovaSetup_DrawLevel(right - 68.4, py + 4, level);
+    if (!Draft.explorer) NovaSetup_DrawLevel(right - 68.4, py + 4, level);
     if (!SetupList.hears) return;
     NovaTap_Setting(1, menu.left, gear.y, menu.width, gear.height, center, 56);
     // Beside their value a second tap opens the page that has each of them
@@ -276,7 +283,7 @@ function NovaSetup_Draw() {
 
     var prompts = [];
     if (Focus == 0) array_push(prompts, NovaHint_Item(Say("menus.hint.random")));
-    array_push(prompts, NovaHint_Select(Focus == 2 ? Say("menus.hint.customize") : Say("menus.hint.begin")));
+    array_push(prompts, NovaHint_Select(Focus == 2 && !Draft.explorer ? Say("menus.hint.customize") : Say("menus.hint.begin")));
     NovaMenu_Hints(prompts);
 }
 
@@ -321,7 +328,7 @@ function NovaSetup_DrawChallenges() {
     var chosen = Draft.challenges[rows[Focus]];
     var large = max(1, floor(40 / max(sprite_get_width(picture.icon), sprite_get_height(picture.icon)) * 4) / 4);
     NovaOptions_DrawThing(picture.icon, picture.frame, stage.x, stage.y, large, chosen != 0 ? c_white : #8A7F98);
-    var label = NovaChallenges_Label(NovaChallenges_Preset(Draft.challenges));
+    var label = NovaChallenges_Label(NovaChallenges_Preset(Draft.challenges, Draft.explorer));
     NovaUI_Text(stage.x, below - 44, label, NovaUI_Fitting(label, layout.picture_w - 12), level > 0 ? NovaGold : NovaCream, 0.5);
     NovaSetup_DrawLevel(stage.x - 34.2, below - 26, level);
     NovaUI_Text(stage.x, below - 19, Say("menus.level", {number: level}), 0.85, NovaQuiet, 0.5);

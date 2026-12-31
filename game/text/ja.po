@@ -4250,6 +4250,96 @@ msgctxt "menus.challenges.wall_master.help"
 msgid "A Wall Master follows you through the dungeon and attacks."
 msgstr "ダンジョンでフォールマスターが追って襲います。"
 
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.presets.explorer"
+msgid "Explorer's Path"
+msgstr "探検の道"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.presets.explorer.help"
+msgid "Save anytime. If you fall, retry the room with full hearts."
+msgstr "いつでもセーブ。倒れてもハート満タンで部屋の入口からやり直せます。"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.retries"
+msgid "Unlimited retries"
+msgstr "何度でも挑戦"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.retry"
+msgid "Retry room"
+msgstr "部屋をやり直す"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.fallen"
+msgid "You fell"
+msgstr "倒れた"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.wins"
+msgid "Explorer wins"
+msgstr "探検の道のクリア数"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.save"
+msgid "Save"
+msgstr "セーブ"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave"
+msgid "Save and quit"
+msgstr "セーブして終了"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend"
+msgid "Suspend and quit"
+msgstr "中断して終了"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspended"
+msgid "Suspended"
+msgstr "中断中"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.switch"
+msgid "Switch to Explorer's Path?"
+msgstr "探検の道に切り替えますか？"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.switch_help"
+msgid "Save anytime and retry rooms. You can’t switch back this adventure."
+msgstr "いつでもセーブと再挑戦ができます。この冒険では元に戻せません。"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.save_help"
+msgid "Save here and keep playing."
+msgstr "ここでセーブして続けます。"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave_help"
+msgid "Save and return to the title. Continue from here later."
+msgstr "セーブしてタイトルに戻ります。次はここから再開します。"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend_help"
+msgid "Resume here once. Death still ends the adventure."
+msgstr "一度だけここから再開できます。倒れると冒険は終わります。"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.lost"
+msgid "You’ll return to your last save."
+msgstr "前回のセーブから再開します。"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.leave_ask"
+msgid "Save and quit?"
+msgstr "セーブして終了しますか？"
+
+#. A path with a fresh try at the room entrance after each fall. Suspending on the other paths allows one return.
+msgctxt "menus.explorer.suspend_ask"
+msgid "Suspend and quit?"
+msgstr "中断して終了しますか？"
+
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.hero"
 msgid "Hero's Path"
@@ -4257,8 +4347,8 @@ msgstr "勇者の道"
 
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.hero.help"
-msgid "The standard adventure, with no extra challenges."
-msgstr "追加の挑戦がない、標準の冒険です。"
+msgid "The standard adventure. One life, no extra challenges."
+msgstr "標準の冒険。命はひとつ、追加のチャレンジはありません。"
 
 #. The challenges that belong together. The names are those of the harder second rounds of the series.
 msgctxt "menus.presets.second"

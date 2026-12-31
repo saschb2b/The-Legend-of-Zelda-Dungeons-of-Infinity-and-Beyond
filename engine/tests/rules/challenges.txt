@@ -47,6 +47,7 @@ challenge Wall Master, On = nothing is missing
 the rows of Hero's Path = 0 0 0 0 0 0 0 0 0 0 0 0, level 0
 the rows of Second Quest = 1 1 0 1 0 0 1 1 1 0 0 0, level 6
 the rows of Master Quest = 2 2 1 2 1 1 2 2 2 0 0 1, level 16
+the rows of Explorer's Path = 0 0 0 0 0 0 0 0 0 0 0 0, level 0
 without a sword = a sword can be found: no
 the assists are off = he loses 2 hearts and has 7 rupees: 2 are gone, 7 rupees
 the assists are on = he loses 2 hearts and has 7 rupees: 0 are gone, 9999 rupees
