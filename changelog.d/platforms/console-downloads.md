@@ -1,0 +1,1 @@
+- **Find New Nintendo 3DS, PlayStation Vita and Wii U on the download page.** On a New 3DS you can scan the QR code in FBI to install Beyond on the HOME Menu. The Homebrew Launcher ZIP still works and both versions share your saves.

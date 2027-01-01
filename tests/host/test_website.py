@@ -8,6 +8,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from platforms import site
 
@@ -80,7 +81,8 @@ class WebsiteTests(unittest.TestCase):
     def homes(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        site.homes(Path(folder.name), '1.2.3-beta.4')
+        with mock.patch.dict('os.environ', CIA_VERSION='1.2.3-beta.4'):
+            site.homes(Path(folder.name), '1.2.3-beta.4')
         return Path(folder.name)
 
     @unittest.skipUnless(BROWSER, 'needs Chrome or Chromium')

@@ -193,6 +193,9 @@ function detectPlatform() {
   const platform = navigator.userAgentData?.platform || navigator.platform;
   if (/xbox/i.test(ua)) return 'xbox';  // Edge also reports Windows on the console
   if (/nintendo switch/i.test(ua)) return 'switch';
+  if (/new nintendo [23]ds/i.test(ua)) return 'n3ds';
+  if (/playstation vita/i.test(ua)) return 'vita';
+  if (/nintendo wiiu/i.test(ua)) return 'wiiu';
   if (/android/i.test(ua)) return 'android';
   if (/iphone|ipad|ipod/i.test(ua) || (/mac/i.test(platform) && navigator.maxTouchPoints > 1)) return 'ios';
   if (/steamos|steam deck|valve steam/i.test(ua)) return 'deck';
@@ -224,16 +227,53 @@ const systems = {
     file: own('Switch.nro'), label: words.switch_label, how: 'nintendo-switch'},
   xbox: {details: words.xbox_details, note: words.xbox_data,
     file: own('Xbox-UWP.zip'), label: words.xbox_label, how: 'xbox-series-x-and-s'},
+  n3ds: {details: words.n3ds_details, note: words.n3ds_data,
+    file: own('3DS.zip'), label: words.n3ds_label, how: 'new-nintendo-3ds'},
+  vita: {details: words.vita_details, note: words.console_data,
+    file: own('Vita.vpk'), label: words.vita_label, how: 'playstation-vita'},
+  wiiu: {details: words.wiiu_details, note: words.console_data,
+    file: own('WiiU.zip'), label: words.wiiu_label, guide: 'WIIU.md'},
 };
 // The version of this page, until GitHub says which one is the newest that has the file
 const named = $('script[data-version]').dataset.version;
 const mac = $('script[data-version]').dataset.mac || named;
-const newest = {[systems.macos.file]: `https://github.com/${repo}/releases/download/v${mac}/${systems.macos.file}`};
-const address = file => newest[file] || `https://github.com/${repo}/releases/download/v${named}/${file}`;
+const installed = document.currentScript.dataset;
+const cia = own('3DS.cia');
+const newest = {[systems.macos.file]: mac, [systems.n3ds.file]: installed.n3ds, [cia]: installed.cia,
+  [systems.vita.file]: installed.vita, [systems.wiiu.file]: installed.wiiu};
+const address = file => `https://github.com/${repo}/releases/download/v${newest[file] || named}/${file}`;
 const pickers = $$('[name=platform]');
+
+// FBI downloads an installable title directly. A ZIP belongs to the Homebrew Launcher and cannot be scanned.
+async function homeMenu(show) {
+  const box = $('#fbi'), link = $('#cia'), canvas = $('#fbi canvas');
+  box.hidden = !show || !newest[cia] || newest[cia] !== newest[systems.n3ds.file];
+  if (box.hidden) {
+    link.removeAttribute('href');
+    return;
+  }
+  const url = address(cia);
+  link.href = url;
+  if (canvas.dataset.url === url) return;
+  canvas.hidden = $('#fbi p').hidden = true;
+  try {
+    const {code} = await import(asset('code.js'));
+    if (link.href !== url) return;
+    const rows = code(url), ctx = canvas.getContext('2d');
+    canvas.width = canvas.height = (rows.length + 8) * 4;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#000';
+    rows.forEach((row, y) => row.forEach((on, x) => { if (on) ctx.fillRect(16 + 4 * x, 16 + 4 * y, 4, 4); }));
+    canvas.dataset.url = url;
+    canvas.hidden = $('#fbi p').hidden = false;
+  } catch { /* The same download remains available as a link. */ }
+}
 function choose() {
+  for (const picker of pickers) picker.parentElement.hidden = newest[systems[picker.value].file] === '';
+  if (pickers.some(picker => picker.checked && picker.parentElement.hidden)) pickers[0].checked = true;
   const selected = pickers.find(picker => picker.checked);
-  const {title, details, file, page, label, others, how, note} = systems[selected.value];
+  const {title, details, file, page, label, others, how, note, guide: manual} = systems[selected.value];
   $('#package').textContent = title || selected.parentElement.textContent;
   $('#details').textContent = details;
   first.textContent = note || usual;
@@ -241,7 +281,8 @@ function choose() {
   get.textContent = label || '';
   get.href = page || address(file);
   guide.hidden = get.hidden;
-  guide.href = `https://github.com/${repo}/blob/main/docs/PLATFORMS.md#${how}`;
+  guide.href = `https://github.com/${repo}/blob/main/docs/` + (manual || 'PLATFORMS.md#' + how);
+  homeMenu(selected.value === 'n3ds');
   also.hidden = !others;
   if (others) {
     const stop = document.documentElement.matches(':lang(ja), :lang(zh)') ? '。' : '.';
@@ -256,10 +297,10 @@ choose();
 fetch(`https://api.github.com/repos/${repo}/releases?per_page=20`)
   .then(response => response.ok ? response.json() : [])
   .then(releases => {
-    for (const {file} of Object.values(systems)) {
-      const having = releases.filter(release => release.assets.some(asset => asset.name === file));
-      const release = having.find(({prerelease}) => !prerelease) || having[0];
-      if (release) newest[file] = `https://github.com/${repo}/releases/download/${release.tag_name}/${file}`;
+    const published = releases.filter(r => !r.draft && !r.prerelease && /^v\d+\.\d+\.\d+$/.test(r.tag_name));
+    for (const file of [cia, ...Object.values(systems).map(system => system.file).filter(Boolean)]) {
+      const release = published.find(r => r.assets.some(asset => asset.name === file && asset.state === 'uploaded'));
+      if (release) newest[file] = release.tag_name.slice(1);
     }
     choose();
   }).catch(() => {});

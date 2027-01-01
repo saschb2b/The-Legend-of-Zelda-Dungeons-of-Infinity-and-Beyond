@@ -12,7 +12,8 @@ from zipfile import ZipFile
 from platforms import build, site
 
 HERE = re.compile(r'''(?:(?:src|srcset|href)="|url\(|['`])((?:\.\./)*(?:media|fonts)/[^"')`?]*|(?:\.\./)*[\w-]+\.(?:css|js|svg)\b)''')
-FILES = {f'{build.NAME}-{file}' for file in ('Android.apk', 'Linux.AppImage', 'macOS.dmg', 'PortMaster.zip', 'Switch.nro', 'Windows-Setup.exe', 'Xbox-UWP.zip')}
+FILES = {f'{build.NAME}-{file}' for file in ('Android.apk', 'Linux.AppImage', 'macOS.dmg', 'PortMaster.zip', 'Switch.nro', 'Windows-Setup.exe',
+                                           'Xbox-UWP.zip', '3DS.zip', '3DS.cia', 'WiiU.zip', 'Vita.vpk')}
 
 
 class SiteTest(unittest.TestCase):
@@ -89,7 +90,13 @@ class SiteTest(unittest.TestCase):
         text = (site.ROOT / 'web/home.js').read_text()
         named = {f'{build.NAME}-{file}' for file in re.findall(r"own\('([\w.-]+)'\)", text)}
         self.assertEqual(named, FILES)
-        self.assertEqual({file.replace('@@VERSION@@', '') for file in re.findall(r'[\w-]+\.(?:zip|apk|exe|dmg|AppImage|nro)\b', (site.ROOT / 'web/index.html').read_text())} - FILES, set())
+        self.assertEqual({file.replace('@@VERSION@@', '') for file in re.findall(r'[\w-]+\.(?:zip|apk|exe|dmg|AppImage|nro|vpk|cia)\b', (site.ROOT / 'web/index.html').read_text())} - FILES, set())
+
+    def test_console_downloads_can_arrive_after_the_other_packages(self):
+        with mock.patch.dict('os.environ', N3DS_VERSION='3.3.1', CIA_VERSION='', VITA_VERSION='', WIIU_VERSION='3.3.2'):
+            site.homes(self.site, '3.3.2')
+        for page in self.site.rglob('index.html'):
+            self.assertIn('data-n3ds="3.3.1" data-cia="" data-vita="" data-wiiu="3.3.2"', page.read_text())
 
     def test_everything_that_the_pages_show_is_there(self):
         site.stage(self.site, '3.0.0', self.game)

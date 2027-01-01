@@ -22,12 +22,15 @@ CORE = release.REQUIRED - release.MAC - {release.IPA}
 
 # Only validators in the trusted checkout of main. No code or path comes from a download or a tag.
 CHECKS = {}
+COMPANIONS = {}
 for system in systems.HOMEBREW:
     validator = ROOT / 'platforms' / system / 'release.py'
     if validator.is_file():
         port = runpy.run_path(str(validator))
         PACKAGES[system] = (system, {port['ASSET']}, '')
         CHECKS[system] = port['check']
+        if system == '3ds':
+            COMPANIONS[system] = (port['CIA'], port['check_cia'])
 
 
 def check_ipa(path, version):
@@ -43,7 +46,10 @@ def check_ipa(path, version):
 def package(run, job, folder, version, rules):
     artifact, names, _ = PACKAGES[job]
     where = workflows.fetched(folder / artifact, 'run', 'download', run, '--name', artifact)
-    if {p.name for p in where.iterdir()} != names | {'rules.txt'} or any(not p.is_file() or not p.stat().st_size for p in where.iterdir()):
+    # Older tags have only the launcher ZIP. Never accept a standalone CIA without its matching ZIP.
+    companion = COMPANIONS.get(job)
+    extra = {companion[0]} if companion and (where / companion[0]).exists() else set()
+    if {p.name for p in where.iterdir()} != names | extra | {'rules.txt'} or any(not p.is_file() or not p.stat().st_size for p in where.iterdir()):
         raise Problem(f'Incomplete or unexpected files in {artifact}.')
     if (where / 'rules.txt').read_bytes() != rules:
         raise Problem(f'{artifact} cannot play together with the other packages.')
@@ -52,14 +58,18 @@ def package(run, job, folder, version, rules):
     elif job == 'iphone':
         check_ipa(where / release.IPA, version)
     else:
-        CHECKS[job](where / next(iter(names)), version)
-    return [where / name for name in sorted(names)]
+        primary = where / next(iter(names))
+        CHECKS[job](primary, version)
+        if extra:
+            companion[1](where / companion[0], primary, version)
+    return [where / name for name in sorted(names | extra)]
 
 
 def assets(tag):
     data = json.loads(workflows.github('release', 'view', tag, '--json', 'assets,isDraft,body,tagName'))
     files = {f['name']: f['digest'] for f in data['assets'] if f['state'] == 'uploaded'}
     allowed = CORE.union({release.SUMS}, *(names for _, names, _ in PACKAGES.values()))
+    allowed.update(name for name, _ in COMPANIONS.values())
     if data['tagName'] != tag or data['isDraft'] or not CORE <= files.keys() or files.keys() - allowed:
         raise Problem('Expected the published game files for this tag.')
     if not all(re.fullmatch('sha256:[0-9a-f]{64}', value or '') for value in files.values()):
@@ -114,7 +124,8 @@ def add(tag, folder):
     if 'CI gate' not in good:
         raise Problem('The release checks have not passed.')
     files, _ = assets(tag)
-    wanted = [job for job, (_, names, _) in PACKAGES.items() if job in good and not names <= files.keys()]
+    wanted = [job for job, (_, names, _) in PACKAGES.items() if job in good and
+              (not names <= files.keys() or job in COMPANIONS and COMPANIONS[job][0] not in files)]
     if wanted:
         linux = workflows.fetched(folder / 'linux', 'run', 'download', number, '--name', 'linux')
         rules = (linux / 'rules.txt').read_bytes()
@@ -127,8 +138,7 @@ def add(tag, folder):
         except Exception as error:
             errors.append(f'{job}: {error}')
             continue
-        # Only the Apple downloads have cards on the website.
-        if update(tag, folder, packages) and job not in CHECKS:
+        if update(tag, folder, packages):
             changed = True
     if not wanted and files.keys() - CORE - {release.SUMS}:
         changed = update(tag, folder, [])

@@ -159,7 +159,7 @@ class AppleFiles(unittest.TestCase):
     def test_homebrew_and_apple_share_the_checksum_list_in_either_order(self):
         name = self.with_homebrew()
         apple.add(self.tag, self.root)
-        self.assertEqual(self.writes, ['release upload', 'release upload'])
+        self.assertEqual(self.writes, ['release upload', 'release upload', 'workflow run'])
         self.assertIn(name, self.public)
         self.check_sums()
         self.built.add('mac')
@@ -174,6 +174,37 @@ class AppleFiles(unittest.TestCase):
         apple.add(self.tag, self.root)
         self.assertIn(name, self.public)
         self.check_sums()
+
+    def test_3ds_installer_is_paired_with_the_validated_launcher_and_can_arrive_late(self):
+        primary, = apple.PACKAGES['3ds'][1]
+        extra, _ = apple.COMPANIONS['3ds']
+        self.products['3ds'] = {primary: b'launcher'}
+        self.rules['3ds'] = self.rules['linux']
+        self.built.add('3ds')
+
+        def verify(path, launcher, version):
+            self.assertEqual((launcher.name, launcher.read_bytes(), version), (primary, b'launcher', VERSION))
+            if path.read_bytes() != b'installer':
+                raise ValueError('Wrong CIA')
+
+        with patch.dict(apple.CHECKS, {'3ds': lambda path, _: self.assertEqual(path.read_bytes(), b'launcher')}), \
+                patch.dict(apple.COMPANIONS, {'3ds': (extra, verify)}):
+            apple.add(self.tag, self.root)
+            self.assertIn(primary, self.public)
+            self.assertNotIn(extra, self.public)
+            self.writes.clear()
+            self.products['3ds'][extra] = b'wrong'
+            with self.assertRaisesRegex(shared.Problem, 'Wrong CIA'):
+                apple.add(self.tag, self.root)
+            self.assertFalse(self.writes)
+            self.products['3ds'][extra] = b'installer'
+            apple.add(self.tag, self.root)
+            self.assertIn(extra, self.public)
+            self.assertEqual(self.writes, ['release upload', 'release upload', 'workflow run'])
+            self.check_sums()
+            self.writes.clear()
+            apple.add(self.tag, self.root)
+            self.assertFalse(self.writes)
 
     def test_missing_or_damaged_homebrew_cannot_hold_up_apple(self):
         name = self.with_homebrew()

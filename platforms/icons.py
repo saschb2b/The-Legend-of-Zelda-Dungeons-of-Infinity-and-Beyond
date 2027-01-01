@@ -24,15 +24,15 @@ PLAIN = ('M3 60V7H11.5V15H19.5V7H28V15H36V7H44.5V15H52.5V7H61V60zM12 60V39C12 27
          'M27 53V43C27 40.24 29.24 38 32 38S37 40.24 37 43V53z')
 
 
-def draw(size, high, style='', kind='png'):
-    """A square picture with the sign in its middle, so many hundredths as high as the picture."""
+def draw(size, high, style='', kind='png', width=None):
+    """The sign in the middle, so many hundredths as high as the picture."""
     sign = SMALL if size * high <= 32 * 100 else SIGN
     with tempfile.TemporaryDirectory() as folder:
         page, picture = Path(folder) / 'page.html', Path(folder) / f'picture.{kind}'
         page.write_text(f'<body style="margin:0"><div style="height:100vh;display:grid;place-items:center;{style}">'
                         f'<img src="{sign.as_uri()}" style="height:{high}vh"></div>')
         subprocess.run(['google-chrome', '--headless=new', '--password-store=basic', '--no-first-run', f'--user-data-dir={folder}/profile', '--hide-scrollbars',
-                        '--default-background-color=00000000', '--force-device-scale-factor=1', f'--window-size={size},{size}',
+                        '--default-background-color=00000000', '--force-device-scale-factor=1', f'--window-size={width or size},{size}',
                         f'--screenshot={picture}', page.as_uri()], check=True, capture_output=True)
         return picture.read_bytes()
 
@@ -72,6 +72,7 @@ def android_paths(sign):
 
 
 def main():
+    (HERE / '3ds/banner.png').write_bytes(draw(128, 78, BACK, width=256))
     for size in (192, 512):
         (HERE / f'browser/icon-{size}.png').write_bytes(draw(size, 60, BACK))
     (HERE / 'switch/icon.jpg').write_bytes(draw(256, 64, BACK, 'jpg'))

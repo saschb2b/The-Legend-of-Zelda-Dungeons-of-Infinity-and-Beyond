@@ -9,7 +9,7 @@ There is one file for each system, below the text of each [release](https://gith
 | [macOS](#macos) | `Dungeons-of-Infinity-and-Beyond-macOS.dmg` | macOS 10.15 or newer, Apple's processor or Intel's |
 | [Linux and Steam Deck](#linux-and-steam-deck) | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` | x86-64, a system from 2020 or newer |
 | [Android](#android) | `Dungeons-of-Infinity-and-Beyond-Android.apk` | 64-bit Android 7 or newer |
-| [New Nintendo 3DS](#new-nintendo-3ds) | `Dungeons-of-Infinity-and-Beyond-3DS.zip` when available | New 3DS, New 3DS XL or New 2DS XL, Homebrew Launcher and your original game |
+| [New Nintendo 3DS](#new-nintendo-3ds) | `Dungeons-of-Infinity-and-Beyond-3DS.cia` or `Dungeons-of-Infinity-and-Beyond-3DS.zip` when available | New 3DS, New 3DS XL or New 2DS XL, FBI or Homebrew Launcher and your original game |
 | [Nintendo Switch](#nintendo-switch) | `Dungeons-of-Infinity-and-Beyond-Switch.nro` | A console with Atmosphère, 150 MB on the SD card |
 | [PlayStation Vita](#playstation-vita) | `Dungeons-of-Infinity-and-Beyond-Vita.vpk` when listed | Homebrew, a copy of the original game and a memory card |
 | [Wii U](WIIU.md) | `Dungeons-of-Infinity-and-Beyond-WiiU.zip` when available | Aroma, SD card and your copy of the original game. Experimental |
@@ -64,11 +64,14 @@ You can play upright or across. Connecting a controller hides the [touch buttons
 
 ## New Nintendo 3DS
 
-**Experimental and offline.** The Homebrew Launcher version still needs a test on a console. Only releases with a verified 3DS ZIP offer it. It needs more memory than the original 3DS, 3DS XL and 2DS can give the game.
+**Experimental and offline.** Both versions still need a test on a console. The original 3DS, 3DS XL and 2DS have too little memory. Back up your SD card before installing.
 
-Unzip the download at the root of your SD card. Copy your original `zeldadoi.port` there too, **inside `3ds/beyond/`**, beside `beyond.3dsx` and `beyond.pack`. Leave the original packed. Open **Dungeons of Infinity and Beyond** from the Homebrew Launcher.
+Copy your original `zeldadoi.port` to **`/3ds/beyond/`** on the SD card. Create the folder if needed and leave the file packed. Pick one way to start.
 
-The built-in buttons control the game on the top screen. The lower screen shows the rooms you have seen and a gold diamond at your position. The numbers at the right count visited rooms, small keys and rupees. This version is for one player. To update, replace the two Beyond files together and keep `zeldadoi.port` and `3ds/beyond/savedata/`. [Installation and limitations](../platforms/3ds/README.txt)
+- **HOME Menu.** On another device, open [Downloads](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) and select **New Nintendo 3DS**. In FBI on the console, choose **Remote Install → Scan QR Code** and scan the code. You can also download the CIA and install it from the SD card. The CIA includes Beyond's additions. You only need the ZIP if you use the other launcher.
+- **Homebrew Launcher.** Extract the ZIP at the root of the SD card so `beyond.3dsx` and `beyond.pack` sit beside `zeldadoi.port`. Choose **Dungeons of Infinity and Beyond** in the launcher.
+
+The built-in buttons control the game on the top screen. The lower screen shows the rooms you have seen and a gold diamond at your position. The numbers at the right count visited rooms, small keys and rupees. This version is for one player. To update, install the new CIA or replace the two Beyond files together. Both versions use the same saves. Keep `zeldadoi.port` and `3ds/beyond/savedata/`. [Installation and limitations](../platforms/3ds/README.txt)
 
 ## Nintendo Switch
 

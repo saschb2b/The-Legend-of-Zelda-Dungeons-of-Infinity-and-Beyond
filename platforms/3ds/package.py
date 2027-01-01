@@ -8,6 +8,7 @@ import runpy
 import shlex
 import shutil
 import subprocess
+import wave
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -40,12 +41,16 @@ def compile_game(build, work, version):
     jobs = int(os.environ.get('JOBS', '1'))
     if jobs <= 0:
         raise ValueError('JOBS must be positive')
+    number = PORT['title_version'](version)
+    with wave.open(str(work / 'silence.wav'), 'wb') as sound:
+        sound.setparams((1, 2, 32728, 0, 'NONE', ''))
+        sound.writeframes(bytes(32728))
     sources = [arg for folder in ('engine', 'game', 'platforms') for arg in ('-v', f'{build.ROOT / folder}:/source/{folder}:ro')]
     options = [
         '-DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/3DS.cmake', '-DSDL2_DIR=/opt/sdl2/lib/cmake/SDL2', '-DCMAKE_BUILD_TYPE=Release',
         '-DCMAKE_CXX_FLAGS_RELEASE=-Os -DNDEBUG -fdata-sections -mno-unaligned-access -fstack-usage',
         '-DCMAKE_C_FLAGS_RELEASE=-O2 -DNDEBUG -fdata-sections -mno-unaligned-access', f'-DBEYOND_VERSION={version}', '-DBEYOND_OFFLINE=ON',
-        '-DBEYOND_SDL_FLAT=ON', '-DBEYOND_SDL_SURFACE=ON', '-DBEYOND_SDL_PAGES_MB=12',
+        '-DBEYOND_SDL_FLAT=ON', '-DBEYOND_SDL_SURFACE=ON', '-DBEYOND_SDL_PAGES_MB=12', '-DBEYOND_PACK:FILEPATH=',
     ]
     command = '\n'.join((
         'export PATH=$DEVKITARM/bin:$PATH',
@@ -54,6 +59,13 @@ def compile_game(build, work, version):
         f'cmake --build /out --target beyond_3dsx --parallel {jobs}',
         'arm-none-eabi-size beyond.elf',
         'arm-none-eabi-nm -C beyond.elf > symbols.txt',
+        # Leave the 3DSX and its separate pack intact. Only relink the HOME Menu program with our additions inside.
+        'cmake -S /source/engine -B /out ' + build.PACK_INSIDE,
+        f'cmake --build /out --target beyond --parallel {jobs}',
+        'arm-none-eabi-size beyond.elf',
+        'bannertool makebanner -i /source/platforms/3ds/banner.png -a silence.wav -o beyond.bnr',
+        f'makerom -f cia -rsf /source/platforms/3ds/cia.rsf -DVERSION={number} -ver {number} -target t -exefslogo '
+        f'-elf beyond.elf -icon beyond.smdh -banner beyond.bnr -o {PORT["CIA"]}',
     ))
     build.run('docker', 'run', '--pull=never', '--rm', '--network=none', '--read-only', f'--cpus={jobs}', '--user', f'{os.getuid()}:{os.getgid()}',
               '-e', 'TMPDIR=/out', '-e', 'HOME=/out', '-e', 'PYTHONDONTWRITEBYTECODE=1', '-e', 'SOURCE_DATE_EPOCH=1767225600',
@@ -76,13 +88,14 @@ def package(build, version, program, out):
         raise ValueError('The checkout changed since the New 3DS job began')
     if os.environ.get('GITHUB_ACTIONS'):
         build.number_anew(work)
+    additions_file = pack(build.ROOT / 'game', work)
     binary = compile_game(build, work, version)
     rules = work / 'scripts/rules.txt'
     expected = build.WORK / '3ds/scripts/rules.txt'
     if rules != expected:
         expected.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(rules, expected)
-    files = {PORT['PROGRAM']: binary, PORT['PACK']: pack(build.ROOT / 'game', work), 'README.txt': HERE / 'README.txt'}
+    files = {PORT['PROGRAM']: binary, PORT['PACK']: additions_file, 'README.txt': HERE / 'README.txt'}
     newlib = (build.HERE / 'licenses/switch/newlib.txt').read_text().replace('for the Switch', 'for the New Nintendo 3DS')
     files['LICENSE.txt'] = build.licenses('3ds') + '\n\n' + newlib
     sums = {name: hashlib.sha256(file.read_bytes() if isinstance(file, Path) else file.encode()).hexdigest() for name, file in files.items()}
@@ -92,5 +105,9 @@ def package(build, version, program, out):
     (out / 'rules.txt').write_text(manifest['rules'] + '\n')
     if PORT['check'](path, version) != manifest:
         raise ValueError('Unexpected manifest after packaging')
+    cia = work / PORT['CIA']
+    PORT['check_cia'](cia, path, version)
+    shutil.copyfile(cia, out / cia.name)
+    print(f'New 3DS {commit}: {hashlib.sha256(cia.read_bytes()).hexdigest()}  {cia.name}')
     print(f'New 3DS {commit}: {hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}')
     return path
