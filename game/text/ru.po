@@ -3804,6 +3804,91 @@ msgctxt "menus.setup.restore.detail"
 msgid "Every challenge returns to Hero's Path."
 msgstr "Все испытания вернутся к «Пути героя»."
 
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.randomizer"
+msgid "Randomizer"
+msgstr "Рандомайзер"
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.off"
+msgid "Standard dungeons and items. Customize opens the randomizer."
+msgstr "Обычные подземелья и предметы. «Настроить» открывает рандомайзер."
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.on"
+msgid "Shuffles enemies, bosses and items. Customize changes each rule."
+msgstr "Мешает врагов, боссов и вещи. «Настроить» меняет каждое правило."
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.custom"
+msgid "Your own mix of randomizer rules. Customize changes each one."
+msgstr "Свой набор правил. «Настроить» меняет каждое отдельно."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.seed"
+msgid "Run seed"
+msgstr "Зерно"
+
+#. Value of Run seed when no fixed 6-digit seed is chosen.
+msgctxt "menus.randomizer.seed.random"
+msgid "Random"
+msgstr "Случайно"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.seed.help"
+msgid "Leave random for a fresh run, or set a seed to share."
+msgstr "Случайно для новой игры или задайте код для повтора."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.enemies"
+msgid "Enemizer"
+msgstr "Враги вразброс"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.enemies.help"
+msgid "Shuffles enemies across floors with scaled strength."
+msgstr "Мешает врагов по этажам с учётом их силы."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.bosses"
+msgid "Boss shuffle"
+msgstr "Смена боссов"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.bosses.help"
+msgid "Swaps bosses across floors 3, 7 and 11."
+msgstr "Меняет боссов на этажах 3, 7 и 11."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.items"
+msgid "Open items"
+msgstr "Свободный лут"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.items.help"
+msgid "Lifts floor and chest caps so any gear can appear early."
+msgstr "Снимает лимиты этажей и сундуков для ранней экипировки."
+
+#. Confirmation dialog on the randomizer page.
+msgctxt "menus.randomizer.restore"
+msgid "Turn randomizer off?"
+msgstr "Выключить рандомайзер?"
+
+#. Confirmation dialog on the randomizer page.
+msgctxt "menus.randomizer.restore.detail"
+msgid "Clears the seed and turns every randomizer rule off."
+msgstr "Стирает код и отключает все правила рандомайзера."
+
+#. Button on the 6-digit seed keypad that applies the typed seed.
+msgctxt "menus.randomizer.seed.save"
+msgid "Use seed"
+msgstr "Применить"
+
+#. Short hint below the 6 digit slots on the seed keypad when empty.
+msgctxt "menus.randomizer.seed.help_pad"
+msgid "Enter up to 6 digits, or leave empty for a random seed."
+msgstr "До 6 цифр, или оставьте пустым для случайного кода."
+
 #. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
 msgctxt "menus.setup.heroes.1"
 msgid "Link"

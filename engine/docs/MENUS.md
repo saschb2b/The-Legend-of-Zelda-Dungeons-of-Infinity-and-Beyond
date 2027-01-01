@@ -13,7 +13,8 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | `NovaTap` | A finger on a page or on a message, or a click: it chooses and takes what lies there, and a hint does what its button does |
 | `NovaPress` | An answer, a button or a hint under a finger: it looks pressed, and it counts when the finger leaves on it. How large it has to be for that |
 | `NovaList` | A list that may be longer than its room: it glides, a finger or the mouse pulls it, the wheel turns it |
-| `NovaMainMenu`, `NovaPlayers`, `NovaSetup` | Home, players, new adventure. Each player's last setup is kept as plain numbers under `[Setup]` in `nova-menu.ini`, the day of the last game under `[LastPlayed]` |
+| `NovaMainMenu`, `NovaPlayers`, `NovaSetup` | Home, players, new adventure. Each player's last setup is kept as plain numbers under `[Setup]` in `nova-menu.ini`, any active randomizer settings under `[Randomizer]`, and the day of the last game under `[LastPlayed]` |
+| `NovaRandom`, `NovaRandomPage` | Optional randomizer mode (off by default): deterministic 6-digit run seed with four-icon verification hash, Enemizer, Boss shuffle across floors 3, 7 and 11, open item pool, and the `randomizer` and `seed` pages under New adventure |
 | `NovaTogether`, `NovaTogetherDraw` | Invitations from Home and Pause, the four wheels and the questions before playing together. The game remembers permission under `[Together] Internet` in `options.ini` and the last four choices under `[Together]` in `nova-menu.ini` |
 | `NovaHome` | Where the parts of the first page stand in a window of any shape |
 | `NovaMenuLeave` | The way from the main menu into the game |

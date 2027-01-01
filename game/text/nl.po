@@ -3687,6 +3687,91 @@ msgctxt "menus.setup.restore.detail"
 msgid "Every challenge returns to Hero's Path."
 msgstr "Elke uitdaging gaat weer terug naar “Heldenpad”."
 
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.randomizer"
+msgid "Randomizer"
+msgstr "Randomizer"
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.off"
+msgid "Standard dungeons and items. Customize opens the randomizer."
+msgstr "Standaard kerkers en voorwerpen. “Aanpassen” opent de randomizer."
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.on"
+msgid "Shuffles enemies, bosses and items. Customize changes each rule."
+msgstr "Husselt vijanden, bazen en voorwerpen. “Aanpassen” wijzigt elke regel."
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.custom"
+msgid "Your own mix of randomizer rules. Customize changes each one."
+msgstr "Je eigen mix van regels. “Aanpassen” wijzigt ze stuk voor stuk."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.seed"
+msgid "Run seed"
+msgstr "Seed"
+
+#. Value of Run seed when no fixed 6-digit seed is chosen.
+msgctxt "menus.randomizer.seed.random"
+msgid "Random"
+msgstr "Willekeurig"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.seed.help"
+msgid "Leave random for a fresh run, or set a seed to share."
+msgstr "Willekeurig per poging, of kies een seed om te delen."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.enemies"
+msgid "Enemizer"
+msgstr "Enemizer"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.enemies.help"
+msgid "Shuffles enemies across floors with scaled strength."
+msgstr "Husselt vijanden over verdiepingen met passende kracht."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.bosses"
+msgid "Boss shuffle"
+msgstr "Bazen husselen"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.bosses.help"
+msgid "Swaps bosses across floors 3, 7 and 11."
+msgstr "Wisselt bazen op verdieping 3, 7 en 11."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.items"
+msgid "Open items"
+msgstr "Open buit"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.items.help"
+msgid "Lifts floor and chest caps so any gear can appear early."
+msgstr "Heft kist- en verdiepingslimieten op voor vroege uitrusting."
+
+#. Confirmation dialog on the randomizer page.
+msgctxt "menus.randomizer.restore"
+msgid "Turn randomizer off?"
+msgstr "Randomizer uitzetten?"
+
+#. Confirmation dialog on the randomizer page.
+msgctxt "menus.randomizer.restore.detail"
+msgid "Clears the seed and turns every randomizer rule off."
+msgstr "Wist de seed en zet alle randomizerregels uit."
+
+#. Button on the 6-digit seed keypad that applies the typed seed.
+msgctxt "menus.randomizer.seed.save"
+msgid "Use seed"
+msgstr "Gebruik seed"
+
+#. Short hint below the 6 digit slots on the seed keypad when empty.
+msgctxt "menus.randomizer.seed.help_pad"
+msgid "Enter up to 6 digits, or leave empty for a random seed."
+msgstr "Voer tot 6 cijfers in, of laat leeg voor willekeurig."
+
 #. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
 msgctxt "menus.setup.heroes.1"
 msgid "Link"

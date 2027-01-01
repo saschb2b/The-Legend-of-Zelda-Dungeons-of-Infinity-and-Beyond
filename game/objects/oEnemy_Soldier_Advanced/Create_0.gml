@@ -48,6 +48,16 @@ switch(global.Level.Index){
 		Weapon = SoldierWeapon.Sword;
 		HeadIndex = choose(SoldierHead.Pig, SoldierHead.Pig2, SoldierHead.Demon);
 		break;
+	default:
+		if(NovaRandom_EnemizerOn()){
+			Size = EnemySize.Large;
+			ColorIndex = global.Level.Index >= DungeonLevel.WaterTemple ? SoldierColor.Blue : SoldierColor.Grey;
+			HeadIndex = global.Level.Index >= DungeonLevel.WaterTemple ? SoldierHead.Dragon : SoldierHead.Knight;
+			Weapon = global.Level.Index >= DungeonLevel.WaterTemple ? SoldierWeapon.Fork : SoldierWeapon.Spear;
+			Enemy_SetEnergy(clamp(2 + floor(global.Level.Index / 2), 2, 7));
+			Attack = clamp(0.5 + floor(global.Level.Index / 3) * 0.5, 0.5, 2.5);
+		}
+		break;
 
 }
 

@@ -1,5 +1,7 @@
 event_inherited();
 
+if(NovaRandom_BossShuffleOn()) Attack = NovaRandom_BossAttack(Attack);
+
 Enemy_UpdateState(EnemyState.Idle);
 
 image_speed = 0;

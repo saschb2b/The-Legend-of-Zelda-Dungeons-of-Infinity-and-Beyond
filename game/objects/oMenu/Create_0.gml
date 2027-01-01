@@ -55,6 +55,7 @@ NovaStairs_Read();
 global.LinkCharacterIndex = 0;
 
 NovaChallenges_Apply(NovaChallenges_None());
+NovaRandom_Reset();
 
 NovaMenu_Init();
 

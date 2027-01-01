@@ -91,7 +91,7 @@ function NovaRun_Fits(save, last = DungeonLevel.Aghanim1, first = DungeonLevel.C
     if (!NovaShape_IsWhole(save.Level, first, last) || !NovaShape_IsWhole(save.LinkCharacterIndex, 0, LinkCharacters - 1)
         || !NovaShape_IsWhole(save.BonusItem, 0, GearItems - 1) || !NovaShape_IsList(save.ChallengeOptions, 0, 3)
         || !NovaShape_IsWhole(save.CurseEffect, 0, EnumCount_CurseEffects - 1) || !NovaShape_IsWhole(save.CurseTask, 0, EnumCount_CurseTasks - 1)
-        || !NovaShape_IsWhole(save.CurseTaskItem, -1, ItemClasses - 1)) return false;
+        || !NovaShape_IsWhole(save.CurseTaskItem, -1, ItemClasses - 1) || !NovaRandom_Fits(save[$ "NovaRandom"])) return false;
     for (var i = 0; i < ItemClasses; i++) if (i != ItemClass.Arrows && save.ItemData[i].Type != global.ItemData[i].Type) return false;
     return NovaRun_HasBags(save.Inventory, run.Inventory);
 }

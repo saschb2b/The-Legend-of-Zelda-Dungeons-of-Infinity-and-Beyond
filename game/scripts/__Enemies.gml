@@ -802,7 +802,7 @@ function SpawnBoss(_RoomIndex){
 
 	var VarStruct = {FloorLevel : UPPER, ItemHolding : -1, SectionID: 0, RoomIndex : _RoomIndex};
 
-	switch(global.Level.Index){
+	switch(NovaRandom_BossAt(global.Level.Index)){
 
 		case DungeonLevel.CastleJails:
 			var inst = instance_create_layer(Room.x + 20, Room.y + 20, "System", oBoss_Armos_C, VarStruct);
@@ -2624,6 +2624,8 @@ function Enemy_GetMaxEnergy(_EnergyIndex){
 function Enemy_CheckEnergyIndex(_EnergyIndex){
 
 	if(_EnergyIndex >= EnergyIndexes - 2) return _EnergyIndex;
+
+	_EnergyIndex = NovaRandom_AdjustEnergyIndex(_EnergyIndex, object_index);
 
 	if(Curse_Check(CurseEffects.ToughEnemies)) _EnergyIndex++;
 

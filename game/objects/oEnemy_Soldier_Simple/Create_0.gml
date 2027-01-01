@@ -24,6 +24,14 @@ switch(global.Level.Index){
 		Enemy_SetEnergy(2);
 		Attack = 0.5;
 		break;
+	default:
+		if(NovaRandom_EnemizerOn()){
+			HeadIndex = SoldierHead.Normal;
+			ColorIndex = global.Level.Index >= DungeonLevel.Ruins ? SoldierColor.Grey : SoldierColor.Blue;
+			Enemy_SetEnergy(clamp(1 + floor(global.Level.Index / 3), 1, 5));
+			Attack = clamp(0.5 + floor(global.Level.Index / 4) * 0.5, 0.5, 2);
+		}
+		break;
 }
 
 

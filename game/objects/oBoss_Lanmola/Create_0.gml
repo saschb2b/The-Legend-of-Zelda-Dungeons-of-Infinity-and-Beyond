@@ -1,5 +1,7 @@
 event_inherited();
 
+if(NovaRandom_BossShuffleOn()) Attack = NovaRandom_BossAttack(Attack);
+
 IgnoreWalls = true;
 KnockBackEnabled = false;
 KnockBackIgnoreZRule = true;

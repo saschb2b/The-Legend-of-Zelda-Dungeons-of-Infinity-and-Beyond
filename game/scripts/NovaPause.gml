@@ -381,8 +381,15 @@ function NovaPause_DrawRun() {
     var values = NovaChallenges_Join(global.ChallengeOptions, global.Challenges);
     var level = NovaChallenges_Level(values);
     var geared = global.StartingGear != StartingGear.None;
+    var randomizer = NovaRandom_IsOn();
+    var extra_lines = geared + (level > 0 || global.NovaExplorer) + randomizer;
     // One line or two stand in the middle of the room for three
-    var line = 16 + 3 * air, py = down + (hearts > 10 ? 102 : 91) + 30 * air + (2 - geared - (level > 0 || global.NovaExplorer)) * line / 2;
+    var line = 16 + 3 * air, top_y = down + (hearts > 10 ? 102 : 91) + 30 * air;
+    if (extra_lines >= 3 && hearts > 10) {
+        line = min(line, 13.5 + 3 * air);
+        top_y -= 4;
+    }
+    var py = top_y + max(0, 2 - extra_lines) * line / 2;
     var bosses = instance_exists(oHUD) ? oHUD.BossesDefeated : 0;
     var first = max(left + 46, NovaUI_Text(left, py, Say("menus.pause.bosses"), 0.9, NovaQuiet) + 8);
     for (var i = 0; i < 3; i++) NovaUI_Sprite(sHUD_DungeonIcons, 0, first + i * 15, py + 2, 1.25, i < bosses ? 1 : 0.3, i < bosses ? c_white : c_gray);
@@ -401,6 +408,14 @@ function NovaPause_DrawRun() {
         size = min(0.9, (right - left - 5) / max(1, NovaUI_TextWidth(challenge) + NovaUI_TextWidth(rank)));
         NovaUI_Text(left, py, challenge, size, NovaGold);
         NovaUI_Text(right, py, rank, size, NovaGold, 1);
+    }
+    if (randomizer) {
+        py += line;
+        var code = NovaRandom_SeedCode(global.NovaRandom.run_seed);
+        NovaUI_Icon(sItem_Compass, 0, left, py + 1, 11);
+        NovaUI_Text(left + 14, py, code, NovaUI_Fitting(code, right - left - 68, 0.85), NovaGold);
+        var icons = NovaRandom_HashIcons(global.NovaRandom.run_seed, NovaRandom_Flags(global.NovaRandom));
+        for (var i = 0; i < 4; i++) NovaTogether_Icon(icons[i], right - 6 - (3 - i) * 13, py + 6.5, 11);
     }
     if (NovaPad_Lost() > 0) {
         NovaPause_DrawLost(left, right, layout.help_y);
