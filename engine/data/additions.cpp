@@ -68,6 +68,7 @@ private:
 
     // Each looks at the settings of an entry, then puts it in.
     void sprite(const Addition& addition);
+    void original(const Line& line, Game::Sprite& sprite);
     void picture(const Line& line, Game::Sprite& sprite, bool apart);
     void pictures(const Line& line, Game::Sprite& sprite, bool apart);
     void tileset(const Addition& addition);
@@ -134,7 +135,12 @@ private:
         return entries.back();
     }
 
+    struct Sheet {
+        size_t left = 0;
+        Pixels pixels;
+    };
     Game& game_;
+    std::vector<Sheet> sheets_;  // decode a borrowed sheet once, up to its last use
     Bytes pack_;
     Archive archive_;
     Bytes png_file_;
@@ -183,11 +189,17 @@ void Adder::read_original(Line& line) {
     if (line.words.size() < 3) return wrong(line, "original needs a sprite and frame numbers");
     const int source = find(game_.sprites, line.words[1]);
     if (source < 0) return wrong(line, "the original has no sprite " + std::string(line.words[1]));
+    if (sheets_.empty()) sheets_.resize(game_.textures.size());
     const auto& pictures = game_.sprites[static_cast<size_t>(source)].pictures;
     for (size_t i = 2; i < line.words.size(); ++i) {
         const int frame = whole(line, i, 0, static_cast<int>(pictures.size()) - 1);
         if (!good()) return;
-        line.frames.push_back(pictures[static_cast<size_t>(frame)]);
+        const int32_t number = pictures[static_cast<size_t>(frame)];
+        if (static_cast<size_t>(number) >= game_.texture_items.size()) return wrong(line, "missing original picture");
+        const auto& item = game_.texture_items[static_cast<size_t>(number)];
+        if (static_cast<size_t>(item.page) >= sheets_.size()) return wrong(line, "missing original sheet");
+        ++sheets_[static_cast<size_t>(item.page)].left;
+        line.frames.push_back(number);
     }
 }
 
@@ -350,13 +362,7 @@ void Adder::sprite(const Addition& addition) {
             sprite.has_nine_slice = slices.enabled = true;
         } else if (setting == "original") {
             if (apart) return wrong(line, "original cannot use a texture apart");
-            for (const int32_t frame : line.frames) {
-                const auto& item = game_.texture_items[static_cast<size_t>(frame)];
-                if (item.bound_width != sprite.width || item.bound_height != sprite.height) {
-                    return wrong(line, "the original picture has a different size from " + std::string(sprite.name));
-                }
-                sprite.pictures.push_back(frame);
-            }
+            original(line, sprite);
         } else if (setting == "picture") {
             picture(line, sprite, apart);
         } else if (setting == "pictures") {
@@ -372,6 +378,24 @@ void Adder::sprite(const Addition& addition) {
     // The original's masks belong to its own pictures and box.
     sprite.separate_masks = sprite.mask_count = 0;
     sprite.masks = {};
+}
+
+// The original sheets are cropped. A replacement needs the same transparent edges as a PNG,
+// both for rounding when stretched and for the light that the menu shader puts on its edges.
+void Adder::original(const Line& line, Game::Sprite& sprite) {
+    for (const int32_t number : line.frames) {
+        const auto& item = game_.texture_items[static_cast<size_t>(number)];
+        if (item.bound_width != sprite.width || item.bound_height != sprite.height) {
+            return wrong(line, "the original picture has a different size from " + std::string(sprite.name));
+        }
+        const size_t page = static_cast<size_t>(item.page);
+        Sheet& sheet = sheets_[page];
+        if (sheet.pixels.rgba.empty() && !read_page(game_.textures[page], sheet.pixels)) return wrong(line, "cannot read the original sheet");
+        const int frame = add_frame(game_, sheet.pixels, item);
+        if (frame < 0) return wrong(line, "the original picture lies outside its frame or sheet");
+        sprite.pictures.push_back(frame);
+        if (--sheet.left == 0) sheet.pixels = {};
+    }
 }
 
 void Adder::picture(const Line& line, Game::Sprite& sprite, bool apart) {

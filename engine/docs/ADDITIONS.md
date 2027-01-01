@@ -82,7 +82,7 @@ sprite sItem_Lamp
 
 With any `original` line the sprite starts with an empty list of pictures. Each line appends the named frames in order, starting at frame zero in the source. A number may occur more than once. A single `picture` still replaces a frame or adds the next one. Leave out `pictures` and `apart`. The full size must match, including transparent borders. The sprite keeps its own origin, speed and collision settings.
 
-The packer checks names, frame numbers and sizes against the [base sprites](../../game/base/sprites.txt) or the game file supplied with `--original`. The program reuses the same rectangles on the player's sheets.
+The packer checks names, frame numbers and sizes against the [base sprites](../../game/base/sprites.txt) or the game file supplied with `--original`. At startup the program reads each source sheet once for these additions. It restores the transparent margins that the original trimmed. The menu shader samples those edges, and stretching a cropped picture can round to a different pixel.
 
 ## In the program
 

@@ -341,7 +341,15 @@ def compare_additions(build, reference):
                 entry['pictures'] = []
             for _, (setting, *values) in settings:
                 if setting == 'original':
-                    entry['pictures'].extend(originals[values[0]][int(i)] for i in values[1:])
+                    for frame in values[1:]:
+                        item = theirs['texture_items'][originals[values[0]][int(frame)]]
+                        x, y = item['source_x'], item['source_y']
+                        part = pages[item['page']].crop((x, y, x + item['source_width'], y + item['source_height']))
+                        wanted = Image.new('RGBA', (entry['width'], entry['height']))
+                        wanted.paste(part, (item['target_x'], item['target_y']))
+                        index = len(entry['pictures'])
+                        picture(items[index], wanted, f'{name} {index}')
+                        entry['pictures'].append(items[index])
                 elif setting == 'picture':
                     index = int(values[0])
                     for _, wanted in pictures_of(source / values[1], entry['width'], entry['height'], 1): picture(items[index], wanted, f'{name} {index}')
