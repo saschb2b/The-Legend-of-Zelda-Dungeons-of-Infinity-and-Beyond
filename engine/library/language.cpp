@@ -288,9 +288,7 @@ Value array_length(Call& call) {
 }
 
 Value array_create(Call& call) {
-    Ref<Array> array = call.memory().make_array();
-    array->values.assign(wanted_length(call, 0), call.count() > 1 ? call[1] : Value(0));
-    return array;
+    return call.memory().make_array(wanted_length(call, 0), call.count() > 1 ? call[1] : Value(0));
 }
 
 Value array_get(Call& call) {

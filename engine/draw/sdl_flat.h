@@ -14,7 +14,9 @@ public:
     bool open(OpenGL::Find find, int& largest, std::string& error);
     static void prepare(Shader& shader);
 #if defined(__3DS__)
+    static void prepare_letters(Graphics& graphics, int texture, std::string_view sheet);
     static void prepare_tiles(Graphics& graphics, int texture);
+    static void before_room(Graphics& graphics);
 #endif
     static void letters(Pixels& page, std::string_view sheet);
     void make(Graphics::Texture& texture, const void* pixels, bool surface);
@@ -26,6 +28,7 @@ public:
 
 private:
     friend class Graphics;
+    friend class Graphics;
     struct Free {
         void operator()(SDL_Texture* texture) const { SDL_DestroyTexture(texture); }
     };
@@ -34,6 +37,9 @@ private:
         std::function<bool(Pixels&)> decode;
         uint64_t last = 0;
         size_t bytes = 0;
+#if defined(__3DS__)
+        bool glyphs = false;
+#endif
     };
     struct Palette {
         uint32_t source = 0, table = 0, page = 0;
@@ -52,6 +58,7 @@ private:
     std::vector<SDL_Vertex> vertices_;
     std::vector<int> indices_;
     uint64_t clock_ = 0;
+    void trim(size_t limit);
     size_t pages_ = 0;
 };
 

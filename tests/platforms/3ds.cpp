@@ -90,6 +90,30 @@ int main(int count, char** paths) {
             assert(without[static_cast<size_t>(where)] == 0xfff0caff);
         }
     }
+    PanelPicture picture;
+    Panel cached{};
+    status.texture = 1;
+    for (int x : {0, 1, 140, 128, -1, 255}) {
+        for (int y : {0, 1, 84, 128, -1, 255}) {
+            status.x = x;
+            status.y = y;
+            assert(picture.update(cached, map, status));
+            assert(!picture.update(cached, map, status));
+            draw_panel(without, map, status);
+            assert(cached == without);
+        }
+    }
+    ++status.keys;
+    assert(picture.update(cached, map, status));
+    draw_panel(without, map, status);
+    assert(cached == without);
+    picture.reset();
+    assert(picture.update(cached, map, status));
+    ++status.texture;
+    map[3] = 0;
+    assert(picture.update(cached, map, status));
+    draw_panel(without, map, status);
+    assert(cached == without);
     if (count == 3) {
         clear_panel(without);
         frame(paths[1], without);

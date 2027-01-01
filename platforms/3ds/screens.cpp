@@ -3,6 +3,7 @@
 #include <3ds.h>
 #include <SDL.h>
 
+#include "accelerator.h"
 #include "panel.h"
 
 namespace beyond {
@@ -11,6 +12,7 @@ namespace {
 
 aptHookCookie hook;
 ctr::Panel panel;
+ctr::PanelPicture picture;
 bool visible = false, redraw = true;
 
 // SDL calls aptMainLoop in its event pump. Forward the transitions there, on the game thread.
@@ -47,8 +49,10 @@ SDL_Surface* flat_surface(int& width, int& height) {
     SDL_Surface* screen = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA32);
     if (screen) {
         gfxSet3D(false);
+        ctr::open_room(screen);
         aptHook(&hook, transition, nullptr);
         ctr::clear_panel(panel);
+        picture.reset();
         visible = false;
         redraw = true;
     }
@@ -56,28 +60,31 @@ SDL_Surface* flat_surface(int& width, int& height) {
 }
 
 void ctr::show_panel(const Explored& map, Status status) {
-    draw_panel(panel, map, status);
+    if (!picture.update(panel, map, status)) return;
     visible = redraw = true;
 }
 
 void ctr::hide_panel() {
     if (visible) {
         ctr::clear_panel(panel);
+        picture.reset();
         visible = false;
         redraw = true;
     }
 }
 
 void present_flat_surface(SDL_Surface* screen) {
-    present<GFX_TOP>(static_cast<const uint32_t*>(screen->pixels), screen->w, screen->pitch / 4);
+    const bool native = ctr::present_room();
+    if (!native) present<GFX_TOP>(static_cast<const uint32_t*>(screen->pixels), screen->w, screen->pitch / 4);
     if (redraw) {
         present<GFX_BOTTOM>(panel.data(), ctr::kBottom, ctr::kBottom);
         redraw = false;
     }
-    gspWaitForVBlank();
+    if (!native) gspWaitForVBlank();
 }
 
 void close_flat_surface(SDL_Surface* screen) {
+    ctr::close_room();
     aptUnhook(&hook);
     SDL_FreeSurface(screen);
 }

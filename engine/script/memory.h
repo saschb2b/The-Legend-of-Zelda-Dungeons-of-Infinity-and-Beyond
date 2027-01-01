@@ -39,6 +39,8 @@ public:
 
     // `size` places that hold 0.
     Ref<Array> make_array(size_t size = 0);
+    // Like array_create, with a possible delay until the first access on small systems.
+    Value make_array(size_t size, const Value& initial);
     // A struct without variables, like `{}`.
     Ref<Struct> make_struct();
     Ref<Struct> make_struct(Shape& shape);  // for the interpreter: one of a constructor
@@ -90,6 +92,9 @@ private:
     size_t looked_at_ = 0;            // how many had settled when it last looked at everything
     std::vector<std::unique_ptr<Origin>> objects_;  // one for the instances of each object
     std::unordered_map<const Container*, PackedPlace> packed_;  // for each container that is
+#if defined(__3DS__)
+    std::shared_ptr<const Packed> blank_rows_[8];  // up to eight 32-tile rooms across
+#endif
     std::vector<Container*> to_free_;
     bool freeing_ = false;
     size_t made_ = 0;

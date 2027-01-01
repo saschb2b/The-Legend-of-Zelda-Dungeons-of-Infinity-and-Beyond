@@ -12,6 +12,29 @@
 
 namespace beyond {
 
+// So many bytes of the values are zipped together. A slow handheld needs a few milliseconds for them.
+constexpr size_t kBlock = 1 << 16;
+
+#if defined(__3DS__)
+// Opening one room shouldn't keep the whole nine-megabyte level catalogue inflated.
+// These views point into file. PackedReader has already checked every block.
+struct Packed::Pages {
+    std::vector<uint8_t> file;
+    std::vector<Bytes> blocks;
+    std::vector<uint8_t> page;
+    size_t current = SIZE_MAX;
+
+    uint8_t at(size_t offset, size_t total) {
+        const size_t block = offset / kBlock;
+        if (block != current) {
+            if (!unzip(blocks[block], page, std::min(kBlock, total - block * kBlock))) return 0;
+            current = block;
+        }
+        return page[offset % kBlock];
+    }
+};
+#endif
+
 namespace {
 
 // Every value begins with one of these. From kSmall on it is a whole number, 0 or above, and that is all.
@@ -31,7 +54,38 @@ struct Reader {
     size_t at = 0;
 
     size_t left() const { return at < in.size ? in.size - at : 0; }
-    uint8_t take_byte() { return in.u8(at++); }
+#if defined(__3DS__)
+    const Packed* packed = nullptr;
+#endif
+    uint8_t take_byte() {
+#if defined(__3DS__)
+        if (packed && packed->pages) {
+            const size_t pos = at++;
+            return pos < in.size ? packed->pages->at(pos, packed->size) : 0;
+        }
+#endif
+        return in.u8(at++);
+    }
+    template<typename Number>
+    Number take_number() {
+        Number value = 0;
+        if (left() < sizeof(Number)) {
+            at += sizeof(Number);
+            return value;
+        }
+#if defined(__3DS__)
+        if (packed && packed->pages) {
+            // A number can straddle two blocks.
+            uint8_t bytes[sizeof(Number)];
+            for (auto& byte : bytes) byte = take_byte();
+            copy_little<Number>(&value, bytes);
+            return value;
+        }
+#endif
+        copy_little<Number>(&value, in.data + at);
+        at += sizeof(Number);
+        return value;
+    }
     uint32_t take_size() {
         uint32_t size = 0;
         for (int shift = 0; shift < 32; shift += 7) {
@@ -55,7 +109,11 @@ struct Reader {
 // Reads values from a place on.
 class Opener {
 public:
-    Opener(const std::shared_ptr<const Packed>& packed, size_t place) : packed_(packed), from_{{packed->bytes.get(), packed->size}, place} {}
+    Opener(const std::shared_ptr<const Packed>& packed, size_t place) : packed_(packed), from_{{packed->bytes.get(), packed->size}, place} {
+#if defined(__3DS__)
+        from_.packed = packed.get();
+#endif
+    }
 
     void fill(Container& container) {
         const uint8_t code = from_.take_byte();
@@ -82,9 +140,9 @@ public:
             case kUndefined: return {};
             case kFalse: return false;
             case kTrue: return true;
-            case kWhole16: from_.at += 2; return from_.in.i16(from_.at - 2);
-            case kWhole32: from_.at += 4; return from_.in.i32(from_.at - 4);
-            case kReal: from_.at += 8; return from_.in.f64(from_.at - 8);
+            case kWhole16: return from_.take_number<int16_t>();
+            case kWhole32: return from_.take_number<int32_t>();
+            case kReal: return from_.take_number<double>();
             case kText: {
                 const uint32_t place = from_.take_size();
                 return place < packed_->texts.size() ? Value(packed_->texts[place]) : Value();
@@ -221,26 +279,34 @@ void Packer::end(size_t start, uint8_t code, uint32_t count) {
     write_size(write_size(at + 1, count), static_cast<uint32_t>(size));
 }
 
-Value Packer::open() {
+std::shared_ptr<const Packed> Packer::finish() {
     packed_->bytes = std::move(bytes_);
     packed_->size = std::exchange(size_, 0);
     room_ = 0;
-    return Opener(packed_, 0).take_value();
+    return std::move(packed_);
 }
+
+Value Packer::open() { return Opener(finish(), 0).take_value(); }
 
 // --- In a file -------------------------------------------------------------------------------------------------------------------------
 //
 // The checksum of everything behind it, the size of the zipped head, the head, the zipped blocks. In the head are the texts, for each shape
 // its names, how many bytes the values have, and the zipped size of each block.
 
-// So many bytes of the values are zipped together. A slow handheld needs a few milliseconds for them.
-constexpr size_t kBlock = 1 << 16;
 // A file that wants more is not right. The larger one of the game's has 9 MB of values and a head of 25 KB.
 constexpr size_t kMost = 1 << 26, kMostOfHead = 1 << 20;
 
 bool PackedWriter::work() {
     const size_t begin = sizes_.size() * kBlock;
     if (begin >= packed_->size) return false;
+#if defined(__3DS__)
+    if (packed_->pages) {
+        const Bytes block = packed_->pages->blocks[sizes_.size()];
+        blocks_.insert(blocks_.end(), block.data, block.data + block.size);
+        sizes_.push_back(block.size);
+        return true;
+    }
+#endif
     const std::vector<uint8_t> block = zip({packed_->bytes.get() + begin, std::min(kBlock, packed_->size - begin)}, Packing::kQuick);
     blocks_.insert(blocks_.end(), block.begin(), block.end());
     sizes_.push_back(block.size());
@@ -297,6 +363,12 @@ bool PackedReader::read_head(Bytes all) {
     while (in.left() > 0) blocks_.push_back(rest.take_bytes(in.take_size()));
     if (size == 0 || size > kMost || blocks_.size() != (size - 1) / kBlock + 1 || rest.left() > 0) return false;
     packed_->size = size;
+#if defined(__3DS__)
+    if (size > 4 * kBlock) {
+        packed_->pages = std::make_shared<Packed::Pages>();
+        return true;
+    }
+#endif
     packed_->bytes.reset(new uint8_t[size]);
     return true;
 }
@@ -306,11 +378,19 @@ bool PackedReader::work() {
     const size_t begin = next_ * kBlock, size = std::min(kBlock, packed_->size - begin);
     std::vector<uint8_t> values;
     good_ = unzip(blocks_[next_++], values, size);
-    if (good_) memcpy(packed_->bytes.get() + begin, values.data(), size);
+    if (good_ && packed_->bytes) memcpy(packed_->bytes.get() + begin, values.data(), size);
     return good_;
 }
 
 bool PackedReader::finish(Value& value) {
+    if (next_ != blocks_.size()) return false;
+#if defined(__3DS__)
+    if (good_ && packed_->pages) {
+        packed_->pages->file = std::move(file_);
+        packed_->pages->blocks = std::move(blocks_);
+        next_ = 0;
+    }
+#endif
     if (good_) value = Opener(packed_, 0).take_value();
     return good_;
 }

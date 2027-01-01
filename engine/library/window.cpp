@@ -11,14 +11,14 @@ namespace beyond {
 namespace {
 
 Value flat_only(Call&) {
-#if defined(BEYOND_SDL_FLAT)
+#if defined(BEYOND_SDL_FLAT) && !defined(__3DS__)
     return true;
 #else
     return false;
 #endif
 }
 
-// Only this SDL build offers raised rooms. Its fixed camera and native HUD never need the GLSL options.
+// This target has a fixed quality and uses the same HD-2D HUD.
 Value compact_hd(Call&) {
 #if defined(__3DS__)
     return true;

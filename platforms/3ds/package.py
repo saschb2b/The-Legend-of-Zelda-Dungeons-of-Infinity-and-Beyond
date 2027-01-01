@@ -16,7 +16,7 @@ PORT = runpy.run_path(str(HERE / 'release.py'))
 
 
 def pack(game, work):
-    """Use the ordinary packer. Discard only the setup, model and touch files that are never used on this path."""
+    """Use the ordinary packer. Discard only the setup and touch files that are never used on this path."""
     import additions
     import letter_pages
 
@@ -26,9 +26,9 @@ def pack(game, work):
     checker.languages.update(letter_pages.pages(game))
     for group in (checker.languages, checker.files):
         for name in list(group):
-            if name.startswith(('models/', 'setup/', 'touch/')):
+            if name.startswith(('setup/', 'touch/')):
                 del group[name]
-    listing = re.sub(r'(?m)^file (?:models|setup|touch)/.*\n', '', checker.path.read_text(encoding='utf-8'))
+    listing = re.sub(r'(?m)^file (?:setup|touch)/.*\n', '', checker.path.read_text(encoding='utf-8'))
     checker.path = work / 'additions.txt'
     checker.path.write_text(listing, encoding='utf-8')
     path = work / 'beyond.pack'

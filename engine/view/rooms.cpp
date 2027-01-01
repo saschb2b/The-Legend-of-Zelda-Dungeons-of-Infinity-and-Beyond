@@ -4,7 +4,13 @@
 #include <cmath>
 #include <iterator>
 #include <utility>
+#if defined(__3DS__) && !defined(__arm__)
+#include <malloc.h>
+#endif
 
+#if defined(__3DS__)
+#include "draw/sdl_flat.h"
+#endif
 #include "view/all_around.h"
 #include "view/atlas.h"
 #include "view/ground_reader.h"
@@ -46,9 +52,30 @@ const RoomModel* RoomModels::outline() {
         if (model->floor == level_.floor() && model->place == place && model->looked == changes) return model;
     }
     clear();
-    auto room = std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level_, graphics_, here, place, fine_);
+#if defined(__3DS__)
+    SdlFlat::before_room(graphics_);
+#endif
+    for (int map = 0; map < RoomTiles::kMaps; ++map) maps_[map] = level_.find_map(map);
+    holes_ = level_.holes();
+    read_pictures();
+    auto room = std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level_, graphics_, here, place, Fineness{false, false, true}, sight_, TiltedCamera::Sides{32, 0, 32, 0});
     room->model().looked = changes;
-    show(room->outline());
+#if defined(__3DS__) && !defined(__arm__)
+    const size_t initial = mallinfo2().uordblks + mallinfo2().hblkhd;
+    size_t peak = initial;
+    int steps = 0;
+    while (room->step()) {
+        ++steps;
+        peak = std::max(peak, mallinfo2().uordblks + mallinfo2().hblkhd);
+    }
+    const size_t live = mallinfo2().uordblks + mallinfo2().hblkhd;
+    fprintf(stderr, "ROOM MEMORY initial=%zu peak=%zu retained=%zu steps=%d\n", initial, peak - initial, live - initial, steps);
+#else
+    while (room->step()) {}
+#endif
+    const auto& m = room->model();
+    fprintf(stderr,"BUILT %d:%d %dx%d (at %.0f %.0f) %zu %zu %zu %zu ground %d %d\n",m.floor,m.index,m.place.columns,m.place.rows,m.left,m.top,m.relief.corners.size(),m.props.corners.size(),m.storey.corners.size(),m.meadow.corners.size(),m.ground[0].picture.width,m.ground[1].picture.width);
+    show(room->take());
     return current();
 }
 

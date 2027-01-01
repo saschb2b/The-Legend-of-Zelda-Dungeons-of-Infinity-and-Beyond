@@ -19,10 +19,11 @@ using Explored = std::array<uint8_t, kMap * kMap * 4>;
 struct Status {
     int x, y;  // position on the 256 by 256 map
     int rooms, keys, rupees;
+    int texture = 0;
 };
 
 // Invalidate immediately on a new floor, on losing the map or on hiding the HUD.
-// Reading back the full sprite otherwise costs one in six game pictures.
+// Look for changes every sixth game picture while the map stays open.
 class PanelClock {
 public:
     enum Action { kHide, kKeep, kUpdate };
@@ -43,6 +44,17 @@ private:
 };
 
 void draw_panel(Panel& panel, const Explored& map, Status status);
+
+// When only the player moves, restore the small square under the marker before drawing it at its new position.
+class PanelPicture {
+public:
+    bool update(Panel& panel, const Explored& map, Status status);
+    void reset() { previous_ = {}; }
+
+private:
+    Status previous_{};
+    uint32_t behind_[11][11]{};
+};
 void show_panel(const Explored& map, Status status);
 void hide_panel();
 void update_panel(Engine& engine);

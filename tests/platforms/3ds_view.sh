@@ -28,7 +28,8 @@ if [ "$#" -gt 0 ]; then
     exit
 fi
 room() {
-    scene "$@" --at 9:5 --shots 245,260,280 --do "258 chance" --do "279 state" -- --every-picture
+    scene "$@" --at 9:5 --shots 245,260,280 --do "240 trace" --do "244 get global NovaHDView" --do "258 chance" \
+        --do "259 get global NovaHDView" --do "279 get global NovaHDView" --do "279 state" -- --every-picture
 }
 room ctr-flat --quality 0
 room ctr-raised --quality 1
@@ -39,6 +40,15 @@ for name in ctr-flat ctr-raised ctr-switch; do
     grep -q '^3DS map ' "$log"
     grep -q '^\[state\] 279 playing' "$log"
     grep -E '^3DS map |^\[state\]|^\[stage\] 258 chance ' "$log" > "$shots/$name/world.txt"
+done
+# Checking the picture alone used to miss a tilted view that still told the scripts to draw the flat HUD.
+# Trace goes through NovaHD_On and NovaHD_Point, as do the labels attached to figures.
+for pair in ctr-flat:000 ctr-raised:111 ctr-switch:101; do
+    log="$shots/${pair%:*}/log.txt"
+    flags=$(awk '/^\[stage\] [0-9]+ global NovaHDView / { printf "%s", $5 }' "$log")
+    test "$flags" = "${pair#*:}"
+    projected=$(awk '/^\[at\] (245|260|280) / { printf "%d", ($5 != 1) }' "$log")
+    test "$projected" = "${pair#*:}"
 done
 diff "$shots"/{ctr-flat,ctr-raised}/world.txt
 diff "$shots"/{ctr-flat,ctr-switch}/world.txt
@@ -51,7 +61,7 @@ cmp "$shots"/{ctr-flat,ctr-switch}/shot_260.png
 cmp "$shots"/{ctr-raised,ctr-switch}/shot_280.png
 echo '3DS: switched both ways, identical world, chance and lower-screen pictures'
 
-# Cross more than a third of the forest cache, then enter the same view cold. The trunk and
+# Walk up the forest path, then enter the same view cold. The trunk and
 # flowers must be in the same place after turning the raised view off and on while walking.
 walk() {
     scene "$@" --shots 420,492,540,570,660 --input 455:12:659 --do "570 state" --do "646 chance" -- --every-picture

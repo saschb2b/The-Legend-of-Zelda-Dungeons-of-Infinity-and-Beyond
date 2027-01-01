@@ -103,10 +103,17 @@ def executable(data, version):
     return code, ro, rw, bss
 
 
+def models():
+    """Only the project's declared models, independent of what a download says it contains."""
+    listing = Path(__file__).resolve().parents[2] / 'game' / 'additions.txt'
+    return set(re.findall(r'^file (models/(?:palette\.json|[a-z0-9_-]+/[a-z0-9_-]+\.glb))$', listing.read_text(encoding='utf-8'), re.M))
+
+
 def additions(data):
     with ZipFile(io.BytesIO(data)) as pack:
         names = set(pack.namelist())
         required = {'additions.txt', 'base/sprites.txt', 'levels/data/data_d', 'levels/data/data_r'}
+        required.update(models())
         if not required <= names or len(pack.infolist()) != len(names):
             raise ValueError('Missing or repeated additions')
         for name in names - required:

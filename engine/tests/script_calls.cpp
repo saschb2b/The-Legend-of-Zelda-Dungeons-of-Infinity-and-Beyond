@@ -529,6 +529,24 @@ void try_calls(Trial& trial) {
     trial.expect("array_contains", {numbers, 10, -2, -9}, "1");
     trial.expect("array_contains", {numbers, 10, -2, 9}, "0");
 
+    // An untouched room row can share its packed zeros, but each row and each copy has its own identity.
+    for (int width : {32, 64, 96, 256}) {
+        Value row = trial.call("array_create", {width, 0});
+        Value next = trial.call("array_create", {width});
+        const Value alias = row;
+        Value clone = trial.call("StructCopy", {row});
+#if defined(__3DS__)
+        const auto pack = trial.memory.find_packed(row);
+        trial.check(pack && pack == trial.memory.find_packed(next) && pack == trial.memory.find_packed(clone), "one packed row of this width");
+#endif
+        trial.call("array_set", {row, width - 1, 7});
+        trial.expect("array_length", {alias}, std::to_string(width));
+        trial.expect("array_get", {alias, width - 1}, "7");
+        trial.expect("array_get", {next, width - 1}, "0");
+        trial.expect("array_get", {clone, width - 1}, "0");
+    }
+    trial.check(trial.call("array_create", {32, false}).array()->values[31].kind() == Kind::kBool, "a false entry stays a boolean");
+
     // Something without an end is an error, not a crash.
     trial.expect("array_create", {1e9, 1}, "error: array_create: an array of 1000000000 is too long");
     trial.expect("array_create", {-3}, "[  ]");

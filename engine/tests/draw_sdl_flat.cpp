@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "draw/graphics.h"
+#include "draw/sdl_flat.h"
 
 namespace {
 SDL_Renderer* renderer;
@@ -124,6 +125,27 @@ int main() {
     }
     graphics.read(0, {64, 128, 16, 16}, pixels);
     if (reads != 2 || !right(pixels + 4 * (8 * 16 + 8), 201, 168, 50)) return 8;
+#if defined(__3DS__)
+    // Oversized distance fonts keep their logical size. Each group of four samples covers half a pixel.
+    int sheets = 0;
+    const int letters = graphics.add_page(4, 1050, [&](Pixels& sheet) {
+        ++sheets;
+        sheet = {4, 1050, std::vector<uint8_t>(4 * 1050 * 4)};
+        for (size_t i = 0; i < sheet.rgba.size(); i += 8) sheet.rgba[i] = 255;
+        SdlFlat::letters(sheet, "sNovaSans");
+        return true;
+    });
+    SdlFlat::prepare_letters(graphics, letters, "sNovaSans");
+    if (graphics.width(letters) != 4 || graphics.height(letters) != 1050 || graphics.detail(letters).down != 0.5f) return 9;
+    graphics.set_shader(-1);
+    for (int pass = 0; pass < 2; ++pass) {
+        graphics.clear(0xff000000);
+        rectangle(letters, 0xffffffff, 64, 128);
+        graphics.end_picture();
+        graphics.read(0, {64, 128, 16, 16}, pixels);
+        if (sheets != 1 || pixels[0] < 126 || pixels[0] > 129 || pixels[4 * 255] != pixels[0]) return 10;
+    }
+#endif
     graphics.stop();
     SDL_DestroyRenderer(renderer);
     SDL_FreeSurface(screen);

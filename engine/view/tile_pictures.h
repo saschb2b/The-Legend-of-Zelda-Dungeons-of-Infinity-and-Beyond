@@ -27,7 +27,14 @@ public:
     bool moves(uint32_t tile) const { return moving_[tile & kTileNumber]; }
 
 private:
-    std::vector<uint32_t> pixels_;  // of one picture after the other
+#if defined(__3DS__)
+    // Reuse the game's resident sheet. A second whole sheet and a readback surface would cost eight MiB.
+    Graphics* graphics_ = nullptr;
+    int texture_ = 0, columns_ = 1;
+    mutable std::vector<uint32_t> cached_;
+#endif
+    const uint32_t* picture_of(uint32_t number) const;
+    mutable std::vector<uint32_t> pixels_;  // of one picture after the other
     std::vector<uint32_t> order_;   // the picture of every tile, the first one of those that move
     std::vector<bool> moving_;
 };

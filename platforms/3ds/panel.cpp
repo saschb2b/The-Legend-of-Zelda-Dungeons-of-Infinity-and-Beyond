@@ -38,6 +38,17 @@ void number(Panel& screen, int y, int amount) {
     }
 }
 
+void marker(Panel& panel, const Explored& map, Status status) {
+    // Never mark an unexplored pixel, even as the level changes.
+    if (status.x >= 0 && status.x < kMap && status.y >= 0 && status.y < kMap &&
+        map[static_cast<size_t>(4 * (status.y * kMap + status.x) + 3)]) {
+        const int x = kInset + status.x * kSide / kMap, y = kInset + status.y * kSide / kMap;
+        diamond(panel, x, y, 5, kDark);
+        diamond(panel, x, y, 4, kGold);
+        diamond(panel, x, y, 2, kBright);
+    }
+}
+
 }  // namespace
 
 void draw_panel(Panel& panel, const Explored& map, Status status) {
@@ -56,14 +67,7 @@ void draw_panel(Panel& panel, const Explored& map, Status status) {
         bar(panel, edge, 5, 1, 230, kLine);
         for (int other : {5, 234}) diamond(panel, edge, other, 2, kGold);
     }
-    // Never mark an unexplored pixel, even as the level changes.
-    if (status.x >= 0 && status.x < kMap && status.y >= 0 && status.y < kMap &&
-        map[static_cast<size_t>(4 * (status.y * kMap + status.x) + 3)]) {
-        const int x = kInset + status.x * kSide / kMap, y = kInset + status.y * kSide / kMap;
-        diamond(panel, x, y, 5, kDark);
-        diamond(panel, x, y, 4, kGold);
-        diamond(panel, x, y, 2, kBright);
-    }
+    marker(panel, map, status);
 
     bar(panel, 240, 5, 73, 230, kWell);
     for (int y : {81, 158}) bar(panel, 250, y, 53, 1, kLine);
@@ -93,6 +97,31 @@ void draw_panel(Panel& panel, const Explored& map, Status status) {
     bar(panel, kCentre - 8, 178, 17, 9, kGreen);
     bar(panel, kCentre - 3, 177, 3, 11, 0xbaffd1ff);
     number(panel, 203, status.rupees);
+}
+
+bool PanelPicture::update(Panel& panel, const Explored& map, Status status) {
+    const auto patch = [&](Status at, bool save) {
+        if (at.x < 0 || at.x >= kMap || at.y < 0 || at.y >= kMap) return;
+        const int x = kInset + at.x * kSide / kMap, y = kInset + at.y * kSide / kMap;
+        for (int i = 0; i < 11; ++i) {
+            uint32_t* row = panel.data() + (y + i - 5) * kBottom + x - 5;
+            if (save) std::copy_n(row, 11, behind_[i]);
+            else std::copy_n(behind_[i], 11, row);
+        }
+    };
+    if (status.texture && status.texture == previous_.texture && status.rooms == previous_.rooms &&
+        status.keys == previous_.keys && status.rupees == previous_.rupees) {
+        if (status.x == previous_.x && status.y == previous_.y) return false;
+        patch(previous_, false);
+    } else {
+        Status background = status;
+        background.x = -1;
+        draw_panel(panel, map, background);
+    }
+    patch(status, true);
+    marker(panel, map, status);
+    previous_ = status;
+    return true;
 }
 
 }  // namespace beyond::ctr

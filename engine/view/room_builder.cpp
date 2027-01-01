@@ -432,6 +432,10 @@ bool RoomBuilder::paint_pools() {
 
 // The graphics processor has them from now on.
 int RoomBuilder::send(std::vector<Corner>& corners, bool one_sided) {
+#if defined(__3DS__)
+    model_->corners += corners.size();
+    return 0;
+#endif
     const int mesh = graphics_.add_mesh(corners.data(), corners.size() / 4, one_sided);
     model_->corners += corners.size();
     std::vector<Corner>().swap(corners);

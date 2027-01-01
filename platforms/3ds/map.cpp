@@ -13,8 +13,10 @@ void update_panel(Engine& engine) {
     Instance* hud = hud_object >= 0 ? engine.world.first(hud_object) : nullptr;
     Instance* hero = hero_object >= 0 ? engine.world.first(hero_object) : nullptr;
     static PanelClock clock;
+    static int loaded = 0;
     const auto hide = [] {
         clock.advance(-1);
+        loaded = 0;
         hide_panel();
     };
     if (!hud || !hud->visible || !hero || read_number(hud->find("MainAlpha"), 0) <= 0 || read_whole(globals.find("MapHidden"), 1)) return hide();
@@ -27,13 +29,19 @@ void update_panel(Engine& engine) {
     const int texture = sheet->pictures[0].texture;
     if (draw.graphics.width(texture) != kMap || draw.graphics.height(texture) != kMap) return hide();
     switch (clock.advance(read_whole(member(level, "Index"), -1))) {
-        case PanelClock::kHide: return hide_panel();
+        case PanelClock::kHide:
+            loaded = 0;
+            return hide_panel();
         case PanelClock::kKeep: return;
         case PanelClock::kUpdate: break;
     }
     static Explored explored;
-    explored.fill(0);
-    draw.graphics.read(texture, {0, 0, kMap, kMap}, explored.data());
+    // Map_UpdateExploredRooms replaces its sprite in full. Removing a texture retires its number even if SDL reuses its storage.
+    if (loaded != texture) {
+        explored.fill(0);
+        draw.graphics.read(texture, {0, 0, kMap, kMap}, explored.data());
+        loaded = texture;
+    }
     const bool inside = read_whole(hero->find("House_Inside"), 0) != 0;
     const auto position = [&](float location, const char* outside) {
         const double coordinate = inside ? read_number(hero->find(outside), -1) : location;
@@ -43,7 +51,7 @@ void update_panel(Engine& engine) {
     const auto amount = [&](int item) { return read_whole(member(read_item(items, item), "Amount"), -1); };
     constexpr int kKeys = 20, kRupees = 40;  // ItemClass in __Items.gml
     show_panel(explored, {position(hero->x, "House_OldX"), position(hero->y, "House_OldY"),
-                          read_whole(member(level, "RoomsVisted"), -1), amount(kKeys), amount(kRupees)});
+                          read_whole(member(level, "RoomsVisted"), -1), amount(kKeys), amount(kRupees), texture});
 }
 
 }  // namespace beyond::ctr

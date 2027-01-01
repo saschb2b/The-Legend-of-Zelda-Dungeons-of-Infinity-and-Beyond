@@ -33,6 +33,11 @@ struct Packed {
 
     Memory& memory;
     std::unique_ptr<uint8_t[]> bytes;  // `size` of them: the values one after the other, see packed.cpp
+#if defined(__3DS__)
+    // Large level files stay in their checked, individually zipped blocks.
+    struct Pages;
+    std::shared_ptr<Pages> pages;
+#endif
     size_t size = 0;
     std::vector<Ref<Text>> texts;      // each different one once
     std::vector<Shape*> shapes;        // of the structs
@@ -57,7 +62,8 @@ public:
     size_t place() const { return size_; }
     void drop(size_t place) { size_ = place; }
 
-    // The first value, and the only one when all is done. The packer is empty afterwards.
+    // Take the result for several independent copies, or open the first value straight away.
+    std::shared_ptr<const Packed> finish();
     Value open();
 
 private:

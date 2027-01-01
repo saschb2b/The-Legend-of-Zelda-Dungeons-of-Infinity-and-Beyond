@@ -73,7 +73,12 @@ GroundWork::~GroundWork() {
 }
 
 void GroundWork::add(bool upper, GroundPlan plan) {
-    floors_[upper].painter = std::make_unique<GroundPainter>(std::move(plan), grit_, full_ ? SkinPainter::kBestFine : SkinPainter::kLightFine, !full_);
+#if defined(__3DS__)
+    constexpr int fine = 1;
+#else
+    const int fine = full_ ? SkinPainter::kBestFine : SkinPainter::kLightFine;
+#endif
+    floors_[upper].painter = std::make_unique<GroundPainter>(std::move(plan), grit_, fine, !full_);
 }
 
 void GroundWork::take(bool upper, GroundWork& other) { std::swap(floors_[upper], other.floors_[upper]); }
@@ -141,6 +146,9 @@ void GroundWork::show(Floor& floor, GroundModel& model, bool softly) {
 }
 
 void GroundWork::send(Floor& floor) {
+#if defined(__3DS__)
+    return;  // RoomPicture uses the original pixels directly.
+#endif
     const GroundPainter& painter = *floor.painter;
     const auto [first, last] = painter.fresh();
     if (last <= first) return;

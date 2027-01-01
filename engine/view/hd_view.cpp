@@ -66,9 +66,6 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
 }
 
 Picture::Other HdView::own_part() {
-#if defined(__3DS__)
-    return miniature_ ? miniature_->part() : Picture::Other{};
-#else
     Picture::Other other;
     other.self = this;
     other.begin = [](void* self) { return static_cast<HdView*>(self)->begin_view(); };
@@ -77,7 +74,6 @@ Picture::Other HdView::own_part() {
     other.end = [](void* self) { static_cast<HdView*>(self)->end(); };
     other.element = [](void* self, Layer& layer, const Element& element) { return static_cast<HdView*>(self)->take(layer, element); };
     return other;
-#endif
 }
 
 HdView::~HdView() {
@@ -126,7 +122,7 @@ const char* HdView::name_of(Quality quality) { return kQualityNames[static_cast<
 
 int HdView::wanted_quality() const {
 #if defined(__3DS__)
-    if (miniature_ && read_whole(world_.scripts.globals().find("NovaSmallHD"), 0)) return 1 + static_cast<int>(quality_);
+    if (miniature_ && global(wanted_, 0) >= 0.5) return 1 + static_cast<int>(Quality::kSmallest);
 #endif
     return global(wanted_, 0) < 0.5 ? -1 : std::clamp(static_cast<int>(global(wanted_quality_, 0)), 0, kQualities);
 }
@@ -346,6 +342,18 @@ bool HdView::expect(const KeptFloor& kept, const RoomModels& rooms, const Scene&
 // --- While the game draws its layers ---------------------------------------------------------------------------------
 
 bool HdView::begin_view() {
+#if defined(__3DS__)
+    if (!world_.room.current_view) on_ = false;
+    if (world_.room.current_view != kView) return false;
+    on_ = miniature_ && miniature_->begin();
+    if (on_) {
+        const auto* camera = world_.cameras.find(world_.room.views[kView].camera);
+        left_ = camera->x;
+        top_ = camera->y;
+        game_view_ = scene_.camera;
+    }
+    return on_;
+#endif
     if (world_.room.current_view == 0) begin_picture();
     if (!on_ || world_.room.current_view != kView) return false;
     const Camera* const camera = world_.cameras.find(world_.room.views[kView].camera);
@@ -520,6 +528,9 @@ TiltedCamera::Point HdView::place_of_camera() const {
 }
 
 void HdView::before(const Layer& layer) {
+#if defined(__3DS__)
+    return;
+#endif
     if (floor_ == Atlas::kPlaces) return;
     for (int floor = Atlas::kUpper; floor <= Atlas::kRoof; floor++) {
         if (&layer == floors_[floor - 1]) floor_ = floor;
@@ -528,6 +539,10 @@ void HdView::before(const Layer& layer) {
 }
 
 void HdView::after(const Layer& layer) {
+#if defined(__3DS__)
+    if (layer.name == "Tiles_Ceiling") miniature_->finish();
+    return;
+#endif
     if (floor_ == Atlas::kPlaces) return;
     scene_.end_flat();
     if (&layer != floors_[3]) return;
@@ -538,6 +553,9 @@ void HdView::after(const Layer& layer) {
 }
 
 bool HdView::take(Layer& layer, const Element& element) {
+#if defined(__3DS__)
+    return miniature_->take(layer, element);
+#endif
     if (element.kind == Element::kTileMap && floor_ < Atlas::kPlaces) return take_tiles(layer, *element.tile_map);
     return element.kind == Element::kInstance && take_instance(layer, element);
 }
@@ -793,6 +811,9 @@ Rectangle HdView::own_picture() const {
 // --- The picture -----------------------------------------------------------------------------------------------------
 
 void HdView::end() {
+#if defined(__3DS__)
+    return miniature_->finish();
+#endif
     if (floor_ == Atlas::kPlaces) over_.push_back(graphics_.end_recording());
     covers_.clear();
     if (window_.is_there()) {

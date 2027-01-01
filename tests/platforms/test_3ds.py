@@ -67,6 +67,7 @@ class ThreeDSTests(unittest.TestCase):
         self.path = Path(work.name) / PORT['ASSET']
         self.files = {PORT['PROGRAM']: sample(), 'README.txt': b'Install', 'LICENSE.txt': b'GPL-3.0'}
         self.additions = {name: b'example' for name in ('additions.txt', 'base/sprites.txt', 'levels/data/data_d', 'levels/data/data_r')}
+        self.additions.update(dict.fromkeys(PORT['models'](), b'model'))
         self.files[PORT['PACK']] = archive(self.additions)
         self.sign()
 
@@ -109,13 +110,22 @@ class ThreeDSTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'rules'):
             self.check()
 
+    def test_runtime_models(self):
+        declared = {line[5:] for line in (ROOT / 'game/additions.txt').read_text(encoding='utf-8').splitlines() if line.startswith('file models/')}
+        self.assertEqual(PORT['models'](), declared)
+        for missing in ('models/temple/idol.glb', 'models/palette.json'):
+            self.files[PORT['PACK']] = archive({name: data for name, data in self.additions.items() if name != missing})
+            self.sign()
+            with self.assertRaisesRegex(ValueError, 'Missing or repeated additions'):
+                self.check()
+
     def test_no_player_data_or_unexpected_files(self):
         for extra in ('3ds/beyond/zeldadoi.port', '3ds/beyond/savedata/Users', '../other'):
             self.files[extra] = b'wrong'
             with self.assertRaisesRegex(ValueError, 'Unexpected files'):
                 self.check()
             del self.files[extra]
-        for extra in ('data.win', 'sounds/Music_Level.ogg', '../pack', 'touch/controls.png', 'models/hero.glb'):
+        for extra in ('data.win', 'sounds/Music_Level.ogg', '../pack', 'touch/controls.png', 'setup/controls.png', 'models/hero.glb', 'models/temple/hero.glb'):
             self.files[PORT['PACK']] = archive({**self.additions, extra: b'wrong'})
             self.sign()
             with self.assertRaisesRegex(ValueError, 'Unexpected file in beyond.pack'):

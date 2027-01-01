@@ -14,7 +14,6 @@ global.NovaShoulder = 0;
 global.NovaRotation = -1;  // no choice, 0 automatic, 1 to 4 the direction to keep on Android
 global.NovaIntegerScale = false;
 global.NovaHDView = true;
-global.NovaSmallHD = false;  // Raised rooms with the classic HUD on the New 3DS.
 global.NovaSlowDriver = false;
 global.NovaHDQuality = 0;  // chosen by the program, or 1 to 4
 global.NovaHDBlur = 5;
@@ -67,7 +66,6 @@ function NovaOptions_ReadDevice() {
     global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
     var raised = ini_read_real("Display", "HD2D", 1) == 1;
     global.NovaHDView = !NovaWindow_FlatOnly() && raised;
-    global.NovaSmallHD = NovaWindow_CompactHD() && raised;
     global.NovaHDQuality = clamp(round(ini_read_real("Display", "HD2DQuality", 0)), 0, 4);
     global.NovaHDBlur = clamp(round(ini_read_real("Display", "HD2DBlur", 5)), 0, 10);
     global.NovaExtendedView = clamp(round(ini_read_real("Display", "ExtendedView", 0)), 0, 2);
@@ -198,18 +196,18 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (NovaCustom_Mode() == 2) array_insert(rows, 0, "custom_open");
             return rows;
         case "display":
-            var rows = NovaWindow_FlatOnly() && !NovaWindow_CompactHD() ? [] : ["hd2d"];
+            var rows = NovaWindow_FlatOnly() ? [] : ["hd2d"];
             if (complete || (global.NovaHDView && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "camera");
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "shoulder");
-            if (global.NovaHDView || complete) array_push(rows, "hd2d_quality", "hd2d_blur", "extended_view");
-            if (!NovaWindow_FlatOnly() && (!global.NovaHDView || complete)) array_push(rows, "crt");
+            if (complete || (global.NovaHDView && !NovaWindow_CompactHD())) array_push(rows, "hd2d_quality", "hd2d_blur", "extended_view");
+            if (!NovaWindow_FlatOnly() && !NovaWindow_CompactHD() && (!global.NovaHDView || complete)) array_push(rows, "crt");
             array_push(rows, "square_pixels", "integer_scale", "gore", "run_timer");
             if (global.NovaRotation >= 0) array_push(rows, "rotation");
             if (complete || beyond_couch_can()) array_push(rows, "split_screen");
             if (global.NovaRotation < 0 && NovaWindow_Choice()) array_push(rows, "full_screen");
             rows = array_concat(rows, NovaSmooth_Rows(complete), NovaLimit_Rows(complete), NovaHDR_Rows(complete));
             array_push(rows, "frame_rate");
-            if (title && !NovaWindow_FlatOnly()) array_push(rows, "benchmark");
+            if (title && !NovaWindow_FlatOnly() && !NovaWindow_CompactHD()) array_push(rows, "benchmark");
             return rows;
         case "audio":
             var rows = ["music", "sfx", "vibration", "mute_music"];
@@ -339,7 +337,7 @@ function NovaOption_Get(row) {
         case "stream_privacy": return global.NovaStreamPrivacy ? 1 : 0;
         case "app_list": return global.NovaAppList ? 1 : 0;
         case "gore": return global.Gore ? 1 : 0;
-        case "hd2d": return global.NovaHDView || global.NovaSmallHD ? 1 : 0;
+        case "hd2d": return global.NovaHDView ? 1 : 0;
         case "camera": return global.NovaCamera;
         case "shoulder": return global.NovaShoulder;
         case "hd2d_quality": return global.NovaHDQuality;
@@ -444,7 +442,6 @@ function NovaOption_Set(row, value) {
             break;
         case "hd2d":
             global.NovaHDView = !NovaWindow_FlatOnly() && value == 1;
-            global.NovaSmallHD = NovaWindow_CompactHD() && value == 1;
             NovaOption_Write("Display", "HD2D", value);
             if (global.NovaSlowDriver) NovaOption_Write("Display", "HD2DSlow", 2);
             break;

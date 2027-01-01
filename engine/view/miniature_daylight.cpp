@@ -94,7 +94,7 @@ void Miniature::sun(int row, uint32_t* pixels) const {
     }
 }
 
-void Miniature::shine(int row, uint32_t* pixels) const {
+void Miniature::windows(int row, uint32_t* pixels, bool overlay) const {
     constexpr int width = MiniatureLight::kWidth;
     for (size_t i = 0; i < openings_; ++i) {
         const Beam& beam = beams_[i];
@@ -121,18 +121,30 @@ void Miniature::shine(int row, uint32_t* pixels) const {
                 const int u = x - center, edge = std::abs(u);
                 const int pane = (u + half) * 4 % (2 * half);
                 const int power = ((radius - edge) * 2 + (edge < half && pane >= 3 ? 17 : 0)) / (beam.glass ? 5 : 1);
+                // On an overlay the ray adds its own colour, while the frame and glass cover the wall.
+                const uint32_t alpha = pixels[x] & 0xff000000u;
                 add(pixels[x], power * 4 / 5, power, power * 5 / 4);
+                if (overlay) pixels[x] = (pixels[x] & 0xffffffu) | alpha;
             }
         }
     }
-    // The blurred ends take their colour from the same air as the full view.
+}
+
+// The blurred ends take their colour from the same air as the full view.
+uint32_t Miniature::haze(int row) const {
     const int edge = std::abs(row - MiniatureLight::kHeight / 2) - 78;
-    if (edge > 0) {
-        const Mood& mood = rain_ ? mood_of_the_rain() : room_->snows && room_->place.is_outdoors ? mood_of_the_winter() : mood_of(floor_);
-        const float amount = static_cast<float>(edge * edge) * (dark_ ? 0.029f : 0.115f);
-        const auto channel = [amount](float haze) { return std::min(57, rounded(amount * haze)); };
-        const int r = channel(mood.haze.red), g = channel(mood.haze.green), b = channel(mood.haze.blue);
-        for (int x = 0; x < width; ++x) add(pixels[x], r, g, b);
+    if (edge <= 0) return 0;
+    const Mood& mood = rain_ ? mood_of_the_rain() : room_->snows && room_->place.is_outdoors ? mood_of_the_winter() : mood_of(floor_);
+    const float amount = static_cast<float>(edge * edge) * (dark_ ? 0.029f : 0.115f);
+    const auto channel = [amount](float colour) { return std::min(57, rounded(amount * colour)); };
+    return lit(channel(mood.haze.red), channel(mood.haze.green), channel(mood.haze.blue));
+}
+
+void Miniature::shine(int row, uint32_t* pixels) const {
+    constexpr int width = MiniatureLight::kWidth;
+    windows(row, pixels, false);
+    if (const auto air = haze(row)) {
+        for (int x = 0; x < width; ++x) add(pixels[x], red(air), green(air), blue(air));
     }
     for (size_t i = 0; i < count_; ++i) {
         const Glow& glow = glows_[i];

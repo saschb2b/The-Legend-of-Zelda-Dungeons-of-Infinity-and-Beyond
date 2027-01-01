@@ -52,6 +52,9 @@ bool Drawing::start(const Game& game, OpenGL::Find find, std::string& error, boo
             error = "A page is larger than this display can draw.";
             return false;
         }
+#if defined(__3DS__)
+        SdlFlat::prepare_letters(graphics, id, sheet);
+#endif
         pages_.push_back(Page{id});
     }
     if (meanwhile) meanwhile();

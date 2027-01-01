@@ -7,6 +7,9 @@
 #include <cstring>
 
 #include "core/log.h"
+#if defined(BEYOND_CTR_GRAPHICS)
+#include "../platforms/3ds/accelerator.h"
+#endif
 
 namespace beyond {
 
@@ -33,6 +36,24 @@ Pixels hearts(const Pixels& source) {
         for (int quarter = 0; quarter < kHearts; ++quarter) {
             for (int x = 0; x < source.width; ++x) {
                 const auto* pixel = source.rgba.data() + static_cast<size_t>(y * source.width + x) * 4;
+#if defined(__3DS__)
+                // shd_NovaHeart at the native status bar size. Bake the five fill levels once.
+                const float sdf = static_cast<float>(pixel[0]) / 255, shine = static_cast<float>(pixel[1]) / 255;
+                const float in = (sdf - 0.5f) * 3, edge = std::clamp(in - 0.6f, 0.0f, 1.0f);
+                const float rim = 1 - edge * edge * (3 - 2 * edge), glint = std::max(shine - 0.62f, 0.0f);
+                const float full = quarter ? std::clamp((static_cast<float>(quarter) * 0.26f - static_cast<float>(pixel[2]) / 255) * 14 + 0.5f, 0.0f, 1.0f) : 0;
+                const float opacity = std::clamp(in + 0.5f, 0.0f, 1.0f) * (1 - 0.28f * (1 - rim) * (1 - full));
+                const float alpha = opacity + 0.6f * (1 - opacity) * std::clamp((sdf - 0.12f) * 2.6f, 0.0f, 1.0f);
+                const auto part = [&](float dark, float light, float red, float border) {
+                    const float empty = dark + (light - dark) * rim * 0.75f + shine * 0.25f;
+                    const float filled = red + (border - red) * rim * 0.55f;
+                    return channel((empty + (filled - empty) * full) * opacity / std::max(alpha, 0.001f));
+                };
+                result.rgba.push_back(part(0.10f, 0.62f, 0.80f + 0.2f * shine + 0.4f * glint, 1));
+                result.rgba.push_back(part(0.07f, 0.56f, 0.05f + 0.31f * shine + 1.5f * glint, 0.72f));
+                result.rgba.push_back(part(0.12f, 0.66f, 0.10f + 0.24f * shine + 1.5f * glint, 0.62f));
+                result.rgba.push_back(channel(alpha));
+#else
                 const float shine = static_cast<float>(pixel[1]) / 255, edge = std::clamp((155 - pixel[0]) / 28.0f, 0.0f, 1.0f);
                 const bool red = quarter && pixel[2] <= 66 * quarter;
                 auto& out = result.rgba;
@@ -40,6 +61,7 @@ Pixels hearts(const Pixels& source) {
                 out.push_back(channel(red ? 0.05f + 0.31f * shine + 0.3f * edge : 0.07f + 0.36f * edge + shine * 0.25f));
                 out.push_back(channel(red ? 0.1f + 0.24f * shine + 0.25f * edge : 0.12f + 0.4f * edge + shine * 0.25f));
                 out.push_back(channel((pixel[0] - 112) / 32.0f));
+#endif
             }
         }
     }
@@ -47,34 +69,30 @@ Pixels hearts(const Pixels& source) {
 }
 
 // The selection is four corners, never a solid panel over the selected words.
-void light_shape(SDL_Renderer* renderer, const SDL_FRect& box, const std::array<float, 4>& look, SDL_Color ink) {
+template <typename Fill, typename Triangle>
+void light_shape(const SDL_FRect& box, const std::array<float, 4>& look, Fill&& fill, Triangle&& triangle) {
     const float left = box.x, right = left + box.w, top = box.y, bottom = top + box.h;
     const float x = left + box.w / 2, y = top + box.h / 2;
     const float thick = std::max(1.0f, look[0] * look[3]);
-    colour(renderer, ink);
     if (look[2] > 0) {
         const float arm = std::min({look[0] * look[2], box.w / 2, box.h / 2});
         for (const float a : {left, right - arm}) {
             for (const float b : {top, bottom - thick}) {
                 const SDL_FRect line{a, b, arm, thick};
-                SDL_RenderFillRectF(renderer, &line);
+                fill(line);
             }
         }
         for (const float a : {left, right - thick}) {
             for (const float b : {top, bottom - arm}) {
                 const SDL_FRect line{a, b, thick, arm};
-                SDL_RenderFillRectF(renderer, &line);
+                fill(line);
             }
         }
         return;
     }
-    const auto triangle = [&](SDL_FPoint a, SDL_FPoint b, SDL_FPoint c) {
-        const SDL_Vertex corners[] = {{a, ink, {}}, {b, ink, {}}, {c, ink, {}}};
-        SDL_RenderGeometry(renderer, nullptr, corners, 3, nullptr, 0);
-    };
     if (look[2] == 0) {
         const SDL_FRect line{left, y - thick / 2, box.w, thick};
-        SDL_RenderFillRectF(renderer, &line);
+        fill(line);
         triangle({x, top}, {x + box.h / 2, y}, {x, bottom});
         triangle({x, top}, {x - box.h / 2, y}, {x, bottom});
     } else if (look[3] < 2.5f) {
@@ -157,12 +175,21 @@ void SdlFlat::make(Graphics::Texture& texture, const void* pixels, bool surface)
     if (!texture.name) texture.name = next();
     if (surface) texture.framebuffer = texture.name;
     Image& image = images_[texture.name];
+#if defined(BEYOND_CTR_GRAPHICS)
+    ctr::discard(image.texture.get());
+#endif
     if (image.texture && SDL_GetRenderTarget(renderer_) == image.texture.get()) target(0);
     image.texture.reset();
     const Area all = texture.detail.pixels({0, 0, texture.width, texture.height});
     const bool small = texture.small && !surface;
+#if defined(__3DS__)
+    // Both the chip and the room builder read the tile sheet through SDL_RenderReadPixels.
+    constexpr auto access = SDL_TEXTUREACCESS_TARGET;
+#else
+    const auto access = surface ? SDL_TEXTUREACCESS_TARGET : SDL_TEXTUREACCESS_STATIC;
+#endif
     image.texture.reset(SDL_CreateTexture(renderer_, small ? SDL_PIXELFORMAT_RGB565 : SDL_PIXELFORMAT_RGBA32,
-                                          surface ? SDL_TEXTUREACCESS_TARGET : SDL_TEXTUREACCESS_STATIC, all.width, all.height));
+                                          access, all.width, all.height));
     if (!image.texture) {
         texture.framebuffer = 0;  // A failed surface must not accept a drawing target.
         log_line("SDL: cannot make a %d x %d texture: %s", all.width, all.height, SDL_GetError());
@@ -181,6 +208,9 @@ void SdlFlat::remove(uint32_t name) {
         remove(page);
     }
     Image& image = images_[name];
+#if defined(BEYOND_CTR_GRAPHICS)
+    ctr::discard(image.texture.get());
+#endif
     if (image.texture && SDL_GetRenderTarget(renderer_) == image.texture.get()) target(0);
     if (image.decode) pages_ -= image.bytes;
     image = {};
@@ -195,6 +225,10 @@ size_t SdlFlat::memory() const {
 
 void SdlFlat::fill(uint32_t name, const Area& part, const void* pixels, bool small) {
     const SDL_Rect box{part.x, part.y, part.width, part.height};
+#if defined(BEYOND_CTR_GRAPHICS)
+    ctr::resolve(name, images_[name].texture.get());
+    ctr::changed(images_[name].texture.get(), part.y, part.height);
+#endif
     if (SDL_UpdateTexture(images_[name].texture.get(), &box, pixels, part.width * (small ? 2 : 4))) log_line("SDL: %s", SDL_GetError());
 }
 
@@ -254,6 +288,46 @@ uint32_t SdlFlat::colours(uint32_t source, uint32_t table, const std::array<floa
 }
 
 #if defined(__3DS__)
+// The large letter sheets exceed the chip's 1024-pixel limit. Read them before the heap fragments.
+// Keep coverage at half resolution, leaving the glyph positions and advances in logical pixels.
+void SdlFlat::prepare_letters(Graphics& graphics, int texture, std::string_view sheet) {
+    if (sheet != "sNovaSans" && sheet != "sNovaSerif") return;
+    auto& page = graphics.textures_[graphics.slot_of(texture)];
+    if ((page.width <= 1024 && page.height <= 1024) || page.width % 2 || page.height % 2) return;
+    auto& image = graphics.flat_->images_[page.name];
+    Pixels pixels;
+    if (!image.decode(pixels) || pixels.width != page.width || pixels.height != page.height) return;
+    const int width = page.width / 2, height = page.height / 2;
+    std::vector<uint8_t> alpha(static_cast<size_t>(width) * static_cast<size_t>(height));
+    size_t i = 0;
+    for (int y = 0; y < page.height; y += 2) {
+        const auto* top = pixels.rgba.data() + static_cast<size_t>(y * page.width) * 4 + 3;
+        const auto* bottom = top + page.width * 4;
+        for (int x = 0; x < page.width * 4; x += 8) {
+            alpha[i++] = static_cast<uint8_t>((top[x] + top[x + 4] + bottom[x] + bottom[x + 4] + 2) / 4);
+        }
+    }
+    page.detail = {0.5f, 0.5f};
+#if defined(__3DS__)
+    image.glyphs = true;
+#endif
+    image.decode = [width, height, alpha = std::move(alpha)](Pixels& out) {
+        out.width = width;
+        out.height = height;
+        out.rgba.assign(alpha.size() * 4, 255);
+        for (size_t j = 0; j < alpha.size(); ++j) out.rgba[j * 4 + 3] = alpha[j];
+        return true;
+    };
+}
+
+void Graphics::read_tile(int texture, const Area& part, uint32_t* pixels) {
+    auto& flat = *flat_;
+    auto* before = SDL_GetRenderTarget(flat.renderer_);
+    const auto& page = textures_[slot_of(texture)];
+    if (flat.picture(page, false)) flat.read(page.name, part, reinterpret_cast<uint8_t*>(pixels));
+    SDL_SetRenderTarget(flat.renderer_, before);
+}
+
 // The tile page and its temporary PNG fit together while the heap is still in large pieces. By the time the
 // first room opens, even ten free megabytes can be too fragmented for the four-megabyte SDL texture.
 // Count it in the same budget and evict it last. No extra copy or permanent reservation outside the cache.
@@ -262,26 +336,40 @@ void SdlFlat::prepare_tiles(Graphics& graphics, int texture) {
     const auto& page = graphics.textures_[graphics.slot_of(texture)];
     if (flat.picture(page, false)) flat.images_[page.name].last = UINT64_MAX;
 }
+
+// The builder needs large temporary arrays. Give it the space used by replaceable
+// sprite pages, keeping the pinned tiles it will sample.
+void SdlFlat::before_room(Graphics& graphics) {
+    graphics.flat_->trim(0);
+}
 #endif
+
+void SdlFlat::trim(size_t limit) {
+    while (pages_ > limit) {
+        Image* oldest = nullptr;
+        for (Image& other : images_) {
+            if (other.decode && other.texture && other.last != UINT64_MAX && (!oldest || other.last < oldest->last)) oldest = &other;
+        }
+        if (!oldest) break;
+        pages_ -= oldest->bytes;
+#if defined(BEYOND_CTR_GRAPHICS)
+        ctr::discard(oldest->texture.get());
+#endif
+        oldest->texture.reset();
+        oldest->bytes = 0;
+    }
+}
 
 // Discard pages before decoding the next. Surfaces and pictures made by scripts are never evicted.
 SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
     Image& image = images_[texture.name];
     if (image.last != UINT64_MAX) image.last = ++clock_;
     if (image.texture || !image.decode) return image.texture.get();
-    const size_t bytes = texture.bytes() * (heart ? kHearts : 1);
-    while (pages_ && pages_ + bytes > kBudget) {
-        Image* oldest = nullptr;
-        for (Image& other : images_) {
-            if (other.decode && other.texture && (!oldest || other.last < oldest->last)) oldest = &other;
-        }
-        if (!oldest) break;
-        pages_ -= oldest->bytes;
-        oldest->texture.reset();
-        oldest->bytes = 0;
-    }
+    const Area size = texture.detail.pixels({0, 0, texture.width, texture.height});
+    const size_t bytes = static_cast<size_t>(size.width) * static_cast<size_t>(size.height) * 4 * (heart ? kHearts : 1);
+    trim(kBudget - std::min(kBudget, bytes));
     Pixels page;
-    if (!image.decode(page) || page.width != texture.width || page.height != texture.height) {
+    if (!image.decode(page) || page.width != size.width || page.height != size.height) {
         log_line("SDL: cannot read a %d x %d page", texture.width, texture.height);
         return nullptr;
     }
@@ -305,6 +393,9 @@ bool SdlFlat::target(uint32_t name) {
 
 void SdlFlat::read(uint32_t name, const Area& part, uint8_t* pixels) {
     const SDL_Rect box{part.x, part.y, part.width, part.height};
+#if defined(BEYOND_CTR_GRAPHICS)
+    ctr::resolve(name, images_[name].texture.get());
+#endif
     if (!target(name) || SDL_RenderReadPixels(renderer_, &box, SDL_PIXELFORMAT_RGBA32, pixels, part.width * 4)) {
         log_line("SDL: cannot read a surface: %s", SDL_GetError());
     }
@@ -358,7 +449,18 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
     const auto& state = command.state;
     const auto& canvas = graphics.textures_[static_cast<size_t>(state.target)];
     if (!target(canvas.name)) return;
+#if defined(BEYOND_CTR_GRAPHICS)
+    SDL_Texture* output = images_[canvas.name].texture.get();
+    const auto software = [&] {
+        ctr::resolve(canvas.name, output);
+        ctr::changed(output, 0, canvas.height);
+    };
+#endif
     if (command.kind == Command::kClear) {
+#if defined(BEYOND_CTR_GRAPHICS)
+        if (ctr::clear(canvas.name, output, command.first)) return;
+        software();
+#endif
         colour(renderer_, colour_of(command.first));
         SDL_RenderClear(renderer_);
         return;
@@ -401,19 +503,61 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
         const auto area = uniform(0), look = uniform(1), fill_colour = uniform(2), line = uniform(3), light = uniform(4), shape = uniform(5);
         const auto a = point(area[0], area[1]), b = point(area[2], area[3]);
         const SDL_FRect bounds{std::min(a.x, b.x), std::min(a.y, b.y), std::abs(b.x - a.x), std::abs(b.y - a.y)};
-        if (name == "shd_NovaShade") colour(renderer_, colour_of(source->colour));
-        else if (name == "shd_NovaLight") {
-            return light_shape(renderer_, bounds, look, {channel(light[0]), channel(light[1]), channel(light[2]), channel(look[1])});
-        } else if (name == "shd_NovaWritten") colour(renderer_, {218, 196, 155, channel(look[1])});
-        else colour(renderer_, {channel(fill_colour[0]), channel(fill_colour[1]), channel(fill_colour[2]), channel(fill_colour[3] * look[1])});
+        SDL_Color ink;
+        if (name == "shd_NovaShade") ink = colour_of(source->colour);
+        else if (name == "shd_NovaLight") ink = {channel(light[0]), channel(light[1]), channel(light[2]), channel(look[1])};
+        else if (name == "shd_NovaWritten") ink = {218, 196, 155, channel(look[1])};
+        else ink = {channel(fill_colour[0]), channel(fill_colour[1]), channel(fill_colour[2]), channel(fill_colour[3] * look[1])};
+        const bool border = line[3] > 0 && shape[2] > 0;
+        const SDL_Color edge{channel(line[0]), channel(line[1]), channel(line[2]), channel(line[3] * look[1])};
+#if defined(BEYOND_CTR_GRAPHICS)
+        // The HUD, prompts and selection corners can all stay on the chip. Pulling back the whole
+        // top screen for a single line would also make every following glyph a software draw.
+        const auto& white = graphics.textures_[graphics.slot_of(graphics.white_)];
+        const SDL_FPoint uv{white.white_u, white.white_v};
+        SDL_Vertex corners[8 * 4];  // at most four pairs of selection arms
+        unsigned many = 0;
+        const auto vertex = [&](float x, float y, SDL_Color value) { corners[many++] = {{x, y}, value, uv}; };
+        const auto rect = [&](const SDL_FRect& r, SDL_Color value) {
+            if (r.w <= 0 || r.h <= 0) return;
+            vertex(r.x, r.y, value);
+            vertex(r.x + r.w, r.y, value);
+            vertex(r.x + r.w, r.y + r.h, value);
+            vertex(r.x, r.y + r.h, value);
+        };
+        if (name == "shd_NovaLight") {
+            light_shape(bounds, look, [&](const SDL_FRect& r) { rect(r, ink); }, [&](SDL_FPoint x, SDL_FPoint y, SDL_FPoint z) {
+                for (auto v : {x, y, z, z}) vertex(v.x, v.y, ink);
+            });
+        } else {
+            rect(bounds, ink);
+            if (border) {
+                for (const float x : {bounds.x, bounds.x + bounds.w - 1}) rect({x, bounds.y, 1, bounds.h}, edge);
+                for (const float y : {bounds.y, bounds.y + bounds.h - 1}) rect({bounds.x + 1, y, bounds.w - 2, 1}, edge);
+            }
+        }
+        if (!many || ctr::draw(canvas.name, output, renderer_, images_[white.name].texture.get(), corners, many, box, blend, false)) return;
+        software();
+#endif
+        colour(renderer_, ink);
+        if (name == "shd_NovaLight") {
+            return light_shape(bounds, look, [&](const SDL_FRect& r) { SDL_RenderFillRectF(renderer_, &r); },
+                               [&](SDL_FPoint x, SDL_FPoint y, SDL_FPoint z) {
+                                   const SDL_Vertex triangle[] = {{x, ink, {}}, {y, ink, {}}, {z, ink, {}}};
+                                   SDL_RenderGeometry(renderer_, nullptr, triangle, 3, nullptr, 0);
+                               });
+        }
         SDL_RenderFillRectF(renderer_, &bounds);
-        if (line[3] > 0 && shape[2] > 0) {
-            colour(renderer_, {channel(line[0]), channel(line[1]), channel(line[2]), channel(line[3] * look[1])});
+        if (border) {
+            colour(renderer_, edge);
             SDL_RenderDrawRectF(renderer_, &bounds);
         }
         return;
     }
     if (command.kind == Command::kLines) {
+#if defined(BEYOND_CTR_GRAPHICS)
+        software();
+#endif
         for (uint32_t i = 0; i + 1 < command.count; i += 2) {
             colour(renderer_, colour_of(source[i].colour));
             const auto a = point(source[i].x, source[i].y), b = point(source[i + 1].x, source[i + 1].y);
@@ -455,6 +599,20 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
             }
             vertices_[i] = {point(v.x, v.y), tint, {u, std::clamp(v.v, 0.0f, 1.0f)}};
         }
+#if defined(BEYOND_CTR_GRAPHICS)
+        const bool mask = images_[texture.name].glyphs;
+        if (ctr::draw(canvas.name, output, renderer_, image, vertices_.data(), count, box, blend, smooth, mask)) continue;
+        ctr::resolve(texture.name, image);
+        ctr::resolve(canvas.name, output);
+        if (command.block) {
+            float first = vertices_[0].position.y, last = first;
+            for (const auto& vertex : vertices_) {
+                first = std::min(first, vertex.position.y);
+                last = std::max(last, vertex.position.y);
+            }
+            ctr::changed(output, static_cast<int>(first), static_cast<int>(last - first));
+        } else ctr::changed(output, 0, canvas.height);
+#endif
         if (software_ && command.block) {
             draw_tiles(renderer_, image, vertices_.data(), count);
             continue;

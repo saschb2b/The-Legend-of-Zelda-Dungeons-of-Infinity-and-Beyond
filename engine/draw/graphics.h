@@ -158,6 +158,9 @@ public:
     void copy(int surface, int x, int y, int source, const Area& part);
     // Gives the pixels of a part, 4 bytes each, row by row from the top. Waits for the graphics processor, so not in every picture.
     void read(int surface, const Area& part, uint8_t* rgba);
+#if defined(__3DS__)
+    void read_tile(int texture, const Area& part, uint32_t* pixels);
+#endif
     // The same as it was after the last submit(). What has been noted down since then waits, so no target has to be entered again.
     void read_sent(int surface, const Area& part, uint8_t* rgba);
 
