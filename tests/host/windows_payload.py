@@ -14,15 +14,15 @@ FILES = {GAME, 'LICENSE.txt', SDK, 'licenses/EULA.txt', 'licenses/EOS/ThirdParty
 
 def check(directory, scratch):
     setup = directory / (BASE + '-Setup.exe')
-    listing = subprocess.check_output(['7z', 'l', '-slt', '-ba', '--', setup], text=True)
+    listing = subprocess.check_output(['7z', 'l', '-tnsis', '-sccUTF-8', '-slt', '-ba', '--', setup], encoding='utf-8-sig')
     names = [line[7:].replace('\\', '/') for line in listing.splitlines() if line.startswith('Path = ')]
     if sorted(names) != sorted(FILES | {PLUGIN}):
-        raise ValueError('Unexpected or missing installer files')
+        raise ValueError(f'Unexpected or missing installer files. Found {names!r}')
     with zipfile.ZipFile(directory / (BASE + '.zip')) as archive:
         if sorted(archive.namelist()) != sorted(FILES | {'recomplauncher.json'}):
             raise ValueError('Unexpected or missing portable files')
         for name in names:
-            data = subprocess.check_output(['7z', 'x', '-so', '-bsp0', setup, '--', name])
+            data = subprocess.check_output(['7z', 'x', '-tnsis', '-so', '-bsp0', setup, '--', str(Path(name))])
             if not data or (name != PLUGIN and data != archive.read(name)):
                 raise ValueError(f'Empty or different file in installer: {name}')
             if name in (GAME, SDK, PLUGIN):
