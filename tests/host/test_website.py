@@ -34,6 +34,11 @@ class Request(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path, _, search = self.path.partition('?')
+        # A browser may cancel these requests as soon as the test opens another page or closes the trailer.
+        if path.startswith('/nobody/embed/'):
+            return self.answer(b'<!doctype html>', 'text/html')
+        if path == '/favicon.ico':
+            return self.answer(b'', 'image/x-icon')
         file = {'/umami.js': EAR, '/test.html': Path(__file__).with_name('website.html')}.get(path, WEB / path[1:])
         if path == '/elsewhere.html':
             file = self.server.pages / 'index.html'
@@ -46,6 +51,8 @@ class Request(http.server.SimpleHTTPRequestHandler):
             data = data.replace(b'/index.html?from=here', b'/ja/index.html?from=here')
         if file.name == 'index.html':
             data = with_ear(data)
+            if search == 'packages=withdrawn':
+                data = data.replace(b'data-cia="1.2.3-beta.4"', b'data-cia="4.0.0"')
         if path == '/elsewhere.html':
             data = data.replace(b'"statistics.js"', b'"statistics.js?elsewhere"')
         if path == '/statistics.js' and search != 'elsewhere':

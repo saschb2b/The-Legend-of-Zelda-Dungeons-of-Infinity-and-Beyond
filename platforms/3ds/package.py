@@ -86,8 +86,8 @@ def package(build, version, program, out):
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=build.ROOT, text=True).strip()
     if os.environ.get('GITHUB_SHA', commit) != commit:
         raise ValueError('The checkout changed since the New 3DS job began')
-    if os.environ.get('GITHUB_ACTIONS'):
-        build.number_anew(work)
+    # A previous build in the same folder can give new script names different numbers from a clean release build.
+    build.number_anew(work)
     additions_file = pack(build.ROOT / 'game', work)
     binary = compile_game(build, work, version)
     rules = work / 'scripts/rules.txt'

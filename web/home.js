@@ -247,7 +247,7 @@ const pickers = $$('[name=platform]');
 // FBI downloads an installable title directly. A ZIP belongs to the Homebrew Launcher and cannot be scanned.
 async function homeMenu(show) {
   const box = $('#fbi'), link = $('#cia'), canvas = $('#fbi canvas');
-  box.hidden = !show || !newest[cia] || newest[cia] !== newest[systems.n3ds.file];
+  box.hidden = !show;
   if (box.hidden) {
     link.removeAttribute('href');
     return;
@@ -276,13 +276,15 @@ function choose() {
   const {title, details, file, page, label, others, how, note, guide: manual} = systems[selected.value];
   $('#package').textContent = title || selected.parentElement.textContent;
   $('#details').textContent = details;
-  first.textContent = note || usual;
+  const launcher = selected.value === 'n3ds';
+  const pair = launcher && newest[cia] && newest[cia] === newest[file];
+  first.textContent = launcher && !pair ? words.n3ds_zip : note || usual;
   get.hidden = !file && !page;
   get.textContent = label || '';
   get.href = page || address(file);
   guide.hidden = get.hidden;
   guide.href = `https://github.com/${repo}/blob/main/docs/` + (manual || 'PLATFORMS.md#' + how);
-  homeMenu(selected.value === 'n3ds');
+  homeMenu(pair);
   also.hidden = !others;
   if (others) {
     const stop = document.documentElement.matches(':lang(ja), :lang(zh)') ? '。' : '.';
@@ -301,6 +303,8 @@ fetch(`https://api.github.com/repos/${repo}/releases?per_page=20`)
     for (const file of [cia, ...Object.values(systems).map(system => system.file).filter(Boolean)]) {
       const release = published.find(r => r.assets.some(asset => asset.name === file && asset.state === 'uploaded'));
       if (release) newest[file] = release.tag_name.slice(1);
+      // If the listing includes our fallback release, it can also tell us that its installer was withdrawn.
+      else if (file === cia && published.some(r => r.tag_name === 'v' + newest[cia])) newest[cia] = '';
     }
     choose();
   }).catch(() => {});

@@ -126,6 +126,7 @@
   "controls.n3ds_details": "仅支持 New 3DS、New 3DS XL 和 New 2DS XL。请将你的原版 zeldadoi.port 复制到 SD 卡的 /3ds/beyond/ 目录。",
   "controls.n3ds_label": "下载 Homebrew Launcher 版 ZIP",
   "controls.n3ds_data": "使用 Homebrew Launcher 时，请将 ZIP 解压到 SD 卡根目录。两种版本均为实验版，存档通用。",
+  "controls.n3ds_zip": "实验版。请将 ZIP 解压到 SD 卡根目录，然后从 Homebrew Launcher 启动游戏。",
   "controls.vita_details": "安装 VPK 后，将原版游戏文件放入 ux0:data/dungeons-of-infinity-and-beyond/ 目录。",
   "controls.vita_label": "下载 VPK",
   "controls.wiiu_details": "使用 Aroma 时，将 ZIP 解压到 SD 卡根目录，再将原版游戏文件放到 /wiiu/apps/dungeons-of-infinity-and-beyond/ 目录下，与 beyond.wuhb 放在一起。",

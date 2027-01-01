@@ -126,6 +126,7 @@
   "controls.n3ds_details": "New 3DS, New 3DS XL, New 2DS XL 전용입니다. 원본 zeldadoi.port 파일을 SD 카드의 /3ds/beyond/ 폴더에 복사하세요.",
   "controls.n3ds_label": "Homebrew Launcher용 ZIP 다운로드",
   "controls.n3ds_data": "Homebrew Launcher를 쓰려면 SD 카드 최상위 폴더에 ZIP을 풀어 주세요. 두 버전 모두 시험판이며 저장 데이터를 공유합니다.",
+  "controls.n3ds_zip": "시험판입니다. SD 카드 최상위 폴더에 ZIP을 풀고 Homebrew Launcher에서 게임을 시작하세요.",
   "controls.vita_details": "VPK를 설치하고 원본 게임 파일을 ux0:data/dungeons-of-infinity-and-beyond/ 폴더에 넣으세요.",
   "controls.vita_label": "VPK 다운로드",
   "controls.wiiu_details": "Aroma를 사용하는 경우 SD 카드 최상위 폴더에 ZIP을 풀고 /wiiu/apps/dungeons-of-infinity-and-beyond/ 폴더에 있는 beyond.wuhb 옆에 원본 게임 파일을 넣으세요.",
