@@ -166,8 +166,7 @@ function NovaInventory_CanEquip() {
 }
 
 // Without enough magic a ring, the cape and a medallion only make a sound
-function NovaInventory_CanUse() {
-    var item = NovaInventory_Selected();
+function NovaInventory_CanUse(item = NovaInventory_Selected()) {
     return item.ItemClass != -1 && global.ItemData[item.ItemClass].CanUse && Item_CanUse(item.ItemClass, item.ItemIndex) && NovaInventory_HasMagic(item.ItemClass);
 }
 
@@ -180,9 +179,7 @@ function NovaInventory_HasMagic(item_class) {
         case ItemClass.Medallion: needs = MAGICAMOUNT_QUARTER; break;
         default: return true;
     }
-    var used = MagicUse(needs);
-    global.Inventory.ItemData[ItemClass.Magic].Amount += used;
-    return used > 0;
+    return MagicUse(needs, true) > 0;
 }
 
 // What can be done with the chosen thing, as the list of actions has it. Over the HD-2D picture its text is always there, so that needs none
@@ -190,7 +187,24 @@ function NovaInventory_Actions() {
     var item = NovaInventory_Selected();
     if (item.ItemClass == -1) return [false, false, false, false];
     return [NovaInventory_CanEquip(), NovaInventory_CanUse(),
-        (global.ItemData[item.ItemClass].CanDrop && !oLink.InDoor_Facing) || (item.ItemClass == ItemClass.Sword && global.Level.Index == DungeonLevel.Start), !NovaPartyWire_SeesHD()];
+        NovaInventory_CanDrop(item), !NovaPartyWire_SeesHD()];
+}
+
+// Both the sword button and its picture ask this before putting down what Link carries.
+function NovaInventory_CanPutDown() {
+    var held = oLink.ItemHolding;
+    if (held == noone || !instance_exists(held) || oLink.InDoor_Facing) return false;
+    switch (held.object_index) {
+        case oBomb: return !held.Red;
+        case oOrb:
+        case oGem:
+        case oWishStone: return true;
+    }
+    return false;
+}
+
+function NovaInventory_CanDrop(item) {
+    return (global.ItemData[item.ItemClass].CanDrop && !oLink.InDoor_Facing) || (item.ItemClass == ItemClass.Sword && global.Level.Index == DungeonLevel.Start);
 }
 
 function NovaInventory_CanAct() {
@@ -230,8 +244,8 @@ function NovaInventory_OpenMenu() {
     audio_play_sound(Sound_TextDone, 1, false);
 }
 
-function NovaInventory_Equip() {
-    global.Inventory.SlotEquiped = [Cells[Cell][0], Cells[Cell][1]];
+function NovaInventory_Equip(cell = Cells[Cell]) {
+    global.Inventory.SlotEquiped = [cell[0], cell[1]];
     audio_play_sound(Sound_TextDone, 1, false);
 }
 

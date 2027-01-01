@@ -1,0 +1,223 @@
+// The parchment and the inventory on the lower display. Coordinates are in the lower window only. A tap never touches the controls on the upper one.
+
+function NovaCompanion_Draw() {
+    var panel = global.NovaCompanion;
+    if (panel == undefined) {
+        if (!instance_exists(oHUD) || !instance_exists(oLink) || !is_struct(global.Level)) return;
+        panel = {visible: false, picture: -1, map: NovaPartyMap_New(), tap: -1, page: NovaInventoryPage.Items, bag: -1, selected: undefined, cursor: NovaUI_NewCursor()};
+        global.NovaCompanion = panel;
+        NovaWindow_SetCompanion(true);
+    }
+    var frame = NovaWindow_CompanionFrame();
+    panel.visible = frame != undefined;
+    if (!panel.visible) {
+        if (surface_exists(panel.picture)) surface_free(panel.picture);
+        panel.picture = -1;
+        NovaPartyMap_Free(panel.map);
+        return;
+    }
+    var scale = min(frame[0] / 376, frame[1] / 300), width = frame[0] / scale, height = frame[1] / scale;
+    panel.x = frame[2] / scale;
+    panel.y = frame[3] / scale;
+    panel.picture = NovaUI_BeginSurface(panel.picture, frame[0], frame[1], 0, 0, scale);
+    draw_clear_alpha(#100E18, 1);
+    global.NovaUI.lettering = global.NovaMenuText;
+    if (instance_exists(oLink) && instance_exists(oHUD) && instance_exists(oCamera) && is_struct(global.Level) && global.Level.RoomCount > 0) {
+        var right = clamp(width * 0.39, 154, 189), left = width - right - 6;
+        NovaCompanion_Map(panel, left, height, scale);
+        var can = NovaCompanion_CanPlay();
+        NovaCompanion_Faces(left, 6, right, 64, can);
+        NovaCompanion_Items(panel, left, 76, right, height - 82, can);
+    }
+    NovaUI_EndSurface();
+    NovaWindow_ShowCompanion(panel.picture);
+}
+
+function NovaCompanion_Hit(panel, x, y, width, height) {
+    return panel.x >= x && panel.x < x + width && panel.y >= y && panel.y < y + height;
+}
+
+function NovaCompanion_Map(panel, width, height, scale) {
+    var map = panel.map, size = [round(width * scale), round(height * scale), scale];
+    if (map.asked == undefined || map.hidden != global.MapHidden || map.floor_index != global.Level.Index || abs(current_time - map.asked) >= 100) {
+        NovaPartyMap_Ask(map);
+        map.floor_index = global.Level.Index;
+    }
+    if (!surface_exists(map.sheet) || map.view.seen != map.seen || !array_equals(map.view.size, size)) NovaPartyMap_Paint(map, size, true);
+    var open = instance_exists(oMap), lift = 0;
+    if (open && NovaCompanion_Rise()) with (oMap) lift = NovaCompanion_Lift();
+    if (lift > 0) NovaUI_Button(width / 2 - 46, height / 2 - 16, 92, 32, Say("menus.hint.close"), false, 1.15, lift);
+    if (lift < 1) {
+        NovaUI_Begin(0, -lift * height * scale, scale);
+        NovaUI_DrawSurface(map.sheet, 0, 0, 1);
+        if (!map.hidden) {
+            if (NovaParty_IsOn()) NovaPartyMap_DrawHeads(map);
+            else with (map) NovaMap_DrawLink(view, 0);
+        }
+        NovaUI_End();
+    }
+    if ((open || NovaCompanion_CanPlay()) && NovaCompanion_Hit(panel, 0, 0, width, height)) NovaCompanion_Tap(NovaCompanionTap.Map);
+}
+
+// Read the actual bindings, including printed labels, SNES positions and remapping. Reuse the interaction already found this step.
+// Asking Interact a second time could change which solid is found first on one device of a party.
+function NovaCompanion_Faces(x, y, width, height, can) {
+    NovaUI_Panel(x, y, width, height);
+    var buttons = array_create(4, undefined), rows = NovaRemap_Items(Input_Index.Gamepad);
+    for (var i = 0; i < array_length(rows); i++) {
+        var row = rows[i];
+        if (row.kind != "action") continue;
+        var binding = NovaRemap_Binding(row.verb, Input_Index.Gamepad);
+        if (binding.__type != "gamepad button" || binding.__value < gp_face1 || binding.__value > gp_face4) continue;
+        var side = NovaGlyph_Part(binding);
+        buttons[side] = {verb: row.verb, label: row.label, binding: binding};
+    }
+    var wide = (width - 6) / 4;
+    for (var i = 0; i < 4; i++) {
+        var button = buttons[i];
+        var px = x + 3 + wide * (i + 0.5), py = y + 18;
+        if (button == undefined) {
+            NovaUI_ButtonPicture(global.NovaGlyphs[NovaPad_Kind()][i], px, py, 28, NovaQuiet, 0.42, false);
+            continue;
+        }
+        var verb = button.verb, label = button.label, held = input_check(verb), item = undefined;
+        var carrying = instance_exists(oLink.ItemHolding);
+        if (verb == "action") {
+            var motion = oRender.NovaContext;
+            label = carrying ? Say("play.do.throw") : motion.action != "" ? NovaPrompt_Word(motion.action) : Say("play.do.run");
+        } else if (verb == "item" && !carrying && Inventory_ItemIsEquiped) item = Inventory_EquipedItem;
+        else if (verb == "sword") {
+            if (carrying) label = NovaInventory_CanPutDown() ? Say("play.bag.drop") : "";
+            else if (global.Inventory.ItemData[ItemClass.Sword].Owns) item = {ItemClass: ItemClass.Sword, ItemIndex: global.Inventory.ItemData[ItemClass.Sword].Index};
+        }
+        var lit = can && label != "" && !(verb == "item" && item == undefined), alpha = lit || held ? 1 : 0.42;
+        if (held) NovaSoft_Draw(NovaSoft.Pool, px - 21, py - 21, 42, 42, NovaGold, 0.8);
+        NovaUI_ButtonPicture(NovaGlyph(button.binding), px, py, held ? 31 : 28, held ? NovaGold : NovaCream, alpha, held);
+        if (item != undefined && item.ItemClass >= 0) {
+            NovaItems_DrawThing(item.ItemClass, item.ItemIndex, {x: px - 13, y: y + 32, size: 26}, 0, alpha);
+        } else if (label != "") {
+            var font_size = NovaUI_Fitting(label, wide - 3, 1.05);
+            NovaUI_Text(px, y + 45 - 7.5 * font_size, label, font_size, held ? NovaGold : NovaCream, 0.5, alpha);
+        }
+    }
+}
+
+function NovaCompanion_Choose(panel, cell) {
+    var item = global.Inventory.Bags[cell[0]].Slots[cell[1]];
+    panel.selected = {cell: cell, kind: item.ItemClass, frame: item.ItemIndex};
+}
+
+// If a use, a gift or the wizard moved something else into this slot, a second tap cannot discard the newcomer.
+function NovaCompanion_Selected(panel) {
+    var chosen = panel.selected;
+    if (chosen == undefined) return undefined;
+    var cell = chosen.cell, item = global.Inventory.Bags[cell[0]].Slots[cell[1]];
+    if (item.ItemClass == chosen.kind && item.ItemIndex == chosen.frame && !item.Locked) return item;
+    panel.selected = undefined;
+    return undefined;
+}
+
+function NovaCompanion_Items(panel, x, y, width, height, can) {
+    var across = (width - 10) / 4, step = min(across, (height - 96) / 4), size = step - 3, start = x + 5 + (across - size) / 2;
+    var bottom = y + height, bags_y = bottom - 50 - step, grid_y = y + 29;
+    NovaUI_Panel(x, y, width, bags_y - y - 10);
+    NovaUI_Panel(x, bags_y - 4, width, step + 5);
+    var titles = SayAll("play.bag.pages");
+    for (var i = 0; i < 2; i++) {
+        var page = i == 0 ? NovaInventoryPage.Items : NovaInventoryPage.Gear, label = titles[page];
+        var px = x + i * width / 2, chosen = panel.bag < 0 && panel.page == page;
+        var extent = min(12, (width / 2 - 13) / NovaUI_HeadingWidth(label, 1));
+        NovaUI_Heading(px + width / 4, y + 6, label, extent, 0.5, 1, chosen ? NovaGold : NovaQuiet);
+        NovaUI_Line(px + 7, y + 22, width / 2 - 14, chosen ? 1 : 0.24, chosen ? NovaGold : NovaQuiet);
+        if (can && NovaCompanion_Hit(panel, px, y, width / 2, 26)) {
+            panel.page = page;
+            panel.bag = -1;
+            panel.selected = undefined;
+        }
+    }
+    var bags = [InventoryBag.Bombs, InventoryBag.Gems, InventoryBag.Food, InventoryBag.Pendants];
+    if (panel.bag >= 0 && !global.Inventory.Bags[panel.bag].Owns) {
+        panel.bag = -1;
+        panel.selected = undefined;
+    }
+    for (var i = 0; i < 4; i++) {
+        var bag = bags[i], cell = [InventoryBag.Main, bag], px = start + i * across;
+        var slot = global.Inventory.Bags[InventoryBag.Main].Slots[bag], owned = global.Inventory.Bags[bag].Owns;
+        NovaCompanion_Place(panel, cell, px, bags_y, size, panel.bag == bag, NovaItems_Missing(NovaInventoryPage.Bags, i), owned ? Inventory_CountBagItems(bag) : -1);
+        if (can && owned && slot.ItemClass >= 0 && NovaCompanion_Hit(panel, px - (across - size) / 2, bags_y - 1.5, across, step)) {
+            panel.bag = panel.bag == bag ? -1 : bag;
+            panel.selected = undefined;
+            if (panel.bag >= 0 && global.Inventory.Bags[bag].Slots[0].ItemClass >= 0) NovaCompanion_Choose(panel, [bag, 0]);
+        }
+    }
+    var cells = panel.bag >= 0 ? NovaInventory_BagCells(panel.bag) : NovaInventory_CellsOf(panel.page);
+    var gear = panel.bag < 0 && panel.page == NovaInventoryPage.Gear, count = array_length(cells);
+    NovaCompanion_Selected(panel);
+    var columns = gear ? 3 : 4, space = (bags_y - 17 - grid_y - size) / 2;
+    for (var i = 0; i < (panel.bag < 0 && !gear ? 10 : count); i++) {
+        var px = start + (i mod columns) * across + (gear ? across / 2 : 0), py = grid_y + (i div columns) * space;
+        if (i >= count) {
+            NovaUI_Slot(px, py, size, false, 0.26);
+            continue;
+        }
+        var cell = cells[i], slot = global.Inventory.Bags[cell[0]].Slots[cell[1]], held = slot.ItemClass >= 0 && array_equals(cell, global.Inventory.SlotEquiped);
+        NovaCompanion_Place(panel, cell, px, py, size, held, gear ? NovaItems_Missing(panel.page, i) : -1, slot.ItemClass < 0 ? -1 : NovaItems_Amount(slot));
+        if (can && slot.ItemClass >= 0 && NovaCompanion_Hit(panel, px - (across - size) / 2, py - 1.5, across, step)) {
+            NovaCompanion_Choose(panel, cell);
+            if (!held && global.ItemData[slot.ItemClass].CanEquip) NovaCompanion_Tap(NovaCompanion_Number(cell));
+        }
+    }
+    if (gear) {
+        var middle = x + width / 2, row = grid_y + 2 * space + size / 2 - 6;
+        NovaUI_Icon(sHUD_Icon_Attack, 0, middle - 34, row, 12);
+        NovaUI_Text(middle - 18, row - 2, string(oLink.AttackPoints), 1.05);
+        NovaUI_Icon(sHUD_Icon_Defense, 0, middle + 5, row, 12);
+        NovaUI_Text(middle + 21, row - 2, string(oLink.DefensePoints), 1.05);
+    }
+    NovaCompanion_Footer(panel, x, bottom - 43, width, can);
+}
+
+function NovaCompanion_Place(panel, cell, x, y, size, held, missing, count) {
+    var chosen = panel.selected != undefined && array_equals(cell, panel.selected.cell);
+    NovaUI_Slot(x, y, size, chosen || held);
+    var item = global.Inventory.Bags[cell[0]].Slots[cell[1]], place = {x: x, y: y, size: size};
+    if (item.ItemClass >= 0) {
+        NovaItems_DrawThing(item.ItemClass, item.ItemIndex, place, chosen, 1);
+        if (count > 0) NovaUI_Text(x + size - 2.5, y + size - 14.5, string(count), 0.91, c_white, 1);
+    } else if (missing >= 0) NovaItems_DrawThing(missing, 0, place, 0, 0.35, #0A0710);
+    if (chosen) NovaUI_Cursor(panel.cursor, x, y, size, size);
+}
+
+function NovaCompanion_Footer(panel, x, y, width, can) {
+    var item = NovaCompanion_Selected(panel), camera = NovaThird_Can() && NovaThird_Fits(), space = camera ? width - 49 : width;
+    var actions = item != undefined && (global.ItemData[item.ItemClass].CanUse || NovaInventory_CanDrop(item));
+    NovaUI_Panel(x, y, space, 43);
+    if (item != undefined || (panel.bag >= 0 && Inventory_CountBagItems(panel.bag) == 0)) {
+        var label = item == undefined ? Say("play.bag.empty") : Item_Name(item.ItemClass, item.ItemIndex, item.Amount);
+        var font_size = NovaUI_Fitting(label, space - 9, 1.05);
+        NovaUI_Text(x + space / 2, y + (actions ? 10 : 21) - font_size * 7.5, label, font_size, NovaGold, 0.5);
+    } else {
+        var items = global.Inventory.ItemData, middle = x + space / 2;
+        NovaUI_Icon(sItem_Rupee, 2, middle - 43, y + 13, 17);
+        NovaUI_Text(middle - 27, y + 13, string(items[ItemClass.Rupee].Amount), 1.05);
+        NovaUI_Icon(items[ItemClass.MasterKey].Owns[0] ? sItem_Key_Master : sItem_Key, 0, middle + 9, y + 13, 17);
+        NovaUI_Text(middle + 30, y + 13, string(items[ItemClass.Key].Amount), 1.05);
+    }
+    if (actions) {
+        var cell = panel.selected.cell;
+        for (var i = 0; i < 2; i++) {
+            var allowed = can && (i == 0 ? NovaInventory_CanUse(item) : NovaInventory_CanDrop(item));
+            var px = x + 3 + i * (space - 4) / 2, wide = (space - 8) / 2;
+            NovaUI_Button(px, y + 19, wide, 21, i == 0 ? Say("play.bag.use") : Say("play.bag.drop"), false, 0.96, allowed ? 1 : 0.36);
+            if (allowed && NovaCompanion_Hit(panel, px, y + 18, wide, 24)) NovaCompanion_Tap((i == 0 ? NovaCompanionTap.Use : NovaCompanionTap.Drop) + NovaCompanion_Number(cell));
+        }
+    }
+    if (camera) {
+        var px = x + width - 43, above = global.NovaCamera == 0;
+        NovaUI_Button(px, y, 43, 43, "", false, 1, can ? 1 : 0.5);
+        var word = Say("options.camera"), next = above ? Say("options.camera.2") : Say("options.camera.1");
+        NovaUI_Text(px + 21.5, y + 5, word, NovaUI_Fitting(word, 39, 0.85), NovaQuiet, 0.5);
+        NovaUI_Text(px + 21.5, y + 22, next, NovaUI_Fitting(next, 39, 0.97), NovaCream, 0.5);
+        if (can && NovaCompanion_Hit(panel, px, y, 43, 43)) NovaCompanion_Tap(NovaCompanionTap.Camera);
+    }
+}

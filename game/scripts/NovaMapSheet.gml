@@ -287,7 +287,7 @@ function NovaMap_DrawLink(view, lift) {
 // Over the finished picture, in pixels of the window. The sheet is held up from below
 function NovaMap_DrawOver() {
     var part = NovaUI_Ease(Alpha);
-    var lift = 16 * (1 - part);
+    var lift = NovaCompanion_Rise() ? (300 + NovaMapHigher) * (1 - NovaCompanion_Lift()) : 16 * (1 - part);
     NovaMenu_Backdrop(oRender.NovaFrame, part);
     NovaUI_BeginOver();
     // PAUSE closes the map too, but on the lower edge it would lie on the rooms, and B does the same

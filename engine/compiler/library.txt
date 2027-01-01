@@ -95,6 +95,9 @@ acts U: NovaStream_Enable/1 NovaStream_Begin/1 NovaStream_Clear/0 NovaStream_Sho
     draw_surface_part_ext/11 draw_surface_stretched/5 draw_surface_stretched_ext/7 clipboard_set_text/1 io_clear/0 show_message/1 show_error/2
     show_debug_message/1 beyond_update/1 beyond_statistics_answer/1 beyond_app_list_choose/1 beyond_tell/1-3 beyond_place/2 beyond_unsaved/1-2 beyond_over/1 beyond_draw_frames/6 beyond_bench_place/1 beyond_bench_end/1 beyond_expect_json/1 window_set_fullscreen/1 window_enable_borderless_fullscreen/1 window_set_showborder/1 display_reset/2
     display_set_timing_method/1
+looks B: NovaWindow_HasCompanion/0
+acts U: NovaWindow_SetCompanion/1 NovaWindow_ShowCompanion/1
+acts AU: NovaWindow_CompanionFrame/0
 acts R: NovaWindow_SetRotation/0-1
 acts R: NovaStream_Attempts/0 NovaStream_Deepest/0 NovaCustom_Play/1 NovaCustom_Mode/0 NovaTap_Take/4 NovaTap_Catch/4 buffer_create/3 buffer_base64_decode/1 buffer_compress/3 buffer_decompress/1 buffer_load/1 instance_place_list/5* instance_position_list/5*
     collision_rectangle_list/9* collision_circle_list/8* gamepad_remove_mapping/1 file_delete/1 file_rename/2 file_copy/2 file_text_open_read/1

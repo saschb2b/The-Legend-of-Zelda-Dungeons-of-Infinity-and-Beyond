@@ -21,6 +21,7 @@ if(NovaStatusPressed() && !global.Paused && !instance_exists(oInventory) && !ins
 var NormalLinkState = !global.ArcadeVP_Show && (oLink.State == LinkState.Standing || oLink.State == LinkState.Walking || oLink.State == LinkState.Inventory) && !global.LinkDead && oLink.State != LinkState.Dead && !global.DisableMenus;
 
 
+var _CompanionMap = NovaCompanion_Step();
 if(NormalLinkState){// && !global.FinalBoss){
 
 	if(input_check_pressed("inventory") && !input_check("action")){
@@ -41,7 +42,7 @@ if(NormalLinkState){// && !global.FinalBoss){
 	}
 
 
-	if(input_check_pressed("map")){
+	if(input_check_pressed("map") || _CompanionMap){
 		if(!instance_exists(oDialogueBox) && global.DB_Inst == noone){
 			if(!instance_exists(oInventory) && !instance_exists(oMenu_Game) && oCamera.RoomTransition == NONE){
 				if(instance_exists(oMap)){

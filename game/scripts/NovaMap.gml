@@ -173,9 +173,9 @@ function NovaMap_Link() {
 
 // On the Classic map the rooms stay put while friends can move, change clothes or leave.
 // Use the same 256-pixel map and origin as the blinking head made by oMap.
-function NovaMap_DrawFriends() {
+function NovaMap_DrawFriends(lift) {
     var friends = NovaPartyStatus_FriendsOnMap();
-    NovaUI_Begin(MapX, MapY, MapScale);
+    NovaUI_Begin(MapX, MapY + lift, MapScale);
     gpu_set_texfilter(false);
     for (var i = 0; i < array_length(friends); i++) {
         var friend = friends[i], y = friend.y + 12;

@@ -5419,6 +5419,16 @@ msgctxt "options.full_screen.help"
 msgid "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."
 msgstr "Usa a tela inteira ou uma janela. F11 e Alt+Enter também alternam."
 
+#. Short switch label in Options > Display on Android devices with two screens.
+msgctxt "options.companion"
+msgid "Companion screen"
+msgstr "Segunda tela"
+
+#. Help under Companion screen. Three short lines.
+msgctxt "options.companion.help"
+msgid "Show the map and bags on a second screen. Taps change items without pausing. Off frees the screen for other apps."
+msgstr "Mostra o mapa e as bolsas na segunda tela. Toque para trocar de item sem pausar. Desative para liberar a tela para outros apps."
+
 #. Short row label in Options > Display on Android.
 msgctxt "options.rotation"
 msgid "Rotation"
@@ -6747,6 +6757,11 @@ msgstr "Status"
 msgctxt "play.do.save"
 msgid "Save"
 msgstr "Salvar"
+
+#. One word beside the action button on the second display.
+msgctxt "play.do.run"
+msgid "Run"
+msgstr "Correr"
 
 #. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
 msgctxt "play.do.throw"

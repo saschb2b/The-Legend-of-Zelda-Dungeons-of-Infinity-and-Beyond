@@ -64,6 +64,7 @@ function RunDue() {
 function Run(words) {
     switch (words[1]) {
         case "state": return State();
+        case "hand": return NovaBot_Hand();
         case "seats": return Seats();
         case "looks": return GuestLooks();
         case "join": return JoinSpot();

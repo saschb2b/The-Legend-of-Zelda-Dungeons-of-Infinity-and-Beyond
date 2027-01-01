@@ -51,6 +51,38 @@ Value set_window_rotation(Call& call) {
     return set_rotation(direction);
 }
 
+bool test_companion(Call& call) { return call.engine().options.hidden && window(call).companion.width > 0; }
+
+Value has_companion(Call& call) { return test_companion(call) || window(call).companion.available(); }
+
+Value set_companion(Call& call) {
+    call.engine().window.companion.enable(call.yes(0));
+    return {};
+}
+
+Value companion_frame(Call& call) {
+    Companion& lower = call.engine().window.companion;
+    if (!test_companion(call) && !lower.next()) return {};
+    const Ref<Array> frame = call.memory().make_array();
+    frame->values = {lower.width, lower.height, lower.x, lower.y};
+    lower.x = -1;
+    return frame;
+}
+
+Value show_companion(Call& call) {
+    Drawing& drawing = call.engine().drawing;
+    const int surface = call.whole(0);
+    if (!drawing.graphics.is_surface(surface)) return {};
+    if (!test_companion(call)) call.engine().window.companion.texture = drawing.graphics.open_gl_texture(surface);
+    else if (environment("BEYOND_TEST_COMPANION") != "upper") {
+        const bool blended = drawing.graphics.blending();
+        drawing.graphics.set_blending(false);
+        drawing.surface_stretched(surface, 0, 0, window(call).width(), window(call).height());
+        drawing.graphics.set_blending(blended);
+    }
+    return {};
+}
+
 // So many pixels are a unit of a web page, of which a phone has about 160 on an inch. 1 where nobody says how dense the display is.
 Value density(Call& call) { return call.engine().window.touch_screen().density; }
 
@@ -177,6 +209,10 @@ const Function window_functions[] = {
     {"NovaWindow_Calm", 0, 0, calm},
     {"NovaWindow_Choice", 0, 0, choice},
     {"NovaWindow_SetRotation", 0, 1, set_window_rotation},
+    {"NovaWindow_HasCompanion", 0, 0, has_companion},
+    {"NovaWindow_SetCompanion", 1, 1, set_companion},
+    {"NovaWindow_CompanionFrame", 0, 0, companion_frame},
+    {"NovaWindow_ShowCompanion", 1, 1, show_companion},
     {"NovaWindow_Density", 0, 0, density},
     {"NovaWindow_Edges", 0, 0, edges},
     {"NovaWindow_Hdr", 0, 0, hdr},

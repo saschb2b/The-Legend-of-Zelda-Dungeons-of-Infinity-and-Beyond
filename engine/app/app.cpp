@@ -111,7 +111,11 @@ int App::start(int count, char** arguments) {
     if (!options_.third.empty()) input_.controllers.add_script(options_.third, ControllerKind::kNintendo, false, 2);
     if (!options_.fourth.empty()) input_.controllers.add_script(options_.fourth, ControllerKind::kXbox, false, 3);
     input_.start(!options_.hidden);
-    input_.add_fingers(options_.fingers);
+    // A hidden scene can photograph either display. Its scripted fingers belong to the lower one alone.
+    if (options_.hidden && !environment("BEYOND_TEST_COMPANION").empty()) {
+        window_.companion.width = window_.whole_width();
+        window_.companion.height = window_.whole_height();
+    } else input_.add_fingers(options_.fingers);
     input_.add_keys(options_.keys);
     input_.add_mouse(options_.mouse);
     if (options_.touched) input_.touch.show();
@@ -558,6 +562,13 @@ bool App::linger(int steps) {
 
 void App::step() {
     change_window();
+    if (options_.hidden && window_.companion.width > 0) {
+        for (const auto& tap : options_.fingers) {
+            if (tap.end != steps_) continue;
+            window_.companion.x = tap.x;
+            window_.companion.y = tap.y;
+        }
+    }
     input_.begin_step(steps_);
     timings_.begin_step();
     const double begin = Clock::now();

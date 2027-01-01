@@ -8,11 +8,14 @@
 #macro NovaPartyMapMost 1.9  // a pixel of the map is never larger, or a few rooms would be giants
 
 // With the variables that the functions of oMap read (NovaMap.gml)
-global.NovaPartyMap = {MapOwned: false, CompassOwned: false, Symbols: [], Legend: [], Area: undefined, Plan: -1, sheet: -1, hidden: false, seen: "", asked: undefined, view: undefined};
+global.NovaPartyMap = NovaPartyMap_New();
+
+function NovaPartyMap_New() {
+    return {MapOwned: false, CompassOwned: false, Symbols: [], Legend: [], Area: undefined, Plan: -1, sheet: -1, hidden: false, seen: "", asked: undefined, view: undefined};
+}
 
 // As soon as nothing is left over it needs no memory
-function NovaPartyMap_Free() {
-    var map = global.NovaPartyMap;
+function NovaPartyMap_Free(map = global.NovaPartyMap) {
     if (surface_exists(map.sheet)) surface_free(map.sheet);
     map.sheet = -1;
     map.asked = undefined;
@@ -50,18 +53,22 @@ function NovaPartyMap_Ask(map) {
     for (var i = 0; i < array_length(map.Symbols); i++) map.seen += "," + string(map.Symbols[i].sprite) + ":" + string(map.Symbols[i].frame) + ":" + string(map.Symbols[i].x) + ":" + string(map.Symbols[i].y);
 }
 
-function NovaPartyMap_Paint(map, size) {
+function NovaPartyMap_Paint(map, size, tabs = false) {
     var scale = size[2], width = size[0] / scale, height = size[1] / scale, edge = NovaPartyMapEdge, inside = NovaPartyMapInside, name = NovaFloor_Name(global.Level.Index);
     with (map) Area = NovaMap_Area();
-    var free_w = width - 2 * (edge + inside), free_h = height - 2 * edge - inside - NovaPartyMapTitle, zoom = min(free_w / map.Area.w, free_h / map.Area.h, NovaPartyMapMost);
-    map.view = {size: size, seen: map.seen, zoom: zoom, left: (width - map.Area.w * zoom) / 2, top: edge + NovaPartyMapTitle + (free_h - map.Area.h * zoom) / 2};
+    var side = tabs ? 36 : 0;
+    var free_w = width - side - 2 * (edge + inside), free_h = height - 2 * edge - inside - NovaPartyMapTitle, zoom = min(free_w / map.Area.w, free_h / map.Area.h, NovaPartyMapMost);
+    map.view = {size: size, seen: map.seen, zoom: zoom, left: (width + side - map.Area.w * zoom) / 2, top: edge + NovaPartyMapTitle + (free_h - map.Area.h * zoom) / 2};
     if (!map.hidden) with (map) NovaMap_PaintPlan(view);
     map.sheet = NovaUI_BeginSurface(map.sheet, size[0], size[1], 0, 0, scale);
     NovaParchment_BeginInk();
     // Not as bright as the page, because it stays beside dark pictures
-    NovaParchment_Draw(edge, edge, width - 2 * edge, height - 2 * edge, global.Level.Index + 1, {folds_x: 3, folds_y: 1, shade: 5, light: merge_color(NovaParchment_Light(), c_black, 0.22)});
-    NovaUI_Heading(width / 2, edge + 8, name, min(14, free_w / NovaUI_HeadingWidth(name, 1)), 0.5, 1, NovaSepiaRed);
-    if (map.hidden) NovaUI_Text(width / 2, height * 0.5, Say("play.map.hidden"), 1.1, NovaSepia, 0.5);
+    var strip = {tabs_x: edge + 3, tabs_y: edge + 3, tab_step: (height - 2 * edge - 2) / 13};
+    if (tabs) for (var i = 1; i < DungeonLevels; i++) if (i != global.Level.Index) NovaMap_PaintTab(strip, i);
+    NovaParchment_Draw(edge + side, edge, width - side - 2 * edge, height - 2 * edge, global.Level.Index + 1, {folds_x: 3, folds_y: 1, shade: 5, light: merge_color(NovaParchment_Light(), c_black, 0.22)});
+    if (tabs && global.Level.Index > 0) NovaMap_PaintTab(strip, global.Level.Index);
+    NovaUI_Heading((width + side) / 2, edge + 8, name, min(14, free_w / NovaUI_HeadingWidth(name, 1)), 0.5, 1, NovaSepiaRed);
+    if (map.hidden) NovaUI_Text((width + side) / 2, height * 0.5, Say("play.map.hidden"), NovaUI_Fitting(Say("play.map.hidden"), free_w, 1.1), NovaSepia, 0.5);
     else with (map) NovaMap_PaintRooms(view);
     NovaParchment_EndInk();
     NovaUI_EndSurface();

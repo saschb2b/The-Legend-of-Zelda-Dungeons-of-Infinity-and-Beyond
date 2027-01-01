@@ -427,6 +427,10 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
             var shake = frac(current_time / 1400) < 0.3 ? sin(current_time / 14) * value * 0.16 : 0;
             NovaPad_DrawGamepad(px + shake, py - 35, 0.6);
             break;
+        case "companion":
+            NovaOptions_DrawThing(sItem_Map, 0, px - 19, py - 4, 2.2, value ? c_white : #766D7D);
+            NovaOptions_DrawThing(sItem_BombBag, 0, px + 18, py, 1.8, value ? c_white : #766D7D);
+            break;
         case "rotation": NovaOptions_DrawRotation(px, py - 34, value); break;
         case "touch_way": case "touch_size": NovaPadGlass_DrawWish(row, px, py - 34); break;
         case "touch_clear":

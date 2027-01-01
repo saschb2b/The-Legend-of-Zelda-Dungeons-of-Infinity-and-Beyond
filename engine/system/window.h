@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "system/companion.h"
 #include "system/hdr_display.h"
 #include "system/touch_controls.h"
 #include "system/window_curve.h"
@@ -65,6 +66,7 @@ public:
     // Of a display with HDR. The scripts choose, and app/hdr_picture.h does that before the next picture.
     HdrChoice hdr;
     SmoothChoice smooth;
+    Companion companion;
     // So many pictures a second the player wants at most, 0 for as many as the display shows (NovaLimit.gml). app/between_steps.cpp keeps to it.
     int limit = 0;
 
