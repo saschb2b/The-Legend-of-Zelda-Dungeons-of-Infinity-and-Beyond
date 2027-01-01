@@ -276,6 +276,26 @@ void busy_for_once() {
     check(!go_on(100, 0.010, 0), "and what always takes so long is nothing special");
 }
 
+// A late picture in every eighty is as rare on a fast display as on a slow one.
+void occasional_delays() {
+    for (const int rate : {90, 120, 144, 165, 240, 360}) {
+        ExtraPictures extra;
+        const auto ask = [&](int picture) { return extra.every(picture / static_cast<double>(rate), 1.0 / rate, 60.0 / rate, 0.0004, 0.001); };
+        bool stayed = true;
+        for (int i = 0; i < rate * 30; i++) {
+            if (i % 80 == 79) extra.miss(i / static_cast<double>(rate));
+            if (ask(i) != 1) stayed = false;
+        }
+        const std::string name = std::to_string(rate) + " Hz: ";
+        check(stayed, name + "one late picture in eighty costs no others");
+        for (int i = rate * 30; i < rate * 30 + 24; i++) {
+            if (i % 2 == 0) extra.miss(i / static_cast<double>(rate));
+            ask(i);
+        }
+        check(ask(rate * 30 + 24) != 1, name + "one in two soon costs the others");
+    }
+}
+
 // The first pictures may be late for other reasons.
 int after_three_misses(double picture) {
     ExtraPictures extra;
@@ -327,12 +347,13 @@ int main() {
     change_limit();
     for (const bool browser : {false, true}) {
         for (const int limit : {30, 60, 90, 120, 0}) without_waiting(browser, 240, limit);
-        for (const int rate : {90, 120, 144, 165, 360}) without_waiting(browser, rate, 0);
+        for (const int rate : {90, 120, 144, 165, 360, 500}) without_waiting(browser, rate, 0);
     }
     begin_anew();
     check(after_three_misses(0.004) == 1, "where a picture is known to be quick enough the beginning is no try");
     check(after_three_misses(0) == 0, "and where nobody knows it is one");
     count_another_display();
     busy_for_once();
+    occasional_delays();
     return result();
 }
