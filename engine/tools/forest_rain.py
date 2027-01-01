@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from firework_sounds import RATE, high_pass, low_pass, noise
+from firework_sounds import RATE, high_pass, low_pass, noise, smooth
 
 # The air moves a drop three pixels to the left for eight down. Its bright end is lowest.
 DROP = [
@@ -59,52 +59,80 @@ def paint(folder):
             sheet.save(folder / f'sNovaRain{name}{suffix}.png', optimize=True)
 
 
-def patter(count, dice, strikes, low, high, decay):
-    """A scatter of short impacts. Where the recording ends, the rest of a drop wraps to its beginning."""
-    sound = [0.0] * count
-    for _ in range(strikes):
-        start = dice.randrange(count)
-        loud = dice.uniform(0.18, 1) ** 2
-        lasts = decay * dice.uniform(0.65, 1.4)
-        turn = math.tau * dice.uniform(low, high) / RATE
-        hiss = 0
-        for i in range(round(6 * lasts * RATE)):
-            t = i / RATE
-            hiss += 0.57 * (dice.uniform(-1, 1) - hiss)
-            strike = math.sin(turn * i) * math.exp(-t / 0.0013) + hiss * 1.65
-            sound[(start + i) % count] += loud * strike * min(t / 0.0007, 1) * math.exp(-t / lasts)
-    return sound
-
-
 def balance(sound, rms):
     scale = rms / math.sqrt(sum(x * x for x in sound) / len(sound))
     return [x * scale for x in sound]
 
 
-def forest():
-    # Keep it in the mixer's short sound cache, in mono. The wash of the canopy runs on behind nearer drops.
-    dice = random.Random(582)
-    count = 6 * RATE
+def drift(count, dice, spans, amount):
+    """Slowly changing envelopes stitched into a ring."""
+    points = [1 + dice.uniform(-amount, amount) for _ in range(spans)]
+    level = []
+    for i in range(count):
+        j, part = divmod(i * spans, count)
+        level.append(points[j] + smooth(0, 1, part / count) * (points[(j + 1) % spans] - points[j]))
+    return level
+
+
+def wash(count, dice, low, high, rms):
+    """A whole layer of leaves, heard across the clearing."""
     overlap = RATE // 2
-    canopy = noise((count + overlap) / RATE, dice)
-    far = balance(high_pass(low_pass(canopy, 350), 105), 0.091)
-    near = balance(low_pass(low_pass(high_pass(canopy, 630), 3200), 4900), 0.048)
-    air = [a + b for a, b in zip(far, near)]
-    # Equal power through the join. At sample zero we hear the very next sample after the end.
+    air = noise((count + overlap) / RATE, dice)
+    sound = low_pass(low_pass(high_pass(air, low), high), high * 1.15)
     for i in range(overlap):
         angle = math.pi * 0.5 * i / overlap
-        air[i] = math.cos(angle) * air[i + count] + math.sin(angle) * air[i]
-    leaves = balance(patter(count, dice, 1150, 1400, 4600, 0.0038), 0.054)
-    earth = balance(patter(count, dice, 270, 450, 1390, 0.005), 0.033)
-    # A gust brings nearer drops. The ripple of the leaves comes and goes faster than the wash below.
-    for i in range(count):
-        turn = math.tau * i / count
-        leaves[i] *= 1 + 0.16 * math.sin(3 * turn) + 0.10 * math.sin(8 * turn)
-        air[i] *= 1 + 0.06 * math.sin(2 * turn)
-    loop = [math.tanh(1.08 * (a + b + c)) for a, b, c in zip(air, leaves, earth)]
-    # Let the encoder start and finish in a quiet patch between impacts.
-    cut = min(range(8, RATE // 4), key=lambda i: sum(v * v for v in loop[i - 8:i + 8]))
-    return loop[cut:] + loop[:cut]
+        sound[i] = math.cos(angle) * sound[count + i] + math.sin(angle) * sound[i]
+    return balance(sound[:count], rms)
+
+
+def scatter(count, dice, drops, rise, length, low, high, rms):
+    """Water spreads on contact. Its noise is loudest after it has landed, with no ringing note."""
+    wet = [0.0] * count
+    for _ in range(drops):
+        start = dice.randrange(count)
+        size = dice.uniform(0.65, 1.5)
+        strength = dice.uniform(0.15, 1) ** 1.6
+        attack, decay = round(size * rise * RATE), round(size * length * RATE)
+        for i in range(attack + decay):
+            phase = i / attack if i < attack else 1 - (i - attack) / decay
+            wet[(start + i) % count] += strength * phase ** 2 * (3 - 2 * phase)
+    wet = [a * dice.uniform(-1, 1) for a in wet]
+    # Warm the filters with the previous lap so the join is quiet even in the middle of a drop.
+    wet = wet[-RATE // 20:] + wet
+    soft = low_pass(low_pass(high_pass(wet, low), high), high * 1.2)
+    return balance(soft[-count:], rms)
+
+
+def forest():
+    dice = random.Random(994)
+    count = 6 * RATE
+    # The distant trees are common to both ears. The nearer leaves and grass move from right to left.
+    woods = wash(count, dice, 72, 326, 0.074)
+    deep = wash(count, dice, 285, 1140, 0.043)
+    gust = drift(count, random.Random(72), 5, 0.28)
+    stereo = []
+    for side in range(2):
+        distant = wash(count, dice, 160, 640, 0.050)
+        canopy = wash(count, dice, 840, 3300, 0.043)
+        flutter = drift(count, dice, 30, 0.21)
+        grass = scatter(count, dice, 2100, 0.002, 0.008, 1900, 5350, 0.025)
+        leaves = scatter(count, dice, 582, 0.0025, 0.013, 650, 2520, 0.035)
+        ground = scatter(count, dice, 230, 0.007, 0.023, 290, 880, 0.018)
+        fronds = scatter(count, dice, 52, 0.014, 0.073, 970, 3560, 0.019)
+        through = scatter(count, dice, 142, 0.0017, 0.0084, 1050, 3270, 0.018)
+        ahead = side * round(0.79 * RATE)
+        loop = []
+        for i in range(count):
+            sway = gust[(i + ahead) % count]
+            far = 0.93 * woods[i] + deep[i] + distant[i] * (0.64 + 0.36 * sway)
+            sweep = (canopy[i] * flutter[i] + grass[i] + fronds[i]) * sway
+            near = leaves[i] + ground[i] + through[i]
+            loop.append(0.83 * math.tanh(1.49 * (far + sweep + near)))
+        stereo.append(loop)
+    # Choose one quiet cut for the encoder and keep the channels together.
+    cut = min(range(8, RATE // 4), key=lambda i: sum(v * v for channel in stereo for v in channel[i - 8:i + 8]))
+    frames = list(zip(*stereo))
+    return [value for pair in frames[cut:] + frames[:cut] for value in pair]
 
 
 def main():
@@ -113,7 +141,7 @@ def main():
     samples = array.array('h', (round(value * 32767) for value in forest()))
     if sys.byteorder == 'big':
         samples.byteswap()
-    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 's16le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '3',
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 's16le', '-ar', str(RATE), '-ac', '2', '-i', '-', '-c:a', 'libvorbis', '-q:a', '3',
                     '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', str(folder / 'sounds/Sound_NovaRain.ogg')],
                    input=samples.tobytes(), check=True)
 

@@ -63,7 +63,9 @@ class AssetInventory(unittest.TestCase):
             self.assertEqual((row.source, row.origin), ('pack', 'beyond'), row)
             data = (assets.ROOT / row.file).read_bytes()
             if row.kind == 'sound':
-                self.assertIn(b'\x01vorbis', data[:64])
+                # The Vorbis identification header gives the channel count after the four version bytes.
+                header = data.index(b'\x01vorbis', 0, 64)
+                self.assertEqual(data[header + 11], 2)
             else:
                 size = (24, 8) if 'Splash' in row.name else (8, 16)
                 self.assertEqual(assets.additions.png_size(data), size)
