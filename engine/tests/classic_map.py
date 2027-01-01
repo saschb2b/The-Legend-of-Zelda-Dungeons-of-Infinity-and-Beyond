@@ -50,13 +50,15 @@ def check(args, folder):
     if '460 seats 0 1 ' not in text or text.count('oMap Alpha 1') != 3 or '646 global MapHidden 1' not in text:
         raise RuntimeError('The two players, open map or No Map challenge did not appear')
 
-    # On this floor without a compass the rooms are blue on black. Look below the stones for the red hat.
-    # Room 4 is below room 3 on the left map. One full blink separates each pair of pictures.
-    for step, present in [(466, True), (526, False), (586, True)]:
+    # On this floor the rooms are blue on black. Look for the guest's red hat below the stones.
+    # In room 3 look just to the right of the opener. Each picture is one full blink later.
+    rooms = {4: (266, 565, 317, 589), 3: (361, 470, 378, 488)}
+    for step, expected in [(466, 4), (526, 3), (586, 4)]:
         with Image.open(folder / f'shot_{step}.png') as picture:
-            room = picture.crop((266, 565, 317, 589))
-            if (sum(room.getchannel('R').histogram()[160:]) >= 10) != present:
-                raise RuntimeError(f'Step {step}: expected room 4 to be {"occupied" if present else "empty"}')
+            red = picture.getchannel('R')
+            seen = [room for room, box in rooms.items() if sum(red.crop(box).histogram()[160:]) >= 10]
+            if seen != [expected]:
+                raise RuntimeError(f'Step {step}: expected the guest in room {expected}, saw {seen}')
     with Image.open(folder / 'shot_646.png') as picture:
         if picture.crop((110, 280, 530, 630)).convert('RGB').getbbox():
             raise RuntimeError('The hidden map is not empty')
