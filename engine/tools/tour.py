@@ -149,6 +149,9 @@ FIRST_PRESS = THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 
         SELECT +8 =pause_row_0 ESCAPE +20 =playing SELECT +8 =pause_row_0 2SELECT +20 =playing 2SELECT +8 =pause_row_0 SELECT +20 =playing SELECT +8 down A =pause_options ESCAPE +8 =pause_row_1 A =pause_options 2B +8 =pause_row_1 B +20 =playing
         [spawn oSave] +10 =saved_row_0 ESCAPE +20 =playing'''
 
+TELL_ADVENTURE = '=menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_3 [hold told-2] A +399 =playing [safe] '
+TELL_STORE = TELL_ADVENTURE + '[floor 6] +300 [room 13] +30 '
+
 # name: (whose saves it begins with, 'damaged' or 'interrupted' for such a file, with a / one of tests/players, 'new' for a start without any option as well,
 # how it begins, the walk)
 WALKS = {
@@ -384,9 +387,26 @@ WALKS = {
         A +300 =playing [floor 5] +300 =playing SELECT +8 =pause_row_0 +40 [hold told-20] up up up A down A +80 =floor_0'''),
     # Keys lead to the menu, and the gamepad begins the adventure
     'statistics-hands': (None, ('1 state', 100), '''=Room ENTER =menu_statistics_row_0 +30 RIGHT ENTER =menu_home_row_0 +30 A =menu_setup_row_3 [hold told-2] A +399 =playing'''),
+    # Look at two offers, buy one of them, come back and buy nothing. Leaving for the desktop has no next room.
+    'statistics-shop': (None, MENU, TELL_STORE + '''
+        [give Rupee 0 347] [place 114 79] [face up] +14 A +60 =dialogue_asks_0 B +20 =playing [place 142 79] [face up] +14 A +60 =dialogue_asks_0 B +20 =rupees_347
+        A +60 =dialogue_asks_0 A +200 =playing [room 8] +30 [room 13] +40 [room 8] +30 [room 13] +30 SELECT +12 up A down A +65 END'''),
+    # First they share a shop, then one stays behind, then the second hero comes alone. Both rooms have the same path.
+    'statistics-shop-together': (None, MENU, TELL_ADVENTURE + '''
+        [floor 2] +300 [room 14] [clear] +30 up~6 +30 2START +60 =seats_0_1_light_-1 [as 1 room 0] +8 [room 0] +30
+        [as 1 room 14] +10 [as 1 set oShop ItemsSold 1] +12 [as 1 room 0] +20'''),
+    # Only the first hero changes the page. A machine and a purchase still belong to the rooms in which they happened.
+    'statistics-shop-apart': (None, MENU, TELL_STORE + '''
+        up~6 +30 2START +60 =seats_0_1_light_-1 [as 1 room 8] +60 [room 8] +20
+        [room 7] +40 [give Rupee 0 90] [beside oArcade_Zerberk 0 6] [face up] +20 A +40 A +60 =state_28 +200 SELECT +40 =state_1 [room 8] +20
+        [as 1 room 13] +20 [as 1 give Rupee 0 347] [as 1 place 142 79] [as 1 face up] +14 2A +60 2A +200 [as 1 room 8] +30'''),
+    # Say No in the shop, then Yes in another room. Nothing from the shop survives.
+    'statistics-shop-privacy': (None, MENU, TELL_STORE + '''
+        [set oShop ItemsSold 2] +10 SELECT +12 =pause_row_0 down A =pause_options_Game down*5 A =options_Game_statistics_row_1 left A =options_Game_row_5 B B +20 =playing
+        [room 8] +30 SELECT +12 down A down*5 A =options_Game_statistics_row_0 right A =options_Game_row_5 B B +20 =playing [quit] +100 =Room A +60 =menu_home'''),
     # Machines, a shop, and two bosses
-    'statistics-rest': (None, MENU, '''
-        =menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_3 [hold told-2] A +399 =playing [safe] [floor 6] +300 [room 7] +60 [give Rupee 0 90] +60 [beside oClawMachine 12 18] [face up] [set oClawMachine WinRate 1] +20 A +60 A +60 right~80 +10 A +900 =rupees_80 A +20
+    'statistics-rest': (None, MENU, TELL_ADVENTURE + '''
+        [floor 6] +300 [room 7] +60 [give Rupee 0 90] +60 [beside oClawMachine 12 18] [face up] [set oClawMachine WinRate 1] +20 A +60 A +60 right~80 +10 A +900 =rupees_80 A +20
         [beside oArcade_Zerberk 0 6] [face up] +20 A +40 A +60 =state_28 +200 SELECT +40 =state_1
         [room 19] +40 [beside oArcade_Poker 0 6] [face up] +20 A +100 =state_28 A +20 X +300 [room 13] +30 [set oShop ItemsSold 2] +20 [room 8] +20
         [floor 3] +300 [room boss] +400 =oBoss [spawn oBossHeartCrystal] +200 [floor 13] +300 [room 1] +300 TALK =playing [set oBoss_Aghanim Energy 0] +700 END +600 A +200 =Room A +60 =menu_home_row_0 A +60 =menu_setup_row_3 [hold told-26]'''
@@ -808,6 +828,43 @@ TOLD = {
         /title start days=never adventures=0 before=unknown control=keys picture=VIEW blur=5 vibration=5 speaks=OURS instead=OTHER
         /title adventure hero=link bonus=none challenges=hero level=0 control=PAD
         /floor/00-forest''',
+    'statistics-shop': BEGINS + '''
+        /tent
+        /floor/06-village
+        /village/store
+        /village/store shop bought=1
+        /village/store pace fps=60 lowest=60 longest=20 minutes=1
+        /village/house
+        /village/store
+        /village/store shop bought=0
+        /village/house
+        /village/store
+        /village/store leave to=desktop minutes=1
+        /village/store shop bought=0''',
+    'statistics-shop-together': BEGINS + '''
+        /tent
+        /floor/02-basement
+        /floor/02-basement shop bought=0
+        /floor/02-basement shop bought=1
+        /floor/02-basement pace fps=60 lowest=60 longest=20 minutes=1''',
+    'statistics-shop-apart': BEGINS + '''
+        /tent
+        /floor/06-village
+        /village/store
+        /village/store shop bought=0
+        /village/house
+        /village/arcade
+        /village/arcade game game=zerberk result=played
+        /village/arcade pace fps=60 lowest=60 longest=20 minutes=1
+        /village/house
+        /village/store shop bought=1
+        /village/house pace fps=60 lowest=60 longest=20 minutes=1''',
+    'statistics-shop-privacy': '''
+        /title
+        /title start days=never adventures=0 before=unknown control=PAD picture=VIEW blur=5 vibration=5 speaks=OURS instead=OTHER
+        /village/house
+        /village/house leave to=title minutes=1
+        /title''',
     'statistics-rest': '''
         /title
         /title start days=never adventures=0 before=unknown control=PAD picture=VIEW blur=5 vibration=5 speaks=OURS instead=OTHER

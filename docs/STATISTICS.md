@@ -27,7 +27,7 @@ Umami has a script of its own for websites. We do not take it, nor any other fro
 | --- | --- | --- |
 | a view | A page is opened | |
 | `go-play` | A link to the game in the browser | `from`, and `platform` if it is the button for one |
-| `download` | A link to a file | `platform`, `file`, `version`, `from` |
+| `download` | A click on a download link, including a direct CIA or VPK link. The site cannot see a QR scan or whether the download finished | `platform`, `file`, `version`, `from` |
 | `outbound` | A link that leads elsewhere | `to`: `github`, `releases`, `issues`, `changelog`, `guide`, `sidestore`, `altstore` or the name of the host. `from`, `platform` |
 | `navigate` | A link to a part of the same page | `to`, `from` |
 | `screenshot` | A picture is opened | `file`, `from` |
@@ -84,6 +84,8 @@ An event comes from a place. Umami shows it as the path of a page, and coming th
 | `/tent` | A Save Tent |
 | `/village/arcade`, `store`, `pub`, `library`, `elder`, `old-lady`, `house`; `/mines/store`, `house` | The houses. `house` is every one without a name |
 
+In split-screen play the page and its `pace` follow the first hero. A friend on the same device can use a shop or a machine in another room. Its event names that room, even if the first hero never went there. An online guest does not send a second copy of the host's events.
+
 Behind it stands how the game is shown: `?view=flat`, `low`, `medium`, `high` or `best`. With everything goes:
 
 | Field in Umami | What it is here | For example |
@@ -98,7 +100,7 @@ What happens there has a name:
 
 | Event | When | What it says | Question |
 | --- | --- | --- | --- |
-| `start` | The title has led on, into the menu or at the very first start into the forest, once in a start of the program | `days` since the last adventure on this device: `never`, `today`, `1`, `2-7`, `8-30`, `31+`. `adventures` that were begun on it: `0`, `1`, `2-5`, `6-20`, `21+`. `before`, how the last start ended: `ended` by itself, `closed` in the background, `cut` while the game was open, `early`, before its first picture, `crash`, `none` if there was none, on Android also `memory`, because there was too little of it, and `hung`, because the game did not answer any more ([Android notes that down](#how-it-is-sent)), or `unknown` in a browser. `seconds` until the first picture. `shaders`, for how many seconds shaders were translated, also while the original came. `drawn`, how many milliseconds a picture of the rooms takes the graphics chip, as it was measured last, or 0 without the HD-2D view. `control`: `keys`, `mouse` (somebody has clicked to get there), `touch-stick` or `touch-pad` (with what one walks on the glass), `nintendo`, `xbox`, `playstation` or `steam`. `picture`, what is chosen for it: `auto`, `low`, `medium`, `high`, `best`, `flat`. `blur` and `vibration`, 0 to 10. `speaks`, the language of the game: `en`, `fr`, `pt-BR`, or `own` for one that somebody has put into the folder `texts` beside the saves, because the name of their file is not sent. `instead`, the language of the device if the game speaks another one, or `none` | 1, 5, 6, 8 |
+| `start` | The title has led on, into the menu or at the very first start into the forest, once in a start of the program | `days` since the last adventure on this device: `never`, `today`, `1`, `2-7`, `8-30`, `31+`. `adventures` that were begun on it: `0`, `1`, `2-5`, `6-20`, `21+`. `before`, how the last start ended: `ended` by itself, `closed` in the background, `cut` while the game was open, `early`, before its first picture, `crash`, `none` if there was none, on Android also `memory`, because there was too little of it, and `hung`, because the game did not answer any more ([Android notes that down](#how-it-is-sent)), or `unknown` in a browser. `seconds` until the first picture. `shaders`, for how many seconds shaders were translated, also while the original came. `drawn`, how many milliseconds a picture of the rooms takes the graphics chip, as it was measured last, or 0 without the HD-2D view. `control`: `keys`, `mouse` (somebody has clicked to get there), `touch-stick` or `touch-pad` (with what one walks on the glass), `nintendo`, `xbox`, `playstation` or `steam`. `picture`, what is chosen for it: `auto`, `low`, `medium`, `high`, `best`, `flat`. `blur` and `vibration`, 0 to 10. `speaks`, the language of the game: `de`, `en`, `es`, `fr`, `he`, `it`, `ja`, `ko`, `nl`, `pl`, `pt-BR`, `ru`, `tr`, `zh-Hans`, `zh-Hant`, or `own` for one that somebody has put into the folder `texts` beside the saves, because the name of their file is not sent. `instead`, the language of the device if the game speaks another one, or `none` | 1, 5, 6, 8 |
 | `pace` | A place is left after 5 seconds or more, and the player has not limited the game to fewer than 60 pictures a second | `fps`, how many pictures a second there were, `lowest`, how many in its slowest stretch. `longest`, how long one picture stood still, `loading`, how long the first one took, both in milliseconds. `minutes`. `by`, what took longest if it was 100 ms or more, [as in the log](../engine/docs/PLATFORMS.md#what-a-device-says) | 1 |
 | `cut` | The start before has not ended by itself: somebody ended it from outside, or the battery did | `minutes` since it began. The place, the quality and the version are those of that start, and its `pace` comes before it | 2 |
 | `crash` | The same, and its log says that the program has crashed, or Android does | `minutes` | 2 |
@@ -111,7 +113,7 @@ What happens there has a name:
 | `leave` | An adventure is left in the pause menu | `to`: `again`, `title`, `desktop`. `minutes` | 4 |
 | `tent` | A Save Tent is left | `to`: `on`, `title`, `desktop` | 5 |
 | `continue` | The saved adventure goes on | `days` as above. `floor`, the last one before the tent, or the one that begins again. `from`: `room` for a pause or room entrance, `tent`, or `stairs` if the game was ended from outside in the middle of a floor ([how that is saved](../engine/docs/MENUS.md#saved-at-the-stairs)) | 2, 5 |
-| `shop` | A room with a shop is left | `bought`, how many things | 7 |
+| `shop` | The last local hero leaves a room with a shop, including by quitting from the pause menu | `bought`, how many things were bought at all its tables during this visit. Browsing costs nothing and a return visit starts at zero | 7 |
 | `game` | A machine that somebody has played is left | `game`: `claw`, `poker`, `mothula`, `pitfall`, `zerberk`. `result`: `won`, `lost`, `even`, or `played` where there is nothing to win | 7 |
 
 Umami lists every value that it has got, so numbers come in steps: seconds as 1, 2, 3, 5, 10, 20, 30, 60, 120, 300, 600, minutes as 1, 2, 3, 5, 10, 20, 30, 60, 120, 300, pictures a second as 5, 10, 15, 20, 25, 30, 40, 50, 60, milliseconds as 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, and those of `drawn` as 1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 100.
@@ -125,6 +127,7 @@ The scripts tell what only they know (`game/scripts/NovaTell.gml`), the program 
 - **Many handhelds end a game without telling it.** So the file always holds how the place ran until now and that the program came to its end there. If it ends by itself, both are taken out again. If not, the next start sends them, and `cut` becomes `crash` if the log of the start before has the line for it.
 - **Android notes down itself why an app ended.** The game asks for that at its next start and makes one of its own words of it: `memory`, `hung` or `crash`. Nothing that Android has written there is sent. It only stands in the log on the device.
 - **Before anybody has answered** everything waits in the same file, and [a No deletes it](#the-question-before-all-of-it).
+- **The times keep events in order.** As the game adds events to its queue, it gives them timestamps at least one second apart, even when they happen in the same step. They can arrive together in one message.
 - **One start is one visit:** Umami gives a word back that all further messages carry.
 - **Who is not counted:** every start with a folder of the game in the command, every one with an option for tests, builds of our own (version `dev`), and in the browser every page that is not on `saschb2b.github.io`. They do not even ask. `DO_NOT_TRACK=1` in the environment does the same for a player.
 - **The benchmark** (`Options > Display`) is not told either: not that somebody has started it, not its places and not how fast they ran. While it goes on no message leaves the device.
@@ -149,6 +152,7 @@ An adventure can take more than one evening, and each of them is a visit. A funn
 ### To try it
 
 - `engine/tools/tour.py statistics --pictures` goes through the page that asks. `statistics-told` and `statistics-rest` play an adventure with a death, a tent and the way back, machines, a shop and two bosses, `statistics-hands` changes from keys to a gamepad. They compare all that a stand-in for Umami gets with a list.
+- `python3 tools/beyond.py tour statistics-shop statistics-shop-together statistics-shop-apart statistics-shop-privacy` checks offers, a purchase, return visits, leaving for the desktop, two heroes on the same floor and in different houses, and changing the answer in a shop.
 - `BEYOND_STATISTICS=http://127.0.0.1:PORT/answer` lets any start ask, and send to that address, also one with a folder and options for tests. `engine/tests/bad_server.py` is such a server.
 - `build/test_app_statistics` asks what decides, without a network and a clock.
 - **Never try it with the real Umami.** What has to be tried there has the name `check` and the path `/check`. Umami takes a program for a robot when words like `check` or `server` stand in its `User-Agent`, answers without `cache` then, and forgets the event.
