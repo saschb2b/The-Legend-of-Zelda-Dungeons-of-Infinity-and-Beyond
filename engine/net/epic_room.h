@@ -28,8 +28,7 @@ enum class PairStage : unsigned {
     kRun = 50, kEpoch = 51, kSet = 52, kVisit = 53, kKey = 54, kVisibility = 55, kValue = 56,
     kRunMismatch = 57, kRevision = 58, kMemberCount = 59, kMember = 60, kDuplicate = 61,
     kVisitMismatch = 62, kMissing = 63, kLocal = 64, kLeader = 65, kStamp = 66, kChecksum = 67,
-    kAuthority = 68, kInstall = 69, kPlaying = 70, kAccept = 71, kRelay = 72, kSend = 73, kPromote = 74,
-    kJoinById = 75, kInvitesAndJoinById = 76
+    kAuthority = 68, kInstall = 69, kPlaying = 70, kAccept = 71, kRelay = 72, kSend = 73, kPromote = 74
 };
 
 // Place zero on a guest's device is its host. Only a host uses places one to three.

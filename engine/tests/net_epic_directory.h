@@ -27,6 +27,7 @@ struct Listing {
     unsigned seats = 0;
     User owner = nullptr;
     bool advertised = false, invites = false, join_by_id = false;
+    bool presence = false, rtc = false, from_search = false;
     Fields values;
     std::map<User, Fields> members;
 };
@@ -35,7 +36,7 @@ struct OpenHub {
     std::map<std::string, Listing> rooms;
     unsigned creates = 0, finds = 0, joins = 0, passes = 0, closes = 0, packets = 0, users = 0;
     bool hidden = false, reject_relay = false, delay_create = false, delay_update = false;
-    bool invites_on_publish = false;
+    bool invites_on_publish = false, report_join_by_id = false;
     std::function<void()> pending;
 };
 
@@ -250,7 +251,9 @@ struct OpenDevice {
         fake.LobbySearch_CopySearchResultByIndex = [](auto search, const auto* options, auto* details) {
             const auto& all = device(search).found;
             if (options->LobbyIndex >= all.size()) return Result::EOS_NotFound;
-            *details = reinterpret_cast<EOS_HLobbyDetails>(new Listing(all[options->LobbyIndex]));
+            auto* result = new Listing(all[options->LobbyIndex]);
+            result->from_search = true;
+            *details = reinterpret_cast<EOS_HLobbyDetails>(result);
             return Result::EOS_Success;
         };
         fake.LobbySearch_Release = [](auto) {};
@@ -288,10 +291,11 @@ struct OpenDevice {
         };
         fake.Lobby_JoinLobby = [](auto handle, const auto* options, auto context, auto callback) {
             auto& target = device(handle);
-            auto& lobby = target.hub.rooms.at(listing(options->LobbyDetailsHandle).id);
+            const auto& result = listing(options->LobbyDetailsHandle);
+            auto& lobby = target.hub.rooms.at(result.id);
             ++target.hub.joins;
-            check(target.bucket == lobby.bucket && lobby.advertised && lobby.members.size() < lobby.seats &&
-                  !options->bPresenceEnabled && !lobby.invites && !lobby.join_by_id, "join only through a compatible listing");
+            check(result.from_search && target.bucket == lobby.bucket && lobby.advertised && lobby.members.size() < lobby.seats &&
+                  !options->bPresenceEnabled && !lobby.invites && !lobby.presence && !lobby.rtc, "join only through a compatible search result");
             target.here = &lobby;
             lobby.members[target.id] = {};
             for (const auto& entry : lobby.members) device(entry.first).status(target.id, Status::EOS_LMS_JOINED);
@@ -366,6 +370,7 @@ struct OpenDevice {
             if (target.publishing) {
                 lobby.advertised = true;
                 lobby.invites = target.pending_invites;
+                if (target.hub.report_join_by_id) lobby.join_by_id = true;
             }
             for (const auto& item : lobby.members) {
                 auto& other = device(item.first);
@@ -411,6 +416,8 @@ struct OpenDevice {
             data->bAllowHostMigration = EOS_TRUE;
             data->bAllowInvites = lobby.invites ? EOS_TRUE : EOS_FALSE;
             data->bAllowJoinById = lobby.join_by_id ? EOS_TRUE : EOS_FALSE;
+            data->bPresenceEnabled = lobby.presence ? EOS_TRUE : EOS_FALSE;
+            data->bRTCRoomEnabled = lobby.rtc ? EOS_TRUE : EOS_FALSE;
             data->PermissionLevel = lobby.advertised ? Permission::EOS_LPL_PUBLICADVERTISED : Permission::EOS_LPL_INVITEONLY;
             data->LobbyOwnerUserId = lobby.owner;
             data->MaxMembers = lobby.seats;

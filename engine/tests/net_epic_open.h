@@ -53,6 +53,7 @@ inline void open_consent() {
 
 inline void open_diagnostics() {
     OpenHub hub;
+    hub.report_join_by_id = true;
     OpenDevice host(hub);
     host.link->test_pair = true;
     hub.reject_relay = true;
@@ -89,6 +90,7 @@ inline void open_privacy() {
     OpenDevice host(hub), guest(hub);
     host.link->test_pair = guest.link->test_pair = true;
     hub.invites_on_publish = true;  // A change of visibility may bring its own default.
+    hub.report_join_by_id = true;  // The live public snapshot reports this despite the creation flag.
     const auto disable = host.fake.LobbyModification_SetInvitesAllowed;
     host.fake.LobbyModification_SetInvitesAllowed = [](auto, const auto*) { return Result::EOS_AccessDenied; };
     host.enter();
@@ -100,8 +102,8 @@ inline void open_privacy() {
     host.enter();
     run_steps(8, {&host});
     if (!host.here || !host.updated) return check(false, "expected advertised room");
-    check(host.game->player.serving() && host.here->advertised && !host.here->invites && !host.here->join_by_id,
-          "advertising explicitly keeps both invitation paths off");
+    check(host.game->player.serving() && host.game->player.ready() && host.here->advertised &&
+          !host.here->invites && host.here->join_by_id, "a public owner starts when the service reports join by ID");
 
     host.here->invites = true;
     host.updated();
@@ -111,26 +113,44 @@ inline void open_privacy() {
     check(!host.game->player.serving() && !hub.joins && host.link->pair_stage == PairStage::kInvites &&
           guest.link->pair_stage == PairStage::kInvites, "both clients reject an invitation-enabled snapshot");
     host.here->invites = false;
-    host.here->join_by_id = true;
+    host.here->presence = true;
     host.updated();
     host.step();
     guest.session.step(guest.now += 5);
-    check(!host.game->player.serving() && !hub.joins && guest.game->stopped && host.link->pair_stage == PairStage::kJoinById &&
-          guest.link->pair_stage == PairStage::kJoinById, "both clients reject joining by ID even with invitations off");
-    host.here->invites = true;
+    check(!host.game->player.serving() && !hub.joins && guest.game->stopped && host.link->pair_stage == PairStage::kFeatures &&
+          guest.link->pair_stage == PairStage::kFeatures, "both clients reject presence even when invitations are off");
+    host.here->presence = false;
+    host.here->rtc = true;
     host.updated();
     host.step();
-    check(!host.game->player.serving() && host.link->pair_stage == PairStage::kInvitesAndJoinById,
-          "the pair distinguishes both invitation paths being enabled");
-    host.here->join_by_id = host.here->invites = false;
+    guest.enter(false);
+    guest.step();
+    check(!host.game->player.serving() && !hub.joins && host.link->pair_stage == PairStage::kFeatures &&
+          guest.link->pair_stage == PairStage::kFeatures, "both clients reject voice rooms before joining");
+    host.here->rtc = false;
+    host.here->advertised = false;
     host.updated();
     host.step();
-    check(host.game->player.serving() && host.link->pair_stage == PairStage::kPlaying, "only a safe snapshot resumes the game");
+    check(!host.game->player.serving() && host.link->pair_stage == PairStage::kPermission,
+          "the reported capability cannot make an unlisted room public");
+
+    host.here->advertised = true;
+    host.updated();
+    host.step();
+    guest.session.step(guest.now += 5);
+    run_steps(150, {&host, &guest});
+    check(hub.joins == 1 && guest.here && guest.here == host.here && guest.here->join_by_id &&
+          host.game->player.serving() && guest.game->player.ready() && host.game->player.roster().members.size() == 2 &&
+          guest.link->dungeon && guest.link->dungeon->relayed(host.game->player.local()),
+          "the guest uses the public search result and a confirmed relay when join by ID is reported");
+    guest.game->leave();
+    run_steps(90, {&host});
     host.game->leave();
 }
 
 inline void open_race() {
     OpenHub hub;
+    hub.report_join_by_id = true;
     OpenDevice host(hub), guest(hub), stranger(hub);
     host.enter();
     run_steps(8, {&host});

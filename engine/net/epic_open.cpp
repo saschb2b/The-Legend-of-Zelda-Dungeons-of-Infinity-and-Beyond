@@ -77,8 +77,9 @@ bool OpenDungeon::compatible(const EOS_LobbyDetails_Info& info) const {
     if (info.MaxMembers != seats_ || info.AvailableSlots >= seats_) return device_.mismatch(PairStage::kSeats);
     if (!info.bAllowHostMigration) return device_.mismatch(PairStage::kMigration);
     if (info.bRTCRoomEnabled || info.bPresenceEnabled) return device_.mismatch(PairStage::kFeatures);
-    if (info.bAllowJoinById) return device_.mismatch(info.bAllowInvites ? PairStage::kInvitesAndJoinById : PairStage::kJoinById);
     if (info.bAllowInvites) return device_.mismatch(PairStage::kInvites);
+    // EOS can report bAllowJoinById on public listings even with bEnableJoinById off.
+    // We only join via a checked search handle. The service roster identifies peers.
     return true;
 }
 
