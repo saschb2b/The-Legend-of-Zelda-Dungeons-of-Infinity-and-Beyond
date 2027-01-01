@@ -8,7 +8,8 @@
 namespace beyond::ctr {
 
 void update_panel(Engine& engine) {
-    static const int hud_object = find_object(engine.game, "oHUD"), hero_object = find_object(engine.game, "oLink");
+    static const int hud_object = find_object(engine.game, "oHUD"), hero_object = find_object(engine.game, "oLink"),
+                     intro_object = find_object(engine.game, "oIntro");
     auto& globals = engine.scripts.globals();
     Instance* hud = hud_object >= 0 ? engine.world.first(hud_object) : nullptr;
     Instance* hero = hero_object >= 0 ? engine.world.first(hero_object) : nullptr;
@@ -19,9 +20,13 @@ void update_panel(Engine& engine) {
         loaded = 0;
         hide_panel();
     };
-    if (!hud || !hud->visible || !hero || read_number(hud->find("MainAlpha"), 0) <= 0 || read_whole(globals.find("MapHidden"), 1)) return hide();
     const auto member = [&](const Value* owner, const char* name) { return read_member(owner, engine.memory.names.number(name)); };
     const Value* level = globals.find("Level");
+    const int floor = read_whole(member(level, "Index"), -1);
+    // oHUD delays MainAlpha during the HD-2D opening fade-in; keep the lower-screen map parity with the opening curtain.
+    Instance* intro = floor == 0 && intro_object >= 0 ? engine.world.first(intro_object) : nullptr;
+    const bool shown = intro ? read_number(intro->find("DarkScreenAlpha"), 1) < 1 : read_number(hud ? hud->find("MainAlpha") : nullptr, 0) > 0;
+    if (!hud || !hud->visible || !hero || !shown || read_whole(globals.find("MapHidden"), 1)) return hide();
     const int sprite = read_whole(member(level, "Map_Sprite_Explored"), -1);
     auto& draw = engine.drawing;
     const Drawing::Sprite* sheet = draw.find_sprite(sprite);

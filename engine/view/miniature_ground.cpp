@@ -33,7 +33,7 @@ uint32_t lit(uint32_t ink, int light) {
 class Land {
 public:
     Land(const RoomModels& rooms, const RoomModel& room, const TiltedCamera& camera, float left, float top, int rows)
-        : rooms_(rooms), room_(room), eye_(camera.eye()), left_(left), top_(top), rows_(rows),
+        : rooms_(rooms), room_(room), eye_(camera.eye()), left_(left), top_(top),
           trees_(bodies() ? all_trees(room.floor) : std::vector<Tree>{}) {
         eye_.x += left + 64;
         eye_.y += top + static_cast<float>(rows) / (2 * kPitch) - 112;
@@ -277,7 +277,7 @@ private:
     const RoomModel& room_;
     TiltedCamera::Way eye_;
     float left_, top_, origin_x_ = 0, origin_y_ = 0;
-    int rows_, strip_top_ = 0, strip_rows_ = 0;
+    int strip_top_ = 0, strip_rows_ = 0;
     std::vector<uint32_t> colours_;
     std::vector<float> depth_;
     std::vector<Tree> trees_;
