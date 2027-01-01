@@ -84,6 +84,51 @@ inline void open_diagnostics() {
           "timeout and cleanup preserve the last failed snapshot check");
 }
 
+inline void open_privacy() {
+    OpenHub hub;
+    OpenDevice host(hub), guest(hub);
+    host.link->test_pair = guest.link->test_pair = true;
+    hub.invites_on_publish = true;  // A change of visibility may bring its own default.
+    const auto disable = host.fake.LobbyModification_SetInvitesAllowed;
+    host.fake.LobbyModification_SetInvitesAllowed = [](auto, const auto*) { return Result::EOS_AccessDenied; };
+    host.enter();
+    host.step();
+    check(host.game->stopped && hub.rooms.empty() && host.link->pair_stage == PairStage::kDisableInvites &&
+          host.link->pair_result == Result::EOS_AccessDenied, "failure to disable invites cancels publication");
+
+    host.fake.LobbyModification_SetInvitesAllowed = disable;
+    host.enter();
+    run_steps(8, {&host});
+    if (!host.here || !host.updated) return check(false, "expected advertised room");
+    check(host.game->player.serving() && host.here->advertised && !host.here->invites && !host.here->join_by_id,
+          "advertising explicitly keeps both invitation paths off");
+
+    host.here->invites = true;
+    host.updated();
+    host.step();
+    guest.enter(false);
+    guest.step();
+    check(!host.game->player.serving() && !hub.joins && host.link->pair_stage == PairStage::kInvites &&
+          guest.link->pair_stage == PairStage::kInvites, "both clients reject an invitation-enabled snapshot");
+    host.here->invites = false;
+    host.here->join_by_id = true;
+    host.updated();
+    host.step();
+    guest.session.step(guest.now += 5);
+    check(!host.game->player.serving() && !hub.joins && guest.game->stopped && host.link->pair_stage == PairStage::kJoinById &&
+          guest.link->pair_stage == PairStage::kJoinById, "both clients reject joining by ID even with invitations off");
+    host.here->invites = true;
+    host.updated();
+    host.step();
+    check(!host.game->player.serving() && host.link->pair_stage == PairStage::kInvitesAndJoinById,
+          "the pair distinguishes both invitation paths being enabled");
+    host.here->join_by_id = host.here->invites = false;
+    host.updated();
+    host.step();
+    check(host.game->player.serving() && host.link->pair_stage == PairStage::kPlaying, "only a safe snapshot resumes the game");
+    host.game->leave();
+}
+
 inline void open_race() {
     OpenHub hub;
     OpenDevice host(hub), guest(hub), stranger(hub);
@@ -244,6 +289,7 @@ inline void open_capacity() {
 inline void open_dungeon() {
     open_consent();
     open_diagnostics();
+    open_privacy();
     open_race();
     open_hard_loss();
     open_boundaries();

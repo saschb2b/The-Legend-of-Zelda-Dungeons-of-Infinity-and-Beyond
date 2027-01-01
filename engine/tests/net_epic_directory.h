@@ -26,7 +26,7 @@ struct Listing {
     std::string id, bucket;
     unsigned seats = 0;
     User owner = nullptr;
-    bool advertised = false;
+    bool advertised = false, invites = false, join_by_id = false;
     Fields values;
     std::map<User, Fields> members;
 };
@@ -35,6 +35,7 @@ struct OpenHub {
     std::map<std::string, Listing> rooms;
     unsigned creates = 0, finds = 0, joins = 0, passes = 0, closes = 0, packets = 0, users = 0;
     bool hidden = false, reject_relay = false, delay_create = false, delay_update = false;
+    bool invites_on_publish = false;
     std::function<void()> pending;
 };
 
@@ -53,7 +54,7 @@ struct OpenDevice {
     std::vector<Listing> found;
     Listing* here = nullptr;
     Fields member_fields, lobby_fields;
-    bool publishing = false, drop_copies = false;
+    bool publishing = false, pending_invites = false, drop_copies = false;
     double now = 0;
     Relay relay = Relay::EOS_RC_AllowRelays;
     std::set<User> accepted;
@@ -270,6 +271,8 @@ struct OpenDevice {
                 lobby.bucket = options->BucketId;
                 lobby.owner = target.id;
                 lobby.seats = options->MaxLobbyMembers;
+                lobby.invites = options->bAllowInvites != EOS_FALSE;
+                lobby.join_by_id = options->bEnableJoinById != EOS_FALSE;
                 lobby.members[target.id] = {};
                 target.here = &lobby;
             }
@@ -287,7 +290,8 @@ struct OpenDevice {
             auto& target = device(handle);
             auto& lobby = target.hub.rooms.at(listing(options->LobbyDetailsHandle).id);
             ++target.hub.joins;
-            check(target.bucket == lobby.bucket && lobby.advertised && lobby.members.size() < lobby.seats, "join only a compatible, occupied room");
+            check(target.bucket == lobby.bucket && lobby.advertised && lobby.members.size() < lobby.seats &&
+                  !options->bPresenceEnabled && !lobby.invites && !lobby.join_by_id, "join only through a compatible listing");
             target.here = &lobby;
             lobby.members[target.id] = {};
             for (const auto& entry : lobby.members) device(entry.first).status(target.id, Status::EOS_LMS_JOINED);
@@ -342,7 +346,15 @@ struct OpenDevice {
             return Result::EOS_Success;
         };
         fake.LobbyModification_SetPermissionLevel = [](auto changes, const auto* options) {
-            device(changes).publishing = options->PermissionLevel == Permission::EOS_LPL_PUBLICADVERTISED;
+            auto& target = device(changes);
+            target.publishing = options->PermissionLevel == Permission::EOS_LPL_PUBLICADVERTISED;
+            target.pending_invites = target.hub.invites_on_publish;
+            return Result::EOS_Success;
+        };
+        fake.LobbyModification_SetInvitesAllowed = [](auto changes, const auto* options) {
+            auto& target = device(changes);
+            if (!target.publishing || target.here->owner != target.id) return Result::EOS_AccessDenied;
+            target.pending_invites = options->bInvitesAllowed != EOS_FALSE;
             return Result::EOS_Success;
         };
         fake.LobbyModification_Release = [](auto) {};
@@ -351,7 +363,10 @@ struct OpenDevice {
             auto& lobby = *target.here;
             for (const auto& field : target.lobby_fields) lobby.values[field.first] = field.second;
             for (const auto& field : target.member_fields) lobby.members.at(target.id)[field.first] = field.second;
-            if (target.publishing) lobby.advertised = true;
+            if (target.publishing) {
+                lobby.advertised = true;
+                lobby.invites = target.pending_invites;
+            }
             for (const auto& item : lobby.members) {
                 auto& other = device(item.first);
                 if (!target.lobby_fields.empty() && other.updated) other.updated();
@@ -394,6 +409,8 @@ struct OpenDevice {
             data->LobbyId = lobby.id.c_str();
             data->BucketId = lobby.bucket.c_str();
             data->bAllowHostMigration = EOS_TRUE;
+            data->bAllowInvites = lobby.invites ? EOS_TRUE : EOS_FALSE;
+            data->bAllowJoinById = lobby.join_by_id ? EOS_TRUE : EOS_FALSE;
             data->PermissionLevel = lobby.advertised ? Permission::EOS_LPL_PUBLICADVERTISED : Permission::EOS_LPL_INVITEONLY;
             data->LobbyOwnerUserId = lobby.owner;
             data->MaxMembers = lobby.seats;

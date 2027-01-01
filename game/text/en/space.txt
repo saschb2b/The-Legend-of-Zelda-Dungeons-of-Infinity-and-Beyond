@@ -134,9 +134,13 @@ menus.updates.restarts, menus.updates.saves = 185
 menus.updates.title = 340 serif
 
 # Friends over the internet: NovaTogetherDraw.gml, and its rows in the main menu and on the pause page. A name has up to twelve letters
-open.consent, open.host, open.team = 308 6
-open.failed, open.wait = 314 3
-open.trial = 308 2
+open.title, open.players = 340 serif
+open.find = 222
+open.find.detail = 292
+open.public = 310 2
+open.public / together.privacy / together.terms = 310 6
+open.consent, open.host, open.team, open.empty = 310 6
+open.failed, open.wait, open.ended = 310 3
 open.* = 270
 
 together.title, together.lan, together.couch = 160, 340 serif

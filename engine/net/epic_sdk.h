@@ -34,6 +34,7 @@ namespace beyond::epic {
 // A missing open-game entry point must not disable private invitations.
 #define BEYOND_EPIC_OPEN_FUNCTIONS(F) \
     F(Lobby_PromoteMember) F(Lobby_CopyLobbyDetailsHandle) F(LobbyModification_AddMemberAttribute) \
+    F(LobbyModification_SetInvitesAllowed) \
     F(Lobby_AddNotifyLobbyUpdateReceived) F(Lobby_RemoveNotifyLobbyUpdateReceived) \
     F(Lobby_AddNotifyLobbyMemberUpdateReceived) F(Lobby_RemoveNotifyLobbyMemberUpdateReceived) \
     F(LobbyDetails_GetMemberCount) F(LobbyDetails_GetMemberByIndex) F(LobbyDetails_CopyMemberAttributeByKey) \

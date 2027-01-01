@@ -76,8 +76,9 @@ bool OpenDungeon::compatible(const EOS_LobbyDetails_Info& info) const {
     if (info.PermissionLevel != EOS_ELobbyPermissionLevel::EOS_LPL_PUBLICADVERTISED) return device_.mismatch(PairStage::kPermission);
     if (info.MaxMembers != seats_ || info.AvailableSlots >= seats_) return device_.mismatch(PairStage::kSeats);
     if (!info.bAllowHostMigration) return device_.mismatch(PairStage::kMigration);
-    if (info.bAllowInvites || info.bAllowJoinById) return device_.mismatch(PairStage::kInvites);
     if (info.bRTCRoomEnabled || info.bPresenceEnabled) return device_.mismatch(PairStage::kFeatures);
+    if (info.bAllowJoinById) return device_.mismatch(info.bAllowInvites ? PairStage::kInvitesAndJoinById : PairStage::kJoinById);
+    if (info.bAllowInvites) return device_.mismatch(PairStage::kInvites);
     return true;
 }
 
@@ -181,6 +182,10 @@ void OpenDungeon::create() {
     create_lobby.BucketId = bucket_.c_str();
     create_lobby.LobbyId = lobby_.c_str();
     create_lobby.bDisableHostMigration = EOS_FALSE;
+    create_lobby.bAllowInvites = EOS_FALSE;
+    create_lobby.bEnableJoinById = EOS_FALSE;
+    create_lobby.bPresenceEnabled = EOS_FALSE;
+    create_lobby.bEnableRTCRoom = EOS_FALSE;
     create_lobby.PermissionLevel = EOS_ELobbyPermissionLevel::EOS_LPL_INVITEONLY;
     busy_ = true;
     device_.trace(PairStage::kReserve);
@@ -194,6 +199,7 @@ void OpenDungeon::join(EOS_HLobbyDetails details) {
     options.ApiVersion = EOS_LOBBY_JOINLOBBY_API_LATEST;
     options.LocalUserId = me_;
     options.LobbyDetailsHandle = details;
+    options.bPresenceEnabled = EOS_FALSE;
     busy_ = true;
     device_.trace(PairStage::kJoin);
     device_.sdk.Lobby_JoinLobby(device_.lobbies, &options, this, [](const EOS_Lobby_JoinLobbyCallbackInfo* event) {

@@ -22,13 +22,14 @@ enum class PairStage : unsigned {
     kListeners = 8, kOpen = 9, kReadRelay = 10, kForceRelay = 11, kVerifyRelay = 12, kOpenListeners = 13,
     kSearch = 20, kFilter = 21, kFind = 22, kRetry = 23, kReserve = 24, kJoin = 25, kAdmission = 26,
     kFounder = 30, kEdit = 31, kAddVisit = 32, kAddRun = 33, kAddEpoch = 34, kAddSet = 35,
-    kAdvertise = 36, kPublish = 37, kPublished = 38,
+    kAdvertise = 36, kPublish = 37, kPublished = 38, kDisableInvites = 39,
     kDetails = 40, kInfo = 41, kBucket = 42, kOwner = 43, kPermission = 44, kSeats = 45,
     kMigration = 46, kInvites = 47, kFeatures = 48, kLobby = 49,
     kRun = 50, kEpoch = 51, kSet = 52, kVisit = 53, kKey = 54, kVisibility = 55, kValue = 56,
     kRunMismatch = 57, kRevision = 58, kMemberCount = 59, kMember = 60, kDuplicate = 61,
     kVisitMismatch = 62, kMissing = 63, kLocal = 64, kLeader = 65, kStamp = 66, kChecksum = 67,
-    kAuthority = 68, kInstall = 69, kPlaying = 70, kAccept = 71, kRelay = 72, kSend = 73, kPromote = 74
+    kAuthority = 68, kInstall = 69, kPlaying = 70, kAccept = 71, kRelay = 72, kSend = 73, kPromote = 74,
+    kJoinById = 75, kInvitesAndJoinById = 76
 };
 
 // Place zero on a guest's device is its host. Only a host uses places one to three.

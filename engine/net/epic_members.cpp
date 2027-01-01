@@ -140,6 +140,15 @@ void OpenDungeon::publish(const Membership* roster, bool member) {
             device_.trace(PairStage::kAdvertise);
             result = sdk.LobbyModification_SetPermissionLevel(changes, &show);
         }
+        // Keep the search listing and the invitation policy in the same update.
+        // Confirm both again from the service before opening any peer connections.
+        if (member && result == Result::EOS_Success) {
+            EOS_LobbyModification_SetInvitesAllowedOptions invites{};
+            invites.ApiVersion = EOS_LOBBYMODIFICATION_SETINVITESALLOWED_API_LATEST;
+            invites.bInvitesAllowed = EOS_FALSE;
+            device_.trace(PairStage::kDisableInvites);
+            result = sdk.LobbyModification_SetInvitesAllowed(changes, &invites);
+        }
     }
     if (result == Result::EOS_Success) {
         EOS_Lobby_UpdateLobbyOptions options{};
