@@ -1,1 +1,0 @@
-- **Choose online play once.** After your first adventure, one choice covers private invitations and public games. Change it or read **Privacy** in **Options > Game > Online play**. In **Find a game**, choose **Play now** to join or host automatically. Your device can take over if the host leaves.

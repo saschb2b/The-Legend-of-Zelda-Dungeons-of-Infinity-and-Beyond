@@ -6,6 +6,40 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.3.1 (2027-01-01)
+
+Come on your own and meet other players in an open dungeon. There's no invitation code to pass around. You can also play in nine more languages, see your friends' outfits on their cards and keep private names off your stream. [Its page](docs/releases/v3.3.1.md) has pictures.
+
+### Highlights
+
+- **Find a game without an invitation.** Choose **Online co-op > Find a game** to join an open dungeon. Your usual adventures stay separate.
+- **Choose online play once.** After your first adventure, one choice covers private invitations and public games. Change it or read **Privacy** in **Options > Game > Online play**. In **Find a game**, choose **Play now** to join or host automatically. Your device can take over if the host leaves.
+- **You can play in Japanese, Dutch, Italian, Korean, Polish, Russian, Turkish, Simplified Chinese and Traditional Chinese.** Choose your language under Options > Game.
+- **Online status cards show the outfits you share.** You can tell friends apart even when they chose the same character.
+- **The Classic map now shows your friends.** Their markers follow them as they move. Your own marker still blinks.
+- **Stream privacy hides names and private co-op codes on your screen.** Turn it on under Options > Game. Copy the invitation for a private message or hold to see the pictures off stream.
+- **Show your adventure beside the game in OBS.** On a computer, turn on the OBS overlay in Options > Game to share the floor, challenges, attempts and records. Use the whole panel or pick the lines you want.
+- **Mute music also silences musical fanfares.** Turn it on under Options > Audio to keep the other sound effects and your volume settings.
+- **Hear the rain sweep through the trees from the title into the forest.** Drops brush the grass and settle into the soft ground. In the classic view each streak ends in a glint and the splashes scatter into tiny beads.
+- **Hear the rain change as you walk from the trees through wet grass onto the path.** In HD-2D a gust shakes more water from the leaves. Step inside and the shower sounds farther away.
+
+### Rebel Village and its arcade
+
+- **The village elder's greeting and farewell now fit every hero.**
+
+### Title, menus, map and status
+
+- **The camera and lantern tips now address you directly, whichever hero you choose.**
+- **The pub and the last boss speak to you directly. The ending thanks every hero who made it there.**
+
+### Handhelds, PCs, phones and the browser
+
+- **The handheld game list now describes the heroes, the dungeon and the village halfway down.**
+
+### Fixes
+
+- **Guests can swing their sword and open chests again after rejoining an online game while another friend stays.**
+
 ## 3.3.0 (2026-12-31)
 
 Save anywhere on Explorer's Path and try a tough room again. Friends can pick their own looks, help each other pay at the shop and throw a whole tower of players. You can also play in Hebrew. [Its page](docs/releases/v3.3.0.md) has pictures.

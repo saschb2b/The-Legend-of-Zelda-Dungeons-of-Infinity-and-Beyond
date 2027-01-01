@@ -1,1 +1,0 @@
-- **The pub and the last boss speak to you directly. The ending thanks every hero who made it there.**

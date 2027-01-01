@@ -1,1 +1,0 @@
-- **The camera and lantern tips now address you directly, whichever hero you choose.**
