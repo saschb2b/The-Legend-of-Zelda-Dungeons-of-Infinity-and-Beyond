@@ -5014,6 +5014,41 @@ msgctxt "options.check_updates.help"
 msgid "Ask GitHub once a day from the main menu. You choose when to install."
 msgstr "メインメニューで1日1回、GitHubに更新があるか確認します。インストールするタイミングは自分で選べます。"
 
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream"
+msgid "OBS overlay"
+msgstr "OBS オーバーレイ"
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream.help"
+msgid "Show your adventure on stream. Updates files in Custom/OBS on this computer."
+msgstr "配信に冒険の情報を表示します。このパソコンの Custom/OBS 内のファイルを更新します。"
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_open"
+msgid "Open OBS folder"
+msgstr "OBS フォルダー"
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_open.help"
+msgid "In OBS, use overlay.html as a local Browser source, or add individual text files."
+msgstr "OBS のブラウザソースでローカルファイル overlay.html を選ぶか、個別のテキストを使います。"
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_error.help"
+msgid "Couldn’t write to Custom/OBS. Check the folder and try again."
+msgstr "Custom/OBS に書き込めません。フォルダーを確認して、もう一度お試しください。"
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_attempt"
+msgid "Attempt {number}"
+msgstr "挑戦 {number} 回目"
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_deepest"
+msgid "Deepest floor {number}"
+msgstr "最も進んだ階 {number}"
+
 #. Custom files in Options. Keep the folder names exactly as written.
 msgctxt "options.custom_files"
 msgid "Custom files"

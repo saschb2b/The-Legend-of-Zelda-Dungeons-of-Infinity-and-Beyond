@@ -5096,6 +5096,41 @@ msgctxt "options.check_updates.help"
 msgid "Ask GitHub once a day from the main menu. You choose when to install."
 msgstr "לבדוק ב-GitHub פעם ביום מהתפריט הראשי. ההתקנה רק מתי שמתאים לך."
 
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream"
+msgid "OBS overlay"
+msgstr "שכבת OBS"
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream.help"
+msgid "Show your adventure on stream. Updates files in Custom/OBS on this computer."
+msgstr "הצגת ההרפתקה בשידור. הקבצים מתעדכנים במחשב הזה בתיקייה Custom/OBS."
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_open"
+msgid "Open OBS folder"
+msgstr "פתיחת תיקיית OBS"
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_open.help"
+msgid "In OBS, use overlay.html as a local Browser source, or add individual text files."
+msgstr "ב-OBS אפשר לבחור את overlay.html כמקור דפדפן מקומי או להוסיף קובצי טקסט נפרדים."
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_error.help"
+msgid "Couldn’t write to Custom/OBS. Check the folder and try again."
+msgstr "הכתיבה אל Custom/OBS נכשלה. יש לבדוק את התיקייה ולנסות שוב."
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_attempt"
+msgid "Attempt {number}"
+msgstr "ניסיון {number}"
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_deepest"
+msgid "Deepest floor {number}"
+msgstr "הקומה העמוקה ביותר {number}"
+
 #. Custom files in Options. Keep the folder names exactly as written.
 msgctxt "options.custom_files"
 msgid "Custom files"

@@ -2,6 +2,7 @@
 
 ErrorMsgInst = noone;
 
+NovaStream_Clear();
 NovaUsers_FindInterrupted();
 
 var _CreateNewFile = !file_exists(USERSFILE);
