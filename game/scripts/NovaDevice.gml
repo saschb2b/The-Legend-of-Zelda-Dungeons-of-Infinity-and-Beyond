@@ -16,6 +16,7 @@ function NovaDevice_ShowPlace() {
 function NovaDevice_Lines(width) { return NovaDevice_Wrap(beyond_device().lines, width); }
 
 function NovaDevice_Wrap(said, width) {
+    if (global.NovaStreamPrivacy) return [Say("options.stream_privacy")];
     var lines = [];
     for (var i = 0; i < array_length(said); i++) {
         var line = "";

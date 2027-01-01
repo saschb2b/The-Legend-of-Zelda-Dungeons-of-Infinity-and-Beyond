@@ -125,7 +125,9 @@ function NovaSaved_Layout() {
 }
 
 function NovaSaved_DrawRun(left, top, right) {
-    NovaUI_Text(left, top + 4, Summary.name == "" ? "Link" : Summary.name, 1.25, c_white);
+    // A guest may have received this card from the host. Read the name as this device should show it.
+    var name = global.NovaStreamPrivacy && beyond_party_apart() ? NovaPrivacy_Player(0) : NovaPrivacy_Profile(global.UserIndex);
+    NovaUI_Text(left, top + 4, name == "" ? "Link" : name, 1.25, c_white);
     NovaUI_Text(left, top + 24, NovaFloor_Name(Summary.floor), 0.95, NovaGold);
     NovaUI_Text(left, top + 38, NovaPlayTime(Summary.time), 0.9, NovaCream);
     if (Summary.floor > 0) NovaUI_Text(right, top + 38, Say("menus.floor", {number: Summary.floor}), 0.9, NovaQuiet, 1);

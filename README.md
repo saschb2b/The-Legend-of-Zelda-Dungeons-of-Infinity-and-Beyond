@@ -91,7 +91,7 @@ button is the sword and its right one holds on. On a phone a finger on the free 
 
 **Hero's Path** is still the default. On this and the harder paths you have one life. Save at a tent, or choose **Suspend and quit** in Pause to resume once between tents. If the game closes unexpectedly, you can resume from the start of the area.
 
-**Streaming on a computer.** Turn on **Options > Game > OBS overlay**. [Add the panel or choose individual lines in OBS](docs/STREAMING.md) to show your floor, challenges, attempts and records beside the game.
+**Streaming.** On any device you can [hide names and invitation codes or mute music and fanfares](docs/STREAMING.md#privacy-and-sound). On a computer, turn on **Options > Game > OBS overlay**. [Add the panel or choose individual lines in OBS](docs/STREAMING.md) to show your floor, challenges, attempts and records beside the game.
 
 ## How it is made
 

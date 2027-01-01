@@ -100,6 +100,7 @@ function NovaCustom_Dress() {
 
 function NovaCustom_Name(character) {
     if (character < LinkCharacters) return NovaCharacter_Name(character);
+    if (global.NovaStreamPrivacy) return Say("options.private_outfit", {number: character - LinkCharacters + 1});
     var filename = global.NovaCustom.sheets[character].filename;
     var label = string_copy(filename, 1, string_length(filename) - 4);
     return string_length(label) > 20 ? string_copy(label, 1, 19) + "…" : label;

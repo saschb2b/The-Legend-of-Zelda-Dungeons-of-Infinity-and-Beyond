@@ -1,0 +1,2 @@
+- **Stream privacy hides names and private co-op codes on your screen.** Turn it on under Options > Game. Copy the invitation for a private message or hold to see the pictures off stream.
+- **Mute music also silences musical fanfares.** Turn it on under Options > Audio to keep the other sound effects and your volume settings.

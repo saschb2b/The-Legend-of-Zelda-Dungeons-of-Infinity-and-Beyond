@@ -5180,6 +5180,26 @@ msgctxt "options.statistics.help"
 msgid "Whether the game may send anonymous statistics, and all that is in them."
 msgstr "匿名の統計情報の送信を許可するか選びます。送る内容も確認できます。"
 
+#. Options, Game. One short row for hiding personal details during a live stream.
+msgctxt "options.stream_privacy"
+msgid "Stream privacy"
+msgstr "配信時の目隠し"
+
+#. Options, Game. Explain what this screen hides and what friends still receive. Two lines.
+msgctxt "options.stream_privacy.help"
+msgid "Hide names and invite codes on this screen. Friends still receive your name."
+msgstr "この画面で名前とコードを隠します。相手には名前が伝わります。"
+
+#. Name on a profile or in co-op with stream privacy on. Keep it short. The first player is 1.
+msgctxt "options.private_player"
+msgid "Player {number}"
+msgstr "プレイヤー{number}"
+
+#. Short label instead of a custom outfit file name while streaming.
+msgctxt "options.private_outfit"
+msgid "Outfit {number}"
+msgstr "きせかえ{number}"
+
 msgctxt "options.hd2d"
 msgid "HD-2D view"
 msgstr "HD-2D表示"
@@ -5460,6 +5480,16 @@ msgstr "振動"
 msgctxt "options.vibration.help"
 msgid "Feel hits, shield blocks and big rewards. Set to zero to turn off."
 msgstr "攻撃が当たったときや盾で防いだとき、大きな報酬を手に入れたときに振動します。0でオフになります。"
+
+#. Options, Audio. One short row. On silences music and fanfares.
+msgctxt "options.mute_music"
+msgid "Mute music"
+msgstr "音楽を消す"
+
+#. Options, Audio. This switch leaves the volume sliders alone. Two lines.
+msgctxt "options.mute_music.help"
+msgid "Mute music and fanfares, even when picking up items. Keep other sound effects."
+msgstr "音楽とアイテム入手時などのファンファーレを消します。ほかの効果音は残ります。"
 
 msgctxt "options.touch_way"
 msgid "Move with"
@@ -7634,6 +7664,26 @@ msgstr "この画面で遊ぶか、友だちをさそいましょう。"
 msgctxt "together.code_detail"
 msgid "Tell your friends which four things you see."
 msgstr "4つの絵を友だちに教えてください。"
+
+#. Private invitation, in place of four pictures and on Pause. One short line.
+msgctxt "together.code_hidden"
+msgid "Code hidden"
+msgstr "コードを隠しています"
+
+#. Button on a private invitation. Copy the four words to share outside the game. One line.
+msgctxt "together.copy_code"
+msgid "Copy code"
+msgstr "コードをコピー"
+
+#. Private invitation. Confirmation after copying the four words to the clipboard. One line.
+msgctxt "together.copied"
+msgid "Code copied"
+msgstr "コードをコピーしました"
+
+#. Button on the code wheels or on a device with no clipboard. The code is visible to viewers while held. One line.
+msgctxt "together.hold_code"
+msgid "Hold to show off stream"
+msgstr "配信を止めて長押しで表示"
 
 #. Together, one row
 msgctxt "together.join"

@@ -47,6 +47,8 @@ function NovaOptions_ReadDevice() {
     NovaCustom_Settings();
     var internet = ini_read_real("Together", "Internet", -1);
     global.NovaInternet = internet == 1 || internet == 0 ? internet : -1;
+    global.NovaStreamPrivacy = ini_read_real("Privacy", "Streaming", 0) == 1;
+    NovaMute_Set(ini_read_real("Audio", "MuteMusic", 0) == 1);
     global.NovaMenuText = ini_read_real("Accessibility", "MenuText", NovaLettering.Clear) == NovaLettering.Classic ? NovaLettering.Classic : NovaLettering.Clear;
     var calm = clamp(round(ini_read_real("Accessibility", "AtFirst", 0)), 0, 3);
     var still = (calm & 1) != 0;
@@ -178,6 +180,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (array_length(global.NovaLanguages) > 1) array_insert(rows, 0, "language");
             if (beyond_app_list()) array_push(rows, "app_list");
             if (beyond_statistics()) array_push(rows, "statistics");
+            array_push(rows, "stream_privacy");
             if (NovaCustom_Mode() == 2) {
                 array_push(rows, "stream");
                 if (complete || NovaStream_On()) array_push(rows, "stream_open");
@@ -206,7 +209,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (title && !NovaWindow_FlatOnly()) array_push(rows, "benchmark");
             return rows;
         case "audio":
-            var rows = ["music", "sfx", "vibration"];
+            var rows = ["music", "sfx", "vibration", "mute_music"];
             if (global.NovaCustom.songs > 0) array_push(rows, "custom_music");
             return rows;
         case "controls":
@@ -264,6 +267,7 @@ function NovaOption_Info(row) {
         case "check_updates": return {label: Say("options.check_updates"), kind: "toggle", fallback: 0, help: Say("options.check_updates.help")};
         case "app_list": return {label: Say("options.app_list"), kind: "toggle", fallback: 1, help: Say("options.app_list.help")};
         case "online_play": return {label: Say("options.online_play"), kind: "link", fallback: 0, help: Say("options.online_play.help")};
+        case "stream_privacy": return {label: Say("options.stream_privacy"), kind: "toggle", fallback: 0, help: Say("options.stream_privacy.help")};
         case "statistics": return {label: Say("options.statistics"), kind: "link", fallback: 0, help: Say("options.statistics.help")};
         case "hd2d": return {label: Say("options.hd2d"), kind: "toggle", fallback: global.NovaSlowDriver ? 0 : 1, help: NovaVista_OnlySky() ? Say("options.hd2d_slow.help") : Say("options.hd2d.help")};
         case "shoulder": return {label: Say("options.shoulder"), kind: "choice", names: SayAll("options.shoulder"), fallback: 0, help: Say("options.shoulder.help")};
@@ -285,6 +289,7 @@ function NovaOption_Info(row) {
         case "hdr_white": return {label: Say("options.hdr_white"), kind: "link", fallback: 0, help: Say("options.hdr_white.help")};
         case "frame_rate": return {label: Say("options.frame_rate"), kind: "choice", names: SayAll("options.frame_rate"), fallback: 0, help: Say("options.frame_rate.help")};
         case "benchmark": return {label: Say("options.benchmark"), kind: "link", fallback: 0, help: Say("options.benchmark.help")};
+        case "mute_music": return {label: Say("options.mute_music"), kind: "toggle", fallback: 0, help: Say("options.mute_music.help")};
         case "music": return {label: Say("options.music"), kind: "volume", fallback: 7, help: Say("options.music.help")};
         case "sfx": return {label: Say("options.sfx"), kind: "volume", fallback: 10, help: Say("options.sfx.help")};
         case "vibration": return {label: Say("options.vibration"), kind: "volume", fallback: 5, help: Say("options.vibration.help")};
@@ -328,6 +333,7 @@ function NovaOption_Get(row) {
         case "custom_online": return global.NovaCustom.online ? 1 : 0;
         case "custom_outfit": return max(0, array_get_index(NovaOutfit_Choices(), global.NovaCustom.outfit));
         case "check_updates": return global.NovaCheckUpdates ? 1 : 0;
+        case "stream_privacy": return global.NovaStreamPrivacy ? 1 : 0;
         case "app_list": return global.NovaAppList ? 1 : 0;
         case "gore": return global.Gore ? 1 : 0;
         case "hd2d": return global.NovaHDView ? 1 : 0;
@@ -350,6 +356,7 @@ function NovaOption_Get(row) {
         case "music": return prefs[Pref.Music] ? round(global.MusicVol * 10) : 0;
         case "sfx": return prefs[Pref.SFX] ? round(global.SFXVol * 10) : 0;
         case "vibration": return global.NovaVibration;
+        case "mute_music": return global.NovaMuteMusic ? 1 : 0;
         case "touch_way": return global.NovaTouchWish.way;
         case "touch_size": return NovaTouch_SizeStep(NovaTouch_Size());
         case "touch_clear": return global.NovaTouchWish.clear;
@@ -418,6 +425,10 @@ function NovaOption_Set(row, value) {
             global.NovaCheckUpdates = value == 1;
             NovaOption_Write("Updates", "Automatic", value);
             if (!global.NovaCheckUpdates) NovaOption_Forget("Updates", "Unread");
+            break;
+        case "stream_privacy":
+            global.NovaStreamPrivacy = value == 1;
+            NovaOption_Write("Privacy", "Streaming", value);
             break;
         case "app_list":
             global.NovaAppList = value == 1;
@@ -499,6 +510,10 @@ function NovaOption_Set(row, value) {
                 NovaOption_Write("Audio", "SFXVol", global.SFXVol);
             }
             User_UpdateMusicSFX();
+            break;
+        case "mute_music":
+            NovaMute_Set(value == 1);
+            NovaOption_Write("Audio", "MuteMusic", value);
             break;
         case "vibration":
             NovaPulseStop();

@@ -446,6 +446,22 @@ msgid "Statistics"
 msgctxt "options.statistics.help"
 msgid "Whether the game may send anonymous statistics, and all that is in them."
 
+#. Options, Game. One short row for hiding personal details during a live stream.
+msgctxt "options.stream_privacy"
+msgid "Stream privacy"
+
+#. Options, Game. Explain what this screen hides and what friends still receive. Two lines.
+msgctxt "options.stream_privacy.help"
+msgid "Hide names and invite codes on this screen. Friends still receive your name."
+
+#. Name on a profile or in co-op with stream privacy on. Keep it short. The first player is 1.
+msgctxt "options.private_player"
+msgid "Player {number}"
+
+#. Short label instead of a custom outfit file name while streaming.
+msgctxt "options.private_outfit"
+msgid "Outfit {number}"
+
 msgctxt "options.hd2d"
 msgid "HD-2D view"
 
@@ -662,6 +678,14 @@ msgid "Vibration"
 
 msgctxt "options.vibration.help"
 msgid "Feel hits, shield blocks and big rewards. Set to zero to turn off."
+
+#. Options, Audio. One short row. On silences music and fanfares.
+msgctxt "options.mute_music"
+msgid "Mute music"
+
+#. Options, Audio. This switch leaves the volume sliders alone. Two lines.
+msgctxt "options.mute_music.help"
+msgid "Mute music and fanfares, even when picking up items. Keep other sound effects."
 
 msgctxt "options.touch_way"
 msgid "Move with"

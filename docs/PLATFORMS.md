@@ -149,7 +149,7 @@ If the host has a firewall, the game listens on **UDP port 43877**. Check the ga
 
 If a friend loses the connection, the others play on. The same four things let that friend knock again.
 
-The adventure belongs to whoever invites. The friend's own saves, options and records stay as they are.
+The adventure belongs to whoever invites. The friend's own saves, options and records stay as they are. See [Stream privacy](STREAMING.md#privacy-and-sound) to keep names and the four pictures off a stream.
 
 ## Updates
 

@@ -96,7 +96,7 @@ function NovaTitle_Init() {
     Music = noone;
     NovaTitleWords_Begin();
     application_surface_draw_enable(true);
-    audio_group_set_gain(audiogroup_Music, global.MusicVol, 0);
+    NovaMute_Level(global.MusicVol);
     audio_group_set_gain(audiogroup_SFX, global.SFXVol, 0);
     // What the room has of the title that was here before
     var old = ["BW", "Sparkles", "Effect_Contrast", "Foreground", "Effect_Pixelate", "Effect_Water", "Water", "Backgrounds_1"];

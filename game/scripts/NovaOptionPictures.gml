@@ -408,6 +408,7 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
             NovaUI_Glyph(NovaConfirmBinding(), px - 32, py - 28, 28);
             for (var i = 0; i < 2; i++) NovaOptions_DrawForward(px + 14 + i * 15, py - 28, value);
             break;
+        case "stream_privacy": NovaOptions_DrawThing(sItem_Shield, 1, px, py, 2.5, value ? c_white : #695C74); break;
         case "statistics": NovaStatistics_DrawChart(px, py, 22, 52, global.NovaStatistics == true ? NovaGold : #50465E, 0.6); break;
         case "seasons":
             NovaOptions_DrawThing(value ? sItem_Treasure_Xmas1 : sItem_Treasure, 0, px + 20, py - 5, 1.9);
@@ -415,7 +416,9 @@ function NovaOptions_DrawOnStage(row, px, py, height) {
             break;
         case "lantern": NovaLantern_DrawSample(px, py + 3, 2.6); break;
         case "gore": NovaOptions_DrawThing(sBone, 0, px, py, 2.4, value ? c_white : #50465E); break;
-        case "music": NovaOptions_DrawBars(px, py - 30, value, false); break;
+        case "music": case "mute_music":
+            NovaOptions_DrawBars(px, py - 30, global.NovaMuteMusic ? 0 : NovaOption_Get("music"), false);
+            break;
         case "sfx":
             NovaOptions_DrawThing(sItem_Sword, 0, px, py, 2.2);
             NovaOptions_DrawBars(px, y + 20, value, true);

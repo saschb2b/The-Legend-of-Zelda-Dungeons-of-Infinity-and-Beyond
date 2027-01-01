@@ -5277,6 +5277,26 @@ msgctxt "options.statistics.help"
 msgid "Whether the game may send anonymous statistics, and all that is in them."
 msgstr "Se o jogo pode enviar estatísticas anônimas, e tudo o que há nelas."
 
+#. Options, Game. One short row for hiding personal details during a live stream.
+msgctxt "options.stream_privacy"
+msgid "Stream privacy"
+msgstr "Privacidade na live"
+
+#. Options, Game. Explain what this screen hides and what friends still receive. Two lines.
+msgctxt "options.stream_privacy.help"
+msgid "Hide names and invite codes on this screen. Friends still receive your name."
+msgstr "Oculta nomes e códigos nesta tela. Seus amigos ainda recebem seu nome."
+
+#. Name on a profile or in co-op with stream privacy on. Keep it short. The first player is 1.
+msgctxt "options.private_player"
+msgid "Player {number}"
+msgstr "Perfil {number}"
+
+#. Short label instead of a custom outfit file name while streaming.
+msgctxt "options.private_outfit"
+msgid "Outfit {number}"
+msgstr "Traje {number}"
+
 msgctxt "options.hd2d"
 msgid "HD-2D view"
 msgstr "Visão HD-2D"
@@ -5555,6 +5575,16 @@ msgstr "Vibração"
 msgctxt "options.vibration.help"
 msgid "Feel hits, shield blocks and big rewards. Set to zero to turn off."
 msgstr "Sinta golpes, bloqueios com o escudo e grandes recompensas. No zero, fica desligada."
+
+#. Options, Audio. One short row. On silences music and fanfares.
+msgctxt "options.mute_music"
+msgid "Mute music"
+msgstr "Silenciar música"
+
+#. Options, Audio. This switch leaves the volume sliders alone. Two lines.
+msgctxt "options.mute_music.help"
+msgid "Mute music and fanfares, even when picking up items. Keep other sound effects."
+msgstr "Silencia músicas e fanfarras, até ao pegar itens. Os outros sons continuam."
 
 msgctxt "options.touch_way"
 msgid "Move with"
@@ -7754,6 +7784,26 @@ msgstr "Joguem nesta tela ou convide um amigo."
 msgctxt "together.code_detail"
 msgid "Tell your friends which four things you see."
 msgstr "Diga aos seus amigos quais são os quatro itens."
+
+#. Private invitation, in place of four pictures and on Pause. One short line.
+msgctxt "together.code_hidden"
+msgid "Code hidden"
+msgstr "Código oculto"
+
+#. Button on a private invitation. Copy the four words to share outside the game. One line.
+msgctxt "together.copy_code"
+msgid "Copy code"
+msgstr "Copiar código"
+
+#. Private invitation. Confirmation after copying the four words to the clipboard. One line.
+msgctxt "together.copied"
+msgid "Code copied"
+msgstr "Código copiado"
+
+#. Button on the code wheels or on a device with no clipboard. The code is visible to viewers while held. One line.
+msgctxt "together.hold_code"
+msgid "Hold to show off stream"
+msgstr "Segure fora da live para ver"
 
 #. Together, one row
 msgctxt "together.join"

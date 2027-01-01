@@ -20,6 +20,9 @@ function NovaTogether_Name() {
 
 function NovaTogether_Go(page) {
     Together.page = page;
+    Together.notice = 0;
+    Together.reveal = -1;
+    Together.copy = global.NovaStreamPrivacy && (page == "host" || page == "code") && beyond_net_host() && beyond_device().copies;
     Together.delay = 20;
     Together.answer = 0;
     input_clear_momentary(true);
@@ -57,7 +60,7 @@ function NovaTogether_Start() {
         NovaTogether_Go("wheels");
     } else if (Together.paused) {
         global.NovaTogetherAnswered = array_create(4, 0);
-        beyond_net_invite(NovaTogether_Name());
+        beyond_net_invite(NovaTogether_Name(), global.NovaStreamPrivacy);
         NovaTogether_Go("host");
     } else {
         if (is_struct(NovaSave_Of(global.UserIndex))) {
@@ -290,6 +293,7 @@ function NovaTogether_Step(close) {
         audio_play_sound(Sound_Throw, 1, false);
         return;
     }
+    if (global.NovaStreamPrivacy && (page == "host" || page == "code")) NovaPrivacy_Step();
     var way = NovaWay();
     if (NovaTogether_Diagonal()) return;
     if (page == "choose" || page == "couch") {
@@ -379,6 +383,7 @@ function NovaTogether_Places() {
 }
 
 function NovaTogether_PlaceName(place) {
+    if (global.NovaStreamPrivacy) return NovaPrivacy_Player(place);
     var name = beyond_net_friend(place);
     return name == "" && beyond_net_place() == place ? NovaTogether_Name() : name;
 }

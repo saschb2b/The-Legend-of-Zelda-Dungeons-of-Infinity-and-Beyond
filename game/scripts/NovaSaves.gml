@@ -2,7 +2,7 @@
 
 function NovaSave_Summary(player) {
     var user = global.Users[player], save = NovaSave_Of(player);
-    var summary = {name: user.Name, saved: false, character: 0, floor: 0, health: 0, hearts: 0, time: 0, bosses: 0,
+    var summary = {name: NovaPrivacy_Profile(player), saved: false, character: 0, floor: 0, health: 0, hearts: 0, time: 0, bosses: 0,
         bonus: StartingGear.None, level: 0, preset: 0, lamp: 0, of_stairs: !NovaTrail_Has(player) && NovaStairs_Has(player)};
     if (user.Name == "" || !is_struct(save)) return summary;
     summary.saved = true;
