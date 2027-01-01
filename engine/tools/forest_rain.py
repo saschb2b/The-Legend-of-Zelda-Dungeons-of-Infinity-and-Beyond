@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The opening storm, hand-drawn drops and a loop of sound made from scratch."""
+"""The opening storm, hand-drawn drops and four loops of sound made from scratch."""
 import argparse
 import array
 import math
@@ -182,11 +182,20 @@ def layers():
     return stereo
 
 
-def mix(stems):
-    stereo = [[0.85 * math.tanh(1.38 * sum(frame)) for frame in zip(*side)] for side in stems]
+def balance_layers(stems):
+    # With all four faders level, the layers add up to the forest as it sounded before they could move.
+    # Share the soft limit between them, so even the transient of a large drop stays with its spray.
+    stereo = []
+    for side in stems:
+        whole = [sum(frame) for frame in zip(*side)]
+        gain = [0.85 * math.tanh(1.38 * value) / value if value else 0.85 * 1.38 for value in whole]
+        for layer in side:
+            for i, scale in enumerate(gain):
+                layer[i] *= scale
+        stereo.append(whole)
     # Choose one quiet cut for the encoder and keep the channels together.
     cut = min(range(8, RATE // 4), key=lambda i: sum(v * v for channel in stereo for v in channel[i - 8:i + 8]))
-    return cut, stereo
+    return cut
 
 
 def samples(stereo, cut):
@@ -203,7 +212,7 @@ def main():
     parser.add_argument('--solos', type=Path, help='only write the four layers as WAV files to this folder')
     args = parser.parse_args()
     stems = layers()
-    cut, stereo = mix(stems)
+    cut = balance_layers(stems)
     if args.solos:
         args.solos.mkdir(parents=True, exist_ok=True)
         for name, pair in zip(('trees', 'leaves', 'grass', 'ground'), zip(*stems)):
@@ -212,9 +221,11 @@ def main():
                 output.writeframes(samples(pair, cut))
         return
     paint(args.game / 'pictures')
-    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 's16le', '-ar', str(RATE), '-ac', '2', '-i', '-', '-c:a', 'libvorbis', '-q:a', '3',
-                    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', str(args.game / 'sounds/Sound_NovaRain.ogg')],
-                   input=samples(stereo, cut), check=True)
+    for suffix, pair in zip(('', 'Leaves', 'Grass', 'Ground'), zip(*stems)):
+        path = args.game / f'sounds/Sound_NovaRain{suffix}.ogg'
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 's16le', '-ar', str(RATE), '-ac', '2', '-i', '-', '-c:a', 'libvorbis', '-q:a', '3',
+                        '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', str(path)],
+                       input=samples(pair, cut), check=True)
 
 
 if __name__ == '__main__':

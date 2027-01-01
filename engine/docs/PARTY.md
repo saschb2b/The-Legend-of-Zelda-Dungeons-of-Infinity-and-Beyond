@@ -133,10 +133,11 @@ This is no list of windows: of all ways to lay them out `WindowParts::cells` tak
 
 - **On the way** each picture goes on from where it was, along a seam of light and without a cut. Those who part begin as pieces of one picture, and whoever walks into what another picture shows is in that one from then on (`library/window_parts.h`).
 - **Three and four at a door** walk through it one after the other. For each of them the window would open and close again. So with more than two the first picture opens at once, and whatever else would open or close within a second and a half is gathered into one change (`NovaPartyCalm`). Two pictures become one only when their heroes have been together for a second (`NovaPartyTogether`). With two they do so after twelve steps.
+- **The open map** shows friends at their current positions, or at the door when they are inside a house. Both views draw their heads and stones under the opener’s marker. In Classic only the opener blinks. Keep friends off the cached floor plan so they can move or leave while the map is open.
 - **The map in the part that is left over** (`NovaPartyMap.gml`) is the sheet of the map's page with everybody's head on it. It lies below all pictures and is painted anew only when something on it changes.
 - **A part is a window of its own.** Everything that asks how large the window is gets the size of the part. `NovaHUDLayout` puts hearts, map and prompts there as in any window of that shape, hearts and rupees above and below the room if there is no land beside it. That is so while it is drawn. Within a step the window is whole, so what a page draws there would lie squeezed in his part (`NovaPause_KeepPicture`).
 - **In a picture for several** the eye is in the middle between all of them. `Split::move_eyes` puts their cameras there while it is drawn, and back afterwards, so everything that counts from the camera is right and no rule ever sees it.
-- **A corner for each** (`NovaPartyStatus.gml`) says there who he is, his hearts and what he carries, in the land beside the room. The first two are above to the left and to the right, the third and the fourth below them at the lower edge. Alone in his picture he has the usual display.
+- **A corner for each** (`NovaPartyStatus.gml`) says there who he is, his hearts and what he carries, in the land beside the room. The first two are above to the left and to the right, the third and the fourth below them at the lower edge. Alone in his picture he has the usual display. Draw the portrait after the cached card. An online outfit can arrive or disappear without changing anything else on the card. Only the device drawing it knows which pose is available.
 - **A sign over a head** goes while a door hides the hero (`NovaPartySight_IsUnderDoor`).
 - **Never from behind Link.** One eye cannot be behind several, and where the thumb leads would depend on what each device shows. So with a friend the eye is above the room at once (`NovaThird_IsForTwo`), the options do not offer the other one meanwhile, and when he goes it flies back behind whoever has chosen that.
 - **At the table of ice** everybody can push at once. Each block belongs to a place, and the disc belongs to the table. Both devices use the same delayed directions and pulls. Only the near end of your pole in the picture can react to a movement before it reaches the other device (`NovaPartyWire`, `IceGame`).
@@ -183,6 +184,7 @@ Whoever stands still beside a wall feels for himself whether air comes through i
 
 ```sh
 python3 tools/beyond.py tour split-screen split-screen-again --pictures
+python3 tools/beyond.py run python3 engine/tests/classic_map.py --keep build/party-map
 python3 tools/beyond.py shot two --at 1:start --input 240:12:244 --shots 296,310,420 -- --second 300:1:306
 ```
 

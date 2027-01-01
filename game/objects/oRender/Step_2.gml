@@ -7,4 +7,5 @@ NovaShards_Listen();
 NovaThird_Step();
 NovaHours_Step();
 NovaShower_Step();
+NovaRain_Listen();
 NovaStormDrain_Listen();

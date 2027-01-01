@@ -1,0 +1,1 @@
+- **The Classic map now shows your friends.** Their markers follow them as they move. Your own marker still blinks.

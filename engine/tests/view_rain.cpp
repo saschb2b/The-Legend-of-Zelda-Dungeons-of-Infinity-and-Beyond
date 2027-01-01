@@ -266,6 +266,41 @@ void test_crowns() {
     check(last < first * 0.6f, "and less and less: " + std::to_string(last) + " after " + std::to_string(first));
 }
 
+void test_hearing() {
+    // Same drops in the same gust. Only where the listener stands changes.
+    Rain rain;
+    Rain::Sky sky = sky_at(200);
+    for (int i = 0; i < 12; i++) {
+        const float row = 90 + static_cast<float>(i);
+        rain.aim(sky, {Cover::kLeaves, 0, row, 0}, 6, 1);
+        rain.aim(sky, {Cover::kGrass, 120, row, 0}, 6, 1);
+        rain.aim(sky, {Cover::kEarth, 240, row, 0}, 6, 1);
+    }
+    const auto wood = Storm::listen(rain, 0, 96, 200);
+    const auto verge = Storm::listen(rain, 120, 96, 200);
+    const auto path = Storm::listen(rain, 240, 96, 200);
+    check(wood.leaves > path.leaves && wood.leaves > verge.leaves, "branches nearby carry more of the rain");
+    check(verge.grass > wood.grass && verge.grass > path.grass, "the fine spray is strongest in the grass");
+    check(path.ground > verge.ground && path.ground > wood.ground, "the heavier drops reach open ground");
+    Rain far;
+    far.aim(sky, {Cover::kLeaves, 73, 96, 0}, 6, 1);
+    const auto distant = Storm::listen(far, 0, 96, 200);
+    check(distant.leaves == Storm::listen(Rain{}, 0, 96, 200).leaves, "a drop beyond earshot adds no rustle");
+    check(wood.leaves > distant.leaves && wood.ground < distant.ground, "nearby leaves shelter the ground in the same gust");
+    float most = 0, least = 2, shower = 0;
+    for (int step = 0; step < 720; step++) {
+        const auto heard = Storm::listen(rain, 0, 96, static_cast<float>(step));
+        shower = std::max(shower, Storm::listen(rain, 0, 96, static_cast<float>(step), false).leaves);
+        least = std::min(least, heard.leaves);
+        most = std::max(most, heard.leaves);
+    }
+    check(least > 0 && most > least + 0.3f && most < 2, "a gust changes the rustle even for somebody standing still");
+    check(most > shower + 0.1f, "a village shower has less wind than the storm in the forest");
+    const auto inside = Storm::under_roof();
+    check(inside.trees == 1 && inside.leaves < 0.3f && inside.grass < 0.2f && inside.ground < 0.2f, "a roof keeps the distant trees and softens drops close by");
+    check_same(static_cast<int>(rain.drops().size()), 36, "listening leaves every drop in place");
+}
+
 void test_rings() {
     const Pixels noise = make_noise();
     Rings rings;
@@ -323,6 +358,7 @@ int main() {
     test_towers();
     test_showers();
     test_crowns();
+    test_hearing();
     test_rings();
     return result();
 }
