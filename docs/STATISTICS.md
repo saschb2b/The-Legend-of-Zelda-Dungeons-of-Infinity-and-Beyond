@@ -27,7 +27,7 @@ Umami has a script of its own for websites. We do not take it, nor any other fro
 | --- | --- | --- |
 | a view | A page is opened | |
 | `go-play` | A link to the game in the browser | `from`, and `platform` if it is the button for one |
-| `download` | A click on a download link, including a direct CIA or VPK link. The site cannot see a QR scan or whether the download finished | `platform`, `file`, `version`, `from` |
+| `download` | A click on a download link. The site cannot see a QR scan or whether the download finished | `platform`, `file`, `version`, `from` |
 | `outbound` | A link that leads elsewhere | `to`: `github`, `releases`, `issues`, `changelog`, `guide`, `sidestore`, `altstore` or the name of the host. `from`, `platform` |
 | `navigate` | A link to a part of the same page | `to`, `from` |
 | `screenshot` | A picture is opened | `file`, `from` |
