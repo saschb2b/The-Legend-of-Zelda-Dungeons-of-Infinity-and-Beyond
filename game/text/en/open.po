@@ -48,7 +48,7 @@ msgid "Up to 32 players. No code needed."
 
 #. Confirm public matchmaking before contacting Epic. Above the privacy notice.
 msgctxt "open.public"
-msgid "Play with strangers? Your regular saves stay separate."
+msgid "Play a temporary game with strangers? They get your player ID and actions. Your regular saves stay separate."
 
 #. Ask separately about hosting and keeping a backup. No means guest only.
 msgctxt "open.host"

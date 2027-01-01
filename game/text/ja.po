@@ -4604,8 +4604,8 @@ msgstr "最大32人。合言葉は不要です。"
 
 #. Confirm public matchmaking before contacting Epic. Above the privacy notice.
 msgctxt "open.public"
-msgid "Play with strangers? Your regular saves stay separate."
-msgstr "知らない人と遊びますか？ いつものセーブデータとは別に遊べます。"
+msgid "Play a temporary game with strangers? They get your player ID and actions. Your regular saves stay separate."
+msgstr "知らない人と一時的に遊びますか？ 相手にプレイヤーIDと行動が伝わります。いつものセーブデータとは別に遊べます。"
 
 #. Ask separately about hosting and keeping a backup. No means guest only.
 msgctxt "open.host"

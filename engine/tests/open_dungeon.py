@@ -128,7 +128,7 @@ def menus(args, root, env, relay, service):
         assert '[stage] 2 the menu' in text and 'script error' not in text, 'title'
         if name == 'notice':
             lines = ' '.join(line.split(' ', 9)[-1] for line in text.splitlines() if line.startswith('[text] 160 '))
-            for required in ('strangers', 'regular saves', 'Epic Online Services', 'network address', 'licenses/EULA.txt'):
+            for required in ('temporary', 'strangers', 'player ID', 'regular saves', 'Epic Online Services', 'network address', 'licenses/EULA.txt'):
                 assert required in lines, 'public notice omits ' + required
             assert '[state] 190 menu together choose off' in text, 'public consent defaults to No'
         if name == 'decline':

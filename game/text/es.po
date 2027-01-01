@@ -4702,8 +4702,8 @@ msgstr "Hasta 32 jugadores. Sin código."
 
 #. Confirm public matchmaking before contacting Epic. Above the privacy notice.
 msgctxt "open.public"
-msgid "Play with strangers? Your regular saves stay separate."
-msgstr "¿Jugar con desconocidos? Tus partidas se guardan aparte."
+msgid "Play a temporary game with strangers? They get your player ID and actions. Your regular saves stay separate."
+msgstr "¿Jugar una partida temporal con desconocidos? Reciben tu ID de jugador y tus acciones. Tus partidas guardadas siguen aparte."
 
 #. Ask separately about hosting and keeping a backup. No means guest only.
 msgctxt "open.host"

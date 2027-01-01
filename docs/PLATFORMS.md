@@ -122,7 +122,7 @@ New Nintendo 3DS supports one player only.
 
 **Looking for a group?** In an internet build, choose **Online co-op > Find a game**. Up to 32 people can play together, including the host. You don’t need a code. Decide whether to team up for bosses and whether you can host. Choose **Yes** to hosting if you're happy to start a dungeon or take over when someone leaves. Choose **No** to join as a guest. If no host is available you can still start a game from there.
 
-A public dungeon has up to 32 places, including the host. A volunteer with a current copy can keep it going after the host leaves. Without one it ends. This is a temporary adventure. Your regular saves, name, music and custom outfit stay on your device.
+A volunteer with a current copy can keep the dungeon going after the host leaves. Without one the run ends and progress is lost. Other players receive your actions and a player ID. Your regular saves, name, music and custom outfit stay on your device.
 
 **With a private invitation**, up to four of you can play on separate devices. Everyone needs the same version. Open **Online co-op** in the main menu to play on your home network or over the internet. If the menu says **LAN co-op**, everyone must be on the same home network.
 
