@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The one door to the tools of the game. Every command fetches the original game if it is not there, builds what has changed, and waits for
+"""The one door to the tools of the game. Playing the game fetches the original if it is not there, builds what has changed, and waits for
 its turn, because others may work on the same PC.
 
   tools/beyond.py COMMAND …            COMMAND --help says more about one
@@ -28,6 +28,7 @@ The words of the game
   text                                 its languages: what is missing, old or wrong. `text new it` begins one, `text find bombs` finds a text
 
 Other work
+  assets [NAME]                        where pictures and sounds come from, without downloading the game. --csv lists each source
   model out THING                      export a catalogue model such as village/cabinet for Blender
   model proof THING                    compare each state and eight pictures of its room with a commit
   model check THING                    compare the file with its builder
@@ -406,6 +407,7 @@ def parser():
         for option, settings in options.items():
             one.add_argument(f'--{option}', **settings)
 
+    import assets
     from bodies import HELP as BODIES
     from release import HELP as RELEASING
     from tell import HELP as TELLING
@@ -413,6 +415,9 @@ def parser():
     floors = ('floors', {'nargs': '*', 'type': int, 'help': '0 to 13, all if left out. 0 is the night before the castle, 6 the village'})
     yes, seed = {'action': 'store_true'}, {'type': int, 'default': 6, 'help': 'which dungeon'}
     since = {'metavar': 'COMMIT', 'help': 'the same with the program of this commit or branch, like origin/main'}
+    add('assets', assets.command, assets.__doc__, ('name', {'nargs': '?', 'default': '', 'help': 'part of a name or file, e.g. rain'}),
+        csv={**yes, 'help': 'all matching sources, with frame or tile numbers and evidence'},
+        origin={'choices': assets.ORIGINS, 'help': 'show only sources with this creative origin'})
     add('gallery', gallery, 'A picture of every room, build/gallery/FLOOR-ROOM.png, and sheets of twelve. A floor takes 5 to 40 seconds.', floors,
         quality={'type': int, 'default': 3, 'help': '0 flat view, 1 smallest, 2 light, 3 full, 4 best'}, seed=seed, size={'default': '1280x960'},
         clear={**yes, 'help': 'without enemies'}, hud={**yes, 'help': 'with the status display'}, out={'type': Path},

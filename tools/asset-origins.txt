@@ -1,0 +1,59 @@
+# Creative origin, evidence, exact files. See engine/docs/ADDITIONS.md.
+# A base key identifies media from the original download only.
+beyond engine/tools/firework_sounds.py game/sounds/Sound_NovaFirework1.ogg game/sounds/Sound_NovaFirework2.ogg game/sounds/Sound_NovaFirework3.ogg
+beyond engine/tools/firework_sounds.py game/sounds/Sound_NovaFirework_Crackle.ogg
+beyond engine/tools/shard_sounds.py game/sounds/Sound_NovaPot.ogg game/sounds/Sound_NovaShard1.ogg game/sounds/Sound_NovaShard2.ogg
+beyond engine/tools/shard_sounds.py game/sounds/Sound_NovaShard3.ogg game/sounds/Sound_NovaShard4.ogg
+beyond engine/tools/sewer_sounds.py game/sounds/Sound_NovaStormDrain.ogg
+beyond engine/tools/knock_sounds.py game/sounds/Sound_NovaKnock1.ogg game/sounds/Sound_NovaKnock2.ogg game/sounds/Sound_NovaKnock3.ogg
+beyond engine/tools/knock_sounds.py game/sounds/Sound_NovaKnock_Hollow1.ogg game/sounds/Sound_NovaKnock_Hollow2.ogg game/sounds/Sound_NovaKnock_Hollow3.ogg
+beyond engine/tools/arcade_sounds.py game/sounds/Sound_NovaFair_Bell.ogg game/sounds/Sound_NovaFair_Blow.ogg game/sounds/Sound_NovaFair_Clap.ogg
+beyond engine/tools/arcade_sounds.py game/sounds/Sound_NovaFair_Creak.ogg game/sounds/Sound_NovaFair_Landing.ogg game/sounds/Sound_NovaFair_Note.ogg
+beyond engine/tools/arcade_sounds.py game/sounds/Sound_NovaFair_Song.ogg game/sounds/Sound_NovaFair_Tick.ogg
+beyond engine/tools/draught_sounds.py game/sounds/Sound_NovaFlutter.ogg game/sounds/Sound_NovaGlint.ogg game/sounds/Sound_NovaParty.ogg
+beyond engine/tools/draught_sounds.py game/sounds/Sound_NovaPatter.ogg game/sounds/Sound_NovaPlop.ogg game/sounds/Sound_NovaSleep_Breath.ogg
+beyond engine/tools/draught_sounds.py game/sounds/Sound_NovaSleep_Sand.ogg game/sounds/Sound_NovaSleep_Stone.ogg game/sounds/Sound_NovaSlither.ogg
+beyond engine/tools/draught_sounds.py game/sounds/Sound_NovaStep.ogg game/sounds/Sound_NovaWater.ogg game/sounds/Sound_NovaWater_Drops.ogg
+beyond engine/tools/draught_sounds.py game/sounds/Sound_NovaWater_Notes.ogg
+beyond engine/tools/pool_sounds.py game/sounds/Sound_NovaPool_Click.ogg game/sounds/Sound_NovaPool_Cushion.ogg game/sounds/Sound_NovaPool_Gold.ogg
+beyond engine/tools/pool_sounds.py game/sounds/Sound_NovaPool_Knock.ogg game/sounds/Sound_NovaPool_Pocket.ogg game/sounds/Sound_NovaPool_Put.ogg
+beyond engine/tools/pool_sounds.py game/sounds/Sound_NovaPool_Stroke.ogg game/sounds/Sound_NovaPool_Won.ogg
+beyond engine/tools/lantern_pictures.py game/pictures/sNovaLantern.png game/pictures/sNovaLantern_Light.png
+beyond engine/tools/pool_paint.py game/pictures/sNovaPool_Ball.png game/pictures/sNovaPool_Cloth.png game/pictures/sNovaPool_Cue.png
+beyond engine/tools/pool_paint.py game/pictures/sNovaPool_Dot.png game/pictures/sNovaPool_Gleam.png game/pictures/sNovaPool_Hollow.png
+beyond engine/tools/pool_paint.py game/pictures/sNovaPool_Mark.png game/pictures/sNovaPool_Ring.png game/pictures/sNovaPool_Shade.png
+beyond engine/tools/pool_paint.py game/pictures/sNovaPool_Stones.png game/pictures/sNovaPool_Table.png
+beyond engine/tools/ice_paint.py game/pictures/sNovaIce_Large.png game/pictures/sNovaIce_Slab.png game/pictures/sNovaIce_Table.png
+beyond engine/tools/written_pictures.py game/pictures/sNovaMark.png game/pictures/sNovaWritten.png
+beyond engine/tools/arcade_carpet.py game/pictures/Tiles_NovaArcade_Carpet.png game/pictures/Tiles_NovaArcade_Edges.png game/pictures/sNovaArcade_Carpet_Light.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_Glint.png game/pictures/sNovaArcade_Ground.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_Mat.png game/pictures/sNovaArcade_Pinball.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_Pinball_Light.png game/pictures/sNovaArcade_Pizza.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_Plate.png game/pictures/sNovaArcade_Plates.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_Plates_Light.png game/pictures/sNovaArcade_Post.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_Post_Light.png game/pictures/sNovaArcade_Print.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_Racer.png game/pictures/sNovaArcade_Racer_Light.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_Rain.png game/pictures/sNovaArcade_Rain_Light.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_Reach.png game/pictures/sNovaArcade_Seat.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_SmallTable.png game/pictures/sNovaArcade_SmallTable_Light.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_Stage.png game/pictures/sNovaArcade_Stage_Light.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_Stool.png game/pictures/sNovaArcade_Table.png
+beyond engine/tools/arcade_pictures.py game/pictures/sNovaArcade_Table_Light.png
+beyond engine/tools/arcade_house.py game/pictures/sNovaArcade_Evening.png game/pictures/sNovaArcade_Front.png
+beyond engine/tools/arcade_house.py game/pictures/sNovaArcade_Line_End.png game/pictures/sNovaArcade_Line_Side.png
+beyond engine/tools/arcade_house.py game/pictures/sNovaArcade_Pool.png game/pictures/sNovaArcade_Porch.png
+beyond engine/tools/arcade_house.py game/pictures/sNovaArcade_Way.png
+beyond engine/tools/arcade_fair.py game/pictures/sNovaDance_Feather.png game/pictures/sNovaDance_Glass.png
+beyond engine/tools/arcade_fair.py game/pictures/sNovaFair_Bell.png game/pictures/sNovaFair_Board.png
+beyond engine/tools/arcade_fair.py game/pictures/sNovaFair_Bulb.png game/pictures/sNovaFair_Feather.png
+beyond engine/tools/arcade_fair.py game/pictures/sNovaFair_Field.png game/pictures/sNovaFair_Hands.png
+beyond engine/tools/arcade_fair.py game/pictures/sNovaFair_Lamp.png game/pictures/sNovaFair_Letters.png
+beyond engine/tools/arcade_fair.py game/pictures/sNovaFair_Paints.png game/pictures/sNovaFair_Puck.png
+beyond engine/tools/arcade_fair.py game/pictures/sNovaFair_Ride.png game/pictures/sNovaFair_Shine.png
+beyond engine/tools/arcade_fair.py game/pictures/sNovaFair_Shining.png game/pictures/sNovaFair_Star.png
+beyond engine/tools/arcade_fair.py game/pictures/sNovaFair_Tower.png game/pictures/sNovaFair_Tray.png
+beyond engine/tools/arcade_fair.py game/pictures/sNovaFair_Wing.png
+beyond engine/tools/arcade_light.py game/pictures/sNovaArcade_Light.png
+licensed game/setup/LICENSE.txt game/setup/letters.png game/pictures/sNovaSerif.png game/pictures/sNovaSans.png
+licensed game/buttons/LICENSE.txt game/touch/controls.png
+zelda-derived game/pictures/sLinkCharacter_Link_Xmas.png game/pictures/sLinkCharacter_Link_Xmas.png

@@ -1,0 +1,54 @@
+"""The inventory follows the same replacements as the game, without the original download."""
+import csv
+import io
+import unittest
+from contextlib import redirect_stdout
+from types import SimpleNamespace
+
+import assets
+
+
+class AssetInventory(unittest.TestCase):
+    def test_partial_frames_and_tiles(self):
+        media = {('sprite', 'jar'): ['old'] * 4, ('tileset', 'floor'): ['old'] * 4}
+        assets.apply(media, [('sprite', 'jar', 1, [(2, ['picture', '2', 'new']), (3, ['picture', '4', 'last'])]),
+                             ('tileset', 'floor', 4, [(5, ['tiles', '0', '3', 'stone'])])])
+        self.assertEqual(media['sprite', 'jar'], ['old', 'old', 'game/new', 'old', 'game/last'])
+        self.assertEqual(media['tileset', 'floor'], ['game/stone', 'old', 'old', 'game/stone'])
+        self.assertEqual(list(assets.ranges([0, 1, 3, 5, 6, 7])), ['0-1', '3', '5-7'])
+
+    def test_whole_sheet_keeps_masks_until_the_box_changes(self):
+        media = {('sprite', 'jar'): ['old'] * 4, ('mask', 'jar'): ['old']}
+        assets.apply(media, [('sprite', 'jar', 1, [(2, ['pictures', '2', 'sheet'])])])
+        self.assertEqual(media['sprite', 'jar'], ['game/sheet'] * 2)
+        self.assertEqual(media['mask', 'jar'], ['old'])
+        assets.apply(media, [('sprite', 'jar', 1, [(2, ['box', '0', '0', '3', '3'])])])
+        self.assertNotIn(('mask', 'jar'), media)
+
+    def test_mixer_controls_do_not_replace_a_sound(self):
+        media = {('sound', 'water'): ['audiogroup2.dat']}
+        assets.apply(media, [('sound', 'water', 1, [(2, ['group', 'effects']), (3, ['volume', '0.5'])])])
+        self.assertEqual(media['sound', 'water'], ['audiogroup2.dat'])
+        assets.apply(media, [('sound', 'water', 1, [(2, ['file', 'water.ogg'])])])
+        self.assertEqual(media['sound', 'water'], ['game/water.ogg'])
+
+    def test_export_of_real_pack(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            assets.command(SimpleNamespace(name='', origin=None, csv=True))
+        rows = list(csv.DictReader(io.StringIO(output.getvalue())))
+        for row in rows:
+            if row['source'] == 'pack':
+                self.assertTrue((assets.ROOT / row['file']).is_file(), row)
+            if row['origin'] != 'unknown':
+                self.assertTrue(row['evidence'], row)
+        origins = {(r['kind'], r['name']): r['origin'] for r in rows}
+        self.assertEqual(origins['sprite', 'sNovaButtons'], 'licensed')
+        self.assertEqual(origins['sound', 'Sound_NovaPot'], 'beyond')
+        self.assertEqual(origins['sprite', 'sLinkCharacter_Link_Xmas'], 'zelda-derived')
+        self.assertIn(('file', 'setup/scene.png'), origins)
+        self.assertIn(('letters', 'letters_ja'), origins)
+        self.assertIn(('mask', 'sBoss_Moldorm_Head'), origins)
+        self.assertEqual({r['source']: r['parts'] for r in rows if r['name'] == 'sItem_Potion'},
+                         {'original': '0-2,4', 'pack': '3'})
+        self.assertEqual([r['file'] for r in rows if r['name'] == 'Sound_Frog1'], ['game.droid'])
