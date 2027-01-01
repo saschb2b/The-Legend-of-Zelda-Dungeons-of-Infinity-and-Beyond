@@ -15,7 +15,7 @@ class StatisticsTests(unittest.TestCase):
         table = {re.match(r'\| `([a-z]+)` \|', row)[1]: row.split(' | ')[2] for row in rows}
         # {hero: ..., level: ...} without what stands in brackets, in quotes or between "?" and ":"
         scripts = {name: re.findall(r'(\w+): ', re.sub(r'\([^()]*\)|"[^"]*"|\?.*?:', '', values))
-                   for name, values in re.findall(r'NovaTell_Event\("(\w+)", \{(.*?)\}\)', SCRIPTS, re.S)}
+                   for name, values in re.findall(r'NovaTell_Event\("(\w+)", \{(.*?)\}(?:, \w+\.place)?\)', SCRIPTS, re.S)}
         program = {*re.findall(r'\{(?:place_|"[^"]*"), "([a-z]+)", ', TELLS + APP), *re.findall(r'"name":"([a-z]+)"', QUEUE)}
         self.assertEqual(sorted(table), sorted({*scripts, *program}))
         for name, values in scripts.items():
