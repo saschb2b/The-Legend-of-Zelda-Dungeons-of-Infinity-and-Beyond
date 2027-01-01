@@ -10,6 +10,8 @@
 
 #if defined(__3DS__)
 #include "draw/sdl_flat.h"
+#include "view/model_files.h"
+#include "view/sculptures.h"
 #endif
 #include "view/all_around.h"
 #include "view/atlas.h"
@@ -53,12 +55,14 @@ const RoomModel* RoomModels::outline() {
     }
     clear();
 #if defined(__3DS__)
+    ModelFiles::clear_cache();
+    Sculpture::clear_cache();
     SdlFlat::before_room(graphics_);
 #endif
     for (int map = 0; map < RoomTiles::kMaps; ++map) maps_[map] = level_.find_map(map);
     holes_ = level_.holes();
     read_pictures();
-    auto room = std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level_, graphics_, here, place, Fineness{false, false, true}, sight_, TiltedCamera::Sides{32, 0, 32, 0});
+    auto room = std::make_unique<RoomBuilder>(sheet_, pictures_, grit(), level_, graphics_, here, place, Fineness{false, false, true}, sight_, TiltedCamera::Sides{32, 0, 32, 0});
     room->model().looked = changes;
 #if defined(__3DS__) && !defined(__arm__)
     const size_t initial = mallinfo2().uordblks + mallinfo2().hblkhd;
@@ -72,6 +76,10 @@ const RoomModel* RoomModels::outline() {
     fprintf(stderr, "ROOM MEMORY initial=%zu peak=%zu retained=%zu steps=%d\n", initial, peak - initial, live - initial, steps);
 #else
     while (room->step()) {}
+#endif
+#if defined(__3DS__)
+    ModelFiles::clear_cache();
+    Sculpture::clear_cache();
 #endif
     const auto& m = room->model();
     fprintf(stderr,"BUILT %d:%d %dx%d (at %.0f %.0f) %zu %zu %zu %zu ground %d %d\n",m.floor,m.index,m.place.columns,m.place.rows,m.left,m.top,m.relief.corners.size(),m.props.corners.size(),m.storey.corners.size(),m.meadow.corners.size(),m.ground[0].picture.width,m.ground[1].picture.width);
@@ -213,7 +221,7 @@ bool RoomModels::build_early(const Level& level, int index) {
     Level::Room place;
     if (!level.find_room(index, place)) return false;
     if (read_pictures()) return true;
-    if (!early_) early_ = std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level, graphics_, index, place, fine_, sight_, land());
+    if (!early_) early_ = std::make_unique<RoomBuilder>(sheet_, pictures_, grit(), level, graphics_, index, place, fine_, sight_, land());
     if (early_->step()) return true;
     std::unique_ptr<RoomModel> model = std::exchange(early_, nullptr)->take();
     model->serial = ++serial_;
@@ -338,7 +346,7 @@ RoomBuilder& RoomModels::builder_of(int index, const Level::Room& place) {
     for (const std::unique_ptr<RoomBuilder>& builder : builders_) {
         if (builder->model().index == index) return *builder;
     }
-    builders_.push_back(std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level_, graphics_, index, place, fine_, sight_, land()));
+    builders_.push_back(std::make_unique<RoomBuilder>(sheet_, pictures_, grit(), level_, graphics_, index, place, fine_, sight_, land()));
     return *builders_.back();
 }
 

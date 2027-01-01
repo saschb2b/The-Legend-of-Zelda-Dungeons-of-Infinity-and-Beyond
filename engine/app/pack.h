@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "app/options.h"
+#include "core/archive.h"
 #include "core/bytes.h"
 
 namespace beyond {
@@ -17,7 +18,10 @@ public:
     // game, beyond.pack beside the program.
     void open(const Options& options);
     // They stay as long as this object. Empty without a pack, then missing() says where it was looked for.
+    bool has() const { return size_ > 0; }
     Bytes bytes() const { return bytes_; }
+    uint64_t size() const { return size_; }
+    const Archive::Read& read() const { return read_; }
     // For messages about it.
     const std::string& name() const { return name_; }
     const std::string& missing() const { return missing_; }
@@ -26,6 +30,8 @@ private:
     std::string name_, missing_;
     std::vector<uint8_t> file_;
     Bytes bytes_;
+    uint64_t size_ = 0;
+    Archive::Read read_;
 };
 
 // The one inside the program, empty if there is none.

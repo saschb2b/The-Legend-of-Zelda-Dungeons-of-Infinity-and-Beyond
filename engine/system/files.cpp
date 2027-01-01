@@ -307,6 +307,21 @@ bool Files::set_added(Bytes pack, const std::vector<std::string>& names, std::st
     return true;
 }
 
+bool Files::set_added(uint64_t size, Archive::Read read, const std::vector<std::string>& names, std::string& error) {
+    added_.clear();
+    if (names.empty()) return true;
+    if (!pack_.open(size, std::move(read), error)) return false;
+    for (const std::string& name : names) {
+        const ArchiveEntry* const entry = pack_.find(name);
+        if (!entry) {
+            error = "there is no file " + name + " in the pack";
+            return false;
+        }
+        added_.push_back({name, static_cast<int>(entry - pack_.entries().data())});
+    }
+    return true;
+}
+
 bool Files::read_level(std::string_view name, std::vector<uint8_t>& contents, std::string& error) const {
     contents.clear();
     std::vector<std::string> parts;

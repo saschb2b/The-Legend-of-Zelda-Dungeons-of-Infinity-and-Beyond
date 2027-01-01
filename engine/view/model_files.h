@@ -71,6 +71,7 @@ TileDrawing tile_drawing(Name name);
 bool furniture(Name name);
 std::string path(Name name);
 void start(Read read);
+void clear_cache();
 void stop();
 void preview_detail(Name name, bool fine);
 const Model& get(Name name);

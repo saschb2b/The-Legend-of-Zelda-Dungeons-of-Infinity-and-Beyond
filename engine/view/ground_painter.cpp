@@ -19,11 +19,17 @@ GroundPainter::GroundPainter(GroundPlan ground, const Grit& grit, int fine, bool
     if (ground_.fall) leaves_ = std::make_unique<GroundLeaves>(ground_, fine);
     parts_.push_back({0, ground_.height()});
     // The skin alone shows how such a floor moves. In the lighter qualities the picture does.
+#if defined(__3DS__)
+    has_highs_ = false;
+#else
     has_highs_ = is_lit;
+#endif
     for (int kind = 0; !is_lit && kind < GroundStyle::kKinds; kind++) {
         if (!ground_.kinds[static_cast<size_t>(kind)].is_there) continue;
         has_belts_ = has_belts_ || style_of(kind).moves;
+#if !defined(__3DS__)
         has_highs_ = has_highs_ || style_of(kind).tint.above > 0;
+#endif
     }
 }
 
@@ -125,6 +131,15 @@ void GroundPainter::find_seen() {
 
 // The results of a large room have some ten million bytes, and the first touch of each takes its time. False if nothing was left to do.
 bool GroundPainter::make_room() {
+#if defined(__3DS__)
+    // Miniature only reads GroundModel::picture. Skip skin buffers and relief normals on New 3DS.
+    if (picture_.rgba.empty()) {
+        picture_.width = ground_.width(), picture_.height = ground_.height();
+        picture_.rgba.resize(ground_.grounds.size() * 4);
+        sums_.resize(static_cast<size_t>(kRing * ground_.width() * 3));
+    }
+    return false;
+#else
     constexpr size_t kBytes = 1 << 20;
     const size_t all = static_cast<size_t>(texels_) * static_cast<size_t>(ground_.height() * fine_);
     if (picture_.rgba.empty()) {
@@ -144,6 +159,7 @@ bool GroundPainter::make_room() {
     if (is_lit_) skin_.small.resize(std::min(skin_.small.size() + kBytes / 2, all), levels_[128]);
     else skin_.rgba.resize(std::min(skin_.rgba.size() + kBytes, all * 4), 128);
     return skin_.small.size() + skin_.rgba.size() / 4 < all;
+#endif
 }
 
 // --- Line by line ----------------------------------------------------------------------------------------------------
@@ -229,9 +245,12 @@ void GroundPainter::find_pieces(int y) {
 
 void GroundPainter::paint_row(int y) {
     const float *const wide = grit_.row(Grit::kWide, 0, y), *const rough = grit_.row(Grit::kRough, 0, y), *const fine = grit_.row(Grit::kFine, 0, y);
-    const float part = 255.0f / static_cast<float>(fine_ * fine_), high = static_cast<float>(fine_) / 2.2f / kBump;
+    const float part = 255.0f / static_cast<float>(fine_ * fine_);
     const float from_x = static_cast<float>(ground_.goes_on ? ground_.left : 0), from_y = static_cast<float>(ground_.goes_on ? ground_.top : 0);
+#if !defined(__3DS__)
+    const float high = static_cast<float>(fine_) / 2.2f / kBump;
     const auto byte = [](float number) { return static_cast<uint8_t>(unit(number) * 255 + 0.5f); };
+#endif
     GroundPlace here;
     here.y = y, here.row = y / fine_, here.below = y % fine_;
     here.at_y = middle_of(y);
@@ -240,9 +259,11 @@ void GroundPainter::paint_row(int y) {
     if (carpet_) carpet_->begin_row(y);
     const uint8_t* const kinds = &shown_[static_cast<size_t>(here.row * ground_.width())];
     float* const sums = &sums_[slot(here.row) * 3];
+#if !defined(__3DS__)
     uint16_t* const bright = &bright_[slot_of_row(y)];
     float* const highs = has_highs_ ? &highs_[slot_of_row(y)] : nullptr;
     uint8_t* const skin = is_lit_ ? nullptr : &skin_.rgba[static_cast<size_t>(y) * static_cast<size_t>(texels_) * 4];
+#endif
     const auto [begin, end] = spans_[static_cast<size_t>(here.row / kTile)];
     const GroundStyle* const dusty = looks_->dusty();
     for (here.column = begin * kTile; here.column < end * kTile; here.column++) {
@@ -270,6 +291,7 @@ void GroundPainter::paint_row(int y) {
             const float red = unit(texel.red), green = unit(texel.green), blue = unit(texel.blue);
             sum[0] += red * part, sum[1] += green * part, sum[2] += blue * part;
             bare += texel.bare;
+#if !defined(__3DS__)
             bright[x] = static_cast<uint16_t>((0.30f * red + 0.59f * green + 0.11f * blue) * 65535);
             if (highs) highs[x] = texel.high;
             if (is_lit_) continue;
@@ -280,6 +302,7 @@ void GroundPainter::paint_row(int y) {
             to[1] = byte(texel.glow > 0 ? 0.48f - 0.44f * std::min(texel.glow, 1.0f) : 0.6f + 0.4f * unit(texel.metal) - 0.1f * unit(texel.ridge * texel.bare));
             // skin_shaders.h turns the difference between two texels into a slope.
             to[2] = byte(0.5f + texel.high * high);
+#endif
         }
         // Its last row: now everything lies there.
         if (here.below < fine_ - 1) continue;
@@ -322,10 +345,12 @@ void GroundPainter::find_bright(int line, std::vector<float>& to) const {
 }
 
 void GroundPainter::finish_line(int line) {
+#if !defined(__3DS__)
     if (line == first_) find_bright(line - 1, lines_[1]), find_bright(line, lines_[2]);
     std::swap(lines_[0], lines_[1]);
     std::swap(lines_[1], lines_[2]);
     find_bright(line + 1, lines_[2]);
+#endif
     const int width = ground_.width();
     const float* const sums = &sums_[slot(line) * 3];
     uint8_t* const to = &picture_.rgba[static_cast<size_t>(line * width * 4)];
@@ -335,7 +360,9 @@ void GroundPainter::finish_line(int line) {
         // The game's shader leaves out what has no alpha at all.
         to[x * 4 + 3] = is_ground ? 1 : 255;
     }
+#if !defined(__3DS__)
     for (int y = line * fine_; y < (line + 1) * fine_; y++) finish_row(y);
+#endif
 }
 
 // How much brighter each texel is than the picture there.

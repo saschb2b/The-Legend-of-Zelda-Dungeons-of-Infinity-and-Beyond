@@ -17,7 +17,7 @@ namespace {
 
 // The same room meshes and their flat pictures as on the other screens. Here the eye is fixed, so the static
 // triangles need be sampled only once. Store them in coordinates on the floor, then the lens can keep moving.
-constexpr int kWidth = 384;
+constexpr int kWidth = 384, kStrip = 256;
 constexpr float kPitch = 0.75f;
 
 struct Sample {
@@ -34,15 +34,21 @@ class Land {
 public:
     Land(const RoomModels& rooms, const RoomModel& room, const TiltedCamera& camera, float left, float top, int rows)
         : rooms_(rooms), room_(room), eye_(camera.eye()), left_(left), top_(top), rows_(rows),
-          colours_(static_cast<size_t>(kWidth * rows_), 0xff090605u), depth_(static_cast<size_t>(kWidth * rows_), -10000) {
+          trees_(bodies() ? all_trees(room.floor) : std::vector<Tree>{}) {
         eye_.x += left + 64;
         eye_.y += top + static_cast<float>(rows) / (2 * kPitch) - 112;
     }
 
-    const uint32_t* draw() {
+    const uint32_t* draw_strip(int strip_top, int strip_rows) {
+        strip_top_ = strip_top;
+        strip_rows_ = strip_rows;
+        colours_.assign(static_cast<size_t>(kWidth * strip_rows_), 0xff090605u);
+        depth_.assign(static_cast<size_t>(kWidth * strip_rows_), -10000);
+        const float strip_world_top = top_ + static_cast<float>(strip_top_) / kPitch;
+        const float strip_world_bottom = top_ + static_cast<float>(strip_top_ + strip_rows_) / kPitch;
+        const Rectangle seen{left_ - 64, strip_world_top - 64, left_ + kWidth + 64, strip_world_bottom + 96};
         for (int part = 0; part < RoomPicture::kParts; ++part) {
             RoomPicture page;
-            const Rectangle seen{left_ - 64, top_ - 64, left_ + kWidth + 64, top_ + static_cast<float>(rows_) / kPitch + 96};
             if (!page.lay(rooms_, room_, part, RoomPicture::side_in(room_, part, seen))) continue;
             for (int step = RoomPicture::kLookAt; step < RoomPicture::kSteps; ++step) page.go_on(step);
             page_ = &page;
@@ -131,9 +137,6 @@ private:
     }
 
     void foliage() {
-        std::vector<Tree> trees = all_trees(room_.floor);
-        struct Picture { PlantPicture picture; unsigned variant; Leaves leaves; };
-        std::vector<Picture> plants;
         for (size_t i = 0; i < bodies(); i += 4) {
             const auto* quad = &room_.props.corners[i];
             if (quad->v < 0) {
@@ -143,15 +146,15 @@ private:
             if ((quad->colour >> 24 & 7) != static_cast<unsigned>(PlantShape::kPicture) || quad->colour >> 27 >= kPlantPictures) continue;
             const auto picture = static_cast<PlantPicture>(quad->colour >> 27);
             const unsigned variant = static_cast<unsigned>(quad->u) >> 7 & 63;
-            auto at = std::find_if(plants.begin(), plants.end(), [&](const Picture& p) { return p.picture == picture && p.variant == variant; });
-            if (at == plants.end()) {
-                const auto tree = std::find_if(trees.begin(), trees.end(), [&](const Tree& t) { return t.picture == picture || (t.has_foot() && t.foot == picture); });
+            auto at = std::find_if(plants_.begin(), plants_.end(), [&](const Picture& p) { return p.picture == picture && p.variant == variant; });
+            if (at == plants_.end()) {
+                const auto tree = std::find_if(trees_.begin(), trees_.end(), [&](const Tree& t) { return t.picture == picture || (t.has_foot() && t.foot == picture); });
                 leaves_ = nullptr;
                 if (picture == kHedgePicture) {
-                    at = plants.insert(at, {picture, variant, {}});
+                    at = plants_.insert(at, {picture, variant, {}});
                     grow(grow_hedge_picture(static_cast<int>(variant), room_.snows, room_.season), {}, picture, at->leaves);
-                } else if (tree != trees.end()) {
-                    at = plants.insert(at, {picture, variant, {}});
+                } else if (tree != trees_.end()) {
+                    at = plants_.insert(at, {picture, variant, {}});
                     Tree small = with_large_leaves(*tree);
                     small.snows = room_.snows;
                     small.season = room_.season;
@@ -171,8 +174,8 @@ private:
         const float wide = static_cast<float>(size & 63) / 8;
         const float toward = eye_.z / std::max(eye_.z - p.z, 1.0f);
         const float x = eye_.x + (p.x - eye_.x) * toward - left_;
-        const float y = (eye_.y + (p.y - eye_.y) * toward - top_) * kPitch;
-        if (x + wide < 0 || x - wide >= kWidth || y < 0 || y - h > static_cast<float>(rows_)) return;
+        const float y = (eye_.y + (p.y - eye_.y) * toward - top_) * kPitch - static_cast<float>(strip_top_);
+        if (x + wide < 0 || x - wide >= kWidth || y < 0 || y - h > static_cast<float>(strip_rows_)) return;
         const float lean = (static_cast<float>(p.colour >> 16 & 255) - 128) / 16;
         const uint32_t shade = (p.colour & 255) / 3;
         const bool flower = (p.colour >> 24 & 7) == MeadowCard::kPetals;
@@ -183,7 +186,7 @@ private:
             const float dx = static_cast<float>(k) * wide * 0.44f;
             const Sample a{x + dx - 0.65f, y, p.z + 1, 0, 0, 0.7f * open}, b{x + dx + 0.65f, y, p.z + 1, 0, 0, open};
             const Sample c{x + 2 * dx + lean, y - h * (k ? 0.73f : 1), p.z + h, 0, 0, 1.4f * open};
-            triangle(a, b, c, colours_, depth_, kWidth, rows_);
+            triangle(a, b, c, colours_, depth_, kWidth, strip_rows_);
         }
     }
 
@@ -196,6 +199,7 @@ private:
 
     void face(const Corner* quad, bool ground, float u, float v) {
         Sample points[4];
+        float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f;
         for (size_t i = 0; i < 4; ++i) {
             const auto& p = quad[i];
             const float across = (static_cast<float>(p.colour & 255) - 128) / 127;
@@ -210,15 +214,20 @@ private:
             if (leaves_) {
                 const auto at = static_cast<unsigned>(p.u);
                 const float row = static_cast<float>(at >> 3 & 15) / 15;
-                points[i] = {x - left_, (y - top_) * kPitch, p.z, static_cast<float>((at & 7) * static_cast<unsigned>(leaves_->width)) / 6,
+                points[i] = {x - left_, (y - top_) * kPitch - static_cast<float>(strip_top_), p.z, static_cast<float>((at & 7) * static_cast<unsigned>(leaves_->width)) / 6,
                              row * static_cast<float>(leaves_->height), 175 + 95 * lit_from_above};
-                continue;
+            } else {
+                points[i] = {x - left_, (y - top_) * kPitch - static_cast<float>(strip_top_) - (card ? lit_from_above * 255 : 0), p.z,
+                             p.u - u - origin_x_, p.v - v - origin_y_, light * 256};
             }
-            points[i] = {x - left_, (y - top_) * kPitch - (card ? lit_from_above * 255 : 0), p.z,
-                         p.u - u - origin_x_, p.v - v - origin_y_, light * 256};
+            min_x = std::min(min_x, points[i].x);
+            max_x = std::max(max_x, points[i].x);
+            min_y = std::min(min_y, points[i].y);
+            max_y = std::max(max_y, points[i].y);
         }
-        triangle(points[0], points[1], points[2], colours_, depth_, kWidth, rows_);
-        triangle(points[2], points[3], points[0], colours_, depth_, kWidth, rows_);
+        if (max_x < 0 || min_x >= kWidth || max_y < 0 || min_y >= static_cast<float>(strip_rows_)) return;
+        triangle(points[0], points[1], points[2], colours_, depth_, kWidth, strip_rows_);
+        triangle(points[2], points[3], points[0], colours_, depth_, kWidth, strip_rows_);
     }
 
     void triangle(const Sample& a, const Sample& b, const Sample& c, std::vector<uint32_t>& colour, std::vector<float>& depth, int width, int high) {
@@ -263,13 +272,16 @@ private:
         }
     }
 
+    struct Picture { PlantPicture picture; unsigned variant; Leaves leaves; };
     const RoomModels& rooms_;
     const RoomModel& room_;
     TiltedCamera::Way eye_;
     float left_, top_, origin_x_ = 0, origin_y_ = 0;
-    int rows_;
+    int rows_, strip_top_ = 0, strip_rows_ = 0;
     std::vector<uint32_t> colours_;
     std::vector<float> depth_;
+    std::vector<Tree> trees_;
+    std::vector<Picture> plants_;
     const RoomPicture* page_ = nullptr;
     uint32_t paint_ = 0;
     const Leaves* leaves_ = nullptr;
@@ -301,7 +313,10 @@ void Miniature::background() {
         first_ = y;
         rows_ = rows;
         Land surface(rooms_, *room_, eye_, start_, first_, rows_);
-        graphics_.fill_texture(land_, 0, rows_, surface.draw());
+        for (int strip = 0; strip < rows_; strip += kStrip) {
+            const int height = std::min(kStrip, rows_ - strip);
+            graphics_.fill_texture(land_, strip, height, surface.draw_strip(strip, height));
+        }
     }
     const auto saved = graphics_.settings();
     graphics_.set_shader(-1);

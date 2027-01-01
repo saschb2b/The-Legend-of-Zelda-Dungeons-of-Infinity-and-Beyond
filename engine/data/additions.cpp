@@ -58,6 +58,7 @@ struct Addition {
 class Adder {
 public:
     Adder(Game& game, Bytes pack) : game_(game), pack_(pack) {}
+    Adder(Game& game, uint64_t pack_size, Archive::Read pack_read) : game_(game), pack_size_(pack_size), pack_read_(std::move(pack_read)) {}
 
     bool run(std::string& error, const std::function<void()>& meanwhile);
 
@@ -134,6 +135,8 @@ private:
 
     Game& game_;
     Bytes pack_;
+    uint64_t pack_size_ = 0;
+    Archive::Read pack_read_;
     Archive archive_;
     Bytes png_file_;
     Pixels pixels_;  // of the last file that png has read
@@ -181,7 +184,8 @@ bool Adder::run(std::string& error, const std::function<void()>& meanwhile) {
     constexpr Kind kKinds[] = {{"sprite", &Adder::sprite}, {"tileset", &Adder::tileset}, {"sound", &Adder::sound}, {"shader", &Adder::shader},
                                {"object", &Adder::object}, {"room", &Adder::room},       {"file", &Adder::loose_file}};
     std::vector<uint8_t> text;
-    if (!archive_.open(pack_, error)) return false;
+    const bool opened = pack_read_ ? archive_.open(pack_size_, pack_read_, error) : archive_.open(pack_, error);
+    if (!opened) return false;
     const ArchiveEntry* const list = archive_.find(kList);
     if (!list) {
         error = std::string("it has no ") + kList;
@@ -255,7 +259,7 @@ Bytes Adder::file(const Line& line, size_t place, bool keep) {
         wrong(line, "there is no file " + std::string(name) + " in the pack");
         return {};
     }
-    if (entry->packed) {
+    if (entry->packed || pack_read_) {
         std::vector<uint8_t> contents;
         if (!archive_.read(*entry, contents, error)) wrong(line, error);
         if (!keep) return {};
@@ -524,6 +528,10 @@ void Adder::loose_file(const Addition& addition) {
 }  // namespace
 
 bool add_additions(Bytes pack, Game& game, std::string& error, const std::function<void()>& meanwhile) { return Adder(game, pack).run(error, meanwhile); }
+
+bool add_additions(uint64_t pack_size, Archive::Read pack_read, Game& game, std::string& error, const std::function<void()>& meanwhile) {
+    return Adder(game, pack_size, std::move(pack_read)).run(error, meanwhile);
+}
 
 bool add_additions(std::vector<uint8_t> pack, Game& game, std::string& error) {
     game.pack = std::move(pack);

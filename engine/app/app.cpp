@@ -73,7 +73,7 @@ int App::start(int count, char** arguments) {
     if (std::sscanf(away.c_str(), "%d:%d", &hdr_away_from_, &hdr_away_until_) != 2) hdr_away_until_ = 0;
     pack_.open(options_);
     choose_language();
-    if (by_player && pack_.bytes().size == 0) error = pack_.missing();
+    if (by_player && !pack_.has()) error = pack_.missing();
     if (by_player && error.empty() && !prelude_.start(options_, home_, window_settings(), pack_, languages_.texts)) {
         prelude_.stop();
         log_line("%s", kProgramEnds);
@@ -139,7 +139,8 @@ int App::start(int count, char** arguments) {
 
 // As soon as there is something to say. Without FOLDER that is the first page, or that the game is open already, otherwise the game itself.
 void App::choose_language() {
-    languages_.open(pack_.bytes().size > 0 ? pack_.bytes() : own_pack(), options_.saves);
+    if (pack_.read()) languages_.open(pack_.size(), pack_.read(), options_.saves);
+    else languages_.open(pack_.bytes().size > 0 ? pack_.bytes() : own_pack(), options_.saves);
     languages_.begin(options_.language, !options_.counted());
 }
 

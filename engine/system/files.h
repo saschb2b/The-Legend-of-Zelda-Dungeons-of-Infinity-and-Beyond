@@ -49,6 +49,7 @@ public:
     // The files with these names in the pack are there from now on. Its bytes have to stay until the next call. Without names there are none
     // any more. False with a reason if the pack is damaged or has no such file.
     bool set_added(Bytes pack, const std::vector<std::string>& names, std::string& error);
+    bool set_added(uint64_t size, Archive::Read read, const std::vector<std::string>& names, std::string& error);
     // After the compiled game has read its pictures and controller tables, only the sound groups
     // may still come from the download. In particular, use the player's settings or the defaults.
     void only_sound_groups() { sounds_only_ = true; }

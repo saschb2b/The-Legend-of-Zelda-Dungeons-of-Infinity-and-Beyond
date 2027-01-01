@@ -164,6 +164,12 @@ void OwnTones::find(const std::vector<uint8_t>& seams, const std::vector<uint8_t
             lay(parts[static_cast<size_t>(runs_[static_cast<size_t>(owner - 1)].first)], place / width, place % width, place % width + 1);
         }
     }
+#if defined(__3DS__)
+    std::vector<Run>().swap(runs_);
+    std::vector<int>().swap(owners_);
+    std::vector<uint32_t>().swap(left_);
+    std::vector<uint32_t>().swap(late_);
+#endif
 }
 
 }  // namespace beyond

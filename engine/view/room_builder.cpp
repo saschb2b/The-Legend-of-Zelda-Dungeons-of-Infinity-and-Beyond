@@ -193,7 +193,9 @@ bool RoomBuilder::step(const RoomModel* old) {
             stage_ = kUpperGround;
             return true;
         case kPools:
+#if !defined(__3DS__)
             if (paint_pools()) return true;
+#endif
             stage_ = kStones;
             return true;
         case kStones:
@@ -278,18 +280,25 @@ bool RoomBuilder::step(const RoomModel* old) {
             stage_ = kReliefMesh;
             return true;
         case kReliefMesh:
+#if !defined(__3DS__)
             model.heights.begin(model.relief, model.grid, {static_cast<float>(model.left), static_cast<float>(model.top), static_cast<float>(model.right), static_cast<float>(model.bottom)});
+#endif
             model.relief.hidden = {};
+#if !defined(__3DS__)
             model.shown = {model.place.columns, model.place.rows, model.left, model.top};
             model.shown.add(model.relief);
+#endif
             if (!model.around && fine_.coarse && ((model.floor == 6 && model.relief.meadow) || (model.hall && model.hall->windows == RoomWindow::kLake))) {
                 trim_floors(model.relief, tiles_of(level_, model.index, model.place), model.lit_floor);
             }
+#if !defined(__3DS__)
             model.finish_relief();
+#endif
             model.relief_mesh = send(model.relief.corners, model.relief.closed);
             stage_ = kSceneryMesh;
             return true;
         case kSceneryMesh:
+#if !defined(__3DS__)
             model.heights.add(model.props);
             for (const bool upper : {false, true}) {
                 if (model.around) footing_[upper] = find_footing(model.props, upper);
@@ -327,6 +336,7 @@ bool RoomBuilder::step(const RoomModel* old) {
                 if (has_window) model.props.window_quads.push_back(quad);
                 if (has_pool) model.props.pool_quads.push_back(quad);
             }
+#endif
             model.props_mesh = send(model.props.corners);
             if (model.hall) {
                 StoreySite site = site_of_storey();
@@ -354,7 +364,9 @@ bool RoomBuilder::step(const RoomModel* old) {
             stage_ = kWindowWalls;
             return true;
         case kWindowWalls:
+#if !defined(__3DS__)
             for (RoomWindows* const windows : {&model.windows, &model.morning}) windows->walls = find_light_walls(*windows, model.relief);
+#endif
             stage_ = kStoreyMesh;
             return true;
         case kStoreyMesh:
@@ -756,6 +768,10 @@ bool RoomBuilder::raise_ground() {
 
 // The tiles that show nothing else as one block, a long quad for all that lie side by side.
 void RoomBuilder::lay_tiles(GroundModel& model) {
+#if defined(__3DS__)
+    (void)model;
+    return;
+#endif
     if (model.tiles) graphics_.remove_block(std::exchange(model.tiles, 0));
     const int columns = model_->place.columns, rows = model_->place.rows;
     const float left = static_cast<float>(model_->left), top = static_cast<float>(model_->top), across = 1.0f / static_cast<float>(columns), down = 1.0f / static_cast<float>(rows);

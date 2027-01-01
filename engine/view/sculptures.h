@@ -34,6 +34,8 @@ public:
     // All of them, before the title, so that no room waits for them. `read` gives the file at such a place. One that is missing or damaged is left out, and the
     // log says so.
     static void load(const std::function<bool(const std::string& path, std::vector<uint8_t>& to)>& read);
+    static void clear_cache();
+    static void stop();
     static bool has(Name name);
     // What one sees from the south, in the order in which it is drawn, or all its sides in no order: for its shadow, and for the picture in a wet floor.
     enum Sides : bool { kSeen, kAllSides };

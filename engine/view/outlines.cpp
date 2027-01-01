@@ -191,6 +191,18 @@ void Outlines::take_found(std::vector<uint32_t>& picture, const std::vector<uint
         const float now = static_cast<float>(bright_of(picture[place])), before = bright_[place];
         lines[place] = picture[place] == before_[place] ? uint8_t{0} : static_cast<uint8_t>(std::lround(255 * (1 - std::min(kDarkest + kLighter * before / now, 1.0f))));
     }
+    std::vector<uint32_t>().swap(before_);
+}
+
+void Outlines::clear() {
+    std::vector<uint8_t>().swap(bright_);
+    std::vector<uint8_t>().swap(closed_);
+    std::vector<uint8_t>().swap(wide_);
+    std::vector<uint8_t>().swap(rows_);
+    std::vector<uint32_t>().swap(before_);
+    std::vector<uint32_t>().swap(found_);
+    std::vector<uint32_t>().swap(owners_);
+    std::vector<uint32_t>().swap(knot_);
 }
 
 }  // namespace beyond

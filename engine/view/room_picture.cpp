@@ -181,7 +181,12 @@ void RoomPicture::go_on(int step) {
         case kLookAt: outlines_.look_at(colours, width); break;
         case kFindLines: outlines_.find(hands, width); break;
         case kTakeLines: outlines_.take_found(colours, hands, width, lines); break;
-        case kFindSeams: outlines_.find_seams(width, seams_); break;
+        case kFindSeams:
+            outlines_.find_seams(width, seams_);
+#if defined(__3DS__)
+            outlines_.clear();
+#endif
+            break;
         default: find_tones();
     }
 }
@@ -192,6 +197,14 @@ void RoomPicture::find_tones() {
         for (size_t i = 0; i < seams_.size(); i++) seams_[i] = kFloors >> maps[i] & 1 ? uint8_t{Outlines::kDarkSeam} : seams_[i];
     }
     own_.find(seams_, hands, static_cast<int>(stride_), {room_, side_.column * kTile, side_.row * kTile, has_things() ? &things_ : nullptr}, tones);
+#if defined(__3DS__)
+    std::vector<uint8_t>().swap(hands);
+    std::vector<uint8_t>().swap(maps);
+    std::vector<uint8_t>().swap(lines);
+    std::vector<uint8_t>().swap(seams_);
+    std::vector<Tile>().swap(tiles_);
+    std::vector<bool>().swap(moving_);
+#endif
 }
 
 // Its pictures lie over those of the game's floors, as Scene::lay_ground() lays them. What the other maps have there hides them.

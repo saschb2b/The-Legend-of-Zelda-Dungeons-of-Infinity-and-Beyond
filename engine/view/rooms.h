@@ -48,7 +48,10 @@ public:
     bool expect(World& world, const KeptFloor& kept);
     // And for the player's room in a game that has made its floor, but has not been drawn yet.
     bool expect_here();
-    void learn(const RoomModels& other) { pictures_ = other.pictures_; }  // that has read them already
+    void learn(const RoomModels& other) {
+        pictures_ = other.pictures_;
+        if (!grit_) grit_ = other.grit_;
+    }  // that has read them already
     void clear();
     // How much there is to draw of what stands in them. A change takes all models away, but where the shapes are the same the floors stay painted.
     void use(const Fineness& fine);
@@ -103,7 +106,10 @@ public:
     // Whether a place lies beside the game's picture in a room that one is not on the way to. The game draws what is there as well, because it never shows it.
     bool is_elsewhere(double x, double y) const;
     const Level& level() const { return level_; }
-    const Grit& grit() const { return grit_; }  // the noise of all floors
+    const Grit& grit() const {
+        if (!grit_) grit_ = std::make_shared<Grit>();
+        return *grit_;
+    }  // the noise of all floors
 
     // Calls `draw(room, part)` for every room in the picture and all parts of its relief in one pass that reach between two rows.
     template <typename Draw>
@@ -365,7 +371,7 @@ private:
     Graphics& graphics_;
     const Sheet sheet_;
     TilePictures pictures_;
-    const Grit grit_;
+    mutable std::shared_ptr<const Grit> grit_;
     const Level level_;
     const TileMapThing* maps_[RoomTiles::kMaps] = {};
     SharedMap shares_[RoomTiles::kMaps];

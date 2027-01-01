@@ -29,6 +29,7 @@ public:
     // What was thin in the last one, even if it is only a little darker or lighter than what is beside it. The parts of a thing meet there.
     enum Seam : uint8_t { kNoSeam, kDarkSeam, kLightSeam };
     void find_seams(int width, std::vector<uint8_t>& seams);
+    void clear();
     // Every pixel of a line in the last one, with the place of the pixel whose colour it got.
     template <typename Visit>
     void each(Visit&& visit) const {

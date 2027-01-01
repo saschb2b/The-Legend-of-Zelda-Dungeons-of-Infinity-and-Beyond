@@ -17,6 +17,19 @@ namespace {
 constexpr Vector kViewer{0, 0.559, 0.829};
 
 Sculpture all[Sculpture::kNames];
+std::function<bool(const std::string& path, std::vector<uint8_t>& to)> reader;
+bool tried[Sculpture::kNames]{};
+
+void ensure(Sculpture::Name name) {
+    if (tried[name] || !reader) return;
+    tried[name] = true;
+    const std::string path = Sculpture::file_of(name);
+    std::vector<uint8_t> file;
+    std::string error = "it cannot be read";
+    if (reader(path, file) && Sculpture::set(name, {file.data(), file.size()}, error)) return;
+    all[name] = {};
+    log_line("%s is left out: %s", path.c_str(), error.c_str());
+}
 
 struct Kind {
     const char* file;
@@ -117,9 +130,30 @@ const Kind& kind_of(Sculpture::Name name) {
 
 std::string Sculpture::file_of(Name name) { return std::string("models/") + kind_of(name).file + ".glb"; }
 
-bool Sculpture::set(Name name, Bytes file, std::string& error) { return all[name].read(file, error); }
+bool Sculpture::set(Name name, Bytes file, std::string& error) {
+    tried[name] = true;
+    return all[name].read(file, error);
+}
+
+void Sculpture::clear_cache() {
+    for (int i = 0; i < kNames; i++) {
+        all[i] = {};
+        tried[i] = false;
+    }
+}
+
+void Sculpture::stop() {
+    reader = {};
+    clear_cache();
+}
 
 void Sculpture::load(const std::function<bool(const std::string& path, std::vector<uint8_t>& to)>& read) {
+    clear_cache();
+#if defined(__3DS__)
+    // Load each carving on demand so unused areas do not hold several megabytes of meshes in RAM.
+    reader = read;
+#else
+    reader = {};
     for (int i = 0; i < kNames; i++) {
         const auto name = static_cast<Name>(i);
         const std::string path = file_of(name);
@@ -129,9 +163,13 @@ void Sculpture::load(const std::function<bool(const std::string& path, std::vect
         all[name] = {};  // Nor is there still the one of a game that was played before.
         log_line("%s is left out: %s", path.c_str(), error.c_str());
     }
+#endif
 }
 
-bool Sculpture::has(Name name) { return !all[name].is_empty(); }
+bool Sculpture::has(Name name) {
+    ensure(name);
+    return !all[name].is_empty();
+}
 
 bool Sculpture::show(Name name, const Modeller& to, Sides sides, bool shines) {
     if (!has(name)) return false;
