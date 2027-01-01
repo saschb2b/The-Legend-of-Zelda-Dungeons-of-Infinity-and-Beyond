@@ -34,10 +34,14 @@ def commands(host, cut, fight, late):
         # Both games spawn the enemy at hall x=79 after the heroes walk apart.
         # Only the left-facing guest at x=95 can reach it.
         offset = -82 if host else -16
-        rows.extend([f'780 rules probe oEnemy_Popo {offset} 0', '781 rules read oEnemy_Popo.Energy bag.Key',
-                     '838 rules read oEnemy_Popo.Energy bag.Key'])
-        if not host:
-            rows.append('782 rules thing Key 0 0 1')
+        rows.append(f'780 rules probe oEnemy_Popo {offset} 0')
+        if host:
+            # The two games have independent clocks. Watch until the target goes away
+            # when the guest takes the door, before the former host can rejoin.
+            rows.extend(['781 rules sees oEnemy_Popo.Energy bag.Key', '963 rules sees nothing'])
+        else:
+            rows.extend(['781 rules read oEnemy_Popo.Energy bag.Key', '782 rules thing Key 0 0 1',
+                         '838 rules read oEnemy_Popo.Energy bag.Key'])
     if not host:
         rows.extend(['840 rules through 8 none', '866 rules hold none', '972 floor 4'])
     if host and late:
@@ -350,15 +354,22 @@ def run(args):
         assert survivor['purse'] == 10 and survivor['potions'] == 1, 'receipt replay after transfer'
         assert survivor['term'] == 2 and survivor['floor'] == 4, 'takeover or stairs'
         if args.fight:
-            def read(name, tick):
-                text = (root / name / 'output.txt').read_text(errors='replace')
-                meter = re.search(rf'(?m)^\[r\] {tick} (\S+) (\S+)', text)
-                assert meter, f'missing enemy and key state on {name}'
+            guest_log = (root / 'guest' / 'output.txt').read_text(errors='replace')
+            host_log = (root / 'host' / 'output.txt').read_text(errors='replace')
+
+            def read(tick):
+                meter = re.search(rf'(?m)^\[r\] {tick} (\S+) (\S+)$', guest_log)
+                assert meter, f'missing enemy and key state on guest at {tick}'
                 return tuple(map(float, meter.groups()))
-            start = read('guest', 781)
-            hit, keys = read('guest', 838)
+
+            start = read(781)
+            hit, keys = read(838)
             assert start == (1000, 0) and hit < 1000 and keys == 1, 'guest strike and route key'
-            assert read('host', 838) == (hit, keys), 'guest hit and key must reach the idle host'
+            # Check the final reading while the target is present. A dash means it has left the scene.
+            observed = re.findall(r'(?m)^\[w\] \d+ (\S+) (\S+)$', host_log)
+            present = [pair for pair in observed if pair[0] != '-']
+            assert present, 'missing target on host'
+            assert tuple(map(float, present[-1])) == (hit, keys), 'guest hit and key must reach the idle host'
             print(f'Both games saw energy {hit} and one shared key.')
         if args.cut == 'return':
             assert not first[1110]['host'] and first[1110]['term'] == 2 and first[1110]['members'] == 2, 'old host returned'
