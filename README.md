@@ -2,9 +2,9 @@
 
 [日本語](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/ja/)
 
-[![Dungeons of Infinity and Beyond: the logo over a forest in the rain, where Link stands on the way to an endless castle](web/media/share.jpg)](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/)
+[![Dungeons of Infinity and Beyond above a lone hero on a rainy forest path to the castle](web/media/share.jpg)](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/)
 
-A Zelda roguelike in HD-2D. Every adventure brings a new dungeon, different treasures and one life.
+An HD-2D roguelike with a new dungeon every run. You start in a storm outside the castle. Halfway down, there's a village with a pub and an arcade.
 
 **[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/)** &nbsp;·&nbsp;
 **[Download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads)** &nbsp;·&nbsp;
@@ -43,20 +43,20 @@ On computers and handhelds you can [bring your own music and outfits](docs/CUSTO
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="web/media/shot-chest.webp" alt="Link holds up a heart in the light from the castle windows" /><br>
-<b>Every room a small lit model.</b> Walls have height, puddles mirror who stands beside them, and every lamp lights the room around it. Link, his
-enemies and the people stay the pixel drawings of the game. One switch in the options brings back the flat picture.</td>
-<td width="50%" valign="top"><img src="web/media/shot-temple.webp" alt="Link faces a rolling spiked bar in the underwater temple" /><br>
+<td width="50%" valign="top"><img src="web/media/shot-chest.webp" alt="A hero holds up a red heart beside a treasure chest in the castle" /><br>
+<b>Every room a small lit model.</b> Walls have height, puddles mirror who stands beside them, and every lamp lights the room around it. The heroes, villagers
+and enemies keep their pixel art. One switch in the options brings back the flat picture.</td>
+<td width="50%" valign="top"><img src="web/media/shot-temple.webp" alt="A hero stands between a bat and a spiked roller in the underwater temple" /><br>
 <b>A new dungeon every run.</b> The floors come in the same order, but the rooms fit together differently each time. A map and compass help you find your way.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="web/media/shot-arcade.webp" alt="Link at the lit dance floor of Cucco Hop in the village arcade" /><br>
+<td width="50%" valign="top"><img src="web/media/shot-arcade.webp" alt="A hero steps onto a glowing dance floor in the village arcade" /><br>
 <b>A village halfway down.</b> Shops, a pub with slot machines and an arcade where about thirty machines stand and some can be played.</td>
 <td width="50%" valign="top"><img src="web/media/shot-shop.webp" alt="Masks, charms and a chest for sale under the lamps of a village shop" /><br>
 <b>Nine heroes, four paths.</b> Choose Explorer's Path, Hero's Path, Second Quest or Master Quest, or set twelve challenges yourself.</td>
 </tr>
 <tr>
-<td colspan="2" valign="top"><img src="web/media/together.webp" alt="Two windows side by side: Link lifts a friend with a red cap and throws them over a pit in the castle" /><br>
+<td colspan="2" valign="top"><img src="web/media/together.webp" alt="Two views of the same castle room, with a guest choosing a hero on the right" /><br>
 <b>Take your friends along.</b> Up to four of you can share one adventure. Play on one screen with extra controllers, use separate devices on your home network,
 or play over the internet on Windows, macOS and Linux. Each of you sees your own hero, even in different rooms. In the browser you share one screen.
 Playing together is still experimental. <a href="docs/PLATFORMS.md#with-friends">How to invite or join a friend</a>.</td>
@@ -83,7 +83,7 @@ Hold B after a swing to poke while you walk. With a sword of level three or bett
 In menus Enter confirms and Escape goes back, as K and J do. **Options > Controls** changes every button and every key. Phones have buttons on the glass.
 There you also choose how large and how clear they are, and whether you walk with a stick or a D-pad.
 
-**Behind Link.** With **Options > Display > Camera** the camera follows him at eye level, and he walks where you look. The right stick
+**Over the shoulder.** Choose **Options > Display > Camera > Behind** to follow your hero at eye level. You walk where you look. The right stick
 turns it, ZL holds on to an enemy, and a flick of the right stick takes the next one. With a keyboard the mouse looks around, its left
 button is the sword and its right one holds on. On a phone a finger on the free right half turns the camera. **Options > Controls** then says how quickly it turns.
 

@@ -3,7 +3,7 @@
   <game>
     <path>./Dungeons of Infinity and Beyond.sh</path>
     <name>Dungeons of Infinity and Beyond</name>
-    <desc>A Zelda roguelike with a new dungeon every run. Twelve floors lead from Hyrule Castle to Agahnim's Fortress, with bosses, a village halfway down and nine heroes to choose from. The first start gets the original game by itself. Select + Start exits.</desc>
+    <desc>Nine heroes, twelve floors and a new dungeon every run. Battle bosses and hunt for treasure. Halfway down, take a break in the village pub or arcade. The first start gets the original game by itself. Select + Start exits.</desc>
     <developer>Justin Bohemier</developer>
     <publisher>Justin Bohemier</publisher>
     <genre>Action-Adventure</genre>
