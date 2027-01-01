@@ -198,6 +198,40 @@ void change_limit() {
     check(std::fabs(whole - 7 * 600) < 8 && std::fabs(steps - whole - 600) < 60, "and no change takes more than a part of a step from the game");
 }
 
+// A driver that returns at once, or a browser that calls us at each refresh.
+// Count only pictures which have moved on. A swap of the last one is worth nothing here.
+void without_waiting(bool browser, int rate, int limit) {
+    constexpr int kSeconds = 12;
+    Clock clock;
+    if (browser) clock.set_called_by_display();
+    else clock.set_display(rate);
+    clock.set_limit(limit);
+    int steps = 0, pictures = 0;
+    double previous = 0;
+    bool advances = true;
+    for (double now = 0; now < kSeconds + 1 - 1e-6;) {
+        clock.set_every(clock.is_faster() && clock.steps_per_picture() < 0.99 ? 1 : 0);
+        const int taken = clock.steps(now);
+        const bool draws = taken > 0 || (clock.rest() == 0 && clock.wants_picture());
+        if (now >= 1 - 1e-6) {
+            steps += taken;
+            if (draws) {
+                const double moment = steps - 1 + (clock.every() ? clock.part() : 1);
+                if (pictures++ > 0) advances = advances && moment > previous + 1e-6;
+                previous = moment;
+            }
+        }
+        if (browser) now += 1.0 / rate;
+        else now += clock.rest() > 0 ? clock.rest() + 0.0001 : draws ? 0.001 : 0.0002;
+    }
+    const int wanted = limit ? limit : rate;
+    const std::string name = std::to_string(rate) + (browser ? " Hz browser, " : " Hz no swap wait, ") + std::to_string(wanted) + " pictures a second";
+    printf("%s: %.1f pictures and %.1f steps a second\n", name.c_str(), static_cast<double>(pictures) / kSeconds, static_cast<double>(steps) / kSeconds);
+    check(std::abs(pictures - wanted * kSeconds) <= 2, name + ": the chosen rate");
+    check(std::abs(steps - 60 * kSeconds) <= 2, name + ": the game keeps its speed");
+    check(advances, name + ": no repeated moment counts as a new picture");
+}
+
 // With plain numbers: what was tried with one quality says nothing about another one.
 void begin_anew() {
     ExtraPictures extra;
@@ -291,6 +325,10 @@ int main() {
         }
     }
     change_limit();
+    for (const bool browser : {false, true}) {
+        for (const int limit : {30, 60, 90, 120, 0}) without_waiting(browser, 240, limit);
+        for (const int rate : {90, 120, 144, 165, 360}) without_waiting(browser, rate, 0);
+    }
     begin_anew();
     check(after_three_misses(0.004) == 1, "where a picture is known to be quick enough the beginning is no try");
     check(after_three_misses(0) == 0, "and where nobody knows it is one");

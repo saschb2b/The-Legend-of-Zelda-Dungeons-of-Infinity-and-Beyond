@@ -1,0 +1,1 @@
+- **Smooth motion can run above 60 FPS even when the graphics driver does not wait for the display.** The game keeps its usual speed. A fast browser can show the extra frames too.

@@ -54,8 +54,8 @@ public:
     bool is_uneven() const;
 
     // --- Pictures between two steps (view/between.h) -------------------------------------------------------------------------
-    // Whether there can be any: the display is faster than the game, and sets the pace.
-    bool is_faster() const { return !called_ && !by_time_ && fast_forward_ == 1 && steps_per_refresh() < 0.99; }
+    // A fast display can set the pace itself or tell us how fast to draw.
+    bool is_faster() const { return fast_forward_ == 1 && steps_per_refresh() < 0.99; }
     double steps_per_refresh() const;
     double refresh() const { return period_; }  // seconds
     // From now on there is a picture after every so many refreshes, and steps come only with one of them. 0: a picture belongs to its steps, as always.
@@ -109,6 +109,7 @@ private:
     int parts() const;
     void count_refreshes(double period);
     void go_by_time();
+    int skip_picture();
     void measure(double passed);
 
     double speed_ = 60;
