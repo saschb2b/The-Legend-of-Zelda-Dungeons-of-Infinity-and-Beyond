@@ -46,19 +46,24 @@ void App::set_pace_between() {
     const bool is_faster = is_there && steps < 0.99, wants = is_faster && wants_between();
     if (wants && window_.smooth.state == SmoothChoice::kPossible) extra_ = {};  // whoever switches it on begins anew
     window_.smooth.state = wants ? SmoothChoice::kShown : is_there ? SmoothChoice::kPossible : SmoothChoice::kNowhere;
-    const bool has_rooms = is_free && begun_ && !prepares_ && play_.has_rooms(), can = wants && has_rooms;
-    const double picture = has_rooms ? play_.picture_takes() : 0;
+    const bool title = play_.shows_title();
+    if (title_ != title) {
+        title_ = title;
+        extra_ = {};
+    }
+    const bool moving = is_free && begun_ && !prepares_ && (title || play_.has_rooms()), can = wants && moving;
+    const double picture = moving ? play_.picture_takes() : 0;
     const auto choose = [&] { return can ? extra_.every(Clock::now(), time, steps, step_takes_, picture) : 0; };
     const int before = clock_.every();
     int every = choose();
-    if (can && every != 1 && play_.draw_less()) {
+    if (can && !title && every != 1 && play_.draw_less()) {
         extra_ = {};
         every = choose();
         if (options_.reports()) log_line("Step %lld, smooth motion: the picture has fewer pixels now", static_cast<long long>(steps_));
     }
     // A limit may leave no more pictures than steps, and yet they stay for now more and now fewer refreshes. Then each shows the moment at which it comes. That
     // needs no more power than without it.
-    if (has_rooms && window_.smooth.wish != SmoothChoice::kOff && clock_.is_uneven()) every = 1;
+    if (moving && window_.smooth.wish != SmoothChoice::kOff && clock_.is_uneven()) every = 1;
     clock_.set_every(every);
     if (every == before || !options_.reports()) return;
     constexpr int kLines = 60;

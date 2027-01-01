@@ -49,6 +49,13 @@ void check_even() {
     slow.show_for(5, 1 / 30.0);
     check_same(slow.rate.speed(), 30, "half of them");
     check(std::fabs(slow.rate.longest() - 1 / 30.0) < 1e-9, "each of these takes two steps");
+
+    for (const int hz : {90, 120, 240, 360, 500}) {
+        Display quicker;
+        quicker.show_for(3, 1.0 / hz);
+        check_same(quicker.rate.speed(), hz, "each new picture counts");
+        check_same(quicker.rate.strokes(strokes), FrameRate::kPlaces, "two seconds of pictures at " + std::to_string(hz) + " Hz");
+    }
 }
 
 void check_waits() {

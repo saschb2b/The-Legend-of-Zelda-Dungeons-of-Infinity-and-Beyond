@@ -16,7 +16,7 @@ namespace {
 
 constexpr double kPause = 0.25;              // seconds. After this the clock starts anew
 constexpr double kPicturesPerSecond = 60.2;  // when the display does not set the pace. Why not 60, see go_by_time()
-constexpr double kFastestDisplay = 250;      // refreshes per second
+constexpr double kFastestDisplay = 500;      // refreshes per second
 constexpr int kMostSteps = 4;                // before one picture. More would only make a slow device slower
 
 }  // namespace
@@ -160,10 +160,10 @@ void Clock::count_refreshes(double period) {
     interval_count_ = 0;
 }
 
-// The clock waits itself. A little too short on purpose: if the display does wait after all, the pictures soon queue up in front
-// of it, and then it sets the pace.
+// A swap that does not block tells us nothing about the refresh rate. Time the reported refreshes ourselves on a fast display.
+// Otherwise wait a little less than a step, so if the display does wait after all it soon sets the pace.
 void Clock::go_by_time() {
-    base_ = period_ = 1 / kPicturesPerSecond;
+    base_ = period_ = reported_ > 0 && reported_ * speed_ < 0.95 ? reported_ : 1 / kPicturesPerSecond;
     by_time_ = true;
     trying_ = called_;
     late_ = 0;
@@ -193,6 +193,13 @@ void Clock::measure(double passed) {
     }
 }
 
+// Without a blocking swap the last picture stays on the screen by itself. Wait until the next refresh.
+int Clock::skip_picture() {
+    if (called_) rest_ = period_;
+    else if (by_time_ && !trying_) rest_ = std::max(1 - late_, 0.1) * period_;
+    return 0;
+}
+
 int Clock::steps(double now) {
     const double passed = now - last_;
     const bool first = last_ < 0;
@@ -206,6 +213,12 @@ int Clock::steps(double now) {
         return 1;
     }
 
+    // A probe normally repeats the last picture without sleeping. With pictures in between there may be no copy,
+    // and measuring our own sleeps would mistake the timer for the display.
+    if (by_time_ && !called_ && every_ > 0 && trying_) {
+        trying_ = false;
+        pictures_ = interval_count_ = 0;
+    }
     if (!by_time_ || trying_) measure(passed);
     late_ += passed / period_;
     if (by_time_) {
@@ -213,7 +226,7 @@ int Clock::steps(double now) {
             if (called_ || !trying_) rest_ = (1 - late_) * period_;
             return 0;
         }
-        if (!called_ && ++pictures_ == next_try_) trying_ = true;
+        if (!called_ && every_ == 0 && ++pictures_ == next_try_) trying_ = true;
     } else if (late_ < -3.5) {
         // Pictures came several refreshes too early, more than the queue in front of a display takes. So the display was thought
         // to be too slow, or it does not hold the program back at all.
@@ -229,7 +242,8 @@ int Clock::steps(double now) {
     // without being seen. The rest comes from waking up early or late, and from the display not running exactly as thought. It
     // is forgotten in small pieces, and the period follows them.
     const double forgotten = std::clamp(0.1 * (late_ - std::min(std::round(late_), 0.0)), -0.02, 0.02);
-    late_ -= forgotten;
+    // For timed refreshes keep the entire remainder. Discarding even a fraction of each oversleep slows the game.
+    if (!by_time_ || period_ != reported_) late_ -= forgotten;
     if (!by_time_) period_ = std::clamp(period_ * (1 + 0.05 * forgotten), 0.95 * base_, 1.05 * base_);
 
     waited_ += refreshes;
@@ -237,15 +251,11 @@ int Clock::steps(double now) {
     const double refresh = steps_per_refresh();
     if (pace_ > 0) {
         const double over = (due_ + waited_ * refresh - next_) / pace_;
-        if (over < -1e-6) {
-            if (called_) rest_ = period_;
-            else if (by_time_ && !trying_) rest_ = std::max(1 - late_, 0.1) * period_;
-            return 0;
-        }
+        if (over < -1e-6) return skip_picture();
         missed_ = every_ > 0 ? static_cast<int>(over * pace_ / refresh + 1e-6) : 0;
         next_ += pace_ * (std::floor(over + 1e-6) + 1);
     } else {
-        if (waited_ < every_) return 0;
+        if (waited_ < every_) return skip_picture();
         missed_ = every_ > 0 ? waited_ - every_ : 0;
     }
     due_ += std::exchange(waited_, 0) * refresh;
@@ -253,7 +263,7 @@ int Clock::steps(double now) {
     due_ -= steps;
     next_ -= steps;
     if (const int below = every_ > 0 && pace_ == 0 ? parts() : 0) due_ = std::floor(due_ * below + 1e-6) / below;  // after another pace it may be beside them
-    if (steps == 0 && called_) rest_ = period_;  // the browser itself goes on showing the last picture
+    if (steps == 0 && !wants_picture()) return skip_picture();
     return std::min(steps, std::max(kMostSteps, static_cast<int>(2 * steps_per_refresh())));
 }
 

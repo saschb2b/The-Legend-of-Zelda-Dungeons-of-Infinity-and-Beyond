@@ -147,6 +147,7 @@ private:
     PretendedDisplay display_;
     double shows_ = 0;        // this moment in steps
     ExtraPictures extra_;
+    bool title_ = false;  // the title costs a different amount than the rooms
     bool on_battery_ = false;  // as far as anybody knows,
     double next_look_ = 0;    // and when that is asked again
     double step_takes_ = 0;   // seconds, as a rule

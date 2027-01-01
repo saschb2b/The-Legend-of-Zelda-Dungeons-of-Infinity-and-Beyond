@@ -200,6 +200,8 @@ void Vista::clear() {
         only_sky_ = false;
     }
 #endif
+    show_part({});
+    between_.clear();
     forest_.stop();
     rooms_.clear();
     lighting_.clear();
@@ -353,6 +355,7 @@ void Vista::draw(const View& view) {
     if (only_sky_) return draw_sky(view);
 #endif
     while (!is_ready_) prepare();
+    moves_ = has_board_ && view.time == view_.time + 1;
     view_ = view;
     // A window that is a pixel high for a moment, while somebody pulls it, shows the place drawn out, and not a hundred thousand trees on each side
     constexpr double kMost = 8;
@@ -361,7 +364,7 @@ void Vista::draw(const View& view) {
     kept_.set_night(static_cast<int>(view.wait), view.strikes > 0.5);
     draw_scene();
     // What was recorded for this picture would be sent with every one after it.
-    graphics_.release_recordings();
+    if (!moves_ || !part_.goes_on) graphics_.release_recordings();
     hero_.clear();
 }
 
@@ -369,7 +372,7 @@ void Vista::draw(const View& view) {
 void Vista::draw_on(int canvas) {
     draw_scene();
     graphics_.set_target(canvas);
-    show({0, 0, static_cast<float>(window_.width), static_cast<float>(window_.height)});
+    project({0, 0, static_cast<float>(window_.width), static_cast<float>(window_.height)});
     graphics_.reset_target();
 }
 
@@ -484,15 +487,12 @@ void Vista::draw_scene() {
     lighting_.update(KeptFloor::kLeft, view_.y, time, stage);
     weather_.step({scene_.camera, grove_.crowns(), view_.time, view_.storm, lighting_.mood().wind, lighting_.flash(), hero ? hero->x : 0, hero ? hero->y : 0, &lighting_.lamps(),
                    rooms_.level().season_of_the_year()});
-    Scene::Contents contents{stands_, falls_, lighting_, stage, effects_, time, false, heroes};
-    contents.behind = {this, [](void* self) { static_cast<Vista*>(self)->draw_behind(); }};
-    contents.same_flat = same_flat;
-    contents.rows = size_.height;
-    contents.rain = &weather_.rain();
-    contents.flying = &weather_.leaves();
-    contents.grove = &grove_;
-    contents.air = air();
-    canvas_ = scene_.draw(contents);
+    if (!moves_ || !part_.glides) between_.clear();
+    else {
+        Between::number(stands_);
+        between_.learn(stands_, scene_.camera, stage, 1);
+    }
+    draw_part(same_flat, false);
     // What is solid has got its place on the canvas now. The hero and his lantern come anew with every picture, and what was recorded of them is gone then.
     if (!same_flat) {
         scenery_.clear();
@@ -501,6 +501,50 @@ void Vista::draw_scene() {
         }
     }
     graphics_.set_settings(before);
+}
+
+// The scripts draw the place once and later put it behind the words. Keep those words only when the place itself reached the window.
+void Vista::show_part(const ShownPart& part) {
+    part_ = part;
+    moves_ = shown_ = false;
+    early_ = 0;
+    place_.reset();
+}
+
+void Vista::look_back(float early) {
+    between_.look_back(early, stands_, scene_.camera);
+    lighting_.look_back(early);
+    weather_.look_back(lighting_.flash() ? 0 : early);
+}
+
+void Vista::draw_part(bool same_flat, bool again) {
+    early_ = moves_ && part_.glides ? static_cast<float>(std::clamp(1 - part_.much, 0.0, 1.0)) : 0;
+    if (early_ > 0) look_back(early_);
+    const Stage& stage = early_ > 0 ? between_.stage() : staging_.stage();
+    Scene::Contents contents{stands_, falls_, lighting_, stage, effects_, static_cast<int64_t>(view_.time), false, lighting_.heroes};
+    contents.behind = {this, [](void* self) { static_cast<Vista*>(self)->draw_behind(); }};
+    contents.same_flat = same_flat;
+    contents.again = again;
+    contents.early = early_;
+    contents.rows = size_.height;
+    contents.rain = &weather_.rain();
+    contents.flying = &weather_.leaves();
+    contents.grove = &grove_;
+    contents.air = air();
+    canvas_ = scene_.draw(contents);
+    if (early_ > 0) look_back(0);
+}
+
+bool Vista::draw_again(double much) {
+    if (!place_ || !graphics_.has_rest()) return false;
+    const Graphics::Settings before = graphics_.settings();
+    part_.much = much;
+    draw_part(true, true);
+    graphics_.set_settings(*place_);
+    project(to_);
+    graphics_.draw_rest(rest_);
+    graphics_.set_settings(before);
+    return true;
 }
 
 #ifdef __APPLE__
@@ -550,7 +594,7 @@ void Vista::draw_sky(const View& view) {
 void Vista::draw_behind() {
     const TiltedCamera& camera = scene_.camera;
     const double aspect = static_cast<double>(window_.width) / std::max(window_.height, 1);
-    heights_.draw({camera, lighting_.night(), view_.time, view_.clouds, view_.veil, std::clamp(Valley::first_row(camera), 0.0, 1.0), lighting_.fireworks(), lighting_.burning().steady(), aspect,
+    heights_.draw({camera, lighting_.night(), view_.time - early_, view_.clouds, view_.veil, std::clamp(Valley::first_row(camera), 0.0, 1.0), lighting_.fireworks(), lighting_.burning().steady(), aspect,
                    {view_.name_x, view_.name_y, view_.name_wide, view_.name_high}});
 }
 
@@ -566,6 +610,17 @@ void Vista::show(const Rectangle& to) {
         return;
     }
 #endif
+    shown_ = true;
+    if (can_glide() && part_.goes_on) {
+        place_ = graphics_.settings();
+        to_ = to;
+    }
+    project(to);
+    if (place_) rest_ = graphics_.keep_rest();
+}
+
+void Vista::project(const Rectangle& to) {
+    if (early_ > 0) look_back(early_);
     graphics_.set_bright(graphics_.target(), shaders_.are_bright());
     // It gives way to the game's lens as well. In the first picture of that the hero comes in at the lower edge, so everything is sharp down to there.
     const Lens::Rows game = Lens::within(around(view_, window_), {0.27, 1}, view_.full_view);
@@ -577,8 +632,10 @@ void Vista::show(const Rectangle& to) {
     const double far_away = quality_ == Quality::kSmallest ? 0.5 : 0;
     const double glow = Valley::seen_past(grove_.crowns(), scene_.camera, KeptFloor::kWallX, KeptFloor::kWallY, 40, far_away);
     Lens::Sources from{canvas_, scene_.camera, lighting_, staging_.stage(), static_cast<int64_t>(view_.time), view_.blur, air(), static_cast<float>(glow), kLights};
+    from.early = early_;
     if (quality_ == Quality::kSmallest && scale_ < kLeastSteps) from.enlarged = {1, 1};
     lens_.draw(from, to);
+    if (early_ > 0) look_back(0);
     if (view_.play <= 0) return;
     const auto pixels = [](double number) { return static_cast<int>(std::lround(number)); };
     const Placing placing{window_, pixels(view_.play_left), pixels(view_.play_top), {pixels(view_.play_wide), pixels(view_.play_high)}};

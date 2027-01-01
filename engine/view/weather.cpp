@@ -31,6 +31,13 @@ void Weather::clear() {
     last_ = -1;
 }
 
+void Weather::look_back(float early) {
+    rain_.look_back(early);
+    if (early == 0) return;
+    earlier_.clear();
+    for (const Particle& leaf : leaves_.all()) earlier_.push_back(leaf.before(early));
+}
+
 // Places of the camera's picture, not of the room: it rains as hard in all of it. Only a crown right before the lens would get far too many drops
 // for its size.
 Cover Weather::find(const void* self, float across, float down) {

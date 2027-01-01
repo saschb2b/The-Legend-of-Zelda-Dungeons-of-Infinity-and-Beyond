@@ -1610,7 +1610,9 @@ The game takes 60 steps a second, and a display with 120 Hz has room for twice a
 
 What belongs to a step and not to a picture is painted once (`Scene::lay`): the flat pictures of floors and walls, the page with the figures, plants of the lighter qualities, prints of feet, what comes back from walls and floors, and where there is water. In a dark room the flat pictures have the light of its lamps in them, so on the floor that of the player's comes with the first picture of a step, which is at most four of 256 shades. Shadows, the light, mirrors and the scene are drawn again, and so such a picture takes four fifths of the time of the first one, for the chip and for the processor. What is kept takes 0.2 MB in a dungeon and 0.8 in the forest.
 
-There are none on the title and the flight from it, on the stair between two floors, in a moment that the view shows for longer than the game, in the black, in the flat view, in the benchmark, and while the picture of two who play together opens or closes ([PARTY.md](PARTY.md#their-picture)).
+On the title and behind the main menu, `Vista` draws the valley again for each part of the step. The low camera changes its height and angle as well as its place. The rain, leaves, lights and clouds move with it. The words over the scene come from the step. A page that keeps a still picture gets no extra frames.
+
+There are none on the stair between two floors, in a moment that the view shows for longer than the game, in the black, in the flat view, in the benchmark, and while the picture of two who play together opens or closes ([PARTY.md](PARTY.md#their-picture)).
 
 **Something new that moves** needs nothing if it stands in the rooms, is a particle or moves by the time of the picture. What counts steps by itself would stand still while all around it glides: it gets a `look_back` like the lamps, which takes it back by a part of a step. What a script writes at a place in the room stands between `NovaUI_BeginSign` and `NovaUI_EndSign` ([INTERFACE.md](INTERFACE.md#in-the-room)).
 

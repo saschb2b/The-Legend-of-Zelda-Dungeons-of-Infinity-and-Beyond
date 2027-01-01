@@ -27,7 +27,7 @@ public:
 private:
     static constexpr double kReserve = 0.2;             // of the time for a picture. To go on, half of it is enough
     static constexpr double kFarTooMuch = 1.5;          // times this time
-    static constexpr double kMany = 6, kForgotten = 1;   // so many must not be missing, and in a second that many are forgotten
+    static constexpr double kMany = 6;                 // so many must not be missing
     static constexpr double kStrict = 1.5;              // In a try only so many
     static constexpr double kMoment = 30, kShortest = 5, kLongest = 120;  // seconds. After the last two of them more are tried again
 
@@ -41,6 +41,7 @@ private:
     double wait_ = kShortest;  // after so long,
     double tried_ = 0;         // and when that was the last time
     double last_ = 0, missed_ = 0;  // when one was missing, and how many that are not forgotten yet
+    double forgotten_ = 1;    // in a second, according to how many pictures there are
 };
 
 // What the program itself does for a picture. In some steps that is much more than as a rule: a room gets ready, or the driver sees something for the first

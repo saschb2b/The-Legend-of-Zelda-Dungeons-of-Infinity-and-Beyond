@@ -1,0 +1,1 @@
+- **Smooth motion can run above 60 FPS even when the graphics driver returns immediately.** The title and main menu now show the extra frames too. The game keeps its usual speed.

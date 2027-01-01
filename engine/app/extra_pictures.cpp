@@ -39,10 +39,12 @@ int ExtraPictures::every(double now, double refresh, double steps, double step, 
         try_from(now);
     }
     pace_ = pace;
+    // Forgive one late picture in sixty. A fixed allowance per second penalises the fastest displays most.
+    forgotten_ = 1 / (steps * pace);
     return pace < none ? pace : 0;
 }
 
-void ExtraPictures::miss(double now) { missed_ = std::max(missed_ - (now - std::exchange(last_, now)) * kForgotten, 0.0) + 1; }
+void ExtraPictures::miss(double now) { missed_ = std::max(missed_ - (now - std::exchange(last_, now)) * forgotten_, 0.0) + 1; }
 
 void ExtraPictures::try_from(double now) {
     tried_ = last_ = now;
