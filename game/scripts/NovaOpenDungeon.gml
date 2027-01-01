@@ -1,4 +1,4 @@
-// A public adventure has its own temporary party and a separate consent.
+// Play now starts a temporary party distinct from a private invitation.
 // No friend name, outfit, user record or save goes over this connection.
 global.NovaOpenGame = undefined;
 global.NovaOpenReturn = "";

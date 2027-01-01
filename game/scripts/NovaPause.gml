@@ -60,7 +60,7 @@ function NovaPause_RowsNow() {
         array_push(rows, host ? NovaPauseRow.Goodbye : NovaPauseRow.Leave);
         return rows;
     }
-    if (!NovaParty_IsOn() && beyond_net_can()) array_push(rows, NovaPauseRow.Invite);
+    if (!NovaParty_IsOn() && NovaTogether_Available()) array_push(rows, NovaPauseRow.Invite);
     else if (!parts) parts = array_length(NovaParty_WhoIsAway()) > 0;
     if (parts) array_push(rows, NovaPauseRow.Part);
     NovaPause_Saves(rows);

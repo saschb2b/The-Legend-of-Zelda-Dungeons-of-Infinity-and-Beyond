@@ -4640,10 +4640,10 @@ msgctxt "open.title"
 msgid "Open dungeon"
 msgstr "Donjon ouvert"
 
-#. While waiting for the host
+#. Searching for a public game or starting one, one short line.
 msgctxt "open.wait"
-msgid "Looking for a host…"
-msgstr "Recherche d’un hôte…"
+msgid "Finding a game…"
+msgstr "Recherche d’une partie…"
 
 #. When a dungeon cannot be joined
 msgctxt "open.failed"
@@ -4670,35 +4670,35 @@ msgctxt "open.consent"
 msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
 msgstr "Explorer un donjon à plusieurs sur cet ordinateur ? Tu peux perdre ta progression dans cet essai. Tes sauvegardes restent à part."
 
-#. Ask before matching players in boss rooms
-msgctxt "open.team"
-msgid "Join up to three other players for bosses? Choose No to fight alone."
-msgstr "Combattre les boss avec trois autres joueurs au maximum ? Choisis Non pour jouer en solo."
-
 #. Third row under Online co-op. Automatic public matching, one line.
 msgctxt "open.find"
 msgid "Find a game"
 msgstr "Trouver une partie"
 
-#. Hint below Find a game. No invitation needed, one short line.
+#. Below Find a game. Public run, capacity and temporary progress. One short line.
 msgctxt "open.find.detail"
-msgid "Up to 32 players. No code needed."
-msgstr "Jusqu’à 32 joueurs, sans code."
+msgid "Public · Up to 32 players · No saves"
+msgstr "Partie publique · 32 joueurs max. · Sans sauvegarde"
 
-#. Confirm public matchmaking before contacting Epic. Above the privacy notice.
-msgctxt "open.public"
-msgid "Play a temporary game with strangers? They get your player ID and actions. Your regular saves stay separate."
-msgstr "Jouer une partie temporaire avec des inconnus ? Ils reçoivent votre identifiant de joueur et vos actions. Vos sauvegardes restent à part."
+#. Button that starts matchmaking. One short line.
+msgctxt "open.play"
+msgid "Play now"
+msgstr "Jouer"
 
-#. Ask separately about hosting and keeping a backup. No means guest only.
-msgctxt "open.host"
-msgid "Host if needed? You can start a game or take over if the host leaves. Choose No to join only as a guest."
-msgstr "Héberger si besoin ? Vous pourrez lancer une partie ou prendre le relais si l’hôte part. Choisissez Non pour rester invité."
+#. Optional setting on the public play page. One short line.
+msgctxt "open.bosses"
+msgid "Boss fights"
+msgstr "Combats de boss"
 
-#. A guest found no game. Yes allows starting a new public game.
-msgctxt "open.empty"
-msgid "No host found. Start a game others can join?"
-msgstr "Aucun hôte trouvé. Ouvrir une partie à tous ?"
+#. Default for boss fights. Fight alone, one short line.
+msgctxt "open.solo"
+msgid "Solo"
+msgstr "En solo"
+
+#. Optional public boss fights with up to four people including you, one short line.
+msgctxt "open.team"
+msgid "Up to 4 players"
+msgstr "Jusqu’à 4 joueurs"
 
 #. Shown after losing a public game without a successor.
 msgctxt "open.ended"
@@ -5244,6 +5244,16 @@ msgstr "Liste des applis"
 msgctxt "options.app_list.help"
 msgid "Show the game among the apps of your desktop."
 msgstr "Montre le jeu parmi les applications de votre bureau."
+
+#. Options > Game. Device-wide internet choice for both forms of co-op.
+msgctxt "options.online_play"
+msgid "Online play"
+msgstr "Jeu en ligne"
+
+#. Reopen the original choice and its privacy information.
+msgctxt "options.online_play.help"
+msgid "Change how you play online or read the privacy details."
+msgstr "Activez ou non le jeu en ligne et consultez la confidentialité."
 
 msgctxt "options.statistics"
 msgid "Statistics"
@@ -7736,10 +7746,10 @@ msgctxt "together.enter"
 msgid "Enter your friend’s four pictures."
 msgstr "Entrez les quatre images reçues."
 
-#. Below the two choices on editions with home and internet play, up to two lines
+#. Private invitations when online play is enabled.
 msgctxt "together.network"
-msgid "Play on your home network or opt in to internet play."
-msgstr "Jouez sur votre réseau local ou acceptez de jouer par Internet."
+msgid "Invite a friend nearby or online."
+msgstr "Invitez un ami sur le réseau local ou en ligne."
 
 #. On the split-screen page of a copy without network play, up to two lines
 msgctxt "together.download"
@@ -7846,17 +7856,47 @@ msgctxt "together.hint.settings"
 msgid "Settings"
 msgstr "Réglages"
 
-#. First internet game, question above No and Yes
+#. First main menu and Options. Question above the two buttons.
 msgctxt "together.internet"
-msgid "Play over the internet?"
-msgstr "Jouer par Internet ?"
+msgid "Play online?"
+msgstr "Jouer en ligne ?"
 
-#. First internet game, three lines. Keep Epic Online Services
+#. First main menu. Applies to this device. Three short lines.
+msgctxt "together.summary"
+msgid "Join friends or find a public game.\nChange this anytime in Options."
+msgstr "Rejoignez des amis ou une partie publique.\nVous pouvez changer ce choix dans les options."
+
+#. Keep solo, local co-op and the home network.
+msgctxt "together.offline"
+msgid "Stay offline"
+msgstr "Rester hors ligne"
+
+#. Allow internet play. Does not start a connection.
+msgctxt "together.enable"
+msgid "Enable online play"
+msgstr "Activer le jeu en ligne"
+
+#. Button for online privacy, also the page title. One short word.
+msgctxt "together.details"
+msgid "Privacy"
+msgstr "Confidentialité"
+
+#. What the online service receives. One or two lines.
 msgctxt "together.privacy"
-msgid "Epic Online Services carries it. Epic gets your network address and a random number for this device."
-msgstr "La connexion passe par Epic Online Services. Epic reçoit votre adresse IP et un nombre aléatoire pour cet appareil."
+msgid "Epic Online Services gets your IP address and a random device ID."
+msgstr "Epic Online Services reçoit votre adresse IP et un identifiant aléatoire de l’appareil."
 
-#. First internet game, two lines. Keep licenses/EULA.txt
+#. Private connections and public play share different information.
+msgctxt "together.peers"
+msgid "Friends see your name and may see your IP address. Public players see your player ID and actions. Your save files stay here."
+msgstr "Vos amis voient votre nom et parfois votre adresse IP. En public, les autres voient votre identifiant et vos actions. Vos sauvegardes restent ici."
+
+#. Only public games can change hosts. Extra data use.
+msgctxt "together.handoff"
+msgid "In public games your device can host or keep a temporary copy and take over if the host leaves. Hosting uses more data."
+msgstr "En public, votre appareil peut héberger la partie ou en garder une copie temporaire pour prendre le relais. Héberger consomme plus de données."
+
+#. Privacy page, two lines. Keep licenses/EULA.txt
 msgctxt "together.terms"
 msgid "Terms in licenses/EULA.txt and on the game's website."
 msgstr "Les conditions sont dans licenses/EULA.txt et sur le site du jeu."

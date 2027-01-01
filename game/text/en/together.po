@@ -22,9 +22,9 @@ msgid "Share a four-picture code."
 msgctxt "together.enter"
 msgid "Enter your friend’s four pictures."
 
-#. Below the two choices on editions with home and internet play, up to two lines
+#. Private invitations when online play is enabled.
 msgctxt "together.network"
-msgid "Play on your home network or opt in to internet play."
+msgid "Invite a friend nearby or online."
 
 #. On the split-screen page of a copy without network play, up to two lines
 msgctxt "together.download"
@@ -110,15 +110,39 @@ msgid "Try again"
 msgctxt "together.hint.settings"
 msgid "Settings"
 
-#. First internet game, question above No and Yes
+#. First main menu and Options. Question above the two buttons.
 msgctxt "together.internet"
-msgid "Play over the internet?"
+msgid "Play online?"
 
-#. First internet game, three lines. Keep Epic Online Services
+#. First main menu. Applies to this device. Three short lines.
+msgctxt "together.summary"
+msgid "Join friends or find a public game.\nChange this anytime in Options."
+
+#. Keep solo, local co-op and the home network.
+msgctxt "together.offline"
+msgid "Stay offline"
+
+#. Allow internet play. Does not start a connection.
+msgctxt "together.enable"
+msgid "Enable online play"
+
+#. Button for online privacy, also the page title. One short word.
+msgctxt "together.details"
+msgid "Privacy"
+
+#. What the online service receives. One or two lines.
 msgctxt "together.privacy"
-msgid "Epic Online Services carries it. Epic gets your network address and a random number for this device."
+msgid "Epic Online Services gets your IP address and a random device ID."
 
-#. First internet game, two lines. Keep licenses/EULA.txt
+#. Private connections and public play share different information.
+msgctxt "together.peers"
+msgid "Friends see your name and may see your IP address. Public players see your player ID and actions. Your save files stay here."
+
+#. Only public games can change hosts. Extra data use.
+msgctxt "together.handoff"
+msgid "In public games your device can host or keep a temporary copy and take over if the host leaves. Hosting uses more data."
+
+#. Privacy page, two lines. Keep licenses/EULA.txt
 msgctxt "together.terms"
 msgid "Terms in licenses/EULA.txt and on the game's website."
 

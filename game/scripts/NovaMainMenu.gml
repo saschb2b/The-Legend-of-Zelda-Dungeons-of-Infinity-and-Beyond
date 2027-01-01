@@ -53,8 +53,18 @@ function NovaMenu_Init() {
         NovaMenu_Go("together", 0);
         NovaOpen_Go(global.NovaOpenReturn);
         global.NovaOpenReturn = "";
-    }
+    } else if (Page == "home") NovaMenu_OnlineChoice();
     input_clear_momentary(true);
+}
+
+// The first adventure goes straight into the forest. Ask at the first real menu,
+// separately from statistics. Returning here from Options edits the same answer.
+function NovaMenu_OnlineChoice(change = false) {
+    if (!beyond_net_internet() || (!change && global.NovaInternet != -1)) return;
+    NovaMenu_Go("together", 0);
+    Together.offer = change ? "options" : "first";
+    NovaTogether_Go("internet");
+    Together.answer = global.NovaInternet == 1 ? 1 : 0;
 }
 
 function NovaMenu_RememberPlayer() {
@@ -132,7 +142,7 @@ function NovaMenu_QuitStep(close) {
 function NovaMenu_HomeRows() {
     var rows = ["new", "player"];
     if (beyond_couch_can()) array_push(rows, "couch");
-    if (beyond_net_can()) array_push(rows, "network");
+    if (NovaTogether_Available()) array_push(rows, "network");
     array_push(rows, "options");
     if (beyond_can_quit()) array_push(rows, "quit");
     if (is_struct(NovaSave_Of(global.UserIndex))) array_insert(rows, 0, "continue");
@@ -253,7 +263,7 @@ function NovaMenu_Step(close) {
         return;
     }
     // The way from the title to the menu begins when that question is answered
-    var asks = Page == "statistics";
+    var asks = Page == "statistics" || (Page == "together" && Together.offer == "first");
     if (Transition < 36 && !asks) Transition++;
     NovaMenuPlace_Step(asks);
     // As long as the place comes out of the dark, so does what is seen of it behind a page
@@ -287,6 +297,7 @@ function NovaMenu_Play(close) {
                     User_Save();
                     NovaMenu_Go("home");
                     break;
+                case "online_play": NovaMenu_OnlineChoice(true); break;
                 case "updates": NovaUpdate_Open(); break;
                 case "benchmark": NovaBench_Begin(); break;
                 case "credits":
@@ -298,7 +309,10 @@ function NovaMenu_Play(close) {
         case "together": NovaTogether_Step(close); return;
         case "home": if (NovaMenu_QuitStep(close) || NovaPadHelp_Step(close)) return; break;
         case "statistics":
-            if (NovaStatistics_Step(Statistics, close)) NovaMenu_Go("home", 0);
+            if (NovaStatistics_Step(Statistics, close)) {
+                NovaMenu_Go("home", 0);
+                NovaMenu_OnlineChoice();
+            }
             return;
         case "challenges": if (NovaSetup_ChallengeStep(close)) return; break;
         case "player": if (NovaPlayer_Step(close)) return; break;

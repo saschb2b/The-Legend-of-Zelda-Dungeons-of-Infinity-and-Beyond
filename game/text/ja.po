@@ -4557,10 +4557,10 @@ msgctxt "open.title"
 msgid "Open dungeon"
 msgstr "みんなのダンジョン"
 
-#. While waiting for the host
+#. Searching for a public game or starting one, one short line.
 msgctxt "open.wait"
-msgid "Looking for a host…"
-msgstr "ホストを探しています…"
+msgid "Finding a game…"
+msgstr "ゲームを探しています…"
 
 #. When a dungeon cannot be joined
 msgctxt "open.failed"
@@ -4587,35 +4587,35 @@ msgctxt "open.consent"
 msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
 msgstr "このパソコンの他のプレイヤーと同じダンジョンに入りますか？ テスト中の進みが失われることがあります。通常のセーブデータとは別です。"
 
-#. Ask before matching players in boss rooms
-msgctxt "open.team"
-msgid "Join up to three other players for bosses? Choose No to fight alone."
-msgstr "ボス戦で他の人と組みますか？最大4人です。1人で戦うなら「いいえ」。"
-
 #. Third row under Online co-op. Automatic public matching, one line.
 msgctxt "open.find"
 msgid "Find a game"
 msgstr "ゲームを探す"
 
-#. Hint below Find a game. No invitation needed, one short line.
+#. Below Find a game. Public run, capacity and temporary progress. One short line.
 msgctxt "open.find.detail"
-msgid "Up to 32 players. No code needed."
-msgstr "最大32人。合言葉は不要です。"
+msgid "Public · Up to 32 players · No saves"
+msgstr "だれでも参加 · 最大32人 · セーブなし"
 
-#. Confirm public matchmaking before contacting Epic. Above the privacy notice.
-msgctxt "open.public"
-msgid "Play a temporary game with strangers? They get your player ID and actions. Your regular saves stay separate."
-msgstr "知らない人と一時的に遊びますか？ 相手にプレイヤーIDと行動が伝わります。いつものセーブデータとは別に遊べます。"
+#. Button that starts matchmaking. One short line.
+msgctxt "open.play"
+msgid "Play now"
+msgstr "プレイする"
 
-#. Ask separately about hosting and keeping a backup. No means guest only.
-msgctxt "open.host"
-msgid "Host if needed? You can start a game or take over if the host leaves. Choose No to join only as a guest."
-msgstr "必要なときはホストになりますか？ ゲームを始めたり、ホストが抜けたときに代わりになったりします。「いいえ」ならゲストとしてのみ参加します。"
+#. Optional setting on the public play page. One short line.
+msgctxt "open.bosses"
+msgid "Boss fights"
+msgstr "ボス戦"
 
-#. A guest found no game. Yes allows starting a new public game.
-msgctxt "open.empty"
-msgid "No host found. Start a game others can join?"
-msgstr "ホストが見つかりません。みんなが参加できるゲームを始めますか？"
+#. Default for boss fights. Fight alone, one short line.
+msgctxt "open.solo"
+msgid "Solo"
+msgstr "ひとりで"
+
+#. Optional public boss fights with up to four people including you, one short line.
+msgctxt "open.team"
+msgid "Up to 4 players"
+msgstr "最大4人"
 
 #. Shown after losing a public game without a successor.
 msgctxt "open.ended"
@@ -5161,6 +5161,16 @@ msgstr "アプリ一覧"
 msgctxt "options.app_list.help"
 msgid "Show the game among the apps of your desktop."
 msgstr "パソコンのアプリ一覧にこのゲームを表示します。"
+
+#. Options > Game. Device-wide internet choice for both forms of co-op.
+msgctxt "options.online_play"
+msgid "Online play"
+msgstr "オンライン"
+
+#. Reopen the original choice and its privacy information.
+msgctxt "options.online_play.help"
+msgid "Change how you play online or read the privacy details."
+msgstr "オンラインの設定を変えたり、プライバシーの説明を読んだりします。"
 
 msgctxt "options.statistics"
 msgid "Statistics"
@@ -7630,10 +7640,10 @@ msgctxt "together.enter"
 msgid "Enter your friend’s four pictures."
 msgstr "友だちから聞いた4つの絵を選びます。"
 
-#. Below the two choices on editions with home and internet play, up to two lines
+#. Private invitations when online play is enabled.
 msgctxt "together.network"
-msgid "Play on your home network or opt in to internet play."
-msgstr "同じネットワークで遊べます。許可するとインターネットでも遊べます。"
+msgid "Invite a friend nearby or online."
+msgstr "近くの友達ともオンラインでも遊べます。"
 
 #. On the split-screen page of a copy without network play, up to two lines
 msgctxt "together.download"
@@ -7740,17 +7750,47 @@ msgctxt "together.hint.settings"
 msgid "Settings"
 msgstr "設定"
 
-#. First internet game, question above No and Yes
+#. First main menu and Options. Question above the two buttons.
 msgctxt "together.internet"
-msgid "Play over the internet?"
-msgstr "インターネットで遊びますか？"
+msgid "Play online?"
+msgstr "オンラインで遊ぶ？"
 
-#. First internet game, three lines. Keep Epic Online Services
+#. First main menu. Applies to this device. Three short lines.
+msgctxt "together.summary"
+msgid "Join friends or find a public game.\nChange this anytime in Options."
+msgstr "友達と遊んだり、だれでも参加できるゲームを探したりできます。\nオプションでいつでも変更できます。"
+
+#. Keep solo, local co-op and the home network.
+msgctxt "together.offline"
+msgid "Stay offline"
+msgstr "オフラインのまま"
+
+#. Allow internet play. Does not start a connection.
+msgctxt "together.enable"
+msgid "Enable online play"
+msgstr "オンラインを有効にする"
+
+#. Button for online privacy, also the page title. One short word.
+msgctxt "together.details"
+msgid "Privacy"
+msgstr "プライバシー"
+
+#. What the online service receives. One or two lines.
 msgctxt "together.privacy"
-msgid "Epic Online Services carries it. Epic gets your network address and a random number for this device."
-msgstr "通信にはEpic Online Servicesを使います。Epicにネットワークアドレスと、この端末用のランダムな識別番号が送られます。"
+msgid "Epic Online Services gets your IP address and a random device ID."
+msgstr "Epic Online Services にIPアドレスとランダムな端末IDが送られます。"
 
-#. First internet game, two lines. Keep licenses/EULA.txt
+#. Private connections and public play share different information.
+msgctxt "together.peers"
+msgid "Friends see your name and may see your IP address. Public players see your player ID and actions. Your save files stay here."
+msgstr "友達には名前が表示され、IPアドレスも見える場合があります。だれでも参加できるゲームではプレイヤーIDと行動が見えます。セーブデータは端末に残ります。"
+
+#. Only public games can change hosts. Extra data use.
+msgctxt "together.handoff"
+msgid "In public games your device can host or keep a temporary copy and take over if the host leaves. Hosting uses more data."
+msgstr "だれでも参加できるゲームでは、この端末がホストになることがあります。一時保存して、ホストがぬけたときに代わることもあります。ホストは通信量が多くなります。"
+
+#. Privacy page, two lines. Keep licenses/EULA.txt
 msgctxt "together.terms"
 msgid "Terms in licenses/EULA.txt and on the game's website."
 msgstr "利用規約はlicenses/EULA.txtとゲームのウェブサイトにあります。"

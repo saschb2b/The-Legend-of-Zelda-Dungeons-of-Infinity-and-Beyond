@@ -5,7 +5,7 @@ function NovaOpen_Fixture(row = 0, willing = true, point = 0) {
     global.NovaOpenGame.mark = point;
 }
 
-// Draw the public consent page without giving this test a socket or starting a search.
+// Draw the public play page without giving this test a socket or starting a search.
 function NovaOpen_Notice() {
     if (!instance_exists(oMenu) || oMenu.Page != "together" || beyond_open_info(NovaOpenField.Available)) throw "expected an offline menu";
     with (oMenu) NovaOpen_Go("open-ask");
@@ -57,7 +57,7 @@ function NovaOpen_Tell() {
         + " remote " + string(beyond_open_other(0, 0)) + " last " + string(beyond_open_info(NovaOpenField.Receipt))
         + " deliveries " + string(game.delivered) + " purse " + string(bag[ItemClass.Rupee].Amount + oHUD.AddRupees)
         + " potions " + string(potions) + " sword " + string(instance_exists(oSword))
-        + " travel " + string(oCamera.RoomTransition != NONE));
+        + " travel " + string(oCamera.RoomTransition != NONE) + " team " + string(game.team));
 }
 
 function NovaOpen_Coins() {
