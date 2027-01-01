@@ -193,6 +193,7 @@ jobs:
           name: 3ds
           path: |
             dist/Dungeons-of-Infinity-and-Beyond-3DS.zip
+            dist/Dungeons-of-Infinity-and-Beyond-3DS.cia
             dist/rules.txt
           if-no-files-found: error
           retention-days: ${{ github.ref_type == 'tag' && 7 || 1 }}

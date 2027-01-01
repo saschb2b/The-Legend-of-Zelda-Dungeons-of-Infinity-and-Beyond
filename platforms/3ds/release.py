@@ -10,6 +10,8 @@ from pathlib import Path
 from zipfile import ZipFile
 
 ASSET = 'Dungeons-of-Infinity-and-Beyond-3DS.zip'
+CIA = 'Dungeons-of-Infinity-and-Beyond-3DS.cia'
+TITLE_ID = 0x000400000D01B700
 FOLDER = '3ds/beyond/'
 PROGRAM = FOLDER + 'beyond.3dsx'
 PACK = FOLDER + 'beyond.pack'
@@ -17,6 +19,68 @@ MANIFEST = 'manifest.json'
 CONTENTS = {PROGRAM, PACK, 'README.txt', 'LICENSE.txt'}
 TITLE = 'Dungeons of Infinity and Beyond'
 HEADER = struct.Struct('<4sHH9I')
+
+
+def title_version(version):
+    """The HOME Menu has six bits each for major and minor, four for patch. The full label is in the icon."""
+    major, minor, patch = map(int, version.partition('-')[0].split('.'))
+    if not (0 <= major < 64 and 0 <= minor < 64 and 0 <= patch < 16):
+        raise ValueError(f'Cannot represent {version} as a 3DS title version')
+    return major << 10 | minor << 4 | patch
+
+
+def check_cia(path, launcher, version):
+    """One SD application with the same icon and additions as the validated Homebrew Launcher ZIP."""
+    if not 0x3900 < path.stat().st_size <= 64 << 20:
+        raise ValueError('Wrong CIA size')
+    data = path.read_bytes()
+    header, kind, fmt, certificates, ticket, tmd, meta, length = struct.unpack_from('<IHHIIIIQ', data)
+    if (header, kind, fmt, certificates, ticket, tmd, meta) != (0x2020, 0, 0, 0xa00, 0x350, 0xb34, 0x3ac0) or data[32:header] != b'\x80' + bytes(8191):
+        raise ValueError('Expected a single application in the CIA')
+    # Each section begins on a 64-byte boundary. Ticket and title metadata use big-endian integers.
+    def aligned(size):
+        return (size + 63) & ~63
+
+    start = aligned(header) + aligned(certificates)
+    record = start + aligned(ticket)
+    app = record + aligned(tmd)
+    if length < 0xc00 or length % 512 or app + length + meta != len(data):
+        raise ValueError('Incomplete CIA application')
+    for offset, field, number in ((start, 0x1dc, 0x1e6), (record, 0x18c, 0x1dc)):
+        if (struct.unpack_from('>Q', data, offset + field)[0] != TITLE_ID
+                or struct.unpack_from('>H', data, offset + number)[0] != title_version(version)):
+            raise ValueError('Wrong CIA title ID or version')
+    content = data[app:app + length]
+    if (struct.unpack_from('>H', data, record + 0x1de)[0] != 1
+            or struct.unpack_from('>HHQ32s', data, record + 0xb08) != (0, 0, length, hashlib.sha256(content).digest())):
+        raise ValueError('Wrong CIA content size or checksum')
+    if (struct.unpack_from('<4sIQ', content, 0x100) != (b'NCCH', length // 512, TITLE_ID)
+            or struct.unpack_from('<Q', content, 0x118)[0] != TITLE_ID or content[0x150:0x15a] != b'CTR-H-DOIB'
+            or struct.unpack_from('<Q', content, 0x400)[0] != TITLE_ID):
+        raise ValueError('Wrong HOME Menu application')
+    sector, count = struct.unpack_from('<II', content, 0x1a0)
+    if sector < 5 or not count or (sector + count) * 512 != length:
+        raise ValueError('Wrong CIA executable extent')
+    base = sector * 512
+    files = {}
+    for index in range(10):
+        name, offset, size = struct.unpack_from('<8sII', content, base + 16 * index)
+        name = name.rstrip(b'\0')
+        if not name and not size:
+            continue
+        begin = base + 512 + offset
+        block = content[begin:begin + size]
+        end = base + 512 - 32 * index
+        if not size or len(block) != size or name in files or hashlib.sha256(block).digest() != content[end - 32:end]:
+            raise ValueError('Bad CIA executable file')
+        files[name] = block
+    if set(files) != {b'.code', b'icon', b'banner', b'logo'} or not files[b'banner'].startswith(b'CBMD'):
+        raise ValueError('Missing HOME Menu program, icon or banner')
+    with ZipFile(launcher) as archive:
+        if files[b'icon'] != archive.read(PROGRAM)[-0x36c0:] or files[b'icon'] != data[-0x36c0:]:
+            raise ValueError('CIA icon differs from the Homebrew Launcher')
+        if archive.read(PACK) not in files[b'.code']:
+            raise ValueError('CIA does not contain the matching beyond.pack')
 
 
 def executable(data, version):

@@ -1,4 +1,4 @@
-// Pixels are 0xRRGGBBAA, the native GSP_RGBA8_OES format on this little-endian CPU.
+// Panel pixels are 0xRRGGBBAA, the native GSP_RGBA8_OES format on this little-endian CPU.
 #pragma once
 
 #include <array>
@@ -48,9 +48,14 @@ void hide_panel();
 void update_panel(Engine& engine);
 
 // The LCD reads each column from the bottom. SDL can add padding after a row.
+// Keep the top surface in the same RGBA byte order as the game textures. Convert it once on the way to the LCD.
+template <bool rgba_bytes = false>
 inline void rotate(uint32_t* display, const uint32_t* pixels, int width, int pitch) {
     for (int x = 0; x < width; ++x) {
-        for (int y = kHeight - 1; y >= 0; --y) *display++ = pixels[y * pitch + x];
+        for (int y = kHeight - 1; y >= 0; --y) {
+            const uint32_t pixel = pixels[y * pitch + x];
+            *display++ = rgba_bytes ? __builtin_bswap32(pixel) : pixel;
+        }
     }
 }
 

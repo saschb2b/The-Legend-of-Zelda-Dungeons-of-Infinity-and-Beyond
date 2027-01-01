@@ -29,7 +29,7 @@
   <link rel="preload" href="@@ROOT@@fonts/alegreya-sans-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="@@ROOT@@home.css">
   <script defer src="@@ROOT@@statistics.js" data-version="@@VERSION@@" data-mac="@@MAC_VERSION@@"></script>
-  <script defer src="@@ROOT@@home.js"></script>
+  <script defer src="@@ROOT@@home.js" data-n3ds="@@N3DS_VERSION@@" data-cia="@@CIA_VERSION@@" data-vita="@@VITA_VERSION@@" data-wiiu="@@WIIU_VERSION@@"></script>
   <script defer src="@@ROOT@@world.js"></script>
 </head>
 <body>
@@ -184,10 +184,21 @@
       <label><input type="radio" name="platform" value="ios">@@ios@@</label>
       <label><input type="radio" name="platform" value="switch">@@switch@@</label>
       <label><input type="radio" name="platform" value="xbox">@@xbox@@</label>
+      <label><input type="radio" name="platform" value="n3ds">New Nintendo 3DS</label>
+      <label><input type="radio" name="platform" value="vita">PlayStation Vita</label>
+      <label><input type="radio" name="platform" value="wiiu">Wii U</label>
     </div>
     <div class="install" aria-live="polite">
       <h3 id="package">@@handhelds@@</h3>
       <p id="details">@@handhelds.details@@</p>
+      <div id="fbi" hidden>
+        <canvas aria-hidden="true" hidden></canvas>
+        <div>
+          <strong>HOME Menu · FBI</strong>
+          <p>@@fbi.scan@@</p>
+          <a id="cia">@@fbi.get@@</a>
+        </div>
+      </div>
       <div class="actions">
         <a class="button gold" id="get" href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v@@VERSION@@/Dungeons-of-Infinity-and-Beyond-PortMaster.zip">@@handhelds.get@@</a>
         <a class="button" id="guide" href="https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md#handhelds">@@guide@@</a>

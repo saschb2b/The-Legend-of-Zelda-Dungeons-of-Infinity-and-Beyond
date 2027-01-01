@@ -13,6 +13,9 @@ class SdlFlat {
 public:
     bool open(OpenGL::Find find, int& largest, std::string& error);
     static void prepare(Shader& shader);
+#if defined(__3DS__)
+    static void prepare_tiles(Graphics& graphics, int texture);
+#endif
     static void letters(Pixels& page, std::string_view sheet);
     void make(Graphics::Texture& texture, const void* pixels, bool surface);
     void remove(uint32_t name);

@@ -97,6 +97,9 @@ def homes(site, version):
                       DETECT=f'<script data-languages="{" ".join(pages)}">\n{detect}</script>' if code == 'en' else '',
                       NOTICE='' if code in game else f'<p class="notice">{values["runs.not_yet"]}</p>',
                       SWITCH='\n        '.join(links), CONTROLS=json.dumps(controls, ensure_ascii=False).replace('<', r'\u003c'))
+        for system in ('N3DS', 'CIA', 'VITA', 'WIIU'):
+            key = system + '_VERSION'
+            values[key] = html.escape(os.environ.get(key, '' if system == 'CIA' else version))
         home = site / paths[code] / 'index.html'
         home.parent.mkdir(parents=True, exist_ok=True)
         home.write_text(re.sub(r'@@([\w.]+)@@', lambda match: values[match[1]], template), encoding='utf-8')
