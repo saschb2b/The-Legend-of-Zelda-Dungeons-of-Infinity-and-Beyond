@@ -511,7 +511,15 @@ def ios_privacy(language='en'):
         'fr': 'Retrouve tes amis sur ton réseau local pour jouer ensemble.',
         'he': 'חיפוש חברים ברשת הביתית כדי לשחק יחד.',
         'pt-BR': 'Encontre amigos na sua rede local para jogar juntos.',
+        'it': 'Trova gli amici sulla tua rete locale per giocare insieme.',
         'ja': '同じネットワークにいる友だちを見つけて、一緒に遊びます。',
+        'ko': '같은 로컬 네트워크에 있는 친구를 찾아 함께 플레이합니다.',
+        'nl': 'Vind vrienden op je thuisnetwerk om samen te spelen.',
+        'pl': 'Znajdź znajomych w sieci domowej, aby zagrać razem.',
+        'ru': 'Найдите друзей в домашней сети, чтобы сыграть вместе.',
+        'tr': 'Birlikte oynamak için ev ağındaki arkadaşlarını bul.',
+        'zh-Hans': '查找同一局域网内的好友，一起玩游戏。',
+        'zh-Hant': '尋找同一個區域網路上的朋友，一起玩遊戲。',
     }
     return {'NSLocalNetworkUsageDescription': local[language]}
 
