@@ -35,6 +35,7 @@ function NovaReturn_Step() {
     var way = global.NovaReturn;
     if (way.steps == 0) Time_PauseStart();
     way.steps++;
+    NovaRain_Listen(way.from.time + way.steps);
     if (way.steps > 10 && NovaAnything_Pressed()) way.hurries = true;
     if (way.hurries) way.pace = min(way.pace + 0.004, 1 / NovaReturn_Short);
     var before = way.part;

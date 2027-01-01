@@ -63,7 +63,7 @@ function NovaBench_MakeFloor(index, seed) {
     Inventory_ClearAll();
     Link_SetStartingItems();
     with (oIntro) instance_destroy();
-    audio_stop_sound(global.RainSound);
+    NovaRain_Stop(global.RainSound);
     global.Paused = false;
     global.SaveLevel = false;
     TreasureLimiter_Reset();

@@ -751,7 +751,7 @@ function UpdateState(NewState, var1 = undefined){
 			var NextLevelSongIndex = global.Music_LevelSongIndex[global.Level.Index + 1];
 			if(oMusic.SongPlaying_Index != NextLevelSongIndex || oMusic.NovaPlace != NovaSongs_Wanted(NextLevelSongIndex, global.Level.Index + 1)) Music_Fade(0, SongFadeLen_NextLevel, SongIndex.None);
 
-			if(audio_is_playing(global.RainSound)) audio_sound_gain(global.RainSound, 0, 1000);
+			if(NovaRain_Plays(global.RainSound)) NovaRain_Gain(global.RainSound, 0, 1000);
 
 			with(oCape) instance_destroy(id);
 

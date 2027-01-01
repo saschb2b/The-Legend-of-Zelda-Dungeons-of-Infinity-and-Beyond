@@ -14,7 +14,7 @@ alarm[1] = irandom_range(60, 100); //lighting
 alarm[3] = 1; //rain splashes
 alarm[5] = irandom_range(1, 40);
 
-global.RainSound = audio_play_sound(Sound_Rain, 1, true, 0.3);
+global.RainSound = NovaRain_Play(0.3);
 
 Setup = true;
 

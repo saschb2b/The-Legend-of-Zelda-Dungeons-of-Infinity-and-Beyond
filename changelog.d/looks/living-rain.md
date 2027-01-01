@@ -1,0 +1,1 @@
+- **Hear the rain change as you walk from the trees through wet grass onto the path.** In HD-2D a gust shakes more water from the leaves. Step inside and the shower sounds farther away.

@@ -92,6 +92,7 @@ public:
     static double unit_of(const Size& window) { return std::min(window.width / 400.0, window.height / 300.0); }  // its pixels for one of the game's menus
     bool is_open() const { return is_open_; }
     bool is_ready() const { return is_ready_; }  // whether nothing is missing any more
+    const Rain& rain() const { return weather_.rain(); }
     bool has_picture() const { return canvas_ && !graphics_.is_blank(canvas_); }  // the last one stays while something is made anew
     const KeptFloor& kept() const { return kept_; }
     const RoomModels& rooms() const { return rooms_; }

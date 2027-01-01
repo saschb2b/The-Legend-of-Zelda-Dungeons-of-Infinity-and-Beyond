@@ -1383,6 +1383,16 @@ void HdView::strike(int who, double x, double y, double near, bool shines) {
     if (on_ && from_behind_) strikes_.tell({who, x, y, rooms_.floor_at(x, y) + kChest, static_cast<float>(near), shines});
 }
 
+Storm::Sound HdView::rain_sound() const {
+    const RoomModel* const room = on_ ? rooms_.current() : nullptr;
+    if (!room) return {};
+    if (room->is_house || (!lighting_.rain() && !Lighting::has_hours(*room))) return Storm::under_roof();
+    const Instance* const listener = world_.first(things_.link());
+    if (!listener) return {};
+    return Storm::listen(effects_.storm().rain(), static_cast<float>(listener->x), static_cast<float>(listener->y),
+                         static_cast<float>(time_ % 100000), lighting_.rain());
+}
+
 // Nor does one hear from where somebody is whom one does not see.
 double HdView::side_of(const Instance& who) const {
     constexpr double kDegree = 3.14159265358979323846 / 180, kFar = 220, kAside = 110, kMost = 0.75;

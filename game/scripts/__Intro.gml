@@ -14,6 +14,6 @@ function Intro_ShowLink(){
 	}
 	oHUD.ShowLevelName = true;
 	Music_Play(global.Music_LevelSongIndex[DungeonLevel.Start], 10);
-	audio_sound_gain(global.RainSound, 0.7, 200);
+	NovaRain_Gain(global.RainSound, 0.7, 200);
 	State = IntroState.Fade;
 }

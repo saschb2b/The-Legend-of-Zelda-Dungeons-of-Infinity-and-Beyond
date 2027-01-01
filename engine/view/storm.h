@@ -50,6 +50,13 @@ public:
     float wind() const { return wind_; }  // how strong it is in the storm
     static float shaken_at(float x, float y, float time);  // how much water a gust that has passed there still makes the crowns lose, from 0 to 1
 
+    // Multipliers for the four loops, before the game's fades and the player's volume.
+    struct Sound {
+        float trees = 1, leaves = 1, grass = 1, ground = 1;
+    };
+    static Sound listen(const Rain& rain, float x, float y, float time, bool storm = true);
+    static Sound under_roof() { return {1, 0.22f, 0.10f, 0.14f}; }
+
     const Rain& rain() const { return rain_; }
     void look_back(float early) { rain_.look_back(stands_still_ ? 0 : early); }  // to a picture between two steps
 

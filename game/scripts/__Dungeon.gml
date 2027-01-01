@@ -1010,8 +1010,8 @@ function Dungeon_InitLevel(_LevelIndex){
 			break;
 
 		case DungeonLevel.Castle:
-			if(audio_is_playing(global.RainSound)){
-				audio_sound_gain(global.RainSound, 0.3, 200)
+			if(NovaRain_Plays(global.RainSound)){
+				NovaRain_Gain(global.RainSound, 0.3, 200)
 			}
 			global.StatsToAdd[Stat.GamesPlayed]++;
 			oRender.FadeIn();

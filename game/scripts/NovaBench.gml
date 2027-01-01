@@ -177,7 +177,7 @@ function NovaBench_GoOn(run, part) {
 function NovaBench_StepPage(run) {
     // The game opens its room, and its first floor comes with that
     if (run.time <= 4) return NovaPassage_Unseen;
-    audio_stop_sound(global.RainSound);
+    NovaRain_Stop(global.RainSound);
     var is_there = !NovaBench_IsVista(run) || run.is_there;
     if (run.time >= NovaBench_Page && is_there && beyond_bench_ready()) NovaBench_GoOn(run, NovaBench_IsVista(run) ? NovaBenchPart.Shown : NovaBenchPart.Making);
     return NovaPassage_Stands;

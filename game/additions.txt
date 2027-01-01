@@ -799,6 +799,22 @@ sound Sound_NovaPool_Won
   volume 0.9
   group audiogroup_SFX
 
+# The nearby parts of the shower. The distant trees keep the place of Sound_Rain.
+sound Sound_NovaRainLeaves
+  file sounds/Sound_NovaRainLeaves.ogg
+  volume 0.4
+  group audiogroup_SFX
+
+sound Sound_NovaRainGrass
+  file sounds/Sound_NovaRainGrass.ogg
+  volume 0.4
+  group audiogroup_SFX
+
+sound Sound_NovaRainGround
+  file sounds/Sound_NovaRainGround.ogg
+  volume 0.4
+  group audiogroup_SFX
+
 sprite sNovaButtons
   size 128 128
   origin 0 0
