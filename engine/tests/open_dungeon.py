@@ -16,6 +16,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from scene import fill_memory  # noqa: E402
+import seen_texts  # noqa: E402
 
 
 def commands(host, cut, fight, late):
@@ -90,21 +91,27 @@ def profile(folder):
 def menus(args, root, env, relay, service):
     # Same controller presses to open Online co-op, once without the trial socket.
     home = '60:13:63,68:13:71,76:13:79,84:1:87'
-    select = ',104:13:107,112:13:115,140:1:143'
-    # Accept the default No, return to the list and go Back before a separate launch chooses Yes.
-    cases = [('ordinary', '', '90', 100), ('notice', ',172:1:175', '90,160,190', 200),
-             ('decline', select + ',172:1:175,204:0:207', '90,130,160,190,220', 230),
-             ('trial', select + ',172:13:175,180:1:183,224:1:227,260:13:263,268:1:271',
-              '90,130,160,210,248,285,470', 480)]
+    select = ',104:13:107,112:13:115,140:1:'
+    # The notice has no socket. Toggle company, read Privacy, press Confirm there and come back.
+    # With a socket, hold the opening press past the input delay and leave without connecting.
+    cases = [('ordinary', '', '90', 100),
+             ('notice', ',172:13:175,180:15:183,210:2:213,235:1:238,250:0:253,290:0:293',
+              '90,160,200,230,245,270,310', 315),
+             ('decline', select + '184,190:13:193,200:1:203,220:0:223,248:1:251,280:0:283,310:0:313',
+              '90,130,180,212,240,270,330', 340),
+             ('trial', select + '143,172:1:175', '90,130,160,210,470', 480),
+             ('team', select + '143,172:13:175,180:1:183,210:12:213,220:1:223', '90,160,200,248,470', 480)]
     for name, buttons, shots, steps in cases:
         folder = root / name
         folder.mkdir()
-        (folder / 'options.ini').write_text('[Display]\nHD2D="0"\n')
+        (folder / 'options.ini').write_text(f'[Display]\nHD2D="{int(args.hd)}"\n')
         states = ''.join(f'{tick} state\n' for tick in shots.split(','))
         if name == 'notice':
             states = states.replace('160 state', '120 call NovaOpen_Notice\n160 state')
+        if name in ('trial', 'team'):
+            states += '470 call NovaOpen_Tell\n471 call NovaOpen_Part\n'
         (folder / 'nova-stage.txt').write_text('1 day 5 10\n2 menu\n' + states)
-        after = name in ('decline', 'trial')
+        after = name in ('decline', 'trial', 'team')
         with bind() as line, (folder / 'output.txt').open('w') as stream:
             line.connect(relay.getsockname())
             settings = env | {'HOME': str(folder), 'XDG_DATA_HOME': str(folder), 'XDG_CONFIG_HOME': str(folder)}
@@ -119,31 +126,51 @@ def menus(args, root, env, relay, service):
                            pass_fds=(line.fileno(),) if after else ())
         text = (folder / 'output.txt').read_text(errors='replace')
         assert '[state] 90 menu together choose off' in text, 'network choice from the title'
-        choices = ''.join(line.split(' ', 9)[-1] for line in text.splitlines() if line.startswith('[text] 90 '))
+
+        rendered = seen_texts.lines(text)
+
+        def screen(tick):
+            return ' '.join(line.text for line in rendered if line.step == tick)
+
+        choices = screen(90)
         assert 0 <= choices.find('Invite a friend') < choices.find('Join a friend'), 'Invite then Join'
         assert ('Find a game' in choices) == after, 'Find a game requires an available connection'
         if after:
             assert choices.index('Join a friend') < choices.index('Find a game'), 'public choice after Join'
-            assert '32 players' in choices and 'No code needed' in choices, 'capacity and invitation hint'
+            assert all(word in choices for word in ('Public', '32 players', 'No saves')), 'public, capacity and saves'
         assert '[stage] 2 the menu' in text and 'script error' not in text, 'title'
+        assert all(page not in text for page in ('open-rows', 'open-team', 'open-host', 'open-empty')), 'extra question'
         if name == 'notice':
-            lines = ' '.join(line.split(' ', 9)[-1] for line in text.splitlines() if line.startswith('[text] 160 '))
-            for required in ('temporary', 'strangers', 'player ID', 'regular saves', 'Epic Online Services', 'network address', 'licenses/EULA.txt'):
-                assert required in lines, 'public notice omits ' + required
-            assert '[state] 190 menu together choose off' in text, 'public consent defaults to No'
+            for required in ('Play now', 'Privacy', 'Boss fights', 'Solo'):
+                assert required in screen(160), 'public notice omits ' + required
+            assert 'Epic' not in screen(160) and 'licenses/EULA.txt' not in screen(160), 'service details stay in Privacy'
+            for tick in (230, 245):
+                assert f'[state] {tick} menu together open-privacy off' in text, 'Confirm in Privacy must not play'
+                for required in ('Epic Online Services', 'IP address', 'random device ID', 'player ID', 'saves',
+                                 'temporary copy', 'take over', 'more data', 'licenses/EULA.txt'):
+                    assert required in screen(tick), 'privacy details omit ' + required
+            assert 'Up to 4 players' in screen(200) and 'Up to 4 players' in screen(270), 'Privacy keeps the setting'
+            assert '[state] 310 menu together choose off' in text, 'Back from the public page'
         if name == 'decline':
-            assert '[state] 190 menu together choose off' in text and '[state] 220 menu home' in text, 'No then Back'
+            assert '[state] 180 menu together open-ask off' in text, 'holding Confirm must not join'
+            assert 'Up to 4 players' in screen(212) and 'Solo' in screen(270), 'new visit resets boss fights'
+            assert '[state] 240 menu together choose off' in text and '[state] 330 menu home' in text, 'Back twice'
             with selectors.DefaultSelector() as selector:
                 selector.register(service.stdout, selectors.EVENT_READ)
                 assert not selector.select(timeout=0), 'declining must not contact the service'
-        if name == 'trial':
-            assert '[state] 160 menu together open-ask off' in text, 'separate question'
-            assert '[state] 210 menu together open-team off' in text and '[state] 248 menu together open-host off' in text
-            assert 'open-rows' not in text, 'automatic matching must not ask for a dungeon name'
-            assert '[state] 470 playing;' in text and message(service) == 'members 1 term 1', 'opt-in'
+        if name in ('trial', 'team'):
+            assert '[state] 160 menu together open-ask off' in text and 'Solo' in screen(160), 'solo by default'
+            assert 'Epic Online Services' not in screen(160), 'local trial does not use Epic'
+            assert '[state] 470 playing;' in text and message(service) == 'members 1 term 1', 'first player hosts'
+            snapshot = next(line for line in text.splitlines() if line.startswith('[open] 470 '))
+            fields = snapshot.split()[2:]
+            state = dict(zip(fields[::2], fields[1::2]))
+            assert state['host'] in ('1', 'true'), snapshot
+            assert state['team'] in (('1', 'true') if name == 'team' else ('0', 'false')), snapshot
+            assert message(service) == 'members 0 term 0', 'empty dungeon closes'
     ordinary = profile(root / 'ordinary')
-    assert Path('Users') in ordinary and all(ordinary == profile(root / name) for name in ('notice', 'decline', 'trial')), 'menu saves'
-    print('Ordinary menu, public notice, No then Back, separate questions, automatic matching, first host and unchanged saves passed.')
+    assert Path('Users') in ordinary and all(ordinary == profile(root / name) for name, *_ in cases), 'menu saves'
+    print('Privacy, Back, held Confirm, automatic hosting, both boss choices and unchanged saves passed.')
 
 
 def pace(name, log):

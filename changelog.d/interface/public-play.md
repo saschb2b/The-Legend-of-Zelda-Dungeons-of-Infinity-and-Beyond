@@ -1,0 +1,1 @@
+- **One button starts public play.** Choose **Play now** to join a game or start one for others. Your device can take over if the host leaves. You can change **Boss fights** or read **Privacy** before joining.

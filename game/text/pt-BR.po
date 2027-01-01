@@ -4654,10 +4654,10 @@ msgctxt "open.title"
 msgid "Open dungeon"
 msgstr "Masmorra aberta"
 
-#. While waiting for the host
+#. Searching for a public game or starting one, one short line.
 msgctxt "open.wait"
-msgid "Looking for a host…"
-msgstr "Procurando anfitrião…"
+msgid "Finding a game…"
+msgstr "Buscando partida…"
 
 #. When a dungeon cannot be joined
 msgctxt "open.failed"
@@ -4684,35 +4684,55 @@ msgctxt "open.consent"
 msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
 msgstr "Explorar uma masmorra com outras pessoas neste computador? Você pode perder o progresso do teste. Seus jogos salvos ficam separados."
 
-#. Ask before matching players in boss rooms
-msgctxt "open.team"
-msgid "Join up to three other players for bosses? Choose No to fight alone."
-msgstr "Enfrentar chefes com até três pessoas? Escolha Não para lutar sozinho."
-
 #. Third row under Online co-op. Automatic public matching, one line.
 msgctxt "open.find"
 msgid "Find a game"
 msgstr "Encontrar partida"
 
-#. Hint below Find a game. No invitation needed, one short line.
+#. Below Find a game. Public run, capacity and temporary progress. One short line.
 msgctxt "open.find.detail"
-msgid "Up to 32 players. No code needed."
-msgstr "Até 32 jogadores. Sem código."
+msgid "Public · Up to 32 players · No saves"
+msgstr "Pública · Até 32 jogadores · Sem salvamento"
 
-#. Confirm public matchmaking before contacting Epic. Above the privacy notice.
-msgctxt "open.public"
-msgid "Play a temporary game with strangers? They get your player ID and actions. Your regular saves stay separate."
-msgstr "Jogar uma partida temporária com desconhecidos? Eles recebem seu ID de jogador e suas ações. Seus jogos salvos ficam separados."
+#. Button for more about public play, also the page title. One short word.
+msgctxt "open.details"
+msgid "Privacy"
+msgstr "Privacidade"
 
-#. Ask separately about hosting and keeping a backup. No means guest only.
-msgctxt "open.host"
-msgid "Host if needed? You can start a game or take over if the host leaves. Choose No to join only as a guest."
-msgstr "Hospedar se necessário? Você pode iniciar a partida ou assumir se o anfitrião sair. Escolha Não para entrar só como convidado."
+#. What the online service receives. One or two lines.
+msgctxt "open.privacy"
+msgid "Epic Online Services gets your IP address and a random device ID."
+msgstr "O Epic Online Services recebe seu endereço IP e um ID aleatório do aparelho."
 
-#. A guest found no game. Yes allows starting a new public game.
-msgctxt "open.empty"
-msgid "No host found. Start a game others can join?"
-msgstr "Nenhum anfitrião encontrado. Abrir uma partida para todos?"
+#. What other players receive and what stays on the device. Two or three lines.
+msgctxt "open.peers"
+msgid "Other players see your player ID and actions. Your saves stay on this device."
+msgstr "Os outros veem seu ID de jogador e suas ações. Seus jogos salvos ficam neste aparelho."
+
+#. Hosting and temporary backups in a public game, up to five short lines.
+msgctxt "open.handoff"
+msgid "If no game is open, your device can start one. It can keep a temporary copy and take over if the host leaves. Hosting uses more data."
+msgstr "Se não houver partida aberta, seu aparelho pode criar uma. Pode manter uma cópia temporária e assumir se o anfitrião sair. Hospedar consome mais dados."
+
+#. Button that starts matchmaking. One short line.
+msgctxt "open.play"
+msgid "Play now"
+msgstr "Jogar agora"
+
+#. Optional setting on the public play page. One short line.
+msgctxt "open.bosses"
+msgid "Boss fights"
+msgstr "Lutas com chefes"
+
+#. Default for boss fights. Fight alone, one short line.
+msgctxt "open.solo"
+msgid "Solo"
+msgstr "Solo"
+
+#. Optional public boss fights with up to four people including you, one short line.
+msgctxt "open.team"
+msgid "Up to 4 players"
+msgstr "Até 4 jogadores"
 
 #. Shown after losing a public game without a successor.
 msgctxt "open.ended"

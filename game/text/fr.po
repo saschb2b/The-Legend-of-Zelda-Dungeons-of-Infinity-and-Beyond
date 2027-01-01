@@ -4640,10 +4640,10 @@ msgctxt "open.title"
 msgid "Open dungeon"
 msgstr "Donjon ouvert"
 
-#. While waiting for the host
+#. Searching for a public game or starting one, one short line.
 msgctxt "open.wait"
-msgid "Looking for a host…"
-msgstr "Recherche d’un hôte…"
+msgid "Finding a game…"
+msgstr "Recherche d’une partie…"
 
 #. When a dungeon cannot be joined
 msgctxt "open.failed"
@@ -4670,35 +4670,55 @@ msgctxt "open.consent"
 msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
 msgstr "Explorer un donjon à plusieurs sur cet ordinateur ? Tu peux perdre ta progression dans cet essai. Tes sauvegardes restent à part."
 
-#. Ask before matching players in boss rooms
-msgctxt "open.team"
-msgid "Join up to three other players for bosses? Choose No to fight alone."
-msgstr "Combattre les boss avec trois autres joueurs au maximum ? Choisis Non pour jouer en solo."
-
 #. Third row under Online co-op. Automatic public matching, one line.
 msgctxt "open.find"
 msgid "Find a game"
 msgstr "Trouver une partie"
 
-#. Hint below Find a game. No invitation needed, one short line.
+#. Below Find a game. Public run, capacity and temporary progress. One short line.
 msgctxt "open.find.detail"
-msgid "Up to 32 players. No code needed."
-msgstr "Jusqu’à 32 joueurs, sans code."
+msgid "Public · Up to 32 players · No saves"
+msgstr "Partie publique · 32 joueurs max. · Sans sauvegarde"
 
-#. Confirm public matchmaking before contacting Epic. Above the privacy notice.
-msgctxt "open.public"
-msgid "Play a temporary game with strangers? They get your player ID and actions. Your regular saves stay separate."
-msgstr "Jouer une partie temporaire avec des inconnus ? Ils reçoivent votre identifiant de joueur et vos actions. Vos sauvegardes restent à part."
+#. Button for more about public play, also the page title. One short word.
+msgctxt "open.details"
+msgid "Privacy"
+msgstr "Confidentialité"
 
-#. Ask separately about hosting and keeping a backup. No means guest only.
-msgctxt "open.host"
-msgid "Host if needed? You can start a game or take over if the host leaves. Choose No to join only as a guest."
-msgstr "Héberger si besoin ? Vous pourrez lancer une partie ou prendre le relais si l’hôte part. Choisissez Non pour rester invité."
+#. What the online service receives. One or two lines.
+msgctxt "open.privacy"
+msgid "Epic Online Services gets your IP address and a random device ID."
+msgstr "Epic Online Services reçoit votre adresse IP et un identifiant aléatoire de l’appareil."
 
-#. A guest found no game. Yes allows starting a new public game.
-msgctxt "open.empty"
-msgid "No host found. Start a game others can join?"
-msgstr "Aucun hôte trouvé. Ouvrir une partie à tous ?"
+#. What other players receive and what stays on the device. Two or three lines.
+msgctxt "open.peers"
+msgid "Other players see your player ID and actions. Your saves stay on this device."
+msgstr "Les autres voient votre identifiant de joueur et vos actions. Vos sauvegardes restent sur cet appareil."
+
+#. Hosting and temporary backups in a public game, up to five short lines.
+msgctxt "open.handoff"
+msgid "If no game is open, your device can start one. It can keep a temporary copy and take over if the host leaves. Hosting uses more data."
+msgstr "Si aucune partie n’est ouverte, votre appareil peut en créer une. Il peut garder une copie temporaire et prendre le relais si l’hôte part. Héberger consomme plus de données."
+
+#. Button that starts matchmaking. One short line.
+msgctxt "open.play"
+msgid "Play now"
+msgstr "Jouer"
+
+#. Optional setting on the public play page. One short line.
+msgctxt "open.bosses"
+msgid "Boss fights"
+msgstr "Combats de boss"
+
+#. Default for boss fights. Fight alone, one short line.
+msgctxt "open.solo"
+msgid "Solo"
+msgstr "En solo"
+
+#. Optional public boss fights with up to four people including you, one short line.
+msgctxt "open.team"
+msgid "Up to 4 players"
+msgstr "Jusqu’à 4 joueurs"
 
 #. Shown after losing a public game without a successor.
 msgctxt "open.ended"

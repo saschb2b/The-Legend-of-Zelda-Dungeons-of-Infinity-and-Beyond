@@ -4637,10 +4637,10 @@ msgctxt "open.title"
 msgid "Open dungeon"
 msgstr "צינוק פתוח"
 
-#. While waiting for the host
+#. Searching for a public game or starting one, one short line.
 msgctxt "open.wait"
-msgid "Looking for a host…"
-msgstr "מחפשים מארח..."
+msgid "Finding a game…"
+msgstr "מחפשים משחק…"
 
 #. When a dungeon cannot be joined
 msgctxt "open.failed"
@@ -4667,35 +4667,55 @@ msgctxt "open.consent"
 msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
 msgstr "לחלוק צינוק עם שחקנים אחרים במחשב הזה? ההתקדמות בניסוי עלולה להימחק. השמירות הרגילות נשארות בנפרד."
 
-#. Ask before matching players in boss rooms
-msgctxt "open.team"
-msgid "Join up to three other players for bosses? Choose No to fight alone."
-msgstr "להילחם בבוסים עם עד שלושה שחקנים נוספים? כדי להילחם לבד יש לבחור \"לא\"."
-
 #. Third row under Online co-op. Automatic public matching, one line.
 msgctxt "open.find"
 msgid "Find a game"
 msgstr "חיפוש משחק"
 
-#. Hint below Find a game. No invitation needed, one short line.
+#. Below Find a game. Public run, capacity and temporary progress. One short line.
 msgctxt "open.find.detail"
-msgid "Up to 32 players. No code needed."
-msgstr "עד 32 שחקנים. אין צורך בקוד."
+msgid "Public · Up to 32 players · No saves"
+msgstr "משחק ציבורי · עד 32 שחקנים · ללא שמירה"
 
-#. Confirm public matchmaking before contacting Epic. Above the privacy notice.
-msgctxt "open.public"
-msgid "Play a temporary game with strangers? They get your player ID and actions. Your regular saves stay separate."
-msgstr "לשחק משחק זמני עם זרים? הם מקבלים את מזהה השחקן ואת הפעולות שלך. השמירות הרגילות שלך נשארות בנפרד."
+#. Button for more about public play, also the page title. One short word.
+msgctxt "open.details"
+msgid "Privacy"
+msgstr "פרטיות"
 
-#. Ask separately about hosting and keeping a backup. No means guest only.
-msgctxt "open.host"
-msgid "Host if needed? You can start a game or take over if the host leaves. Choose No to join only as a guest."
-msgstr "לארח במקרה הצורך? אפשר לפתוח משחק או להחליף מארח שעוזב. בחירה בלא מאפשרת להצטרף כאורח בלבד."
+#. What the online service receives. One or two lines.
+msgctxt "open.privacy"
+msgid "Epic Online Services gets your IP address and a random device ID."
+msgstr "שירותי Epic Online Services מקבלים את כתובת ה-IP שלך ומזהה מכשיר אקראי."
 
-#. A guest found no game. Yes allows starting a new public game.
-msgctxt "open.empty"
-msgid "No host found. Start a game others can join?"
-msgstr "לא נמצא מארח. לפתוח משחק שאחרים יוכלו להצטרף אליו?"
+#. What other players receive and what stays on the device. Two or three lines.
+msgctxt "open.peers"
+msgid "Other players see your player ID and actions. Your saves stay on this device."
+msgstr "שחקנים אחרים רואים את מזהה השחקן ואת הפעולות שלך. השמירות שלך נשארות במכשיר הזה."
+
+#. Hosting and temporary backups in a public game, up to five short lines.
+msgctxt "open.handoff"
+msgid "If no game is open, your device can start one. It can keep a temporary copy and take over if the host leaves. Hosting uses more data."
+msgstr "אם אין משחק פתוח, המכשיר שלך יכול לפתוח משחק. הוא יכול לשמור עותק זמני ולהחליף את המארח אם ייצא. אירוח צורך יותר נתונים."
+
+#. Button that starts matchmaking. One short line.
+msgctxt "open.play"
+msgid "Play now"
+msgstr "לשחק עכשיו"
+
+#. Optional setting on the public play page. One short line.
+msgctxt "open.bosses"
+msgid "Boss fights"
+msgstr "קרבות בוס"
+
+#. Default for boss fights. Fight alone, one short line.
+msgctxt "open.solo"
+msgid "Solo"
+msgstr "לבד"
+
+#. Optional public boss fights with up to four people including you, one short line.
+msgctxt "open.team"
+msgid "Up to 4 players"
+msgstr "עד 4 שחקנים"
 
 #. Shown after losing a public game without a successor.
 msgctxt "open.ended"

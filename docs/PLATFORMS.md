@@ -120,9 +120,9 @@ New Nintendo 3DS supports one player only.
 
 **Touch buttons with a controller.** Tap during play to bring back the buttons. Tapping a menu still chooses what you touch. On Android the screen and your controller play the same hero. Press a button or push a stick on your controller to hide the touch buttons again. A friend can join with another controller. On other touch screens a friend can also join by using the touch buttons while you play with the controller.
 
-**Looking for a group?** In an internet build, choose **Online co-op > Find a game**. Up to 32 people can play together, including the host. You don’t need a code. Decide whether to team up for bosses and whether you can host. Choose **Yes** to hosting if you're happy to start a dungeon or take over when someone leaves. Choose **No** to join as a guest. If no host is available you can still start a game from there.
+**Looking for a group?** In an internet build, choose **Online co-op > Find a game**. Up to 32 people can play together, including the host. You don’t need a code. Choose **Play now** to join a public game. If none is open, your device can start one for others to join. **Boss fights** starts on **Solo**. Change it before playing to fight alongside up to three others.
 
-A volunteer with a current copy can keep the dungeon going after the host leaves. Without one the run ends and progress is lost. Other players receive your actions and a player ID. Your regular saves, name, music and custom outfit stay on your device.
+While you play, your device can keep a temporary copy and take over if the host leaves. Hosting uses more data. Without a current copy the run ends and progress is lost. Open **Privacy** before playing to see what Epic and the other players receive. Your regular saves, name, music and custom outfit stay on your device.
 
 **With a private invitation**, up to four of you can play on separate devices. Everyone needs the same version. Open **Online co-op** in the main menu to play on your home network or over the internet. If the menu says **LAN co-op**, everyone must be on the same home network.
 
@@ -137,7 +137,7 @@ A volunteer with a current copy can keep the dungeon going after the host leaves
 
 **No connection.** If the host sees this on the invitation, **Try again** keeps the same code and everyone already playing at home.
 
-**Over the internet**, nobody has to sign in. The game explains what Epic Online Services gets before you agree. On Windows this needs the *Microsoft Visual C++ Redistributable*, which most PCs have. The game says so if it is missing.
+**Over the internet**, nobody has to sign in. The invitation prompt and the **Privacy** page under **Find a game** explain what Epic Online Services receives. On Windows this needs the *Microsoft Visual C++ Redistributable*, which most PCs have. The game says so if it is missing.
 
 **At home**, guest Wi-Fi often keeps devices apart, even when both show the same network name. Try the main home network. On an iPhone or iPad, allow access to the local network. If asked, choose **Settings**, turn on **Local Network** and come back to search again.
 

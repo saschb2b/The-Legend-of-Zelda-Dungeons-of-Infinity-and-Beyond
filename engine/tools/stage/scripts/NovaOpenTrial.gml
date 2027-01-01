@@ -57,7 +57,7 @@ function NovaOpen_Tell() {
         + " remote " + string(beyond_open_other(0, 0)) + " last " + string(beyond_open_info(NovaOpenField.Receipt))
         + " deliveries " + string(game.delivered) + " purse " + string(bag[ItemClass.Rupee].Amount + oHUD.AddRupees)
         + " potions " + string(potions) + " sword " + string(instance_exists(oSword))
-        + " travel " + string(oCamera.RoomTransition != NONE));
+        + " travel " + string(oCamera.RoomTransition != NONE) + " team " + string(game.team));
 }
 
 function NovaOpen_Coins() {

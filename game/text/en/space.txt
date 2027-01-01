@@ -137,9 +137,14 @@ menus.updates.title = 340 serif
 open.title, open.players = 340 serif
 open.find = 222
 open.find.detail = 292
-open.public = 310 3
-open.public / together.privacy / together.terms = 345 6
-open.consent, open.host, open.team, open.empty = 310 6
+open.privacy = 324 2
+open.peers = 324 3
+open.handoff = 324 5
+open.consent = 324 4
+open.details = 118, 340 serif
+open.play = 174
+open.bosses = 140
+open.solo, open.team = 120
 open.failed, open.wait, open.ended = 310 3
 open.* = 270
 

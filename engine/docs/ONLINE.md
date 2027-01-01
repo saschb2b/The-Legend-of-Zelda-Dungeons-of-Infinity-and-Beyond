@@ -20,7 +20,7 @@ Where Epic is available, a guest looks at home for 2.5 seconds before trying the
 
 ## Open dungeon trial
 
-[Open dungeon](../../docs/OPEN-DUNGEON.md) uses Epic for discovery, membership and relayed traffic. One player runs the game. **Find a game** has its own consent for each visit and never uses a saved friend code. A guest can volunteer to keep a copy and host. The last departure ends the run. A different mode of the same menu lets a staged game use an inherited loopback socket. It cannot reach a public lobby.
+[Open dungeon](../../docs/OPEN-DUNGEON.md) uses Epic for discovery, membership and relayed traffic. One player runs the game. **Find a game** has its own consent for each visit and never uses a saved friend code. Only **Play now** calls the service. This lets the device start a game or keep a checkpoint and take over for this visit. Opening **Privacy**, changing **Boss fights** and backing out stay offline. The last departure ends the run. A different mode of the same menu lets a staged game use an inherited loopback socket. It cannot reach a public lobby.
 
 On Linux with the game data already available, run these from the project directory. Keep both game processes and the relay in the same private network namespace. The helper chooses temporary ports on loopback. The trial never uses a shared invitation code. Keep the two game windows and the service in one private network namespace.
 
@@ -34,7 +34,7 @@ Change the last argument to reproduce these cases. Each run prints the folder wi
 
 | Arguments after `open_dungeon.py` | What happens |
 | --- | --- |
-| `--menu --size 1280x960` | The same controller opens the ordinary page and then the isolated trial. Choose No, then Back. A separate launch finds a game automatically, declines company and volunteers to host. |
+| `--menu --size 1280x960` | The same controller opens the ordinary page and then the isolated trial. Hold Confirm, read Privacy, change the boss setting and back out. Two separate launches start the first game automatically with each boss choice. Compare every profile with the ordinary menu. |
 | `--cut door` | The host leaves as the guest enters a doorway. The survivor goes to another floor. |
 | `--cut sale` or `--cut hard` | The guest asks to buy a potion. The host agrees to leave or the parent kills the process before any goodbye. |
 | `--cut return --fight` | Only the guest can hit the target. Both see its energy and the shared key. The former host comes back as a guest on a different floor. |
