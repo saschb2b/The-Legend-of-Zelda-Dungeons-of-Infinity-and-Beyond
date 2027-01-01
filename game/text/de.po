@@ -8685,11 +8685,11 @@ msgstr ""
 "\n"
 "Was für ein seltsames Buch!"
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.gives"
-msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
+msgid "Ah, good to see you again! Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
 msgstr ""
-"Ah, Link, schön, dich wiederzusehen. Oh? Du willst Agahnim besiegen? Großartig!\n"
+"Ah, schön, dich wiederzusehen! Oh? Du willst Agahnim besiegen? Großartig!\n"
 "\n"
 "Ja, er ist ein Halunke, hoffentlich wirst du mit ihm fertig.\n"
 "\n"
@@ -8697,15 +8697,15 @@ msgstr ""
 "\n"
 "Ich gebe dir etwas, das dir auf deiner Reise hilft: einen seltenen *Wunschstein*."
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.pond"
-msgid "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck to you Link."
-msgstr "Such einen Wunschteich und wirf den Stein hinein, dann geht ein Wunsch in Erfüllung. Tief unter der Erde, in der Minenstadt der Zwerge, gibt es einen. Viel Glück, Link."
+msgid "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck out there!"
+msgstr "Such einen Wunschteich und wirf den Stein hinein, dann geht ein Wunsch in Erfüllung. Tief unter der Erde, in der Minenstadt der Zwerge, gibt es einen. Viel Glück da draußen!"
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.luck"
-msgid "Good luck to you Link."
-msgstr "Viel Glück, Link."
+msgid "Good luck out there!"
+msgstr "Viel Glück da draußen!"
 
 #. She misses her mirror, and gives a mushroom for it
 msgctxt "village.lady.waits"
