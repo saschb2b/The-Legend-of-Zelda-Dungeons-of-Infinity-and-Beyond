@@ -310,6 +310,9 @@ WALKS = {
         [as 1 room 6] +35 @apart [call NovaSplitCheck 1 2] [as 1 room 4] [as 1 place 170 184] +45 @back [call NovaSplitCheck 1 2]
         START +30 =inventory @bag [call NovaSplitCheck 1 2] B +30 =playing
         SELECT +12 down A R up*4 =at_1_split_screen X =asks_row_0 down A =at_0_split_screen @reset B B +50 =playing @together [call NovaSplitCheck 3]'''),
+    'stream-privacy': ('book', MENU, '''
+        [call NovaPrivacyCheck] =home_row_0_Continue_as_Mira @home down down A =menu_players @players down down X right A =typed_Bo @rename
+        L A =typed_BA @typed B B B =menu_home'''),
     'options': ('book', MENU, OPTIONS.format(display=DISPLAY_HD)),
     'options-flat': ('book', MENU, OPTIONS.format(display=DISPLAY_FLAT)),
     # The Android rotation lock and the split screen choice next to it survive a restart and reset together.
