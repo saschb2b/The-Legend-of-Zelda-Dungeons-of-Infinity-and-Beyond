@@ -8,6 +8,7 @@ function NovaOptions_DrawPicture(state, row, x, y, width, height) {
     }
     var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "camera", "shoulder", "crt", "square_pixels", "integer_scale"], row);
     if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
+    else if (row == "companion") NovaOptions_DrawCompanion(x, y, width, height);
     else if (row == "split_screen") NovaOptions_DrawSplit(x, y, width, height);
     else if (row == "stream" || row == "stream_open") NovaOptions_DrawModel("stream", x, y, width, height);
     else if (row == "run_timer") NovaTimer_DrawSample(x, y, width, height);
@@ -315,6 +316,23 @@ function NovaOptions_DrawStage(x, y, width, height) {
     NovaStage_Draw(middle, ground, wide, wide * 0.30, 4, 0, 0, wide * 0.5);
     NovaStage_Beam(middle, y + 1, ground + 3, wide * 0.8, 1, 6);
     return {x: middle, y: ground};
+}
+
+// The adventure above and the second screen as it would be with this choice.
+function NovaOptions_DrawCompanion(x, y, width, height) {
+    var high = min((height - 24) / 2, (width - 14) * 0.68), wide = high / 0.68;
+    var left = x + (width - wide) / 2, top = y + height / 2 - high - 5, lower = top + high + 10;
+    for (var i = 0; i < 2; i++) {
+        var py = i ? lower : top;
+        NovaUI_Fill(left - 3, py - 3, wide + 6, high + 6, #4A3E5C, 1, 2, 0.12);
+        NovaUI_Fill(left, py, wide, high, #100E18);
+    }
+    NovaModel_Draw(left, top, wide, high, NovaModelRoomH);
+    if (global.NovaCompanionWanted) {
+        var size = high * 0.66;
+        NovaUI_Icon(sItem_Map, 0, left + wide * 0.28 - size / 2, lower + (high - size) / 2, size);
+        NovaUI_Icon(sItem_BombBag, 0, left + wide * 0.72 - size / 2, lower + (high - size) / 2, size);
+    }
 }
 
 // The same two heroes up close, with one view or a view each.

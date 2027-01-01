@@ -29,7 +29,7 @@ function NovaContextHint(layout, status_left, label = undefined) {
 }
 
 function NovaContextMotion() {
-    return {visibility: 0, alpha: 0, label: "", shown_label: "", text_visibility: 1, text_alpha: 1, found: noone, there: false, sign: NovaThing_NewSign()};
+    return {visibility: 0, alpha: 0, action: "", label: "", shown_label: "", text_visibility: 1, text_alpha: 1, found: noone, there: false, sign: NovaThing_NewSign()};
 }
 
 function NovaContextAdvance(motion, label, seconds) {
@@ -75,6 +75,7 @@ function NovaContextUpdate(seconds) {
     var motion = oRender.NovaContext;
     motion.found = noone;
     var label = NovaContextAction(), is_ware = NovaHD_On() && label == "INSPECT", ware = is_ware || (apart && label != "") ? NovaPrices_Before(label) : label;
+    motion.action = label;
     if (apart && NovaStatusCovers()) {
         oRender.NovaContext = NovaContextMotion();
         return;

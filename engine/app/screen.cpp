@@ -150,7 +150,13 @@ Pixels Screen::read() {
     pixels.rgba.resize(row * rows);
     gl_.BindFramebuffer(gl::kFramebuffer, bound_);
     gl_.PixelStorei(gl::kPackAlignment, 1);
-    if (hdr_.is_on()) hdr_.read(pixels.rgba.data());
+    // The party draws its hearts over every view at the end. Photograph the lower display separately, the way Android shows it.
+    const Companion& lower = window_->companion;
+    if (lower.texture && environment("BEYOND_TEST_COMPANION") == "1") {
+        paint(lower.texture, &lower);
+        gl_.read(0, 0, pixels.width, pixels.height, pixels.rgba.data());
+        gl_.BindFramebuffer(gl::kFramebuffer, bound_);
+    } else if (hdr_.is_on()) hdr_.read(pixels.rgba.data());
     else gl_.read(0, 0, pixels.width, pixels.height, pixels.rgba.data());
     // OpenGL begins at the bottom. The display does not know transparency.
     for (size_t y = 0; y < rows / 2; y++) {
@@ -162,16 +168,17 @@ Pixels Screen::read() {
 }
 
 // Draws a texture over the whole window.
-void Screen::paint(uint32_t texture) {
+void Screen::paint(uint32_t texture, const Companion* lower) {
     gl_.BindFramebuffer(gl::kFramebuffer, window_framebuffer_);
-    gl_.Viewport(0, 0, window_->pixel_width(), window_->pixel_height());
+    gl_.Viewport(0, 0, lower ? lower->width : window_->pixel_width(), lower ? lower->height : window_->pixel_height());
     for (const uint32_t state : {gl::kBlend, gl::kScissorTest, gl::kCullFace, gl::kDepthTest, gl::kStencilTest, gl::kDither}) gl_.Disable(state);
     gl_.ColorMask(1, 1, 1, 1);
     gl_.UseProgram(program_);
     // Where a corner of the window finds its colour: turning the picture clockwise means to look the other way round.
-    const int turn = window_->turn();
+    const int turn = lower ? 0 : window_->turn();
     const float cosine = turn == 0 ? 1.0f : turn == 180 ? -1.0f : 0.0f, sine = turn == 90 ? 1.0f : turn == 270 ? -1.0f : 0.0f;
-    const float matrix[16] = {cosine, sine, 0, 0, -sine, cosine, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    // A script surface begins at the top, the texture of the window at the bottom.
+    const float matrix[16] = {cosine, sine, 0, 0, -sine, lower ? -1.0f : cosine, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     gl_.UniformMatrix4fv(turn_place_, 1, 0, matrix);
     gl_.ActiveTexture(gl::kTexture0);
     gl_.BindTexture(gl::kTexture2D, texture);
@@ -197,6 +204,12 @@ void Screen::make_opaque() {
 
 void Screen::show() {
     begun_ = false;
+    Companion& lower = window_->companion;
+    if (const uint32_t texture = std::exchange(lower.texture, 0u); texture && lower.begin()) {
+        paint(texture, &lower);
+        lower.end();
+        gl_.BindFramebuffer(gl::kFramebuffer, bound_);
+    }
     if (hdr_.is_on()) {
         kept_ = false;
         if (hdr_.show()) return;

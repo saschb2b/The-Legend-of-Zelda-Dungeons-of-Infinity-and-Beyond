@@ -223,6 +223,9 @@ function NovaPartyWire_IsHere() { return beyond_party_only() < 0 || beyond_party
 // A copy skips the Create events that fit the game's canvas and start its sounds. Coming home skips them too.
 function NovaPartyWire_Restore(away) {
     global.NovaPartyWire.repeats = 0;
+    // Neither the host's lower screen nor a pending finger belongs to this copy.
+    global.NovaCompanion = undefined;
+    NovaWindow_SetCompanion(false);
     // The host's graphics driver may number the same uniforms differently.
     if (global.NovaUI != undefined) NovaUI_Uniforms(global.NovaUI);
     // Item lighting and the map keep their own numbers. Both look them up on the next draw.

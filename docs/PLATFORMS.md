@@ -43,6 +43,13 @@ Open the app's file on the phone, and allow your browser or file manager to inst
 
 You can play upright or across. Connecting a controller hides the [touch buttons](#with-friends). **Options > Controls** makes them larger, smaller or clearer, and has a D-pad instead of the stick.
 
+On handhelds with two screens, turn on **Options > Display > Companion screen**. The switch appears when Android offers a second display. It starts off. Turning it off, leaving the adventure or putting the app in the background frees the other screen.
+
+- Tap the map to bring it up to the main screen. Friends appear on the same floor plan.
+- The four buttons match the layout on your controller. Each shows its current action and lights up while held.
+- Tap an item to equip it. Open a bag to see what’s inside. **Use** and **Drop** work as in the inventory. Play continues while you choose.
+- On a shared handheld the first player controls the bags. In an online game each player sees their own. When playing alone in HD-2D, tap **Camera** to switch between Above and Behind.
+
 To keep the screen as it is, choose **Options > Display > Rotation > Locked**. Choose **Automatic** to let it turn again. Android may still turn the picture in split screen or on a large display.
 
 A phone with a built-in letter keyboard never shows them. **Options > Controls > Keyboard** puts every button on the key you like, also on SYM and FN.

@@ -1,0 +1,1 @@
+- **Android handhelds with two screens can keep the map and bags open while you play.** Turn on Companion screen under Options > Display. Tap an item to equip it, a bag to look inside or the map to bring it up to the main screen. When you play alone you can switch cameras there too.

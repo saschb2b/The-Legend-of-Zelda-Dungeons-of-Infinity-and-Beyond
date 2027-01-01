@@ -1846,7 +1846,7 @@ function MagicAdd(Amount){
 
 }
 
-function MagicUse(Amount){
+function MagicUse(Amount, _CheckOnly = false){
 
 	if(Pendant_Check(Pendant.Magic)) Amount *= 0.75;
 	if(Curse_Check(CurseEffects.MagicUsesDouble)) Amount *= 2;
@@ -1854,7 +1854,7 @@ function MagicUse(Amount){
 	var _Magic = global.Inventory.ItemData[ItemClass.Magic];
 	if(Amount > _Magic.Amount) return 0;
 
-	_Magic.Amount -= Amount;
+	if(!_CheckOnly) _Magic.Amount -= Amount;
 	return Amount;
 
 }

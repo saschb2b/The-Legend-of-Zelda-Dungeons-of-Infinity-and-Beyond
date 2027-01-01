@@ -22,6 +22,8 @@ MOMENTS = {
     'tent': Moment('save 4', '200 place 136 60;201 face right;455 state', ((212, 15, 250), (260, 1), (330, 1), (410, 12)), 430, 'saved row 2'),
     'message': Moment('floor 6', '220 room 0;242 beside oNPC 0 16;245 face up', ((270, 1),), 312, 'dialogue'),
     'bag': Moment('floor 1', '221 clear;225 give oItem_Bow 0;345 state', ((275, 9), (330, 14)), 315, 'inventory'),
+    'companion': Moment('floor 6', '220 room 0;410 as 1 give BombBag;411 as 1 give Bombs 0 6;412 as 1 give Hookshot;'
+                        '530 as 1 hand;615 as 1 hand;700 as 1 hand;790 as 1 state;865 as 1 state', (), 300, 'playing;'),
     'map': Moment('floor 1', '221 clear', ((275, 3),), 315, 'map;'),
     'pause': Moment('floor 1', '221 clear', ((275, 8),), 315, 'pause row 0'),
     'door': Moment('floor 1', '221 clear;245 doors 0;260 leave 10;290 get oCamera RoomTransition', (), 290, 'playing;'),
@@ -89,3 +91,11 @@ def check_help(out):
     for step, hearts in [(510, 0), (865, 1), (866, 3)]:
         if not re.search(rf'^\[(?:state|stage)\] {step} .*hearts {hearts}/4 ', out, re.M):
             raise RuntimeError(f'One guest press should get the host up: expected {hearts} hearts at step {step}')
+
+
+def check_companion(out):
+    # Only the guest has a lower screen. The host must see the same equipped item, the same count and the same page.
+    for marker in ('530 hero 1: on X: oItem_Hookshot', '615 hero 1: on X: oItem_Bombs 0, 5 of them', '700 hero 1: on X: nothing',
+                   '790 hero 1: map;', '865 hero 1: playing;'):
+        if marker not in out:
+            raise RuntimeError('Guest tap missed: ' + marker)

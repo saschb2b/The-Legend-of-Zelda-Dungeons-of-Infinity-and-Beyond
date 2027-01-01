@@ -402,6 +402,10 @@ void try_window(TestEngine& test) {
         test.call("NovaWindow_SetSmooth", {wish});
         check(smooth.wish == static_cast<SmoothChoice::Wish>(wish), "NovaWindow_SetSmooth takes " + std::to_string(wish));
     }
+    check_value(test.call("NovaWindow_HasCompanion"), false, "One screen offers no companion");
+    test.call("NovaWindow_SetCompanion", {true});
+    check(test.call("NovaWindow_CompanionFrame").is_undefined(), "No picture or taps without a second display");
+    test.call("NovaWindow_SetCompanion", {false});
     // How many pictures there are at most
     check(test.window.limit == 0, "at first there is no limit");
     for (const int limit : {30, 120, 0}) {

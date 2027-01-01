@@ -16,7 +16,7 @@
 options.*.help = 365 2, 127 7
 options.stream = 140
 options.stream_open = 113
-options.rotation = 117
+options.companion, options.rotation = 117
 options.rotation.* = 57
 options.toggle.* = 24
 options.camera + options.camera.slower = 110
