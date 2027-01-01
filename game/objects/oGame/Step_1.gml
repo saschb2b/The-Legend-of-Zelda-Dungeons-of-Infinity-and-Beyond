@@ -5,6 +5,7 @@ if (NovaParty_Parts() && beyond_net_state() == "failed" && beyond_net_why() == "
 AltTabCheck();
 NovaPulseTick();
 NovaTell_Step();
+NovaStream_Step();
 NovaStairs_Step();
 NovaTrail_Step();
 

@@ -14,6 +14,8 @@
 
 # Options: NovaOptions.gml. A row has a name and a switch, a value between two arrows, a bar, or a page behind it
 options.*.help = 365 2, 127 7
+options.stream = 140
+options.stream_open = 113
 options.rotation = 117
 options.rotation.* = 57
 options.toggle.* = 24

@@ -552,6 +552,22 @@ object oSwordSpinSpark
 
 # ---- Ours
 
+# The storm of the forest and the showers in the village. engine/tools/forest_rain.py makes these.
+sound Sound_Rain
+  file sounds/Sound_NovaRain.ogg
+
+sprite sRainDrop
+  picture 0 pictures/sNovaRainDrop.png
+
+sprite sRainDrop_NoLights
+  picture 0 pictures/sNovaRainDrop_NoLights.png
+
+sprite sRainSplash
+  pictures 3 pictures/sNovaRainSplash.png
+
+sprite sRainSplash_NoLights
+  pictures 3 pictures/sNovaRainSplash_NoLights.png
+
 # engine/tools/firework_sounds.py makes these.
 sound Sound_NovaFirework1
   file sounds/Sound_NovaFirework1.ogg
