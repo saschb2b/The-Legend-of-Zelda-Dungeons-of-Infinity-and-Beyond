@@ -333,6 +333,10 @@ jobs:
         with:
           name: ${{ matrix.target }}
           path: dist
+      - name: Inspect the Windows release before starting it
+        if: matrix.target == 'windows' && github.ref_type == 'tag'
+        shell: pwsh
+        run: ./tests/host/defender.ps1 dist
       - name: Get what draws, what opens an AppImage, the SDL2 that handhelds have themselves, and what tells where a program hangs
         if: matrix.play
         run: |

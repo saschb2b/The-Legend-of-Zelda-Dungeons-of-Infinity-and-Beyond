@@ -32,14 +32,15 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Build the game
+        id: game
         run: |
           tag=HEAD
           if [ "$GITHUB_REF" = refs/heads/main ]; then
-            # The newest release. Until there is one with the new engine, the newest pre-release. v3.0.0 comes before v3.0.0-rc.1, and that one before
-            # v3.0.0-beta.2
-            tags=$(git -c versionsort.suffix=- tag --list 'v[0-9]*' --merged HEAD --sort=-version:refname)
-            tag=$(grep -v -e - <<< "$tags" | head -n 1)
-            git cat-file -e "$tag:platforms/build.py" || tag=$(head -n 1 <<< "$tags")
+            # A tag can still be in testing, or its release may have been withdrawn.
+            tag=$(gh api 'repos/{owner}/{repo}/releases/latest' --jq 'select(.draft == false and .prerelease == false) | .tag_name')
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            git merge-base --is-ancestor "refs/tags/$tag" HEAD
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
           fi
           version=${tag/HEAD/v0.0.0}
           version=${version#v}
@@ -68,6 +69,12 @@ jobs:
           node tests/platforms/browser.mjs .build/site/play .build/original.port .build/start 960x540@1 1 0
         env:
           ANGLE: swiftshader
+      - name: Keep a withdrawn game off the site even if it changed during the build
+        if: github.ref == 'refs/heads/main'
+        run: test "$(gh api 'repos/{owner}/{repo}/releases/latest' --jq .tag_name)" = "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.game.outputs.tag }}
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.ref == 'refs/heads/main'
         with:
