@@ -9,7 +9,7 @@ The pictures and sounds come from the original game, which the player's device d
 Run `python3 tools/beyond.py assets` from the root, even before the first build. It reads the base tables and the release additions. It counts every named sprite, sound, font and tileset once. Masks, loose media such as models and setup pictures, and the source pages for other alphabets have their own rows. It cannot see what the renderer draws from code or tell which room uses a picture.
 
 - `python3 tools/beyond.py assets rain` finds a name or file. The numbers are frames or tiles, starting at zero. A volume or speed change leaves the media alone. A picture may be ours while its collision mask still comes from the download.
-- `python3 tools/beyond.py assets --csv > assets.csv` writes one row for each source still in use by each asset. The file names show what the game uses after replacements. Startup still reads the original sheets and checks the sound banks.
+- `python3 tools/beyond.py assets --csv > assets.csv` writes one row for each source still in use by each asset. When a sprite borrows frames, the `original` column gives their source sprite and frame numbers in playback order. Startup still reads the original sheets and checks the sound banks.
 - `python3 tools/beyond.py assets --origin unknown` lists the work still to investigate. The credits name many artists without saying which files each made.
 
 Record a finding in [asset-origins.txt](../../tools/asset-origins.txt). Write the origin, the path to the evidence and the exact paths of the files it covers. For an original slot use `base/sprite/NAME` or `base/sound/NAME`. A new file replacing that slot starts as unknown. Review the evidence when redrawing a file in place. Button pictures get their licence by matching the checksums in their manifest.
@@ -62,6 +62,27 @@ file models/lanmola/tortoise.glb      and these, too: figures that are carved (V
 - Everything not named stays as GameMaker's defaults: visible, depth 0, not persistent, not solid, collides with its sprite.
 - A picture with a size of its own has to come with all pictures of its sprite.
 - Fonts made of sprites (`font_add_sprite_ext`) measure how wide the visible part of a picture is. The pictures of the original are cut to it, for those from here the program has to look.
+
+## Reusing original frames
+
+When a picture already exists in PortMaster, refer to it in `additions.txt`. The loader resolves every `original` line against the sprites as they were before any additions. For example, the new prisoner at index 11 moves the old drawing to index 12.
+
+```
+sprite sPrisoner12
+  original sPrisoner11 0
+
+sprite sHUD_Lamp
+  original sHUD_Candle 0 1
+  original sHUD_Lamp 0
+
+sprite sItem_Lamp
+  picture 0 pictures/sItem_Lamp_0.png
+  original sItem_Lamp 0
+```
+
+With any `original` line the sprite starts with an empty list of pictures. Each line appends the named frames in order, starting at frame zero in the source. A number may occur more than once. A single `picture` still replaces a frame or adds the next one. Leave out `pictures` and `apart`. The full size must match, including transparent borders. The sprite keeps its own origin, speed and collision settings.
+
+The packer checks names, frame numbers and sizes against the [base sprites](../../game/base/sprites.txt) or the game file supplied with `--original`. The program reuses the same rectangles on the player's sheets.
 
 ## In the program
 

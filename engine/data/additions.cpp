@@ -46,6 +46,7 @@ std::string quoted(std::string_view text) { return "\"" + std::string(text) + "\
 struct Line {
     int number = 0;
     std::vector<std::string_view> words;
+    std::vector<int32_t> frames{};  // original rectangles, resolved before any sprite changes
 };
 
 struct Addition {
@@ -63,6 +64,7 @@ public:
 
 private:
     std::vector<Addition> read_list(std::vector<uint8_t>& text);
+    void read_original(Line& line);
 
     // Each looks at the settings of an entry, then puts it in.
     void sprite(const Addition& addition);
@@ -168,9 +170,25 @@ std::vector<Addition> Adder::read_list(std::vector<uint8_t>& text) {
         if (!begins && additions.empty()) wrong(line, "a setting before the first entry");
         if (!good()) return additions;
         if (begins) additions.push_back({std::move(line), {}});
-        else additions.back().settings.push_back(std::move(line));
+        else {
+            if (line.words[0] == "original" && additions.back().head.words[0] == "sprite") read_original(line);
+            additions.back().settings.push_back(std::move(line));
+        }
     }
     return additions;
+}
+
+// A sprite may borrow its own old pictures or those of one that the pack replaces first.
+void Adder::read_original(Line& line) {
+    if (line.words.size() < 3) return wrong(line, "original needs a sprite and frame numbers");
+    const int source = find(game_.sprites, line.words[1]);
+    if (source < 0) return wrong(line, "the original has no sprite " + std::string(line.words[1]));
+    const auto& pictures = game_.sprites[static_cast<size_t>(source)].pictures;
+    for (size_t i = 2; i < line.words.size(); ++i) {
+        const int frame = whole(line, i, 0, static_cast<int>(pictures.size()) - 1);
+        if (!good()) return;
+        line.frames.push_back(pictures[static_cast<size_t>(frame)]);
+    }
 }
 
 bool Adder::run(std::string& error, const std::function<void()>& meanwhile) {
@@ -294,16 +312,19 @@ std::string_view Adder::shader_text(const Line& line, std::string_view before) {
 // --- The kinds of entries --------------------------------------------------------------------------------------------------------
 
 void Adder::sprite(const Addition& addition) {
-    bool fresh = false, resized = false, boxed = false, apart = false;
+    bool fresh = false, resized = false, boxed = false, apart = false, reuse = false;
     Game::Sprite& sprite = entry(game_.sprites, addition, fresh);
-    check(addition, fresh, {{"size", 2, true}, {"origin", 2, true}, {"box", 4, true}, {"speed", 1}, {"slices", 9}, {"picture", 2, false, true}, {"pictures", 2}, {"apart"}});
+    check(addition, fresh, {{"size", 2, true}, {"origin", 2, true}, {"box", 4, true}, {"speed", 1}, {"slices", 9},
+                            {"picture", 2, false, true}, {"pictures", 2}, {"original", kAnyNumber, false, true}, {"apart"}});
     for (const Line& line : addition.settings) {  // these first, because the pictures need them
         apart = apart || line.words[0] == "apart";
+        reuse = reuse || line.words[0] == "original";
         if (!good() || line.words[0] != "size") continue;
         sprite.width = whole(line, 1, 1, kLargest);
         sprite.height = whole(line, 2, 1, kLargest);
         resized = true;
     }
+    if (reuse) sprite.pictures.clear();
     const std::vector<int32_t> old = sprite.pictures;
     for (const Line& line : addition.settings) {
         if (!good()) return;
@@ -327,9 +348,19 @@ void Adder::sprite(const Addition& addition) {
             for (size_t i = 0; i < 4; ++i) *widths[i] = whole(line, 1 + i, 0, kLargest);
             for (size_t i = 0; i < 5; ++i) slices.modes[i] = whole(line, 5 + i, 0, 4);
             sprite.has_nine_slice = slices.enabled = true;
+        } else if (setting == "original") {
+            if (apart) return wrong(line, "original cannot use a texture apart");
+            for (const int32_t frame : line.frames) {
+                const auto& item = game_.texture_items[static_cast<size_t>(frame)];
+                if (item.bound_width != sprite.width || item.bound_height != sprite.height) {
+                    return wrong(line, "the original picture has a different size from " + std::string(sprite.name));
+                }
+                sprite.pictures.push_back(frame);
+            }
         } else if (setting == "picture") {
             picture(line, sprite, apart);
         } else if (setting == "pictures") {
+            if (reuse) return wrong(line, "pictures and original both set the whole animation");
             pictures(line, sprite, apart);
         }
     }

@@ -10,8 +10,8 @@ What makes the game apart from its engine: the author's scripts, our changes to 
 | `rooms/ROOM/Create.gml` | What happens when the room opens |
 | `libraries/input/` | [Input 7.0.1 and the game’s settings](libraries/input/README.md) |
 | `text/` | [Every word that a player reads](../engine/docs/TEXT.md): English in `en/`, each other language in one file, with a page about how it sounds |
-| `additions.txt`, `pictures/`, `sounds/`, `shaders/` | What the original lacks, see [the format](../engine/docs/ADDITIONS.md) |
-| `setup/` | The first page, while the original is loading: `scene.png` lies behind it, the place of the title without its rain, `title.png` is our logo, whose letters are those of the font [Cinzel](setup/LICENSE.txt). `engine/tools/title_pictures.py` makes both. `letters.png` has the characters from space to ~ of the font [Silkscreen](setup/LICENSE.txt), 16 in a row, 8 x 9 pixels each |
+| `additions.txt`, `pictures/`, `sounds/`, `shaders/` | Changes since 1.1.6 and our own additions. [Reuse original frames](../engine/docs/ADDITIONS.md#reusing-original-frames) when the download already has the pictures. |
+| `setup/` | On the first page, `scene.png` shows the title scene without rain. `title.png` is our logo in [Cinzel](setup/LICENSE.txt). `engine/tools/title_pictures.py` makes both. The page uses `pictures/sNovaLetters.png` for text. |
 | `models/` | [Chests, presents, tables, a stool and shop signs to edit in Blender](../docs/MODELS.md). Beasts, masks and statues, carved by `engine/tools/models/` with Blender after the game's drawings, see "Carved" in [VIEW.md](../engine/docs/VIEW.md) |
 | `buttons/` | Kenney's button glyphs, with their checksums in `manifest.json` |
 | `touch/controls.png`, `touch/letters.txt` | The buttons for touch screens, drawn by `tools/touch_picture.py` with these glyphs, and the letters for the words on them |

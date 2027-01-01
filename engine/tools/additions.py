@@ -48,6 +48,16 @@ def png_size(data):
     return int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big')
 
 
+def sprite_table(path):
+    """Release builds have the base tables but do not need a copy of the player's game."""
+    sprites = {}
+    for _, name, _, settings in read(path):
+        size = next(words[1:] for _, words in settings if words[0] == 'size')
+        count = sum(len(words) - 1 for _, words in settings if words[0] == 'frames')
+        sprites[name] = (int(size[0]), int(size[1]), count)
+    return sprites
+
+
 class Checker:
     # What stands after the name of each setting: n a number, c a count or an index, f a file, w another word.
     FORMS = {
@@ -66,7 +76,7 @@ class Checker:
         self.files = {}
         later = folder / 'later.txt'  # what no release has yet
         self.later = {word for line in later.read_text(encoding='utf-8').splitlines() for word in line.split('#')[0].split()} if later.exists() else set()
-        self.known = None  # what the original has, by kind: {name: something about it}
+        self.known = {}  # what the original has, by kind: {name: something about it}
         if original:
             self.known = {
                 'sprite': {s['name']: (s['width'], s['height'], len(s['pictures'])) for s in original.sprites()},
@@ -77,6 +87,8 @@ class Checker:
                 'room': {r['name']: None for r in original.rooms()},
                 'group': {name: None for name in original.audio_groups()},
             }
+        elif (folder / 'base/sprites.txt').is_file():
+            self.known['sprite'] = sprite_table(folder / 'base/sprites.txt')
 
     def fail(self, line, text):
         raise Mistake(f'{self.path}:{line}: {text}')
@@ -103,9 +115,26 @@ class Checker:
         width, height, count = (0, 0, 0) if fresh else self.sprites[name]
         if 'size' in given:
             width, height = int(given['size'][0]), int(given['size'][1])
-            if self.known and not fresh and 'pictures' not in given and sum(words[0] == 'picture' for _, words in settings) < count:
+            replaces_all = 'pictures' in given or 'original' in given
+            if 'sprite' in self.known and not fresh and not replaces_all and sum(words[0] == 'picture' for _, words in settings) < count:
                 self.fail(line, f'{name} gets another size, so it needs all {count} pictures')
+        if 'original' in given:
+            if 'pictures' in given or 'apart' in given:
+                self.fail(line, 'original cannot be combined with pictures or apart')
+            count = 0
         for at, words in settings:
+            if words[0] == 'original':
+                if len(words) < 3 or not all(re.fullmatch('[0-9]+', n) for n in words[2:]):
+                    self.fail(at, 'expected: original SPRITE NUMBER ...')
+                if words[1] not in self.known.get('sprite', {}):
+                    self.fail(at, f'the original has no sprite {words[1]}')
+                w, h, frames = self.known['sprite'][words[1]]
+                if (w, h) != (width, height):
+                    self.fail(at, f'{words[1]} does not have {width} x {height} pixels')
+                if any(int(n) >= frames for n in words[2:]):
+                    self.fail(at, f'{words[1]} has only {frames} frames')
+                count += len(words) - 2
+                continue
             if words[0] not in ('picture', 'pictures'):
                 continue
             number, size = int(words[1]), png_size(self.file(at, words[2]))
@@ -126,7 +155,7 @@ class Checker:
             if words[0] != 'tiles' or len(words) < 3 or not all(word.isdigit() for word in words[1:-1]):
                 self.fail(at, 'expected: tiles NUMBER ... FILE')
             size, numbers = png_size(self.file(at, words[-1])), [int(word) for word in words[1:-1]]
-            if self.known:
+            if 'tileset' in self.known:
                 width, height, count = self.known['tileset'][name]
                 if size[0] % width or size[1] % height or size[0] // width * (size[1] // height) != len(numbers):
                     self.fail(at, f'{words[-1]} does not hold {len(numbers)} tiles of {width} x {height} pixels')
@@ -135,8 +164,8 @@ class Checker:
 
     def check(self):
         needs = {'sprite': {'size', 'origin', 'box'}, 'sound': {'file'}, 'shader': {'vertex', 'fragment'}}
-        seen, many = set(), ('picture', 'view', 'tiles')
-        self.sprites = dict(self.known['sprite']) if self.known else {}
+        seen, many = set(), ('picture', 'original', 'view', 'tiles')
+        self.sprites = dict(self.known.get('sprite', {}))
         for kind, name, line, settings in self.entries:
             if (kind, name) in seen:
                 self.fail(line, f'{kind} {name} stands here twice')
@@ -145,7 +174,7 @@ class Checker:
                 if words[0] in given and words[0] not in many:
                     self.fail(at, f'{words[0]} stands here twice')
                 given[words[0]] = words[1:]
-                if kind == 'tileset':
+                if kind == 'tileset' or (kind == 'sprite' and words[0] == 'original'):
                     continue
                 if words[0] not in self.FORMS[kind]:
                     self.fail(at, f'a {kind} has no {words[0]}')
@@ -153,14 +182,13 @@ class Checker:
             if kind == 'file':
                 self.file(line, name)
                 continue
-            # Without the original nobody knows whether an entry changes something of it.
-            fresh = self.known and name not in self.known[kind]
+            fresh = kind in self.known and name not in self.known[kind]
             if fresh and kind in ('room', 'tileset'):
                 self.fail(line, f'the original has no {kind} {name}')
             if fresh and not needs.get(kind, set()) <= set(given):
                 self.fail(line, f'a new {kind} needs {", ".join(sorted(needs[kind]))}')
             if kind == 'sprite':
-                if not self.known:
+                if 'sprite' not in self.known:
                     self.sprites[name] = (0, 0, sys.maxsize)
                 self.sprite(line, name, given, settings, fresh)
                 if not self.sprites[name][2]:
@@ -168,7 +196,7 @@ class Checker:
             if kind == 'tileset':
                 self.tileset(name, settings)
             for word, other in (('sprite', 'sprite'), ('parent', 'object'), ('group', 'group')):
-                if self.known and word in given and given[word][0] not in self.known[other] and (other, given[word][0]) not in seen:
+                if other in self.known and word in given and given[word][0] not in self.known[other] and (other, given[word][0]) not in seen:
                     self.fail(line, f'there is no {other} {given[word][0]} before this entry')
             seen.add((kind, name))
         for path in sorted(self.folder.rglob('*')):
