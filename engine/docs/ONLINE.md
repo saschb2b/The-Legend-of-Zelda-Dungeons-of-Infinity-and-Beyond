@@ -38,6 +38,7 @@ Change the last argument to reproduce these cases. Each run prints the folder wi
 | --- | --- |
 | `--menu --size 1280x960` | Read Privacy at the first menu, allow or decline internet play, check the saved choice, then hold Confirm, change the boss setting and back out. Two separate launches start the first game automatically with each boss choice. Compare every profile with the ordinary menu. |
 | `--cut door` | The host leaves as the guest enters a doorway. The survivor goes to another floor. |
+| `--pickups` | Only the guest opens a key chest, runs through two rupees and a heart, buys a second key, then unlocks a block and a door. Both games must count 0, 1, 2, 1, 0 keys. Check that the repeat of a purple rupee pays once and the host keeps the same health and purse. |
 | `--cut sale` or `--cut hard` | The guest asks to buy a potion. The host agrees to leave or the parent kills the process before any goodbye. |
 | `--cut return --fight` | Only the guest can hit the target. Both see its energy and the shared key. The former host comes back as a guest on a different floor. |
 | `--late` | Start the second game only after the founder has paid. It can still claim its own drop and buy its own potion. |

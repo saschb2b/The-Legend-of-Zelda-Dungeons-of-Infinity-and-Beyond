@@ -19,6 +19,55 @@ from scene import fill_memory  # noqa: E402
 import seen_texts  # noqa: E402
 
 
+def pickup_commands(host):
+    # Both games see the chest and the locks. Only the guest touches them.
+    rows = ['1 day 5 10', '1 call NovaOpen_Fixture 0 1 0', '12 play 0', '160 floor 3',
+            '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1',
+            '423 rules sees bag.Key bag.Rupee oHUD.AddRupees bag.Heart #oItem_Rupee #oItem_Heart '
+            'oItem_Treasure.image_index #oItem_Key #oKeyBlock',
+            '442 spawn oItem_Treasure 0 -10', '443 set oItem_Treasure ContentsObj 20',
+            '965 place 128 144 1', '970 spawn oKeyBlock 0 16', '971 set oKeyBlock RoomIndex 4',
+            '1095 doors 2', '1185 rules sees nothing',
+            # End the guest first so the founder need not hand off to a departing player.
+            '1380 call NovaOpen_Part' if host else '1200 call NovaOpen_Part']
+    if not host:
+        # A purple rupee is worth 60. Recreate it once at the same spot.
+        rows += ['425 call NovaOpen_Coins', '425 set oItem_Rupee Index 3', '431 call HealthAdd -2 0',
+                 '460 rules hold A', '463 rules hold none', '580 call NovaOpen_Coins', '580 set oItem_Rupee Index 3',
+                 '620 rules hold right', '643 rules hold none', '645 face up',
+                 '660 rules thing Rupee 0 0 1', '660 rules thing Heart 2 0 1', '660 rules thing Rupee 4 0 1',
+                 '660 rules hold right', '678 rules hold none', '685 face up',
+                 '720 rules shop Key 0 50', '721 rules hold up', '732 rules hold none',
+                 '734 rules hold A', '736 rules hold none', '780 rules hold A', '782 rules hold none',
+                 '990 rules hold down', '1010 rules hold none',
+                 '1100 rules through 8 none', '1100 doors 2', '1126 rules hold none']
+    rows += [f'{t} call NovaOpen_Tell' for t in (449, 500, 600, 650, 661, 675, 710, 830, 950, 1090, 1180)]
+    return '\n'.join(sorted(rows, key=lambda row: int(row.split()[0]))) + '\n'
+
+
+def check_pickups(name, log):
+    seen = {int(t): values.split() for t, values in re.findall(r'(?m)^\[w\] (\d+) (.+)$', log)}
+    keys, purse, adding, hearts, coins, drops, chest, flying, block = range(9)
+    guest = name == 'guest'
+    assert float(seen[449][keys]) == 0 and float(seen[449][chest]) == 0, name
+    assert int(seen[505][flying]) == int(guest) and seen[600][flying] == '0', 'only the opener holds up the key'
+    assert float(seen[600][chest]) == 1 and float(seen[600][keys]) == 1, (name, 'one shared chest key')
+    assert all(float(seen[t][keys]) == 1 for t in range(505, 720)), 'the animation must not add another key'
+    assert float(seen[650][purse]) == (60 if guest else 0), 'replaying the same drop must not pay twice'
+    assert float(seen[650][hearts]) == (14 if guest else 16), 'damage before healing'
+    if guest:
+        assert seen[660][coins:drops + 1] == ['2', '1'] and seen[661][coins:drops + 1] == ['0', '0'], 'first contact'
+    assert seen[710][coins:drops + 1] == ['0', '0'], 'no drop left behind'
+    assert float(seen[750][purse]) + float(seen[750][adding]) == (62 if guest else 0), 'personal rupees'
+    assert float(seen[750][hearts]) == (15 if guest else 16), 'personal heart'
+    assert float(seen[950][purse]) == (12 if guest else 0), 'one buyer pays once'
+    assert float(seen[950][keys]) == 2 and max(float(row[keys]) for row in seen.values()) == 2, 'one purchased key'
+    assert seen[972][block] == '1' and seen[1090][block] == '0' and float(seen[1090][keys]) == 1, 'one key block'
+    assert float(seen[1180][keys]) == 0, 'the locked door spends the last key'
+    print(f'{name} keys 0 > 1 chest > 2 shop > 1 block > 0 door, {int(float(seen[950][purse]))} rupees, '
+          f'{int(float(seen[950][hearts]))} health')
+
+
 def commands(host, cut, fight, late):
     point = 1 if cut in ('sale', 'hard') else 2
     if host:
@@ -245,6 +294,7 @@ def run(args):
                                 'HOME': str(initial), 'XDG_DATA_HOME': str(initial), 'XDG_CONFIG_HOME': str(initial)},
                            stdout=stream, stderr=subprocess.STDOUT, check=True, timeout=90)
         games, lines, profiles = [], [], {}
+        shots = (449, 505, 600, 710, 950, 1090, 1180) if args.pickups else (418, 540, 776, 794, 876, 1200)
         for name in ('host', 'guest'):
             host = name == 'host'
             folder = root / name
@@ -257,13 +307,19 @@ def run(args):
             for item in ('Users', 'nova-menu.ini'):
                 (folder / item).write_bytes((initial / item).read_bytes())
             profiles[folder] = profile(folder)
-            (folder / 'nova-stage.txt').write_text(commands(host, args.cut, args.fight, args.late))
+            script = pickup_commands(host) if args.pickups else commands(host, args.cut, args.fight, args.late)
+            (folder / 'nova-stage.txt').write_text(script)
             output = stack.enter_context((folder / 'output.txt').open('w'))
+            steps = 1270
+            if host and args.late:
+                steps = 2550
+            elif (host and args.pickups) or (not host and args.cut == 'return'):
+                steps = 1470
             call = [args.build / 'beyond', '--hidden', '--strict', '--screen', args.size,
                     '--seed', '6' if host else '42', '--saves', folder, '--additions', args.build / 'stage/beyond.pack',
                     '--together-test', '--through', 'loop', *(['--time', '--every-picture'] if args.measure else []),
-                    '--shots', '418,540,776,794,876,1200', '--shots-to', folder,
-                    '--steps', '2550' if host and args.late else '1470' if not host and args.cut == 'return' else '1270', args.original]
+                    '--shots', ','.join(map(str, shots)), '--shots-to', folder,
+                    '--steps', str(steps), args.original]
             game = stack.enter_context(subprocess.Popen(call, stdout=output, stderr=subprocess.STDOUT,
                 pass_fds=(line.fileno(),), env=env | {'BEYOND_OPEN_TRIAL_FD': str(line.fileno()),
                     'HOME': str(folder), 'XDG_DATA_HOME': str(folder), 'XDG_CONFIG_HOME': str(folder)}))
@@ -288,15 +344,16 @@ def run(args):
             last.settimeout(3)
             last.send(struct.pack('<II', 0, 0))
             assert last.recv(16) == struct.pack('<II', 4, 0), '33rd arrival must be refused'
-        point = 'sale' if args.cut in ('sale', 'hard') else 'door'
-        assert message(service) == f'cut {point}', 'missed in-game event'
+        if not args.pickups:
+            point = 'sale' if args.cut in ('sale', 'hard') else 'door'
+            assert message(service) == f'cut {point}', 'missed in-game event'
         if args.cut == 'hard':
             # The service sees membership lost after the old endpoint stops. No game code
             # receives a quit event or sends a final checkpoint in this case.
             games[0].kill()
             games[0].wait(timeout=10)
             lines[0].send(struct.pack('<II', 3, 0))
-        else:
+        elif not args.pickups:
             lines[0].send(struct.pack('<II', 7, 0))
         for game in games:
             if game.wait(timeout=180) != 0 and not (args.cut == 'hard' and game is games[0]):
@@ -322,7 +379,11 @@ def run(args):
             wrong = re.findall(r'(?m)^.*(?:script error|\[stage\] \d+ error).*$', log)
             assert not wrong, wrong[:3]
             if args.cut != 'hard' or folder.name != 'host':
-                assert all((folder / f'shot_{tick}.png').is_file() for tick in (418, 540, 776, 794, 876, 1200)), 'pictures'
+                assert all((folder / f'shot_{tick}.png').is_file() for tick in shots), 'pictures'
+            if args.pickups:
+                check_pickups(folder.name, log)
+        if args.pickups:
+            return
         proof = []
         for name in ('host', 'guest'):
             log = (root / name / 'output.txt').read_text(errors='replace')
@@ -338,7 +399,8 @@ def run(args):
                 if not line.startswith('[open] '):
                     continue
                 _, tick, *cells = line.split()
-                snapshots[int(tick)] = {key: int(value == 'true') if value in ('true', 'false') else int(value)
+                snapshots[int(tick)] = {key: float(value) if key == 'remote' else
+                                        int(value == 'true') if value in ('true', 'false') else int(value)
                                         for key, value in zip(cells[::2], cells[1::2])}
             proof.append(snapshots)
         first, guest = proof
@@ -398,10 +460,13 @@ if __name__ == '__main__':
     parser.add_argument('--crowd', nargs=3, type=int, metavar=('ROOM', 'X', 'Y'), help='30 native guests around the two games')
     parser.add_argument('--size', default='640x480')
     parser.add_argument('--fight', action='store_true', help='check enemy damage and a route key from the guest')
+    parser.add_argument('--pickups', action='store_true', help='check shared keys and pickups while moving')
     parser.add_argument('--menu', action='store_true', help='compare the normal screen and local opt-in')
     args = parser.parse_args()
     if args.original is None:
         parser.error('Run with the project tool or supply --original')
+    if args.pickups and (args.cut != 'door' or args.measure or args.fight or args.crowd or args.menu or args.late):
+        parser.error('Use --pickups separately from the other scenarios.')
     if args.fight and args.cut not in ('door', 'return'):
         parser.error('The host must stay through the fight. Use --cut door or --cut return.')
     if args.late and (args.cut != 'door' or args.measure or args.fight or args.crowd or args.menu):
