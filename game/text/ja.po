@@ -4623,7 +4623,7 @@ msgstr "みんなのダンジョン · {count}/32"
 #. The row where one chooses the language, the first of all options. Behind your word stands the English one, so that somebody finds it who cannot read your language: "Langue / Language"
 msgctxt "options.language"
 msgid "Language"
-msgstr "言語"
+msgstr "言語 / Language"
 
 #. The row where one chooses the language
 msgctxt "options.language.help"

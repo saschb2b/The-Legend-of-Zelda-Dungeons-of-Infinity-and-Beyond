@@ -351,6 +351,12 @@ class GameTests(unittest.TestCase):
             self.assertIn(code, offered)
             self.assertIn(f'text/{code}.po', packed)
 
+    def test_the_language_setting_is_recognisable_after_switching(self):
+        for language in map(po.read, translations.files()):
+            if language.in_the_game:
+                row = next(entry for entry in language.entries if entry.key == 'options.language')
+                self.assertIn('Language', row.texts[0], language.path)
+
     def test_every_language_has_every_text(self):
         """Whoever writes a new one in English brings the others along. `python3 tools/beyond.py text` counts what is missing, `text de` names it."""
         english = po.english(translations.TEXT / 'en')
