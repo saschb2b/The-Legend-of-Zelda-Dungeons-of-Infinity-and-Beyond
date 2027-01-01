@@ -125,6 +125,7 @@ function NovaTitle_Step() {
     if (global.NovaTitle_Back != undefined && Time == global.NovaTitle_Back.time + 24) audio_stop_sound(global.NovaTitle_Back.music);
     if (Time == NovaTitle_Chime) audio_play_sound(Sound_KinstoneConnect, 1, false);
     NovaFireworks_Listen(Time);
+    NovaRain_Listen(Time);
     NovaTitleWords_Step();
 
     if (DEBUG && keyboard_check_pressed(vk_escape)) game_end();

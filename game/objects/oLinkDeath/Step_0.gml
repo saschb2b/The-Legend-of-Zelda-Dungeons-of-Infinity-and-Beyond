@@ -143,7 +143,7 @@ if(FadeToGame){
 		}
 		Music_Play(LastSongIndex, 10);
 		if(instance_exists(oIntro)){
-			global.RainSound = audio_play_sound(Sound_Rain, 1, true, 0.3);
+			global.RainSound = NovaRain_Play(0.3);
 		}
 		global.Paused = false;
 		instance_destroy(self);

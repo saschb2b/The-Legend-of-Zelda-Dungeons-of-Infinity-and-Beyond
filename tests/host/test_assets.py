@@ -54,7 +54,8 @@ class AssetInventory(unittest.TestCase):
         self.assertEqual([r['file'] for r in rows if r['name'] == 'Sound_Frog1'], ['game.droid'])
 
     def test_forest_rain_uses_only_our_media_in_both_light_settings(self):
-        names = {'Sound_Rain': '0', 'sRainDrop': '0', 'sRainDrop_NoLights': '0',
+        names = {'Sound_Rain': '0', 'Sound_NovaRainLeaves': '0', 'Sound_NovaRainGrass': '0', 'Sound_NovaRainGround': '0',
+                 'sRainDrop': '0', 'sRainDrop_NoLights': '0',
                  'sRainSplash': '0-2', 'sRainSplash_NoLights': '0-2'}
         rain = [row for row in assets.inventory() if row.name in names]
         self.assertEqual(len(rain), len(names))
@@ -66,6 +67,10 @@ class AssetInventory(unittest.TestCase):
                 # The Vorbis identification header gives the channel count after the four version bytes.
                 header = data.index(b'\x01vorbis', 0, 64)
                 self.assertEqual(data[header + 11], 2)
+                self.assertEqual(int.from_bytes(data[header + 12:header + 16], 'little'), 44100)
+                # The last page ends at the same sample on every layer. Otherwise they drift apart with every lap.
+                last = data.rindex(b'OggS')
+                self.assertEqual(int.from_bytes(data[last + 6:last + 14], 'little'), 6 * 44100)
             else:
                 size = (24, 8) if 'Splash' in row.name else (8, 16)
                 self.assertEqual(assets.additions.png_size(data), size)

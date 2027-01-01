@@ -79,6 +79,7 @@ function NovaFlight_Step() {
     flight.steps++;
     flight.time++;
     NovaFireworks_Listen(flight.from.time + flight.time);
+    NovaRain_Listen(flight.from.time + flight.time);
     if (!flight.waits || !flight.misses || flight.left > flight.walks + NovaFlight_First + 1 || flight.time > NovaFlight_Most) flight.left--;
     if (flight.left <= 0) {
         NovaFlight_End();

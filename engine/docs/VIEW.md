@@ -1228,6 +1228,10 @@ Nothing of it may be taken for an item, a danger or a sign. So it is small and d
 
 The wide rings on water are drawn by the shader of the relief, out of the place and the time alone (`kRings`). `rings` works out the same some steps before, and `Storm::send_to_rings` sends a drop there. *Whoever changes one changes the other.* The small waves belong to the rain (`Trace::kWave`), in the smallest quality all of them do. The game's own drops, rings and leaves (`oRainDrop`, `oRainSplash`, `oLeaf_Outside`) are not shown. When it storms is decided by the game alone: as long as there is an `oIntro`, outside of houses. A shower of the village is a sky of its own (`Sky::much`): it begins and ends softly, hardly any wind goes with it, and roofs and crowns drip for as long as they are wet (*The hours of the village*). A wide window shows more than the rooms. There both fall on grass and leaves (`Storm::cover_beside`).
 
+**The sound of rain.** `Storm::listen` weighs the landing places within 72 pixels of the listener. Drops close by count most. Leaves, grass and soft ground each have a loop. A gust lifts the rustle and wet branches keep shedding water after it passes. A fourth loop carries the distant trees through it all, even under a roof. The title uses its own storm and clock. The flat game keeps all four levels even.
+
+`NovaRainSound.gml` starts the four loops together. Every six steps it asks for their levels and eases the sounds towards them over 180 ms. The title, the first night and the village still fade their own voices. A door can soften the whole shower while the sound of the ground outside dies away.
+
 Whoever wants rain at another place takes a `Rain` and gives it a `Rain::Sky`: the part of the floor on which it falls, the wind, the time and what lies where.
 
 ## Moments

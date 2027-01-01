@@ -7,10 +7,10 @@ global.NovaTitleRain = noone;
 
 // It comes, or goes on, and is as loud as it gets after so many steps
 function NovaTitleRain_Begin(steps) {
-    if (!audio_is_playing(global.NovaTitleRain)) global.NovaTitleRain = audio_play_sound(Sound_Rain, 1, true, 0);
-    audio_sound_gain(global.NovaTitleRain, NovaTitleRain_Loud, steps * 1000 / 60);
+    if (!NovaRain_Plays(global.NovaTitleRain)) global.NovaTitleRain = NovaRain_Play(0);
+    NovaRain_Gain(global.NovaTitleRain, NovaTitleRain_Loud, steps * 1000 / 60);
 }
 
-function NovaTitleRain_Fade(steps) { audio_sound_gain(global.NovaTitleRain, 0, steps * 1000 / 60); }
+function NovaTitleRain_Fade(steps) { NovaRain_Gain(global.NovaTitleRain, 0, steps * 1000 / 60); }
 
-function NovaTitleRain_End() { audio_stop_sound(global.NovaTitleRain); }
+function NovaTitleRain_End() { NovaRain_Stop(global.NovaTitleRain); }

@@ -61,6 +61,9 @@ function NovaHD_Strikes(Whose, X, Y, Near, Burns){}
 //How hard one hears it rain where Link is, from 0 to 1. The first night has rain of its own, and this is that of the village (NovaShower.gml)
 function NovaHD_Rain(){ return 0; }
 
+//How much one hears of the distant trees, nearby leaves, grass and ground, in that order.
+function NovaHD_RainMix(Time){ return [1, 1, 1, 1]; }
+
 //Whether the water of the storm begins to come down into the sewers just now, or undefined where nobody hears it: on every other floor, and beside a boss
 function NovaHD_Roars(){ return undefined; }
 

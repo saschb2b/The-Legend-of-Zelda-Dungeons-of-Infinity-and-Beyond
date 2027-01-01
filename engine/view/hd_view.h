@@ -157,6 +157,7 @@ public:
     void set_shines(const std::vector<Shine>& shines) { staging_.asked_for = shines; }
     // A piece of something broken that has just met the floor (broken_things.h)
     bool hear(BrokenThings::Clink& clink);
+    Storm::Sound rain_sound() const;
     double heard_rain() const { return on_ ? static_cast<double>(lighting_.heard_rain()) : 0; }  // of a shower in the village (hours.h), from 0 to 1
     // Whether one hears the water that the storm brings into the sewers (storm_drain.h), and whether it has begun to come since the last question.
     bool hears_storm() const { return on_ && lighting_.hears_storm(); }

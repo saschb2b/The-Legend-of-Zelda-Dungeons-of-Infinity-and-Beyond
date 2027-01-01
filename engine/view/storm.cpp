@@ -199,6 +199,34 @@ void Storm::send_to_rings(const Rain::Sky& sky) {
     });
 }
 
+// Listen to the same shower the player sees. Use the share of drops, since the quality of the view determines how many there are.
+// A little of each sound carries from farther away. The rain beyond the trees never stops between nearby drops.
+Storm::Sound Storm::listen(const Rain& rain, float x, float y, float time, bool storm) {
+    constexpr float kReach = 72;  // pixels of the game
+    float leaves = 1, grass = 1, ground = 1, total = 3;
+    for (const Rain::Drop& drop : rain.drops()) {
+        const float across = drop.place.x - x, down = drop.place.y - y;
+        const float near = 1 - (across * across + down * down) / (kReach * kReach);
+        if (near <= 0) continue;
+        const float weight = near * near * drop.strength;
+        total += weight;
+        switch (drop.place.on) {
+            case Cover::kLeaves: leaves += weight; break;
+            case Cover::kGrass: grass += weight; break;
+            case Cover::kEarth: case Cover::kPuddle: ground += weight; break;
+            default: break;
+        }
+    }
+    // Only the opening storm shakes water off the crowns. The village has a lighter wind.
+    const float wind = Wind::gust(x, y, time);
+    const float gust = storm ? wind : wind * (kShowerWind / kWind);
+    const float pour = Wind::downpour(x, y, time), shaken = storm ? shaken_at(x, y, time) : 0;
+    return {0.91f + 0.22f * gust,
+            0.48f + 1.03f * leaves / total + 0.46f * gust + 0.30f * shaken,
+            0.48f + 1.09f * grass / total + 0.32f * pour,
+            0.52f + 1.12f * ground / total + 0.23f * pour};
+}
+
 // Water gathers on the leaves of a crown and runs to its lower rim. A gust shakes it off, and for as long as the wind rests after it the tree goes on dripping, first
 // much and then less. By then hardly any rain falls, so one sees that.
 float Storm::shaken_at(float x, float y, float time) {

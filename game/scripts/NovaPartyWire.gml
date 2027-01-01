@@ -264,7 +264,7 @@ function NovaPartyWire_Restore(away) {
     }
     global.NovaPartyWire.copied = away;
     // The storm of the first night (oIntro), which is still heard on the first floor of the castle
-    if (instance_exists(oIntro) || (away && global.Level.Index == DungeonLevel.Castle && global.RainSound != noone)) global.RainSound = audio_play_sound(Sound_Rain, 1, true, 0.3);
+    if (instance_exists(oIntro) || (away && global.Level.Index == DungeonLevel.Castle && is_array(global.RainSound))) global.RainSound = NovaRain_Play(0.3);
     NovaCatacombs_Tell();
 }
 

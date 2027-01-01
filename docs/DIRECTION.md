@@ -179,7 +179,7 @@ The ground of the forest has grown as well. People have trodden the way, so its 
 
 **Rain.** The same drop falls, hits and splashes. Nothing splashes without a drop, and the eye believes it at once. Drops fall near and far, come in curtains with the gusts, and are seen where light is in them. What happens where they land depends on what is there: earth, puddle, leaves, a shoulder. Everything wet is darker and shines more.
 
-**Under the trees** the rain sounds soft. The crowns rustle above you. Water brushes the grass and runs down the bark. The mud swallows the heavier drops. Even when heard alone, each rustle trails into the next. A hard, ringing patter belongs on a metal roof.
+**Under the trees** the rain sounds soft. The crowns rustle above you. Water brushes the grass and runs down the bark. The mud swallows the heavier drops. Even when heard alone, each rustle trails into the next. Walk out onto the path and the ground comes forward. The same gust that moves the branches shakes water from them. From indoors you can still hear the distant trees. A hard, ringing patter belongs on a metal roof.
 
 **Lightning** flickers behind the clouds, strikes for the steps in which the game has its flash, and leaves the eye blind for a moment. It is never brighter or longer than in the flat view.
 

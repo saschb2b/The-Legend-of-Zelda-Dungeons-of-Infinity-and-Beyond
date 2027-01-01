@@ -3,6 +3,7 @@
 #include "library/view.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -138,6 +139,20 @@ Value lands(Call& call) {
 // How much one hears of a shower in the village, from 0 to 1.
 Value rain(Call& call) { return view(call).heard_rain(); }
 
+// The title has its own storm and clock, even while the game prepares the first room.
+Value rain_mix(Call& call) {
+    Storm::Sound sound;
+    if (call[0].is_undefined()) sound = view(call).rain_sound();
+    else {
+        const Rain& weather = call.engine().vista.rain();
+        if (!weather.bodies().empty() && weather.bodies().front().x != 0) {
+            const Rain::Body& hero = weather.bodies().front();
+            sound = Storm::listen(weather, hero.x, hero.y, static_cast<float>(std::fmod(call.real(0), 100000)));
+        }
+    }
+    return list(call, {sound.trees, sound.leaves, sound.grass, sound.ground});
+}
+
 // Whether the water of the storm begins to come down into the sewers, or nothing where nobody hears it.
 Value roars(Call& call) {
     HdView& view = call.engine().hd_view;
@@ -194,6 +209,7 @@ const Function view_functions[] = {
     {"NovaHD_Heard", 1, 1, heard},
     {"NovaHD_Lands", 0, 0, lands},
     {"NovaHD_Rain", 0, 0, rain},
+    {"NovaHD_RainMix", 1, 1, rain_mix},
     {"NovaHD_Roars", 0, 0, roars},
     {"NovaHD_Rest", 0, 1, rest},
     {"NovaHD_Fit", 1, 1, fit},
