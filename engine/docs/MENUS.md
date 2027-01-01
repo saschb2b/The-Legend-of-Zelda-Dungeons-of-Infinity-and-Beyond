@@ -121,7 +121,7 @@ Every device computes each player's page. Only the host supplies the word with `
 
 `NovaPrivacy` reads the local choice in `[Privacy] Streaming` from `options.ini`. A profile gets its slot number and an online player gets their place plus one. Empty places stay empty. Only the displayed names change. In particular `NovaTogether_Name` still gives the real name to the network. The rename page covers both the old name in the heading and the letters being edited.
 
-Cover the pictures **and** their captions on the invitation, when it reopens, on the wheels and while joining. Leave the little code off Pause. On request the host copies the four translated words in order. The alternative on a device without a clipboard, and on the wheels, needs a fresh hold of 300 ms. A failed copy cannot uncover the pictures. See [Streaming](../../docs/PLATFORMS.md#streaming) for what players should keep off screen.
+Cover the pictures **and** their captions on the invitation, when it reopens, on the wheels and while joining. Leave the little code off Pause. On request the host copies the four translated words in order. The alternative on a device without a clipboard, and on the wheels, needs a fresh hold of 300 ms. A failed copy cannot uncover the pictures. See [Privacy and sound](../../docs/STREAMING.md#privacy-and-sound) for what players should keep off screen.
 
 ## A new page
 
