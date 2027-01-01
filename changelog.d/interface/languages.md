@@ -1,0 +1,1 @@
+- **You can play in Japanese, Italian and Dutch.** Choose your language under Options > Game.
