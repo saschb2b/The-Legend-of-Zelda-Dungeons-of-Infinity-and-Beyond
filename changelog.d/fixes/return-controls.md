@@ -1,0 +1,1 @@
+- **Guests can swing their sword and open chests again after rejoining an online game while another friend stays.**
