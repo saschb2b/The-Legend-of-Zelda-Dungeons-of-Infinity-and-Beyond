@@ -4968,8 +4968,8 @@ msgstr "Desde atrás"
 
 #. Below the rows, up to three lines. "Above" and "Behind" are the two choices
 msgctxt "options.camera.help"
-msgid "Above shows the whole room, as the original does. Behind follows Link through it at eye level, and you look around. It is new and still an experiment."
-msgstr "«Desde arriba» muestra toda la sala, como el original. «Desde atrás» sigue a Link a la altura de los ojos, y tú miras a tu alrededor. Es algo nuevo, aún en pruebas."
+msgid "Above shows the whole room. Behind lets you look around at eye level. It's still experimental."
+msgstr "«Desde arriba» ves toda la sala. «Desde atrás» (en pruebas) puedes mirar alrededor a la altura de los ojos."
 
 #. Behind the name of the choice, in small letters: the view follows the hero then, and this device has not enough speed for it
 msgctxt "options.camera.slower"
@@ -4989,8 +4989,8 @@ msgid "Right"
 msgstr "Derecho"
 
 msgctxt "options.shoulder.help"
-msgid "Choose which shoulder the camera looks over behind Link."
-msgstr "Elige sobre qué hombro de Link se sitúa la cámara."
+msgid "Choose which shoulder to look over."
+msgstr "Elige por encima de qué hombro mirar."
 
 #. A row of Options > Controls with a number, only while the camera is behind the hero
 msgctxt "options.look_speed"
@@ -4999,8 +4999,8 @@ msgstr "Velocidad de cámara"
 
 #. Below the rows. The right stick of a controller, or a finger on the glass of a phone
 msgctxt "options.look_speed.help"
-msgid "How quickly the camera behind Link turns with the right stick, the mouse or a finger."
-msgstr "Lo rápido que gira la cámara detrás de Link con el stick derecho, el ratón o un dedo."
+msgid "How fast you look around with the right stick, mouse or touch."
+msgstr "La velocidad a la que gira la cámara con el stick derecho, el ratón o el dedo."
 
 #. A switch of Options > Controls, only while the camera is behind the hero: stick up and stick down change places
 msgctxt "options.look_invert"
@@ -5009,10 +5009,10 @@ msgstr "Cámara invertida"
 
 #. Below the rows
 msgctxt "options.look_invert.help"
-msgid "Up looks down and down looks up while the camera is behind Link."
-msgstr "Arriba mira hacia abajo y abajo mira hacia arriba mientras la cámara está detrás de Link."
+msgid "Move up to look down and down to look up."
+msgstr "Con la cámara detrás de ti, mueve hacia arriba para mirar hacia abajo y al revés."
 
-#. A row of Options > Controls, only while the camera is above Link and the controller has a right stick
+#. A row of Options > Controls, only while the camera is above the hero and the controller has a right stick
 msgctxt "options.right_stick"
 msgid "Right stick"
 msgstr "Stick derecho"
@@ -5076,8 +5076,8 @@ msgid "Lantern on belt"
 msgstr "Lámpara al cinto"
 
 msgctxt "options.lantern.help"
-msgid "Link's lantern hangs on his belt while he carries it. His light stays the same either way."
-msgstr "La lámpara de Link cuelga de su cinturón mientras la lleva. Su luz es la misma en ambos casos."
+msgid "Show your lantern on your belt. Its light stays the same."
+msgstr "Muestra la lámpara en tu cinturón. La luz es la misma en ambos casos."
 
 msgctxt "options.check_updates"
 msgid "Check for updates"

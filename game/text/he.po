@@ -4950,8 +4950,8 @@ msgstr "מאחור"
 
 #. Below the rows, up to three lines. "Above" and "Behind" are the two choices
 msgctxt "options.camera.help"
-msgid "Above shows the whole room, as the original does. Behind follows Link through it at eye level, and you look around. It is new and still an experiment."
-msgstr "\"מלמעלה\" מראה את כל החדר, כמו במקור. \"מאחור\" עוקבת אחרי לינק בגובה העיניים, ואפשר להסתכל סביב. היא חדשה ועדיין בגדר ניסוי."
+msgid "Above shows the whole room. Behind lets you look around at eye level. It's still experimental."
+msgstr "\"מלמעלה\" מראה את כל החדר. \"מאחור\" עוקבת אחרי הדמות בגובה העיניים ומאפשרת להביט סביב. התצוגה הזאת עדיין בניסוי."
 
 #. Behind the name of the choice, in small letters: the view follows the hero then, and this device has not enough speed for it
 msgctxt "options.camera.slower"
@@ -4971,8 +4971,8 @@ msgid "Right"
 msgstr "ימין"
 
 msgctxt "options.shoulder.help"
-msgid "Choose which shoulder the camera looks over behind Link."
-msgstr "במבט מאחור אפשר לבחור מעל איזו כתף של לינק תוצב המצלמה."
+msgid "Choose which shoulder to look over."
+msgstr "אפשר לבחור מעל איזו כתף תוצב המצלמה."
 
 #. A row of Options > Controls with a number, only while the camera is behind the hero
 msgctxt "options.look_speed"
@@ -4981,8 +4981,8 @@ msgstr "מהירות המבט"
 
 #. Below the rows. The right stick of a controller, or a finger on the glass of a phone
 msgctxt "options.look_speed.help"
-msgid "How quickly the camera behind Link turns with the right stick, the mouse or a finger."
-msgstr "כמה מהר המצלמה שמאחורי לינק מסתובבת עם המקל הימני, העכבר או האצבע."
+msgid "How fast you look around with the right stick, mouse or touch."
+msgstr "כמה מהר המצלמה מסתובבת עם המקל הימני, העכבר או האצבע."
 
 #. A switch of Options > Controls, only while the camera is behind the hero: stick up and stick down change places
 msgctxt "options.look_invert"
@@ -4991,10 +4991,10 @@ msgstr "היפוך המבט"
 
 #. Below the rows
 msgctxt "options.look_invert.help"
-msgid "Up looks down and down looks up while the camera is behind Link."
-msgstr "כשהמצלמה מאחורי לינק, תנועה למעלה מטה את המבט למטה, ולהפך."
+msgid "Move up to look down and down to look up."
+msgstr "במבט מאחור, תנועה למעלה מטה את המבט למטה, ולהפך."
 
-#. A row of Options > Controls, only while the camera is above Link and the controller has a right stick
+#. A row of Options > Controls, only while the camera is above the hero and the controller has a right stick
 msgctxt "options.right_stick"
 msgid "Right stick"
 msgstr "מקל ימני"
@@ -5058,8 +5058,8 @@ msgid "Lantern on belt"
 msgstr "מנורה על החגורה"
 
 msgctxt "options.lantern.help"
-msgid "Link's lantern hangs on his belt while he carries it. His light stays the same either way."
-msgstr "המנורה של לינק תלויה על החגורה שלו כשהוא נושא אותה. האור זהה בשני המקרים."
+msgid "Show your lantern on your belt. Its light stays the same."
+msgstr "המנורה מוצגת על החגורה. עוצמת האור נשארת זהה בכל מקרה."
 
 #. Main menu, Options > Game. Optional daily check. Short switch label.
 msgctxt "options.check_updates"
