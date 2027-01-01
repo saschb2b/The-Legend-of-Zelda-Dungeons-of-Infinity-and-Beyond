@@ -147,10 +147,25 @@ int Files::custom_mode() const {
 #endif
 }
 
-bool Files::open_custom() const {
+bool Files::write_stream(const std::string& saves, std::string_view name, std::string_view text) {
+    fs::path folder = fs::u8path(saves).parent_path();
+    if (folder.empty()) folder = ".";
+    if (!plain_name(name) || !enter(folder, "Custom", true) || !enter(folder, "OBS", true)) return false;
+    const auto path = folder / fs::u8path(name);
+    // FileWriter normally follows links. Both the final and temporary names have to stay here.
+    const auto usable = [](const fs::path& file) {
+        std::error_code error;
+        return fs::symlink_status(file, error).type() == fs::file_type::not_found || ordinary(file, fs::file_type::regular);
+    };
+    if (!usable(path) || !usable(folder / fs::u8path(std::string(name) + ".new"))) return false;
+    std::string error;
+    return write_soon(path.u8string(), {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error);
+}
+
+bool Files::open_custom(bool stream) const {
     if (custom_mode() != 2) return false;
     fs::path folder = parent_of(*this);
-    if (!enter(folder, "Custom", !is_sealed())) return false;
+    if (!enter(folder, "Custom", !is_sealed()) || (stream && !enter(folder, "OBS", false))) return false;
     std::error_code error;
     const std::string path = fs::absolute(folder, error).generic_u8string();
     if (error || path.empty()) return false;

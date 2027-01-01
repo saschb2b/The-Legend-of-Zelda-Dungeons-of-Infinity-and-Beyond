@@ -1,0 +1,1 @@
+- **Show your adventure beside the game in OBS.** On a computer, turn on the OBS overlay in Options > Game to share the floor, challenges, attempts and records. Use the whole panel or pick the lines you want.

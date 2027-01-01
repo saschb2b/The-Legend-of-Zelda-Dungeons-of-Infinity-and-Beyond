@@ -41,6 +41,7 @@ NovaHours_Begin(undefined); //one that goes on brings its own weather (User_Load
 Time_PauseStart();
 
 var _Continues = global.Continue; //Link takes it back as soon as he is there
+NovaStream_Start(!_Continues);
 
 if(NovaStairs_Goes()){
 	NovaStairs_GoOn(); //to the beginning of the floor on which the program ended

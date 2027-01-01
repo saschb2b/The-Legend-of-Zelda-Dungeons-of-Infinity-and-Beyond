@@ -39,6 +39,37 @@ def check(home):
     assert first['path'] == "Hero's Path" and not first['challenges'] and not first['best'], first
     print('First adventure. Floor, place, path and session counts agree in both sources.')
 
+    play(home, '2 play 0\n16 floor 4\n211 quit\n340 play 0\n365 floor 1', 570)
+    again = snapshot(folder)
+    assert again['attempt'] == 'Attempt 2' and again['deepest'] == 'Deepest floor 4' and again['floor'] == 'Floor 1', again
+    print('A new adventure counts again and keeps the deepest floor.')
+    play(home, castle + '\n211 quit', 300)
+    assert not any(snapshot(folder).values())
+    print('The title clears all eight sources.')
+
+    play(home, castle + '\n190 call NovaOption_Set stream 0')
+    assert not any(snapshot(folder).values())
+    play(home, castle)
+    assert not any(snapshot(folder).values())
+    print('Switching off clears the sources and stays off on the next launch.')
+    play(home, '''2 play 0
+12 set global Users.0.Name PRIVATENAME
+12 set global Challenges.0 1
+12 set global Challenges.1 1
+16 floor 9
+180 set oHUD BossesDefeated 2
+180 set global Users.0.Stats.6 2812010000
+182 call NovaOption_Set stream 1''')
+    live = snapshot(folder)
+    assert live == dict(floor='Floor 9', location='Water Temple', path='Custom', challenges='No map\nNo food',
+                        attempt='Attempt 1', deepest='Deepest floor 9', bosses='Bosses 2', best='Best time 46:52.01'), live
+    assert not any(b'PRIVATENAME' in file.read_bytes() for file in folder.iterdir())
+    print('Switching on mid-run shows the challenges, bosses and record without the name.')
+    play(home, castle + '\n175 set global Users.0.Stats.6 2812010000\n180 set global NovaExplorer 1')
+    explore = snapshot(folder)
+    assert explore['path'] == "Explorer's Path" and not explore['best'], explore
+    print('Explorer skips the one-life record.')
+
 
 if __name__ == '__main__':
     fill_memory()
