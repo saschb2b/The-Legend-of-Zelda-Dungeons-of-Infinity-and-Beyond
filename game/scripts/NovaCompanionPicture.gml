@@ -111,9 +111,10 @@ function NovaCompanion_Faces(x, y, width, height, can) {
         } else if (verb == "item" && !carrying && Inventory_ItemIsEquiped) item = Inventory_EquipedItem;
         else if (verb == "sword") {
             if (carrying) label = NovaInventory_CanPutDown() ? Say("play.bag.drop") : "";
-            else if (global.Inventory.ItemData[ItemClass.Sword].Owns) item = {ItemClass: ItemClass.Sword, ItemIndex: global.Inventory.ItemData[ItemClass.Sword].Index};
+            else if (global.Inventory.ItemData[ItemClass.Sword].Index != -1) item = {ItemClass: ItemClass.Sword, ItemIndex: global.Inventory.ItemData[ItemClass.Sword].Index};
         }
-        var lit = can && label != "" && !(verb == "item" && item == undefined), alpha = lit || held ? 1 : 0.42;
+        var empty = (verb == "item" || (verb == "sword" && !carrying)) && item == undefined;
+        var lit = can && label != "" && !empty, alpha = lit || held ? 1 : 0.42;
         if (held) {
             NovaSoft_Draw(NovaSoft.Pool, px - 21, py - 21, 42, 42, NovaGold, 0.8);
             NovaUI_Fill(px - 8, py - 8, 16, 16, #211522, 1, 4);
