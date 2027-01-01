@@ -18,6 +18,7 @@ Pictures are whole frames of the game as a player sees it, in `docs/images/TAG/`
 
 - [Playing on your system](../PLATFORMS.md): files, first start, updates, saves.
 - [Updating from a 3.0 beta](pre-releases.md)
+- [3.4.0](v3.4.0.md): Keep your map and bags on a second Android screen and share keys in public games.
 - [3.3.1](v3.3.1.md): Find a public game for up to 32 players, choose from nine more languages and keep names and invitations off your stream.
 - [3.3.0](v3.3.0.md): Try Explorer's Path, give a friend rupees, throw a tower of players and play in Hebrew.
 - [3.2.0](v3.2.0.md): Bring your own music and outfits, try clearer menus, see more of the room and play on Xbox Series X and S.

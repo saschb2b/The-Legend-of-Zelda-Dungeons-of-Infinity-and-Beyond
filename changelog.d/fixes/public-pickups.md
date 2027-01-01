@@ -1,1 +1,0 @@
-- **In a public game, keys from chests and shops now count for everyone on the floor.** You can run through a cluster of hearts and rupees in one pass. Other players move more smoothly while the game confirms a pickup.
