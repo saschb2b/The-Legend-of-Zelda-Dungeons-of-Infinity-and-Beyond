@@ -4599,8 +4599,8 @@ msgstr "ゲームを探す"
 
 #. Hint below Find a game. No invitation needed, one short line.
 msgctxt "open.find.detail"
-msgid "Play with others without a code."
-msgstr "合言葉なしでほかの人と遊べます。"
+msgid "Up to 32 players. No code needed."
+msgstr "最大32人。合言葉は不要です。"
 
 #. Confirm public matchmaking before contacting Epic. Above the privacy notice.
 msgctxt "open.public"

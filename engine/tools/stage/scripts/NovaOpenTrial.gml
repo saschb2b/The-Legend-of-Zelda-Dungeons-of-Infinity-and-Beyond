@@ -5,6 +5,12 @@ function NovaOpen_Fixture(row = 0, willing = true, point = 0) {
     global.NovaOpenGame.mark = point;
 }
 
+// Draw the public consent page without giving this test a socket or starting a search.
+function NovaOpen_Notice() {
+    if (!instance_exists(oMenu) || oMenu.Page != "together" || beyond_open_info(NovaOpenField.Available)) throw "expected an offline menu";
+    with (oMenu) NovaOpen_Go("open-ask");
+}
+
 // The parent cuts the connection at the guest's own transaction or actual room
 // transition. This works even if one of the games takes longer to start.
 function NovaOpen_Watch() {

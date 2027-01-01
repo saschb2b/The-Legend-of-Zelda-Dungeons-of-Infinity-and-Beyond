@@ -120,7 +120,7 @@ New Nintendo 3DS supports one player only.
 
 **Touch buttons with a controller.** Tap during play to bring back the buttons. Tapping a menu still chooses what you touch. On Android the screen and your controller play the same hero. Press a button or push a stick on your controller to hide the touch buttons again. A friend can join with another controller. On other touch screens a friend can also join by using the touch buttons while you play with the controller.
 
-**Looking for a group?** In an internet build, choose **Online co-op > Find a game**. You can play with strangers without sharing a code. Decide whether to team up for bosses and whether you can host. Choose **Yes** to hosting if you're happy to start a dungeon or take over when someone leaves. Choose **No** to join as a guest. If no host is available you can still start a game from there.
+**Looking for a group?** In an internet build, choose **Online co-op > Find a game**. Up to 32 people can play together, including the host. You don’t need a code. Decide whether to team up for bosses and whether you can host. Choose **Yes** to hosting if you're happy to start a dungeon or take over when someone leaves. Choose **No** to join as a guest. If no host is available you can still start a game from there.
 
 A public dungeon has up to 32 places, including the host. A volunteer with a current copy can keep it going after the host leaves. Without one it ends. This is a temporary adventure. Your regular saves, name, music and custom outfit stay on your device.
 

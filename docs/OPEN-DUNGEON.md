@@ -87,12 +87,12 @@ Two Linux games drew every frame at 640 × 480 with Mesa llvmpipe and one softwa
 
 | Games in the hall | Median interval | 95th percentile | Within 33 ms |
 | --- | ---: | ---: | ---: |
-| Two games, host | 34.01 ms | 44.00 ms | 148 of 342 |
-| Two games, guest | 33.41 ms | 42.60 ms | 162 of 342 |
-| Two games and 30 native peers, host | 30.94 ms | 43.68 ms | 220 of 342 |
-| Two games and 30 native peers, guest | 30.39 ms | 42.74 ms | 241 of 342 |
+| Two games, host | 21.70 ms | 23.50 ms | 342 of 342 |
+| Two games, guest | 21.58 ms | 23.24 ms | 342 of 342 |
+| Two games and 30 native peers, host | 23.56 ms | 25.57 ms | 342 of 342 |
+| Two games and 30 native peers, guest | 23.24 ms | 25.01 ms | 341 of 342 |
 
-Both trials missed the goal of 95% within 33 ms. The host’s 95th percentile fell by 0.32 ms with the extra peers and the guest’s rose by 0.14 ms. Two runs on a shared PC cannot distinguish changes this small from other work on the machine. These figures do not set a public capacity.
+Both trials met the goal of 95% within 33 ms on this run. An earlier run on a shared machine missed it, with 95th percentiles between 42.60 and 44.00 ms. The two rendered games share a computer and the extra peers use loopback. A live test would also need to measure the relay and players on different machines.
 
 ## Measured native traffic
 

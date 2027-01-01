@@ -4697,8 +4697,8 @@ msgstr "Buscar partida"
 
 #. Hint below Find a game. No invitation needed, one short line.
 msgctxt "open.find.detail"
-msgid "Play with others without a code."
-msgstr "Juega con otros sin código."
+msgid "Up to 32 players. No code needed."
+msgstr "Hasta 32 jugadores. Sin código."
 
 #. Confirm public matchmaking before contacting Epic. Above the privacy notice.
 msgctxt "open.public"
