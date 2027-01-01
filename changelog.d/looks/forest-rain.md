@@ -1,0 +1,1 @@
+- **Hear rain patter on the leaves from the title into the forest.** The same drops sound softer in a village shower. In the classic view each streak ends in a glint and the splashes scatter into tiny beads.
