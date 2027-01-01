@@ -369,7 +369,7 @@ def compare_additions(build, reference):
                         for to_x in range(width + 2 * border_x):
                             pixel = part.getpixel((min(max(to_x - border_x, 0), width - 1), min(max(to_y - border_y, 0), height - 1)))
                             page.putpixel((left + to_x, top + to_y), pixel)
-                check(page.tobytes() == pages[item['page']].tobytes(), f'{name}: pixels of its page')
+            check(page.tobytes() == pages[item['page']].tobytes(), f'{name}: pixels of its page')
             changed = item['page']
 
     # Everything else is as it was. The new pictures were looked at one by one, and so were the new pages.
