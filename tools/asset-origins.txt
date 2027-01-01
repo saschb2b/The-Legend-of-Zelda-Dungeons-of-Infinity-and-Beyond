@@ -54,7 +54,7 @@ beyond engine/tools/arcade_fair.py game/pictures/sNovaFair_Shining.png game/pict
 beyond engine/tools/arcade_fair.py game/pictures/sNovaFair_Tower.png game/pictures/sNovaFair_Tray.png
 beyond engine/tools/arcade_fair.py game/pictures/sNovaFair_Wing.png
 beyond engine/tools/arcade_light.py game/pictures/sNovaArcade_Light.png
-licensed game/setup/LICENSE.txt game/setup/letters.png game/pictures/sNovaSerif.png game/pictures/sNovaSans.png
+licensed game/setup/LICENSE.txt game/pictures/sNovaSerif.png game/pictures/sNovaSans.png
 licensed game/buttons/LICENSE.txt game/touch/controls.png
 zelda-derived game/pictures/sLinkCharacter_Link_Xmas.png game/pictures/sLinkCharacter_Link_Xmas.png
 beyond engine/tools/forest_rain.py game/sounds/Sound_NovaRain.ogg game/sounds/Sound_NovaRainLeaves.ogg game/sounds/Sound_NovaRainGrass.ogg game/sounds/Sound_NovaRainGround.ogg

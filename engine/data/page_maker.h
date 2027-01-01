@@ -12,6 +12,9 @@ namespace beyond {
 // no drawing calls, because draw/ puts all pages together on one large texture.
 int add_picture(Game& game, const Pixels& sheet, int x, int y, int width, int height);
 
+// A frame from an original sheet, with its empty margins restored. Returns -1 if the rectangle does not fit.
+int add_frame(Game& game, const Pixels& sheet, const Game::TextureItem& item);
+
 // The same for pictures that stay together. The first one gives a page to a whole sheet and returns its number in Game::textures.
 // draw/ makes a texture of its own of it. The second one returns the number of a picture on it.
 int add_sheet(Game& game, Pixels sheet);
