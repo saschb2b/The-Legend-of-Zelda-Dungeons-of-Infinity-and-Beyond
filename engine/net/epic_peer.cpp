@@ -1,4 +1,5 @@
 #include "net/epic_room.h"
+#include "net/epic_open.h"
 
 #ifdef BEYOND_EOS
 
@@ -38,7 +39,7 @@ void Room::watch() {
     status = sdk.Connect_AddNotifyLoginStatusChanged(connect, &change, this, [](const EOS_Connect_LoginStatusChangedCallbackInfo* event) {
         Room& self = room(event->ClientData);
         if (event->LocalUserId != self.me || event->CurrentStatus == EOS_ELoginStatus::EOS_LS_LoggedIn) return;
-        if (self.state != State::kOff && self.state != State::kFailed) self.stop(Why::kNoConnection);
+        if (self.dungeon || (self.state != State::kOff && self.state != State::kFailed)) self.stop(Why::kNoConnection);
         self.me = nullptr;
     });
 
@@ -122,6 +123,7 @@ void Room::unwatch() {
 
 void Room::changed(const EOS_Lobby_LobbyMemberStatusReceivedCallbackInfo& event) {
     using Change = EOS_ELobbyMemberStatus;
+    if (dungeon) return dungeon->changed(event);
     if (retiring || lobby.empty() || !event.LobbyId || lobby != event.LobbyId) return;
     const auto id = event.TargetUserId;
     if (event.CurrentStatus == Change::EOS_LMS_JOINED) {

@@ -49,6 +49,11 @@ function NovaMenu_Init() {
     NameCell = 0;
     NameNotice = "";
     NovaMenu_RestorePlayer();
+    if (global.NovaOpenReturn != "") {
+        NovaMenu_Go("together", 0);
+        NovaOpen_Go(global.NovaOpenReturn);
+        global.NovaOpenReturn = "";
+    }
     input_clear_momentary(true);
 }
 

@@ -218,6 +218,47 @@ void lose_backup(bool both_loaded) {
     check(buyer.answer() == -1 && hero.purse == 10 && hero.bag.at(36) == 1, "the charge and purchase survive exactly once");
 }
 
+// The EOS lobby holds no per-sale journal. Every advertised replacement must
+// have loaded a change before a receipt can become visible in that mode.
+void public_receipts() {
+    Lobby lobby;
+    Peer host, first, last;
+    for (Id i = 1; i <= 3; ++i) lobby.join(i, true);
+    for (auto* peer : {&host, &first, &last}) peer->require_all_backups();
+    host.notice(lobby, 1);
+    first.notice(lobby, 2);
+    last.notice(lobby, 3);
+    const auto play = [&](bool deliver_last) {
+        for (auto* peer : {&host, &first, &last}) {
+            peer->step({kRooms, 30, 30});
+            for (const auto& mail : peer->outgoing) {
+                if (!deliver_last && mail.first == 3 && mail.second.front() == kPackedState) continue;
+                auto& target = mail.first == 1 ? host : mail.first == 2 ? first : last;
+                target.receive(peer->local(), mail.second);
+            }
+            peer->outgoing.clear();
+        }
+    };
+    for (int tick = 0; tick < 12; ++tick) play(true);
+    check(first.ask({Act::kDrop, 0, kRooms, 30 + 30 * 2048, 40, 60}), "public guest requests a drop");
+    for (int tick = 0; tick < 20; ++tick) play(false);
+    check(first.copy().change > last.copy().change && !first.answer(), "one stale volunteer holds back the receipt");
+    for (int tick = 0; tick < 30; ++tick) play(true);
+    check(first.answer() == 1 && first.copy().change == last.copy().change, "all replacements own the public receipt");
+    // Even the host's game view cannot add a peer to the authenticated roster.
+    for (int tick = 0; tick < 3; ++tick) host.step({kRooms, 30, 30});
+    bool attempted = false;
+    for (auto& mail : host.outgoing) {
+        if (mail.first != 2 || mail.second.front() == kPackedState || mail.second.size() < 16) continue;
+        mail.second[mail.second.size() - 16] = 77;  // final nearby actor, outside this roster
+        first.receive(1, mail.second);
+        attempted = true;
+    }
+    check(attempted && !first.view().others.count(77), "only authenticated aliases in a room view");
+    const auto revision = lobby.revision;
+    check(last.loaded(revision) && !last.loaded(revision + 1), "only a copy for this membership qualifies");
+}
+
 void simultaneous() {
     Lobby lobby;
     std::array<Peer, kSeats> players;
@@ -278,6 +319,7 @@ int main() {
     lifetime();
     rules();
     simultaneous();
+    public_receipts();
     lose_backup(false);
     lose_backup(true);
     for (int i = 0; i < 100; ++i) transfer(i % 2 != 0, (i / 2) % 12);

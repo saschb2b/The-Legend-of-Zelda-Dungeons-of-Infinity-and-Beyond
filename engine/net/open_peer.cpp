@@ -45,6 +45,7 @@ bool Peer::notice(const Membership& service, Id local) {
     const bool founder = !roster_.run && service.owner == local && service.term == 1;
     const bool holding = service.owner == local && service.members.at(local).willing && copy_.id == service.run;
     if (service.owner == local && ((!founder && !holding) || copy_.change < service.committed)) return false;
+    if (service.revision != roster_.revision) view_.others.clear();
     if (service.term != roster_.term) {
         view_ = {};
         retiring_ = false;
@@ -101,7 +102,7 @@ void Peer::receive(Id from, const Packet& packet) {
         in.get() != roster_.revision || !roster_.present(from, in.get())) return;
     const auto kind = static_cast<Kind>(in.get());
     const auto total = in.get(), offset = in.get();
-    if (!total || total > kCopy || offset >= total || packet.size() - kHeader != std::min<uint32_t>(kPart, total - offset)) return;
+    if (!total || total > kCopy || offset >= total || offset % kPart || packet.size() - kHeader != std::min<uint32_t>(kPart, total - offset)) return;
     if (from == roster_.owner) {
         if (kind != Kind::kView && kind != Kind::kCheckpoint) return;
         if (kind == Kind::kCheckpoint && !roster_.members.at(local_).willing) return;
@@ -129,6 +130,7 @@ void Peer::receive(Id from, const Packet& packet) {
         if (!in.done() || tick != stamp_ || change != sending_ || digest != digest_ ||
             std::find(targets.begin(), targets.end(), from) == targets.end()) return;
         loaded_.insert(from);
+        if (all_backups_ && loaded_.size() != targets.size()) return;
         waiting_ = false;
         confirmed_ = sending_;
         sent_.clear();
@@ -147,7 +149,13 @@ void Peer::receive(Id from, const Packet& packet) {
 
 void Peer::accept(Kind kind, const Packet& body) {
     if (kind == Kind::kView) {
-        if (view_.read(body)) silent_ = 0;
+        View next;
+        if (!next.read(body) || !next.pack || next.tick < view_.tick || next.last < view_.last) return;
+        for (const auto& other : next.others) {
+            if (other.first == local_ || !roster_.members.count(other.first)) return;
+        }
+        view_ = std::move(next);
+        silent_ = 0;
         return;
     }
     Run candidate;
@@ -155,6 +163,7 @@ void Peer::accept(Kind kind, const Packet& body) {
         candidate.change < copy_.change || !candidate.heroes.count(local_)) return;
     for (const auto& member : roster_.members) if (!candidate.heroes.count(member.first)) return;
     copy_ = std::move(candidate);
+    copy_revision_ = roster_.revision;
     Write ack;
     ack.put(copy_.tick);
     ack.put(copy_.change);

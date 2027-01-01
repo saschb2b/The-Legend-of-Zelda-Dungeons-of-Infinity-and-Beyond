@@ -155,6 +155,7 @@ bool Session::read_code(std::string_view text, Meeting::Code& code) {
 void Session::use(std::unique_ptr<Meeting> meeting) { meeting_ = std::move(meeting); }
 
 void Session::invite(const std::string& name, int most) {
+    if (meeting_ && meeting_->in_dungeon()) return;
     played_ = reported_ = false;
     most_ = most;
     failed_ = Meeting::Why::kNothing;
@@ -168,6 +169,7 @@ void Session::invite(const std::string& name, int most) {
 }
 
 void Session::join(Meeting::Code code, const std::string& name, int most) {
+    if (meeting_ && meeting_->in_dungeon()) return;
     most_ = most;
     host_ = false;
     name_ = name;
@@ -302,8 +304,11 @@ const char* Session::state() const {
 }
 
 const char* Session::why() const {
+    return why(failed_ == Meeting::Why::kNothing && meeting_ ? meeting_->why() : failed_);
+}
+
+const char* Session::why(Meeting::Why reason) {
     constexpr const char* names[] = {"", "not_here", "no_connection", "no_answer", "no_game", "other_version", "full", "refused", "gone", "runtime", "blocked", "permission"};
-    const auto reason = failed_ == Meeting::Why::kNothing && meeting_ ? meeting_->why() : failed_;
     return names[static_cast<int>(reason)];
 }
 

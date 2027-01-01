@@ -1,4 +1,4 @@
-# Opt-in local trial of the open dungeon.
+# Open dungeon, separate from private invitations.
 msgid ""
 msgstr ""
 "Language: en\n"
@@ -10,15 +10,11 @@ msgstr ""
 msgctxt "open.title"
 msgid "Open dungeon"
 
-#. Below the trial choices
-msgctxt "open.trial"
-msgid "Local trial. No internet connection."
-
 #. While waiting for the host
 msgctxt "open.wait"
 msgid "Looking for a host…"
 
-#. When a trial dungeon cannot be joined
+#. When a dungeon cannot be joined
 msgctxt "open.failed"
 msgid "This dungeon is full or needs a host."
 
@@ -34,7 +30,7 @@ msgid "Ember"
 msgctxt "open.frost"
 msgid "Frost"
 
-#. Ask before entering the local trial. Public play is still off.
+#. The local test uses no public service.
 msgctxt "open.consent"
 msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
 
@@ -42,6 +38,30 @@ msgid "Share a dungeon with other players on this computer? Trial progress can b
 msgctxt "open.team"
 msgid "Join up to three other players for bosses? Choose No to fight alone."
 
-#. Separate consent for hosting and backing up. No joins as a guest only.
+#. Third row under Online co-op. Automatic public matching, one line.
+msgctxt "open.find"
+msgid "Find a game"
+
+#. Hint below Find a game. No invitation needed, one short line.
+msgctxt "open.find.detail"
+msgid "Play with others without a code."
+
+#. Confirm public matchmaking before contacting Epic. Above the privacy notice.
+msgctxt "open.public"
+msgid "Play with strangers? Your regular saves stay separate."
+
+#. Ask separately about hosting and keeping a backup. No means guest only.
 msgctxt "open.host"
-msgid "Host or keep a backup? Your device may take over if the host leaves. Choose No to join only as a guest."
+msgid "Host if needed? You can start a game or take over if the host leaves. Choose No to join only as a guest."
+
+#. A guest found no game. Yes allows starting a new public game.
+msgctxt "open.empty"
+msgid "No host found. Start a game others can join?"
+
+#. Shown after losing a public game without a successor.
+msgctxt "open.ended"
+msgid "The game ended. Your regular save is unchanged."
+
+#. Pause heading. Number of players in the whole public dungeon, including you.
+msgctxt "open.players"
+msgid "Open dungeon · {count}/32"

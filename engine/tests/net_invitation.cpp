@@ -15,6 +15,7 @@ std::unique_ptr<Meeting> both() { return invitation(home_meeting(kHouse), home_m
 
 void together() {
     auto host = both();
+    check(!host->can_open_dungeon() && !host->open_dungeon(true, true), "two local lines cannot find public games");
     host->allow_internet(true);
     host->invite("Host", 4);
     const auto code = host->code();

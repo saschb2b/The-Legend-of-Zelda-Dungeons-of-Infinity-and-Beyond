@@ -1,10 +1,12 @@
 // With no arguments this test never goes online. Use separate homes for the two live players.
 #include "net/epic.h"
+#include "net/open_game.h"
 #include "tests/system_checks.h"
 #ifdef BEYOND_EOS
 #include "tests/net_epic_live.h"
 #include "tests/net_epic_service.h"
 #include "tests/net_epic_open.h"
+#include "tests/net_epic_pair.h"
 #endif
 
 #include <algorithm>
@@ -144,7 +146,14 @@ int main(int argc, char** argv) {
 #endif
         const auto game = epic_meeting("missing-file-for-epic-test.ini");
         check(!epic_available("missing-file-for-epic-test.ini"), "unconfigured program");
+        check(game->can_open_dungeon() == epic_compiled() && !game->open_dungeon(false, true),
+              "offering or declining a public game never needs a login");
         game->step(0);
+        const auto open = game->open_dungeon(true, false);
+        game->step(0.5);
+        check((!epic_compiled() && !open) ||
+                  (epic_compiled() && open && open->stopped && open->why == Why::kNotInThisProgram),
+              "missing settings stop a consented search without a private invitation");
         check(game->state() == State::kOff && !game->take_wire(), "off at start");
         game->invite("Host", 2);
         game->step(1);
@@ -160,6 +169,10 @@ int main(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--online")) return check_epic();
     if (argc < 4 || std::strcmp(argv[1], "--online")) return 2;
 #ifdef BEYOND_EOS
+    if (!std::strcmp(argv[3], "open-host") || !std::strcmp(argv[3], "open-guest")) {
+        if (argc != 5) return 2;
+        return epic::test::open_pair(argv[2], argv[4], !std::strcmp(argv[3], "open-host"), pump, seconds);
+    }
     if (!std::strcmp(argv[3], "four")) {
         Meeting::Code things{};
         if (argc != 4 && (argc != 6 || argv[4][0] < '1' || argv[4][0] > '4' || argv[4][1] || !read_code(argv[5], things))) return 2;

@@ -16,8 +16,19 @@ public:
         return state != State::kFailed && (!host_ || state != State::kOff);
     }
     bool online() const override { return internet_ && internet_->state() != State::kFailed; }
+    bool can_open_dungeon() const override { return internet_ && internet_->can_open_dungeon(); }
+    bool in_dungeon() const override { return internet_ && internet_->in_dungeon(); }
+    std::shared_ptr<dungeon::OpenGame> open_dungeon(bool consent, bool willing) override {
+        if (!consent || !can_open_dungeon() || in_dungeon() || (state() != State::kOff && state() != State::kFailed)) return {};
+        leave();
+        return internet_->open_dungeon(consent, willing);
+    }
     void allow_internet(bool yes) override {
         if (!internet_) return;
+        if (in_dungeon()) {
+            allowed_ = yes;
+            return;
+        }
         const bool retry = yes && host_ && !online();
         if (allowed_ == yes && !retry) return;
         allowed_ = yes;
@@ -27,6 +38,7 @@ public:
     }
 
     void invite(const std::string& name, int most, const Code* shared) override {
+        if (in_dungeon()) return;
         leave();
         host_ = true;
         name_ = name;
@@ -36,6 +48,7 @@ public:
         if (allowed_) internet_->invite(name, most_, at_home() ? &code_ : nullptr);
     }
     void join(const Code& code, const std::string& name) override {
+        if (in_dungeon()) return;
         leave();
         name_ = name;
         code_ = code;

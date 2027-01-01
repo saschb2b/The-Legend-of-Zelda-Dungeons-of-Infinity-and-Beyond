@@ -140,6 +140,7 @@ acts AU: beyond_party_window/0-3
 looks A: beyond_party_cells/3 beyond_party_seams/0 beyond_party_left_over/0 beyond_party_goals/0
 looks AU: beyond_party_part/1
 
+looks T: beyond_open_why/0
 looks R: beyond_open_info/1 beyond_open_other/2 beyond_open_route/1 beyond_open_damage/1
 acts R: beyond_open_enter/2 beyond_open_ask/5 beyond_open_answer/0
 acts U: beyond_open_step/5 beyond_open_leave/0 beyond_open_mark/1 beyond_open_finish/0

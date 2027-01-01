@@ -30,20 +30,27 @@ function NovaTogether_Title() {
     return beyond_net_internet() ? Say("together.title") : Say("together.lan");
 }
 
-function NovaTogether_DrawChoice() {
+function NovaTogether_DrawChoice(publicPlay = false) {
     var words = [Say("together.invite"), Say("together.join")], help = [Say("together.share"), Say("together.enter")];
+    if (publicPlay) {
+        array_push(words, Say("open.find"));
+        array_push(help, Say("open.find.detail"));
+    }
     var note = NovaMenu_Block(beyond_net_internet() ? Say("together.network") : Say("together.home"), 302, 42, 0.95, 15);
-    var step = max(53, NovaMenu_Finger()), high = 2 * step + note.height + 42, top = 112 - high / 2, first = top + 10;
+    var step = publicPlay ? 54 : max(53, NovaMenu_Finger());
+    var high = publicPlay ? 3 * step + 20 : 2 * step + note.height + 42, top = 112 - high / 2, first = top + 10;
     NovaUI_Panel(35, top, 330, high);
-    for (var i = 0; i < 2; i++) {
+    for (var i = 0; i < array_length(words); i++) {
         var py = first + i * step;
         NovaUI_Text(200, py + 6, words[i], NovaUI_Fitting(words[i], 278, 1.25), Focus == i ? NovaWhite : NovaCream, 0.5);
         NovaUI_Text(200, py + 27, help[i], NovaUI_Fitting(help[i], 278, 0.95), NovaQuiet, 0.5);
         NovaTap_Row(i, 45, py, 310, step);
     }
     NovaMenu_Cursor(47, first + 2 + Focus * step, 306, step - 4);
-    NovaUI_Line(61, first + 2 * step + 6, 278, 0.8, NovaGold);
-    NovaMenu_DrawBlock(note, 200, first + 2 * step + 16, NovaCream, 0.5);
+    if (!publicPlay) {
+        NovaUI_Line(61, first + 2 * step + 6, 278, 0.8, NovaGold);
+        NovaMenu_DrawBlock(note, 200, first + 2 * step + 16, NovaCream, 0.5);
+    }
     NovaMenu_Hints([NovaHint_Select()]);
 }
 

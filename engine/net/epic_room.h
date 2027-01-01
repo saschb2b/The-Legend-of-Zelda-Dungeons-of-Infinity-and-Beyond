@@ -27,6 +27,8 @@ struct Peer {
     std::deque<std::vector<uint8_t>> packets;
 };
 
+class OpenDungeon;
+
 struct Room {
     explicit Room(const std::string& path, Sdk& service = library()) : sdk(service), file(path) {}
     ~Room();
@@ -42,6 +44,9 @@ struct Room {
     EOS_ProductUserId me = nullptr;
     int most = 0;
     std::array<Peer, 4> peers;
+    // One device, but never a private wire and a public dungeon at the same time.
+    std::shared_ptr<OpenDungeon> dungeon;
+    bool test_pair = false;  // test_net_epic only, separate discovery namespace and two places
     std::array<EOS_ProductUserId, 3> early{};
     EOS_HLobbySearch search = nullptr;
     EOS_NotificationId renew = 0, status = 0, member = 0, request = 0, established = 0, closed = 0;

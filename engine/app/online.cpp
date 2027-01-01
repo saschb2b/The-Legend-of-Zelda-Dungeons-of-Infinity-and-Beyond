@@ -14,6 +14,7 @@
 #include "net/home.h"
 #include "net/invitation.h"
 #include "net/nearby.h"
+#include "net/open_game.h"
 
 namespace beyond {
 
@@ -77,7 +78,10 @@ bool Play::catching_up() const {
     return packets && packets->catching_up();
 }
 
-bool Play::meeting() const { return engine_->session.active(); }
+bool Play::meeting() const {
+    const auto& game = engine_->open_dungeon;
+    return engine_->session.active() || (game && !game->stopped && !engine_->options.together_test);
+}
 
 void Play::flush_online() {
     if (meeting()) engine_->session.flush(Clock::now());
@@ -95,6 +99,11 @@ bool Play::before_input(int64_t number) {
     Engine& engine = *engine_;
     Session& session = engine.session;
     const auto& options = engine.options;
+    // Only the service pump is shared. No private snapshots, outfits or device names here.
+    if (engine.open_dungeon) {
+        session.step(Clock::now(), true);
+        return true;
+    }
     const auto& wish = options.together;
     if (!wish.empty() && !invited_ && number >= 240) {
         invited_ = true;

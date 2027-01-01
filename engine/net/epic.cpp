@@ -40,6 +40,7 @@ std::unique_ptr<Meeting> epic_meeting(const std::string&, uint32_t) { return std
 #else
 
 #include "net/epic_room.h"
+#include "net/epic_open.h"
 #include "core/log.h"
 
 #include <SDL_stdinc.h>
@@ -79,10 +80,24 @@ struct EpicWire final : Wire {
 
 struct EpicMeeting final : Meeting {
     explicit EpicMeeting(std::shared_ptr<Room> room) : link(std::move(room)) {}
-    ~EpicMeeting() override { leave(); }
+    ~EpicMeeting() override {
+        if (in_dungeon()) link->dungeon->stop(Why::kNothing);
+        leave();
+    }
 
     std::shared_ptr<Room> link;
 
+    bool can_open_dungeon() const override { return true; }
+    bool in_dungeon() const override { return link->dungeon && !link->dungeon->stopped; }
+    std::shared_ptr<dungeon::OpenGame> open_dungeon(bool consent, bool willing) override {
+        if (!consent || link->starting || link->busy || link->retiring || !link->lobby.empty() ||
+            (link->dungeon && !link->dungeon->drained()) || (link->state != State::kOff && link->state != State::kFailed)) return {};
+        link->dungeon = std::make_shared<OpenDungeon>(*link, willing);
+        link->state = State::kOff;
+        link->why = Why::kNothing;
+        link->starting = true;
+        return link->dungeon;
+    }
     void step(double now) override { link->step(now); }
     void invite(const std::string& name, int most, const Code* shared) override {
         link->most = most;
@@ -90,7 +105,7 @@ struct EpicMeeting final : Meeting {
         link->start(State::kAsking, shared ? *shared : Code{}, name);
     }
     void join(const Code& code, const std::string& name) override { link->start(State::kLooking, code, name); }
-    void leave() override { link->stop(); }
+    void leave() override { if (!in_dungeon()) link->stop(); }
     Code code() const override { return link->code; }
 
     Peer* guest(int place) const {
@@ -154,6 +169,7 @@ struct EpicMeeting final : Meeting {
 std::unique_ptr<Meeting> meeting(std::shared_ptr<Room> link) { return std::make_unique<EpicMeeting>(std::move(link)); }
 
 Room::~Room() {
+    if (dungeon) dungeon->shutdown();
     if (!platform) return;
     unwatch();
     if (search) sdk.LobbySearch_Release(search);
@@ -162,6 +178,7 @@ Room::~Room() {
 }
 
 void Room::start(State first, Code things, const std::string& player) {
+    if (dungeon && !dungeon->stopped) return;
     stop();
     state = first;
     code = things;
@@ -173,6 +190,10 @@ void Room::step(double seconds) {
     if (seconds == now) return;  // the meeting and the wire share a clock
     now = seconds;
     if (platform) sdk.Platform_Tick(platform);
+    if (dungeon && dungeon->stopped) {
+        if (!dungeon->drained()) return;
+        dungeon.reset();
+    }
     if (retiring || (starting && renewing)) return;
     if (starting) {
         starting = false;
@@ -182,6 +203,11 @@ void Room::step(double seconds) {
         began = now;
         deadline = now + 30;
         begin();
+    }
+    if (dungeon) {
+        if (deadline != 0 && now >= deadline) stop(Why::kNoAnswer);
+        else dungeon->pump();
+        return;
     }
     if (again != 0 && now >= again) {
         again = 0;
@@ -197,6 +223,10 @@ void Room::step(double seconds) {
 }
 
 void Room::stop(Why reason) {
+    if (dungeon && !dungeon->stopped) {
+        dungeon->stop(reason);
+        reason = Why::kNothing;
+    }
     state = reason == Why::kNothing ? State::kOff : State::kFailed;
     why = reason;
     starting = false;
@@ -239,7 +269,7 @@ void Room::begin() {
         p2p = sdk.Platform_GetP2PInterface(platform);
     }
     const char* relay_only = SDL_getenv("BEYOND_TEST_ONLINE_RELAY");
-    if (relay_only && std::string_view(relay_only) == "1") {
+    if (!dungeon && relay_only && std::string_view(relay_only) == "1") {
         EOS_P2P_SetRelayControlOptions control{};
         control.ApiVersion = EOS_P2P_SETRELAYCONTROL_API_LATEST;
         control.RelayControl = EOS_ERelayControl::EOS_RC_ForceRelays;
@@ -276,7 +306,7 @@ void Room::login() {
         if (self.renewing) {
             self.renewing = false;
             if (event->ResultCode != Result::EOS_Success || self.me != event->LocalUserId) {
-                if (!self.retiring && self.state != State::kOff && self.state != State::kFailed) self.stop(Why::kNoConnection);
+                if (!self.retiring && (self.dungeon || (self.state != State::kOff && self.state != State::kFailed))) self.stop(Why::kNoConnection);
                 self.me = nullptr;
             }
         } else if (event->ResultCode == Result::EOS_InvalidUser && !self.retiring) {
@@ -298,6 +328,11 @@ void Room::ready(EOS_ProductUserId user) {
     if (!member || !request || !established || !closed || !renew || !status) {
         unwatch();
         return stop(Why::kNoAnswer);
+    }
+    if (dungeon) {
+        deadline = 0;
+        dungeon->begin();
+        return;
     }
     if (host) create();
     else find();

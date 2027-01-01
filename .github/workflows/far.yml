@@ -4,20 +4,27 @@ name: Two homes
 on:
   workflow_dispatch:
     inputs:
+      open_dungeon:
+        description: Test public matching and handoff with two temporary devices instead of a friend code
+        type: boolean
+        default: false
       run:
         description: The run of Checks whose AppImage plays, its number is in the address
-        required: true
+        required: false
       code:
         description: The code of the invitation, four numbers such as 0-5-11-3
-        required: true
+        required: false
 permissions:
   actions: read
   contents: read
 jobs:
   guest:
+    if: ${{ !inputs.open_dungeon }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - name: Require the invitation and its build
+        run: jq -e '(.inputs.run | test("^[0-9]+$")) and (.inputs.code | test("^[0-9]+(-[0-9]+){3}$"))' "$GITHUB_EVENT_PATH" >/dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -44,3 +51,35 @@ jobs:
           name: guest
           path: guest.txt
           retention-days: 1
+
+  open-dungeon:
+    if: inputs.open_dungeon
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/online
+        with:
+          key: ${{ secrets.EOS_SDK_DEPLOY_KEY }}
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev libegl-dev libgles-dev
+      - name: Configure the usual online client
+        env:
+          EOS_PRODUCT_ID: ${{ secrets.EOS_PRODUCT_ID }}
+          EOS_SANDBOX_ID: ${{ secrets.EOS_SANDBOX_ID }}
+          EOS_DEPLOYMENT_ID: ${{ secrets.EOS_DEPLOYMENT_ID }}
+          EOS_CLIENT_ID: ${{ secrets.EOS_CLIENT_ID }}
+          EOS_CLIENT_SECRET: ${{ secrets.EOS_CLIENT_SECRET }}
+        run: cmake -S engine -B build -G Ninja -DBEYOND_EOS="${BEYOND_EOS:?Missing online SDK}"
+      - name: Check the service adapter offline first
+        run: |
+          cmake --build build --target test_net_epic --parallel 2
+          cp "$BEYOND_EOS/Bin/libEOSSDK-Linux-Shipping.so" build/
+          build/test_net_epic
+          build/test_net_epic --online
+      - name: Match, play and pass the dungeon to the guest
+        run: python3 engine/tests/epic_open.py build --online

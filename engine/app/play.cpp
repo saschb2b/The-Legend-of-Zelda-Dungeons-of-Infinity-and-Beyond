@@ -21,6 +21,7 @@
 #include "library/engine.h"
 #include "library/library.h"
 #include "library/view.h"
+#include "net/open_game.h"
 #include "script/native_code.h"
 #include "system/app_folder.h"
 #include "system/device.h"
@@ -297,9 +298,20 @@ void Play::stop() {
     if (warm_) warm_->stop();  // no shared resources: let the last saves reach the disk before waiting for this driver
     drawing_.graphics.resume();
     room_drawings_.stop();
+    // A window close can skip the departure page. Give the next host a short chance to take over.
+    if (const auto& game = engine_->open_dungeon; game && !game->stopped) {
+        game->leave();
+        const double until = Clock::now() + 0.5;
+        while (!game->stopped && !engine_->options.together_test && Clock::now() < until) {
+            engine_->session.step(Clock::now());
+            if (!game->stopped) game->step({});
+            if (!game->stopped) Clock::sleep(0.01);
+        }
+    }
     engine_->session.leave();
     if (begun_) keep_quality(*engine_);
     if (begun_) engine_->world.stop();
+    engine_->finish_open_dungeon();  // shutdown scripts must still see sealed saves
     if (begun_ && program_->options.time) {
         log_line("%s", engine_->hd_view.report().c_str());
         for (const std::string& line : split_->reports()) log_line("%s", line.c_str());
@@ -595,7 +607,10 @@ void Play::step(int64_t number) {
         log_line("beyond: the benchmark cannot go on, so the program ends");
         engine.world.end(3);
     }
+    engine.open_stepped = false;
     whole_ = !engine.passage.takes_steps() || engine.world.step();
+    // A title or a passage can have no hero to report a pose. Keep matching and handoff moving.
+    if (const auto& game = engine.open_dungeon; game && !game->stopped && !engine.open_stepped && !engine.options.together_test) game->step({});
     if (program_->timings.on()) {
         program_->timings.add(Timings::kScripts, engine.world.script_time.take());
         program_->timings.add(Timings::kCollisions, engine.world.collision_time.take());

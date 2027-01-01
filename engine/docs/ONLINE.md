@@ -20,7 +20,7 @@ Where Epic is available, a guest looks at home for 2.5 seconds before trying the
 
 ## Open dungeon trial
 
-[Open dungeon](../../docs/OPEN-DUNGEON.md) is a separate, local experiment. It requires the staged scripts, the test meeting, loop transport and a connected loopback socket inherited from the test parent. Ordinary builds have no entry. The socket never carries a profile, outfit, friend code or Epic user handle. Game saves are sealed and each test game has a new folder.
+[Open dungeon](../../docs/OPEN-DUNGEON.md) uses Epic for discovery, membership and relayed traffic. One player runs the game. **Find a game** has its own consent for each visit and never uses a saved friend code. A guest can volunteer to keep a copy and host. The last departure ends the run. A different mode of the same menu lets a staged game use an inherited loopback socket. It cannot reach a public lobby.
 
 On Linux with the game data already available, run these from the project directory. Keep both game processes and the relay in the same private network namespace. The helper chooses temporary ports on loopback. The trial never uses a shared invitation code. Keep the two game windows and the service in one private network namespace.
 
@@ -34,7 +34,7 @@ Change the last argument to reproduce these cases. Each run prints the folder wi
 
 | Arguments after `open_dungeon.py` | What happens |
 | --- | --- |
-| `--menu --size 1280x960` | The same controller opens the ordinary page and then the isolated trial. Choose No, then Back. A separate launch picks Rain, declines company and volunteers to host. |
+| `--menu --size 1280x960` | The same controller opens the ordinary page and then the isolated trial. Choose No, then Back. A separate launch finds a game automatically, declines company and volunteers to host. |
 | `--cut door` | The host leaves as the guest enters a doorway. The survivor goes to another floor. |
 | `--cut sale` or `--cut hard` | The guest asks to buy a potion. The host agrees to leave or the parent kills the process before any goodbye. |
 | `--cut return --fight` | Only the guest can hit the target. Both see its energy and the shared key. The former host comes back as a guest on a different floor. |
@@ -42,7 +42,9 @@ Change the last argument to reproduce these cases. Each run prints the folder wi
 | `--fight --measure` | Draw every step on two software renderers. Report the intervals from the shop to the sword swing separately from startup. |
 | `--fight --measure --crowd 772 128 118` | Repeat with 30 native guests in room 4 on floor 3. Refuse a 33rd socket. All 30 must see the handoff before leaving. |
 
-[The native checks](../tests/net_open.cpp) cover arrival order, progression and takeover without a renderer. Run `build/test_net_open_load --ten-minutes` for ten simulated minutes per layout, including delayed and dropped packets. [The SDK adapter](../net/epic_open.cpp) has a second, independent offline test in `test_net_epic` with the SDK headers enabled and **no arguments**. Public joining stays disabled until authenticated roster updates, matching, failover and relay capacity have been verified with approval.
+[The native checks](../tests/net_open.cpp) cover arrival order, progression and takeover without a renderer. Run `build/test_net_open_load --ten-minutes` for ten simulated minutes per layout, including delayed and dropped packets. [The SDK adapter](../net/epic_open.cpp) has a second, independent offline test in `test_net_epic` with the SDK headers enabled and **no arguments**. The offline test cannot confirm that a particular live deployment permits the required operations.
+
+**Only with explicit permission for live tests.** Start the Two homes workflow on the branch under test with only `open_dungeon` selected. It uses two disposable profiles, a random rules number and a dedicated two-seat test bucket. [The pair](../tests/epic_open.py) checks automatic discovery, relayed connections, two acknowledged route changes, the departure of the first host, the survivor serving the same routes and final exit. Only fixed milestones reach the test log. This exercises the service and protocol with two clients. Measure 32 real devices separately before claiming that capacity has been demonstrated.
 
 ## Build
 

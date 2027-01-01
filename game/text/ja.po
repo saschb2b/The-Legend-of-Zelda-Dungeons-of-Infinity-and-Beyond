@@ -4554,17 +4554,12 @@ msgctxt "open.title"
 msgid "Open dungeon"
 msgstr "みんなのダンジョン"
 
-#. Below the trial choices
-msgctxt "open.trial"
-msgid "Local trial. No internet connection."
-msgstr "ローカルテストです。インターネット接続なし。"
-
 #. While waiting for the host
 msgctxt "open.wait"
 msgid "Looking for a host…"
 msgstr "ホストを探しています…"
 
-#. When a trial dungeon cannot be joined
+#. When a dungeon cannot be joined
 msgctxt "open.failed"
 msgid "This dungeon is full or needs a host."
 msgstr "満員か、ホストがいません。"
@@ -4584,7 +4579,7 @@ msgctxt "open.frost"
 msgid "Frost"
 msgstr "フロスト"
 
-#. Ask before entering the local trial. Public play is still off.
+#. The local test uses no public service.
 msgctxt "open.consent"
 msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
 msgstr "このパソコンの他のプレイヤーと同じダンジョンに入りますか？ テスト中の進みが失われることがあります。通常のセーブデータとは別です。"
@@ -4594,10 +4589,40 @@ msgctxt "open.team"
 msgid "Join up to three other players for bosses? Choose No to fight alone."
 msgstr "ボス戦で他の人と組みますか？最大4人です。1人で戦うなら「いいえ」。"
 
-#. Separate consent for hosting and backing up. No joins as a guest only.
+#. Third row under Online co-op. Automatic public matching, one line.
+msgctxt "open.find"
+msgid "Find a game"
+msgstr "ゲームを探す"
+
+#. Hint below Find a game. No invitation needed, one short line.
+msgctxt "open.find.detail"
+msgid "Play with others without a code."
+msgstr "合言葉なしでほかの人と遊べます。"
+
+#. Confirm public matchmaking before contacting Epic. Above the privacy notice.
+msgctxt "open.public"
+msgid "Play with strangers? Your regular saves stay separate."
+msgstr "知らない人と遊びますか？ いつものセーブデータとは別に遊べます。"
+
+#. Ask separately about hosting and keeping a backup. No means guest only.
 msgctxt "open.host"
-msgid "Host or keep a backup? Your device may take over if the host leaves. Choose No to join only as a guest."
-msgstr "ホストかバックアップを引き受けますか？ホストが抜けると、この端末がホストになることがあります。ゲスト限定なら「いいえ」。"
+msgid "Host if needed? You can start a game or take over if the host leaves. Choose No to join only as a guest."
+msgstr "必要なときはホストになりますか？ ゲームを始めたり、ホストが抜けたときに代わりになったりします。「いいえ」ならゲストとしてのみ参加します。"
+
+#. A guest found no game. Yes allows starting a new public game.
+msgctxt "open.empty"
+msgid "No host found. Start a game others can join?"
+msgstr "ホストが見つかりません。みんなが参加できるゲームを始めますか？"
+
+#. Shown after losing a public game without a successor.
+msgctxt "open.ended"
+msgid "The game ended. Your regular save is unchanged."
+msgstr "ゲームが終了しました。いつものセーブデータは変わりません。"
+
+#. Pause heading. Number of players in the whole public dungeon, including you.
+msgctxt "open.players"
+msgid "Open dungeon · {count}/32"
+msgstr "みんなのダンジョン · {count}/32"
 
 #. The row where one chooses the language, the first of all options. Behind your word stands the English one, so that somebody finds it who cannot read your language: "Langue / Language"
 msgctxt "options.language"

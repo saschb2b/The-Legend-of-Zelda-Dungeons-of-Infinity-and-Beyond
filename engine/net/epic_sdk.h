@@ -31,14 +31,27 @@ namespace beyond::epic {
     F(P2P_AddNotifyPeerConnectionClosed) F(P2P_RemoveNotifyPeerConnectionClosed) \
     F(P2P_AcceptConnection) F(P2P_CloseConnection) F(P2P_SendPacket) F(P2P_ReceivePacket)
 
+// A missing open-game entry point must not disable private invitations.
+#define BEYOND_EPIC_OPEN_FUNCTIONS(F) \
+    F(Lobby_PromoteMember) F(Lobby_CopyLobbyDetailsHandle) F(LobbyModification_AddMemberAttribute) \
+    F(Lobby_AddNotifyLobbyUpdateReceived) F(Lobby_RemoveNotifyLobbyUpdateReceived) \
+    F(Lobby_AddNotifyLobbyMemberUpdateReceived) F(Lobby_RemoveNotifyLobbyMemberUpdateReceived) \
+    F(LobbyDetails_GetMemberCount) F(LobbyDetails_GetMemberByIndex) F(LobbyDetails_CopyMemberAttributeByKey) \
+    F(LobbyDetails_CopyAttributeByKey) F(Lobby_Attribute_Release) F(ProductUserId_ToString) F(P2P_GetRelayControl) \
+    F(P2P_AddNotifyPeerConnectionInterrupted) F(P2P_RemoveNotifyPeerConnectionInterrupted)
+
 struct Sdk {
 #define EPIC_POINTER(name) decltype(&EOS_##name) name = nullptr;
     BEYOND_EPIC_FUNCTIONS(EPIC_POINTER)
+    BEYOND_EPIC_OPEN_FUNCTIONS(EPIC_POINTER)
 #undef EPIC_POINTER
 
-    // Optional for the isolated open dungeon. Older runtimes can still host friends.
-    decltype(&EOS_LobbySearch_SetLobbyId) LobbySearch_SetLobbyId = nullptr;
-    decltype(&EOS_Lobby_PromoteMember) Lobby_PromoteMember = nullptr;
+    bool supports_open() const {
+#define EPIC_CHECK(name) if (!name) return false;
+        BEYOND_EPIC_OPEN_FUNCTIONS(EPIC_CHECK)
+#undef EPIC_CHECK
+        return true;
+    }
 
     bool lacks_runtime = false;
     bool resolve(std::string& error);

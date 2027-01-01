@@ -9,6 +9,8 @@
 
 namespace beyond {
 
+namespace dungeon { class OpenGame; }
+
 struct Meeting {
     enum class State { kOff, kAsking, kOpen, kLooking, kKnocking, kJoining, kTogether, kFailed };
     enum class Why { kNothing, kNotInThisProgram, kNoConnection, kNoAnswer, kNoGame, kOtherVersion, kFull, kRefused, kGone, kRuntime, kBlocked, kPermission };
@@ -18,6 +20,10 @@ struct Meeting {
     virtual bool at_home() const { return false; }
     virtual bool online() const { return true; }
     virtual void allow_internet(bool) {}
+    // Availability is a build capability. This separate consent never permits a friend search.
+    virtual bool can_open_dungeon() const { return false; }
+    virtual std::shared_ptr<dungeon::OpenGame> open_dungeon(bool, bool) { return {}; }
+    virtual bool in_dungeon() const { return false; }
     virtual void invite(const std::string& name, int most, const Code* shared = nullptr) = 0;  // including the host
     virtual void join(const Code& code, const std::string& name) = 0;
     virtual void answer(bool yes) = 0;

@@ -56,7 +56,7 @@ void add_vista_functions(Scripts& scripts);         // NovaVista_*, for the titl
 void add_passage_functions(Scripts& scripts);       // NovaPassage_*, for the way from there into the game
 void add_overlay_functions(Scripts& scripts);       // beyond_*, for what lies over every picture, and the frame rate
 void add_journey_functions(Scripts& scripts);       // beyond_bench_*, for the benchmark
-void add_open_functions(Scripts& scripts);          // beyond_open_*: the opt-in trial
+void add_open_functions(Scripts& scripts);          // beyond_open_*: the public dungeon
 void add_net_functions(Scripts& scripts);           // beyond_net_*: invitations
 void add_party_functions(Scripts& scripts);         // beyond_party_*: several heroes
 

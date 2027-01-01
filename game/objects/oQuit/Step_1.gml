@@ -29,7 +29,8 @@ switch(QuitTo){
 		room_goto(Room_Dungeon);
 		break;
 	case 1:
-		NovaTitle_Return();
+		if(global.NovaOpenReturn != "") room_goto(Room_Menu);
+		else NovaTitle_Return();
 		break;
 	case 2:
 		game_end();
