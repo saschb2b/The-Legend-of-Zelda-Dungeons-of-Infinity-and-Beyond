@@ -171,6 +171,20 @@ function NovaMap_Link() {
     return oLink.House_Inside ? {x: oLink.House_OldX / 8, y: oLink.House_OldY / 8} : {x: oLink.x / 8, y: oLink.y / 8};
 }
 
+// On the Classic map the rooms stay put while friends can move, change clothes or leave.
+// Use the same 256-pixel map and origin as the blinking head made by oMap.
+function NovaMap_DrawFriends() {
+    var friends = NovaPartyStatus_FriendsOnMap();
+    NovaUI_Begin(MapX, MapY, MapScale);
+    gpu_set_texfilter(false);
+    for (var i = 0; i < array_length(friends); i++) {
+        var friend = friends[i], y = friend.y + 12;
+        draw_sprite_ext(NovaPartyLook_Head(friend.who), 0, friend.x, y, 1, 1, 0, c_white, Alpha);
+        NovaPartyStatus_Stones(friend.x, y - 23, friend.who, Alpha);
+    }
+    NovaUI_End();
+}
+
 // One small room as the map would show it, for the pictures of players without one of their own. `look` is how high, shaded and lit it is.
 // Answers the surface
 function NovaMap_MakeRoom(floor_index, width, height, detail, look = [1, 1, 1]) {
