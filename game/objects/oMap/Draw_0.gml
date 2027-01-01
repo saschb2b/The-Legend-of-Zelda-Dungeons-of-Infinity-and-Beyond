@@ -16,6 +16,7 @@ if(global.MapHidden){
 }
 
 draw_sprite_ext(MapSprite, 0, MapX, MapY, MapScale, MapScale, 0, c_white, Alpha);
+if(NovaParty_IsOn()) NovaMap_DrawFriends();
 
 if(NovaOutfit_Wearing()){
 	var _HereX = (oLink.House_Inside ? oLink.House_OldX : oLink.x) / 8;
