@@ -9,6 +9,7 @@ function NovaOptions_DrawPicture(state, row, x, y, width, height) {
     var shown = array_contains(["hd2d", "hd2d_quality", "hd2d_blur", "camera", "shoulder", "crt", "square_pixels", "integer_scale"], row);
     if (shown && state.context == "pause") NovaOptions_DrawGame(row, x, y, width, height);
     else if (row == "split_screen") NovaOptions_DrawSplit(x, y, width, height);
+    else if (row == "stream" || row == "stream_open") NovaOptions_DrawModel("stream", x, y, width, height);
     else if (row == "run_timer") NovaTimer_DrawSample(x, y, width, height);
     else if (row == "frame_rate") NovaPace_DrawSample(x, y, width, height);
     else if (row == "smooth_motion") NovaSmooth_DrawSample(x, y, width, height);
@@ -180,7 +181,7 @@ function NovaOptions_DrawModel(row, x, y, width, height) {
     var quick = passed > 250 ? 1 : 1 - power(0.82, passed * 0.06);
     model.height = lerp(model.height, global.NovaHDView, quick);
     if (abs(model.height - global.NovaHDView) < 0.01) model.height = global.NovaHDView;
-    if (row == "square_pixels" || row == "integer_scale" || row == "extended_view" || row == "full_screen" || row == "app_list") {
+    if (row == "stream" || row == "square_pixels" || row == "integer_scale" || row == "extended_view" || row == "full_screen" || row == "app_list") {
         NovaUI_Fill(x, y, width, height, #15101D, 1, 2, 0.05);
         NovaOptions_DrawScreen(row, x, y, width, height, quick);
         return;
@@ -194,10 +195,10 @@ function NovaOptions_DrawModel(row, x, y, width, height) {
 
 // The screen of this device in small, with the borders that the game has on it
 function NovaOptions_DrawScreen(row, x, y, width, height, quick) {
-    var desk = row == "full_screen" || row == "app_list" || row == "extended_view";
+    var desk = row == "stream" || row == "full_screen" || row == "app_list" || row == "extended_view";
     var game = NovaTouch_Part(); // it does not go on behind the buttons of a phone
     var screen_w = row == "extended_view" ? 21 : (desk ? 16 : max(1, game[2]));
-    var screen_h = row == "extended_view" ? 9 : (desk ? 10 : max(1, game[3]));
+    var screen_h = row == "extended_view" || row == "stream" ? 9 : (desk ? 10 : max(1, game[3]));
     var fit = min((width - 14) / screen_w, (height - 34) / screen_h);
     var wide = screen_w * fit;
     var high = screen_h * fit;
@@ -208,6 +209,10 @@ function NovaOptions_DrawScreen(row, x, y, width, height, quick) {
     NovaUI_Fill(x + width / 2 - 22, top + high + 9, 44, 4, #4A3E5C, 1, 1.4, 0.1);
     NovaUI_Fill(left - 3.5, top - 3.5, wide + 7, high + 7, #4A3E5C, 1, 2, 0.12);
     NovaUI_Fill(left, top, wide, high, c_black);
+    if (row == "stream") {
+        NovaStream_Sample(left, top, wide, high);
+        return;
+    }
     if (row == "extended_view") {
         NovaOptions_DrawExtended(left, top, wide, high);
         return;

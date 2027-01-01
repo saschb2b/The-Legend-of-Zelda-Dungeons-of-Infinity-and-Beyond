@@ -391,6 +391,12 @@ The web page lays the canvas over the whole window (`width: 100vw; height: 100dv
 - In the browser the save folder is a copy of a database. `Files` writes it there 0.3 seconds after the last change (`FS.syncfs`), at the end of the program and when the page is hidden at once. Nothing may be read before `Files::ready()`. A browser may close the database behind our back, as Safari does with a page that has rested for long, and after that nothing answers. So every try has eight seconds, each one that fails takes the connection away, and the next opens another. Reading gets three tries in two seconds. If all fail, the game reports `refused` and leaves the database alone for this visit, because writing back an empty folder would delete all that is in it. Writing gets three as well before the game hears of it.
 - An Android app cannot list its assets. If the game lies there, the names of its files have to stand in `beyond-files.txt` in the same folder, one in each line.
 
+### OBS overlay
+
+[Setting up a stream](../../docs/STREAMING.md) lists the eight fields in order. `NovaStream` reads only the visible adventure in the first player context. A new adventure starts a count in `oGame`. The counters and switch live on the device in `StreamOverlay`, outside the saved room and the party state. Only the switch persists in the local options. The benchmark and public trials skip the overlay.
+
+On a change of floor, boss count, path, record or language the game puts the words together again. `QuietFiles` replaces each changed text file and then one snapshot for the browser. The local page reads its sibling script every 700 ms. It decodes the eight base64 strings as UTF-8 and sets text content, so even custom words stay text. To add a line, keep `NovaStream_Show`, the file names, the page fields and the tests in the same order. Check both kinds of source with `python3 tools/beyond.py run python3 -B engine/tests/stream_overlay.py` after building the game.
+
 ## Loading from the network
 
 `Download` (`system/download.h`) loads an address while the program goes on. In every frame somebody takes what has arrived, and at the end it is known whether everything came or what went wrong, in the few kinds that a player can do something about. It begins at any byte. If the server begins at 0 all the same, it leaves out what is known already. It only loads from `https` and does not let itself be led away from there. This computer is the exception, for tests.

@@ -34,6 +34,7 @@ function NovaOptions_Load() {
     // The device's first answer does not count as a choice by the player (NovaFirst_HasChosen).
     if (global.NovaFirst) NovaFirst_Calm();
     NovaOptions_ReadDevice();
+    NovaStream_Enable(ini_read_real("Preferences", "StreamOverlay", 0) == 1);
     NovaStatistics_Load();
     NovaSeasons_Start();
     ini_close();
@@ -177,6 +178,10 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (beyond_app_list()) array_push(rows, "app_list");
             if (beyond_statistics()) array_push(rows, "statistics");
             array_push(rows, "stream_privacy");
+            if (NovaCustom_Mode() == 2) {
+                array_push(rows, "stream");
+                if (complete || NovaStream_On()) array_push(rows, "stream_open");
+            }
             if (title && beyond_update_state().can_replace) array_push(rows, "check_updates");
             if (title && NovaCustom_Mode() > 0) array_push(rows, "custom_files");
             return rows;
@@ -246,6 +251,8 @@ function NovaOption_Info(row) {
         case "skip_title": return {label: Say("options.skip_title"), kind: "toggle", fallback: 1, help: Say("options.skip_title.help")};
         case "seasons": return {label: Say("options.seasons"), kind: "toggle", fallback: 1, help: Say("options.seasons.help")};
         case "lantern": return {label: Say("options.lantern"), kind: "toggle", fallback: 1, help: Say("options.lantern.help")};
+        case "stream": return {label: Say("options.stream"), kind: "toggle", fallback: 0, help: NovaStream_Failed() ? Say("options.stream_error.help") : Say("options.stream.help")};
+        case "stream_open": return {label: Say("options.stream_open"), kind: "link", fallback: 0, help: Say("options.stream_open.help")};
         case "custom_files": return {label: Say("options.custom_files"), kind: "link", fallback: 0, help: Say("options.custom_files.help")};
         case "custom_open": return {label: Say("options.custom_open"), kind: "link", fallback: 0, help: Say("options.custom_open.help")};
         case "custom_reload": return {label: Say("options.custom_reload"), kind: "link", fallback: 0, help: Say("options.custom_reload.help")};
@@ -315,6 +322,7 @@ function NovaOption_Get(row) {
         case "crt": return prefs[Pref.CRT] ? 1 : 0;
         case "seasons": return global.NovaSeasons ? 1 : 0;
         case "lantern": return global.NovaLantern ? 1 : 0;
+        case "stream": return NovaStream_On() ? 1 : 0;
         case "custom_music": return global.NovaCustom.music ? 1 : 0;
         case "custom_heroes": return global.NovaCustom.heroes ? 1 : 0;
         case "custom_online": return global.NovaCustom.online ? 1 : 0;
@@ -383,6 +391,11 @@ function NovaOption_Set(row, value) {
         case "lantern":
             global.NovaLantern = value == 1;
             NovaOption_Write("Preferences", "Lantern", value);
+            break;
+        case "stream":
+            NovaStream_Enable(value == 1);
+            NovaOption_Write("Preferences", "StreamOverlay", NovaStream_On() ? 1 : 0);
+            if (instance_exists(oGame)) NovaStream_Step();
             break;
         case "custom_music":
             global.NovaCustom.music = value == 1;
@@ -706,7 +719,9 @@ function NovaOptions_Step(state, close) {
     input_clear_momentary(true);
     if (info.kind == "toggle" || info.kind == "choice") NovaOption_Set(row, NovaOption_Next(info, NovaOption_Get(row), 1));
     else if (row == "custom_files") NovaOptions_Custom(state, true);
-    else if (row == "custom_open") {
+    else if (row == "stream_open") {
+        if (!NovaStream_Open()) NovaRemap_Notice(state, Say("options.custom_failed"));
+    } else if (row == "custom_open") {
         if (!NovaCustom_Open()) NovaRemap_Notice(state, Say("options.custom_failed"));
     } else if (row == "custom_reload") {
         NovaCustom_Reload(true);
@@ -892,6 +907,7 @@ function NovaOptions_DrawList(state) {
     NovaOptions_DrawPicture(state, row, layout.picture_x + 5, layout.list_y + 5, layout.picture_w - 10, layout.picture_h - 10);
     NovaUI_End();
     var says = about && NovaRemap_HasNotice(state) ? {label: Say("options.about.device"), help: state.notice} : NovaOption_Info(row);
+    if (row == "stream_open" && NovaRemap_HasNotice(state)) says = {label: Say("options.stream_open"), help: state.notice};
     if (state.custom && NovaRemap_HasNotice(state)) says = {label: Say("options.custom_files"), help: state.notice};
     if (layout.tall) NovaMenu_HelpBeside(says.label, says.help, layout.picture_x, layout.help_y, layout.picture_w, layout.help_h);
     else {

@@ -43,6 +43,35 @@ Value save_trouble(Call& call) {
 // Player files never join the ordinary search, even in the middle of a file_find_first loop.
 Value custom_mode(Call& call) { return call.engine().files.custom_mode(); }
 Value custom_open(Call& call) { return !call.engine().options.hidden && call.engine().files.open_custom(); }
+// These settings and counts belong to the computer, even if an adventure arrives from another player.
+Value stream_on(Call& call) { return call.engine().stream.on(); }
+Value stream_failed(Call& call) { return call.engine().stream.failed(); }
+Value stream_enable(Call& call) {
+    auto& engine = call.engine();
+    engine.stream.enable(engine.files, engine.quiet_files, call.yes(0));
+    return {};
+}
+Value stream_open(Call& call) { return !call.engine().options.hidden && call.engine().files.open_custom(true); }
+Value stream_begin(Call& call) {
+    call.engine().stream.begin(call.yes(0));
+    return {};
+}
+Value stream_clear(Call& call) {
+    call.engine().stream.clear(call.engine().quiet_files);
+    return {};
+}
+Value stream_changed(Call& call) {
+    return call.engine().stream.changed(call.whole(0), call.whole(1), call.yes(2), call.real(3), call.engine().texts.language());
+}
+Value stream_attempts(Call& call) { return call.engine().stream.attempts(); }
+Value stream_deepest(Call& call) { return call.engine().stream.deepest(); }
+Value stream_show(Call& call) {
+    StreamOverlay::Lines lines;
+    for (int i = 0; i < call.count(); ++i) lines[static_cast<size_t>(i)] = call.text(i).view();
+    call.engine().stream.show(call.engine().quiet_files, lines);
+    return {};
+}
+
 Value custom_list(Call& call) {
     const Ref<Array> found = call.memory().make_array();
     for (const std::string& name : call.engine().files.list_custom(call.text(0))) found->values.emplace_back(name);
@@ -199,6 +228,16 @@ const Function file_functions[] = {
     {"file_rename", 2, 2, file_rename},
     {"file_copy", 2, 2, file_copy},
     {"NovaSave_Trouble", 0, 0, save_trouble},
+    {"NovaStream_On", 0, 0, stream_on},
+    {"NovaStream_Failed", 0, 0, stream_failed},
+    {"NovaStream_Enable", 1, 1, stream_enable},
+    {"NovaStream_Open", 0, 0, stream_open},
+    {"NovaStream_Begin", 1, 1, stream_begin},
+    {"NovaStream_Clear", 0, 0, stream_clear},
+    {"NovaStream_Changed", 4, 4, stream_changed},
+    {"NovaStream_Attempts", 0, 0, stream_attempts},
+    {"NovaStream_Deepest", 0, 0, stream_deepest},
+    {"NovaStream_Show", 8, 8, stream_show},
     {"NovaCustom_Mode", 0, 0, custom_mode},
     {"NovaCustom_Open", 0, 0, custom_open},
     {"NovaCustom_List", 1, 1, custom_list},

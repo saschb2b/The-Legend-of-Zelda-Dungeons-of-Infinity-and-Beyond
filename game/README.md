@@ -4,7 +4,7 @@ What makes the game apart from its engine: the author's scripts, our changes to 
 
 | Path | What it is |
 | --- | --- |
-| [base/](base/README.md) | The original rooms, objects and measurements in order. Only the comparison test uses these tables so far |
+| [base/](base/README.md) | The original rooms, objects and measurements in order. The compiled game uses these tables. See [where its pictures and sounds come from](../engine/docs/ADDITIONS.md#where-the-pictures-and-sounds-come-from) |
 | `scripts/NAME.gml` | Functions, enums and macros |
 | `objects/OBJECT/EVENT.gml` | What an object does in an event. The names of events are GameMaker's: `Create_0`, `Step_0` (step), `Step_1` (begin step), `Step_2` (end step), `Alarm_N`, `Draw_0`, `Draw_64` (GUI), `Other_N`, `Collision_OBJECT`, `Destroy_0`, `CleanUp_0` |
 | `rooms/ROOM/Create.gml` | What happens when the room opens |
@@ -17,6 +17,7 @@ What makes the game apart from its engine: the author's scripts, our changes to 
 | `touch/controls.png`, `touch/letters.txt` | The buttons for touch screens, drawn by `tools/touch_picture.py` with these glyphs, and the letters for the words on them |
 | `pictures/sNovaLogo.png`, `sNovaPlace_Far.png` | Our logo, and what the castle far behind the title is built of, painted by `engine/tools/place_far.py` in the colours of the game's tiles. All else that one sees there is the game's first floor |
 | `pictures/sNovaWritten.png`, `sNovaMark.png` | The board of wood and the slab of stone from which signs and gravestones are read, and what stands below the last line on them and on parchment, painted by `engine/tools/written_pictures.py` |
+| `pictures/sNovaRain*.png`, `sounds/Sound_NovaRain.ogg` | [The forest storm](../engine/tools/forest_rain.py). The classic view uses the drops and splashes. Both views use the six-second stereo loop. Run `python3 tools/beyond.py run python3 engine/tools/forest_rain.py` to remake them with Pillow and FFmpeg. Add `--solos build/rain` to hear the trees, leaves, grass and ground separately without changing the game files. |
 | Other `pictures/sNova….png` | The hearts and other small things of the interface over the HD-2D view, made by `engine/tools/interface.py` |
 | `pictures/sFont_….png`, `sNovaLetters.png`, `sNovaSerif.png`, `sNovaSans.png`, `letters.txt` | [The letters](../engine/docs/TEXT.md#letters): those of the original with what other languages need, the font [Cinzel](setup/LICENSE.txt) of our headings, and [Alegreya Sans](setup/LICENSE.txt) for what stands over the world. `engine/tools/letters.py` makes them |
 
