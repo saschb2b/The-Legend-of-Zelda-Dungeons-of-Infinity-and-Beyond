@@ -25,6 +25,12 @@ class Source(NamedTuple):
     file: str
     origin: str
     evidence: str
+    original: str
+
+
+class Original(NamedTuple):
+    sprite: str
+    frame: int
 
 
 def base_media(folder):
@@ -64,9 +70,13 @@ def apply(media, entries):
                 media['file', name] = ['game/' + name]
         elif kind in ('sprite', 'sound', 'tileset'):
             parts = media.setdefault((kind, name), [])
+            if kind == 'sprite' and any(words[0] == 'original' for _, words in settings):
+                parts.clear()
             for _, words in settings:
                 field, path = words[0], 'game/' + words[-1]
-                if field == 'pictures':
+                if field == 'original':
+                    parts.extend(Original(words[1], int(n)) for n in words[2:])
+                elif field == 'pictures':
                     parts[:] = [path] * int(words[1])
                 elif field == 'picture':
                     index = int(words[1])
@@ -116,7 +126,7 @@ def inventory(root=ROOT):
         media['letters', page.stem] = [page.relative_to(root).as_posix()]
 
     known = evidence(root / 'tools/asset-origins.txt', root)
-    keys.update(file for parts in media.values() for file in parts if file.startswith('game/'))
+    keys.update(file for parts in media.values() for file in parts if isinstance(file, str) and file.startswith('game/'))
     extra = known.keys() - keys
     if extra:
         raise Problem(f'No such source in the inventory: {min(extra)}')
@@ -128,12 +138,16 @@ def inventory(root=ROOT):
     for (kind, name), parts in sorted(media.items()):
         files = defaultdict(list)
         for i, file in enumerate(parts):
-            files[file].append(i)
-        for file, numbers in files.items():
+            if isinstance(file, Original):
+                files['game.droid', file.sprite].append(i)
+            else:
+                files[file, ''].append(i)
+        for (file, sprite), numbers in files.items():
             local = file.startswith('game/')
-            key = file if local else f'base/{kind}/{name}'
+            key = file if local else f'base/{kind}/{sprite or name}'
             origin, proof = known.get(key, ('unknown', ''))
-            yield Source(kind, name, ','.join(ranges(numbers)), 'pack' if local else 'original', file, origin, proof)
+            original = sprite + '[' + ','.join(str(parts[i].frame) for i in numbers) + ']' if sprite else ''
+            yield Source(kind, name, ','.join(ranges(numbers)), 'pack' if local else 'original', file, origin, proof, original)
 
 
 def command(args):
@@ -148,7 +162,8 @@ def command(args):
         writer.writerows(rows)
     elif args.name or args.origin:
         for row in rows:
-            print(f'{row.kind} {row.name} [{row.parts}]  {row.source} {row.file}  {row.origin} {row.evidence}'.rstrip())
+            source = row.file + (' ' + row.original if row.original else '')
+            print(f'{row.kind} {row.name} [{row.parts}]  {row.source} {source}  {row.origin} {row.evidence}'.rstrip())
     else:
         sources, origins = defaultdict(set), defaultdict(set)
         for row in rows:

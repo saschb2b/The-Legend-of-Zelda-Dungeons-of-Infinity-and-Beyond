@@ -1,14 +1,47 @@
 """The inventory follows the same replacements as the game, without the original download."""
 import csv
 import io
+import tempfile
 import unittest
 from contextlib import redirect_stdout
+from pathlib import Path
 from types import SimpleNamespace
 
 import assets
 
 
 class AssetInventory(unittest.TestCase):
+    def test_original_frames_without_a_download(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'base').mkdir()
+            (root / 'base/sprites.txt').write_text('sprite first\n  size 4 3\n  frames 0\n  frames 1\nsprite second\n  size 4 3\n  frames 2\n')
+            path = root / 'additions.txt'
+            path.write_text('sprite first\n  original first 1\nsprite second\n  original first 1 0 1\n  original second 0\n')
+            checker = assets.additions.Checker(root, None)
+            checker.check()
+            self.assertEqual(checker.sprites, {'first': (4, 3, 1), 'second': (4, 3, 4)})
+            self.assertEqual(checker.files, {})
+            for setting in ('original', 'original first', 'original missing 0', 'original first -1', 'original first 2',
+                            'original first 0.5', 'size 4 4\n  original first 0', 'original first 0\n  apart',
+                            'original first 0\n  pictures 1 additions.txt'):
+                with self.subTest(setting=setting), self.assertRaises(assets.additions.Mistake):
+                    path.write_text(f'sprite first\n  {setting}\n')
+                    assets.additions.Checker(root, None).check()
+
+    def test_reused_pictures_keep_their_original_source(self):
+        rows = list(assets.inventory())
+
+        def sources(name):
+            return [(r.parts, r.file, r.original) for r in rows if r.kind == 'sprite' and r.name == name]
+
+        self.assertEqual(sources('sPrisoner12'), [('0', 'game.droid', 'sPrisoner11[0]')])
+        self.assertEqual(sources('sPrisoner14'), [('0', 'game.droid', 'sPrisoner13[0]')])
+        self.assertEqual(sources('sItem_Lamp'), [('0', 'game/pictures/sItem_Lamp_0.png', ''), ('1', 'game.droid', 'sItem_Lamp[0]')])
+        self.assertEqual(sources('sHUD_Lamp'), [('0-1', 'game.droid', 'sHUD_Candle[0,1]'), ('2', 'game.droid', 'sHUD_Lamp[0]')])
+        self.assertEqual(sources('sItem_Coupon'), [('0-5', 'game.droid', 'sItem_Coupon[1,0,2,3,4,5]')])
+        self.assertEqual(sources('sEnemy_Leever_Wake'), [('0-10', 'game.droid', 'sEnemy_Leever_Wake[0,1,2,1,2,7,8,9,10,11,12]')])
+
     def test_partial_frames_and_tiles(self):
         media = {('sprite', 'jar'): ['old'] * 4, ('tileset', 'floor'): ['old'] * 4}
         assets.apply(media, [('sprite', 'jar', 1, [(2, ['picture', '2', 'new']), (3, ['picture', '4', 'last'])]),

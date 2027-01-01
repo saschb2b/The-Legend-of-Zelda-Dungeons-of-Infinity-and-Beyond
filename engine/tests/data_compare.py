@@ -271,6 +271,7 @@ def compare_additions(build, reference):
     run(build / 'test_data_game', 'pages', original, folder, folder / 'new.pack')
     ours, game = json.loads((folder / 'game.json').read_text()), GameFile(original)
     theirs, pack = expected(game), zipfile.ZipFile(folder / 'new.pack')
+    originals = {sprite['name']: sprite['pictures'][:] for sprite in theirs['sprites']}
     before = {kind: len(entries) for kind, entries in theirs.items() if isinstance(entries, list)}
     pages = [Image.frombytes('RGBA', (t['width'], t['height']), (folder / f'{i}.rgba').read_bytes()) for i, t in enumerate(ours['textures'])]
     data = (folder / 'new.pack').read_bytes()
@@ -336,8 +337,20 @@ def compare_additions(build, reference):
             if any(words[0] in ('size', 'box') for _, words in settings): entry |= dict(separate_masks=0, masks=0, masks_at=0, masks_size=0)
             items = ours['sprites'][find('sprites', name)]['pictures']
             apart = any(words[0] == 'apart' for _, words in settings)
+            if any(words[0] == 'original' for _, words in settings):
+                entry['pictures'] = []
             for _, (setting, *values) in settings:
-                if setting == 'picture':
+                if setting == 'original':
+                    for frame in values[1:]:
+                        item = theirs['texture_items'][originals[values[0]][int(frame)]]
+                        x, y = item['source_x'], item['source_y']
+                        part = pages[item['page']].crop((x, y, x + item['source_width'], y + item['source_height']))
+                        wanted = Image.new('RGBA', (entry['width'], entry['height']))
+                        wanted.paste(part, (item['target_x'], item['target_y']))
+                        index = len(entry['pictures'])
+                        picture(items[index], wanted, f'{name} {index}')
+                        entry['pictures'].append(items[index])
+                elif setting == 'picture':
                     index = int(values[0])
                     for _, wanted in pictures_of(source / values[1], entry['width'], entry['height'], 1): picture(items[index], wanted, f'{name} {index}')
                     entry['pictures'][index:index + 1] = [items[index]]
@@ -364,7 +377,7 @@ def compare_additions(build, reference):
                         for to_x in range(width + 2 * border_x):
                             pixel = part.getpixel((min(max(to_x - border_x, 0), width - 1), min(max(to_y - border_y, 0), height - 1)))
                             page.putpixel((left + to_x, top + to_y), pixel)
-                check(page.tobytes() == pages[item['page']].tobytes(), f'{name}: pixels of its page')
+            check(page.tobytes() == pages[item['page']].tobytes(), f'{name}: pixels of its page')
             changed = item['page']
 
     # Everything else is as it was. The new pictures were looked at one by one, and so were the new pages.

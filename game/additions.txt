@@ -2,24 +2,13 @@
 
 # ---- What the author changed after version 1.1.6, which PortMaster offers
 
-sprite sCheckbox
-  size 8 8
-  box 0 0 7 7
-  picture 0 pictures/sCheckbox_0.png
-  picture 1 pictures/sCheckbox_1.png
-
-sprite sCheckBox_Innactive
-  size 8 8
-  box 0 0 7 7
-  picture 0 pictures/sCheckBox_Innactive.png
-
 sprite sEnemy_Leever_Sleep
   speed 10
-  pictures 9 pictures/sEnemy_Leever_Sleep.png
+  original sEnemy_Leever_Sleep 0 1 2 3 4 5 6 7 12
 
 sprite sEnemy_Leever_Wake
   speed 10
-  pictures 11 pictures/sEnemy_Leever_Wake.png
+  original sEnemy_Leever_Wake 0 1 2 1 2 7 8 9 10 11 12
 
 sprite sEnemy_Zol_Wake
   speed 5
@@ -35,7 +24,8 @@ sprite sHUD_Icon_Bombs
   speed 0
 
 sprite sHUD_Lamp
-  pictures 3 pictures/sHUD_Lamp.png
+  original sHUD_Candle 0 1
+  original sHUD_Lamp 0
 
 sprite sHUD_MasterKey
   box 1 1 14 14
@@ -56,8 +46,7 @@ sprite sItem_Cape
   speed 0
 
 sprite sItem_Coupon
-  picture 0 pictures/sItem_Coupon_0.png
-  picture 1 pictures/sItem_Coupon_1.png
+  original sItem_Coupon 1 0 2 3 4 5
 
 sprite sItem_Gem
   pictures 10 pictures/sItem_Gem.png
@@ -75,7 +64,7 @@ sprite sItem_Key_Master
 
 sprite sItem_Lamp
   picture 0 pictures/sItem_Lamp_0.png
-  picture 1 pictures/sItem_Lamp_1.png
+  original sItem_Lamp 0
 
 sprite sItem_Map
   speed 0
@@ -135,11 +124,11 @@ sprite sPrisoner11
   picture 0 pictures/sPrisoner11.png
 
 sprite sPrisoner12
-  picture 0 pictures/sPrisoner12.png
+  original sPrisoner11 0
 
 sprite sPrisoner13
   size 24 15
-  picture 0 pictures/sPrisoner13.png
+  original sPrisoner12 0
 
 sprite sTreasureLarge
   picture 1 pictures/sTreasureLarge_1.png
@@ -370,7 +359,7 @@ sprite sInventory_GreyedBag
   size 16 16
   origin 8 16
   box 1 0 14 15
-  picture 0 pictures/sInventory_GreyedBag.png
+  original sInventory_TopItem_BombBag 0
 
 sprite sInventory_SlotLocked
   size 20 20
@@ -439,7 +428,7 @@ sprite sPrisoner14
   size 24 16
   origin 12 17
   box 0 0 23 15
-  picture 0 pictures/sPrisoner14.png
+  original sPrisoner13 0
 
 sprite sSwordSpinSpark
   size 16 16
@@ -1729,7 +1718,6 @@ file pictures/letters.txt
 # The first page, while the original is loading
 file setup/scene.png
 file setup/title.png
-file setup/letters.png
 
 # Editable bodies
 file models/palette.json
