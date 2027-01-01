@@ -619,6 +619,10 @@ WALKS = {
         2A +20 =looks_0_3 @split-play [set global NovaAlwaysSplit 0] +50 [call NovaSplitCheck 3] =looks_0_3 @together
         2SELECT +15 =looks_0_3 @pause 2B +20 =looks_0_3
         2Y +25 =looks_0_3 @guest-map 2B +20 =looks_0_3'''),
+    # A guest leaves with the map open. With the keyboard player still here the same place must hear the next guest's buttons again.
+    'guest-return': (None, play(0, 1), '''[room 0] [clear] [most 4] [fits 4] up~6 +30 2A +40 2A +20 up~6 +25 CTRL +4 up +23 up +10 ENTER +20 =seats_0_1_keys_light_-1
+        2Y +25 [call NovaPartyWire_Goes 1] +110 =seats_0_keys_light_-1
+        2A +40 =seats_0_1_keys_light_-1 2R =looks_0_-1_picking_1_-1 2A +20 =looks_0_1_-1'''),
     'guest-keys': (None, play(0, 1), '[room 0] [clear] up~6 +25 CTRL +4 up +23 up +10 q =looks_0_-1_picking_8 ENTER +20 =looks_0_8'),
     'guest-keep': (None, play(3, 1), '''[room 0] [clear] up~6 +30 2START +30 2L =looks_3_-1_picking_2
         2SELECT +20 =looks_3_-1_picking_2 2B +25 =looks_3_-1_picking_2 2B +16 2R 2A +20 =looks_3_-1'''),

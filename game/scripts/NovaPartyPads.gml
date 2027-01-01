@@ -28,7 +28,15 @@ function NovaPartyPads_Take(slot) {
     variable_struct_set(player, "__post_disconnection_tick", false);
     variable_struct_set(player, "__profile_name", keys ? "keyboard" : "gamepad");
     if (slot < 0) return;
-    if (!NovaParty_Has(beyond_party_now()) || oLink.NovaAway) NovaGuest_Offer();
+    var who = beyond_party_now();
+    if (!NovaParty_Has(who) || oLink.NovaAway) {
+        // While another friend stays, this place can still be pressing Back to close the last guest's page.
+        var wire = global.NovaPartyWire;
+        wire.gone[who] = -1;
+        wire.down[who] = 0;
+        wire.before[who] = 0;
+        NovaGuest_Offer();
+    }
     NovaPartyPads_Step();
     for (var i = 0; i < array_length(names); i++) {
         variable_struct_set(fresh[$ names[i]], "__consumed", true);
