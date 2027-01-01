@@ -74,7 +74,7 @@ private:
     int steps_due();
     void prepare(int steps);
     void step();
-    void settle();
+    void settle(bool quiet = false);
     bool linger(int steps);
     void begin_picture();
     void show();

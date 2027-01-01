@@ -423,7 +423,7 @@ bool App::frame() {
         step();
     }
     play_.flush_online();
-    settle();  // before the picture that says that something is saved
+    settle(true);  // before the picture that says that something is saved
     judge_hdr();
     updates_.work(play_.about(), kPart);  // after the steps: a script that wants the new version to begin ends the game at once
     app_list_.work(play_.about().app_list, options_.counted());
@@ -572,10 +572,11 @@ void App::step() {
 }
 
 // What the game has written goes to the disk. That of a slow card takes its time.
-void App::settle() {
+void App::settle(bool quiet) {
     const double begin = Clock::now();
     std::string error;
-    if (!files_.settle(error)) log_line("Not everything could be saved. %s", error.c_str());
+    const bool ok = quiet ? files_.settle_quiet(error) : files_.settle(error);
+    if (!ok) log_line("Not everything could be saved. %s", error.c_str());
     play_.settle();
     const double took = Clock::now() - begin;
     timings_.add(Timings::kSteps, took);

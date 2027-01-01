@@ -26,7 +26,11 @@ namespace {
 
 namespace fs = std::filesystem;
 
+#if defined(__3DS__)
+constexpr size_t kBlock = 16 * 1024;
+#else
 constexpr size_t kBlock = 512 * 1024;
+#endif
 constexpr const char *kBefore = ".before", *kNew = ".new";
 
 std::string last_error() { return std::error_code(errno, std::generic_category()).message(); }
@@ -254,8 +258,10 @@ void FileReader::close() {
 
 bool FileReader::open(const std::string& path) {
     close();
+#if !(defined(__3DS__) && defined(__arm__))
     std::error_code unknown;
     if (fs::is_directory(fs::u8path(path), unknown)) return false;
+#endif
     file_ = SDL_RWFromFile(path.c_str(), "rb");
     const Sint64 size = file_ ? SDL_RWsize(file_) : -1;
     if (size > 0) size_ = static_cast<uint64_t>(size);
@@ -280,6 +286,9 @@ bool FileReader::read(uint64_t at, uint8_t* to, size_t count) {
 
 bool FileWriter::open(const std::string& path, std::string& error) {
     give_up();
+#if defined(__3DS__) && defined(__arm__)
+    path_ = path;
+#else
     // Where a link leads, so that the link stays.
     std::error_code unknown;
     fs::path target = fs::u8path(path);
@@ -288,6 +297,7 @@ bool FileWriter::open(const std::string& path, std::string& error) {
         if (!unknown) target = linked;
     }
     path_ = target.u8string();
+#endif
     fresh_path_ = path_ + kNew;
     file_ = open_to_write(fresh_path_, error);
     if (!file_) return false;

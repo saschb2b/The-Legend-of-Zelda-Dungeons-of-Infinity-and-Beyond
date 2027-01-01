@@ -167,6 +167,7 @@ void QuietFiles::stream(const std::string& name, std::string text) {
 }
 
 void QuietFiles::start(const std::string& name, const Text& text, bool stream) {
+    if (!stream) files_.note_external(name);
 #if defined(__EMSCRIPTEN__)
     if (stream) return;
     std::string error;
