@@ -648,61 +648,297 @@ void Miniature::background() {
     graphics_.set_shader(-1);
     graphics_.set_filter(true);
     graphics_.set_blending(false);
+    // Widen the ground pass into the spare target margins beside view 1 so the top corners of the
+    // tilted perspective projection sample real geometry instead of clamping at x=0 and x=256.
+    const int target = graphics_.target();
+    const Graphics::Detail detail = graphics_.detail(target);
+    const Area logical = graphics_.port();
+    const Area port = detail.pixels(logical);
+    const Area target_area = detail.pixels({0, 0, graphics_.width(target), graphics_.height(target)});
+    margin_ = 0;
+    if (detail.across > 0) {
+        const float top_w = std::max(0.5f, light_.width_at(0.0f));
+        const int need = std::clamp(static_cast<int>(std::ceil(128.0f / top_w - 128.0f)) + 4, 0, MiniatureLight::kPad);
+        const int avail = std::min({need, port.x, target_area.width - (port.x + port.width)});
+        if (avail > 0) {
+            const int logical_pad = static_cast<int>(std::lround(static_cast<float>(avail) / detail.across));
+            const Area wide_logical{logical.x - logical_pad, logical.y, logical.width + 2 * logical_pad, logical.height};
+            const Area wide_phys = detail.pixels(wide_logical);
+            if (wide_phys.x == port.x - avail && wide_phys.width == port.width + 2 * avail) {
+                margin_ = avail;
+                graphics_.set_view(left_ - static_cast<float>(margin_), top_, static_cast<float>(MiniatureLight::kWidth + 2 * margin_),
+                                   static_cast<float>(MiniatureLight::kHeight), wide_logical);
+            }
+        }
+    }
     const int strips = rows_ / 4;
-    float ys[129];
     const float world_h = static_cast<float>(rows_) / kPitch;
     const float inv_strips = 1.0f / static_cast<float>(strips);
-    for (int i = 0; i <= strips; ++i) ys[i] = top_ + down(first_ - top_ + world_h * (static_cast<float>(i) * inv_strips));
+    if (strip_serial_ != serial_ || strip_rows_ != rows_ || strip_first_ != first_ || strip_top_ != top_ ||
+        strip_scale_ != light_.scale || strip_step_ != light_.step) {
+        strip_serial_ = serial_;
+        strip_rows_ = rows_;
+        strip_first_ = first_;
+        strip_top_ = top_;
+        strip_scale_ = light_.scale;
+        strip_step_ = light_.step;
+        strip_count_ = strips;
+        for (int i = 0; i <= strips; ++i) strip_y_[i] = down(first_ - top_ + world_h * (static_cast<float>(i) * inv_strips));
+    }
     int first_strip = 0;
-    while (first_strip < strips && ys[first_strip + 1] <= top_) ++first_strip;
+    while (first_strip < strips && strip_y_[first_strip + 1] <= 0.0f) ++first_strip;
     int last_strip = strips;
-    while (last_strip > first_strip && ys[last_strip - 1] >= top_ + MiniatureLight::kHeight) --last_strip;
+    while (last_strip > first_strip && strip_y_[last_strip - 1] >= static_cast<float>(MiniatureLight::kHeight)) --last_strip;
     if (last_strip > first_strip) {
-        Vertex* to = graphics_.quads(last_strip - first_strip, land_);
-        const float u = (left_ - start_) / static_cast<float>(width_);
-        const float u1 = u + 256.0f / static_cast<float>(width_);
+        const float x0 = left_ - static_cast<float>(margin_);
+        const float x1 = left_ + static_cast<float>(MiniatureLight::kWidth + margin_);
+        const float land_l = start_, land_r = start_ + static_cast<float>(width_);
+        const float mid_l = std::clamp(land_l, x0, x1), mid_r = std::clamp(land_r, x0, x1);
+        const bool has_left = mid_l > x0, has_mid = mid_r > mid_l, has_right = x1 > mid_r;
+        const int h_parts = (has_left ? 1 : 0) + (has_mid ? 1 : 0) + (has_right ? 1 : 0);
+        const bool pad_top = strip_y_[first_strip] > 0.0f, pad_bot = strip_y_[last_strip] < static_cast<float>(MiniatureLight::kHeight);
+        const int v_count = (last_strip - first_strip) + (pad_top ? 1 : 0) + (pad_bot ? 1 : 0);
+        Vertex* to = graphics_.quads(v_count * h_parts, land_);
+        const float u_mid_l = (mid_l - land_l) / static_cast<float>(width_);
+        const float u_mid_r = (mid_r - land_l) / static_cast<float>(width_);
+        const auto emit_band = [&](float y0, float y1, float v0, float v1) {
+            const auto emit = [&](float a, float b, float ua, float ub) {
+                *to++ = {a, y0, 0xffffffffu, ua, v0};
+                *to++ = {b, y0, 0xffffffffu, ub, v0};
+                *to++ = {b, y1, 0xffffffffu, ub, v1};
+                *to++ = {a, y1, 0xffffffffu, ua, v1};
+            };
+            if (has_left) emit(x0, mid_l, 0.0f, 0.0f);
+            if (has_mid) emit(mid_l, mid_r, u_mid_l, u_mid_r);
+            if (has_right) emit(mid_r, x1, 1.0f, 1.0f);
+        };
+        if (pad_top) emit_band(top_, top_ + strip_y_[first_strip], static_cast<float>(first_strip) * inv_strips, static_cast<float>(first_strip) * inv_strips);
         for (int i = first_strip; i < last_strip; ++i) {
-            const float v0 = static_cast<float>(i) * inv_strips, v1 = static_cast<float>(i + 1) * inv_strips;
-            *to++ = {left_, ys[i], 0xffffffffu, u, v0};
-            *to++ = {left_ + 256, ys[i], 0xffffffffu, u1, v0};
-            *to++ = {left_ + 256, ys[i + 1], 0xffffffffu, u1, v1};
-            *to++ = {left_, ys[i + 1], 0xffffffffu, u, v1};
+            emit_band(top_ + strip_y_[i], top_ + strip_y_[i + 1], static_cast<float>(i) * inv_strips, static_cast<float>(i + 1) * inv_strips);
         }
+        if (pad_bot) emit_band(top_ + strip_y_[last_strip], top_ + MiniatureLight::kHeight, static_cast<float>(last_strip) * inv_strips, static_cast<float>(last_strip) * inv_strips);
     }
     graphics_.set_settings(saved);
 }
 
 // The game's HUD and menu crop remain on the stage. Its sides show the same geometry beyond
-// the stage, at the same depth and from the same point of view.
+// the stage, using the exact same tilted projection, padded light field, haze and edge glows.
 bool Miniature::around(const Placing& place, const Rectangle& window) {
     if (!drawn_ || !land_ || !place.shown.width || !place.shown.height) return false;
+    const float stage_l = static_cast<float>(place.left);
+    const float stage_r = static_cast<float>(place.left + place.shown.width);
+    const float stage_t = static_cast<float>(place.top);
+    const float stage_b = static_cast<float>(place.top + place.shown.height);
+    const float centre = stage_l + static_cast<float>(place.shown.width) * 0.5f;
+    const float across = static_cast<float>(place.shown.width) / static_cast<float>(MiniatureLight::kWidth);
+    const float high = static_cast<float>(place.shown.height) / static_cast<float>(MiniatureLight::kHeight);
+    const bool has_left = window.left < stage_l;
+    const bool has_right = window.right > stage_r;
+    const bool has_vert = window.top < stage_t || window.bottom > stage_b;
+    if (!has_left && !has_right && !has_vert) return true;
+
     const auto saved = graphics_.settings();
     graphics_.set_shader(-1);
     graphics_.set_filter(true);
     graphics_.set_blending(false);
-    const float centre = static_cast<float>(place.left) + static_cast<float>(place.shown.width) / 2;
-    const float across = static_cast<float>(place.shown.width) / 256, high = static_cast<float>(place.shown.height) / 224;
-    constexpr int kBands = 32;
-    Vertex* to = graphics_.quads(2 * kBands, land_);
-    const auto end = [&](int row, int side, bool outer) {
-        const float v = static_cast<float>(row) / kBands;
-        const float at = down(first_ - top_ + static_cast<float>(rows_) / kPitch * v);
-        const float from = (side ? window.right : window.left) - centre;
-        const float dx = outer ? from : 0;
-        const float x = 128 + dx / (across * light_.width_at(at));
-        const int line = std::clamp(static_cast<int>(at / MiniatureLight::kStep), 0, MiniatureLight::kDown - 1);
-        const uint32_t light = light_.light[line][side ? MiniatureLight::kAcross - 1 : 0];
-        const uint32_t ink = lit(light, (255 - fade_) * (outer ? 1 : 2));
-        return Vertex{centre + dx, static_cast<float>(place.top) + at * high, ink, std::clamp((left_ - start_ + x) / static_cast<float>(width_), 0.0f, 1.0f), v};
+
+    // Reuse the cached vertical strip mapping from background(), clipped cleanly to [0, kHeight].
+    constexpr int kMaxBands = 20;
+    const int strips = strip_count_;
+    if (strips < 1) {
+        graphics_.set_settings(saved);
+        return true;
+    }
+    const float inv_strips = 1.0f / static_cast<float>(strips);
+    const float* const raw_at = strip_y_;
+    float band_at[kMaxBands], band_v[kMaxBands];
+    int band_n = 0;
+    const float top_at = (window.top - stage_t) / high;
+    const float bot_at = (window.bottom - stage_t) / high;
+    int first_s = 0;
+    while (first_s < strips && raw_at[first_s + 1] <= top_at) ++first_s;
+    int last_s = strips;
+    while (last_s > first_s && raw_at[last_s - 1] >= bot_at) --last_s;
+    const auto interp_v = [&](int idx, float target_at) {
+        const float a = raw_at[idx], b = raw_at[idx + 1];
+        const float t = (b > a) ? std::clamp((target_at - a) / (b - a), 0.0f, 1.0f) : 0.0f;
+        return (static_cast<float>(idx) + t) * inv_strips;
     };
-    for (int side : {0, 1}) {
-        for (int i = 0; i < kBands; ++i) {
-            *to++ = end(i, side, !side);
-            *to++ = end(i, side, side);
-            *to++ = end(i + 1, side, side);
-            *to++ = end(i + 1, side, !side);
+    if (first_s < last_s) {
+        if (raw_at[first_s] < top_at) {
+            band_at[band_n] = top_at;
+            band_v[band_n++] = interp_v(first_s, top_at);
+            ++first_s;
+        } else if (raw_at[first_s] > top_at) {
+            band_at[band_n] = top_at;
+            band_v[band_n++] = static_cast<float>(first_s) * inv_strips;
+        }
+        const int stride = std::max(1, (last_s - first_s + 13) / 14);
+        int i = first_s;
+        while (i <= last_s && band_n < kMaxBands - 1) {
+            if (raw_at[i] >= bot_at) {
+                int cut = i;
+                while (cut > 0 && raw_at[cut - 1] >= bot_at) --cut;
+                band_at[band_n] = bot_at;
+                band_v[band_n++] = (cut > 0 && raw_at[cut] > bot_at && raw_at[cut - 1] < bot_at) ? interp_v(cut - 1, bot_at)
+                                                                                                  : static_cast<float>(cut) * inv_strips;
+                break;
+            }
+            band_at[band_n] = raw_at[i];
+            band_v[band_n++] = static_cast<float>(i) * inv_strips;
+            if (i == last_s) break;
+            i = std::min(last_s, i + stride);
+        }
+        if (band_n > 0 && band_at[band_n - 1] < bot_at && band_n < kMaxBands) {
+            band_at[band_n] = bot_at;
+            band_v[band_n++] = static_cast<float>(last_s) * inv_strips;
         }
     }
+    if (band_n < 2) {
+        graphics_.set_settings(saved);
+        return true;
+    }
+
+    const int fade_keep = std::clamp(255 - fade_, 0, 255);
+    const auto split_light = [&](uint32_t l, uint32_t& base_ink, uint32_t& over_ink) {
+        const auto part = [&](int shift) {
+            const int v = static_cast<int>((l >> shift) & 255u) * 2 * fade_keep / 255;
+            return std::pair<uint32_t, uint32_t>{static_cast<uint32_t>(std::min(v, 255)) << shift,
+                                                 static_cast<uint32_t>(std::clamp(v - 255, 0, 255)) << shift};
+        };
+        const auto r = part(0), g = part(8), b = part(16);
+        base_ink = 0xff000000u | r.first | g.first | b.first;
+        over_ink = r.second | g.second | b.second;
+    };
+
+    struct SideSpec { float x0, x1; };
+    SideSpec sides[3]{};
+    int side_count = 0;
+    if (has_left) sides[side_count++] = {window.left, stage_l};
+    if (has_right) sides[side_count++] = {stage_r, window.right};
+    if (has_vert) sides[side_count++] = {stage_l, stage_r};
+
+    constexpr int kCols = 2;
+    const int row_quads = band_n - 1;
+    struct GridV { float sx, sy, u, v; uint32_t base, over; };
+    GridV grid[3][kMaxBands][kCols + 1];
+    int over_quads = 0;
+    for (int s = 0; s < side_count; ++s) {
+        const float x_a = sides[s].x0, x_b = sides[s].x1;
+        for (int r = 0; r < band_n; ++r) {
+            const float at = band_at[r], v = band_v[r];
+            const float at_clamped = std::clamp(at, 0.0f, static_cast<float>(MiniatureLight::kHeight));
+            const float sy = stage_t + at * high;
+            const float inv_w = 1.0f / (across * light_.width_at(at_clamped));
+            for (int c = 0; c <= kCols; ++c) {
+                const float sx = x_a + (x_b - x_a) * (static_cast<float>(c) / static_cast<float>(kCols));
+                const float x_pre = 128.0f + (sx - centre) * inv_w;
+                const float u = std::clamp((left_ - start_ + x_pre) / static_cast<float>(width_), 0.0f, 1.0f);
+                uint32_t base_ink = 0, over_ink = 0;
+                split_light(light_.sample(x_pre, at_clamped), base_ink, over_ink);
+                grid[s][r][c] = {sx, sy, u, v, base_ink, over_ink};
+            }
+            if (r > 0) {
+                for (int c = 0; c < kCols; ++c) {
+                    if (grid[s][r - 1][c].over | grid[s][r - 1][c + 1].over | grid[s][r][c + 1].over | grid[s][r][c].over) ++over_quads;
+                }
+            }
+        }
+    }
+
+    const int total_base_quads = side_count * kCols * row_quads;
+    Vertex* to = graphics_.quads(total_base_quads, land_);
+    for (int s = 0; s < side_count; ++s) {
+        for (int r = 1; r < band_n; ++r) {
+            for (int c = 0; c < kCols; ++c) {
+                const GridV &a = grid[s][r - 1][c], &b = grid[s][r - 1][c + 1], &d = grid[s][r][c + 1], &e = grid[s][r][c];
+                *to++ = {a.sx, a.sy, a.base, a.u, a.v};
+                *to++ = {b.sx, b.sy, b.base, b.u, b.v};
+                *to++ = {d.sx, d.sy, d.base, d.u, d.v};
+                *to++ = {e.sx, e.sy, e.base, e.u, e.v};
+            }
+        }
+    }
+
+    // Match GPU_TEVSCALE_2 overbright (>1x) only where lamps or bright light push edge light above 127.
+    if (over_quads > 0) {
+        graphics_.set_blending(true);
+        graphics_.set_blend_mode(1);
+        Vertex* ov = graphics_.quads(over_quads, land_);
+        for (int s = 0; s < side_count; ++s) {
+            for (int r = 1; r < band_n; ++r) {
+                for (int c = 0; c < kCols; ++c) {
+                    const GridV &a = grid[s][r - 1][c], &b = grid[s][r - 1][c + 1], &d = grid[s][r][c + 1], &e = grid[s][r][c];
+                    if (!(a.over | b.over | d.over | e.over)) continue;
+                    *ov++ = {a.sx, a.sy, 0xff000000u | a.over, a.u, a.v};
+                    *ov++ = {b.sx, b.sy, 0xff000000u | b.over, b.u, b.v};
+                    *ov++ = {d.sx, d.sy, 0xff000000u | d.over, d.u, d.v};
+                    *ov++ = {e.sx, e.sy, 0xff000000u | e.over, e.u, e.v};
+                }
+            }
+        }
+    }
+
+    // Match the additive depth haze at the top and bottom 34 room rows seamlessly across the stage edges.
+    if (fade_keep > 0 && (has_left || has_right)) {
+        const auto haze_ink = [&](int row) -> uint32_t {
+            const uint32_t h = haze(std::clamp(row, 0, MiniatureLight::kHeight - 1));
+            if (!h) return 0;
+            const uint32_t r = ((h & 255u) * static_cast<uint32_t>(fade_keep)) / 255u;
+            const uint32_t g = (((h >> 8) & 255u) * static_cast<uint32_t>(fade_keep)) / 255u;
+            const uint32_t b = (((h >> 16) & 255u) * static_cast<uint32_t>(fade_keep)) / 255u;
+            return (r | g | b) ? (0xff000000u | r | (g << 8) | (b << 16)) : 0;
+        };
+        constexpr int kStepHaze = 12;
+        const int margin_sides = (has_left ? 1 : 0) + (has_right ? 1 : 0);
+        constexpr int kHazeRows[] = {0, 12, 24, 190, 202, 214};
+        int active_haze = 0;
+        for (int r0 : kHazeRows) {
+            const int r1 = std::min(MiniatureLight::kHeight - 1, r0 + kStepHaze);
+            if (haze_ink(r0) || haze_ink(r1)) ++active_haze;
+        }
+        if (active_haze > 0) {
+            graphics_.set_blending(true);
+            graphics_.set_blend_mode(1);
+            const auto plain = graphics_.plain();
+            Vertex* hz = graphics_.quads(active_haze * margin_sides, plain.texture);
+            for (int s = 0; s < side_count; ++s) {
+                if (sides[s].x0 == stage_l && sides[s].x1 == stage_r) continue;
+                for (int r0 : kHazeRows) {
+                    const int r1 = std::min(MiniatureLight::kHeight, r0 + kStepHaze);
+                    const uint32_t c0 = haze_ink(r0), c1 = haze_ink(std::min(MiniatureLight::kHeight - 1, r1));
+                    if (!c0 && !c1) continue;
+                    const float y0 = stage_t + static_cast<float>(r0) * high;
+                    const float y1 = stage_t + static_cast<float>(r1) * high;
+                    const uint32_t k0 = c0 ? c0 : 0xff000000u, k1 = c1 ? c1 : 0xff000000u;
+                    *hz++ = {sides[s].x0, y0, k0, plain.u, plain.v};
+                    *hz++ = {sides[s].x1, y0, k0, plain.u, plain.v};
+                    *hz++ = {sides[s].x1, y1, k1, plain.u, plain.v};
+                    *hz++ = {sides[s].x0, y1, k1, plain.u, plain.v};
+                }
+            }
+        }
+    }
+
+    // Carry any edge-crossing lamp halos across the stage boundary so flames near the wall never clip sharply.
+    if (fade_keep > 0 && count_ > 0 && (has_left || has_right)) {
+        bool started_glows = false;
+        for (size_t i = 0; i < count_; ++i) {
+            const Glow& glow = glows_[i];
+            const float gx = 128.0f + (glow.x - 128.0f) * light_.width_at(glow.y);
+            if (gx - glow.radius >= 0.0f && gx + glow.radius <= static_cast<float>(MiniatureLight::kWidth)) continue;
+            if (!started_glows) {
+                graphics_.set_blending(true);
+                graphics_.set_blend_mode(1);
+                started_glows = true;
+            }
+            const uint32_t ink = fade_keep == 255 ? glow.ink : lit(glow.ink, fade_keep);
+            const float sx = stage_l + gx * across, sy = stage_t + glow.y * high;
+            const float sw = glow.radius * 2.0f * across, sh = glow.radius * 2.0f * high;
+            spot(sx, sy, sw, sh, ink);
+        }
+    }
+
     graphics_.set_settings(saved);
     return true;
 }

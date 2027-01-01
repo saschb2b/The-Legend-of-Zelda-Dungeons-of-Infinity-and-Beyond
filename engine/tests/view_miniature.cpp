@@ -78,5 +78,32 @@ int main() {
     for (auto& pixel : line) pixel = 0x7affffff;
     light.illuminate(Light::kHeight - 1, line);
     for (auto pixel : line) assert(pixel == 0x7a00ffff);
-    std::puts("3DS: desktop lens, room perspective, lamp falloff, clipping, shadows and bilinear light");
+
+    // Padded wings extend the radial vignette, edge fade and edge lamps seamlessly across x=0 and x=256.
+    light.begin(9, false, false, 0);
+    light.lamp(4, 112, 48, 220, 170, 110);
+    light.lamp(252, 112, 48, 220, 170, 110);
+    light.edges();
+    assert((light.wings[0][28][Light::kPadCols - 1] & 255) > (light.wings[0][28][0] & 255));
+    assert((light.wings[1][28][0] & 255) > (light.wings[1][28][Light::kPadCols - 1] & 255));
+    assert(light.wings[0][0][Light::kPadCols - 1] == light.wings[0][Light::kDown - 1][Light::kPadCols - 1]);
+    // Bilinear sample() stays continuous across x=0 and x=256.
+    const auto chan = [](uint32_t c, int s) { return static_cast<int>((c >> s) & 255u); };
+    for (float edge_x : {0.0f, 256.0f}) {
+        const uint32_t a = light.sample(edge_x - 0.5f, 112.0f);
+        const uint32_t b = light.sample(edge_x + 0.5f, 112.0f);
+        for (int s : {0, 8, 16}) assert(std::abs(chan(a, s) - chan(b, s)) <= 4);
+    }
+    // Unclamped margin projection samples real geometry past [0, 256) when width_at(row) < 1.
+    beyond::TiltedCamera cam;
+    cam.aim(1.0);
+    light.aim(cam);
+    uint32_t padded[Light::kTotalWidth];
+    for (int x = 0; x < Light::kTotalWidth; ++x) {
+        padded[x] = x < Light::kPad ? 0xff112233u : x >= Light::kPad + Light::kWidth ? 0xff445566u : 0xff778899u;
+    }
+    uint32_t projected[Light::kWidth]{};
+    light.project(40, padded, Light::kPad, projected);
+    assert(projected[0] == 0xff112233u && projected[Light::kWidth - 1] == 0xff445566u && projected[128] == 0xff778899u);
+    std::puts("3DS: desktop lens, room perspective, lamp falloff, clipping, shadows, margins and bilinear light");
 }

@@ -12,22 +12,32 @@ class TiltedCamera;
 struct MiniatureLight {
     static constexpr int kWidth = 256, kHeight = 224, kStep = 4;
     static constexpr int kAcross = kWidth / kStep, kDown = kHeight / kStep;
+    static constexpr int kPad = 64, kPadCols = kPad / kStep;
+    static constexpr int kTotalWidth = kWidth + 2 * kPad, kTotalAcross = kTotalWidth / kStep;
     // The projected width of a level floor changes linearly from one screen row to the next.
     float scale = 1, step = 0;
     float width_at(float y) const { return scale + step * y; }
     void aim(const TiltedCamera& camera);
     void project(int row, uint32_t* pixels);
+    void project(int row, const uint32_t* source, int margin, uint32_t* output) const;
     uint32_t line[kWidth]{};
 
-    // One point for every four pixels. The two pictures of the room and everything between them keep their native size.
+    // One point for every four pixels, plus side wings covering [-kPad, 0) and [kWidth, kWidth + kPad)
+    // so both the unclipped tilted projection and the wide-screen margins share one continuous light field.
     uint32_t light[kDown][kAcross]{};
+    uint32_t wings[2][kDown][kPadCols]{};
     uint32_t base_[kDown][kAcross]{};
+    uint32_t base_wings_[2][kDown][kPadCols]{};
     int base_red_ = -1, base_green_ = -1, base_blue_ = -1;
+    uint32_t cell(int row, int column) const;
+    uint32_t& cell_mut(int row, int column);
+    uint32_t sample(float x, float y) const;
     void begin(int floor, bool night, bool dark, int lift, float flash = 0);
     void lamp(int x, int y, int radius, int red, int green, int blue);
     void shade(int x, int y, int width, int height, int amount);
     void edges();
     void illuminate(int row, uint32_t* pixels) const;
+    void illuminate(int row, uint32_t* pixels, int margin) const;
 };
 
 }  // namespace beyond
@@ -86,9 +96,13 @@ private:
     int fade_ = 0;
     static constexpr int kRows = 16;
     static_assert(MiniatureLight::kHeight % kRows == 0);
-    uint32_t strip_[kRows][MiniatureLight::kWidth]{};
-    int strip_page_ = 0, spot_ = 0;
+    uint32_t strip_[kRows][MiniatureLight::kTotalWidth]{};
+    uint32_t out_strip_[kRows][MiniatureLight::kWidth]{};
+    int strip_page_ = 0, spot_ = 0, margin_ = 0;
     float left_ = 0, top_ = 0;
+    float strip_y_[129]{};
+    int strip_count_ = 0, strip_serial_ = -1, strip_rows_ = 0;
+    float strip_first_ = 0, strip_top_ = 0, strip_scale_ = 0, strip_step_ = 0;
     bool finished_ = false, inside_ = false, dark_ = false, rain_ = false;
     struct Glow { float x, y, radius; uint32_t ink; };
     std::array<Glow, 16> glows_{};

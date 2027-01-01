@@ -64,6 +64,8 @@ void Miniature::release() {
     baked_ = -1;
     width_ = 0;
     rows_ = 0;
+    strip_count_ = 0;
+    strip_serial_ = -1;
     if (strip_page_) graphics_.remove_texture(std::exchange(strip_page_, 0));
     if (spot_) graphics_.remove_texture(std::exchange(spot_, 0));
 }
@@ -103,6 +105,7 @@ bool Miniature::begin() {
     count_ = 0;
     drawn_ = false;
     fade_ = 0;
+    margin_ = 0;
     finished_ = false;
     const bool rain = level.first(things_.intro()) != nullptr;
     if (serial_ != room_->serial || rain_ != rain) {
@@ -155,7 +158,7 @@ void Miniature::lamp(const Value* at, const Value* colour, int first, bool carri
         y = down(static_cast<float>(flame.y) - top_, static_cast<float>(flame.z)) - 3;
     }
     const float reach = std::min(128.0f, width * (dark_ ? 41 : 31));
-    if (x + reach < 0 || x - reach >= Light::kWidth || y + reach < 0 || y - reach >= Light::kHeight) return;
+    if (x + reach < -Light::kPad || x - reach >= Light::kWidth + Light::kPad || y + reach < 0 || y - reach >= Light::kHeight) return;
     const bool warm = carried || torch || (strength - std::min({r, g, b}) < 0.1f && width > 1.2f);
     const float power = carried ? 245 : dark_ ? 302 : 197;
     const auto scale = [power](float value) { return static_cast<int>(std::clamp(power * value, 0.0f, 340.0f)); };
@@ -213,6 +216,9 @@ void Miniature::finish() {
 #if defined(BEYOND_CTR_GRAPHICS)
     graphics_.submit();
     ctr::Lens lens{port.x, port.y, light_.scale, light_.step, light_.light};
+    lens.margin = margin_;
+    lens.left_lights = light_.wings[0];
+    lens.right_lights = light_.wings[1];
     for (int y = 0; y < Light::kHeight; ++y) lens.haze[y] = haze(y);
     if (openings_) {
         int top = Light::kHeight, bottom = 0;
@@ -245,16 +251,19 @@ void Miniature::finish() {
 #endif
     // SDL already holds the room in system memory. Light sixteen physical rows at a time.
     // Send the previous strip before refilling its texture.
+    const int margin = std::clamp(margin_, 0, Light::kPad);
+    const int read_width = Light::kWidth + 2 * margin;
     for (int first = 0; first < Light::kHeight; first += kRows) {
         graphics_.submit();
-        graphics_.read_sent(target, {port.x, port.y + first, Light::kWidth, kRows}, reinterpret_cast<uint8_t*>(strip_));
+        graphics_.read_sent(target, {port.x - margin, port.y + first, read_width, kRows}, reinterpret_cast<uint8_t*>(strip_));
         for (int row = 0; row < kRows; ++row) {
-            uint32_t* pixels = strip_[row];
-            light_.illuminate(first + row, pixels);
-            light_.project(first + row, pixels);
-            shine(first + row, pixels);
+            uint32_t* src = reinterpret_cast<uint32_t*>(reinterpret_cast<uint8_t*>(strip_) + static_cast<size_t>(row * read_width) * sizeof(uint32_t));
+            uint32_t* out = out_strip_[row];
+            light_.illuminate(first + row, src, margin);
+            light_.project(first + row, src, margin, out);
+            shine(first + row, out);
         }
-        graphics_.fill_texture(strip_page_, 0, kRows, strip_);
+        graphics_.fill_texture(strip_page_, 0, kRows, out_strip_);
         picture(graphics_, strip_page_, 0, static_cast<float>(first), Light::kWidth, kRows, 0xffffffffu);
     }
     graphics_.set_settings(saved);

@@ -17,6 +17,9 @@ struct Lens {
     int window_top = 0, window_bottom = 0;
     const void* owner = nullptr;
     void (*windows)(const void*, int, uint32_t*) = nullptr;
+    int margin = 0;
+    const uint32_t (*left_lights)[16] = nullptr;
+    const uint32_t (*right_lights)[16] = nullptr;
 };
 bool project_room(const Lens& lens);
 bool clear(unsigned target, SDL_Texture* image, uint32_t ink);

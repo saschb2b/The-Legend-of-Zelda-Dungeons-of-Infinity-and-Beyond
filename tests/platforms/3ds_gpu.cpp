@@ -66,7 +66,47 @@ bool check(SDL_Surface* lcd, SDL_Renderer* renderer, SDL_Texture* room, SDL_Text
     }
     discard(tile);
     discard(room);
-    return lcd->w == 400 && lcd->h == 240;
+    // Regression: a frame with six 512x512 sprite pages plus an A8 letter sheet must stay on the PICA200
+    // (evicting or flushing via wait() instead of resolving the room to CPU and disabling project_room).
+    uint32_t left_wings[56][16], right_wings[56][16];
+    for (int y = 0; y < 56; ++y) {
+        for (int x = 0; x < 16; ++x) left_wings[y][x] = right_wings[y][x] = 0xff808080u;
+    }
+    SDL_Texture* pages[6]{};
+    for (auto& p : pages) {
+        p = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 512, 512);
+        if (!p) return false;
+    }
+    SDL_Texture* letters = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 312, 814);
+    if (!letters) return false;
+    bool stress_ok = true;
+    for (int frame = 0; frame < 2 && stress_ok; ++frame) {
+        begin_room(1);
+        stress_ok = clear(1, room, wall);
+        for (int i = 0; i < 6 && stress_ok; ++i) {
+            stress_ok = patch(1, room, pages[i], 72.0f + static_cast<float>(i * 16), 16.0f, 16.0f, 16.0f, 0, 0, 1, 1);
+        }
+        Lens lens{72, 0, 0.88f, 0.0012f, field};
+        lens.margin = 64;
+        lens.left_lights = left_wings;
+        lens.right_lights = right_wings;
+        if (stress_ok) stress_ok = project_room(lens);
+        if (stress_ok) stress_ok = clear(0, nullptr, background);
+        if (stress_ok) stress_ok = patch(0, nullptr, room, 40, 0, 320, 240, 72.0f / 400, 0, 328.0f / 400, 224.0f / 225);
+        constexpr SDL_Color ink{255, 255, 255, 255};
+        const SDL_Vertex glyph[] = {{{16, 16}, ink, {0, 0}}, {{32, 16}, ink, {1, 0}}, {{32, 32}, ink, {1, 1}}, {{16, 32}, ink, {0, 1}}};
+        if (stress_ok) stress_ok = draw(0, nullptr, renderer, letters, glyph, 4, {}, SDL_BLENDMODE_BLEND, true, true);
+        if (stress_ok) stress_ok = present_room();
+        gspWaitForVBlank();
+    }
+    discard(letters);
+    SDL_DestroyTexture(letters);
+    for (auto* p : pages) {
+        discard(p);
+        SDL_DestroyTexture(p);
+    }
+    discard(room);
+    return stress_ok && lcd->w == 400 && lcd->h == 240;
 }
 
 }  // namespace

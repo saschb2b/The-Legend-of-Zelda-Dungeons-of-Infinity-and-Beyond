@@ -62,7 +62,8 @@ struct Chip {
     Canvas room, lens, crop, hud, lcd;
     C3D_Tex lights{}, glass{};
     int serial = -1, glass_top = 0, glass_bottom = 0;
-    float camera_x = 0, camera_y = 0;
+    float camera_x = 0, camera_y = 0, half_scale = 0, half_step = 0;
+    float half_table[kRoomHeight]{};
     Page pages[80]{};
     unsigned camera = kLost, stamp = 0, used = 0;
     bool started = false, tried = false, good = false, active = false, projected = false;
@@ -128,11 +129,10 @@ bool Chip::open() {
     auto* buffers = C3D_GetBufInfo();
     BufInfo_Init(buffers);
     if (BufInfo_Add(buffers, points, sizeof(Point), 3, 0x210) < 0) return false;
-    // Reserve the largest contiguous allocation before any of the smaller colour buffers.
-    if (!C3D_TexInitVRAM(&pages[0].texture, 1024, 1024, GPU_RGBA5551)) return false;
+    // Leave VRAM unfragmented for the render targets and large texture pages; flat tile sheets allocate on demand.
     lcd.target = C3D_RenderTargetCreate(kHeight, kTop, GPU_RB_RGBA8, -1);
-    if (!lcd.target || !room.make(512, 256) || !lens.make(256, 256) || !crop.make(256, 256) || !hud.make(512, 64)) return false;
-    if (!C3D_TexInit(&lights, 64, 64, GPU_RGBA8) ||
+    if (!lcd.target || !room.make(512, 256) || !lens.make(512, 256) || !crop.make(256, 256) || !hud.make(512, 64)) return false;
+    if (!C3D_TexInit(&lights, 128, 64, GPU_RGBA8) ||
         (!C3D_TexInit(&glass, 256, 256, GPU_RGBA8) && !C3D_TexInitVRAM(&glass, 256, 256, GPU_RGBA8))) return false;
     std::memset(glass.data, 0, 256 * 256 * sizeof(uint32_t));
     C3D_TexFlush(&glass);
@@ -186,10 +186,33 @@ constexpr unsigned offset(unsigned x, unsigned y, unsigned width) {
     return (y & ~7u) * width + (x & ~7u) * 8 + spread(x) + 2 * spread(y);
 }
 
+// Within an 8x8 PICA200 tile, Morton index m maps to (lx, ly) with ly = 7 - y because rows are flipped.
+struct MortonTable {
+    uint8_t x[64]{};
+    uint8_t y[64]{};
+    constexpr MortonTable() {
+        for (unsigned m = 0; m < 64; ++m) {
+            x[m] = static_cast<uint8_t>((m & 1u) | ((m & 4u) >> 1) | ((m & 16u) >> 2));
+            const unsigned ly = ((m & 2u) >> 1) | ((m & 8u) >> 2) | ((m & 32u) >> 3);
+            y[m] = static_cast<uint8_t>(7u - ly);
+        }
+    }
+};
+constexpr MortonTable kMorton{};
+
 int size_for(int dimension) {
     int value = 8;
     while (value < dimension) value *= 2;
     return value;
+}
+
+bool alloc_page(C3D_Tex& tex, u16 width, u16 height, GPU_TEXCOLOR format, u32 bytes) {
+    const auto try_linear = [&] { return linearSpaceFree() > bytes + kKeepLinear && C3D_TexInit(&tex, width, height, format); };
+    const auto try_vram = [&] { return C3D_TexInitVRAM(&tex, width, height, format); };
+    // Keep VRAM contiguous for 1 MiB+ texture pages so four 512x512 RGBA8 sheets stay resident;
+    // smaller sheets (including the 512 KiB A8 font) prefer linear RAM first.
+    if (bytes >= 1024u * 1024u) return try_vram() || try_linear();
+    return try_linear() || try_vram();
 }
 
 bool upload(SDL_Renderer* renderer, Page& page) {
@@ -197,22 +220,76 @@ bool upload(SDL_Renderer* renderer, Page& page) {
     if (SDL_SetRenderTarget(renderer, page.image)) return false;
     bool ok = true;
     const unsigned stride = page.texture.width;
-    alignas(32) uint32_t rows[8][1024];
+    const int row_stride = page.width;
+    // Keep the 8-row staging buffer tightly packed to stay inside ARM11's 32 KiB L1 D-cache.
+    alignas(32) uint32_t rows[8 * 1024];
     for (int first = page.first & ~7; first < page.last; first += 8) {
         const SDL_Rect box{0, first, page.width, std::min(8, page.height - first)};
-        if (SDL_RenderReadPixels(renderer, &box, SDL_PIXELFORMAT_RGBA32, rows, sizeof rows[0])) {
+        if (SDL_RenderReadPixels(renderer, &box, SDL_PIXELFORMAT_RGBA32, rows, row_stride * 4)) {
             ok = false;
             break;
         }
-        for (int y = 0; y < box.h; ++y) {
-            for (int x = 0; x < box.w; ++x) {
-                const auto at = offset(static_cast<unsigned>(x), static_cast<unsigned>(page.texture.height - 1 - first - y), stride);
-                const uint32_t pixel = __builtin_bswap32(rows[y][x]);
-                if (page.texture.fmt == GPU_RGBA8) static_cast<uint32_t*>(page.texture.data)[at] = pixel;
-                else if (page.texture.fmt == GPU_A8) static_cast<uint8_t*>(page.texture.data)[at] = static_cast<uint8_t>(pixel);
-                else {
-                    const uint32_t packed = ((pixel >> 16) & 0xf800) | ((pixel >> 13) & 0x7c0) | ((pixel >> 10) & 0x3e) | ((pixel >> 7) & 1);
-                    static_cast<uint16_t*>(page.texture.data)[at] = static_cast<uint16_t>(packed);
+        const unsigned tile_row_base = static_cast<unsigned>(page.texture.height - 8 - first) * stride;
+        const bool full_h = box.h == 8;
+        if (page.texture.fmt == GPU_RGBA8) {
+            auto* base_dst = static_cast<uint32_t*>(page.texture.data) + tile_row_base;
+            for (int tx = 0; tx < box.w; tx += 8) {
+                uint32_t* dst = base_dst + static_cast<unsigned>(tx) * 8u;
+                if (full_h && tx + 8 <= box.w) {
+                    uint32_t tile[64];
+                    for (unsigned m = 0; m < 64; ++m) {
+                        tile[m] = __builtin_bswap32(rows[static_cast<unsigned>(kMorton.y[m]) * static_cast<unsigned>(row_stride) +
+                                                         static_cast<unsigned>(tx + kMorton.x[m])]);
+                    }
+                    std::memcpy(dst, tile, sizeof tile);
+                } else {
+                    for (unsigned m = 0; m < 64; ++m) {
+                        const int y = kMorton.y[m], x = tx + kMorton.x[m];
+                        if (y < box.h && x < box.w) dst[m] = __builtin_bswap32(rows[y * row_stride + x]);
+                    }
+                }
+            }
+        } else if (page.texture.fmt == GPU_A8) {
+            auto* base_dst = static_cast<uint8_t*>(page.texture.data) + tile_row_base;
+            for (int tx = 0; tx < box.w; tx += 8) {
+                uint8_t* dst = base_dst + static_cast<unsigned>(tx) * 8u;
+                if (full_h && tx + 8 <= box.w) {
+                    uint32_t tile[16];
+                    for (unsigned m = 0; m < 64; m += 4) {
+                        const uint32_t b0 = rows[static_cast<unsigned>(kMorton.y[m]) * static_cast<unsigned>(row_stride) + static_cast<unsigned>(tx + kMorton.x[m])] >> 24;
+                        const uint32_t b1 = rows[static_cast<unsigned>(kMorton.y[m + 1]) * static_cast<unsigned>(row_stride) + static_cast<unsigned>(tx + kMorton.x[m + 1])] >> 24;
+                        const uint32_t b2 = rows[static_cast<unsigned>(kMorton.y[m + 2]) * static_cast<unsigned>(row_stride) + static_cast<unsigned>(tx + kMorton.x[m + 2])] >> 24;
+                        const uint32_t b3 = rows[static_cast<unsigned>(kMorton.y[m + 3]) * static_cast<unsigned>(row_stride) + static_cast<unsigned>(tx + kMorton.x[m + 3])] >> 24;
+                        tile[m >> 2] = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+                    }
+                    std::memcpy(dst, tile, sizeof tile);
+                } else {
+                    for (unsigned m = 0; m < 64; ++m) {
+                        const int y = kMorton.y[m], x = tx + kMorton.x[m];
+                        if (y < box.h && x < box.w) dst[m] = static_cast<uint8_t>(rows[y * row_stride + x] >> 24);
+                    }
+                }
+            }
+        } else {
+            auto* base_dst = static_cast<uint16_t*>(page.texture.data) + tile_row_base;
+            for (int tx = 0; tx < box.w; tx += 8) {
+                uint16_t* dst = base_dst + static_cast<unsigned>(tx) * 8u;
+                if (full_h && tx + 8 <= box.w) {
+                    uint16_t tile[64];
+                    for (unsigned m = 0; m < 64; ++m) {
+                        const uint32_t pixel = __builtin_bswap32(rows[static_cast<unsigned>(kMorton.y[m]) * static_cast<unsigned>(row_stride) +
+                                                                      static_cast<unsigned>(tx + kMorton.x[m])]);
+                        tile[m] = static_cast<uint16_t>(((pixel >> 16) & 0xf800) | ((pixel >> 13) & 0x7c0) | ((pixel >> 10) & 0x3e) | ((pixel >> 7) & 1));
+                    }
+                    std::memcpy(dst, tile, sizeof tile);
+                } else {
+                    for (unsigned m = 0; m < 64; ++m) {
+                        const int y = kMorton.y[m], x = tx + kMorton.x[m];
+                        if (y < box.h && x < box.w) {
+                            const uint32_t pixel = __builtin_bswap32(rows[y * row_stride + x]);
+                            dst[m] = static_cast<uint16_t>(((pixel >> 16) & 0xf800) | ((pixel >> 13) & 0x7c0) | ((pixel >> 10) & 0x3e) | ((pixel >> 7) & 1));
+                        }
+                    }
                 }
             }
         }
@@ -238,33 +315,44 @@ Page* Chip::sample(SDL_Renderer* renderer, SDL_Texture* image, bool mask) {
     }
     int w = 0, h = 0;
     if (SDL_QueryTexture(image, nullptr, nullptr, &w, &h) || w < 1 || h < 1 || w > 1024 || h > 1024) return nullptr;
+    const auto width = static_cast<u16>(size_for(w)), height = static_cast<u16>(size_for(h));
+    // The compact tile sheet has a single alpha bit.
+    const bool tiles = w == 1000 && h == 1000;
+    const auto format = tiles ? GPU_RGBA5551 : mask ? GPU_A8 : GPU_RGBA8;
+    const u32 bytes = static_cast<u32>(width) * height * (mask ? 1u : tiles ? 2u : 4u);
     Page* slot = nullptr;
-    // The compact tile sheet has a single alpha bit. It gets a dedicated 2 MiB page in VRAM.
-    // Other pages can move out only after the list that samples them has finished.
-    if (w == 1000 && h == 1000) {
-        slot = &pages[0];
-        if (slot->used == stamp) wait();
-    } else {
-        const auto width = static_cast<u16>(size_for(w)), height = static_cast<u16>(size_for(h));
-        const auto format = mask ? GPU_A8 : GPU_RGBA8;
-        const u32 bytes = static_cast<u32>(width) * height * (mask ? 1u : 4u);
-        for (;;) {
-            Page* oldest = nullptr;
-            for (Page& page : pages) {
-                if (&page == pages || page.used == stamp) continue;
-                if (!page.texture.data) {
-                    if (!slot) slot = &page;
-                    continue;
-                }
-                if (!oldest || page.used < oldest->used) oldest = &page;
+    bool waited = false;
+    for (;;) {
+        Page* dead = nullptr;
+        Page* oldest = nullptr;
+        slot = nullptr;
+        for (Page& page : pages) {
+            if (!page.texture.data) {
+                if (!slot) slot = &page;
+                continue;
             }
-            if (slot && ((linearSpaceFree() > bytes + kKeepLinear &&
-                          C3D_TexInit(&slot->texture, width, height, format)) ||
-                         C3D_TexInitVRAM(&slot->texture, width, height, format))) break;
-            if (!oldest) return nullptr;
+            if (page.used == stamp) continue;
+            if (!page.image) {
+                if (!dead) dead = &page;
+                continue;
+            }
+            if (!oldest || page.used < oldest->used) oldest = &page;
+        }
+        if (slot && alloc_page(slot->texture, width, height, format, bytes)) break;
+        if (dead) {
+            C3D_TexDelete(&dead->texture);
+            *dead = {};
+            continue;
+        }
+        if (oldest) {
             C3D_TexDelete(&oldest->texture);
             *oldest = {};
+            continue;
         }
+        if (waited) return nullptr;
+        // Flush the active batch without resolving VRAM render targets so earlier-in-frame pages can be reclaimed.
+        wait();
+        waited = true;
     }
     C3D_TexSetWrap(&slot->texture, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
     slot->image = image;
@@ -321,7 +409,13 @@ void changed(SDL_Texture* image, int first, int height) {
 void discard(SDL_Texture* image) {
     if (!chip.good || !image) return;
     for (Page& page : chip.pages) {
-        if (page.image == image) page.image = nullptr;
+        if (page.image != image) continue;
+        if (page.texture.data && page.used != chip.stamp) {
+            C3D_TexDelete(&page.texture);
+            page = {};
+        } else {
+            page.image = nullptr;
+        }
     }
     for (Canvas* canvas : {&chip.room, &chip.hud, &chip.crop}) if (canvas->image == image) canvas->name = kLost;
 }
@@ -405,12 +499,16 @@ bool draw(unsigned target, SDL_Texture* image, SDL_Renderer* renderer, SDL_Textu
     const auto& buffer = canvas->target->frameBuf;
     const float dx = 2.0f / buffer.width, dy = 2.0f / buffer.height;
     auto* out = gpu.points + gpu.used;
-    for (unsigned i = 0; i < count; ++i) {
-        const auto& point = vertices[i];
-        const float x = point.position.x, y = point.position.y;
-        const float px = target ? x * dx - 1 : 1 - y * dx;
-        const float py = target ? y * dy - 1 : 1 - x * dy;
-        out[i] = {px, py, point.color, point.tex_coord.x * u, point.tex_coord.y * v, 0, 0};
+    if (target) {
+        for (unsigned i = 0; i < count; ++i) {
+            const auto& point = vertices[i];
+            out[i] = {point.position.x * dx - 1.0f, point.position.y * dy - 1.0f, point.color, point.tex_coord.x * u, point.tex_coord.y * v, 0, 0};
+        }
+    } else {
+        for (unsigned i = 0; i < count; ++i) {
+            const auto& point = vertices[i];
+            out[i] = {1.0f - point.position.y * dx, 1.0f - point.position.x * dy, point.color, point.tex_coord.x * u, point.tex_coord.y * v, 0, 0};
+        }
     }
     gpu.send(count);
     return true;
@@ -418,31 +516,73 @@ bool draw(unsigned target, SDL_Texture* image, SDL_Renderer* renderer, SDL_Textu
 
 bool project_room(const Lens& lens) {
     const int left = lens.left, top = lens.top;
+    const int margin = std::clamp(lens.margin, 0, std::min({64, left, 512 - left - kRoomWidth}));
+    const int src_w = kRoomWidth + 2 * margin;
     auto& gpu = chip;
     if (!gpu.active || gpu.camera == kLost || gpu.room.name != gpu.camera) return false;
-    if (gpu.used + 8 + 4 * kRoomHeight > kCapacity || C3D_GetCmdBufUsage() > 0.8f) gpu.wait();
+    if (gpu.used + 12 + 4 * kRoomHeight > kCapacity || C3D_GetCmdBufUsage() > 0.8f) gpu.wait();
+    // Pack only the active light columns into 8x8 Morton tiles sequentially for cache-friendly writes.
+    const unsigned pad_cols = static_cast<unsigned>(std::min(16, (margin + 3) / 4 + 1));
+    const unsigned col_begin = (16u - pad_cols) & ~7u;
+    const unsigned col_end = std::min(104u, (80u + pad_cols + 8u) & ~7u);
     auto* field = static_cast<uint32_t*>(gpu.lights.data);
-    for (unsigned y = 0; y <= 56; ++y) {
-        const uint32_t* src = lens.lights[std::min(y, 55u)];
-        const unsigned ty = 63 - y;
-        uint32_t* row_out = field + (ty & ~7u) * 64 + 2 * spread(ty);
-        for (unsigned x = 0; x < 64; ++x) row_out[(x & ~7u) * 8 + spread(x)] = __builtin_bswap32(src[x]);
+    uint32_t band[8][104];
+    for (unsigned by = 0; by < 64; by += 8) {
+        if (by > 56) break;
+        for (unsigned ry = 0; ry < 8; ++ry) {
+            const unsigned sy = std::min(by + ry, 55u);
+            const uint32_t* mid = lens.lights[sy];
+            const uint32_t* lwing = lens.left_lights ? lens.left_lights[sy] : nullptr;
+            const uint32_t* rwing = lens.right_lights ? lens.right_lights[sy] : nullptr;
+            uint32_t* dst = band[ry];
+            for (unsigned c = col_begin; c < 16u; ++c) dst[c] = __builtin_bswap32(lwing ? lwing[c] : mid[0]);
+            for (unsigned c = 0; c < 64u; ++c) dst[c + 16u] = __builtin_bswap32(mid[c]);
+            const unsigned r_end = std::min(col_end, 96u);
+            for (unsigned c = 80u; c < r_end; ++c) dst[c] = __builtin_bswap32(rwing ? rwing[c - 80u] : mid[63]);
+            const uint32_t right_edge = __builtin_bswap32(rwing ? rwing[15] : mid[63]);
+            for (unsigned c = 96u; c < col_end; ++c) dst[c] = right_edge;
+        }
+        auto* tile_row = field + (56u - by) * 128u;
+        for (unsigned tx = col_begin; tx < col_end; tx += 8) {
+            uint32_t tile[64];
+            for (unsigned m = 0; m < 64; ++m) tile[m] = band[kMorton.y[m]][tx + kMorton.x[m]];
+            std::memcpy(tile_row + tx * 8u, tile, sizeof tile);
+        }
     }
     C3D_TexFlush(&gpu.lights);
     constexpr SDL_Color white{255, 255, 255, 255};
     const auto corner = [&](int x, int y) {
-        const float u = static_cast<float>(x) / 256, v = static_cast<float>(y) / 256;
-        return Point{u * 2 - 1, v * 2 - 1, white, static_cast<float>(left + x) / 512, static_cast<float>(top + y) / 256, u, v};
+        const float u = static_cast<float>(left - margin + x) / 512.0f;
+        const float v = static_cast<float>(top + y) / 256.0f;
+        const float s = static_cast<float>(x + 64 - margin) / 512.0f;
+        const float t = static_cast<float>(y) / 256.0f;
+        return Point{static_cast<float>(x) / 256.0f - 1.0f, static_cast<float>(y) / 128.0f - 1.0f, white, u, v, s, t};
     };
     // Modulate RGB with the bilinear field. Scaling the product by two leaves headroom for lamps.
     gpu.setup(gpu.lens, gpu.room.colour, {}, SDL_BLENDMODE_NONE, false, true);
     auto* out = gpu.points + gpu.used;
     out[0] = corner(0, 0);
-    out[1] = corner(kRoomWidth, 0);
-    out[2] = corner(kRoomWidth, kRoomHeight);
+    out[1] = corner(src_w, 0);
+    out[2] = corner(src_w, kRoomHeight);
     out[3] = corner(0, kRoomHeight);
-    gpu.send(4);
-    // Each line sees the width at its own depth. The last texel stretches into the margins.
+    unsigned lit_verts = 4;
+    if (margin == 0) {
+        // Legacy callers without horizontal margins expect clamped right-edge texels when scale < 1.
+        const float edge_u = (static_cast<float>(left + kRoomWidth) - 0.5f) / 512.0f;
+        const float edge_s = (64.0f + static_cast<float>(kRoomWidth) - 0.5f) / 512.0f;
+        const auto pad = [&](int x, int y) {
+            const float v = static_cast<float>(top + y) / 256.0f;
+            const float t = static_cast<float>(y) / 256.0f;
+            return Point{static_cast<float>(x) / 256.0f - 1.0f, static_cast<float>(y) / 128.0f - 1.0f, white, edge_u, v, edge_s, t};
+        };
+        out[4] = pad(kRoomWidth, 0);
+        out[5] = pad(kRoomWidth + 64, 0);
+        out[6] = pad(kRoomWidth + 64, kRoomHeight);
+        out[7] = pad(kRoomWidth, kRoomHeight);
+        lit_verts = 8;
+    }
+    gpu.send(lit_verts);
+    // Each line sees the width at its own depth, reading into the unclipped side margins when margin > 0.
     gpu.setup(gpu.room, gpu.lens.colour, {}, SDL_BLENDMODE_NONE, false);
     // The two outside samples each contribute one quarter. In focus all three coincide.
     C3D_TexBind(1, &gpu.lens.colour);
@@ -462,20 +602,29 @@ bool project_room(const Lens& lens) {
     C3D_TexEnvInit(air);
     C3D_TexEnvSrc(air, C3D_RGB, GPU_PREVIOUS, GPU_PRIMARY_COLOR);
     C3D_TexEnvFunc(air, C3D_RGB, GPU_ADD);
+    if (gpu.half_scale != lens.scale || gpu.half_step != lens.step) {
+        gpu.half_scale = lens.scale;
+        gpu.half_step = lens.step;
+        for (int line = 0; line < kRoomHeight; ++line) {
+            gpu.half_table[line] = (static_cast<float>(kRoomWidth / 2) / (lens.scale + lens.step * static_cast<float>(line))) / 512.0f;
+        }
+    }
     out = gpu.points + gpu.used;
+    const float center_u = static_cast<float>(margin + kRoomWidth / 2) / 512.0f;
+    const float px0 = static_cast<float>(left) / 256.0f - 1.0f;
+    const float px1 = static_cast<float>(left + kRoomWidth) / 256.0f - 1.0f;
     for (int line = 0; line < kRoomHeight; ++line) {
-        const float half = 0.5f / (lens.scale + lens.step * static_cast<float>(line));
-        const float blur = static_cast<float>(std::clamp((std::abs(line - kRoomHeight / 2) - 78) / 11, 0, 3)) / 256;
+        const float half = gpu.half_table[line];
+        const float blur = static_cast<float>(std::clamp((std::abs(line - kRoomHeight / 2) - 78) / 11, 0, 3)) / 512.0f;
         const auto ink = lens.haze[line];
         const SDL_Color haze{static_cast<u8>(ink), static_cast<u8>(ink >> 8), static_cast<u8>(ink >> 16), 255};
-        const auto end = [&](int x, int y, float u) {
-            const float v = static_cast<float>(y) / 256;
-            return Point{static_cast<float>(left + x) / 256 - 1, static_cast<float>(top + y) / 128 - 1, haze, u, v, u + blur, v};
-        };
-        *out++ = end(0, line, 0.5f - half);
-        *out++ = end(kRoomWidth, line, 0.5f + half);
-        *out++ = end(kRoomWidth, line + 1, 0.5f + half);
-        *out++ = end(0, line + 1, 0.5f - half);
+        const float ul = center_u - half, ur = center_u + half;
+        const float v0 = static_cast<float>(line) / 256.0f, v1 = static_cast<float>(line + 1) / 256.0f;
+        const float py0 = static_cast<float>(top + line) / 128.0f - 1.0f, py1 = static_cast<float>(top + line + 1) / 128.0f - 1.0f;
+        *out++ = {px0, py0, haze, ul, v0, ul + blur, v0};
+        *out++ = {px1, py0, haze, ur, v0, ur + blur, v0};
+        *out++ = {px1, py1, haze, ur, v1, ur + blur, v1};
+        *out++ = {px0, py1, haze, ul, v1, ul + blur, v1};
     }
     gpu.send(4 * kRoomHeight);
     C3D_TexEnvInit(C3D_GetTexEnv(1));
