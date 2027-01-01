@@ -335,6 +335,11 @@ TiltedCamera TiltedCamera::between(const TiltedCamera& from, const TiltedCamera&
 }
 
 TiltedCamera TiltedCamera::on_the_way(const TiltedCamera& from, const TiltedCamera& to, double part) {
+    if (from.is_low() || to.is_low()) {
+        TiltedCamera camera = between(from, to, part);
+        camera.low_ = from.low_ + part * (to.low_ - from.low_);
+        return camera;
+    }
     if (from.is_around() || to.is_around()) return between(from, to, part);
     const auto even = [part](double a, double b) { return a + (b - a) * part; };
     TiltedCamera camera = to;

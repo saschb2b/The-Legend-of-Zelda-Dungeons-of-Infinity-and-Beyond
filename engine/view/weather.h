@@ -36,8 +36,9 @@ public:
     };
     void step(const Now& now);
 
+    void look_back(float early);
     const Rain& rain() const { return rain_; }
-    const std::vector<Particle>& leaves() const { return leaves_.all(); }
+    const std::vector<Particle>& leaves() const { return rain_.early() > 0 ? earlier_ : leaves_.all(); }
 
 private:
     static Cover find(const void* self, float across, float down);
@@ -50,6 +51,7 @@ private:
     Rain rain_;
     Rings rings_;
     Particles leaves_{80};
+    std::vector<Particle> earlier_;
     Dice dice_;
     const Now* now_ = nullptr;              // while a step is worked out
     std::vector<Rain::Body> bodies_;        // the hero
