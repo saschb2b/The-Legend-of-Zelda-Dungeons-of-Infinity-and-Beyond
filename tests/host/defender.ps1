@@ -45,8 +45,8 @@ foreach ($path in @($setup, $zip)) {
 }
 python "$PSScriptRoot/windows_payload.py" $root $work
 if ($LASTEXITCODE -ne 0) { throw 'Windows package comparison failed' }
-foreach ($name in @($game, $sdk, 'System.dll')) {
+foreach ($name in @($game, $sdk, 'System.dll', 'Uninstall.exe')) {
     try { Inspect-File (Join-Path $work $name) } catch { $failed += $_.Exception.Message }
 }
 if ($failed.Count) { throw ($failed -join [Environment]::NewLine) }
-Write-Host 'Five completed Defender scans. No detection in this build with these definitions.'
+Write-Host 'Six completed Defender scans. No detection in this build with these definitions.'
