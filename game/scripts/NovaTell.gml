@@ -12,46 +12,60 @@
 //
 // Names are those of the game, never one that somebody has typed. Numbers that could tell one player from the others are told in steps.
 
-global.NovaTell = {place: "", spot: undefined, started: false, hurt: "", sells: false, bought: 0, machine: noone, played: false, won: false, rupees: 0,
-    arena: undefined};
+NovaTell_Forget();
 global.NovaTellFloors = ["forest", "castle", "basement", "prison", "catacombs", "sewers", "village", "lanmola", "ruins", "temple", "mines", "moldorm", "fortress", "agahnim"];
 
 function NovaTell_On() { return (global.NovaStatistics ?? true) && beyond_statistics() && !NovaBench_Runs(); }
 
-// After a no. Whoever says yes later in this start is known from then on, with its beginning
-function NovaTell_Forget() {
-    var tell = global.NovaTell;
-    tell.place = "";
-    tell.spot = undefined;
-    tell.started = false;
+// A later Yes starts with no unfinished visit, purchase or game from before the No.
+function NovaTell_Forget(started = false) {
+    global.NovaTell = {place: "", started: started, hurt: "", arena: undefined, visits: array_create(NovaPartyMost, undefined)};
 }
 
-function NovaTell_Event(name, data) { beyond_tell(global.NovaTell.place, name, data); }
+function NovaTell_Event(name, data, place = global.NovaTell.place) { beyond_tell(place, name, data); }
 
+function NovaTell_Arrive(place) {
+    if (place == global.NovaTell.place) return;
+    global.NovaTell.place = place;
+    beyond_tell(place);
+}
+
+// The device has one page and one measure of its pace. They follow the first hero. Each local hero has a turn in oGame, and can be
+// looking at a different shop or playing a different machine without the others having left theirs.
 function NovaTell_Step() {
     if (!NovaTell_On()) return;
-    var tell = global.NovaTell;
+    var tell = global.NovaTell, who = beyond_party_now();
     var plays = room == Room_Dungeon && is_struct(global.Level);
-    var spot = plays ? global.Level.Index * 1000 + global.CurrentRoomIndex + (global.SaveLevel ? 0.5 : 0) : -1;
-    if (spot != tell.spot) {
-        NovaTell_LeaveShop();
-        NovaTell_LeaveMachine();
-        tell.spot = spot;
-        tell.arena = plays ? NovaTell_Arena() : undefined;
-        var place = plays ? NovaTell_Place() : "/title";
-        if (place != tell.place) {
-            tell.place = place;
-            beyond_tell(place);
+    if (who == 0) {
+        for (var i = 1; i < NovaPartyMost; i++) {
+            if (tell.visits[i] != undefined && (!plays || !NovaParty_Has(i) || beyond_party_apart())) NovaTell_Leave(i);
         }
-        if (plays) with (oShop) if (RoomIndex == global.CurrentRoomIndex) tell.sells = true;
     }
     if (!plays) {
+        NovaTell_Leave(0);
+        tell.arena = undefined;
+        NovaTell_Arrive("/title");
         if (room == Room_Menu && !tell.started) NovaTell_Start();
         return;
     }
-    if (tell.sells) NovaTell_Shop();
-    if (tell.arena != undefined) NovaTell_Fight();
-    NovaTell_Game();
+    if (who != 0 && beyond_party_apart()) return; // the other hero plays on another device
+    var spot = global.Level.Index * 1000 + global.CurrentRoomIndex + (global.SaveLevel ? 0.5 : 0);
+    var visit = tell.visits[who];
+    if (visit == undefined || visit.spot != spot) {
+        NovaTell_Leave(who);
+        visit = NovaTell_Visit(spot);
+        tell.visits[who] = visit;
+        if (who == 0) {
+            tell.arena = NovaTell_Arena();
+            NovaTell_Arrive(visit.place);
+        }
+    }
+    if (visit.shop != undefined) {
+        var shop = visit.shop;
+        shop.bought = max(shop.bought, (NovaTell_Sold() ?? 0) - shop.before);
+    }
+    if (who == 0 && tell.arena != undefined) NovaTell_Fight();
+    NovaTell_Game(visit);
 }
 
 // ---- Words and numbers
@@ -187,36 +201,54 @@ function NovaTell_Continue() {
 
 // ---- What happens in an adventure
 
-function NovaTell_Hurt(who) { global.NovaTell.hurt = who; }
+function NovaTell_Hurt(who) { if (NovaTell_On()) global.NovaTell.hurt = who; }
 
-// How many things the player has bought here, from all tables of the room
-function NovaTell_Shop() {
-    var bought = 0;
-    with (oShop) if (RoomIndex == global.CurrentRoomIndex) bought += ItemsSold;
-    global.NovaTell.bought = bought;
+// The counters on the tables last the whole floor. Take their sum on entry, once for everybody in this room.
+function NovaTell_Sold() {
+    var sold = undefined;
+    with (oShop) if (RoomIndex == global.CurrentRoomIndex) sold = (sold ?? 0) + ItemsSold;
+    return sold;
 }
 
-function NovaTell_LeaveShop() {
-    var tell = global.NovaTell;
-    if (tell.sells) NovaTell_Event("shop", {bought: tell.bought});
-    tell.sells = false;
-    tell.bought = 0;
+function NovaTell_Visit(spot) {
+    var visit = {spot: spot, place: NovaTell_Place(), shop: undefined, machine: noone, played: false, won: false, rupees: 0, more: 0};
+    var visits = global.NovaTell.visits;
+    for (var i = 0; i < NovaPartyMost; i++) {
+        if (visits[i] == undefined || visits[i].spot != spot) continue;
+        visit.shop = visits[i].shop;
+        return visit;
+    }
+    var sold = NovaTell_Sold();
+    if (sold != undefined) visit.shop = {before: sold, bought: 0};
+    return visit;
+}
+
+// Only the last one out closes the visit. The room can already be asleep by then.
+function NovaTell_Leave(who) {
+    var visits = global.NovaTell.visits, visit = visits[who];
+    if (visit == undefined) return;
+    visits[who] = undefined;
+    NovaTell_LeaveMachine(visit);
+    if (visit.shop == undefined) return;
+    for (var i = 0; i < NovaPartyMost; i++) if (visits[i] != undefined && visits[i].spot == visit.spot) return;
+    NovaTell_Event("shop", {bought: visit.shop.bought}, visit.place);
 }
 
 // The machines of the arcade and the claw, from the moment in which one lights up until the player leaves it
-function NovaTell_Game() {
-    var tell = global.NovaTell;
+function NovaTell_Game(tell) {
     var machine = noone, plays = false;
     if (instance_exists(global.Arcade_ActiveInst)) {
         machine = global.Arcade_ActiveInst.object_index;
         plays = global.Arcade_ActiveInst.State == ArcadeState.GameStarted;
-    } else with (oClawMachine) if (State != ClawMachineState.Reset) {
+    } else with (oClawMachine) if (State != ClawMachineState.Reset && NovaPartyScene_IsMine(id)) {
         machine = object_index;
         plays = true;
         tell.won = Win;
     }
+    if (tell.played) tell.more = global.Inventory.ItemData[ItemClass.Rupee].Amount - tell.rupees;
     if (machine != tell.machine) {
-        NovaTell_LeaveMachine();
+        NovaTell_LeaveMachine(tell);
+        tell.more = 0;
         tell.machine = machine;
         tell.rupees = global.Inventory.ItemData[ItemClass.Rupee].Amount;
     }
@@ -224,14 +256,12 @@ function NovaTell_Game() {
 }
 
 // One that was only looked at does not count. A slot machine is won if there are more rupees than before
-function NovaTell_LeaveMachine() {
-    var tell = global.NovaTell;
+function NovaTell_LeaveMachine(tell) {
     if (tell.played) {
-        var more = global.Inventory.ItemData[ItemClass.Rupee].Amount - tell.rupees;
         var result = "played";
         if (tell.machine == oClawMachine) result = tell.won ? "won" : "lost";
-        else if (tell.machine == oArcade_Poker || tell.machine == oArcade_Mothula) result = more > 0 ? "won" : (more < 0 ? "lost" : "even");
-        NovaTell_Event("game", {game: string_replace(string_replace(NovaTell_Who(tell.machine), "arcade-", ""), "-machine", ""), result: result});
+        else if (tell.machine == oArcade_Poker || tell.machine == oArcade_Mothula) result = tell.more > 0 ? "won" : (tell.more < 0 ? "lost" : "even");
+        NovaTell_Event("game", {game: string_replace(string_replace(NovaTell_Who(tell.machine), "arcade-", ""), "-machine", ""), result: result}, tell.place);
     }
     tell.machine = noone;
     tell.played = false;
@@ -291,4 +321,6 @@ function NovaTell_Quit(way) {
     var words = ["again", "title", "desktop"];
     if (global.SaveLevel) NovaTell_Tent(words[way]);
     else if (!global.LinkDead && !global.GameBeaten) NovaTell_Event("leave", {to: words[way], minutes: NovaTell_Minutes()});
+    // On the way to the desktop there is no next step to notice the empty room.
+    for (var i = 0; i < NovaPartyMost; i++) NovaTell_Leave(i);
 }

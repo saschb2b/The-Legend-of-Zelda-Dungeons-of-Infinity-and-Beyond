@@ -31,10 +31,11 @@ function NovaStatistics_Waits(state) { return state.first && state.steps < NovaS
 function NovaStatistics_Asks() { return beyond_statistics() && global.NovaStatistics == undefined; }
 
 function NovaStatistics_Answer(yes) {
+    // A first No discards the queued start. Changing a Yes to No must not count this launch again if the player changes back.
+    if (!yes) NovaTell_Forget(global.NovaStatistics != undefined && global.NovaTell.started);
     global.NovaStatistics = yes;
     NovaOption_Write("Statistics", "Send", yes ? 1 : 0);
     beyond_statistics_answer(yes);
-    if (!yes) NovaTell_Forget();
 }
 
 function NovaStatistics_New(first) {
