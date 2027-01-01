@@ -131,18 +131,20 @@ async function checkLanguages() {
     action();
   });
   const visit = address => loaded(() => frame.src = address);
-  for (const packages of ['zip', 'both', 'withdrawn']) {
+  for (const packages of ['zip', 'both', 'withdrawn', 'forest']) {
     const target = await visit('/?packages=' + packages);
     const find = id => target.document.querySelector(id);
     find('[value=n3ds]').click();
-    const zip = '/releases/download/v4.0.0/Dungeons-of-Infinity-and-Beyond-3DS.zip';
-    const both = packages === 'both';
+    const forest = packages === 'forest';
+    const zip = '/releases/download/v' + (forest ? '3.3.1' : '4.0.0') + '/Dungeons-of-Infinity-and-Beyond-3DS.zip';
+    const both = packages === 'both' || forest;
     for (let n = 0; n < 100 && (!find('#get').href.endsWith(zip) || (both && find('#fbi canvas').hidden)); n++) {
       await new Promise(done => setTimeout(done, 10));
     }
     results['release with ' + packages] = [[find('#get').href.endsWith(zip), find('#fbi').hidden, find('#cia').hasAttribute('href'),
       find('#first').textContent.includes('Both versions')], [true, !both, both, both]];
-    if (both) results['only the matching CIA'] = [find('#fbi canvas').dataset.url, find('#get').href.replace(/\.zip$/, '.cia')];
+    results['recommend the fixed CIA for 3.3.1 only, ' + packages] = [find('#first').textContent.includes('use the CIA'), forest];
+    if (both) results['only the matching CIA, ' + packages] = [find('#fbi canvas').dataset.url, find('#get').href.replace(/\.zip$/, '.cia')];
   }
   const cases = [['ja-JP', 'ja'], ['pt-PT', 'pt-BR'], ['es-MX', 'es'], ['xx&accept=de-AT', 'de'], ['fr-CA', 'fr'], ['xx', 'en'], ['en-AU&accept=ja', 'en']];
   cases.push(['zh-Hant', 'zh-Hant'], ['zh-TW', 'zh-Hant'], ['zh-HK', 'zh-Hant'], ['zh-MO', 'zh-Hant'], ['zh-CN', 'zh-Hans'], ['zh', 'zh-Hans']);

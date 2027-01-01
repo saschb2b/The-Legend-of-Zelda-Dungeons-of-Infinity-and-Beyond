@@ -278,7 +278,9 @@ function choose() {
   $('#details').textContent = details;
   const launcher = selected.value === 'n3ds';
   const pair = launcher && newest[cia] && newest[cia] === newest[file];
-  first.textContent = launcher && !pair ? words.n3ds_zip : note || usual;
+  first.textContent = note || usual;
+  if (launcher && !pair) first.textContent = words.n3ds_zip;
+  else if (pair && newest[file] === '3.3.1') first.textContent = words.n3ds_forest;
   get.hidden = !file && !page;
   get.textContent = label || '';
   get.href = page || address(file);

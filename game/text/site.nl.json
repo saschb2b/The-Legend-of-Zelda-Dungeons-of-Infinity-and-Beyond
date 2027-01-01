@@ -126,6 +126,7 @@
   "controls.n3ds_details": "Voor New 3DS, New 3DS XL en New 2DS XL. Kopieer je originele zeldadoi.port naar /3ds/beyond/ op de SD-kaart.",
   "controls.n3ds_label": "ZIP voor Homebrew Launcher downloaden",
   "controls.n3ds_data": "Pak voor de Homebrew Launcher de ZIP uit in de hoofdmap van de SD-kaart. Beide versies zijn experimenteel en gebruiken dezelfde opgeslagen spellen.",
+  "controls.n3ds_forest": "Gebruik voor 3.3.1 de CIA. De ZIP-versie kan vastlopen bij het betreden van het bos. Beide versies zijn experimenteel en delen dezelfde opgeslagen spellen.",
   "controls.n3ds_zip": "Experimenteel. Pak het ZIP-bestand uit in de hoofdmap van je SD-kaart en start het spel via de Homebrew Launcher.",
   "controls.vita_details": "Installeer de VPK en zet het originele spel in ux0:data/dungeons-of-infinity-and-beyond/.",
   "controls.vita_label": "VPK downloaden",

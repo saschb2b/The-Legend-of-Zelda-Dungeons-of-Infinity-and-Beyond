@@ -126,6 +126,7 @@
   "controls.n3ds_details": "僅支援 New 3DS、New 3DS XL 和 New 2DS XL。請將你的原版 zeldadoi.port 複製到 SD 卡的 /3ds/beyond/ 資料夾。",
   "controls.n3ds_label": "下載 Homebrew Launcher 版 ZIP",
   "controls.n3ds_data": "使用 Homebrew Launcher 時，請將 ZIP 解壓縮到 SD 卡根目錄。兩種版本均為實驗版，存檔共用。",
+  "controls.n3ds_forest": "3.3.1 請使用 CIA 版。ZIP 版在進入森林時可能會卡住。兩種版本均為實驗版，存檔共用。",
   "controls.n3ds_zip": "實驗版。請將 ZIP 解壓縮到 SD 卡根目錄，然後從 Homebrew Launcher 啟動遊戲。",
   "controls.vita_details": "安裝 VPK 後，將原版遊戲檔案放入 ux0:data/dungeons-of-infinity-and-beyond/ 資料夾。",
   "controls.vita_label": "下載 VPK",

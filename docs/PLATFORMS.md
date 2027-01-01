@@ -68,6 +68,8 @@ You can play upright or across. Connecting a controller hides the [touch buttons
 
 Copy your original `zeldadoi.port` to **`/3ds/beyond/`** on the SD card. Create the folder if needed and leave the file packed. Pick one way to start.
 
+For **3.3.1**, use the CIA if available. The original ZIP can run out of memory when the forest opens. You can switch to the CIA without moving your saves.
+
 - **HOME Menu.** On another device, open [Downloads](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) and select **New Nintendo 3DS**. If the release has a CIA, choose **Remote Install → Scan QR Code** in FBI on your console and scan the code. You can also download the CIA and install it from the SD card. The CIA includes Beyond's additions. If you see only a ZIP, use the Homebrew Launcher.
 - **Homebrew Launcher.** Extract the ZIP at the root of the SD card so `beyond.3dsx` and `beyond.pack` sit beside `zeldadoi.port`. Choose **Dungeons of Infinity and Beyond** in the launcher.
 

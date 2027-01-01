@@ -126,6 +126,7 @@
   "controls.n3ds_details": "Для New 3DS, New 3DS XL и New 2DS XL. Скопируй оригинальный файл zeldadoi.port в /3ds/beyond/ на SD-карте.",
   "controls.n3ds_label": "Скачать ZIP для Homebrew Launcher",
   "controls.n3ds_data": "Для Homebrew Launcher распакуй ZIP в корень SD-карты. Обе версии экспериментальные и используют общие сохранения.",
+  "controls.n3ds_forest": "Для версии 3.3.1 выбери CIA. Версия из ZIP может зависнуть при входе в лес. Обе версии экспериментальные и используют общие сохранения.",
   "controls.n3ds_zip": "Экспериментальная версия. Распакуй ZIP в корень SD-карты и запусти игру через Homebrew Launcher.",
   "controls.vita_details": "Установи VPK и помести оригинальную игру в ux0:data/dungeons-of-infinity-and-beyond/.",
   "controls.vita_label": "Скачать VPK",
