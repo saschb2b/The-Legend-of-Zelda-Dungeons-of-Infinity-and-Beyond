@@ -3,7 +3,7 @@
 function NovaOpen_Page() {
     if (Together.paused) return false;
     return string_pos("open-", Together.page) == 1 ||
-        (Together.page == "choose" && beyond_net_internet() && beyond_open_info(NovaOpenField.Available));
+        (Together.page == "choose" && global.NovaInternet == 1 && beyond_net_internet() && beyond_open_info(NovaOpenField.Available));
 }
 
 function NovaOpen_Go(page, focus = 0) {
@@ -15,7 +15,7 @@ function NovaOpen_Go(page, focus = 0) {
 function NovaOpen_Search() {
     Together.why = "";
     // Play lets this device start a public game or take over for this visit.
-    if (!NovaOpen_Start(0, true, Together.team)) {
+    if (global.NovaInternet != 1 || !NovaOpen_Start(0, true, Together.team)) {
         NovaOpen_Go("open-failed");
         return;
     }
@@ -47,11 +47,6 @@ function NovaOpen_MenuStep(close) {
         NovaOpen_Wait(close);
         return;
     }
-    if (page == "open-privacy") {
-        // Keep both the focused row and the choice of companions. No input here can start a search.
-        if (close || NovaPage_Pressed("item")) NovaTogether_Go("open-ask");
-        return;
-    }
     if (close || page == "open-failed" || page == "open-ended") {
         if (!close && (Together.delay > 0 || !NovaConfirmPressed())) {
             if (Together.delay > 0) Together.delay--;
@@ -63,10 +58,6 @@ function NovaOpen_MenuStep(close) {
     }
     if (Together.delay > 0) {
         Together.delay--;
-        return;
-    }
-    if (page == "open-ask" && !beyond_open_info(NovaOpenField.Local) && NovaPage_Pressed("item")) {
-        NovaTogether_Go("open-privacy");
         return;
     }
     var way = NovaWay(), count = page == "choose" ? 3 : 2;
@@ -90,22 +81,6 @@ function NovaOpen_MenuStep(close) {
         if (Focus == 2) NovaOpen_Go("open-ask");
         else { Together.choice = Focus; NovaTogether_Request(); }
     } else if (page == "open-ask") NovaOpen_Search();
-}
-
-function NovaOpen_DrawPrivacy() {
-    NovaMenu_Heading(Say("open.details"));
-    var service = NovaMenu_Block(Say("open.privacy"), 324, 32, 1, 15);
-    var players = NovaMenu_Block(Say("open.peers"), 324, 38, 1, 15);
-    var hosting = NovaMenu_Block(Say("open.handoff"), 324, 60, 1, 15);
-    var terms = NovaMenu_Block(Say("together.terms"), 324, 27, 0.95, 15);
-    var high = service.height + players.height + hosting.height + terms.height + 48, top = 113 - high / 2;
-    NovaUI_Panel(23, top, 354, high);
-    NovaMenu_DrawBlock(service, 38, top + 9);
-    NovaMenu_DrawBlock(players, 38, top + 16 + service.height);
-    NovaMenu_DrawBlock(hosting, 38, top + 23 + service.height + players.height);
-    NovaUI_Line(50, top + high - terms.height - 16, 300, 0.8, NovaGold);
-    NovaMenu_DrawBlock(terms, 200, top + high - terms.height - 10, NovaQuiet, 0.5);
-    NovaMenu_Hints([]);
 }
 
 function NovaOpen_DrawPlay() {
@@ -132,9 +107,7 @@ function NovaOpen_DrawPlay() {
     if (Focus == 0) NovaMenu_Cursor(87, first + 3, 226, step - 6);
     else NovaMenu_Cursor(42, second + 3, 316, step - 6);
 
-    var prompts = trialOnly ? [] : [NovaHint_Item(Say("open.details"))];
-    array_push(prompts, NovaHint_Select(Focus == 0 ? Say("together.hint.play") : Say("options.layout.change")));
-    NovaMenu_Hints(prompts);
+    NovaMenu_Hints([NovaHint_Select(Focus == 0 ? Say("together.hint.play") : Say("options.layout.change"))]);
 }
 
 function NovaOpen_MenuDraw() {
@@ -142,10 +115,6 @@ function NovaOpen_MenuDraw() {
     if (page == "choose") {
         NovaMenu_Heading(Say("together.title"));
         NovaTogether_DrawChoice(true);
-        return;
-    }
-    if (page == "open-privacy") {
-        NovaOpen_DrawPrivacy();
         return;
     }
     NovaMenu_Heading(Say("open.title"));

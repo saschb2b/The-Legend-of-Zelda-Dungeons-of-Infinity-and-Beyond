@@ -42,22 +42,6 @@ msgid "Find a game"
 msgctxt "open.find.detail"
 msgid "Public · Up to 32 players · No saves"
 
-#. Button for more about public play, also the page title. One short word.
-msgctxt "open.details"
-msgid "Privacy"
-
-#. What the online service receives. One or two lines.
-msgctxt "open.privacy"
-msgid "Epic Online Services gets your IP address and a random device ID."
-
-#. What other players receive and what stays on the device. Two or three lines.
-msgctxt "open.peers"
-msgid "Other players see your player ID and actions. Your saves stay on this device."
-
-#. Hosting and temporary backups in a public game, up to five short lines.
-msgctxt "open.handoff"
-msgid "If no game is open, your device can start one. It can keep a temporary copy and take over if the host leaves. Hosting uses more data."
-
 #. Button that starts matchmaking. One short line.
 msgctxt "open.play"
 msgid "Play now"

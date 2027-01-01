@@ -108,7 +108,7 @@ On every floor that begins, and in the room of a tent, the game writes down what
 
 **Split-screen co-op** shows the join button and how many can play on this device. Continue uses the selected player's save. New adventure opens the usual setup and keeps its replacement question. Back from setup returns to this page.
 
-**Online co-op** or **LAN co-op** opens directly on Invite a friend and Join a friend. Opening the page starts no connection. See [Playing together](ONLINE.md) for the code and permission steps. Back from the wheels returns to Join, and Back from either co-op page returns to its own main menu row.
+**Online co-op** or **LAN co-op** opens directly on Invite a friend and Join a friend. With online play enabled, **Find a game** also appears on supported builds. Opening the page starts no connection. See [Playing together](ONLINE.md) for the code and permission steps. Back from the wheels returns to Join, and Back from either co-op page returns to its own main menu row.
 
 ## Invitations during play
 

@@ -2,7 +2,7 @@
 
 **Find a game without an invitation.** Join an open dungeon automatically or start one when there’s no game to join. Keep going with a new host when the first one leaves. The last departure ends the run.
 
-In an internet build, choose [Online co-op > Find a game](PLATFORMS.md#with-friends). The [four friends’ adventure](DIRECTION.md#together-up-to-four-in-one-adventure) keeps its own invitations and saves. The 32 places include the host. The [local pair](../engine/docs/ONLINE.md#open-dungeon-trial) uses two game processes and up to 30 simulated guests. A full live session has yet to be demonstrated.
+After enabling online play, choose [Online co-op > Find a game](PLATFORMS.md#with-friends). The [four friends’ adventure](DIRECTION.md#together-up-to-four-in-one-adventure) keeps its own invitations and saves. The 32 places include the host. The [local pair](../engine/docs/ONLINE.md#open-dungeon-trial) uses two game processes and up to 30 simulated guests. A full live session has yet to be demonstrated.
 
 ## What runs today
 
@@ -67,7 +67,7 @@ Epic Online Services (EOS) [allows 64 lobby members][lobby]. The creator joins a
 - **Crash.** Wait for EOS. An ineligible new owner must pass ownership to a ready backup. Resume from the latest agreed checkpoint plus confirmed changes. Roll back bags and receipts together and show any lost time. Accept updates only from the current EOS owner for this run, term and visit.
 - **Network split.** Freeze on loss of owner or service contact. Require a fresh owner-only lobby update acknowledged by EOS before resuming. Never elect by silence, even with two players. On any handoff, return to the list with a reason if ownership, a usable copy or an eligible host is still missing after 15 seconds.
 
-**Public means strangers.** Show the public player limit and temporary progress under **Find a game**. Put the service name, automatic hosting, [device login](../engine/docs/ONLINE.md#who-sees-what), [visible identifiers][privacy], what peers receive, backup copies and data use under **Privacy**. Allow hosting only for the public game the player starts with **Play now**. Never reuse this choice for a private invitation. Require [relays][relay] to hide peer addresses. If unavailable, decline the connection. Use generated aliases and built-in outfits only, regardless of private outfit consent. No uploads, chat or voice. Limit calls and let players ignore or block them. Keep public state in memory, separate from saves, statistics, unlocks and friend codes. A dishonest host could still cheat or occupy a name.
+**Public means strangers.** Show the public player limit and temporary progress under **Find a game**. Put the service name, automatic hosting, [device login](../engine/docs/ONLINE.md#who-sees-what), [visible identifiers][privacy], what peers receive, backup copies and data use under **Privacy** on the first online choice and in **Options > Game > Online play**. Allow hosting only for the public game the player starts with **Play now**. Private invitations share the device’s internet permission but never start public matchmaking. Require [relays][relay] to hide peer addresses. If unavailable, decline the connection. Use generated aliases and built-in outfits only, regardless of private outfit consent. No uploads, chat or voice. Limit calls and let players ignore or block them. Keep public state in memory, separate from saves, statistics, unlocks and friend codes. A dishonest host could still cheat or occupy a name.
 
 ### When to pay for hosting
 

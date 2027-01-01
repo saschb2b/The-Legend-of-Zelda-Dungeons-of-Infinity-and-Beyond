@@ -16,11 +16,13 @@ Before a knock reaches the host’s screen, both games compare the wire version 
 
 ## Over the internet
 
-Where Epic is available, a guest looks at home for 2.5 seconds before trying the internet or asking permission. An answer at home ends the search, even a refusal. Without an answer the guest can let the game look online. The host can open the same invitation over the internet while waiting for friends at home. If that fails, **Try again** keeps the four pictures and everyone already playing at home. No is selected first. The game remembers the answer under `[Together]` in `options.ini`. The question names Epic Online Services and says what it receives.
+On builds with internet play, the first main menu after the opening adventure asks once. **Stay offline** is selected first and keeps LAN available. **Enable online play** permits internet invitations and public matchmaking. Neither choice contacts Epic. **Privacy** explains what is shared before a decision. **Options > Game > Online play** opens the same choice. The device keeps its existing `[Together] Internet` setting in `options.ini` (0 or 1). Statistics and outfit sharing have independent answers.
+
+A guest looks at home for 2.5 seconds before trying the internet. An answer at home ends the search, even a refusal. A player can also invite from Pause before seeing the first menu. The same choice then applies. If opening an internet invitation fails, **Try again** keeps the four pictures and everyone already playing at home.
 
 ## Open dungeon trial
 
-[Open dungeon](../../docs/OPEN-DUNGEON.md) uses Epic for discovery, membership and relayed traffic. One player runs the game. **Find a game** has its own consent for each visit and never uses a saved friend code. Only **Play now** calls the service. This lets the device start a game or keep a checkpoint and take over for this visit. Opening **Privacy**, changing **Boss fights** and backing out stay offline. The last departure ends the run. A different mode of the same menu lets a staged game use an inherited loopback socket. It cannot reach a public lobby.
+[Open dungeon](../../docs/OPEN-DUNGEON.md) uses Epic for discovery, membership and relayed traffic. One player runs the game. With online play enabled, **Find a game** works without a friend code. Only **Play now** starts public matchmaking. This lets the device start a game or keep a checkpoint and take over for this visit. The last departure ends the run. The staged trial uses an inherited loopback socket. It cannot reach a public lobby.
 
 On Linux with the game data already available, run these from the project directory. Keep both game processes and the relay in the same private network namespace. The helper chooses temporary ports on loopback. The trial never uses a shared invitation code. Keep the two game windows and the service in one private network namespace.
 
@@ -34,7 +36,7 @@ Change the last argument to reproduce these cases. Each run prints the folder wi
 
 | Arguments after `open_dungeon.py` | What happens |
 | --- | --- |
-| `--menu --size 1280x960` | The same controller opens the ordinary page and then the isolated trial. Hold Confirm, read Privacy, change the boss setting and back out. Two separate launches start the first game automatically with each boss choice. Compare every profile with the ordinary menu. |
+| `--menu --size 1280x960` | Read Privacy at the first menu, allow or decline internet play, check the saved choice, then hold Confirm, change the boss setting and back out. Two separate launches start the first game automatically with each boss choice. Compare every profile with the ordinary menu. |
 | `--cut door` | The host leaves as the guest enters a doorway. The survivor goes to another floor. |
 | `--cut sale` or `--cut hard` | The guest asks to buy a potion. The host agrees to leave or the parent kills the process before any goodbye. |
 | `--cut return --fight` | Only the guest can hit the target. Both see its energy and the shared key. The former host comes back as a guest on a different floor. |

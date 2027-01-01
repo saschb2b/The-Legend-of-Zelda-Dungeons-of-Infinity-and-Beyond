@@ -4694,26 +4694,6 @@ msgctxt "open.find.detail"
 msgid "Public · Up to 32 players · No saves"
 msgstr "Pública · Até 32 jogadores · Sem salvamento"
 
-#. Button for more about public play, also the page title. One short word.
-msgctxt "open.details"
-msgid "Privacy"
-msgstr "Privacidade"
-
-#. What the online service receives. One or two lines.
-msgctxt "open.privacy"
-msgid "Epic Online Services gets your IP address and a random device ID."
-msgstr "O Epic Online Services recebe seu endereço IP e um ID aleatório do aparelho."
-
-#. What other players receive and what stays on the device. Two or three lines.
-msgctxt "open.peers"
-msgid "Other players see your player ID and actions. Your saves stay on this device."
-msgstr "Os outros veem seu ID de jogador e suas ações. Seus jogos salvos ficam neste aparelho."
-
-#. Hosting and temporary backups in a public game, up to five short lines.
-msgctxt "open.handoff"
-msgid "If no game is open, your device can start one. It can keep a temporary copy and take over if the host leaves. Hosting uses more data."
-msgstr "Se não houver partida aberta, seu aparelho pode criar uma. Pode manter uma cópia temporária e assumir se o anfitrião sair. Hospedar consome mais dados."
-
 #. Button that starts matchmaking. One short line.
 msgctxt "open.play"
 msgid "Play now"
@@ -5243,6 +5223,16 @@ msgstr "Lista de apps"
 msgctxt "options.app_list.help"
 msgid "Show the game among the apps of your desktop."
 msgstr "Mostra o jogo entre os aplicativos do seu computador."
+
+#. Options > Game. Device-wide internet choice for both forms of co-op.
+msgctxt "options.online_play"
+msgid "Online play"
+msgstr "Jogo online"
+
+#. Reopen the original choice and its privacy information.
+msgctxt "options.online_play.help"
+msgid "Change how you play online or read the privacy details."
+msgstr "Ative ou desative o jogo online e veja os detalhes de privacidade."
 
 msgctxt "options.statistics"
 msgid "Statistics"
@@ -7705,10 +7695,10 @@ msgctxt "together.enter"
 msgid "Enter your friend’s four pictures."
 msgstr "Escolha as quatro figuras que você recebeu."
 
-#. Below the two choices on editions with home and internet play, up to two lines
+#. Private invitations when online play is enabled.
 msgctxt "together.network"
-msgid "Play on your home network or opt in to internet play."
-msgstr "Joguem na rede local ou aceitem jogar pela internet."
+msgid "Invite a friend nearby or online."
+msgstr "Convide alguém pela rede local ou online."
 
 #. On the split-screen page of a copy without network play, up to two lines
 msgctxt "together.download"
@@ -7795,17 +7785,47 @@ msgctxt "together.hint.settings"
 msgid "Settings"
 msgstr "Ajustes"
 
-#. First internet game, question above No and Yes
+#. First main menu and Options. Question above the two buttons.
 msgctxt "together.internet"
-msgid "Play over the internet?"
-msgstr "Jogar pela internet?"
+msgid "Play online?"
+msgstr "Jogar online?"
 
-#. First internet game, three lines. Keep Epic Online Services
+#. First main menu. Applies to this device. Three short lines.
+msgctxt "together.summary"
+msgid "Join friends or find a public game.\nChange this anytime in Options."
+msgstr "Jogue com amigos ou em uma partida pública.\nVocê pode mudar isso nas Opções."
+
+#. Keep solo, local co-op and the home network.
+msgctxt "together.offline"
+msgid "Stay offline"
+msgstr "Continuar offline"
+
+#. Allow internet play. Does not start a connection.
+msgctxt "together.enable"
+msgid "Enable online play"
+msgstr "Ativar jogo online"
+
+#. Button for online privacy, also the page title. One short word.
+msgctxt "together.details"
+msgid "Privacy"
+msgstr "Privacidade"
+
+#. What the online service receives. One or two lines.
 msgctxt "together.privacy"
-msgid "Epic Online Services carries it. Epic gets your network address and a random number for this device."
-msgstr "A conexão passa pelo Epic Online Services. A Epic recebe o seu endereço IP e um número aleatório para este dispositivo."
+msgid "Epic Online Services gets your IP address and a random device ID."
+msgstr "O Epic Online Services recebe seu endereço IP e um ID aleatório do aparelho."
 
-#. First internet game, two lines. Keep licenses/EULA.txt
+#. Private connections and public play share different information.
+msgctxt "together.peers"
+msgid "Friends see your name and may see your IP address. Public players see your player ID and actions. Your save files stay here."
+msgstr "Amigos veem seu nome e talvez seu IP. Em partidas públicas, os outros veem seu ID e suas ações. Seus jogos salvos ficam aqui."
+
+#. Only public games can change hosts. Extra data use.
+msgctxt "together.handoff"
+msgid "In public games your device can host or keep a temporary copy and take over if the host leaves. Hosting uses more data."
+msgstr "Em partidas públicas seu dispositivo pode hospedar ou manter uma cópia temporária e assumir se o anfitrião sair. Hospedar usa mais dados."
+
+#. Privacy page, two lines. Keep licenses/EULA.txt
 msgctxt "together.terms"
 msgid "Terms in licenses/EULA.txt and on the game's website."
 msgstr "Os termos estão em licenses/EULA.txt e no site do jogo."

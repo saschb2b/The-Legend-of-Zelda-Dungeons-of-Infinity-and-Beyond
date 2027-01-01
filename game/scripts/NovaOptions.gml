@@ -19,6 +19,7 @@ global.NovaHDQuality = 0;  // chosen by the program, or 1 to 4
 global.NovaHDBlur = 5;
 global.NovaExtendedView = 0;  // 0 full, 1 framed, 2 off
 global.NovaCheckUpdates = false;
+global.NovaInternet = -1; // This device's choice, shared by private invitations and public play. -1 until answered.
 global.NovaAppList = true;  // the program puts the game into the list of apps, where it can
 
 // The settings of this device. A player's own are in their Prefs and under [Assist].
@@ -43,6 +44,8 @@ function NovaOptions_Load() {
 // Those of them that no adventure ever notices: how it looks, and what one holds in one's hands. Out of the open file
 function NovaOptions_ReadDevice() {
     NovaCustom_Settings();
+    var internet = ini_read_real("Together", "Internet", -1);
+    global.NovaInternet = internet == 1 || internet == 0 ? internet : -1;
     global.NovaMenuText = ini_read_real("Accessibility", "MenuText", NovaLettering.Clear) == NovaLettering.Classic ? NovaLettering.Classic : NovaLettering.Clear;
     var calm = clamp(round(ini_read_real("Accessibility", "AtFirst", 0)), 0, 3);
     var still = (calm & 1) != 0;
@@ -176,6 +179,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (beyond_statistics()) array_push(rows, "statistics");
             if (title && beyond_update_state().can_replace) array_push(rows, "check_updates");
             if (title && NovaCustom_Mode() > 0) array_push(rows, "custom_files");
+            if (title && beyond_net_internet()) array_push(rows, "online_play");
             return rows;
         case "custom":
             var rows = ["custom_reload", "custom_music", "custom_heroes", "custom_online"];
@@ -252,6 +256,7 @@ function NovaOption_Info(row) {
         case "custom_outfit": return {label: Say("options.custom_outfit"), kind: "choice", names: NovaOutfit_Names(), fallback: 0, help: global.NovaCustom.outfit < 0 ? Say("options.custom_none.help") : Say("options.custom_outfit.help")};
         case "check_updates": return {label: Say("options.check_updates"), kind: "toggle", fallback: 0, help: Say("options.check_updates.help")};
         case "app_list": return {label: Say("options.app_list"), kind: "toggle", fallback: 1, help: Say("options.app_list.help")};
+        case "online_play": return {label: Say("options.online_play"), kind: "link", fallback: 0, help: Say("options.online_play.help")};
         case "statistics": return {label: Say("options.statistics"), kind: "link", fallback: 0, help: Say("options.statistics.help")};
         case "hd2d": return {label: Say("options.hd2d"), kind: "toggle", fallback: global.NovaSlowDriver ? 0 : 1, help: NovaVista_OnlySky() ? Say("options.hd2d_slow.help") : Say("options.hd2d.help")};
         case "shoulder": return {label: Say("options.shoulder"), kind: "choice", names: SayAll("options.shoulder"), fallback: 0, help: Say("options.shoulder.help")};
@@ -836,6 +841,7 @@ function NovaOptions_DrawValue(row, info, middle, focused) {
                 custom = NovaHDR_HasNumbers();
                 said = custom ? Say("options.hdr_white.custom") : Say("options.hdr_white.automatic");
             }
+            if (row == "online_play") said = global.NovaInternet == 1 ? Say("options.toggle.2") : Say("options.toggle.1");
             if (row == "statistics") said = global.NovaStatistics == true ? Say("options.toggle.2") : Say("options.toggle.1");
             if (row == "gamepad" || row == "keyboard" || row == "touch_layout") {
                 custom = row == "touch_layout" ? NovaTouch_HasLayouts() : NovaRemap_Custom(row == "gamepad" ? Input_Index.Gamepad : Input_Index.Keyboard);

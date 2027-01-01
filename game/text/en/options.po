@@ -404,6 +404,14 @@ msgid "App list"
 msgctxt "options.app_list.help"
 msgid "Show the game among the apps of your desktop."
 
+#. Options > Game. Device-wide internet choice for both forms of co-op.
+msgctxt "options.online_play"
+msgid "Online play"
+
+#. Reopen the original choice and its privacy information.
+msgctxt "options.online_play.help"
+msgid "Change how you play online or read the privacy details."
+
 msgctxt "options.statistics"
 msgid "Statistics"
 
