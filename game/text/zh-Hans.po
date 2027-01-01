@@ -5717,7 +5717,7 @@ msgstr "钱包始终保持满额，关闭后已有的卢比仍会保留。按玩
 
 msgctxt "options.updates"
 msgid "Updates"
-msgstr "检查更新"
+msgstr "更新"
 
 msgctxt "options.updates.help"
 msgid "Check for a newer version and read what changed."

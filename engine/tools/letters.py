@@ -12,7 +12,7 @@ sFont_Small   The original's capitals of 5 x 5 pixels. Its 57 signs stay, letter
 sNovaLetters  The original's letters without their outline: red is the letter, green its soft shade. The brackets are twice as thick there as
               everything else. Here they are not.
 sNovaSerif    A font for headings as distances: 0.5 lies on the edge of a letter, more is inside. SERIF_FONT is the file of the font Cinzel.
-sNovaSans     The same of Alegreya Sans, the font of our website, for what stands over the world. That file has only the letters of Western Europe.
+sNovaSans     Alegreya Sans for the world and Clear menus. Use the full Regular face (engine/docs/TEXT.md) for the Polish and Turkish letters.
               Of both it also prints the kerning for NovaUIKerning.gml: two letters and how many pixels they move together.
 letters.txt   Which signs these pictures show, in their order, for font_add_letters and for the program's first page. In sFont_Small, sNovaSerif and
               for the capitals of sNovaSans a letter with a mark is two pictures, and here stands where the mark lies.
@@ -271,7 +271,7 @@ PLAIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !\"'(),-
 COMMA = chr(806)  # below a letter, or beside it
 SERIF_MARKS = ''.join(map(chr, (768, 769, 770, 771, 772, 774, 775, 776, 778, 779, 780, 807, 808))) + COMMA
 SERIF = PLAIN + PUNCTUATION + 'ÆæŒœßØøĐđÐðÞþĦħŁłŊŋŦŧıĲĳĿŀ'
-SANS = PLAIN + PUNCTUATION + 'ÆæŒœßØøÐðÞþıÇçàáâãäåèéêëìíîïñòóôõöùúûüýÿ'
+SANS = PLAIN + PUNCTUATION + 'ÆæŒœßØøÐðÞþıÇçàáâãäåèéêëìíîïñòóôõöùúûüýÿĄąćĘęğŁłńśŞşźż'
 # The letters in `marked` are made of a capital and one of the `marks`. Behind such a mark stands the letter from which it is cut, if the font does not have it alone
 Font = namedtuple('Font', 'sheet file weight features signs marks marked')
 
@@ -281,9 +281,9 @@ def serif_font(file):
 
 
 def sans_font():
-    marks = {unicodedata.normalize('NFD', sign)[1]: sign for sign in 'ÀÁÂÃÄÅ'}
-    return Font('sNovaSans', str(PICTURES.parents[1] / 'web/fonts/alegreya-sans-400.woff2'), None, ['lnum', '-liga', '-clig', '-dlig', '-calt'], SANS, marks,
-                'ÀÁÂÃÄÅÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝŸ')
+    marks = {unicodedata.normalize('NFD', sign)[1]: sign for sign in 'ÀÁÂÃÄÅĞİ'}
+    return Font('sNovaSans', str(HERE.parents[1] / 'build/fonts/alegreyasans/AlegreyaSans-Regular.ttf'), None, ['lnum', '-liga', '-clig', '-dlig', '-calt'], SANS, marks,
+                'ÀÁÂÃÄÅÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝŸĆĞİŃŚŹŻ')
 
 
 def distances(inside, width, height):

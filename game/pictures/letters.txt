@@ -257,8 +257,8 @@ marked ș s 806 11 43
 marked Ț T 806 16 43
 marked ț t 806 14 43
 sheet sNovaSans
-signs ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !"'(),-./:;?&+%¡¿«»‹›‘’‚“”„–—…·•°ªº§£€©®™¹²³×÷ÆæŒœßØøÐðÞþıÇçàáâãäåèéêëìíîïñòóôõöùúûüýÿ
-codes 768 769 770 771 776 778
+signs ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !"'(),-./:;?&+%¡¿«»‹›‘’‚“”„–—…·•°ªº§£€©®™¹²³×÷ÆæŒœßØøÐðÞþıÇçàáâãäåèéêëìíîïñòóôõöùúûüýÿĄąćĘęğŁłńśŞşźż
+codes 768 769 770 771 776 778 774 775
 marked À A 768 10 -12
 marked Á A 769 11 -12
 marked Â A 770 9 -12
@@ -285,3 +285,10 @@ marked Û U 770 10 -12
 marked Ü U 776 11 -11
 marked Ý Y 769 10 -12
 marked Ÿ Y 776 8 -11
+marked Ć C 769 13 -12
+marked Ğ G 774 11 -11
+marked İ I 775 5 -11
+marked Ń N 769 14 -12
+marked Ś S 769 10 -13
+marked Ź Z 769 10 -12
+marked Ż Z 775 12 -11

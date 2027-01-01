@@ -7068,7 +7068,7 @@ msgstr "Yeraltı Mezarları"
 #. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
 msgctxt "play.places.6"
 msgid "Sewers"
-msgstr "Kanali\\-zasyon"
+msgstr "Kanalizasyon"
 
 #. The names of the floors. They stand large over the picture when one enters them, and on the map. The first one is what the adventure is about, seen in the forest where it begins
 msgctxt "play.places.7"
@@ -8782,7 +8782,7 @@ msgstr "Kelliği geçiren bir iksir yapıyorum,| tek eksiğim bir *büyülü man
 #. The shopkeeper with the potions, who misses a magic mushroom
 msgctxt "village.potions.asks"
 msgid "Oh you have a *mushroom*, I need it to finish my potion, can I have it?"
-msgstr "Aaa, sende *mantar* var, iksirimi bitirmek için ona ihtiyacım var, bana verir misin?"
+msgstr "Aa, *mantar*! İksirimi bitirmek için bana verir misin?"
 
 #. The shopkeeper with the potions, who misses a magic mushroom
 msgctxt "village.potions.thanks"

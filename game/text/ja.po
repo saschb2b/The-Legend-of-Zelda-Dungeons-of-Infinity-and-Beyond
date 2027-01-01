@@ -7617,7 +7617,7 @@ msgstr "オンラインで遊ぶ"
 #. Main menu row and page heading for co-op on the same network only, one short line
 msgctxt "together.lan"
 msgid "LAN co-op"
-msgstr "LANで遊ぶ"
+msgstr "ローカル通信"
 
 #. Below Invite a friend, how the host shares the code, one line
 msgctxt "together.share"

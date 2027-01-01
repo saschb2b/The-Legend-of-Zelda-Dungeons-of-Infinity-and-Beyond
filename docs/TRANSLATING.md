@@ -46,7 +46,10 @@ Buttons, rows and hints have little space, so look for the shorter word first. `
 - **Say no more than the English does.** The game wants to be discovered. Where the English only hints, you only hint.
 - **Things have the names that the series gives them** in your language, if it has any. The page of a thing in [Zelda Wiki](https://zeldawiki.wiki) has them in a table at its end.
 - **Where the English is nothing but `{text}`,** somebody is quoted whose words we do not publish. Write something of your own there, as odd as its note says.
-- Each language has a page about its tone, who says *tu* and who says *vous*, and its words: [French](../game/text/fr.md), [Spanish](../game/text/es.md), [German](../game/text/de.md), [Brazilian Portuguese](../game/text/pt-BR.md), [Hebrew](../game/text/he.md), [Italian](../game/text/it.md), [Japanese](../game/text/ja.md), [Dutch](../game/text/nl.md), [Polish](../game/text/pl.md), [Turkish](../game/text/tr.md), [Simplified Chinese](../game/text/zh-Hans.md) and [Traditional Chinese](../game/text/zh-Hant.md). Read it before you change something there, and begin one for a new language.
+- Before you edit a translation, read its guide to tone, forms of address and names. Start a guide when you add a language.
+  [Brazilian Portuguese](../game/text/pt-BR.md), [Dutch](../game/text/nl.md), [French](../game/text/fr.md), [German](../game/text/de.md), [Hebrew](../game/text/he.md),
+  [Italian](../game/text/it.md), [Japanese](../game/text/ja.md), [Korean](../game/text/ko.md), [Polish](../game/text/pl.md), [Russian](../game/text/ru.md),
+  [Simplified Chinese](../game/text/zh-Hans.md), [Spanish](../game/text/es.md), [Traditional Chinese](../game/text/zh-Hant.md) and [Turkish](../game/text/tr.md).
 - The screens of the old machines, the names of the drinks and of people, and the logo stay as they are.
 
 The game has all letters of the Latin alphabet with their accents, from Portuguese to Polish and Turkish. Another alphabet needs letters first: open an issue, and we draw them.
@@ -63,7 +66,7 @@ The game has all letters of the Latin alphabet with their accents, from Portugue
 
 When an English sentence changes, its translations stay in the game and count as old until somebody has looked at them.
 
-The Japanese pack holds just the signs in its texts. When a new word needs a sign the pack lacks, [add its drawings](../engine/docs/TEXT.md#japanese-letters) and build again before trying the new file.
+The Japanese, Korean and Chinese packs only include the characters used in their texts. If a translation needs a new character, [add its drawings](../engine/docs/TEXT.md#japanese-letters) and build again before trying the new file.
 
 ## The home page
 

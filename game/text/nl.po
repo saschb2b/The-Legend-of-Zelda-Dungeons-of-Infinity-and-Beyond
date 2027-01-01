@@ -3445,7 +3445,7 @@ msgstr "Nieuw avontuur"
 #. The rows of the first page of the main menu.
 msgctxt "menus.home.continue"
 msgid "Continue"
-msgstr "Doorgaan"
+msgstr "Verder"
 
 #. The rows of the first page of the main menu.
 msgctxt "menus.home.player"
