@@ -79,7 +79,7 @@ What somebody has *made* of a text, by cutting it into lines or painting it into
 
 ## Letters
 
-`engine/tools/letters.py` draws the letters that the original's fonts lack: all of Latin-1 and Latin Extended-A in the four colours of the dialogue font, in the small one, and in the serif of our headings. An accent is one drawing that is laid over many letters (`letters.txt`, `letters_small.txt`). It writes the pictures and `game/pictures/letters.txt`, which says what they show, and `font_add_letters` makes a font of them. Without the file of a font it only makes the smooth letters of the room and Clear menus, `sNovaSans`, from the font of our website. That has those of Western Europe. A text with others, like a Polish or a Turkish one, is written there in the game's letters, too (`NovaUI_SmoothWidth`). The first page has letters of its own, from the same tool (`app/page_letters.cpp`).
+`engine/tools/letters.py` draws the letters that the original's fonts lack: all of Latin-1 and Latin Extended-A in the four colours of the dialogue font, in the small one, and in the serif of our headings. An accent is one drawing that is laid over many letters (`letters.txt`, `letters_small.txt`). It writes the pictures and `game/pictures/letters.txt`, which says what they show, and `font_add_letters` makes a font of them. Run `python3 engine/tools/letters.py` without arguments to redraw just `sNovaSans` for the room and Clear menus. Use the full Alegreya Sans Regular file listed below. The website subset lacks Polish and Turkish letters. When adding letters, update the picture count in `game/additions.txt`. The first page has letters of its own, from the same tool (`app/page_letters.cpp`).
 
 ### Japanese letters
 
@@ -94,6 +94,7 @@ Ordinary builds need no font files. For new signs, put the fonts for that langua
 | [Fusion Pixel 12](https://github.com/TakWolf/fusion-pixel-font/releases/download/2026.11.10/fusion-pixel-font-12px-monospaced-ttf-v2026.11.10.zip) | `fusion12/fusion-pixel-12px-monospaced-ja.ttf` |
 | [Zen Antique](https://raw.githubusercontent.com/google/fonts/main/ofl/zenantique/ZenAntique-Regular.ttf) | `zenantique/ZenAntique-Regular.ttf` |
 | [Zen Kaku Gothic New](https://raw.githubusercontent.com/google/fonts/main/ofl/zenkakugothicnew/ZenKakuGothicNew-Medium.ttf) | `zenkakugothicnew/ZenKakuGothicNew-Medium.ttf` |
+| [AlegreyaSans-Regular](https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-Regular.ttf) | `alegreyasans/AlegreyaSans-Regular.ttf` |
 | [AlegreyaSans-Medium](https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-Medium.ttf) | `alegreyasans/AlegreyaSans-Medium.ttf` |
 | [NotoSansCJKkr-Medium](https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/OTF/Korean/NotoSansCJKkr-Medium.otf) | `notosanskr/NotoSansCJKkr-Medium.otf` |
 | [NotoSansCJKsc-Medium](https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Medium.otf) | `notosanssc/NotoSansCJKsc-Medium.otf` |

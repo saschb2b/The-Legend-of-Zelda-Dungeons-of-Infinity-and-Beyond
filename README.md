@@ -34,7 +34,8 @@ repository helps other players find it.
 | [Xbox Series X and S](docs/PLATFORMS.md#xbox-series-x-and-s) in Developer Mode | `Dungeons-of-Infinity-and-Beyond-Xbox-UWP.zip` |
 
 On Xbox, copy your original game file to the console once. On other systems the first start gets it from PortMaster. Then you can play offline.
-The game speaks English, French, Spanish, German and Brazilian Portuguese, and [your language is one file away](docs/TRANSLATING.md).
+Choose your language under **Options > Game**. You can play in English, Brazilian Portuguese, Chinese (Simplified and Traditional), Dutch, French, German, Hebrew, Italian, Japanese, Korean, Polish, Russian, Spanish and Turkish.
+[Add a translation](docs/TRANSLATING.md).
 [Playing on your system](docs/PLATFORMS.md) says what to open, where your saves lie and [how to update](docs/PLATFORMS.md#updates).
 
 On computers and handhelds you can [bring your own music and outfits](docs/CUSTOM-FILES.md).

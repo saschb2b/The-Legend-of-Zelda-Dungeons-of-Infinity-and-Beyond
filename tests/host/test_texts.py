@@ -343,6 +343,20 @@ class GameTests(unittest.TestCase):
         english = po.english(translations.TEXT / 'en')
         self.assertEqual([str(finding) for path in translations.files() for finding in translations.look_at(po.read(path), english) if finding.kind == 'wrong'], [])
 
+    def test_published_languages_stay_in_the_game(self):
+        """A complete translation can still be marked as a draft and disappear from the menu."""
+        packed = additions.languages(ROOT / 'game')
+        offered = {line.split()[0] for line in packed['text/languages.txt'].decode().splitlines()}
+        for code in ('de', 'es', 'fr', 'he', 'it', 'ja', 'ko', 'nl', 'pl', 'pt-BR', 'ru', 'tr', 'zh-Hans', 'zh-Hant'):
+            self.assertIn(code, offered)
+            self.assertIn(f'text/{code}.po', packed)
+
+    def test_the_language_setting_is_recognisable_after_switching(self):
+        for language in map(po.read, translations.files()):
+            if language.in_the_game:
+                row = next(entry for entry in language.entries if entry.key == 'options.language')
+                self.assertIn('Language', row.texts[0], language.path)
+
     def test_every_language_has_every_text(self):
         """Whoever writes a new one in English brings the others along. `python3 tools/beyond.py text` counts what is missing, `text de` names it."""
         english = po.english(translations.TEXT / 'en')
@@ -387,6 +401,10 @@ class GameTests(unittest.TestCase):
             self.assertEqual(len(files['letters/ja/heading']), 4 * 1600)
             self.assertEqual(len(files['letters/ja/world']), 4 * 1600)
             self.assertIn('グ 900'.encode(), files['touch/ja/glass'])
+
+    def test_clear_menus_keep_polish_and_turkish_accents(self):
+        for font in ('sNovaSans', 'sNovaSerif'):
+            self.assertEqual(measure.missing('ĄąĆćĘęŁłŃńÓóŚśŹźŻżÇçĞğİıÖöŞşÜü', font), [])
 
     def test_russian_uses_the_same_strokes_as_latin(self):
         self.assertEqual(measure.width('АРТ', 'sNovaLetters'), measure.width('APT', 'sNovaLetters'))

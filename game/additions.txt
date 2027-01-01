@@ -935,7 +935,7 @@ sprite sNovaSans
   origin 0 0
   box 0 0 77 73
   apart
-  pictures 155 pictures/sNovaSans.png
+  pictures 171 pictures/sNovaSans.png
 
 # Signs and gravestones are read from one of these: tools/written_pictures.py paints them, scripts/NovaWritten.gml draws with them
 sprite sNovaWritten
