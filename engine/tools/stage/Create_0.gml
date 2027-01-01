@@ -1016,8 +1016,9 @@ function MenuState() {
     if (oMenu.Page == "statistics") return "menu " + StatisticsState(oMenu.Statistics);
     var notice = oMenu.Page == "home" && oMenu.Update.notice != "" ? " notice " + oMenu.Update.notice : "";
     return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Page == "home" ? " " + beyond_in_english(NovaHome_RowName(NovaMenu_HomeRows()[oMenu.Focus])) : "") + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
-        + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "") + (oMenu.Page == "benchmark" ? " says " + beyond_in_english(global.NovaBenchTold.notice) : "")
-        + (oMenu.Page == "setup" || oMenu.Page == "challenges" ? " with " + DraftState(oMenu.Draft) : "") + " as " + global.Users[global.UserIndex].Name + notice;
+        + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "") + (oMenu.Page == "seed" ? " typed " + oMenu.TypedSeed + " cell " + string(oMenu.SeedCell) : "")
+        + (oMenu.Page == "benchmark" ? " says " + beyond_in_english(global.NovaBenchTold.notice) : "")
+        + (oMenu.Page == "setup" || oMenu.Page == "challenges" || oMenu.Page == "randomizer" ? " with " + DraftState(oMenu.Draft) : "") + " as " + global.Users[global.UserIndex].Name + notice;
 }
 // Whoever drags the size of the buttons on the glass sees them over the title
 function BehindState() {
@@ -1026,7 +1027,12 @@ function BehindState() {
     return NovaOptions_Away() < 1 ? "" : (seen ? " over the title" : " over nothing");
 }
 // Hero, gear and the challenges in one word, so that a walk can say that nothing has changed
-function DraftState(draft) { return string(draft.character) + "-" + string(draft.bonus) + "-" + string_join_ext("", draft.challenges); }
+function DraftState(draft) {
+    var base = string(draft.character) + "-" + string(draft.bonus) + "-" + string_join_ext("", draft.challenges);
+    if (!NovaRandom_Any(draft.randomizer)) return base;
+    var r = draft.randomizer;
+    return base + "-r" + string(r.seed) + ":" + string(r.enemies ? 1 : 0) + string(r.bosses ? 1 : 0) + string(r.items ? 1 : 0);
+}
 function StatisticsState(page) { return "statistics " + (page.open ? "list " + string(page.page) : "row " + string(page.focus)); }
 // The board as chess players write it: a square is a letter and a number
 function ChessState() {

@@ -13,7 +13,7 @@ function Moldorm_CheckLinkHit(){
 	if(_LinkInst != noone){
 		with(oLink){
 			NovaTell_Hurt(oBoss_Moldorm);
-			LinkHit(point_direction(other.x, other.y, x, y), 2, 12, 2.75);
+			LinkHit(point_direction(other.x, other.y, x, y), NovaRandom_BossAttack(2), 12, 2.75);
 		}
 	}
 

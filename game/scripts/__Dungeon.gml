@@ -649,7 +649,10 @@ function Dungeon_InitLevel(_LevelIndex){
 	if(global.NovaOpenGame != undefined){
 		random_set_seed(beyond_open_info(NovaOpenField.Run) + _LevelIndex * 65537);
 		DungeonSeq_Init(global.UserIndex);
-	}else NovaStairs_Note(_LevelIndex, false);
+	}else{
+		NovaStairs_Note(_LevelIndex, false);
+		NovaRandom_PrepareFloor(_LevelIndex);
+	}
 
 	global.Level = new Dungeon_CreateStruct_Level(_LevelIndex);
 
@@ -1343,6 +1346,8 @@ function Dungeon_PickTemplateIndex(_LevelIndex, _Class, _Transformation){
 			case DungeonLevel.Mines: return 3
 		}
 	}
+
+	if(NovaRandom_IsOn()) return NovaRandom_DungeonTemplate(_LevelIndex);
 
 	var _Templates = array_length(global.Templates_Dungeon[_Class]);
 

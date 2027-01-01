@@ -282,7 +282,8 @@ function Door_DrawTiles(Inst){
 					DrawTileBlock(TMID_Decor, x, y + 40, 52, 0, 4, 2);
 
 					//add door frames
-					var TileX = (global.Level.Index == DungeonLevel.CastleJails ? 40 : (global.Level.Index == DungeonLevel.LanmolasLair ? 44 : 48))
+					var _BossDoor = NovaRandom_BossAt(global.Level.Index);
+					var TileX = (_BossDoor == DungeonLevel.CastleJails ? 40 : (_BossDoor == DungeonLevel.LanmolasLair ? 44 : 48))
 					DrawTileBlock(TMID_Decor, x - 16, y, TileX, 0, 2, 4);
 					DrawTileBlock(TMID_Decor, x + 32, y, TileX + 2, 0, 2, 4);
 

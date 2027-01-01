@@ -1,5 +1,5 @@
 // The main menu. These are functions of oMenu, which has:
-//   Page          "home", "together", "setup", "challenges", "replace", "players", "player", "rename", "options", "credits", "benchmark" or "save-error", and
+//   Page          "home", "together", "setup", "challenges", "randomizer", "seed", "replace", "players", "player", "rename", "options", "credits", "benchmark" or "save-error", and
 //                 before all of them "statistics" as long as nobody has answered that question (NovaStatistics.gml). At the very first start there is
 //                 none of them, only "first" on the way into the game (NovaFirst.gml)
 //   Focus         the row of the page, FocusMemory remembers it for the other pages
@@ -32,6 +32,7 @@ function NovaMenu_Init() {
     SetupPlayer = 0;
     ChallengePage = 0;
     ChallengeList = NovaList_New();
+    RandomizerList = NovaList_New();
     SetupList = NovaList_New();
     CreditPage = 0;
     BehindMotion = NovaUI_NewMotion();
@@ -48,6 +49,8 @@ function NovaMenu_Init() {
     TypedName = "";
     NameCell = 0;
     NameNotice = "";
+    TypedSeed = "";
+    SeedCell = 0;
     NovaMenu_RestorePlayer();
     if (global.NovaOpenReturn != "") {
         NovaMenu_Go("together", 0);
@@ -171,8 +174,9 @@ function NovaMenu_Continue() {
 function NovaMenu_RowCount() {
     switch (Page) {
         case "home": return array_length(NovaMenu_HomeRows());
-        case "setup": return 4;
+        case "setup": return 5;
         case "challenges": return array_length(global.NovaChallengePages[ChallengePage]);
+        case "randomizer": return 4;
         case "players": return array_length(NovaPlayers_Rows());
         case "player": return 3;
         case "replace": return 2;
@@ -190,7 +194,8 @@ function NovaMenu_Close() {
             global.UserIndex = SetupPlayer;
             NovaMenu_Go(SetupParent);
             break;
-        case "challenges": case "replace": NovaMenu_Go("setup"); break;
+        case "challenges": case "randomizer": case "replace": NovaMenu_Go("setup"); break;
+        case "seed": NovaMenu_Go("randomizer"); break;
         case "save-error": NovaMenu_Go(SaveErrorParent); break;
         case "player": NovaMenu_Go("players"); break;
         case "rename": NovaMenu_Go("player"); break;
@@ -204,6 +209,7 @@ function NovaMenu_Close() {
 function NovaMenu_Cycle(delta) {
     if (Page == "setup") NovaSetup_Cycle(delta);
     else if (Page == "challenges") NovaSetup_CycleChallenge(delta);
+    else if (Page == "randomizer") NovaRandomPage_Cycle(delta);
     audio_play_sound(Sound_Text, 1, false);
 }
 
@@ -227,10 +233,13 @@ function NovaMenu_Confirm() {
             }
             break;
         case "setup":
-            // Every row begins the adventure, except the challenges, which open their page
+            // Every row begins the adventure, except challenges and randomizer, which open their pages
             if (Focus == 2 && !Draft.explorer) {
                 ChallengePage = 0;
                 NovaMenu_Go("challenges", 0);
+            } else if (Focus == 3) {
+                NovaList_Begin(RandomizerList);
+                NovaMenu_Go("randomizer", 0);
             } else if (is_struct(NovaSave_Of(global.UserIndex))) NovaMenu_Go("replace", 0);
             else NovaSetup_Begin();
             break;
@@ -239,6 +248,8 @@ function NovaMenu_Confirm() {
             else NovaSetup_Begin();
             break;
         case "challenges": NovaMenu_Cycle(1); break;
+        case "randomizer": NovaRandomPage_Confirm(); break;
+        case "seed": NovaSeed_Confirm(); break;
         case "players": NovaPlayers_Confirm(); break;
         case "player": NovaPlayer_Confirm(); break;
         case "rename": NovaRename_Confirm(); break;
@@ -315,6 +326,8 @@ function NovaMenu_Play(close) {
             }
             return;
         case "challenges": if (NovaSetup_ChallengeStep(close)) return; break;
+        case "randomizer": if (NovaRandomPage_Step(close)) return; break;
+        case "seed": if (NovaSeed_Types()) return; break;
         case "player": if (NovaPlayer_Step(close)) return; break;
         case "rename": if (NovaRename_Types()) return; break;
         case "benchmark": if (NovaBenchPage_Step(close)) return; break;
@@ -325,6 +338,8 @@ function NovaMenu_Play(close) {
     }
     if (Page == "rename") {
         if (NovaRename_Step()) return;
+    } else if (Page == "seed") {
+        if (NovaSeed_Step()) return;
     } else {
         if (Page == "setup" && Focus == 0 && NovaPage_Pressed("item")) {
             NovaSetup_Random();
@@ -351,6 +366,7 @@ function NovaMenu_Play(close) {
         if (Page == "home" && NovaConfirmPressed()) NovaList_Return(HomeList);
         if (way.x != 0) NovaMenu_Cycle(way.x);
         if (Page == "challenges" && (way.x != 0 || way.y != 0 || NovaConfirmPressed())) NovaList_Return(ChallengeList);
+        if (Page == "randomizer" && (way.x != 0 || way.y != 0 || NovaConfirmPressed())) NovaList_Return(RandomizerList);
         var turn = NovaPage_Turned();
         if (turn != 0 && Page == "challenges") {
             var pages = array_length(global.NovaChallengePages);
@@ -546,6 +562,8 @@ function NovaMenu_Draw() {
             case "statistics": NovaStatistics_Draw(Statistics); break;
             case "setup": NovaSetup_Draw(); break;
             case "challenges": NovaSetup_DrawChallenges(); break;
+            case "randomizer": NovaRandomPage_Draw(); break;
+            case "seed": NovaSeed_Draw(); break;
             case "replace": NovaMenu_DrawReplace(); break;
             case "players": NovaPlayers_Draw(); break;
             case "player": NovaPlayer_Draw(); break;

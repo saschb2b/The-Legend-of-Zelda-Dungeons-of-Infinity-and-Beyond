@@ -18,6 +18,8 @@ if(Setup){
 			break;
 	}
 
+	if(NovaRandom_EnemizerOn()) NovaRandom_ScaleEnemy(id);
+
 	Soldier_UpdateWeaponSprite();
 
 	Setup = false;

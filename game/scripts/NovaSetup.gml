@@ -1,7 +1,8 @@
 // "New adventure": character, bonus and challenges. These are functions of oMenu.
 
 function NovaSetup_Empty() {
-    return {character: 0, bonus: StartingGear.None, challenges: NovaChallenges_None(), custom: undefined, explorer: false};
+    return {character: 0, bonus: StartingGear.None, challenges: NovaChallenges_None(), custom: undefined, explorer: false,
+        randomizer: NovaRandom_Off(), randomizer_custom: undefined, last_seed: 0};
 }
 
 function NovaSetup_Key(player) { return "Player" + string(player); }
@@ -10,10 +11,14 @@ function NovaSetup_Key(player) { return "Player" + string(player); }
 function NovaSetup_Save() {
     var text = string(Draft.character < LinkCharacters ? Draft.character : LinkCharacter.Link) + "," + string(Draft.bonus);
     for (var i = 0; i < NovaChallengeCount; i++) text += "," + string(Draft.challenges[i]);
+    var r = Draft.randomizer;
+    var rtext = string(r.seed) + "," + string(r.enemies ? 1 : 0) + "," + string(r.bosses ? 1 : 0) + "," + string(r.items ? 1 : 0);
     ini_open("nova-menu.ini");
     NovaCustom_Remember(global.UserIndex, Draft.character);
     ini_write_real("Explorer", NovaSetup_Key(global.UserIndex), Draft.explorer);
     ini_write_string("Setup", NovaSetup_Key(global.UserIndex), text);
+    if (NovaRandom_Any(r)) ini_write_string("Randomizer", NovaSetup_Key(global.UserIndex), rtext);
+    else ini_key_delete("Randomizer", NovaSetup_Key(global.UserIndex));
     ini_close();
 }
 
@@ -22,6 +27,7 @@ function NovaSetup_Forget(player) {
     NovaCustom_Remember(player, -1);
     ini_key_delete("Explorer", NovaSetup_Key(player));
     ini_key_delete("Setup", NovaSetup_Key(player));
+    ini_key_delete("Randomizer", NovaSetup_Key(player));
     ini_close();
 }
 
@@ -32,6 +38,7 @@ function NovaSetup_Load(player) {
     var chosen = NovaCustom_Find(ini_read_string("Looks", NovaSetup_Key(player), ""));
     var explorer = ini_read_real("Explorer", NovaSetup_Key(player), 0);
     var parts = string_split(ini_read_string("Setup", NovaSetup_Key(player), ""), ",");
+    var rparts = string_split(ini_read_string("Randomizer", NovaSetup_Key(player), ""), ",");
     ini_close();
     var valid = array_length(parts) == 2 + NovaChallengeCount;
     for (var i = 0; valid && i < array_length(parts); i++) valid = parts[i] != "" && string_digits(parts[i]) == parts[i];
@@ -41,6 +48,18 @@ function NovaSetup_Load(player) {
         for (var i = 0; i < NovaChallengeCount; i++) draft.challenges[i] = clamp(real(parts[2 + i]), 0, i < ChallengeOptionCount ? 3 : 1);
         draft.explorer = explorer == 1 && NovaChallenges_Level(draft.challenges) == 0;
     } else draft.character = NovaSave_Summary(player).character;
+    var rvalid = array_length(rparts) == 4;
+    for (var i = 0; rvalid && i < 4; i++) rvalid = rparts[i] != "" && string_digits(rparts[i]) == rparts[i];
+    if (rvalid) {
+        draft.randomizer = {
+            seed: clamp(floor(real(rparts[0])), 0, NovaRandom_SeedMax),
+            enemies: real(rparts[1]) == 1,
+            bosses: real(rparts[2]) == 1,
+            items: real(rparts[3]) == 1
+        };
+        if (draft.randomizer.seed > 0) draft.last_seed = draft.randomizer.seed;
+        if (NovaRandom_Mode(draft.randomizer) == 2) draft.randomizer_custom = NovaRandom_Copy(draft.randomizer);
+    }
     return draft;
 }
 
@@ -50,7 +69,7 @@ function NovaSetup_Open(player = -1) {
     SetupPlayer = global.UserIndex;
     if (player >= 0) global.UserIndex = player;
     Draft = NovaSetup_Load(global.UserIndex);
-    NovaMenu_Go("setup", 3);
+    NovaMenu_Go("setup", 4);
 }
 
 function NovaSetup_Begin() {
@@ -73,6 +92,7 @@ function NovaSetup_Begin() {
     global.StartingGear = Draft.bonus;
     global.NovaExplorer = Draft.explorer;
     NovaChallenges_Apply(Draft.challenges);
+    NovaRandom_Apply(Draft.randomizer);
     global.Continue = false;
     global.SaveLevel = false;
     NovaTell_Adventure(Draft);
@@ -84,7 +104,20 @@ function NovaSetup_Cycle(delta) {
         case 0: Draft.character = (Draft.character + delta + NovaCustom_Count()) mod NovaCustom_Count(); break;
         case 1: Draft.bonus = (Draft.bonus + delta + GearItems) mod GearItems; break;
         case 2: NovaSetup_CyclePreset(delta); break;
+        case 3: NovaSetup_CycleRandomizer(delta); break;
     }
+}
+
+function NovaSetup_CycleRandomizer(delta) {
+    var order = [0, 1];
+    var current = NovaRandom_Mode(Draft.randomizer);
+    if (current == 2) Draft.randomizer_custom = NovaRandom_Copy(Draft.randomizer);
+    if (is_struct(Draft.randomizer_custom)) array_push(order, 2);
+    var count = array_length(order);
+    current = order[(array_get_index(order, current) + delta + count) mod count];
+    if (current == 0) Draft.randomizer = NovaRandom_Off();
+    else if (current == 1) Draft.randomizer = NovaRandom_Standard();
+    else Draft.randomizer = NovaRandom_Copy(Draft.randomizer_custom);
 }
 
 // The player's own mix stays reachable, as one more entry after the presets
@@ -113,16 +146,21 @@ function NovaSetup_Random() {
 // On the glass of a phone each row is as high as a finger, if that leaves enough of the stage, and the help stands beside the button. `part` is the size
 // of the heroes
 function NovaSetup_Layout() {
-    var layout = {stage_y: 12, stage_h: 98, part: 1, value_center: 206, gear: {y: 113, height: 27, text: 119, light: 116.5, light_h: 20},
-        challenges: {y: 140, height: 36, text: 141, light: 139, light_h: 32}, button: {x: 100, y: 180, width: 200, height: 20}, help: {x: 200, y: 213, width: 340, align: 0.5}};
-    var bottom = NovaMenu_Bottom(), row = min(NovaMenu_Finger(), (bottom - 92) / 3);
-    if (row <= 27) return layout;
-    layout.stage_h = bottom - 22 - 3 * row;
+    var layout = {stage_y: 12, stage_h: 82, part: (82 - 18) / (98 - 18), value_center: 206,
+        gear: {y: 96, height: 23, text: 100, light: 98.5, light_h: 19},
+        challenges: {y: 119, height: 34, text: 120, light: 119, light_h: 32},
+        randomizer: {y: 153, height: 24, text: 157, light: 155, light_h: 19},
+        button: {x: 100, y: 180, width: 200, height: 20},
+        help: {x: 200, y: 213, width: 340, align: 0.5}};
+    var bottom = NovaMenu_Bottom(), row = min(NovaMenu_Finger(), (bottom - 88) / 4);
+    if (row <= 24) return layout;
+    layout.stage_h = bottom - 22 - 4 * row;
     // The name keeps its full height, even on an upright phone. Only the stage above it shrinks.
     layout.part = (layout.stage_h - 18) / (98 - 18);
     var top = 17 + layout.stage_h;
-    layout.gear = {y: top, height: row, text: top + row / 2 - 8, light: top + 3.5, light_h: row - 5};
-    layout.challenges = {y: top + row, height: row, text: top + 1.5 * row - 18, light: top + row + 1.5, light_h: row - 5};
+    layout.gear = {y: top, height: row, text: top + row / 2 - 8, light: top + 3, light_h: row - 5};
+    layout.challenges = {y: top + row, height: row, text: max(top + row + 1, top + 1.5 * row - 17.5), light: top + row + 1.5, light_h: row - 3};
+    layout.randomizer = {y: top + 2 * row, height: row, text: top + 2.5 * row - 8, light: top + 2 * row + 2, light_h: row - 5};
     layout.button = {x: 215, y: bottom - row, width: 160, height: row};
     layout.help = {x: 31, y: bottom - row / 2, width: 178, align: 0};
     return layout;
@@ -135,6 +173,10 @@ function NovaSetup_Help() {
         case 2:
             var preset = NovaChallenges_Preset(Draft.challenges, Draft.explorer);
             return preset < 0 ? Say("menus.setup.help.challenges") : global.NovaPresets[preset].help;
+        case 3:
+            var mode = NovaRandom_Mode(Draft.randomizer);
+            if (mode == 0) return Say("menus.setup.help.randomizer.off");
+            return mode == 1 ? Say("menus.setup.help.randomizer.on") : Say("menus.setup.help.randomizer.custom");
     }
     return is_struct(NovaSave_Of(global.UserIndex)) ? Say("menus.setup.help.replaces") : Say("menus.setup.help.begins");
 }
@@ -219,18 +261,18 @@ function NovaSetup_DrawRows() {
     var left = menu.left + 16;
     var right = menu.right - 16;
     var center = layout.value_center;
-    var gear = layout.gear, challenges = layout.challenges;
-    NovaUI_Panel(menu.left, gear.y, menu.width, gear.height + challenges.height);
+    var gear = layout.gear, challenges = layout.challenges, randomizer = layout.randomizer;
+    NovaUI_Panel(menu.left, gear.y, menu.width, gear.height + challenges.height + randomizer.height);
 
     var py = gear.text;
     var focused = Focus == 1;
-    var gear_name = Say("menus.setup.gear"), challenge_name = Say("menus.setup.challenges");
-    var label_size = min(1.05, (center - left - 62) / max(1, NovaUI_TextWidth(gear_name), NovaUI_TextWidth(challenge_name)));
+    var gear_name = Say("menus.setup.gear"), challenge_name = Say("menus.setup.challenges"), randomizer_name = Say("menus.setup.randomizer");
+    var label_size = min(1.05, (center - left - 62) / max(1, NovaUI_TextWidth(gear_name), NovaUI_TextWidth(challenge_name), NovaUI_TextWidth(randomizer_name)));
     NovaUI_Text(left, py, gear_name, label_size, focused ? c_white : NovaQuiet);
     var label = global.NovaBonuses[Draft.bonus].label;
     NovaUI_Text(center, py, label, NovaUI_Fitting(label, 100, 1.05), focused ? NovaGold : NovaCream, 0.5);
     if (focused) NovaMenu_Arrows(center - 56, center + 56, py + 8);
-    if (Draft.bonus != StartingGear.None) NovaUI_Icon(global.GearSprites[Draft.bonus * 4], global.GearSprites[Draft.bonus * 4 + 1], right - 21, py - 2, 20);
+    if (Draft.bonus != StartingGear.None) NovaUI_Icon(global.GearSprites[Draft.bonus * 4], global.GearSprites[Draft.bonus * 4 + 1], right - 21, py - 2, 18);
 
     py = challenges.text;
     focused = Focus == 2;
@@ -241,7 +283,7 @@ function NovaSetup_DrawRows() {
     NovaUI_Text(center, py, preset_name, NovaUI_Fitting(preset_name, 100, 1.05), focused || level > 0 ? NovaGold : NovaCream, 0.5);
     if (focused) NovaMenu_Arrows(center - 56, center + 56, py + 8);
     NovaUI_Text(right, py, level_name, NovaUI_Fitting(level_name, right - center - 62, 0.95), level > 0 ? NovaGold : NovaQuiet, 1);
-    py += 18;
+    py += challenges.height < 35 ? 16.5 : 17.5;
     if (Draft.explorer) NovaUI_Text(center, py, Say("menus.explorer.retries"), 0.85, NovaCream, 0.5);
     else if (level == 0) NovaUI_Text(center, py, Say("menus.setup.no_challenges"), 0.85, NovaQuiet, 0.5, 0.8);
     else {
@@ -256,10 +298,32 @@ function NovaSetup_DrawRows() {
         }
     }
     if (!Draft.explorer) NovaSetup_DrawLevel(right - 68.4, py + 4, level);
+
+    py = randomizer.text;
+    focused = Focus == 3;
+    var rcfg = Draft.randomizer;
+    var rmode = NovaRandom_Mode(rcfg);
+    var rlabel = NovaRandomPage_ModeLabel(rmode);
+    NovaUI_Text(left, py, randomizer_name, label_size, focused ? c_white : NovaQuiet);
+    NovaUI_Text(center, py, rlabel, NovaUI_Fitting(rlabel, 100, 1.05), focused || rmode > 0 ? NovaGold : NovaCream, 0.5);
+    if (focused) NovaMenu_Arrows(center - 56, center + 56, py + 8);
+    if (rcfg.seed > 0) {
+        var code = NovaRandom_SeedCode(rcfg.seed);
+        NovaUI_Text(right, py + 0.5, code, NovaUI_Fitting(code, right - center - 62, 0.9), NovaGold, 1);
+    } else if (rmode > 0) {
+        var ricons = [];
+        if (rcfg.enemies) array_push(ricons, sHUD_Icon_Attack);
+        if (rcfg.bosses) array_push(ricons, sHUD_DungeonIcons);
+        if (rcfg.items) array_push(ricons, sItem_Treasure);
+        var rx = right - array_length(ricons) * 16 + 2;
+        for (var i = 0; i < array_length(ricons); i++) NovaUI_Icon(ricons[i], 0, rx + i * 16, py + 1, 13);
+    }
+
     if (!SetupList.hears) return;
     NovaTap_Setting(1, menu.left, gear.y, menu.width, gear.height, center, 56);
     // Beside their value a second tap opens the page that has each of them
     if (NovaTap_Setting(2, menu.left, challenges.y, menu.width, challenges.height, center, 56)) NovaTap_Confirm();
+    if (NovaTap_Setting(3, menu.left, randomizer.y, menu.width, randomizer.height, center, 56)) NovaTap_Confirm();
 }
 
 function NovaSetup_Draw() {
@@ -271,20 +335,22 @@ function NovaSetup_Draw() {
     NovaList_Move(SetupList, menu.left, layout.stage_y, menu.width, button.y + button.height + 3 - layout.stage_y, 0, 0, 0);
     NovaSetup_DrawHeroes();
     NovaSetup_DrawRows();
-    NovaUI_Button(button.x, button.y, button.width, button.height, Say("menus.setup.begin"), Focus == 3, 1.2);
-    if (SetupList.hears) NovaTap_Row(3, button.x, button.y - 3, button.width, button.height + 6);
+    NovaUI_Button(button.x, button.y, button.width, button.height, Say("menus.setup.begin"), Focus == 4, 1.2);
+    if (SetupList.hears) NovaTap_Row(4, button.x, button.y - 3, button.width, button.height + 6);
     switch (Focus) {
         case 0: NovaMenu_Cursor(menu.left + 5, layout.stage_y + 5, menu.width - 10, layout.stage_h - 10); break;
         case 1: NovaMenu_Cursor(menu.left + 6, layout.gear.light, menu.width - 12, layout.gear.light_h); break;
         case 2: NovaMenu_Cursor(menu.left + 6, layout.challenges.light, menu.width - 12, layout.challenges.light_h); break;
-        case 3: NovaMenu_Cursor(button.x, button.y, button.width, button.height); break;
+        case 3: NovaMenu_Cursor(menu.left + 6, layout.randomizer.light, menu.width - 12, layout.randomizer.light_h); break;
+        case 4: NovaMenu_Cursor(button.x, button.y, button.width, button.height); break;
     }
     var block = NovaMenu_Block(NovaSetup_Help(), help.width, help.align == 0 ? button.height : 26, 0.88);
     NovaMenu_DrawBlock(block, help.x, help.y - block.height / 2, NovaCream, help.align);
 
     var prompts = [];
     if (Focus == 0) array_push(prompts, NovaHint_Item(Say("menus.hint.random")));
-    array_push(prompts, NovaHint_Select(Focus == 2 && !Draft.explorer ? Say("menus.hint.customize") : Say("menus.hint.begin")));
+    var customize = (Focus == 2 && !Draft.explorer) || Focus == 3;
+    array_push(prompts, NovaHint_Select(customize ? Say("menus.hint.customize") : Say("menus.hint.begin")));
     NovaMenu_Hints(prompts);
 }
 

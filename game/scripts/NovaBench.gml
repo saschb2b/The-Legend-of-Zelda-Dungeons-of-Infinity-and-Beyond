@@ -135,6 +135,7 @@ function NovaBench_Dress() {
     global.LinkCharacterIndex = 0;
     global.StartingGear = StartingGear.None;
     NovaChallenges_Apply(NovaChallenges_None());
+    NovaRandom_Reset();
     global.Continue = false;
     global.SaveLevel = false;
     global.NovaVista_Who = 0;

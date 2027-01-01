@@ -100,7 +100,7 @@ TWO_HANDS = {'begin': 'SPACE', 'up': 'w', 'down': 's', 'left': 'a', 'right': 'd'
              'yes': 'k', 'no': 'j', 'asked': 'j', 'signs': 'J_K_L_TAB,_ENTER_ESC;'}
 ONE_HAND = {'begin': 'CTRL', 'up': 'UP', 'down': 'DOWN', 'left': 'LEFT', 'right': 'RIGHT', 'sword': 'CTRL', 'act': 'ALT', 'item': 'Z', 'map': 'M', 'status': 'F1', 'bag': 'i', 'before': 'PGUP', 'after': 'PGDN',
             'yes': 'CTRL', 'no': 'ALT', 'asked': 'ESCAPE', 'signs': 'CTRL_ALT_Z_F1,_ENTER_ESC;'}
-HANDS = '''=Room {begin} =menu_home_row_0 =signs_J_K_L_TAB,_ENTER_ESC; {down} =row_1 {up} =row_0 {yes} =menu_setup_row_3 {no} =menu_home_row_0 ENTER =menu_setup_row_3 ESCAPE =menu_home_row_0 {yes} {yes} +400 =playing
+HANDS = '''=Room {begin} =menu_home_row_0 =signs_J_K_L_TAB,_ENTER_ESC; {down} =row_1 {up} =row_0 {yes} =menu_setup_row_4 {no} =menu_home_row_0 ENTER =menu_setup_row_4 ESCAPE =menu_home_row_0 {yes} {yes} +400 =playing
         {up}~20 =facing_up =signs_{signs} {left}~20 =facing_left SHIFT&{right}~20 =facing_left {right}~12 =facing_right [give Sword 1] {sword} +2 =state_12 +30 =state_1
         [give Boomerang] [spawn oPot 0 -18] [face up] +14 =hints_status_item_lift; @lift {act} +40 =hints_status_item_throw; {act} +60 =hints_status_item; {item} +4 =state_ +60
         {bag} +8 =inventory_page_1_cell_0 {right} =cell_1 {after} =page_2 {before} =page_1 @bag {bag} +10 =playing ENTER +8 =inventory {no} +10 =playing ENTER +8 {yes} =action_0 {no} ESCAPE +10 =playing
@@ -149,7 +149,7 @@ FIRST_PRESS = THINGS + '''[give Bow] [room 13] +30 [place 114 79] [face up] +14 
         SELECT +8 =pause_row_0 ESCAPE +20 =playing SELECT +8 =pause_row_0 2SELECT +20 =playing 2SELECT +8 =pause_row_0 SELECT +20 =playing SELECT +8 down A =pause_options ESCAPE +8 =pause_row_1 A =pause_options 2B +8 =pause_row_1 B +20 =playing
         [spawn oSave] +10 =saved_row_0 ESCAPE +20 =playing'''
 
-TELL_ADVENTURE = '=menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_3 [hold told-2] A +399 =playing [safe] '
+TELL_ADVENTURE = '=menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_4 [hold told-2] A +399 =playing [safe] '
 TELL_STORE = TELL_ADVENTURE + '[floor 6] +300 [room 13] +30 '
 
 # name: (whose saves it begins with, 'damaged' or 'interrupted' for such a file, with a / one of tests/players, 'new' for a start without any option as well,
@@ -157,7 +157,7 @@ TELL_STORE = TELL_ADVENTURE + '[floor 6] +300 [room 13] +30 '
 WALKS = {
     # On a copy without network play, Options follows the one co-op row. A second controller joins only in play.
     'together-offline': (None, MENU, """down*2 =home_row_2_Split-screen_co-op @home down =home_row_3_Options up A =together_couch_off =row_0_New_adventure @couch
-        A =menu_setup_row_3 B =together_couch_off B =home_row_2_Split-screen_co-op A A A +400 =playing =seats_0_light_1
+        A =menu_setup_row_4 B =together_couch_off B =home_row_2_Split-screen_co-op A A A +400 =playing =seats_0_light_1
         SELECT +12 down*3 =pause_row_17 @no-invite B +12 =playing 2START +60 =seats_0_1_light_-1"""),
     'together-home': (None, MENU, """down*2 =home_row_2_Split-screen_co-op A =together_couch_off @couch B =home_row_2_Split-screen_co-op
         down =home_row_3_LAN_co-op @home A =together_choose_off @choose down A =wheels_off @wheels B =together_choose_off =row_1 B =home_row_3_LAN_co-op"""),
@@ -208,11 +208,24 @@ WALKS = {
     # Somebody starts the game for the first time
     'first': (None, MENU, '''
         =menu_home_row_0 @home down =row_1 down*4 @quit =row_5_Quit_game down
-        A =menu_setup_row_3 @begin up =row_2 @challenges left =setup_row_2_with_0-0-0000 @explorer right right @second-quest right @master-quest up @bonus-none right*4 @bonus
+        A =menu_setup_row_4 @begin up =row_3 @randomizer up =row_2 @challenges left =setup_row_2_with_0-0-0000 @explorer right right @second-quest right @master-quest up @bonus-none right*4 @bonus
         up =row_0 @hero right right @hero-monkey right*3 @hero-penguin left*7 X @hero-random down down
         A =menu_challenges_row_0 @survival right down right right @survival-changed R =row_0 @dungeon down right R @restrictions left
         X =asks_row_0 @defaults B =challenges_row_0 X down =asks_row_1 A @restored B =menu_setup B =menu_home
         down*4 A =options_Game_row_0 B =menu_home X =menu_updates @updates B =menu_home'''),
+    # Randomizer setup, custom seed entry, defaults reset, and pause hash display
+    'randomizer': (None, MENU, '''
+        =menu_home_row_0 A =menu_setup_row_4 up =row_3_with_0-0-000000000000_as @setup-off right =row_3_with_0-0-000000000000-r0:111 @setup-on
+        A =menu_randomizer_row_0_with_0-0-000000000000-r0:111 @randomizer-on
+        A =menu_seed_row_0_typed__cell_0 @seed-empty
+        A right A right A right A right A down left*4 A =typed_123456 @seed-typed
+        down right*2 A =menu_randomizer_row_0_with_0-0-000000000000-r123456:111 @randomizer-seeded
+        down =row_1 A =r123456:011 @enemizer-off A =r123456:111 down =row_2 @bosses down =row_3 @items
+        X =asks_row_0 @defaults B =randomizer_row_3 X down =asks_row_1 A =menu_randomizer_row_3_with_0-0-000000000000_as @reset
+        up*3 A A right A right A right A right A down left*4 A down right*2 A down A down A down A =menu_randomizer_row_3_with_0-0-000000000000-r123456:111
+        B =menu_setup_row_3_with_0-0-000000000000-r123456:111 @setup-custom
+        left =r0:111 left =000000000000_as right =r0:111 right =r123456:111
+        down =menu_setup_row_4 A +400 =playing SELECT +12 =pause_row_0 @pause-randomizer B +12 =playing'''),
     # Five players with runs of every kind
     'book': (None, play(1, 5), THINGS + '''[set global Users.0.Name Mira] [set oHUD BossesDefeated 1] [set global Time_PlayingTotalSaved 6120000000] [set global StartingGear 4]
         [set global ChallengeOptions.0 1] [set global ChallengeOptions.1 1] [set global ChallengeOptions.3 1] [set global ChallengeOptions.6 1] [set global ChallengeOptions.7 1] [set global ChallengeOptions.8 1]
@@ -225,7 +238,7 @@ WALKS = {
         [set global UserIndex 3] [call DungeonSeq_Init 3] [set global Users.3.Name Old_fox] [set global LinkCharacterIndex 4] [call User_SaveGame] [set global Users.3.SaveData.Inventory 0] [call User_Save] [set global UserIndex 0] +20'''),
     # Continue is the first local choice. Cancelling both setup and its replacement question must leave the save in place.
     'together-saved': ('book', MENU, """=home_row_0_Continue_as_Mira @home down*3 =row_3_Split-screen_co-op A =together_couch_off =row_0_Continue @couch
-        down A =menu_setup_row_3 A =menu_replace_row_0 B =menu_setup_row_3 B =together_couch_off =row_1_New_adventure B =home_row_3_Split-screen_co-op
+        down A =menu_setup_row_4 A =menu_replace_row_0 B =menu_setup_row_4 B =together_couch_off =row_1_New_adventure B =home_row_3_Split-screen_co-op
         down =row_4_Online_co-op A down A =wheels_off B B =home_row_4_Online_co-op up A =row_0_Continue A +400 =playing"""),
     # The home page of somebody who has played, and all that can be done with players
     'players': ('book', MENU, '''
@@ -240,14 +253,14 @@ WALKS = {
         A down down X right A =typed_Bo L A down*5 right right A =menu_player_row_1 B B =menu_home_row_2_Change_player_as_Mira A down X right right A down A =menu_players B =as_Mira
         A down X A =menu_home_row_0_Continue_as_BA @plays down down A X right right A down A =menu_players B =as_Mira'''),
     # The glass of a page goes away by itself, as it does on the way into the game. The buttons do nothing any more
-    'dissolve': ('book', MENU, 'down A =menu_setup_row_3 [let oMenu NovaMenu_Dissolve 40] +20 up B +40 =menu_setup_row_3 @gone'),
+    'dissolve': ('book', MENU, 'down A =menu_setup_row_4 [let oMenu NovaMenu_Dissolve 40] +20 up B +40 =menu_setup_row_4 @gone'),
     # From the title into the menu and back, faster than the camera, by somebody who doesn't look at it
     'title': ('book', ('1 state', 100), '''
         =opening A =menu_home_row_0 B +4 =standing A =menu_home_row_0 down down A =menu_players @quick B =menu_home_row_2 @home +60 B +4 =standing +20 A&down +4 =menu_home A&down +20 X +10 =menu +60 @again
         B +20 =menu_home B +4 =standing +20 TAP +4 =menu_home_row_0'''),
     # From the title into a new adventure, through its pages and back. For a film: tour.py way --film
     'way': (None, ('1 state', 100), '''
-        < +90 A =menu_home_row_0 +150 A =menu_setup_row_3 +40 up +20 right +50 left +20 up up +20 right +40 right +60 down*3 +30 @ready A +240 =playing @storm
+        < +90 A =menu_home_row_0 +150 A =menu_setup_row_4 +40 up*2 +20 right +50 left +20 up up +20 right +40 right +60 down*4 +30 @ready A +240 =playing @storm
         up~40 +30 START +8 =inventory_page_1_cell_0 +50 @items B +24 Y +10 =map +60 @map B +24 SELECT +8 =pause_row_0 +50 @pause down +14 A =pause_options_Game +30 R =options_Display +50 @options B +20
         down*4 +20 A =asks_row_0 +24 down +24 @quit A +90 =standing +540 >'''),
     # The very first start (docs/MENUS.md): the first touch leads from the title into the forest. The main menu comes when this adventure is left, and knows
@@ -256,7 +269,7 @@ WALKS = {
         =Room [call NovaFirstCalmCheck] A +2 =menu_first +60 A +60 =playing'''),
     'first-touch': ('new', ('1 state', 800), '''
         < +60 =Room @title A +2 =menu_first +10 @leaves +70 @flies +200 =playing @forest up~30 =facing_up_state_1 +20 > SELECT +8 =pause_row_0 up up A down A +80 =Room
-        A =menu_home_row_0_New_adventure_as_Link @home A =menu_setup_row_3_with_0-0-000000000000'''),
+        A =menu_home_row_0_New_adventure_as_Link @home A =menu_setup_row_4_with_0-0-000000000000'''),
     # Whoever touches the picture before the place is there, and goes on doing that
     'first-hurry': ('new', ('1 state', 46), '''=Room TAP +2 =menu_first TAP +4 TAP +4 TAP +60 TAP +60 =playing up~30 =facing_up_state_1'''),
     'first-keys': ('new', ('1 state', 100), '''=Room ENTER +2 =menu_first +60 k +60 =playing UP~30 =facing_up_state_1 ESCAPE +8 =pause_row_0 UP*2 ENTER DOWN ENTER +80 =Room SPACE =menu_home_row_0_New'''),
@@ -265,7 +278,7 @@ WALKS = {
     # What somebody chose before their first adventure is still so in it
     'first-choices': (None, MENU, '''
         =menu_home_row_0_New up up A down =options_Game_row_1_at_1 A =row_1_at_0 R R =options_Audio_row_0 right*3 =row_0_at_3 left*3 =row_0_at_0 down right*2 =row_1_at_2 left*2 =row_1_at_0 B =menu_home_row_4
-        down down A =menu_setup_row_3 A +400 =playing SELECT +8 =pause_row_0 down A down =pause_options_Game_row_1_at_0 R R =options_Audio_row_0_at_0 down =row_1_at_0'''),
+        down down A =menu_setup_row_4 A +400 =playing SELECT +8 =pause_row_0 down A down =pause_options_Game_row_1_at_0 R R =options_Audio_row_0_at_0 down =row_1_at_0'''),
     # Deletes one, renames one
     'names': ('book', MENU, '''
         down down A X right right A down =asks_row_1 A =menu_players_row_0 @deleted down A down down A X right A L*8 =typed @empty-name
@@ -348,7 +361,7 @@ WALKS = {
     # The statistics are told of the adventure alone (TOLD)
     'benchmark': (None, MENU, '''
         =menu_statistics_row_0 right A up up A R up =options_Display_row_ A +60 @ready +4060 =menu_benchmark_row_0 @result X =row_0_says_Copied @copied right A +800 =benchmark_1_part_3 A =benchmark_1_part_3 @asks
-        B +30 =menu_options_Display_row_ @back B =menu_home_row_4 down down A =menu_setup_row_3 [hold told-2] A +400 =playing @adventure'''),
+        B +30 =menu_options_Display_row_ @back B =menu_home_row_4 down down A =menu_setup_row_4 [hold told-2] A +400 =playing @adventure'''),
     # The question before the first menu (docs/STATISTICS.md): what is sent, then Yes, and in the options No. Only walks with this name are asked. The list has
     # three pages in English, and may have more in another language
     'statistics': (None, MENU, '''
@@ -370,10 +383,10 @@ WALKS = {
     'statistics-online': ('new', ('1 state', 100), '''=Room A +2 =menu_first +60 A +60 =playing SELECT +8 up up A down A +80 =Room A =menu_statistics_row_0
         +30 A =internet_off_answer_0 +30 down A =menu_home_row_0_New B +4 =Room +60 A =menu_home_row_0_New'''),
     'statistics-ended': ('new', ('1 state', 100), '''=Room A +2 =menu_first +60 A +60 =playing [floor 1] +260 =playing'''),
-    'statistics-later': ('statistics-ended', ('1 state', 100), '''=Room A =menu_statistics_row_0 +30 right =row_1 A =menu_home_row_0_Continue_as_Link @home [hold told-6] down A =menu_setup_row_3 +60 [hold told-8]
+    'statistics-later': ('statistics-ended', ('1 state', 100), '''=Room A =menu_statistics_row_0 +30 right =row_1 A =menu_home_row_0_Continue_as_Link @home [hold told-6] down A =menu_setup_row_4 +60 [hold told-8]
         B =menu_home up A +320 =playing;_floor_1'''),
     'statistics-quit': ('new', ('1 state', 100), '''=Room A +2 =menu_first +60 A +60 =playing SELECT +8 up =pause_row_5 A down A +60'''),
-    'statistics-quit-later': ('statistics-quit', ('1 state', 100), '''=Room A =menu_statistics_row_0 +30 right =row_1 A =menu_home_row_0_New [hold told-5] A =menu_setup_row_3 +60 [hold told-7]'''),
+    'statistics-quit-later': ('statistics-quit', ('1 state', 100), '''=Room A =menu_statistics_row_0 +30 right =row_1 A =menu_home_row_0_New [hold told-5] A =menu_setup_row_4 +60 [hold told-7]'''),
     # Whoever starts over at once is not asked in between. Whoever has answered is not asked again, neither at the next title nor at the next start
     'statistics-over': ('new', ('1 state', 100), '''=Room A +2 =menu_first +60 A +60 =playing [call HealthAdd -30] +150 A +60 =over_row_0 A +400 =playing [call HealthAdd -30] +150 A +60 =over_row_0 down A +120 =Room
         A =menu_statistics_row_0 @asks +30 A =menu_home_row_0_New @home B +4 =Room +60 A =menu_home_row_0_New'''),
@@ -382,11 +395,11 @@ WALKS = {
     # page is there, and not again within 20 seconds. There the game stands still until all of it has been heard.
     # Wait for the reports on Setup. The title still moves behind Home, so the game keeps its reports until a quiet page.
     'statistics-told': (None, MENU, '''
-        =menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_3 [hold told-2] A +399 =playing [floor 1] +260 =playing [room 3] +20 [call HealthAdd -3.75] [spawn oEnemy_Soldier_Simple 0 4] +800 =state_4
-        down A +200 =Room A +59 =home_row_0_New A +60 =menu_setup_row_3 [hold told-9] A +300 =playing [save 4] +320 [spawn oSave] +10 =saved_row_0 A +20 =playing [spawn oSave] +10 =saved_row_0 down A +100 =Room A +60 =home_row_0_Continue
+        =menu_statistics_row_0 right A =menu_home_row_0 A =menu_setup_row_4 [hold told-2] A +399 =playing [floor 1] +260 =playing [room 3] +20 [call HealthAdd -3.75] [spawn oEnemy_Soldier_Simple 0 4] +800 =state_4
+        down A +200 =Room A +59 =home_row_0_New A +60 =menu_setup_row_4 [hold told-9] A +300 =playing [save 4] +320 [spawn oSave] +10 =saved_row_0 A +20 =playing [spawn oSave] +10 =saved_row_0 down A +100 =Room A +60 =home_row_0_Continue
         A +300 =playing [floor 5] +300 =playing SELECT +8 =pause_row_0 +40 [hold told-20] up up up A down A +80 =floor_0'''),
     # Keys lead to the menu, and the gamepad begins the adventure
-    'statistics-hands': (None, ('1 state', 100), '''=Room ENTER =menu_statistics_row_0 +30 RIGHT ENTER =menu_home_row_0 +30 A =menu_setup_row_3 [hold told-2] A +399 =playing'''),
+    'statistics-hands': (None, ('1 state', 100), '''=Room ENTER =menu_statistics_row_0 +30 RIGHT ENTER =menu_home_row_0 +30 A =menu_setup_row_4 [hold told-2] A +399 =playing'''),
     # Look at two offers, buy one of them, come back and buy nothing. Leaving for the desktop has no next room.
     'statistics-shop': (None, MENU, TELL_STORE + '''
         [give Rupee 0 347] [place 114 79] [face up] +14 A +60 =dialogue_asks_0 B +20 =playing [place 142 79] [face up] +14 A +60 =dialogue_asks_0 B +20 =rupees_347
@@ -409,7 +422,7 @@ WALKS = {
         [floor 6] +300 [room 7] +60 [give Rupee 0 90] +60 [beside oClawMachine 12 18] [face up] [set oClawMachine WinRate 1] +20 A +60 A +60 right~80 +10 A +900 =rupees_80 A +20
         [beside oArcade_Zerberk 0 6] [face up] +20 A +40 A +60 =state_28 +200 SELECT +40 =state_1
         [room 19] +40 [beside oArcade_Poker 0 6] [face up] +20 A +100 =state_28 A +20 X +300 [room 13] +30 [set oShop ItemsSold 2] +20 [room 8] +20
-        [floor 3] +300 [room boss] +400 =oBoss [spawn oBossHeartCrystal] +200 [floor 13] +300 [room 1] +300 TALK =playing [set oBoss_Aghanim Energy 0] +700 END +600 A +200 =Room A +60 =menu_home_row_0 A +60 =menu_setup_row_3 [hold told-26]'''
+        [floor 3] +300 [room boss] +400 =oBoss [spawn oBossHeartCrystal] +200 [floor 13] +300 [room 1] +300 TALK =playing [set oBoss_Aghanim Energy 0] +700 END +600 A +200 =Room A +60 =menu_home_row_0 A +60 =menu_setup_row_4 [hold told-26]'''
         .replace('TALK', 'B +50 A +50 ' * 5).replace('END', 'B +100 A +100 ' * 8)),
     # Somebody who looks for a new version three times. Versions says what comes. The steps of this walk take as long as those of a player
     'updates': ('book', MENU, '''
@@ -428,14 +441,14 @@ WALKS = {
     'third': ('book', MENU, '''
         up up A R R R =options_Controls_row_0 A down A =waits +30 B +10 =says_Item_changed @on-b X =says_Item_restored A =waits +30 B +10 =says_Item_changed
         B =Controls_row_0 X =asks_row_0 B =Controls_row_0 B =menu_home_row_5 @home-b X =menu_updates B =menu_home up*3 A =menu_players @players-b X =menu_player_row_0 B =menu_players B =menu_home_row_2
-        up A =menu_setup_row_3 up A =menu_challenges_row_0 @challenges-b X =asks_row_0 B =challenges_row_0 B =menu_setup_row_2 up up @setup-b X =menu_setup_row_0 @random B =menu_home_row_1
+        up A =menu_setup_row_4 up*2 A =menu_challenges_row_0 @challenges-b X =asks_row_0 B =challenges_row_0 B =menu_setup_row_2 up up @setup-b X =menu_setup_row_0 @random B =menu_home_row_1
         down*4 A =options_Controls_row_0 A down A =waits +30 A +10 =says_Item_changed @on-a B =Controls_row_0 X =asks_row_0 B B =menu_home_row_5 @home-a X =menu_updates B =menu_home
         A =options_Controls_row_0 A =buttons_row_1 down X =says_Item_restored up*4 =buttons_row_10 A =waits +30 A +10 =says_Previous_bag_changed @bag-on-a B =Controls_row_0 L =options_Audio @tabs R =options_Controls
         B =menu_home_row_5 up*3 A =menu_players X =menu_player_row_0 right A =menu_rename =typed_Mira L =typed_Mir @letters A =typed_MirA B B B =menu_home'''),
     # Somebody who uses the pages with a finger or the mouse: rows, tabs, bars, hints, answers. The first tap on a row with a value changes nothing, wherever
     # it comes, and a hero is the one who was touched
     'taps': ('book', MENU, '''
-        110,146 =together_couch_off 200,157 =menu_setup_row_3 365,241 =together_couch_off 365,241 =home_row_3
+        110,146 =together_couch_off 200,157 =menu_setup_row_4 365,241 =together_couch_off 365,241 =home_row_3
         110,197 =menu_options_Game_row_0 169,13 =options_Audio_row_0_at_0 @audio 166,45 =Audio_row_0_at_5 @music-half 60,45 =Audio_row_0_at_5 166,97 =Audio_row_2_at_5 @still 180,97 =Audio_row_2_at_7
         166,97>166,45~20 =Audio_row_2_at_7 180,97>209,97~30 =Audio_row_2_at_10 @dragged 202,97>137,99~30 =Audio_row_2_at_1 180,45>209,45~30 =Audio_row_0_at_5
         278,13 =options_Accessibility_row_0_at_0_menu_text 216,38 =at_1_menu_text 150,38 =at_0_menu_text 170,53 =row_0_at_0
@@ -445,10 +458,12 @@ WALKS = {
         215,241>215,200~20 =Controls_row_0 215,241 =asks_row_0 @asks 40,45 =asks_row_0 200,149>200,190~20 =asks_row_0 200,122>200,149~20 =asks_row_0 200,149 =options_Controls_row_0 365,241 =menu_home_row_5
         110,119 =menu_players_row_0 200,110 =players_row_1 @card 200,110 =menu_home_row_0 110,119 =menu_players_row_1 @edit 190,241 =menu_player_row_0 200,183 =menu_rename_row_0_typed_Wanderer
         76,192 52,68 =typed_WandereA @typed 224,192 =menu_player_row_1 320,183>320,120~20 =menu_player_row_1 320,183 =asks_row_0 200,122 =menu_player_row_2 365,241 =menu_players 200,45 200,45 =menu_home_row_0_Continue
-        110,93 =menu_setup_row_3_with_1-0-0000 344,60 =menu_setup_row_0_with_5-0-0000 @hero 89,70 =setup_row_0_with_2-0-0000 200,50 =setup_row_0_with_2-0-0000 89,70>89,150~8 =setup_row_0_with_2-0-0000
-        262,127 =menu_setup_row_1_with_2-0-0000 @gear 262,127>262,60~20 =setup_row_1_with_2-0-0000 200,190>200,120~8 =menu_setup_row_1 262,127 =setup_row_1_with_2-1-0000 206,127 =setup_row_1_with_2-2-0000 150,127 =setup_row_1_with_2-1-0000 60,127 =setup_row_1_with_2-1-0000
-        262,149 =setup_row_2_with_2-1-0000 @challenges 262,149 =setup_row_2_with_2-1-110100111000 150,149 =setup_row_2_with_2-1-0000 60,149 =menu_challenges_row_0 195,13 @dungeon
-        217,70 =challenges_row_1_with_2-1-000000000000 217,70>217,140~20 =challenges_row_1_with_2-1-000000000000 217,70 =challenges_row_1_with_2-1-000000100000 @value 365,241 =menu_setup_row_2 200,190 =menu_replace_row_0 @replace 200,158 =menu_setup 365,241 =menu_home'''),
+        110,93 =menu_setup_row_4_with_1-0-0000 344,60 =menu_setup_row_0_with_5-0-0000 @hero 89,70 =setup_row_0_with_2-0-0000 200,50 =setup_row_0_with_2-0-0000 89,70>89,150~8 =setup_row_0_with_2-0-0000
+        262,109 =menu_setup_row_1_with_2-0-0000 @gear 262,109>262,60~20 =setup_row_1_with_2-0-0000 200,190>200,120~8 =menu_setup_row_1 262,109 =setup_row_1_with_2-1-0000 206,109 =setup_row_1_with_2-2-0000 150,109 =setup_row_1_with_2-1-0000 60,109 =setup_row_1_with_2-1-0000
+        262,138 =setup_row_2_with_2-1-0000 @challenges 262,138 =setup_row_2_with_2-1-110100111000 150,138 =setup_row_2_with_2-1-0000 60,138 =menu_challenges_row_0 195,13 @dungeon
+        217,70 =challenges_row_1_with_2-1-000000000000 217,70>217,140~20 =challenges_row_1_with_2-1-000000000000 217,70 =challenges_row_1_with_2-1-000000100000 @value 365,241 =menu_setup_row_2
+        262,166 =setup_row_3_with_2-1-000000100000 262,166 =setup_row_3_with_2-1-000000100000-r0:111 60,166 =menu_randomizer_row_0 365,241 =menu_setup_row_3 150,166 =setup_row_3_with_2-1-000000100000_as
+        200,190 =menu_replace_row_0 @replace 200,158 =menu_setup 365,241 =menu_home'''),
     'taps-display': ('book', MENU, '''
         110,197 =menu_options_Game_row_0 117,13 =options_Display_row_0_at_1 216,59 =Display_row_1_at_0 216,59 =Display_row_1_at_1 @camera 216,59 =Display_row_1_at_0
         216,77 =Display_row_2_at_3 @quality 216,77 =Display_row_2_at_4 184,77 =Display_row_2_at_0 152,77 =Display_row_2_at_4 60,77 =Display_row_2_at_4 @quality-best 210,113 =Display_row_4_at_0 60,149 =Display_row_6 60,149>60,65~20 +40 60,149 =Display_row_13
@@ -469,9 +484,9 @@ WALKS = {
         60,128 =Controls_row_2_at_5 161,128>126,128~50@clear-dragged=Controls_row_2_at_0_over_the_title =Controls_row_2_at_0 @clear 131,128>161,128~50 =Controls_row_2_at_5
         60,167 =Controls_row_3 down =Controls_row_4 @last-row A =Controls_buttons_row_1 @buttons 80,88 =buttons_row_2_says 80,180>80,60~24 +20 =buttons_row_2_says @buttons-pulled 80,88 =buttons_row_9_says 80,190>80,60~8 +40 @buttons-end 80,123 =buttons_row_12_says
         365,241 =options_Controls_row_4 365,241 =menu_home_row_5 80,70>80,200~12 +40 =menu_home_row_5 80,136 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 200,100 =players_row_3 @card 365,241 =menu_home_row_2
-        80,101 =menu_setup_row_3_with_1-0-0000 @setup 155,40 =setup_row_0_with_0-0-0000 @hero 344,50>344,110~8 =setup_row_0_with_0-0-0000 45,122 =setup_row_1_with_0-0-0000 @gear 262,122>262,60~8 =setup_row_1_with_0-0-0000 262,122 =setup_row_1_with_0-1-0000 45,150 =setup_row_2_with_0-1-0000 @quests
-        262,150 =setup_row_2_with_0-1-1101 @second-quest 45,150 =menu_challenges_row_0_with_0-1-1101 @challenges 45,85 =challenges_row_1_with_0-1-1101 218,85 =challenges_row_1_with_0-1-1201 @hearts
-        365,241 =menu_setup_row_2_with_0-1-1201 300,200 =menu_replace_row_0 @replace 200,159 =menu_setup_row_3_with_0-1-1201'''),
+        80,101 =menu_setup_row_4_with_1-0-0000 @setup 155,40 =setup_row_0_with_0-0-0000 @hero 344,50>344,110~8 =setup_row_0_with_0-0-0000 45,100 =setup_row_1_with_0-0-0000 @gear 262,100>262,60~8 =setup_row_1_with_0-0-0000 262,100 =setup_row_1_with_0-1-0000 45,135 =setup_row_2_with_0-1-0000 @quests
+        262,135 =setup_row_2_with_0-1-1101 @second-quest 45,135 =menu_challenges_row_0_with_0-1-1101 @challenges 45,85 =challenges_row_1_with_0-1-1101 218,85 =challenges_row_1_with_0-1-1201 @hearts
+        365,241 =menu_setup_row_2_with_0-1-1201 300,200 =menu_replace_row_0 @replace 200,159 =menu_setup_row_4_with_0-1-1201'''),
     # The same pages on that phone held upright. A page is as wide as the phone there, so its rows are higher still, and four by three, so it begins at -38
     'taps-phone-upright': ('book', MENU, '''
         +20 @home 80,190>80,60~12 +40 =menu_home_row_0 @scrolled 60,205 =menu_options_Game_row_0 118,-38 =options_Display_row_0_at_1 @display 60,60 =Display_row_1_at_0 60,113 =Display_row_2_at_3 218,113 =Display_row_2_at_4 60,167 =Display_row_3_at_5 @marked
@@ -481,9 +496,9 @@ WALKS = {
         350,241 =options_Controls_row_4 278,-38 =options_Accessibility_row_0_at_0 @accessibility 329,-38 =options_About_row_0 @about 350,241 =menu_home_row_5
         80,70>80,200~12 +40 =menu_home_row_5 60,110 =menu_players_row_0 @players 200,150>200,60~20 +20 =players_row_0 @players-pulled 350,241 =menu_home_row_2 60,157 =together_couch_off @couch 350,241 =menu_home_row_3
         60,205 =together_choose_off @choose 350,241 =menu_home_row_4
-        60,62 =menu_setup_row_3_with_1-0-0000 @setup 155,30 =setup_row_0_with_0-0-0000 @hero 45,110 =setup_row_1_with_0-0-0000 @gear 262,110 =setup_row_1_with_0-1-0000 45,146 =setup_row_2_with_0-1-0000 @quests
-        262,146 =setup_row_2_with_0-1-1101 45,146 =menu_challenges_row_0_with_0-1-1101 @challenges 45,104 =challenges_row_1_with_0-1-1101 218,104 =challenges_row_1_with_0-1-1201 @hearts
-        350,241 =menu_setup_row_2_with_0-1-1201 300,206 =menu_replace_row_0 @replace 200,141 =menu_setup_row_3_with_0-1-1201 350,241 =menu_home'''),
+        60,62 =menu_setup_row_4_with_1-0-0000 @setup 155,30 =setup_row_0_with_0-0-0000 @hero 45,100 =setup_row_1_with_0-0-0000 @gear 262,100 =setup_row_1_with_0-1-0000 45,135 =setup_row_2_with_0-1-0000 @quests
+        262,135 =setup_row_2_with_0-1-1101 45,135 =menu_challenges_row_0_with_0-1-1101 @challenges 45,104 =challenges_row_1_with_0-1-1101 218,104 =challenges_row_1_with_0-1-1201 @hearts
+        350,241 =menu_setup_row_2_with_0-1-1201 300,206 =menu_replace_row_0 @replace 200,141 =menu_setup_row_4_with_0-1-1201 350,241 =menu_home'''),
     # Pictures come late, less than two in a second, and each time a finger lies on something meanwhile: a row, a hint, an answer
     'taps-phone-late': ('book', MENU, '''
         +60 80,136~50 +160 =menu_players_row_0 365,241~50 +160 =menu_home_row_2 80,190>80,60~160 +160 =menu_home_row_2 80,205~50 +160 =menu_options_Game_row_0 X +160 =asks_row_0 200,116~50 +160 down +80 =options_Game_row_1 365,241~50 +160 =menu_home_row_5'''),
@@ -566,7 +581,7 @@ WALKS = {
     # The program is over in the middle of a floor and nobody was asked: a battery, a call, a crash. It goes on from the beginning of that floor, with what he had
     # there, and whoever leaves by the menu gives it up
     'cut': (None, play(3, 3), '''[room 3] [clear] +20 [give Rupee 0 90] [call HealthAdd -1] +200 =hearts_3/4_rupees_90 @there'''),
-    'cut-after': ('cut', MENU, '''=menu_home_row_0_Continue_as_Link @home down A =menu_setup_row_3 A =menu_replace_row_0 @replace A =menu_setup B =menu_home up A +40 @arrives +260 =playing;_floor_3 =hearts_4/4_rupees_0 @begins
+    'cut-after': ('cut', MENU, '''=menu_home_row_0_Continue_as_Link @home down A =menu_setup_row_4 A =menu_replace_row_0 @replace A =menu_setup B =menu_home up A +40 @arrives +260 =playing;_floor_3 =hearts_4/4_rupees_0 @begins
         SELECT +8 up up =pause_row_4 A down @asks A +80 =Room A =menu_home_row_0_New @gone'''),
     # So many hearts that the card of that floor needs more room
     'cut-late': (None, play(1, 8), THINGS + '''[give HeartPiece 0 9] [give Heart 0 7] +20 [floor 9] +200 =playing;_floor_9 =hearts_13/16'''),

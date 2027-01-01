@@ -2594,6 +2594,8 @@ function Defense_GearPoints(){
 
 function AttackOrDefenseTooHigh(_AttackOrDefense){
 
+	if(NovaRandom_OpenItemsOn()) return false;
+
 	if(global.Level.Index == DungeonLevel.Village) return false; //ignore village level as Link can upgrade all he wants, he would just be denied upgrades in later levels if he's too high
 
 	//checks if attack or defense value is too higher too early.
