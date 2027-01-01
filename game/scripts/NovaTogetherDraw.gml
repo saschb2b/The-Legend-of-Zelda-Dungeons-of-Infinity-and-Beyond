@@ -169,7 +169,7 @@ function NovaTogether_DrawPlayers(layout) {
 
 function NovaTogether_DrawCode() {
     var wheels = Together.page == "wheels", guest = Together.page == "guest", state = beyond_net_state();
-    var names = SayAll("together.things"), middle = wheels ? 112 : 87;
+    var covered = global.NovaStreamPrivacy && wheels, middle = wheels ? (covered ? 99 : 112) : 87;
     var shared = Together.page == "code";
     var firewall = Together.page == "host" && state == "open" && beyond_net_firewall();
     NovaMenu_Heading([NovaTogether_Title(), wheels || guest ? Say("together.join") : Say("together.invite")]);
@@ -178,10 +178,10 @@ function NovaTogether_DrawCode() {
         NovaTogether_DrawWait(Say("together.connecting"), 97);
     } else {
         NovaUI_Panel(25, wheels ? 31 : 26, 350, wheels ? 162 : 178);
-        for (var i = 0; i < 4; i++) {
+        var hidden = NovaPrivacy_Code(wheels, guest);
+        var names = hidden ? [] : SayAll("together.things");
+        for (var i = 0; i < 4 && (wheels || !hidden); i++) {
             var px = 74 + 84 * i, chosen = wheels && i == Together.wheel;
-            var thing = wheels || guest ? Together.code[i] : beyond_net_code(i);
-            if (thing < 0 || thing >= 12) continue;
             if (i > 0) NovaUI_LineDown(px - 42, middle - 43, 86, 0.4, NovaGold);
             if (wheels) {
                 var shade = chosen ? 1 : 0.48;
@@ -195,11 +195,17 @@ function NovaTogether_DrawCode() {
                     NovaTap_Press("down");
                 }
             }
+            if (hidden) {
+                NovaUI_Fill(px - 6, middle - 6, 12, 12, chosen ? NovaGold : NovaQuiet, 1, 6);
+                continue;
+            }
+            var thing = wheels || guest ? Together.code[i] : beyond_net_code(i);
+            if (thing < 0 || thing >= array_length(names)) continue;
             NovaTogether_Icon(thing, px, middle - 10, 48);
             var label = names[thing];
             NovaUI_Text(px, middle + 22, label, NovaUI_Fitting(label, 77, 1), chosen ? NovaGold : NovaCream, 0.5);
         }
-        if (wheels) NovaMenu_Cursor(34 + Together.wheel * 84, 41, 80, 142);
+        if (wheels) NovaMenu_Cursor(34 + Together.wheel * 84, covered ? 35 : 41, 80, covered ? 128 : 142);
         else if (!guest) {
             NovaUI_Line(50, 134, 300, 0.65, NovaGold);
             if (firewall) {

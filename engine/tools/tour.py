@@ -310,6 +310,12 @@ WALKS = {
         [as 1 room 6] +35 @apart [call NovaSplitCheck 1 2] [as 1 room 4] [as 1 place 170 184] +45 @back [call NovaSplitCheck 1 2]
         START +30 =inventory @bag [call NovaSplitCheck 1 2] B +30 =playing
         SELECT +12 down A R up*4 =at_1_split_screen X =asks_row_0 down A =at_0_split_screen @reset B B +50 =playing @together [call NovaSplitCheck 3]'''),
+    'stream-reveal': (None, MENU, '''
+        down*3 A down A +24 down A +25 =wheel_0_code_0-1-2-3 < 200,179~6@tap 200,179~35@held @released > B B =menu_home'''),
+    'stream-settings': ('book', MENU, '''
+        up up A down*5 =Game_row_5_at_0 @privacy-off A =Game_row_5_at_1 @privacy
+        R R right*7 down right*8 down down =Audio_row_3_at_0 @mute-off A =Audio_row_3_at_1 @mute X down A =Audio_row_3_at_0
+        L L =Game_row_5_at_1 X down A =Game_row_5_at_0 B =menu_home'''),
     'stream-privacy': ('book', MENU, '''
         [call NovaPrivacyCheck] =home_row_0_Continue_as_Mira @home down down A =menu_players @players down down X right A =typed_Bo @rename
         L A =typed_BA @typed B B B =menu_home'''),
@@ -729,6 +735,11 @@ RUNS = {
     'master-quest': '=home_row_0_Continue A +300 =hearts_2/2_rupees_150 @playing',
     'players': '=home_row_0_Continue @home down down A =menu_players @players down*2 A =home_row_0_Continue A +300 =playing @playing',
 }
+# Use exactly the same invitations and timings, including the little code on Pause and the one reopened after friends join.
+WALKS['stream-invite'] = WALKS['together-host']
+WALKS['stream-host'] = WALKS['together-four']
+WALKS['stream-guest'] = WALKS['together']
+
 WALKS.update({f'{version.removeprefix("3.0.0-").replace(".", "-")}-{run}': (f'{version}/{run}', MENU, walk) for version in VERSIONS for run, walk in RUNS.items()})
 # GitHub's machines forbid every program to tell anything. These walks tell it to a stand-in, or to nobody
 HEARD = ['env', '-u', 'DO_NOT_TRACK']
@@ -1129,6 +1140,9 @@ def walk(given, name, folder):
     elif saves_of and saves_of not in ('damaged', 'interrupted', 'new'):
         shutil.copytree(folder.parent / saves_of / 'saves', saves)
     call = start(given, saves, steps, [*begin.split('\n'), *commands], 'new' in (saves_of, WALKS.get(saves_of, [0])[0]))
+    if name in ('stream-host', 'stream-invite', 'stream-guest', 'stream-reveal'):
+        with (saves / 'options.ini').open('a') as settings:
+            settings.write('\n[Privacy]\nStreaming="1"\n')
     if saves_of == 'damaged':
         (saves / 'Users').write_bytes(bytes(range(64)))
     if saves_of == 'interrupted':
@@ -1157,8 +1171,13 @@ def walk(given, name, folder):
             call += ['--input', ','.join(pressed or ['0:8:0'])]  # nobody shows buttons to him
     if given.pictures or given.language:
         call += ['--shots', ','.join(map(str, pictures.values()))] + (['--shots-to', str(folder)] if given.pictures else [])
+    # Inspect what was drawn. The stage still knows the profiles' real names and the wheels' real positions.
+    if name.startswith('stream-') and not given.language:
+        call += ['--texts']
+        if not given.pictures:
+            call += ['--shots', ','.join(map(str, pictures.values())), '--shots-to', str(saves)]
     # Pause has the Invite row on these walks even in builds without internet play.
-    if name in ('together', 'together-host', 'together-keys', 'taps-together', 'pause', 'taps-phone-game',
+    if name in ('together', 'together-host', 'stream-guest', 'stream-invite', 'stream-reveal', 'together-keys', 'taps-together', 'pause', 'taps-phone-game',
                 'taps-phone', 'taps-phone-upright', 'taps-phone-late', 'taps-phone-layout-title'):
         call += ['--together-test']
     if name == 'together-offline':
@@ -1176,7 +1195,7 @@ def walk(given, name, folder):
         call += ['--through', 'home:43877']
     if name in ('together-title', 'together-saved', 'together-near', 'together-online', 'together-away'):
         call = ['env', 'BEYOND_TEST_HOME=1', *call, '--together-test']
-    if name in ('together-four', 'together-four-guest'):
+    if name in ('together-four', 'together-four-guest', 'stream-host'):
         call = ['env', 'BEYOND_TEST_FOUR=1', *call, '--together-test']
     if name == 'taps-phone-late':
         call += ['--every', '40']
@@ -1210,6 +1229,18 @@ def walk(given, name, folder):
     if needs_all(given, code):
         return walk(with_all(given), name, folder)
     mistakes = judge(given, folder, code, told, answers, pictures, commands, presses)
+    if name in ('stream-host', 'stream-invite') and 'Together: code ' in told:
+        mistakes.append('the private invitation was logged')
+    if name in ('stream-privacy', 'stream-host', 'stream-invite', 'stream-guest', 'stream-reveal'):
+        shown = seen_texts.lines(told)
+        for line in shown:
+            if re.search(r'\b(Mira|Robin|Iris|Finn)\b', line.text):
+                mistakes.append(f'private name on screen: {line.text}')
+        if not given.language or given.language == 'en':
+            things = {'Sword', 'Shield', 'Bow', 'Bomb', 'Boomerang', 'Hookshot', 'Lamp', 'Gloves', 'Key', 'Heart', 'Rupee', 'Bottle'}
+            revealed = {line.step for line in shown if line.text in things}
+            if revealed != ({pictures['held']} if name == 'stream-reveal' else set()):
+                mistakes.append(f'invitation pictures at the wrong time: {sorted(revealed)}')
     if name == 'app-list':
         mistakes += listed(folder, told)
     if name == 'update-notice':

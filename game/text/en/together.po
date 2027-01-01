@@ -42,6 +42,22 @@ msgid "Play on this screen or invite a friend to join you."
 msgctxt "together.code_detail"
 msgid "Tell your friends which four things you see."
 
+#. Private invitation, in place of four pictures and on Pause. One short line.
+msgctxt "together.code_hidden"
+msgid "Code hidden"
+
+#. Button on a private invitation. Copy the four words to share outside the game. One line.
+msgctxt "together.copy_code"
+msgid "Copy code"
+
+#. Private invitation. Confirmation after copying the four words to the clipboard. One line.
+msgctxt "together.copied"
+msgid "Code copied"
+
+#. Button on the code wheels or on a device with no clipboard. The code is visible to viewers while held. One line.
+msgctxt "together.hold_code"
+msgid "Hold to show off stream"
+
 #. Together, one row
 msgctxt "together.join"
 msgid "Join a friend"

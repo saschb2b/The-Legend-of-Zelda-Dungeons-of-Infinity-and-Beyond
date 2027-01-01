@@ -116,6 +116,12 @@ A knock opens a question with No first on the host's screen. Each visitor gets a
 
 Every device computes each player's page. Only the host supplies the word with `beyond_net_tell`. All pages use `beyond_net_told` for their choices. Each place has a byte starting with place zero in the low byte. The low two bits mean free, knocking, joining or playing in that order. The upper six count visits to this place. A change to the visitor's byte cancels the question about that visitor. A change to the list cancels a goodbye. The host checks it again before sending an answer so that a new visitor cannot receive an old answer. The pictures alone read names.
 
+## Stream privacy
+
+`NovaPrivacy` reads the local choice in `[Privacy] Streaming` from `options.ini`. A profile gets its slot number and an online player gets their place plus one. Empty places stay empty. Only the displayed names change. In particular `NovaTogether_Name` still gives the real name to the network. The rename page covers both the old name in the heading and the letters being edited.
+
+Cover the pictures **and** their captions on the invitation, when it reopens, on the wheels and while joining. Leave the little code off Pause. On request the host copies the four translated words in order. The alternative on a device without a clipboard, and on the wheels, needs a fresh hold of 300 ms. A failed copy cannot uncover the pictures. See [Streaming](../../docs/PLATFORMS.md#streaming) for what players should keep off screen.
+
 ## A new page
 
 ```gml

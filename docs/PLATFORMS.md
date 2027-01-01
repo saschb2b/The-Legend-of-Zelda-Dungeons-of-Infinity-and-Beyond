@@ -149,6 +149,15 @@ If a friend loses the connection, the others play on. The same four things let t
 
 The adventure belongs to whoever invites. The friend's own saves, options and records stay as they are.
 
+## Streaming
+
+Both choices start off. Each stays on this device for every player.
+
+- **Options > Game > Stream privacy** replaces names with player numbers, including on the profile list, save cards and co-op questions. It hides device details, custom outfit filenames and the four pictures of a private invitation, even on Pause. Friends still receive your chosen name. Your profiles stay as they were.
+- **Options > Audio > Mute music** silences the soundtrack, custom songs and musical fanfares, including the one for finding an item. You still hear ordinary pickups, combat and menu sounds. Turning it off brings back the volumes you chose. This setting makes no promise about rights to a broadcast.
+
+**Sharing a private invitation.** On the invitation page, use **Copy code** to put the four picture names on the clipboard. Paste them into a private message. Keep that message and your clipboard history out of the stream. When joining, or on a device without a clipboard, take the game off stream before holding the button shown to reveal the pictures. Release it to hide them again.
+
 ## Updates
 
 **From version 2.2.4 or earlier**, finish your adventure in that version and install the new game separately. Version 3.0 starts fresh. **From the betas of 3.0**, your adventures come with you. Only [beta.1 needs a manual download](releases/pre-releases.md#the-next-one).

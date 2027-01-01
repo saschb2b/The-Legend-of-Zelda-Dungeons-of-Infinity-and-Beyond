@@ -278,14 +278,16 @@ function NovaRename_DrawSpace(x, y, colour) {
 // The letters as keys, and above them the name on eight places, between the two buttons that take a letter away and add a space
 function NovaRename_Draw() {
     var menu = NovaMenu_Layout();
-    NovaMenu_Heading([Say("menus.players"), global.Users[Edited].Name, Say("menus.players.actions.2")]);
+    NovaMenu_Heading([Say("menus.players"), NovaPrivacy_Profile(Edited), Say("menus.players.actions.2")]);
     NovaUI_Panel(menu.left, menu.top, menu.width, menu.height + (NovaTouch_There() ? 1 : 0));
     var line = NovaRename_Cell(0).y - (NovaTouch_There() ? 6 : 15);
     for (var i = 0; i < 8; i++) {
         var px = 200 + (i - 4) * 22;
         var next = i == string_length(TypedName);
         NovaUI_Fill(px + 2, line, 18, 1.4, next ? NovaGold : NovaQuiet, next ? 1 : 0.5);
-        if (i < string_length(TypedName)) NovaUI_Text(px + 11, line - 25, string_char_at(TypedName, i + 1), 1.6, c_white, 0.5);
+        if (i >= string_length(TypedName)) continue;
+        if (global.NovaStreamPrivacy) NovaUI_Fill(px + 7, line - 17, 8, 8, NovaCream, 1, 4);
+        else NovaUI_Text(px + 11, line - 25, string_char_at(TypedName, i + 1), 1.6, c_white, 0.5);
     }
     if (NameNotice != "") NovaUI_Text(200, line - 20, NameNotice, 0.85, NovaKeyWord, 0.5); // there is no name then
     var erase = NovaPage_Binding("nova_bag_previous"), space = NovaPage_Binding("nova_bag_next"), size = NovaHint_Size();

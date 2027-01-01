@@ -35,7 +35,7 @@ public:
         return game;
     }
     bool can() const { return meeting_ != nullptr; }
-    void invite(const std::string& name, int most);
+    void invite(const std::string& name, int most, bool private_code = false);
     void join(Meeting::Code code, const std::string& name, int most);
     void answer(bool yes);
     void answer(int guest, bool yes);
@@ -68,7 +68,7 @@ private:
     double opened_ = 0;
     unsigned first_visit_ = 0;
     uint32_t word_ = 0;
-    bool allowed_ = false;
+    bool allowed_ = false, private_code_ = false;
     bool host_ = false, played_ = false, reported_ = false, pretend_four_ = false;
 };
 

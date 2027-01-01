@@ -299,8 +299,10 @@ function NovaPause_Help() {
         case NovaPauseRow.StartOver: return Say("menus.pause.help.start_over");
         case NovaPauseRow.QuitTitle: return NovaPause_WhatIsLost(false);
         case NovaPauseRow.QuitDesktop: return NovaWords_Then(Say("menus.pause.help.quit"), NovaPause_WhatIsLost(true));
-        case NovaPauseRow.Code: return Say("together.code_detail");
-        case NovaPauseRow.Invite: return Say(beyond_net_host() ? "together.code_detail" : "together.invite_detail");
+        case NovaPauseRow.Code: return Say(global.NovaStreamPrivacy ? "together.code_hidden" : "together.code_detail");
+        case NovaPauseRow.Invite:
+            if (!beyond_net_host()) return Say("together.invite_detail");
+            return Say(global.NovaStreamPrivacy ? "together.code_hidden" : "together.code_detail");
         case NovaPauseRow.Goodbye: return Say("together.goodbye_detail");
         case NovaPauseRow.Leave: return NovaTogether_Count(Together.places) > 2 ? Say("together.others") : Say("together.leave_detail");
         case NovaPauseRow.Part: return NovaPause_WhoParts();
@@ -338,7 +340,7 @@ function NovaPause_DrawQuestion() {
         }
         NovaMenu_Dialog(question, detail, DialogFocus, Say("menus.yes"), Say("menus.no"));
     } else if (Focus == NovaPauseRow.Goodbye || Focus == NovaPauseRow.Leave) {
-        var pair_question = Focus == NovaPauseRow.Leave ? Say("together.leave_question") : Say("together.goodbye_question", {name: beyond_net_friend()});
+        var pair_question = Focus == NovaPauseRow.Leave ? Say("together.leave_question") : Say("together.goodbye_question", {name: NovaPrivacy_Friend()});
         NovaMenu_Dialog(pair_question, NovaPause_Help(), DialogFocus, Say("menus.yes"), Say("menus.no"));
     } else if (Focus == NovaPauseRow.Part) NovaMenu_Dialog(beyond_party_now() == 0 ? Say("menus.pause.alone.ask") : Say("menus.pause.part.ask"), NovaPause_WhoParts(), DialogFocus, NovaPause_Name(Focus));
     else if (Focus == NovaPauseRow.StartOver) NovaMenu_Dialog(Say("menus.pause.start_over"), (global.NovaExplorer || NovaPause_IsSaved()) ? Say("menus.pause.start_over.saved") : Say("menus.pause.start_over.detail"), DialogFocus, Say("menus.pause.rows.4"));
@@ -358,7 +360,7 @@ function NovaPause_DrawRun() {
     var right = layout.run_x + layout.run_w - 14, down = layout.run_y + 4 * air, beside = left + 41 + 11 * air;
     NovaUI_Panel(layout.run_x, layout.top, layout.run_w, layout.height);
 
-    var name = global.Users[global.UserIndex].Name;
+    var name = global.NovaStreamPrivacy && NovaTogether_Paired() ? NovaPrivacy_Player(beyond_net_place()) : NovaPrivacy_Profile(global.UserIndex);
     NovaFigures_Dress(NovaGuest_Character(), max(global.Inventory.ItemData[ItemClass.Tunic].Index, 0));
     NovaFigure_Ground(left + 16 + 5 * air, down + 64 + 17 * air, 29 + 9 * air);
     NovaFigure_Draw(NovaGuest_Character(), NovaPose.Down, left + 16 + 5 * air, down + 65 + 17 * air, 1.9 + 0.6 * air);
@@ -438,10 +440,10 @@ function NovaPause_Draw() {
         Say("open.players", {count: beyond_open_info(NovaOpenField.Members)}));
     NovaUI_Panel(NovaMenu_Layout().left, layout.top, 175, layout.height);
     if (Together.places == 0 && NovaTogether_Paired()) {
-        var label = Say("together.friend", {name: beyond_net_friend()});
+        var label = Say("together.friend", {name: NovaPrivacy_Friend()});
         NovaUI_Text(112.5, layout.rows_y - 34, label, NovaUI_Fitting(label, 150, 1.15), NovaGold, 0.5);
         NovaUI_Line(50, layout.rows_y - 9, 125, 0.55, NovaGold);
-    } else if (beyond_net_host() && (Together.places == 0 || (array_get_index(Rows, NovaPauseRow.Code) >= 0 && !NovaMenu_Layout().crowded))) {
+    } else if (!global.NovaStreamPrivacy && beyond_net_host() && (Together.places == 0 || (array_get_index(Rows, NovaPauseRow.Code) >= 0 && !NovaMenu_Layout().crowded))) {
         for (var i = 0; i < 4; i++) NovaTogether_Icon(beyond_net_code(i), 282 + i * 25, -13, 19);
     }
     NovaPause_DrawRows(layout);
