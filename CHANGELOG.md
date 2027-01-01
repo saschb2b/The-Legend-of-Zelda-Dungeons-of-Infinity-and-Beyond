@@ -6,6 +6,17 @@ Each section says what is new since the version before. From 3.0.0-beta.1 on eac
 
 ## Unreleased
 
+## 3.4.0 (2027-01-01)
+
+Keep the adventure on one screen and your map and bags on the other. In a public game, a friend can find a key and you can open the door. [Its page](docs/releases/v3.4.0.md) has pictures.
+
+### Highlights
+
+- **Android handhelds with two screens can keep the map and bags open while you play.** Turn on Companion screen under Options > Display. Tap an item to equip it, a bag to look inside or the map to bring it up to the main screen. When you play alone you can switch cameras there too.
+- **In a public game, keys from chests and shops now count for everyone on the floor.** You can run through a cluster of hearts and rupees in one pass. Other players move more smoothly while the game confirms a pickup.
+- **Smooth motion can run above 60 FPS even when the graphics driver returns immediately.** The title and main menu now show the extra frames too. The game keeps its usual speed.
+- **Find New Nintendo 3DS, PlayStation Vita and Wii U on the download page.** When a New 3DS release includes a CIA, scan its QR code in FBI to install Beyond on the HOME Menu. Both launchers use the same saves. The New 3DS now needs less memory to draw the forest at the start of an adventure.
+
 ## 3.3.1 (2027-01-01)
 
 Come on your own and meet other players in an open dungeon. There's no invitation code to pass around. You can also play in nine more languages, see your friends' outfits on their cards and keep private names off your stream. [Its page](docs/releases/v3.3.1.md) has pictures.
