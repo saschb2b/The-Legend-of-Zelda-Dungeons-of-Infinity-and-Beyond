@@ -26,7 +26,7 @@ When two wishes are at odds, the upper one wins:
 3. **Recognition.** First it is the thing of the game, then a beautiful one.
 4. **Time.** Nothing takes longer than the game takes for it, and nobody has to wait for a movement.
 5. **Calm.** Nothing flickers, jumps, pumps or crawls. What is built stands still: in a room the camera does not move with the hero, and indoors there is no wind. No shaking and no flash that the flat view does not have. No effect for its own sake.
-6. **Weak handhelds.** They get the same shapes in a simpler light, and never a slower game. On New 3DS keep the desktop camera, raised walls, upright figures and light through the windows. The owner turned down a darker flat room. Reduce the cost of the same view and judge it beside the desktop picture at the same moment.
+6. **Weak handhelds.** They get the same shapes in a simpler light, and never a slower game.
 7. **Beauty.** And here it may be as rich as the rest allows.
 
 ## Real: could it be real?

@@ -50,3 +50,24 @@ cmp "$shots"/{ctr-raised,ctr-switch}/shot_245.png
 cmp "$shots"/{ctr-flat,ctr-switch}/shot_260.png
 cmp "$shots"/{ctr-raised,ctr-switch}/shot_280.png
 echo '3DS: switched both ways, identical world, chance and lower-screen pictures'
+
+# Cross more than a third of the forest cache, then enter the same view cold. The trunk and
+# flowers must be in the same place after turning the raised view off and on while walking.
+walk() {
+    scene "$@" --shots 420,492,540,570,660 --input 455:12:659 --do "570 state" --do "646 chance" -- --every-picture
+}
+walk ctr-rain --quality 1
+walk ctr-walk --quality 0
+walk ctr-rejoin --quality 1 --do "475 call NovaOption_Set hd2d 0" --do "548 call NovaOption_Set hd2d 1"
+for name in ctr-rain ctr-walk ctr-rejoin; do
+    log="$shots/$name/log.txt"
+    grep -q '^\[state\] 570 playing.*view at 0,163;' "$log"
+    grep -E '^3DS map |^\[state\]|^\[stage\] 646 chance ' "$log" > "$shots/$name/world.txt"
+done
+diff "$shots"/{ctr-rain,ctr-walk}/world.txt
+diff "$shots"/{ctr-rain,ctr-rejoin}/world.txt
+cmp "$shots"/{ctr-rain,ctr-rejoin}/shot_420.png
+cmp "$shots"/{ctr-walk,ctr-rejoin}/shot_540.png
+cmp "$shots"/{ctr-rain,ctr-rejoin}/shot_570.png
+cmp "$shots"/{ctr-rain,ctr-rejoin}/shot_660.png
+echo '3DS: the moving forest matches a fresh view at the same place'

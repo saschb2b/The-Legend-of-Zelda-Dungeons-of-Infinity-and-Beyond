@@ -42,15 +42,16 @@ void MiniatureLight::project(int row, uint32_t* pixels) {
     std::copy(line, line + kWidth, pixels);
 }
 
-void MiniatureLight::begin(int floor, bool night, bool dark, int lift) {
+void MiniatureLight::begin(int floor, bool night, bool dark, int lift, float flash) {
     const Mood& mood = night ? mood_of_the_rain() : mood_of(floor);
-    const auto shade_of = [&](float key, float haze) {
-        const float amount = night ? 0.44f + haze * 1.15f : std::min(1.05f, key * 0.29f + 0.67f);
-        return static_cast<int>(amount * static_cast<float>(dark && !night ? 16 + 10 * std::clamp(lift, 0, 10) : 129));
+    const auto shade_of = [&](float key) {
+        const float amount = std::min(1.05f, key * 0.29f + 0.67f);
+        return static_cast<int>(amount * static_cast<float>(dark ? 16 + 10 * std::clamp(lift, 0, 10) : 129));
     };
-    const int red = night ? 34 : shade_of(mood.key.red, mood.haze.red);
-    const int green = night ? 64 : shade_of(mood.key.green, mood.haze.green);
-    const int blue = night ? 99 : shade_of(mood.key.blue, mood.haze.blue);
+    const Colour stroke = mood_of_a_stroke().key * (flash * 34);
+    const int red = night ? 41 + static_cast<int>(stroke.red) : shade_of(mood.key.red);
+    const int green = night ? 77 + static_cast<int>(stroke.green) : shade_of(mood.key.green);
+    const int blue = night ? 116 + static_cast<int>(stroke.blue) : shade_of(mood.key.blue);
     for (int row = 0; row < kDown; ++row) {
         const int y = 2 * row + 1 - kDown;
         for (int column = 0; column < kAcross; ++column) {

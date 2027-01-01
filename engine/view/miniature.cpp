@@ -6,6 +6,7 @@
 #include <cmath>
 #include <utility>
 
+#include "view/lighting.h"
 #include "view/read.h"
 #include "view/rooms.h"
 #include "view/things.h"
@@ -42,14 +43,14 @@ int soft_spot(Graphics& graphics) {
         }
     }
     const int page = graphics.add_empty_texture(kSide, kSide, false);
-    graphics.fill_texture(page, 0, kSide, pixels);
+    if (page) graphics.fill_texture(page, 0, kSide, pixels);
     return page;
 }
 
 }  // namespace
 
-Miniature::Miniature(World& world, Graphics& graphics, Picture& picture, RoomModels& rooms, Things& things, TiltedCamera& camera)
-    : world_(world), graphics_(graphics), picture_(picture), rooms_(rooms), things_(things), eye_(camera) {}
+Miniature::Miniature(World& world, Graphics& graphics, Picture& picture, RoomModels& rooms, Things& things, TiltedCamera& camera, Lighting& lighting)
+    : world_(world), graphics_(graphics), picture_(picture), rooms_(rooms), things_(things), eye_(camera), lighting_(lighting) {}
 
 Miniature::~Miniature() { release(); }
 
@@ -111,23 +112,31 @@ bool Miniature::begin() {
     for (int map = 0; map < Tiles::kMaps; ++map) maps_[map] = level.find_map(map);
     count_ = 0;
     finished_ = false;
-    if (serial_ != room_->serial) {
+    const bool rain = level.first(things_.intro()) != nullptr;
+    if (serial_ != room_->serial || rain_ != rain) {
         serial_ = room_->serial;
         for (auto& cached : floors_) cached.frame = -1;
         floor_ = level.floor();
     }
-    rain_ = level.first(things_.intro()) != nullptr;
+    if (rain || rain_) {
+        // The storm and the player's flash setting come from the same clock as the full view.
+        const int passed = static_cast<int>(std::clamp<int64_t>(world_.steps_taken - last_, 0, 1000));
+        lighting_.look_at_sky(world_.steps_taken, passed);
+        last_ = world_.steps_taken;
+    }
+    rain_ = rain;
     dark_ = level.is_dark(level.here()) && read_whole(globals.find("GlobalLighting"), 1);
-    light_.begin(floor_, rain_, dark_, read_whole(globals.find("NovaDarkRooms"), 0));
+    light_.begin(floor_, rain_, dark_, read_whole(globals.find("NovaDarkRooms"), 0), lighting_.night().flash());
     daylight();
     lights(level.here());
     if (level.next() >= 0) lights(level.next());
-    if (rain_) {
-        if (const Instance* hero = level.first(things_.link())) {
-            const float x = hero->x - left_, y = down(hero->y - top_) - 5;
+    if (Instance* hero = level.first(things_.link()); hero && !dark_) {
+        const float x = hero->x - left_, foot = hero->y - top_;
+        const float y = down(foot, standing(x, foot, things_.is_on_lower(*hero))) - 5;
+        if (rain_) {
             light_.lamp(static_cast<int>(x), static_cast<int>(y), 70, 141, 98, 36);
             if (count_ < glows_.size()) glows_[count_++] = {x, y, 38, 0xff061534u};
-        }
+        } else light_.lamp(static_cast<int>(x), static_cast<int>(y), 37, 25, 23, 18);
     }
     if (dark_) lamp(globals.find("LinkLight_Pos"), globals.find("LinkLight_RGB"), 0, true);
     return true;
@@ -149,18 +158,22 @@ void Miniature::lamp(const Value* at, const Value* colour, int first, bool carri
     const float at_x = number(at, 0), at_y = number(at, 1);
     float x = at_x - left_, y = down(at_y - top_, carried ? standing(x, at_y - top_, false) : 0);
     Vector flame;
-    if (!carried && width > 1.2f && rooms_.find_flames(*room_, at_x, at_y, flame)) {
+    const bool torch = !carried && width > 1.2f && rooms_.find_flames(*room_, at_x, at_y, flame);
+    if (torch) {
         x = static_cast<float>(flame.x) - left_;
         y = down(static_cast<float>(flame.y) - top_, static_cast<float>(flame.z)) - 3;
     }
     const float reach = std::min(128.0f, width * (dark_ ? 41 : 31));
     if (x + reach < 0 || x - reach >= Light::kWidth || y + reach < 0 || y - reach >= Light::kHeight) return;
-    const bool warm = carried || (strength - std::min({r, g, b}) < 0.1f && width > 1.2f);
-    const float power = carried ? 249 : dark_ ? 325 : 181;
+    const bool warm = carried || torch || (strength - std::min({r, g, b}) < 0.1f && width > 1.2f);
+    const float power = carried ? 245 : dark_ ? 302 : 197;
     const auto scale = [power](float value) { return static_cast<int>(std::clamp(power * value, 0.0f, 340.0f)); };
     light_.lamp(static_cast<int>(x), static_cast<int>(y), static_cast<int>(reach), scale(r), scale(g * (warm ? 0.76f : 1)), scale(b * (warm ? 0.52f : 1)));
+    if (!carried && warm) {
+        light_.lamp(static_cast<int>(x), static_cast<int>(y) + 22, 42, 75, 43, 16);
+    }
     if (count_ < glows_.size()) {
-        const auto channel = [](float value) { return static_cast<uint32_t>(std::clamp(value * 100, 0.0f, 115.0f)); };
+        const auto channel = [carried](float value) { return static_cast<uint32_t>(std::clamp(value * (carried ? 43 : 161), 0.0f, 152.0f)); };
         const uint32_t ink = channel(r) | (channel(g * (warm ? 0.55f : 1)) << 8) | (channel(b * (warm ? 0.23f : 1)) << 16);
         glows_[count_++] = {x, y, std::min(26.0f, reach * 0.45f), ink | 0xff000000u};
     }
@@ -172,7 +185,7 @@ float Miniature::down(float y, float height) const {
 
 float Miniature::standing(float x, float y, bool low) const {
     const Relief& relief = room_->relief;
-    if (!relief.walls) return low ? kLowerFloor : 0;
+    if (!relief.walls) return low && !room_->place.is_outdoors ? kLowerFloor : 0;
     return static_cast<float>(relief.height_at(left_ + x, top_ + y, low));
 }
 
@@ -288,6 +301,141 @@ bool Miniature::take(Layer& layer, const Element& element) {
     return true;
 }
 
+// At the opening the camera follows the path. Keep rows in world coordinates, so a moving camera
+// paints just the ground that enters the view. A slot in the surface is free once its row is behind us.
+bool Miniature::scroll(TileMapThing& tiles, int map, Cached& cache, float x, float y, int first, int last, int start, int end) {
+    constexpr int width = Light::kWidth, height = Light::kHeight;
+    const auto at = [&](int row) { return down(y + static_cast<float>(row * kTile) - top_); };
+    while (start < end && at(start + 1) <= 0) ++start;
+    while (end > start && at(end - 1) >= height) --end;
+    if (start >= end) return true;
+    if (end - start > kSlots || last - first > 64) return false;
+    const auto& grid = tiles.map;
+    const TileSet& set = grid.set();
+    if (!cache.surface) cache.surface = graphics_.add_surface(width, height);
+    if (!cache.surface) return false;
+    if (cache.frame < 0 || cache.id != tiles.id || cache.texture != set.texture || cache.version != grid.changes() || cache.x != x - left_ || cache.y != y) {
+        cache = {cache.surface, set.texture, tiles.id, 0, x - left_, y, grid.changes()};
+    }
+    const int extra = std::min(2, (kSlots - (end - start)) / 2);
+    const int low = std::max(0, start - extra), high = std::min(grid.rows(), end + extra);
+    // Keep the frame of a moving tile out of the paint. It still moves on top, at its own rate.
+    const auto slot = [](int row) { return (row % kSlots) * kCell; };
+    const auto left = [&](int column) { return x + static_cast<float>(column * kTile); };
+    const int frame = set.frame_at(picture_.time());
+    bool fresh = false;
+    corners_.clear();
+    for (int row = low; row < high; ++row) {
+        Row& place = cache.rows[row % kSlots];
+        if (place.number == row) continue;
+        if (!fresh) {
+            if (!graphics_.set_target(cache.surface)) return false;
+            graphics_.set_view(0, 0, width, height, {0, 0, width, height});
+            graphics_.submit();
+            for (int i = 0; i < kCell; ++i) std::fill_n(strip_[i], width, 0u);
+            fresh = true;
+        }
+        graphics_.fill_texture(cache.surface, slot(row), kCell, strip_);
+        place = {};
+        const float top = static_cast<float>(slot(row));
+        for (int column = first; column < last; ++column) {
+            float u[4], v[4];
+            const uint32_t tile = static_cast<uint32_t>(grid.get(column, row));
+            if (!tile || !set.find(tile, frame, u, v)) continue;
+            if (set.moving[tile & kTileNumber]) {
+                place.live |= uint64_t{1} << (column - first);
+                continue;
+            }
+            const float across = left(column) - left_;
+            const size_t n = corners_.size();
+            corners_.resize(n + 4);
+            quad(corners_.data() + n, across, top, across + kTile, top + kCell, 0xffffffffu, u, v);
+        }
+    }
+    int& block = blocks_[map];
+    if (!block) block = graphics_.add_block();
+    if (fresh) {
+        if (!corners_.empty()) {
+            graphics_.fill_block(block, corners_.data(), static_cast<int>(corners_.size() / 4));
+            graphics_.draw_block(block, set.texture);
+            graphics_.submit();
+        }
+        for (int row = low; row < high; ++row) {
+            Row& place = cache.rows[row % kSlots];
+            if (place.number == row) continue;
+            place.opaque = wet(slot(row), static_cast<int>(y) + row * kTile, map == Tiles::kHighest);
+            place.number = row;
+        }
+        graphics_.reset_target();
+    }
+    cache.solid = true;
+    cache.first = y + static_cast<float>(low * kTile);
+    cache.last = y + static_cast<float>(high * kTile);
+    for (int row = low; row < high; ++row) cache.solid = cache.solid && cache.rows[row % kSlots].opaque;
+    copy_rows(map, cache, start, end);
+    for (int row = start; row < end; ++row) {
+        uint64_t live = cache.rows[row % kSlots].live;
+        for (int column = first; live; ++column, live >>= 1) {
+            if (!(live & 1)) continue;
+            float s[4], t[4];
+            if (set.find(static_cast<uint32_t>(grid.get(column, row)), frame, s, t)) {
+                quad(graphics_.quads(1, set.texture), left(column), top_ + at(row), left(column + 1), top_ + at(row + 1), 0xffffffffu, s, t);
+            }
+        }
+    }
+    return true;
+}
+
+void Miniature::copy_rows(int map, const Cached& cache, int start, int end) {
+    constexpr int width = Light::kWidth, height = Light::kHeight;
+    const auto at = [&](int row) { return static_cast<int>(std::lround(down(cache.y + static_cast<float>(row * kTile) - top_))); };
+    const auto slot = [](int row) { return (row % kSlots) * kCell; };
+    const int block = blocks_[map];
+    const auto saved = graphics_.settings();
+    graphics_.set_shader(-1);
+    graphics_.set_filter(false);
+    if (cache.solid) graphics_.set_blending(false);
+    corners_.clear();
+    const Instance* hero = map == Tiles::kHighest ? rooms_.level().first(things_.link()) : nullptr;
+    const int center = hero ? static_cast<int>(hero->x - left_) : 0;
+    const int head = hero ? static_cast<int>(down(hero->y - top_)) - 10 : 0;
+    for (int row = start; row < end; ++row) {
+        const int to = at(row), lines = at(row + 1) - to;
+        // An unscaled copy can blend a whole run of pixels at once. The general SDL stretcher
+        // spends more than the rest of the picture doing the same thing one pixel at a time.
+        const auto source = [&](int i) { return slot(row) + (2 * i + 1) * kCell / (2 * lines); };
+        const int distance = std::abs(to + lines / 2 - head);
+        for (int first_line = 0; first_line < lines;) {
+            const int from = source(first_line);
+            int after = first_line + 1;
+            while (after < lines && source(after) == from + after - first_line) ++after;
+            const float top = top_ + static_cast<float>(to + first_line), bottom = top_ + static_cast<float>(to + after);
+            const float v0 = static_cast<float>(from) / height, v1 = static_cast<float>(from + after - first_line) / height;
+            const float v[] = {v0, v0, v1, v1};
+            const auto part = [&](int l, int r, uint32_t ink) {
+                if (l >= r) return;
+                const float a = static_cast<float>(l), b = static_cast<float>(r);
+                const float u[] = {a / width, b / width, b / width, a / width};
+                const size_t n = corners_.size();
+                corners_.resize(n + 4);
+                quad(corners_.data() + n, left_ + a, top, left_ + b, bottom, ink, u, v);
+            };
+            // Let the player show through the nearest branches.
+            if (hero && distance < 20) {
+                const int radius = 19 - distance / 2;
+                const int l = std::clamp(center - radius, 0, width), r = std::clamp(center + radius, 0, width);
+                part(0, l, 0xffffffffu);
+                part(l, r, 0xffffffu | (static_cast<uint32_t>(49 + distance * 10) << 24));
+                part(r, width, 0xffffffffu);
+            } else part(0, width, 0xffffffffu);
+            first_line = after;
+        }
+    }
+    graphics_.fill_block(block, corners_.data(), static_cast<int>(corners_.size() / 4));
+    graphics_.draw_block(block, cache.surface);
+    graphics_.set_settings(saved);
+}
+
 // The map supplies the material. The camera supplies the two ends of each row, joined before the lens
 // brings the columns together. A standing piece has the scale of its foot all the way up.
 void Miniature::tiles(Layer& layer, TileMapThing& tiles, int map) {
@@ -302,13 +450,27 @@ void Miniature::tiles(Layer& layer, TileMapThing& tiles, int map) {
     const bool pit = map == Tiles::kMaps, low = pit || Tiles::plane_of(map) == Props::kLower;
     const auto use = pit ? Sheet::kFloor : Tiles::use_of(map);
     const int frame = set.frame_at(picture_.time());
+    // Where the upper map covers every pixel of this camera, nothing below it can show through.
+    // Recheck the room and tile version before leaving out even a single tile.
+    if (rain_ && (map == Tiles::kFloorLower || map == Tiles::kWaterLower)) {
+        const Cached& cover = floors_[0];
+        const auto* above = maps_[Tiles::kFloor];
+        if (cover.solid && cover.frame >= 0 && !cover.moving && above && cover.id == above->id && cover.version == above->map.changes() &&
+            cover.x == above->x - left_ && cover.y == above->y && down(cover.first - top_) <= 0 && down(cover.last - top_) >= Light::kHeight) return;
+    }
     const int front = rain_ ? Tiles::kHighest : room_->snows ? Tiles::kWaterLower : Tiles::kCeiling;
     const int back = rain_ ? Tiles::kWater : Tiles::kFloorLower;
     Cached* cached = map == Tiles::kFloor ? &floors_[0] : map == back ? &floors_[1] : map == front ? &floors_[2] : nullptr;
+    if (rain_ && cached) {
+        if (scroll(tiles, map, *cached, x, y, first, last, start, end)) return;
+        cached->frame = -1;
+        cached = nullptr;
+    }
     const auto show = [&] {
         const auto saved = graphics_.settings();
         graphics_.set_shader(-1);
         graphics_.set_filter(false);
+        if (cached->solid) graphics_.set_blending(false);
         picture(graphics_, cached->surface, left_, top_, Light::kWidth, Light::kHeight, 0xffffffffu);
         graphics_.set_settings(saved);
     };
@@ -318,7 +480,9 @@ void Miniature::tiles(Layer& layer, TileMapThing& tiles, int map) {
         return;
     }
     if (cached) cached->frame = -1;
-    bool moving = false;
+    Instance* hero = map == Tiles::kDecor ? rooms_.level().first(things_.link()) : nullptr;
+    if (hero && !things_.is_on_lower(*hero)) hero = nullptr;
+    bool moving = false, see_through = false;
     corners_.clear();
     const auto add = [&](float left, float top, float bottom, uint32_t ink, const float* u, const float* v) {
         const size_t old = corners_.size();
@@ -327,7 +491,7 @@ void Miniature::tiles(Layer& layer, TileMapThing& tiles, int map) {
     };
     for (int row = start; row < end; ++row) {
         const float depth = y + static_cast<float>(row * kTile) - top_;
-        const float z = low ? kLowerFloor : 0;
+        const float z = low && !room_->place.is_outdoors ? kLowerFloor : 0;
         const float at = top_ + down(depth, z), next = top_ + down(depth + kTile, z);
         const float cap = top_ + down(depth, kWallHeight), end_cap = top_ + down(depth + kTile, kWallHeight);
         if (next < top_ && use != Sheet::kWall) continue;
@@ -335,13 +499,17 @@ void Miniature::tiles(Layer& layer, TileMapThing& tiles, int map) {
             const uint32_t tile = static_cast<uint32_t>(grid.get(column, row));
             float u[4], v[4];
             if (!tile || !set.find(tile, frame, u, v)) continue;
-            moving = moving || set.moving[tile & kTileNumber];
             const float left = x + static_cast<float>(column * kTile);
+            moving = moving || set.moving[tile & kTileNumber];
             float top = at, foot = next;
             const int px = static_cast<int>(left - left_), py = static_cast<int>(at - top_);
-            uint32_t ink = low ? 0xffd9cabeu : 0xffffffffu;
+            uint32_t ink = low ? 0xffe6dbcbu : 0xffffffffu;
             const bool edge = row + 1 == end || grid.get(column, row + 1) <= 0;
-            if (map == Tiles::kCeiling) {
+            // The logs are on the wall sheet. As in the raised view, show the crossing below the boards.
+            if (hero && std::abs(hero->x - left - 4) < 16 && std::abs(hero->y - top_ - depth - 4) < 24 && rooms_.sheet().prop(tile, use).shape == Prop::kLog) {
+                see_through = true;
+                ink = 0x5cffffffu;
+            } else if (map == Tiles::kCeiling) {
                 top = cap;
                 foot = end_cap;
                 ink = 0xff3d3027u;
@@ -350,7 +518,7 @@ void Miniature::tiles(Layer& layer, TileMapThing& tiles, int map) {
                 if (mark >= 0 && mark / 6 == WallMark::kNorth) {
                     const int course = mark % 6 / 2;
                     const float base = depth + static_cast<float>((3 - course) * kTile);
-                    const float crown = down(base - kTile, low ? 0 : kWallHeight);
+                    const float crown = down(base - kTile, low && !room_->place.is_outdoors ? 0 : kWallHeight);
                     const float span = (down(base, z) - crown) / 3;
                     top = top_ + crown + span * static_cast<float>(course);
                     foot = top + span;
@@ -384,7 +552,7 @@ void Miniature::tiles(Layer& layer, TileMapThing& tiles, int map) {
                 add(left, foot - 4, foot + 2, 0xff694537u, u, v);
                 foot -= 4;
             }
-            if (edge && map == Tiles::kFloor) {
+            if (edge && map == Tiles::kFloor && !room_->place.is_outdoors) {
                 add(left, foot, top_ + down(depth + kTile, kLowerFloor), 0xff735040u, u, v);
             }
             if (foot <= top_ || top >= top_ + Light::kHeight) continue;
@@ -402,14 +570,19 @@ void Miniature::tiles(Layer& layer, TileMapThing& tiles, int map) {
             graphics_.set_view(left_, top_, Light::kWidth, Light::kHeight, {0, 0, Light::kWidth, Light::kHeight});
             graphics_.clear(0);
             graphics_.draw_block(block, set.texture);
-            season(map);
+            const bool solid = season(map);
             graphics_.reset_target();
-            *cached = {cached->surface, set.texture, tiles.id, frame, x - left_, y - top_, grid.changes(), moving};
+            *cached = {cached->surface, set.texture, tiles.id, frame, x - left_, y - top_, grid.changes(), moving, solid};
             show();
             return;
         }
     }
-    graphics_.draw_block(block, set.texture);
+    if (see_through) {
+        const auto saved = graphics_.settings();
+        graphics_.set_shader(-1);
+        graphics_.draw_block(block, set.texture);
+        graphics_.set_settings(saved);
+    } else graphics_.draw_block(block, set.texture);
 }
 
 }  // namespace beyond

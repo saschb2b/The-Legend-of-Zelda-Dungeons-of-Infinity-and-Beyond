@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "view/mood.h"
 #include "view/rooms.h"
 
 namespace beyond {
@@ -37,7 +38,8 @@ void Miniature::daylight() {
     const RoomWindows& windows = room_->windows;
     for (const RoomWindow& window : windows.all) {
         if (openings_ == beams_.size()) break;
-        if (!window.gives_light() || window.side != WallFrame::kNorth || window.is_above()) continue;
+        if (!window.gives_light() || window.is_above()) continue;
+        const bool side = window.side != WallFrame::kNorth;
         const auto shape = body_of(window.style);
         const double x = window.middle.x - left_, y = window.middle.y - top_;
         const double base = window.lower ? kLowerFloor : 0;
@@ -48,17 +50,21 @@ void Miniature::daylight() {
             return eye_.project(across, depth, base);
         };
         const auto near = cast(sill), far = cast(cap);
-        const int half = std::max(3, rounded(start.size * shape.half));
+        const int half = std::max(3, rounded(start.size * shape.half * (side ? 0.32 : 1)));
         if (x + half < -64 || x - half > MiniatureLight::kWidth + 64 || head.y >= MiniatureLight::kHeight) continue;
         Beam& beam = beams_[openings_++];
         beam = {rounded(start.x), rounded(head.y), rounded(start.y), half, rounded(near.x), rounded(near.y), rounded(far.x), rounded(far.y),
                 window.style == RoomWindow::kStained || window.style == RoomWindow::kLake};
-        if (!window.sunny) beam.far_y = beam.near_y = beam.sill;
+        if (side) {
+            beam.x = rounded((start.x + head.x) * 0.5);
+            beam.glass = true;
+        }
+        if (!window.sunny || side) beam.far_y = beam.near_y = beam.sill;
         if (beam.glass) {
-            light_.lamp(rounded(x), beam.sill, 39, 8, 10, 19);
+            light_.lamp(rounded(x), beam.sill, 39, 1, 2, 6);
         } else light_.lamp(rounded(x), beam.sill, 49, 42, 48, 61);
         if (window.sunny) {
-            const int amount = beam.glass ? 10 : 24;
+            const int amount = beam.glass ? 3 : 24;
             light_.lamp(rounded(x + (window.middle.z - base) * windows.across), (beam.near_y + beam.far_y) / 2, 64, amount, amount + 5, amount + 13);
         }
     }
@@ -79,10 +85,10 @@ void Miniature::sun(int row, uint32_t* pixels) const {
             if (depth > 51 && u * u + (depth - 51) * (depth - 51) > half * half) continue;
             const int pane = (u + half) * 4 % (2 * half);
             const bool open = pane >= 3 && depth % 12 > 1;
-            const int power = open ? 69 : 16;
+            const int power = open ? 62 : 14;
             if (beam.glass) {
                 const int part = (u + depth + 60) % 17;
-                add(pixels[x], part < 6 ? power * 2 / 3 : power / 4, power / 2, part < 6 ? power / 6 : power / 2);
+                add(pixels[x], part < 6 ? power / 2 : power / 7, power / 3, part < 6 ? power / 9 : power / 3);
             } else add(pixels[x], power * 3 / 5, power, power * 3 / 2);
         }
     }
@@ -104,7 +110,8 @@ void Miniature::shine(int row, uint32_t* pixels) const {
                     continue;
                 }
                 const int panes = (u + half) * 4 % (2 * half);
-                const int value = (panes < 4 || v % 10 == 0 ? 81 : 239 - std::min(126, v * 3)) / (beam.glass ? 2 : 1);
+                const int clear = 251 - std::min(157, v * 3) - std::abs(u) * 2;
+                const int value = ((panes < 4 || v % 10 == 0 ? clear * 3 / 5 : clear) + (u * v & 15)) / (beam.glass ? 3 : 1);
                 pixels[x] = lit(value * 8 / 9, value, value + 49);
             }
         } else {
@@ -117,6 +124,15 @@ void Miniature::shine(int row, uint32_t* pixels) const {
                 add(pixels[x], power * 4 / 5, power, power * 5 / 4);
             }
         }
+    }
+    // The blurred ends take their colour from the same air as the full view.
+    const int edge = std::abs(row - MiniatureLight::kHeight / 2) - 78;
+    if (edge > 0) {
+        const Mood& mood = rain_ ? mood_of_the_rain() : room_->snows && room_->place.is_outdoors ? mood_of_the_winter() : mood_of(floor_);
+        const float amount = static_cast<float>(edge * edge) * (dark_ ? 0.029f : 0.115f);
+        const auto channel = [amount](float haze) { return std::min(57, rounded(amount * haze)); };
+        const int r = channel(mood.haze.red), g = channel(mood.haze.green), b = channel(mood.haze.blue);
+        for (int x = 0; x < width; ++x) add(pixels[x], r, g, b);
     }
     for (size_t i = 0; i < count_; ++i) {
         const Glow& glow = glows_[i];

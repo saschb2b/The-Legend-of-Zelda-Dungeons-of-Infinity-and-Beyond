@@ -31,6 +31,12 @@ int main() {
         }
     }
     const auto middle = [&] { return light.light[28][32] & 255; };
+    light.begin(0, true, false, 0);
+    const auto rain = middle();
+    light.begin(0, true, false, 0, 1);
+    assert(middle() > rain);
+    light.begin(0, true, false, 0, 0);
+    assert(middle() == rain);
     light.begin(1, false, false, 0);
     const auto before = middle();
     assert(before > (light.light[0][0] & 255));

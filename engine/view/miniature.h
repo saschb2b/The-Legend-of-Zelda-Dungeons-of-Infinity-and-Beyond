@@ -21,7 +21,7 @@ struct MiniatureLight {
 
     // One point for every four pixels. The two pictures of the room and everything between them keep their native size.
     uint32_t light[kDown][kAcross]{};
-    void begin(int floor, bool night, bool dark, int lift);
+    void begin(int floor, bool night, bool dark, int lift, float flash = 0);
     void lamp(int x, int y, int radius, int red, int green, int blue);
     void shade(int x, int y, int width, int height, int amount);
     void edges();
@@ -39,10 +39,11 @@ namespace beyond {
 class RoomModels;
 struct RoomModel;
 class Things;
+class Lighting;
 
 class Miniature {
 public:
-    Miniature(World& world, Graphics& graphics, Picture& picture, RoomModels& rooms, Things& things, TiltedCamera& camera);
+    Miniature(World& world, Graphics& graphics, Picture& picture, RoomModels& rooms, Things& things, TiltedCamera& camera, Lighting& lighting);
     ~Miniature();
     Picture::Other part();
 
@@ -56,7 +57,7 @@ private:
     float standing(float x, float y, bool low) const;
     void finish();
     void daylight();
-    void season(int map);
+    bool season(int map);
     void sun(int row, uint32_t* pixels) const;
     void shine(int row, uint32_t* pixels) const;
     void curtain(Layer& layer, const Element& element);
@@ -69,17 +70,30 @@ private:
     RoomModels& rooms_;
     Things& things_;
     TiltedCamera& eye_;
+    Lighting& lighting_;
+    int64_t last_ = 0;
     const RoomModel* room_ = nullptr;
     MiniatureLight light_;
     const TileMapThing* maps_[RoomTiles::kMaps]{};
     // The three broadest static maps. No other layer ties up a full surface.
+    static constexpr int kCell = 6, kSlots = MiniatureLight::kHeight / kCell;
+    struct Row {
+        uint64_t live = 0;
+        int number = -1;
+        bool opaque = false;
+    };
     struct Cached {
         int surface = 0, texture = 0, id = 0, frame = -1;
         float x = 0, y = 0;
         uint32_t version = 0;
-        bool moving = false;
+        bool moving = false, solid = false;
+        float first = 0, last = 0;
+        Row rows[kSlots]{};
     };
     Cached floors_[3];
+    bool scroll(TileMapThing& tiles, int map, Cached& cache, float x, float y, int first, int last, int start, int end);
+    bool wet(int slot, int y, bool crown);
+    void copy_rows(int map, const Cached& cache, int start, int end);
     int floor_ = -1, serial_ = -1;
     int blocks_[RoomTiles::kMaps + 1]{};
     std::vector<Vertex> corners_;

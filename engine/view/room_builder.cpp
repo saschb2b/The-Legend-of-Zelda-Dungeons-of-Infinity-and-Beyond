@@ -470,7 +470,7 @@ void RoomBuilder::open_windows(const RoomTiles& tiles) {
     const bool has_own = model.hall && (model.hall->windows != RoomWindow::kNone || model.hall->open);
     RoomWindow::Style style = has_own ? model.hall->windows : windows_on(model.floor, model.is_house);
     // In a dark room they would show what the game hides, and a storey that builds its openings itself says later where they are (raise_walls).
-    if (opening_of(style) && (level_.is_dark(model.index) || (model.hall->opens && style != RoomWindow::kLake))) style = RoomWindow::kNone;
+    if (opening_of(style) && (level_.is_dark(model.index) || (model.hall && model.hall->opens && style != RoomWindow::kLake))) style = RoomWindow::kNone;
     model.windows = find_windows(tiles, model.relief, model.hangings, style, dice_of(tiles));
     if (model.hall && model.hall->open) model.hall->open(site_of_storey(), model.windows);
 }
@@ -480,8 +480,7 @@ std::unique_ptr<RoomModel> RoomBuilder::outline() {
     // In the open air there is no upper storey. Keep storage bounded even for the largest connected maps.
     if (!model.place.is_outdoors && model.floor && model.place.columns * model.place.rows <= 64 * 64) {
         read_tiles();
-        model.props.cells.clear();
-        model.props.cells.shrink_to_fit();
+        model.props = {};
         model.relief = relief_->outline();
         model.is_house = model.place.is_house && model.relief.indoors;
         model.hall = model.relief.walls ? find_hall() : nullptr;

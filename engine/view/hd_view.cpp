@@ -60,7 +60,7 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
 #if defined(__3DS__)
     quality_ = Quality::kSmallest;
     rooms_.use(fineness());
-    miniature_.reset(new (std::nothrow) Miniature(world_, graphics_, picture_, rooms_, things_, scene_.camera));
+    miniature_.reset(new (std::nothrow) Miniature(world_, graphics_, picture_, rooms_, things_, scene_.camera, lighting_));
 #endif
     picture.other = own_part();
 }
