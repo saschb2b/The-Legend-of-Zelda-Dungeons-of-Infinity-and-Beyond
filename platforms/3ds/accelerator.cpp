@@ -61,7 +61,7 @@ struct Chip {
     u16* indices = nullptr;
     Canvas room, lens, crop, hud, lcd;
     C3D_Tex lights{}, glass{};
-    int serial = -1;
+    int serial = -1, glass_top = 0, glass_bottom = 0;
     float camera_x = 0, camera_y = 0;
     Page pages[80]{};
     unsigned camera = kLost, stamp = 0, used = 0;
@@ -132,7 +132,10 @@ bool Chip::open() {
     if (!C3D_TexInitVRAM(&pages[0].texture, 1024, 1024, GPU_RGBA5551)) return false;
     lcd.target = C3D_RenderTargetCreate(kHeight, kTop, GPU_RB_RGBA8, -1);
     if (!lcd.target || !room.make(512, 256) || !lens.make(256, 256) || !crop.make(256, 256) || !hud.make(512, 64)) return false;
-    if (!C3D_TexInit(&lights, 64, 64, GPU_RGBA8) || !C3D_TexInitVRAM(&glass, 256, 256, GPU_RGBA8)) return false;
+    if (!C3D_TexInit(&lights, 64, 64, GPU_RGBA8) ||
+        (!C3D_TexInit(&glass, 256, 256, GPU_RGBA8) && !C3D_TexInitVRAM(&glass, 256, 256, GPU_RGBA8))) return false;
+    std::memset(glass.data, 0, 256 * 256 * sizeof(uint32_t));
+    C3D_TexFlush(&glass);
     C3D_TexSetFilter(&lights, GPU_LINEAR, GPU_LINEAR);
     C3D_TexSetWrap(&lights, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
     return true;
@@ -420,7 +423,10 @@ bool project_room(const Lens& lens) {
     if (gpu.used + 8 + 4 * kRoomHeight > kCapacity || C3D_GetCmdBufUsage() > 0.8f) gpu.wait();
     auto* field = static_cast<uint32_t*>(gpu.lights.data);
     for (unsigned y = 0; y <= 56; ++y) {
-        for (unsigned x = 0; x < 64; ++x) field[offset(x, 63 - y, 64)] = __builtin_bswap32(lens.lights[std::min(y, 55u)][x]);
+        const uint32_t* src = lens.lights[std::min(y, 55u)];
+        const unsigned ty = 63 - y;
+        uint32_t* row_out = field + (ty & ~7u) * 64 + 2 * spread(ty);
+        for (unsigned x = 0; x < 64; ++x) row_out[(x & ~7u) * 8 + spread(x)] = __builtin_bswap32(src[x]);
     }
     C3D_TexFlush(&gpu.lights);
     constexpr SDL_Color white{255, 255, 255, 255};
@@ -477,17 +483,28 @@ bool project_room(const Lens& lens) {
     C3D_TexBind(1, &gpu.lights);
     C3D_TexBind(2, &gpu.lights);
     // The frame and glass cover the wall. A shaft of light adds to whatever stands in front of it.
-    if (lens.windows) {
+    if (lens.windows && lens.window_bottom > lens.window_top) {
         if (gpu.serial != lens.serial || gpu.camera_x != lens.camera_x || gpu.camera_y != lens.camera_y) {
             auto* pane = static_cast<uint32_t*>(gpu.glass.data);
-            for (unsigned y = 0; y < kRoomHeight; ++y) {
+            const int first = std::max(0, std::min(lens.window_top, gpu.glass_top));
+            const int last = std::min(kRoomHeight, std::max(lens.window_bottom, gpu.glass_bottom));
+            for (int y = first; y < last; ++y) {
+                const unsigned ty = 255u - static_cast<unsigned>(y);
+                uint32_t* row_out = pane + (ty & ~7u) * 256 + 2 * spread(ty);
+                if (y < lens.window_top || y >= lens.window_bottom) {
+                    for (unsigned x = 0; x < kRoomWidth; ++x) row_out[(x & ~7u) * 8 + spread(x)] = 0;
+                    continue;
+                }
                 uint32_t row[kRoomWidth]{};
-                lens.windows(lens.owner, static_cast<int>(y), row);
-                for (unsigned x = 0; x < kRoomWidth; ++x) pane[offset(x, 255 - y, 256)] = __builtin_bswap32(row[x]);
+                lens.windows(lens.owner, y, row);
+                for (unsigned x = 0; x < kRoomWidth; ++x) row_out[(x & ~7u) * 8 + spread(x)] = __builtin_bswap32(row[x]);
             }
+            C3D_TexFlush(&gpu.glass);
             gpu.serial = lens.serial;
             gpu.camera_x = lens.camera_x;
             gpu.camera_y = lens.camera_y;
+            gpu.glass_top = lens.window_top;
+            gpu.glass_bottom = lens.window_bottom;
         }
         gpu.setup(gpu.room, gpu.glass, {}, SDL_BLENDMODE_BLEND, false);
         C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ONE_MINUS_SRC_ALPHA, GPU_ONE, GPU_ONE_MINUS_SRC_ALPHA);
@@ -495,11 +512,12 @@ bool project_room(const Lens& lens) {
             return Point{static_cast<float>(left + x) / 256 - 1, static_cast<float>(top + y) / 128 - 1, white,
                          static_cast<float>(x) / 256, static_cast<float>(y) / 256, 0, 0};
         };
+        const int y0 = std::max(0, lens.window_top), y1 = std::min(kRoomHeight, lens.window_bottom);
         out = gpu.points + gpu.used;
-        out[0] = edge(0, 0);
-        out[1] = edge(kRoomWidth, 0);
-        out[2] = edge(kRoomWidth, kRoomHeight);
-        out[3] = edge(0, kRoomHeight);
+        out[0] = edge(0, y0);
+        out[1] = edge(kRoomWidth, y0);
+        out[2] = edge(kRoomWidth, y1);
+        out[3] = edge(0, y1);
         gpu.send(4);
     } else gpu.serial = -1;
     gpu.projected = true;

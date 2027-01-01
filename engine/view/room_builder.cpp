@@ -979,8 +979,10 @@ void RoomBuilder::paint_stones() {
     model_->stone_picture = paint_wall_stones(kind_, model_->floor * 64 + model_->index);
     if (is_house_kind(model_->grid.wall_kind)) colour_house_tops(model_->grid.wall_kind - kHouseWalls, model_->stone_picture);
     if (model_->grid.beam && model_->stone_picture.width > 0) paint_beam(pictures_, model_->grid.beam, model_->stone_picture);
+#if !defined(__3DS__)
     if (model_->stone_picture.width > 0) model_->stones = graphics_.add_texture(model_->stone_picture);
     if (Rampart::is_there(model_->props)) model_->rampart = graphics_.add_texture(paint_rampart());
+#endif
 }
 
 }  // namespace beyond

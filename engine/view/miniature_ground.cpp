@@ -4,12 +4,21 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
+#include "view/flora.h"
+#include "view/forest_trees.h"
 #include "view/hedges.h"
+#include "view/modeller.h"
 #include "view/room_picture.h"
+#include "view/season_leaves.h"
+#include "view/snow.h"
 #include "view/solids.h"
 #include "view/storey_colours.h"
+#include "view/tones.h"
+#include "view/wood.h"
 #include "view/wood_grain.h"
+#include "view/wood_stock.h"
 
 namespace beyond {
 
@@ -17,7 +26,7 @@ namespace {
 
 // The same room meshes and their flat pictures as on the other screens. Here the eye is fixed, so the static
 // triangles need be sampled only once. Store them in coordinates on the floor, then the lens can keep moving.
-constexpr int kWidth = 384, kStrip = 256;
+constexpr int kNarrow = 384, kWide = 640;
 constexpr float kPitch = 0.75f;
 
 struct Sample {
@@ -25,41 +34,67 @@ struct Sample {
     float u, v, light;
 };
 
-uint32_t lit(uint32_t ink, int light) {
-    const auto channel = [&](int shift) { return static_cast<uint32_t>(std::clamp((static_cast<int>(ink >> shift & 255) * light) >> 8, 0, 255)); };
-    return 0xff000000u | channel(0) | channel(8) << 8 | channel(16) << 16;
+inline uint32_t lit(uint32_t ink, int light) {
+    if (light <= 0) return 0xff000000u;
+    const uint32_t scale = static_cast<uint32_t>(light);
+    const uint32_t r = std::min<uint32_t>(((ink & 255u) * scale) >> 8, 255u);
+    const uint32_t g = std::min<uint32_t>((((ink >> 8) & 255u) * scale) >> 8, 255u);
+    const uint32_t b = std::min<uint32_t>((((ink >> 16) & 255u) * scale) >> 8, 255u);
+    return 0xff000000u | r | (g << 8) | (b << 16);
+}
+
+inline uint32_t pack_rgb(float r, float g, float b) {
+    const auto byte = [](float v) { return static_cast<uint32_t>(std::clamp(v * 255.0f + 0.5f, 0.0f, 255.0f)); };
+    return 0xff000000u | byte(r) | (byte(g) << 8) | (byte(b) << 16);
+}
+
+void calm_down_plant(float* colours, float much) {
+    float middle[3] = {};
+    for (int i = 0; i < kColoursOfPlant * 4; ++i) {
+        if (i % 4 < 3) middle[i % 4] += colours[i] / kColoursOfPlant;
+    }
+    const float grey = middle[0] * 0.3f + middle[1] * 0.6f + middle[2] * 0.1f;
+    for (int i = 0; i < kColoursOfPlant * 4; ++i) {
+        if (i % 4 < 3) colours[i] += (middle[i % 4] + (grey - middle[i % 4]) * much - colours[i]) * much;
+    }
 }
 
 class Land {
 public:
-    Land(const RoomModels& rooms, const RoomModel& room, const TiltedCamera& camera, float left, float top, int rows)
-        : rooms_(rooms), room_(room), eye_(camera.eye()), left_(left), top_(top),
-          trees_(bodies() ? all_trees(room.floor) : std::vector<Tree>{}) {
-        eye_.x += left + 64;
+    Land(const RoomModels& rooms, const RoomModel& room, const TiltedCamera& camera, float left, float top, int width, int rows)
+        : rooms_(rooms), room_(room), eye_(camera.eye()), lean_(camera.lean()), left_(left), top_(top), width_(width), rows_(rows),
+          tone_(room.floor == 0 ? plain_tone() : room.is_house && room.floor == 6 ? tone_of_a_house() : room.snows ? tone_of_the_winter() : tone_of(room.floor)),
+          colours_(static_cast<size_t>(width * rows), room.floor == 0 ? 0xff101c11u : 0xff090605u),
+          depth_(static_cast<size_t>(width * rows), -10000.0f),
+          trees_(plants_end() ? all_trees(room.floor) : std::vector<Tree>{}) {
+        eye_.x += left + static_cast<float>(width - 256) / 2;
         eye_.y += top + static_cast<float>(rows) / (2 * kPitch) - 112;
+        build_palettes();
     }
 
-    const uint32_t* draw_strip(int strip_top, int strip_rows) {
-        strip_top_ = strip_top;
-        strip_rows_ = strip_rows;
-        colours_.assign(static_cast<size_t>(kWidth * strip_rows_), 0xff090605u);
-        depth_.assign(static_cast<size_t>(kWidth * strip_rows_), -10000);
-        const float strip_world_top = top_ + static_cast<float>(strip_top_) / kPitch;
-        const float strip_world_bottom = top_ + static_cast<float>(strip_top_ + strip_rows_) / kPitch;
-        const Rectangle seen{left_ - 64, strip_world_top - 64, left_ + kWidth + 64, strip_world_bottom + 96};
+    const uint32_t* draw() {
+        const Rectangle seen{left_ - 64, top_ - 64, left_ + static_cast<float>(width_) + 64, top_ + static_cast<float>(rows_) / kPitch + 96};
+        const size_t body_start = plants_end(), body_stop = bodies_end(), wood_stop = wood_end();
         for (int part = 0; part < RoomPicture::kParts; ++part) {
             RoomPicture page;
             if (!page.lay(rooms_, room_, part, RoomPicture::side_in(room_, part, seen))) continue;
             for (int step = RoomPicture::kLookAt; step < RoomPicture::kSteps; ++step) page.go_on(step);
+            if (tone_.much > 0) tone_page(page);
             page_ = &page;
+            page_stride_ = static_cast<int>(page.stride());
+            page_height_ = page_stride_ > 0 ? static_cast<int>(page.colours.size()) / page_stride_ : 0;
             origin_x_ = static_cast<float>((page.side().column - 1) * kTile + (part < Atlas::kPlaces ? room_.left : 0));
             origin_y_ = static_cast<float>((page.side().row - 1) * kTile + (part < Atlas::kPlaces ? room_.top : 0));
             if (part == Atlas::kScenery || part == Atlas::kOverhead) {
-                for (size_t i = bodies(); i + 3 < room_.props.corners.size(); i += 4) {
+                for (size_t i = body_start; i + 3 < body_stop; i += 4) {
                     const auto* quad = &room_.props.corners[i];
-                    if (quad->u >= Props::kOnCanvas - 8192 || (quad->u >= Props::kOverhead / 2) != (part == Atlas::kOverhead)) continue;
+                    const bool told = WoodGrain::is_told(*quad);
+                    const Corner bare = told ? WoodGrain::without(*quad) : *quad;
+                    if (bare.u >= Props::kOnCanvas - 8192 || (bare.u >= Props::kOverhead / 2) != (part == Atlas::kOverhead)) continue;
                     if ((quad->colour >> 24 & 31) == Matter::kShade) continue;
-                    face(quad, false, part == Atlas::kOverhead ? Props::kOverhead : 0, 0);
+                    const float u_off = part == Atlas::kOverhead ? Props::kOverhead : 0.0f;
+                    const float v_off = std::floor(bare.v / static_cast<float>(Modeller::kPlain)) * static_cast<float>(Modeller::kPlain);
+                    face(quad, false, u_off, v_off, told);
                 }
                 continue;
             }
@@ -73,12 +108,12 @@ public:
                     const int kind = static_cast<int>(std::floor(quad->u / Relief::kBeside + 0.5f));
                     if ((kind < 8 && (kind & 1) ? static_cast<int>(RoomPicture::kStones) : source) != part) continue;
                     const float matter = std::floor((quad->v + 1024) / Relief::kMatter);
-                    face(quad, true, static_cast<float>(kind) * Relief::kBeside, matter * Relief::kMatter);
+                    face(quad, true, static_cast<float>(kind) * Relief::kBeside, matter * Relief::kMatter, false);
                 }
             }
         }
         page_ = nullptr;
-        for (size_t i = bodies(); i + 3 < room_.props.corners.size(); i += 4) {
+        for (size_t i = body_start; i + 3 < body_stop; i += 4) {
             const auto* quad = &room_.props.corners[i];
             if (StoreyColour::is_known(*quad)) solid(quad, StoreyColour::of(*quad));
         }
@@ -86,14 +121,109 @@ public:
             const auto* quad = &room_.storey.corners[i];
             if (!StoreyColour::runs(*quad)) solid(quad, StoreyColour::told_by(*quad));
         }
-        if (bodies()) foliage();
+        if (wood_stop > body_stop) draw_wood(body_stop, wood_stop);
+        if (body_start) foliage(body_start);
         return colours_.data();
     }
 
 private:
-    size_t bodies() const {
+    size_t group_stride() const { return static_cast<size_t>(room_.props.rows) * Props::kGroups; }
+
+    size_t plants_end() const {
         const auto& props = room_.props;
-        return props.rows && !props.starts.empty() ? static_cast<size_t>(props.starts[static_cast<size_t>(props.rows) * Props::kGroups]) * 4 : 0;
+        const size_t stride = group_stride();
+        return props.rows && props.starts.size() > stride ? static_cast<size_t>(props.starts[stride]) * 4 : 0;
+    }
+
+    size_t bodies_end() const {
+        const auto& props = room_.props;
+        const size_t stride = group_stride();
+        return props.rows && props.starts.size() > 2 * stride ? static_cast<size_t>(props.starts[2 * stride]) * 4 : props.corners.size();
+    }
+
+    size_t wood_end() const {
+        const auto& props = room_.props;
+        const size_t stride = group_stride();
+        return props.rows && props.starts.size() > 3 * stride ? static_cast<size_t>(props.starts[3 * stride]) * 4 : props.corners.size();
+    }
+
+    void build_palettes() {
+        float colours[kPlantColours * kColoursOfPlant * 4] = {};
+        for (int i = 0; i < kPlantColours * kColoursOfPlant; ++i) {
+            std::copy(std::begin(kPlantPalette[i]), std::end(kPlantPalette[i]), colours + i * 4);
+            colours[i * 4 + 3] = kPlantWidths[i / kColoursOfPlant];
+        }
+        const Flora& flora = flora_of(room_.floor);
+        for (const Flora::Tint& tint : flora.tints) {
+            for (int i = 0; i < kColoursOfPlant && tint.width > 0; ++i) {
+                float* const to = colours + (tint.colours * kColoursOfPlant + i) * 4;
+                std::copy(std::begin(tint.shades[i]), std::end(tint.shades[i]), to);
+                to[3] = tint.width;
+            }
+        }
+        for (int plant = 0; plant < kPlantColours && flora.calm > 0; ++plant) calm_down_plant(colours + plant * kColoursOfPlant * 4, flora.calm);
+        colour_season(room_.season, colours);
+        for (int i = 0; i < 3 && room_.snows; ++i) {
+            std::copy(std::begin(kSnowOnLeaves[i]), std::end(kSnowOnLeaves[i]), colours + (kWhiteColours * kColoursOfPlant + i) * 4);
+        }
+        constexpr Family kBlossoms{0.5f, 1.15f, 1}, kOthers{0.65f, 1.15f, 1};
+        for (int i = 0; i < kPlantColours * kColoursOfPlant; ++i) {
+            const int plant = i / kColoursOfPlant;
+            const bool blooms = plant == kPinkColours || plant == kRedColours || plant == kYellowColours || plant == kVioletColours || plant == kWhiteColours;
+            const float* from = colours + i * 4;
+            const Colour there = toned(tone_, {from[0], from[1], from[2]}, blooms ? kBlossoms : kOthers);
+            plant_palette_[i][0] = there.red;
+            plant_palette_[i][1] = there.green;
+            plant_palette_[i][2] = there.blue;
+        }
+        constexpr struct {
+            Colour colour;
+            Matter::Kind like;
+        } kWood[] = {{{0.228f, 0.160f, 0.108f}, Matter::kWood}, {{0.700f, 0.495f, 0.297f}, Matter::kWood}, {{0.985f, 0.778f, 0.495f}, Matter::kWood},
+                     {{0.275f, 0.375f, 0.135f}, Matter::kLeaves}, {{0.150f, 0.118f, 0.092f}, Matter::kWood}, {{0.560f, 0.610f, 0.500f}, Matter::kWood}};
+        constexpr Colour kSnow{0.84f, 0.80f, 0.68f};
+        for (size_t i = 0; i < std::size(kWood); ++i) {
+            const Colour there = room_.snows && kWood[i].like == Matter::kLeaves ? kSnow : toned(tone_, kWood[i].colour, kWood[i].like);
+            wood_palette_[i][0] = there.red;
+            wood_palette_[i][1] = there.green;
+            wood_palette_[i][2] = there.blue;
+        }
+    }
+
+    void tone_page(RoomPicture& page) const {
+        constexpr float kInv = 1.0f / 255.0f;
+        for (uint32_t& pixel : page.colours) {
+            if (!(pixel >> 24)) continue;
+            const Colour there = toned(tone_, {static_cast<float>(pixel & 255u) * kInv, static_cast<float>((pixel >> 8) & 255u) * kInv,
+                                               static_cast<float>((pixel >> 16) & 255u) * kInv});
+            pixel = (pixel & 0xff000000u) | (pack_rgb(there.red, there.green, there.blue) & 0x00ffffffu);
+        }
+    }
+
+    uint32_t wood_colour(const Corner& first) const {
+        const WoodKind kind = kind_of_wood(first);
+        const float up = static_cast<float>((first.colour >> 16) & 255u) * (1.0f / 255.0f);
+        float rgb[3];
+        if (kind == WoodKind::kCut) {
+            std::copy_n(wood_palette_[2], 3, rgb);
+        } else if (kind == WoodKind::kSoil) {
+            std::copy_n(wood_palette_[4], 3, rgb);
+        } else if (kind == WoodKind::kFungus) {
+            std::copy_n(wood_palette_[5], 3, rgb);
+        } else if (kind == WoodKind::kDark) {
+            for (int c = 0; c < 3; ++c) rgb[c] = wood_palette_[0][c] * 0.45f;
+        } else if (kind == WoodKind::kBlade) {
+            rgb[0] = 0.24f, rgb[1] = 0.50f, rgb[2] = 0.20f;
+        } else {
+            const float moss = static_cast<float>((static_cast<uint32_t>(first.u) >> 20) & 15u) * (0.55f / 15.0f);
+            const float tone = 0.30f + 0.55f * up;
+            for (int c = 0; c < 3; ++c) {
+                const float bark = wood_palette_[0][c] + (wood_palette_[1][c] - wood_palette_[0][c]) * tone;
+                rgb[c] = bark + (wood_palette_[3][c] - bark) * moss;
+            }
+        }
+        const float shade = 0.55f + 0.45f * up;
+        return pack_rgb(rgb[0] * shade, rgb[1] * shade, rgb[2] * shade);
     }
 
     // PlantPage projects each variety once. Here the nets can sample the same trees with a
@@ -107,37 +237,85 @@ private:
         const auto& cell = kPlantCells[picture];
         leaves.width = cell.width;
         leaves.height = cell.height;
-        leaves.ink.resize(static_cast<size_t>(cell.width * cell.height));
-        std::vector<float> depths(leaves.ink.size(), -10000);
+        leaves.ink.assign(static_cast<size_t>(cell.width * cell.height), 0);
+        std::vector<float> depths(leaves.ink.size(), -10000.0f);
         const float left = static_cast<float>(tree.middle) - static_cast<float>(cell.width) / 2;
         const float top = static_cast<float>(above_middle(tree, picture, sight));
+        const float cosine = static_cast<float>(sight.cosine), sine = static_cast<float>(sight.sine);
         for (size_t i = 0; i + 3 < corners.size(); i += 4) {
             const auto& first = corners[i];
-            const auto kind = static_cast<PlantShape>(first.colour >> 24 & 7);
-            const auto which = static_cast<unsigned>(first.colour >> 27) % kPlantColours;
-            const auto& palette = kPlantPalette[which * kColoursOfPlant];
-            const float shine = static_cast<float>(static_cast<int>(first.u) >> 7 & 63) / 63;
-            const float up = static_cast<float>(first.colour >> 16 & 255) / 255;
-            const float light = kind == PlantShape::kHollow ? 0 : std::clamp(0.7f * up + 0.6f * shine - 0.32f, 0.0f, 1.0f);
-            const auto channel = [&](int c) {
-                const auto sun = kPlantPalette[which * kColoursOfPlant + 1][c];
-                return static_cast<uint32_t>(std::clamp((palette[c] + (sun - palette[c]) * light) * (168 + 90 * up), 0.0f, 255.0f));
-            };
-            const uint32_t ink = 0xff000000u | channel(0) | channel(1) << 8 | channel(2) << 16;
-            // Each leaf, branch or blossom is smaller than a plant cell.
+            uint32_t ink = 0;
+            if (is_wood(first)) {
+                if (kind_of_wood(first) == WoodKind::kPlain) continue;
+                ink = wood_colour(first);
+            } else {
+                const auto kind = static_cast<PlantShape>(first.colour >> 24 & 7);
+                const auto which = static_cast<unsigned>(first.colour >> 27) % kPlantColours;
+                const float* s0 = plant_palette_[which * kColoursOfPlant];
+                const float* s1 = plant_palette_[which * kColoursOfPlant + 1];
+                const float* s2 = plant_palette_[which * kColoursOfPlant + 2];
+                const float shine = static_cast<float>((static_cast<int>(first.u) >> 7) & 63) * (1.0f / 63.0f);
+                const float up = static_cast<float>((first.colour >> 16) & 255u) * (1.0f / 255.0f);
+                if (kind == PlantShape::kHollow) {
+                    ink = pack_rgb(s0[0] * 0.48f, s0[1] * 0.48f, s0[2] * 0.48f);
+                } else {
+                    const float light = std::clamp(0.65f * up + 0.55f * shine - 0.22f, 0.0f, 1.0f);
+                    const float shade = 0.62f + 0.38f * up;
+                    float rgb[3];
+                    if (light < 0.5f) {
+                        const float k = light * 2.0f;
+                        for (int c = 0; c < 3; ++c) rgb[c] = (s0[c] + (s1[c] - s0[c]) * k) * shade;
+                    } else {
+                        const float k = (light - 0.5f) * 2.0f;
+                        for (int c = 0; c < 3; ++c) rgb[c] = (s1[c] + (s2[c] - s1[c]) * k) * shade;
+                    }
+                    ink = pack_rgb(rgb[0], rgb[1], rgb[2]);
+                }
+            }
             Sample points[4];
             for (int j = 0; j < 4; ++j) {
                 const auto& p = corners[i + static_cast<size_t>(j)];
-                points[j] = {p.x - left, top + static_cast<float>(p.y * sight.cosine - p.z * sight.sine), p.z, 0, 0, 256};
+                points[j] = {p.x - left, top + p.y * cosine - p.z * sine, p.y * sine + p.z * cosine, 0, 0, 256};
             }
-            paint_ = ink;
-            triangle(points[0], points[1], points[2], leaves.ink, depths, cell.width, cell.height);
-            triangle(points[2], points[3], points[0], leaves.ink, depths, cell.width, cell.height);
+            fill_flat(points[0], points[1], points[2], ink, leaves.ink, depths, cell.width, cell.height);
+            fill_flat(points[2], points[3], points[0], ink, leaves.ink, depths, cell.width, cell.height);
         }
     }
 
-    void foliage() {
-        for (size_t i = 0; i < bodies(); i += 4) {
+    void draw_wood(size_t first, size_t stop) {
+        leaves_ = nullptr;
+        for (size_t i = first; i + 3 < stop; i += 4) {
+            const auto* quad = &room_.props.corners[i];
+            if (!is_wood(*quad) || kind_of_wood(*quad) == WoodKind::kPlain) continue;
+            paint_ = wood_colour(*quad);
+            const float high = is_aloft(*quad) ? static_cast<float>(WoodCorner::kAloft) : 0.0f;
+            Sample points[4];
+            float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f;
+            for (size_t j = 0; j < 4; ++j) {
+                const auto& p = quad[j];
+                const float px = p.x + lean_.x * high, py = p.y + lean_.y * high, pz = p.z + lean_.z * high;
+                const float across = (static_cast<float>(p.colour & 255u) - 128.0f) * (1.0f / 127.0f);
+                const float along = (static_cast<float>((p.colour >> 8) & 255u) - 128.0f) * (1.0f / 127.0f);
+                const float up = static_cast<float>((p.colour >> 16) & 255u) * (1.0f / 255.0f);
+                const float toward = eye_.z / std::max(eye_.z - pz, 1.0f);
+                const float x = eye_.x + (px - eye_.x) * toward - left_;
+                const float y = (eye_.y + (py - eye_.y) * toward - top_) * kPitch;
+                const float light = (0.58f + 0.48f * up + 0.14f * across - 0.14f * along) * 256.0f;
+                points[j] = {x, y, pz, 0, 0, light};
+                min_x = std::min(min_x, x);
+                max_x = std::max(max_x, x);
+                min_y = std::min(min_y, y);
+                max_y = std::max(max_y, y);
+            }
+            if (max_x < 0 || min_x >= static_cast<float>(width_) || max_y < 0 || min_y >= static_cast<float>(rows_)) continue;
+            fill_solid(points[0], points[1], points[2]);
+            fill_solid(points[2], points[3], points[0]);
+        }
+    }
+
+    void foliage(size_t stop) {
+        const PlantSight sight;
+        for (size_t i = 0; i < stop; i += 4) {
             const auto* quad = &room_.props.corners[i];
             if (quad->v < 0) {
                 blades(*quad);
@@ -158,12 +336,25 @@ private:
                     Tree small = with_large_leaves(*tree);
                     small.snows = room_.snows;
                     small.season = room_.season;
-                    const Plant plant = grow_tree(small, static_cast<int>(variant));
-                    grow(small.picture == picture ? plant.crown : plant.foot, small, picture, at->leaves);
+                    if (small.has_foot() && small.foot == picture && small.trunk > 0) {
+                        std::vector<Corner> foot = WoodStock::all().wood(trunk_on_picture(small, static_cast<int>(variant)), sight);
+                        if (small.snows) clear_grass(foot);
+                        set_bark(foot, small.bark);
+                        if (small.kind > Tree::kFlowers) open_top(foot);
+                        grow(foot, small, picture, at->leaves);
+                    } else if (small.picture == picture) {
+                        small.trunk = 0;
+                        small.tub = 0;
+                        const Plant plant = grow_tree(small, static_cast<int>(variant), sight);
+                        grow(plant.crown, small, picture, at->leaves);
+                    } else {
+                        const Plant plant = grow_tree(small, static_cast<int>(variant), sight);
+                        grow(plant.foot, small, picture, at->leaves);
+                    }
                 } else continue;
             }
             leaves_ = &at->leaves;
-            face(quad, false, 0, 0);
+            face(quad, false, 0, 0, false);
         }
         leaves_ = nullptr;
     }
@@ -174,8 +365,8 @@ private:
         const float wide = static_cast<float>(size & 63) / 8;
         const float toward = eye_.z / std::max(eye_.z - p.z, 1.0f);
         const float x = eye_.x + (p.x - eye_.x) * toward - left_;
-        const float y = (eye_.y + (p.y - eye_.y) * toward - top_) * kPitch - static_cast<float>(strip_top_);
-        if (x + wide < 0 || x - wide >= kWidth || y < 0 || y - h > static_cast<float>(strip_rows_)) return;
+        const float y = (eye_.y + (p.y - eye_.y) * toward - top_) * kPitch;
+        if (x + wide < 0 || x - wide >= static_cast<float>(width_) || y < 0 || y - h > static_cast<float>(rows_)) return;
         const float lean = (static_cast<float>(p.colour >> 16 & 255) - 128) / 16;
         const uint32_t shade = (p.colour & 255) / 3;
         const bool flower = (p.colour >> 24 & 7) == MeadowCard::kPetals;
@@ -186,88 +377,221 @@ private:
             const float dx = static_cast<float>(k) * wide * 0.44f;
             const Sample a{x + dx - 0.65f, y, p.z + 1, 0, 0, 0.7f * open}, b{x + dx + 0.65f, y, p.z + 1, 0, 0, open};
             const Sample c{x + 2 * dx + lean, y - h * (k ? 0.73f : 1), p.z + h, 0, 0, 1.4f * open};
-            triangle(a, b, c, colours_, depth_, kWidth, strip_rows_);
+            fill_solid(a, b, c);
         }
     }
 
     void solid(const Corner* quad, const StoreyColour& colour) {
-        const auto channel = [](double value) { return static_cast<uint32_t>(std::clamp(value * 255, 0.0, 255.0)); };
         if ((quad->colour >> 24 & 31) == Matter::kShade) return;
-        paint_ = channel(colour.red) | channel(colour.green) << 8 | channel(colour.blue) << 16 | 0xff000000u;
-        face(quad, false, 0, 0);
+        const Colour there = tone_.much > 0 ? toned(tone_, {static_cast<float>(colour.red), static_cast<float>(colour.green), static_cast<float>(colour.blue)})
+                                            : Colour{static_cast<float>(colour.red), static_cast<float>(colour.green), static_cast<float>(colour.blue)};
+        paint_ = pack_rgb(there.red, there.green, there.blue);
+        face(quad, false, 0, 0, false);
     }
 
-    void face(const Corner* quad, bool ground, float u, float v) {
+    void face(const Corner* quad, bool ground, float u, float v, bool unwrap_wood) {
         Sample points[4];
         float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f;
         for (size_t i = 0; i < 4; ++i) {
             const auto& p = quad[i];
-            const float across = (static_cast<float>(p.colour & 255) - 128) / 127;
-            const float along = (static_cast<float>(p.colour >> 8 & 255) - 128) / 127;
-            const float lit_from_above = static_cast<float>(p.colour >> 16 & 255) / 255;
-            const bool card = !ground && (p.colour >> 24 & kIsCard);
-            const float dim = ground && u < Relief::kTrodden ? static_cast<float>(p.colour >> 24) / 255 : 1;
-            const float toward = eye_.z / std::max(eye_.z - p.z, 1.0f);
-            const float x = eye_.x + (p.x - eye_.x) * toward;
-            const float y = eye_.y + (p.y - eye_.y) * toward;
-            const float light = card ? 1 : (0.50f + 0.55f * lit_from_above + 0.14f * across - 0.14f * along) * dim;
+            const float across = (static_cast<float>(p.colour & 255u) - 128.0f) * (1.0f / 127.0f);
+            const float along = (static_cast<float>((p.colour >> 8) & 255u) - 128.0f) * (1.0f / 127.0f);
+            const float lit_from_above = static_cast<float>((p.colour >> 16) & 255u) * (1.0f / 255.0f);
+            const bool card = !ground && !leaves_ && (p.colour >> 24 & kIsCard);
+            const float dim = ground && u < Relief::kTrodden ? static_cast<float>(p.colour >> 24) * (1.0f / 255.0f) : 1.0f;
+            float px = p.x, py = p.y, pz = p.z;
             if (leaves_) {
                 const auto at = static_cast<unsigned>(p.u);
-                const float row = static_cast<float>(at >> 3 & 15) / 15;
-                points[i] = {x - left_, (y - top_) * kPitch - static_cast<float>(strip_top_), p.z, static_cast<float>((at & 7) * static_cast<unsigned>(leaves_->width)) / 6,
-                             row * static_cast<float>(leaves_->height), 175 + 95 * lit_from_above};
+                const float high = static_cast<float>((at >> 13) & 127u);
+                px += lean_.x * high;
+                py += lean_.y * high;
+                pz += lean_.z * high;
+                const float toward = eye_.z / std::max(eye_.z - pz, 1.0f);
+                const float x = eye_.x + (px - eye_.x) * toward;
+                const float y = eye_.y + (py - eye_.y) * toward;
+                const float row = static_cast<float>((at >> 3) & 15u) * (1.0f / 15.0f);
+                points[i] = {x - left_, (y - top_) * kPitch, pz, static_cast<float>((at & 7u) * static_cast<unsigned>(leaves_->width)) * (1.0f / 6.0f),
+                             row * static_cast<float>(leaves_->height), 175.0f + 95.0f * lit_from_above};
             } else {
-                points[i] = {x - left_, (y - top_) * kPitch - static_cast<float>(strip_top_) - (card ? lit_from_above * 255 : 0), p.z,
-                             p.u - u - origin_x_, p.v - v - origin_y_, light * 256};
+                const float toward = eye_.z / std::max(eye_.z - pz, 1.0f);
+                const float x = eye_.x + (px - eye_.x) * toward;
+                const float y = eye_.y + (py - eye_.y) * toward;
+                const float light = card ? 1.0f : (0.50f + 0.55f * lit_from_above + 0.14f * across - 0.14f * along) * dim;
+                const Corner uv = unwrap_wood ? WoodGrain::without(p) : p;
+                points[i] = {x - left_, (y - top_) * kPitch - (card ? lit_from_above * 255.0f : 0.0f), pz,
+                             uv.u - u - origin_x_, uv.v - v - origin_y_, light * 256.0f};
             }
             min_x = std::min(min_x, points[i].x);
             max_x = std::max(max_x, points[i].x);
             min_y = std::min(min_y, points[i].y);
             max_y = std::max(max_y, points[i].y);
         }
-        if (max_x < 0 || min_x >= kWidth || max_y < 0 || min_y >= static_cast<float>(strip_rows_)) return;
-        triangle(points[0], points[1], points[2], colours_, depth_, kWidth, strip_rows_);
-        triangle(points[2], points[3], points[0], colours_, depth_, kWidth, strip_rows_);
+        if (max_x < 0 || min_x >= static_cast<float>(width_) || max_y < 0 || min_y >= static_cast<float>(rows_)) return;
+        if (leaves_) {
+            fill_leaves(points[0], points[1], points[2]);
+            fill_leaves(points[2], points[3], points[0]);
+        } else if (page_) {
+            fill_page(points[0], points[1], points[2]);
+            fill_page(points[2], points[3], points[0]);
+        } else {
+            fill_solid(points[0], points[1], points[2]);
+            fill_solid(points[2], points[3], points[0]);
+        }
     }
 
-    void triangle(const Sample& a, const Sample& b, const Sample& c, std::vector<uint32_t>& colour, std::vector<float>& depth, int width, int high) {
+    struct EdgeSetup {
+        int x0, y0, x1, y1;
+        float ds_dx, ds_dy, dt_dx, dt_dy, dw_dx;
+        bool valid;
+    };
+
+    static EdgeSetup setup_triangle(const Sample& a, const Sample& b, const Sample& c, int width, int high) {
         const int x0 = std::max(0, static_cast<int>(std::min({a.x, b.x, c.x})));
         const int y0 = std::max(0, static_cast<int>(std::min({a.y, b.y, c.y})));
-        const int x1 = std::min(width, static_cast<int>(std::max({a.x, b.x, c.x}) + 1));
-        const int y1 = std::min(high, static_cast<int>(std::max({a.y, b.y, c.y}) + 1));
-        if (x1 <= x0 || y1 <= y0) return;
+        const int x1 = std::min(width, static_cast<int>(std::max({a.x, b.x, c.x}) + 1.0f));
+        const int y1 = std::min(high, static_cast<int>(std::max({a.y, b.y, c.y}) + 1.0f));
+        if (x1 <= x0 || y1 <= y0) return {0, 0, 0, 0, 0, 0, 0, 0, 0, false};
         const float bx = b.x - a.x, by = b.y - a.y, cx = c.x - a.x, cy = c.y - a.y;
         const float cross = bx * cy - by * cx;
-        if (std::abs(cross) < 0.001f) return;
-        const float inverse = 1 / cross;
-        for (int y = y0; y < y1; ++y) {
-            const float dy = static_cast<float>(y) + 0.5f - a.y;
-            for (int x = x0; x < x1; ++x) {
-                const float dx = static_cast<float>(x) + 0.5f - a.x;
-                const float s = (dx * cy - dy * cx) * inverse, t = (dy * bx - dx * by) * inverse;
-                if (s < -0.0001f || t < -0.0001f || s + t > 1.0001f) continue;
-                const size_t at = static_cast<size_t>(y * width + x);
-                const auto mix = [&](float Sample::*member) { return a.*member + (b.*member - a.*member) * s + (c.*member - a.*member) * t; };
-                const float height = mix(&Sample::z);
-                if (height + 0.01f < depth[at]) continue;
-                int light = static_cast<int>(mix(&Sample::light));
-                uint32_t ink = paint_;
-                if (leaves_) {
-                    const int u = std::clamp(static_cast<int>(mix(&Sample::u)), 0, leaves_->width - 1);
-                    const int v = std::clamp(static_cast<int>(mix(&Sample::v)), 0, leaves_->height - 1);
-                    ink = leaves_->ink[static_cast<size_t>(v * leaves_->width + u)];
-                    if (!ink) continue;
-                } else if (page_) {
-                    const int u = static_cast<int>(mix(&Sample::u)), v = static_cast<int>(mix(&Sample::v));
-                    if (u < 0 || v < 0 || u >= static_cast<int>(page_->stride())) continue;
-                    const size_t source = static_cast<size_t>(v) * page_->stride() + static_cast<size_t>(u);
-                    if (source >= page_->colours.size()) continue;
-                    ink = page_->colours[source];
-                    if (!(ink >> 24)) continue;
-                    light = light * page_->tones[source] / OwnTones::kSame;
+        if (std::abs(cross) < 0.001f) return {0, 0, 0, 0, 0, 0, 0, 0, 0, false};
+        const float inv = 1.0f / cross;
+        const float ds_dx = cy * inv, ds_dy = -cx * inv, dt_dx = -by * inv, dt_dy = bx * inv;
+        return {x0, y0, x1, y1, ds_dx, ds_dy, dt_dx, dt_dy, -(ds_dx + dt_dx), true};
+    }
+
+    static bool span_of(const EdgeSetup& e, float s0, float t0, int& start, int& end) {
+        constexpr float kEps = 0.0001f;
+        float lo = 0.0f, hi = static_cast<float>(e.x1 - e.x0 - 1);
+        const auto clip = [&](float v, float dv) {
+            if (dv > 1e-7f) lo = std::max(lo, (-kEps - v) / dv);
+            else if (dv < -1e-7f) hi = std::min(hi, (-kEps - v) / dv);
+            else if (v < -kEps) hi = -1.0f;
+        };
+        clip(s0, e.ds_dx);
+        clip(t0, e.dt_dx);
+        clip(1.0f - s0 - t0, e.dw_dx);
+        const int k0 = static_cast<int>(std::ceil(lo)), k1 = static_cast<int>(std::floor(hi));
+        if (k0 > k1) return false;
+        start = e.x0 + k0;
+        end = e.x0 + k1;
+        return true;
+    }
+
+    static void fill_flat(const Sample& a, const Sample& b, const Sample& c, uint32_t ink, std::vector<uint32_t>& colour, std::vector<float>& depth, int width, int high) {
+        const EdgeSetup e = setup_triangle(a, b, c, width, high);
+        if (!e.valid) return;
+        const float bz = b.z - a.z, cz = c.z - a.z;
+        const float dz_dx = bz * e.ds_dx + cz * e.dt_dx;
+        const float dx0 = static_cast<float>(e.x0) + 0.5f - a.x;
+        float s_row = dx0 * e.ds_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.ds_dy;
+        float t_row = dx0 * e.dt_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.dt_dy;
+        for (int y = e.y0; y < e.y1; ++y, s_row += e.ds_dy, t_row += e.dt_dy) {
+            int start = 0, end = 0;
+            if (!span_of(e, s_row, t_row, start, end)) continue;
+            const float k = static_cast<float>(start - e.x0);
+            float z = a.z + bz * (s_row + k * e.ds_dx) + cz * (t_row + k * e.dt_dx);
+            uint32_t* crow = &colour[static_cast<size_t>(y * width)];
+            float* drow = &depth[static_cast<size_t>(y * width)];
+            for (int x = start; x <= end; ++x, z += dz_dx) {
+                if (z + 0.01f >= drow[x]) {
+                    drow[x] = z;
+                    crow[x] = ink;
                 }
-                depth[at] = height;
-                colour[at] = lit(ink, light);
+            }
+        }
+    }
+
+    void fill_solid(const Sample& a, const Sample& b, const Sample& c) {
+        const EdgeSetup e = setup_triangle(a, b, c, width_, rows_);
+        if (!e.valid) return;
+        const float bz = b.z - a.z, cz = c.z - a.z, bl = b.light - a.light, cl = c.light - a.light;
+        const float dz_dx = bz * e.ds_dx + cz * e.dt_dx, dl_dx = bl * e.ds_dx + cl * e.dt_dx;
+        const float dx0 = static_cast<float>(e.x0) + 0.5f - a.x;
+        float s_row = dx0 * e.ds_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.ds_dy;
+        float t_row = dx0 * e.dt_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.dt_dy;
+        const uint32_t ink = paint_;
+        for (int y = e.y0; y < e.y1; ++y, s_row += e.ds_dy, t_row += e.dt_dy) {
+            int start = 0, end = 0;
+            if (!span_of(e, s_row, t_row, start, end)) continue;
+            const float k = static_cast<float>(start - e.x0);
+            const float s = s_row + k * e.ds_dx, t = t_row + k * e.dt_dx;
+            float z = a.z + bz * s + cz * t, l = a.light + bl * s + cl * t;
+            uint32_t* crow = &colours_[static_cast<size_t>(y * width_)];
+            float* drow = &depth_[static_cast<size_t>(y * width_)];
+            for (int x = start; x <= end; ++x, z += dz_dx, l += dl_dx) {
+                if (z + 0.01f >= drow[x]) {
+                    drow[x] = z;
+                    crow[x] = lit(ink, static_cast<int>(l));
+                }
+            }
+        }
+    }
+
+    void fill_leaves(const Sample& a, const Sample& b, const Sample& c) {
+        const EdgeSetup e = setup_triangle(a, b, c, width_, rows_);
+        if (!e.valid) return;
+        const float bz = b.z - a.z, cz = c.z - a.z, bl = b.light - a.light, cl = c.light - a.light;
+        const float bu = b.u - a.u, cu = c.u - a.u, bv = b.v - a.v, cv = c.v - a.v;
+        const float dz_dx = bz * e.ds_dx + cz * e.dt_dx, dl_dx = bl * e.ds_dx + cl * e.dt_dx;
+        const float du_dx = bu * e.ds_dx + cu * e.dt_dx, dv_dx = bv * e.ds_dx + cv * e.dt_dx;
+        const float dx0 = static_cast<float>(e.x0) + 0.5f - a.x;
+        float s_row = dx0 * e.ds_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.ds_dy;
+        float t_row = dx0 * e.dt_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.dt_dy;
+        const int lw = leaves_->width, lh = leaves_->height;
+        const uint32_t* src = leaves_->ink.data();
+        for (int y = e.y0; y < e.y1; ++y, s_row += e.ds_dy, t_row += e.dt_dy) {
+            int start = 0, end = 0;
+            if (!span_of(e, s_row, t_row, start, end)) continue;
+            const float k = static_cast<float>(start - e.x0);
+            const float s = s_row + k * e.ds_dx, t = t_row + k * e.dt_dx;
+            float z = a.z + bz * s + cz * t, l = a.light + bl * s + cl * t;
+            float u = a.u + bu * s + cu * t, v = a.v + bv * s + cv * t;
+            uint32_t* crow = &colours_[static_cast<size_t>(y * width_)];
+            float* drow = &depth_[static_cast<size_t>(y * width_)];
+            for (int x = start; x <= end; ++x, z += dz_dx, l += dl_dx, u += du_dx, v += dv_dx) {
+                if (z + 0.01f < drow[x]) continue;
+                const int iu = std::clamp(static_cast<int>(u), 0, lw - 1);
+                const int iv = std::clamp(static_cast<int>(v), 0, lh - 1);
+                const uint32_t ink = src[iv * lw + iu];
+                if (!ink) continue;
+                drow[x] = z;
+                crow[x] = lit(ink, static_cast<int>(l));
+            }
+        }
+    }
+
+    void fill_page(const Sample& a, const Sample& b, const Sample& c) {
+        const EdgeSetup e = setup_triangle(a, b, c, width_, rows_);
+        if (!e.valid) return;
+        const float bz = b.z - a.z, cz = c.z - a.z, bl = b.light - a.light, cl = c.light - a.light;
+        const float bu = b.u - a.u, cu = c.u - a.u, bv = b.v - a.v, cv = c.v - a.v;
+        const float dz_dx = bz * e.ds_dx + cz * e.dt_dx, dl_dx = bl * e.ds_dx + cl * e.dt_dx;
+        const float du_dx = bu * e.ds_dx + cu * e.dt_dx, dv_dx = bv * e.ds_dx + cv * e.dt_dx;
+        const float dx0 = static_cast<float>(e.x0) + 0.5f - a.x;
+        float s_row = dx0 * e.ds_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.ds_dy;
+        float t_row = dx0 * e.dt_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.dt_dy;
+        const int pw = page_stride_, ph = page_height_;
+        const uint32_t* pcol = page_->colours.data();
+        const uint8_t* ptone = page_->tones.data();
+        for (int y = e.y0; y < e.y1; ++y, s_row += e.ds_dy, t_row += e.dt_dy) {
+            int start = 0, end = 0;
+            if (!span_of(e, s_row, t_row, start, end)) continue;
+            const float k = static_cast<float>(start - e.x0);
+            const float s = s_row + k * e.ds_dx, t = t_row + k * e.dt_dx;
+            float z = a.z + bz * s + cz * t, l = a.light + bl * s + cl * t;
+            float u = a.u + bu * s + cu * t, v = a.v + bv * s + cv * t;
+            uint32_t* crow = &colours_[static_cast<size_t>(y * width_)];
+            float* drow = &depth_[static_cast<size_t>(y * width_)];
+            for (int x = start; x <= end; ++x, z += dz_dx, l += dl_dx, u += du_dx, v += dv_dx) {
+                if (z + 0.01f < drow[x]) continue;
+                const int iu = static_cast<int>(u), iv = static_cast<int>(v);
+                if (static_cast<unsigned>(iu) >= static_cast<unsigned>(pw) || static_cast<unsigned>(iv) >= static_cast<unsigned>(ph)) continue;
+                const size_t source = static_cast<size_t>(iv * pw + iu);
+                const uint32_t ink = pcol[source];
+                if (!(ink >> 24)) continue;
+                drow[x] = z;
+                const int light = std::max(0, static_cast<int>(l)) * ptone[source] >> 7;
+                crow[x] = lit(ink, light);
             }
         }
     }
@@ -275,9 +599,12 @@ private:
     struct Picture { PlantPicture picture; unsigned variant; Leaves leaves; };
     const RoomModels& rooms_;
     const RoomModel& room_;
-    TiltedCamera::Way eye_;
+    TiltedCamera::Way eye_, lean_;
     float left_, top_, origin_x_ = 0, origin_y_ = 0;
-    int strip_top_ = 0, strip_rows_ = 0;
+    int width_, rows_, page_stride_ = 0, page_height_ = 0;
+    Tone tone_;
+    float plant_palette_[kPlantColours * kColoursOfPlant][3]{};
+    float wood_palette_[6][3]{};
     std::vector<uint32_t> colours_;
     std::vector<float> depth_;
     std::vector<Tree> trees_;
@@ -290,49 +617,57 @@ private:
 }  // namespace
 
 void Miniature::background() {
+    const int page_width = room_->right - room_->left > kNarrow - 112 ? kWide : kNarrow;
     const int rows = room_->place.rows > 30 ? 512 : 256;
-    // The complete forest path fits in a tall page. Anchor the page in the room so a return or
-    // change of view sees exactly the same projection at the same place.
+    // The complete forest path and 64-wide village fit in a single page. Anchor the page in the room
+    // so a return, scroll, or change of view sees the same projection without re-baking mid-walk.
     const auto start = [](float view, double begin, double end, float size, float camera) {
         const float span = size - camera, width = static_cast<float>(end - begin);
         if (width <= size - 112) return static_cast<float>(begin) - (size - width) / 2;
         const float step = std::max(span - 94, 8.0f);
         return (std::floor(view / step) + 0.5f) * step - span / 2;
     };
-    const float x = start(left_, room_->left, room_->right, kWidth, 256);
+    const float x = start(left_, room_->left, room_->right, static_cast<float>(page_width), 256);
     const float y = start(top_, room_->top, room_->bottom, static_cast<float>(rows) / kPitch, 224);
-    if (land_ && rows != rows_) {
+    if (land_ && (page_width != width_ || rows != rows_)) {
         graphics_.remove_texture(land_);
         land_ = 0;
     }
-    if (!land_) land_ = graphics_.add_empty_texture(kWidth, rows, false);
+    if (!land_) land_ = graphics_.add_empty_texture(page_width, rows, false);
     if (!land_) return;
-    if (baked_ != serial_ || start_ != x || first_ != y) {
+    if (baked_ != serial_ || start_ != x || first_ != y || width_ != page_width || rows_ != rows) {
         baked_ = serial_;
         start_ = x;
         first_ = y;
+        width_ = page_width;
         rows_ = rows;
-        Land surface(rooms_, *room_, eye_, start_, first_, rows_);
-        for (int strip = 0; strip < rows_; strip += kStrip) {
-            const int height = std::min(kStrip, rows_ - strip);
-            graphics_.fill_texture(land_, strip, height, surface.draw_strip(strip, height));
-        }
+        Land surface(rooms_, *room_, eye_, start_, first_, width_, rows_);
+        graphics_.fill_texture(land_, 0, rows_, surface.draw());
     }
     const auto saved = graphics_.settings();
     graphics_.set_shader(-1);
     graphics_.set_filter(true);
     graphics_.set_blending(false);
-    const int kRowsOfWorld = rows_ / 4;
-    Vertex* to = graphics_.quads(kRowsOfWorld, land_);
-    const float u = (left_ - start_) / kWidth;
-    for (int i = 0; i < kRowsOfWorld; ++i) {
-        const float v0 = static_cast<float>(i) / static_cast<float>(kRowsOfWorld), v1 = static_cast<float>(i + 1) / static_cast<float>(kRowsOfWorld);
-        const float y1 = top_ + down(first_ - top_ + static_cast<float>(rows_) / kPitch * v0);
-        const float y2 = top_ + down(first_ - top_ + static_cast<float>(rows_) / kPitch * v1);
-        *to++ = {left_, y1, 0xffffffffu, u, v0};
-        *to++ = {left_ + 256, y1, 0xffffffffu, u + 256.0f / kWidth, v0};
-        *to++ = {left_ + 256, y2, 0xffffffffu, u + 256.0f / kWidth, v1};
-        *to++ = {left_, y2, 0xffffffffu, u, v1};
+    const int strips = rows_ / 4;
+    float ys[129];
+    const float world_h = static_cast<float>(rows_) / kPitch;
+    const float inv_strips = 1.0f / static_cast<float>(strips);
+    for (int i = 0; i <= strips; ++i) ys[i] = top_ + down(first_ - top_ + world_h * (static_cast<float>(i) * inv_strips));
+    int first_strip = 0;
+    while (first_strip < strips && ys[first_strip + 1] <= top_) ++first_strip;
+    int last_strip = strips;
+    while (last_strip > first_strip && ys[last_strip - 1] >= top_ + MiniatureLight::kHeight) --last_strip;
+    if (last_strip > first_strip) {
+        Vertex* to = graphics_.quads(last_strip - first_strip, land_);
+        const float u = (left_ - start_) / static_cast<float>(width_);
+        const float u1 = u + 256.0f / static_cast<float>(width_);
+        for (int i = first_strip; i < last_strip; ++i) {
+            const float v0 = static_cast<float>(i) * inv_strips, v1 = static_cast<float>(i + 1) * inv_strips;
+            *to++ = {left_, ys[i], 0xffffffffu, u, v0};
+            *to++ = {left_ + 256, ys[i], 0xffffffffu, u1, v0};
+            *to++ = {left_ + 256, ys[i + 1], 0xffffffffu, u1, v1};
+            *to++ = {left_, ys[i + 1], 0xffffffffu, u, v1};
+        }
     }
     graphics_.set_settings(saved);
 }
@@ -358,7 +693,7 @@ bool Miniature::around(const Placing& place, const Rectangle& window) {
         const int line = std::clamp(static_cast<int>(at / MiniatureLight::kStep), 0, MiniatureLight::kDown - 1);
         const uint32_t light = light_.light[line][side ? MiniatureLight::kAcross - 1 : 0];
         const uint32_t ink = lit(light, (255 - fade_) * (outer ? 1 : 2));
-        return Vertex{centre + dx, static_cast<float>(place.top) + at * high, ink, std::clamp((left_ - start_ + x) / kWidth, 0.0f, 1.0f), v};
+        return Vertex{centre + dx, static_cast<float>(place.top) + at * high, ink, std::clamp((left_ - start_ + x) / static_cast<float>(width_), 0.0f, 1.0f), v};
     };
     for (int side : {0, 1}) {
         for (int i = 0; i < kBands; ++i) {

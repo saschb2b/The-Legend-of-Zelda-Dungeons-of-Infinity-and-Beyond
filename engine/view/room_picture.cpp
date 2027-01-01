@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "view/rampart.h"
 #include "view/rampart_stones.h"
 #include "view/skin_hands.h"
 #include "view/wall_stones.h"
@@ -66,7 +67,7 @@ void each_tile(const RoomModels& rooms, const RoomModel& room, int part, const R
 
 RoomPicture::Side RoomPicture::side_of(const RoomModel& room, int part) {
     if (part < Atlas::kPlaces) return {room.place.columns, room.place.rows, 0, 0};
-    if (part == kRampart) return room.rampart ? Side{RampartStones::kWidth / kTile, RampartStones::kHeight / kTile, 0, 0} : Side{};
+    if (part == kRampart) return (room.rampart || Rampart::is_there(room.props)) ? Side{RampartStones::kWidth / kTile, RampartStones::kHeight / kTile, 0, 0} : Side{};
     return room.relief.meadow ? Side{} : Side{WallStones::kWidth / kTile, WallStones::kHeight / kTile, 0, 0};
 }
 
@@ -82,7 +83,7 @@ RoomPicture::Side RoomPicture::side_in(const RoomModel& room, int part, const Re
 uint64_t RoomPicture::sum_of(const RoomModels& rooms, const RoomModel& room, int part) {
     const Side side = side_of(room, part);
     uint64_t sum = static_cast<uint64_t>(side.columns) << 32 | static_cast<uint64_t>(side.rows) << 1 | 1;
-    if (part == kRampart || (part == kStones && room.stones)) return sum;
+    if (part == kRampart || (part == kStones && (room.stones || !room.stone_picture.rgba.empty()))) return sum;
     each_tile(rooms, room, part, side, [&](uint32_t tile, int map, int column, int row) {
         sum = (sum ^ (static_cast<uint64_t>(tile) << 32 | static_cast<uint32_t>(map << 24 | (row + 1) << 12 | (column + 1)))) * 0x9E3779B97F4A7C15u;
         sum ^= sum >> 29;
@@ -102,7 +103,7 @@ bool RoomPicture::lay(const RoomModels& rooms, const RoomModel& room, int part, 
     part_ = part;
     room_ = room.index;
     side_ = side;
-    if (part == kRampart || (part == kStones && room.stones)) {
+    if (part == kRampart || (part == kStones && (room.stones || !room.stone_picture.rgba.empty()))) {
         // This view has painted them, without any lines.
         const Pixels picture = part == kRampart ? paint_rampart() : room.stone_picture;
         if (side_.columns == 0 || picture.width == 0) return false;

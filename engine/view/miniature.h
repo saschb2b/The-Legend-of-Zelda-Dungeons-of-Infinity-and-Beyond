@@ -21,6 +21,8 @@ struct MiniatureLight {
 
     // One point for every four pixels. The two pictures of the room and everything between them keep their native size.
     uint32_t light[kDown][kAcross]{};
+    uint32_t base_[kDown][kAcross]{};
+    int base_red_ = -1, base_green_ = -1, base_blue_ = -1;
     void begin(int floor, bool night, bool dark, int lift, float flash = 0);
     void lamp(int x, int y, int radius, int red, int green, int blue);
     void shade(int x, int y, int width, int height, int amount);
@@ -79,7 +81,7 @@ private:
     const TileMapThing* maps_[RoomTiles::kMaps]{};
     int land_ = 0, baked_ = -1, floor_ = -1, serial_ = -1;
     float start_ = 0, first_ = 0;
-    int rows_ = 0;
+    int width_ = 0, rows_ = 0;
     bool drawn_ = false;
     int fade_ = 0;
     static constexpr int kRows = 16;

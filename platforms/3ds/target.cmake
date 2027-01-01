@@ -11,7 +11,12 @@ set_source_files_properties(app/screen_sdl.cpp draw/sdl_flat.cpp view/miniature.
 set_property(SOURCE world/picture.cpp world/events.cpp world/layers.cpp world/world.cpp
   script/native.cpp script/native_code.cpp script/rules.cpp script/variables.cpp
   draw/submit.cpp draw/sprites.cpp draw/shapes.cpp draw/graphics.cpp draw/sdl_flat.cpp draw/tiles.cpp view/camera.cpp view/sheet.cpp
-  view/miniature.cpp view/miniature_light.cpp view/miniature_ground.cpp
+  view/miniature.cpp view/miniature_light.cpp view/miniature_ground.cpp view/miniature_daylight.cpp
+  view/outlines.cpp view/own_tones.cpp view/room_picture.cpp view/tile_pictures.cpp
+  view/ground_painter.cpp view/ground_looks.cpp view/ground_edges.cpp view/ground_fields.cpp view/ground_age.cpp view/ground_slabs.cpp view/ground_reader.cpp
+  view/room_builder.cpp view/room_cells.cpp view/relief_builder.cpp view/prop_builder.cpp view/meadow_builder.cpp
+  view/plants.cpp view/leaves.cpp view/crowns.cpp view/forest_crowns.cpp view/lobed.cpp view/clipped.cpp view/hedges.cpp
+  view/wood.cpp view/wood_maker.cpp view/wood_stock.cpp view/modeller.cpp view/storey_builder.cpp view/upper_storey.cpp view/storey_colours.cpp
   ../platforms/3ds/accelerator.cpp ../platforms/3ds/screens.cpp ../platforms/3ds/panel.cpp APPEND PROPERTY COMPILE_OPTIONS -O3)
 target_link_libraries(beyond PRIVATE SDL2::SDL2main)
 target_sources(system PRIVATE ../platforms/3ds/screens.cpp ../platforms/3ds/panel.cpp)

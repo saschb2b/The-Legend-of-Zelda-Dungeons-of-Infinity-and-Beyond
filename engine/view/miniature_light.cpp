@@ -1,6 +1,7 @@
 #include "view/miniature.h"
 
 #include <algorithm>
+#include <cstring>
 
 #include "view/camera.h"
 #include "view/mood.h"
@@ -52,14 +53,20 @@ void MiniatureLight::begin(int floor, bool night, bool dark, int lift, float fla
     const int red = night ? 41 + static_cast<int>(stroke.red) : shade_of(mood.key.red);
     const int green = night ? 77 + static_cast<int>(stroke.green) : shade_of(mood.key.green);
     const int blue = night ? 116 + static_cast<int>(stroke.blue) : shade_of(mood.key.blue);
-    for (int row = 0; row < kDown; ++row) {
-        const int y = 2 * row + 1 - kDown;
-        for (int column = 0; column < kAcross; ++column) {
-            const int x = 2 * column + 1 - kAcross;
-            const int loss = std::min(234, (2 * x * x + 2 * y * y) / 54);
-            light[row][column] = rgb(red * (256 - loss) >> 8, green * (256 - loss) >> 8, blue * (256 - loss * 3 / 4) >> 8);
+    if (red != base_red_ || green != base_green_ || blue != base_blue_) {
+        base_red_ = red;
+        base_green_ = green;
+        base_blue_ = blue;
+        for (int row = 0; row < kDown; ++row) {
+            const int y = 2 * row + 1 - kDown;
+            for (int column = 0; column < kAcross; ++column) {
+                const int x = 2 * column + 1 - kAcross;
+                const int loss = std::min(234, (2 * x * x + 2 * y * y) / 54);
+                base_[row][column] = rgb(red * (256 - loss) >> 8, green * (256 - loss) >> 8, blue * (256 - loss * 3 / 4) >> 8);
+            }
         }
     }
+    std::memcpy(light, base_, sizeof light);
 }
 
 // Light goes to zero at the rim. Only the part of its disc on screen costs anything, including for a lamp in a neighbouring room.

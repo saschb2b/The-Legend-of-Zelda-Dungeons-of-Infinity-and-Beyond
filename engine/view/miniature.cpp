@@ -62,6 +62,8 @@ void Miniature::release() {
     room_ = nullptr;
     if (land_) graphics_.remove_texture(std::exchange(land_, 0));
     baked_ = -1;
+    width_ = 0;
+    rows_ = 0;
     if (strip_page_) graphics_.remove_texture(std::exchange(strip_page_, 0));
     if (spot_) graphics_.remove_texture(std::exchange(spot_, 0));
 }
@@ -213,11 +215,20 @@ void Miniature::finish() {
     ctr::Lens lens{port.x, port.y, light_.scale, light_.step, light_.light};
     for (int y = 0; y < Light::kHeight; ++y) lens.haze[y] = haze(y);
     if (openings_) {
-        lens.serial = serial_;
-        lens.camera_x = left_;
-        lens.camera_y = top_;
-        lens.owner = this;
-        lens.windows = [](const void* frame, int y, uint32_t* line) { static_cast<const Miniature*>(frame)->windows(y, line, true); };
+        int top = Light::kHeight, bottom = 0;
+        for (size_t i = 0; i < openings_; ++i) {
+            top = std::min(top, std::max(0, beams_[i].top - 2));
+            bottom = std::max(bottom, std::min(Light::kHeight, beams_[i].near_y + 1));
+        }
+        if (bottom > top) {
+            lens.serial = serial_;
+            lens.camera_x = left_;
+            lens.camera_y = top_;
+            lens.window_top = top;
+            lens.window_bottom = bottom;
+            lens.owner = this;
+            lens.windows = [](const void* frame, int y, uint32_t* line) { static_cast<const Miniature*>(frame)->windows(y, line, true); };
+        }
     }
     if (ctr::project_room(lens)) {
         graphics_.set_blending(true);

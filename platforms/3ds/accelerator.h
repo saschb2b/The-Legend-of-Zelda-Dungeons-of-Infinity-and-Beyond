@@ -14,6 +14,7 @@ struct Lens {
     uint32_t haze[224]{};
     int serial = -1;
     float camera_x = 0, camera_y = 0;
+    int window_top = 0, window_bottom = 0;
     const void* owner = nullptr;
     void (*windows)(const void*, int, uint32_t*) = nullptr;
 };
