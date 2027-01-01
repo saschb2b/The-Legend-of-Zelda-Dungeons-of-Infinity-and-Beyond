@@ -4,6 +4,18 @@ The pictures and sounds come from the original game, which the player's device d
 
 `game/additions.txt` lists the additions, what the author changed and added after 1.1.6, which he allowed us to use, then what is ours. `tools/additions.py` checks it, also against the original, and packs it with its files into a ZIP: `additions.txt` first, pictures and sounds stored as they are, shader texts and models deflated. Beside them lie the [languages](TEXT.md) of `game/text`, one file for each. The program reads this file after [the base tables](../../game/base/README.md) and changes the structs of `data/game.h`. From then on nobody has to know what came from where.
 
+## Where the pictures and sounds come from
+
+Run `python3 tools/beyond.py assets` from the root, even before the first build. It reads the base tables and the release additions. It counts every named sprite, sound, font and tileset once. Masks, loose media such as models and setup pictures, and the source pages for other alphabets have their own rows. It cannot see what the renderer draws from code or tell which room uses a picture.
+
+- `python3 tools/beyond.py assets rain` finds a name or file. The numbers are frames or tiles, starting at zero. A volume or speed change leaves the media alone. A picture may be ours while its collision mask still comes from the download.
+- `python3 tools/beyond.py assets --csv > assets.csv` writes one row for each source still in use by each asset. The file names show what the game uses after replacements. Startup still reads the original sheets and checks the sound banks.
+- `python3 tools/beyond.py assets --origin unknown` lists the work still to investigate. The credits name many artists without saying which files each made.
+
+Record a finding in [asset-origins.txt](../../tools/asset-origins.txt). Write the origin, the path to the evidence and the exact paths of the files it covers. For an original slot use `base/sprite/NAME` or `base/sound/NAME`. A new file replacing that slot starts as unknown. Review the evidence when redrawing a file in place. Button pictures get their licence by matching the checksums in their manifest.
+
+Use `beyond` for our own work, `licensed` for others' work with documented permission, `zelda-derived` for adaptations and `nintendo` only with evidence for the specific original. Leave the line out when in doubt. The summary counts an asset with several origins as `mixed`. The source of a file alone cannot establish authorship.
+
 ## The format
 
 An entry begins at the start of a line with its kind and name. Its settings stand below, moved in, with spaces between the words. `#` begins a comment. If the original has an entry of this kind and name, the settings change it. Otherwise it is new and gets the next number behind the original's, in the order of the file. New entries belong at the end of their kind, because numbers may stand in saved games.
