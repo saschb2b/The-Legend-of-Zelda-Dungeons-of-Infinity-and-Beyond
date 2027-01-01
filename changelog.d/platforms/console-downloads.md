@@ -1,1 +1,0 @@
-- **Find New Nintendo 3DS, PlayStation Vita and Wii U on the download page.** When a New 3DS release includes a CIA, scan its QR code in FBI to install Beyond on the HOME Menu. Both launchers use the same saves. The New 3DS now needs less memory to draw the forest at the start of an adventure.
