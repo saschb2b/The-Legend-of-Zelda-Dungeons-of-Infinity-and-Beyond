@@ -1128,6 +1128,9 @@ function Item_Allowed(_ItemClass, _ItemIndex = -1, _From = ItemFrom.Anywhere){
 
 function Item_Get(_ItemClass, _ItemIndex = 0, _Amount = 1){
 
+	// In public play the floor ring already holds the key when its chest or shop animation ends.
+	if(_ItemClass == ItemClass.Key && global.NovaOpenGame != undefined) return true;
+
 	var _GotItem = global.ItemData[_ItemClass].Type == ItemType.Pickup ? Item_Consume(_ItemClass, _ItemIndex, _Amount) : Inventory_Add(_ItemClass, _ItemIndex, _Amount);
 
 	return _GotItem;

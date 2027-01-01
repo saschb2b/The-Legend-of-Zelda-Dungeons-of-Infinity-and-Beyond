@@ -65,6 +65,24 @@ struct Read {
     }
 };
 
+// A recipient's last confirmed room. While a newer checkpoint is in flight,
+// refresh only the tick and the positions of people already visible here.
+class RoomView {
+public:
+    void capture(const Run& run, const Membership& roster, Id who);
+    size_t max_bytes() const { return 4 + fields_.data.size() + 16 * figures_.size(); }
+    Packet packet(const Run& run, Id who) const;
+
+private:
+    struct Figure {
+        Id who;
+        Pose pose;
+    };
+    Write fields_;
+    std::vector<Figure> figures_;
+    uint32_t room_ = 0, arena_ = 0;
+};
+
 struct View {
     uint32_t tick = 0, last = 0, accepted = 0, room = 0, pack = 0, keys = 0;
     bool cleared = false;
