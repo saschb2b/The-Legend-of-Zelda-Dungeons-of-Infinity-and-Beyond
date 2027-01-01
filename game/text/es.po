@@ -4655,17 +4655,12 @@ msgctxt "open.title"
 msgid "Open dungeon"
 msgstr "Mazmorra abierta"
 
-#. Below the trial choices
-msgctxt "open.trial"
-msgid "Local trial. No internet connection."
-msgstr "Prueba local sin internet."
-
 #. While waiting for the host
 msgctxt "open.wait"
 msgid "Looking for a host…"
 msgstr "Buscando anfitrión…"
 
-#. When a trial dungeon cannot be joined
+#. When a dungeon cannot be joined
 msgctxt "open.failed"
 msgid "This dungeon is full or needs a host."
 msgstr "La mazmorra está llena o necesita anfitrión."
@@ -4685,7 +4680,7 @@ msgctxt "open.frost"
 msgid "Frost"
 msgstr "Escarcha"
 
-#. Ask before entering the local trial. Public play is still off.
+#. The local test uses no public service.
 msgctxt "open.consent"
 msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
 msgstr "¿Compartir una mazmorra con otros jugadores en este equipo? Puedes perder el progreso de la prueba. Tus partidas guardadas siguen aparte."
@@ -4695,10 +4690,40 @@ msgctxt "open.team"
 msgid "Join up to three other players for bosses? Choose No to fight alone."
 msgstr "¿Enfrentarte a los jefes con hasta tres personas más? Elige No para luchar en solitario."
 
-#. Separate consent for hosting and backing up. No joins as a guest only.
+#. Third row under Online co-op. Automatic public matching, one line.
+msgctxt "open.find"
+msgid "Find a game"
+msgstr "Buscar partida"
+
+#. Hint below Find a game. No invitation needed, one short line.
+msgctxt "open.find.detail"
+msgid "Up to 32 players. No code needed."
+msgstr "Hasta 32 jugadores. Sin código."
+
+#. Confirm public matchmaking before contacting Epic. Above the privacy notice.
+msgctxt "open.public"
+msgid "Play a temporary game with strangers? They get your player ID and actions. Your regular saves stay separate."
+msgstr "¿Jugar una partida temporal con desconocidos? Reciben tu ID de jugador y tus acciones. Tus partidas guardadas siguen aparte."
+
+#. Ask separately about hosting and keeping a backup. No means guest only.
 msgctxt "open.host"
-msgid "Host or keep a backup? Your device may take over if the host leaves. Choose No to join only as a guest."
-msgstr "¿Alojar o guardar una copia? Tu dispositivo puede tomar el relevo. Elige No para entrar solo como invitado."
+msgid "Host if needed? You can start a game or take over if the host leaves. Choose No to join only as a guest."
+msgstr "¿Ser anfitrión si hace falta? Podrás iniciar una partida o tomar el relevo si el anfitrión se va. Elige No para entrar solo como invitado."
+
+#. A guest found no game. Yes allows starting a new public game.
+msgctxt "open.empty"
+msgid "No host found. Start a game others can join?"
+msgstr "No hay anfitrión. ¿Crear una partida abierta?"
+
+#. Shown after losing a public game without a successor.
+msgctxt "open.ended"
+msgid "The game ended. Your regular save is unchanged."
+msgstr "La partida ha terminado. Tu partida guardada sigue intacta."
+
+#. Pause heading. Number of players in the whole public dungeon, including you.
+msgctxt "open.players"
+msgid "Open dungeon · {count}/32"
+msgstr "Mazmorra abierta · {count}/32"
 
 #. The row where one chooses the language, the first of all options. Behind your word stands the English one, so that somebody finds it who cannot read your language: "Langue / Language"
 msgctxt "options.language"

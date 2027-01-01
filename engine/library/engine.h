@@ -43,7 +43,7 @@
 
 namespace beyond {
 
-namespace dungeon { class Trial; }
+namespace dungeon { class OpenGame; }
 
 struct Engine {
     Engine(Game the_game, Drawing& the_drawing, Mixer& the_mixer, Files& the_files, Input& the_input, Window& the_window, Clock& the_clock,
@@ -105,7 +105,9 @@ struct Engine {
     std::vector<Value> said; // those of them that scripts have asked for and that are always the same (library/said.h)
     const Options& options;
     Session session;
-    std::shared_ptr<dungeon::Trial> open_dungeon;  // only the isolated, staged game can start one
+    std::shared_ptr<dungeon::OpenGame> open_dungeon;
+    bool open_stepped = false;
+    void finish_open_dungeon();  // after the scripts have put back the local players, or after the world stops
     Outfits outfits;
     // Both scripts count the same steps from the host's clock, wherever the guest lives.
     struct SharedTime {

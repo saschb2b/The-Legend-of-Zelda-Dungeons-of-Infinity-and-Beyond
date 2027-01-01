@@ -1,21 +1,21 @@
 # An open dungeon for up to 32 players
 
-**Let strangers open the way and leave you the pleasure of opening your own chest.** Offer three fixed names. The first willing player hosts a new dungeon. Pass it on when the host leaves. The last departure ends it.
+**Find a game without an invitation.** Join an open dungeon automatically, or volunteer to start one. Keep going with a new host when the first one leaves. The last departure ends the run.
 
-**Local trial only.** [Run the game pair](../engine/docs/ONLINE.md#open-dungeon-trial) on Linux in a private loopback network. The first willing arrival hosts. A willing guest can inherit the run. The ordinary [four friends’ adventure](DIRECTION.md#together-up-to-four-in-one-adventure) keeps its own invitations, controls and saves. No public setting is available. The limit of 32 includes the host. A public capacity still needs evidence.
+In an internet build, choose [Online co-op > Find a game](PLATFORMS.md#with-friends). The [four friends’ adventure](DIRECTION.md#together-up-to-four-in-one-adventure) keeps its own invitations and saves. The 32 places include the host. The [local pair](../engine/docs/ONLINE.md#open-dungeon-trial) uses two game processes and up to 30 simulated guests. A full live session has yet to be demonstrated.
 
 ## What runs today
 
-- The staged Online co-op page offers Rain, Ember and Frost. One question covers joining, another covers company in boss rooms, and a third covers hosting and keeping a backup. Each defaults to No. Only the test harness can lend the game the required connected loopback socket.
+- The game asks separately about playing with strangers, company in boss rooms and hosting. Each answer defaults to No. An empty search offers guests a second chance to host. One player runs the adventure. Epic handles discovery, membership, change of owner and relaying. No project game server is required.
 - The [host](../engine/net/open_dungeon.cpp) decides routes, key use, damage, personal claims, purse and stock. Each device builds a floor from the run and floor number, handles its own camera and controls, and shows the other heroes in its room. They cannot push each other. [The game](../game/scripts/NovaOpenDungeon.gml) sends requests from actual pickups, chests, shop offers and doors.
-- The [packet handler](../engine/net/open_peer.cpp) rejects stale visits, owners and revisions. It sends a checkpoint to up to two volunteers every two seconds and on a transaction. If a volunteer exists, a receipt waits for one confirmed copy. A new owner needs a service notice and a loaded copy. A disconnected player cannot appoint themselves by waiting. The service remembers the latest confirmed transaction even when the volunteer who loaded it leaves. If the host then disappears and only a stale copy remains, the trial stops instead of reversing a purchase.
-- A [local service](../engine/tests/net_open_lobby.cpp) assigns seats and forwards messages between game processes. It holds no dungeon. A [separate SDK test](../engine/tests/net_epic_open.h) uses C callbacks for the actual Epic adapter. It supplies authenticated membership snapshots and simulates relay establishment. It never loads an Epic runtime or uses an account.
+- The [packet handler](../engine/net/open_peer.cpp) rejects stale visits, owners and revisions. It sends a checkpoint to up to two volunteers every two seconds and on a transaction. On Epic, a receipt waits for both copies when two volunteers are designated. A new owner needs a service notice and a loaded copy. A disconnected player cannot appoint themselves by waiting. The service remembers the latest confirmed transaction even when the volunteer who loaded it leaves. If the host then disappears and only a stale copy remains, the run stops instead of reversing a purchase.
+- The [loopback service](../engine/tests/net_open_lobby.cpp) and [offline SDK tests](../engine/tests/net_epic_open.h) need no account. A separate [live test](../engine/tests/epic_open.py) requires permission and uses a different bucket.
 
-**Boundaries.** Combat shares damage and clears. Enemy movement, collision and random draws still run on each device. The trial trusts the games to report their offers and attacks. A checkpoint keeps the host’s records, not a complete running copy of every floor or a crashed client’s renderer and script state. In-process returns keep the local player. Cold restoration, landing visits, lending gear, moderation and full public admission remain work for a later trial. The scenes and rules below describe the goal.
+**Boundaries.** Combat shares damage and clears. Enemy movement, collision and random draws still run on each device. The host trusts players to report their offers and attacks. A checkpoint keeps the host’s records, not a complete running copy of every floor or a crashed client’s renderer and script state. The local harness can reconnect an old host in-process. Cold restoration, landing visits, lending gear and moderation remain future work. The scenes and rules below describe the goal.
 
-## One descent
+## One descent we want to support
 
-**The first minute.** Ada opts into public play. Even on a quiet night she sees Rain, Ember and Frost. She picks Rain, agrees to host and steps into the storm. Bea picks Rain too. Ada blasts a hole in the castle wall. Bea slips through first. They fight the same guard. Each opens the chest. Bea takes the stairs while Ada explores.
+**The first minute.** Ada opts into public play. She agrees to host and steps into the storm. Bea chooses Find a game and joins Ada. Ada blasts a hole in the castle wall. Bea slips through first. They fight the same guard. Each opens the chest. Bea takes the stairs while Ada explores.
 
 **A late arrival.** Bea has reached floor 7. Kit starts in the rain. He finds the breach open, the chest still closed for him and the shop’s bow still for sale. At a safe landing he can answer Bea’s call. He sees her stone mark and floor number. His map gives away nothing else.
 
@@ -50,13 +50,13 @@ Keep the existing camera. Fade overlapping bystanders and trim their lights and 
 
 Clients send actions to the host over a separate protocol for public play. The host checks membership, reach, cost and ownership. On joining, send that player’s landing, bag, progress and room at a numbered step, then changes since that step. Send movement only within the room and across active doorways. Confirm purchases, claims and travel reliably, ignoring duplicates. A slow player gets a fresh room copy while others move.
 
-## Keeping Rain on the list
+## Finding a game
 
-Epic Online Services (EOS) [allows 64 lobby members][lobby]. The creator joins automatically. **32 includes the host and 31 guests.** EOS handles search, membership, ownership notices and [peer connections][p2p]. We supply the list and the running game. No always-on game server is needed for this trial.
+Epic Online Services (EOS) [allows 64 lobby members][lobby]. The creator joins automatically. **32 includes the host and 31 guests.** EOS handles search, membership, ownership notices and [peer connections][p2p]. The game chooses a listing and a player runs the dungeon. No always-on game server is needed for this trial.
 
-1. **Look.** Ship the names. Search public lobbies in a bucket for mode, region, wire version and rules. Check a selected name by exact ID separately. Show occupancy when known. Missing lobbies may be full, closing or still indexing (up to three seconds). Offer *Try* while uncertain. Refresh at most every ten seconds. Per user, Epic allows 30 searches, 30 creates, 30 joins and 100 lobby attribute updates per minute. [Back off on throttling][limits]. Keep game traffic out of attributes.
-2. **Two arrive first.** Both request the same [lobby ID override][create] for Rain in that region, separate from friend codes. Only the winner starts a new run with a fresh ID. Publish when ready, with migration enabled. On a collision the other waits and looks up that ID. Never create a second Rain. Verify collisions and ID reuse before relying on them.
-3. **Fill.** One seat per authenticated EOS product user ID, in join order. Recheck capacity on entry. Offer the 33rd another row or manual retry. On disconnect remove the hero and release interactions. Once membership ends, reuse the seat with a new visit number. Returning players need a free seat. Restore their bag, claims and safe landing by identity for this run only.
+1. **Look.** [Search automatically](../engine/net/epic_open.cpp) for the fullest compatible public game with an open place. Use a stable tie break. The three reserved names are internal. No player has to pick one. The [live test](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/actions/runs/53065373438) saw Epic report that a public listing [allowed joining by ID](https://dev.epicgames.com/docs/api-ref/structs/eos-lobby-details-info) even when creation requested it off. The game uses a search result and checks membership with Epic. It never uses an ID to join.
+2. **Two arrive first.** Both volunteers can request the same [lobby ID override][create]. Only the winner starts a new run. On a collision, wait for the service to index the lobby and search again.
+3. **Fill.** One seat per authenticated EOS product user ID, in join order. Recheck capacity on entry. Refuse a 33rd member. On disconnect remove the hero and release interactions. Once membership ends, reuse the seat with a new visit number. Returning players need a free seat. Restore their bag, claims and safe landing by identity for this run only.
 4. **Leave.** One capable survivor can continue alone and welcome new arrivals. The last owner closes admission and checks for arrivals. Hand off if anyone joined, otherwise destroy the lobby and discard the run. After an abrupt last exit show *Checking* until EOS releases the ID. A local timeout cannot free a stale listing.
 
 ### Passing the adventure
@@ -87,12 +87,12 @@ Two Linux games drew every frame at 640 × 480 with Mesa llvmpipe and one softwa
 
 | Games in the hall | Median interval | 95th percentile | Within 33 ms |
 | --- | ---: | ---: | ---: |
-| Two games, host | 34.01 ms | 44.00 ms | 148 of 342 |
-| Two games, guest | 33.41 ms | 42.60 ms | 162 of 342 |
-| Two games and 30 native peers, host | 30.94 ms | 43.68 ms | 220 of 342 |
-| Two games and 30 native peers, guest | 30.39 ms | 42.74 ms | 241 of 342 |
+| Two games, host | 21.70 ms | 23.50 ms | 342 of 342 |
+| Two games, guest | 21.58 ms | 23.24 ms | 342 of 342 |
+| Two games and 30 native peers, host | 23.56 ms | 25.57 ms | 342 of 342 |
+| Two games and 30 native peers, guest | 23.24 ms | 25.01 ms | 341 of 342 |
 
-Both trials missed the goal of 95% within 33 ms. The host’s 95th percentile fell by 0.32 ms with the extra peers and the guest’s rose by 0.14 ms. Two runs on a shared PC cannot distinguish changes this small from other work on the machine. These figures do not set a public capacity.
+Both trials met the goal of 95% within 33 ms on this run. An earlier run on a shared machine missed it, with 95th percentiles between 42.60 and 44.00 ms. The two rendered games share a computer and the extra peers use loopback. A live test would also need to measure the relay and players on different machines.
 
 ## Measured native traffic
 

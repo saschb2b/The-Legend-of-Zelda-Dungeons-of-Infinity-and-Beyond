@@ -22,7 +22,8 @@ GameOverSeq = noone;
 GameOver = false;
 ShowMenu = false;
 Quit = false;
-MenuText[0] = global.NovaExplorer ? Say("menus.explorer.retry") : Say("play.answers.new_game");
+MenuText[0] = global.NovaOpenGame != undefined ? Say("open.find") :
+    (global.NovaExplorer ? Say("menus.explorer.retry") : Say("play.answers.new_game"));
 MenuText[1] = Say("play.over.to_title");
 if(NovaPartyWire_CanQuit()) MenuText[2] = Say("play.over.to_desktop");
 

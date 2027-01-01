@@ -4637,17 +4637,12 @@ msgctxt "open.title"
 msgid "Open dungeon"
 msgstr "צינוק פתוח"
 
-#. Below the trial choices
-msgctxt "open.trial"
-msgid "Local trial. No internet connection."
-msgstr "ניסוי מקומי. בלי חיבור לאינטרנט."
-
 #. While waiting for the host
 msgctxt "open.wait"
 msgid "Looking for a host…"
 msgstr "מחפשים מארח..."
 
-#. When a trial dungeon cannot be joined
+#. When a dungeon cannot be joined
 msgctxt "open.failed"
 msgid "This dungeon is full or needs a host."
 msgstr "הצינוק מלא או שאין לו מארח."
@@ -4667,7 +4662,7 @@ msgctxt "open.frost"
 msgid "Frost"
 msgstr "כפור"
 
-#. Ask before entering the local trial. Public play is still off.
+#. The local test uses no public service.
 msgctxt "open.consent"
 msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
 msgstr "לחלוק צינוק עם שחקנים אחרים במחשב הזה? ההתקדמות בניסוי עלולה להימחק. השמירות הרגילות נשארות בנפרד."
@@ -4677,10 +4672,40 @@ msgctxt "open.team"
 msgid "Join up to three other players for bosses? Choose No to fight alone."
 msgstr "להילחם בבוסים עם עד שלושה שחקנים נוספים? כדי להילחם לבד יש לבחור \"לא\"."
 
-#. Separate consent for hosting and backing up. No joins as a guest only.
+#. Third row under Online co-op. Automatic public matching, one line.
+msgctxt "open.find"
+msgid "Find a game"
+msgstr "חיפוש משחק"
+
+#. Hint below Find a game. No invitation needed, one short line.
+msgctxt "open.find.detail"
+msgid "Up to 32 players. No code needed."
+msgstr "עד 32 שחקנים. אין צורך בקוד."
+
+#. Confirm public matchmaking before contacting Epic. Above the privacy notice.
+msgctxt "open.public"
+msgid "Play a temporary game with strangers? They get your player ID and actions. Your regular saves stay separate."
+msgstr "לשחק משחק זמני עם זרים? הם מקבלים את מזהה השחקן ואת הפעולות שלך. השמירות הרגילות שלך נשארות בנפרד."
+
+#. Ask separately about hosting and keeping a backup. No means guest only.
 msgctxt "open.host"
-msgid "Host or keep a backup? Your device may take over if the host leaves. Choose No to join only as a guest."
-msgstr "לארח או לשמור גיבוי? אם המארח יעזוב, המכשיר שלך עשוי להחליף אותו. כדי להצטרף כאורח בלבד יש לבחור \"לא\"."
+msgid "Host if needed? You can start a game or take over if the host leaves. Choose No to join only as a guest."
+msgstr "לארח במקרה הצורך? אפשר לפתוח משחק או להחליף מארח שעוזב. בחירה בלא מאפשרת להצטרף כאורח בלבד."
+
+#. A guest found no game. Yes allows starting a new public game.
+msgctxt "open.empty"
+msgid "No host found. Start a game others can join?"
+msgstr "לא נמצא מארח. לפתוח משחק שאחרים יוכלו להצטרף אליו?"
+
+#. Shown after losing a public game without a successor.
+msgctxt "open.ended"
+msgid "The game ended. Your regular save is unchanged."
+msgstr "המשחק הסתיים. השמירה הרגילה שלך לא השתנתה."
+
+#. Pause heading. Number of players in the whole public dungeon, including you.
+msgctxt "open.players"
+msgid "Open dungeon · {count}/32"
+msgstr "מבוך פתוח · {count}/32"
 
 #. The row where one chooses the language, the first of all options. Behind your word stands the English one, so that somebody finds it who cannot read your language: "Langue / Language"
 msgctxt "options.language"

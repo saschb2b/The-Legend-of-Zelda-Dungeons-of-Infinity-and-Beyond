@@ -19,7 +19,9 @@ from scene import fill_memory  # noqa: E402
 
 
 def commands(host, cut, fight, late):
-    point = 0 if host else 1 if cut in ('sale', 'hard') else 2
+    point = 1 if cut in ('sale', 'hard') else 2
+    if host:
+        point = -1 if cut == 'return' else 0
     rows = ['1 day 5 10', f'1 call NovaOpen_Fixture 0 1 {point}', '12 play 0', '160 floor 3', '390 safe',
             '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1',
             '425 call NovaOpen_Coins', '460 call NovaOpen_Coins',
@@ -33,20 +35,27 @@ def commands(host, cut, fight, late):
         offset = -82 if host else -16
         rows.extend([f'780 rules probe oEnemy_Popo {offset} 0', '781 rules read oEnemy_Popo.Energy bag.Key',
                      '838 rules read oEnemy_Popo.Energy bag.Key'])
-        if host:
-            rows.append('915 rules read oEnemy_Popo.Energy bag.Key')
-        else:
+        if not host:
             rows.append('782 rules thing Key 0 0 1')
     if not host:
         rows.extend(['840 rules through 8 none', '866 rules hold none', '972 floor 4'])
     if host and late:
-        rows.append('745 call NovaOpen_Admit')
+        rows.extend(['745 call NovaOpen_Admit', '2400 call NovaOpen_Tell'])
     if host and cut == 'return':
         rows.extend(['1040 call NovaOpen_Back', '1170 call NovaOpen_Part'])
     if not host:
-        rows.append('1240 call NovaOpen_Part')
+        if cut == 'return':
+            # Renderers can be several ticks apart. Observe the shared visit and the later exit separately.
+            rows.extend(f'{tick} call NovaOpen_Tell' for tick in range(982, 1370, 5))
+            rows.extend(['1400 call NovaOpen_Tell', '1440 call NovaOpen_Part'])
+        else:
+            rows.append('1240 call NovaOpen_Part')
     for tick in (415, 450, 495, 540, 575, 610, 700, 745, 760, 780, 792, 799, 820, 838, 855, 875, 890, 920, 963, 1110, 1200):
-        rows.append(f'{tick} call NovaOpen_Tell')
+        # In a sale cut the host is already back on the notice when B is pressed.
+        if host and cut == 'sale' and tick > 780:
+            rows.append(f'{tick} state')
+        else:
+            rows.append(f'{tick} call NovaOpen_Tell')
     return '\n'.join(sorted(rows, key=lambda row: int(row.split()[0]))) + '\n'
 
 
@@ -83,16 +92,19 @@ def menus(args, root, env, relay, service):
     home = '60:13:63,68:13:71,76:13:79,84:1:87'
     select = ',104:13:107,112:13:115,140:1:143'
     # Accept the default No, return to the list and go Back before a separate launch chooses Yes.
-    cases = [('ordinary', '', '90', 100), ('decline', select + ',172:1:175,204:0:207', '90,130,160,190,220', 230),
-             ('trial', select + ',172:13:175,180:1:183,224:1:227,260:1:263,292:13:295,300:1:303',
+    cases = [('ordinary', '', '90', 100), ('notice', ',172:1:175', '90,160,190', 200),
+             ('decline', select + ',172:1:175,204:0:207', '90,130,160,190,220', 230),
+             ('trial', select + ',172:13:175,180:1:183,224:1:227,260:13:263,268:1:271',
               '90,130,160,210,248,285,470', 480)]
     for name, buttons, shots, steps in cases:
         folder = root / name
         folder.mkdir()
         (folder / 'options.ini').write_text('[Display]\nHD2D="0"\n')
         states = ''.join(f'{tick} state\n' for tick in shots.split(','))
+        if name == 'notice':
+            states = states.replace('160 state', '120 call NovaOpen_Notice\n160 state')
         (folder / 'nova-stage.txt').write_text('1 day 5 10\n2 menu\n' + states)
-        after = name != 'ordinary'
+        after = name in ('decline', 'trial')
         with bind() as line, (folder / 'output.txt').open('w') as stream:
             line.connect(relay.getsockname())
             settings = env | {'HOME': str(folder), 'XDG_DATA_HOME': str(folder), 'XDG_CONFIG_HOME': str(folder)}
@@ -109,10 +121,16 @@ def menus(args, root, env, relay, service):
         assert '[state] 90 menu together choose off' in text, 'network choice from the title'
         choices = ''.join(line.split(' ', 9)[-1] for line in text.splitlines() if line.startswith('[text] 90 '))
         assert 0 <= choices.find('Invite a friend') < choices.find('Join a friend'), 'Invite then Join'
-        assert ('Open dungeon' in text) == after, 'trial visibility'
+        assert ('Find a game' in choices) == after, 'Find a game requires an available connection'
         if after:
-            assert choices.index('Join a friend') < choices.index('Open dungeon'), 'trial after Join'
+            assert choices.index('Join a friend') < choices.index('Find a game'), 'public choice after Join'
+            assert '32 players' in choices and 'No code needed' in choices, 'capacity and invitation hint'
         assert '[stage] 2 the menu' in text and 'script error' not in text, 'title'
+        if name == 'notice':
+            lines = ' '.join(line.split(' ', 9)[-1] for line in text.splitlines() if line.startswith('[text] 160 '))
+            for required in ('temporary', 'strangers', 'player ID', 'regular saves', 'Epic Online Services', 'network address', 'licenses/EULA.txt'):
+                assert required in lines, 'public notice omits ' + required
+            assert '[state] 190 menu together choose off' in text, 'public consent defaults to No'
         if name == 'decline':
             assert '[state] 190 menu together choose off' in text and '[state] 220 menu home' in text, 'No then Back'
             with selectors.DefaultSelector() as selector:
@@ -120,14 +138,12 @@ def menus(args, root, env, relay, service):
                 assert not selector.select(timeout=0), 'declining must not contact the service'
         if name == 'trial':
             assert '[state] 160 menu together open-ask off' in text, 'separate question'
-            assert '[state] 248 menu together open-team off' in text and '[state] 285 menu together open-host off' in text
-            # Kerning can split a label into separate draw calls, e.g. F and rost.
-            labels = ''.join(line.split(' ', 9)[-1] for line in text.splitlines() if line.startswith('[text] 210 '))
-            assert all(word in labels for word in ('Rain', 'Ember', 'Frost')), 'choice'
+            assert '[state] 210 menu together open-team off' in text and '[state] 248 menu together open-host off' in text
+            assert 'open-rows' not in text, 'automatic matching must not ask for a dungeon name'
             assert '[state] 470 playing;' in text and message(service) == 'members 1 term 1', 'opt-in'
     ordinary = profile(root / 'ordinary')
-    assert Path('Users') in ordinary and ordinary == profile(root / 'decline') == profile(root / 'trial'), 'menu saves'
-    print('Ordinary menu, No then Back, separate questions, three rows, first host and unchanged saves passed.')
+    assert Path('Users') in ordinary and all(ordinary == profile(root / name) for name in ('notice', 'decline', 'trial')), 'menu saves'
+    print('Ordinary menu, public notice, No then Back, separate questions, automatic matching, first host and unchanged saves passed.')
 
 
 def pace(name, log):
@@ -157,6 +173,16 @@ def run(args):
         if args.menu:
             menus(args, root, env, relay, service)
             return
+        # A player starts from an existing menu. Include that profile in the byte comparison on return.
+        initial = root / 'initial'
+        initial.mkdir()
+        (initial / 'nova-stage.txt').write_text('1 day 5 10\n2 menu\n')
+        with (initial / 'output.txt').open('w') as stream:
+            subprocess.run([args.build / 'beyond', '--hidden', '--strict', '--fast', '--screen', args.size,
+                            '--seed', '6', '--saves', initial, '--additions', args.build / 'stage/beyond.pack',
+                            '--together-test', '--through', 'loop', '--steps', '12', args.original], env=env | {
+                                'HOME': str(initial), 'XDG_DATA_HOME': str(initial), 'XDG_CONFIG_HOME': str(initial)},
+                           stdout=stream, stderr=subprocess.STDOUT, check=True, timeout=90)
         games, lines, profiles = [], [], {}
         for name in ('host', 'guest'):
             host = name == 'host'
@@ -167,6 +193,8 @@ def run(args):
             lines.append(line)
             (folder / 'options.ini').write_text(f'[Audio]\r\nMusicVol="0"\r\nSFXVol="0"\r\n[Display]\r\nHD2D="{int(args.hd)}"\r\nHD2DQuality="{int(args.hd)}"\r\n')
             (folder / 'records.ini').write_text('[Previous]\nScore="123"\n')
+            for item in ('Users', 'nova-menu.ini'):
+                (folder / item).write_bytes((initial / item).read_bytes())
             profiles[folder] = profile(folder)
             (folder / 'nova-stage.txt').write_text(commands(host, args.cut, args.fight, args.late))
             output = stack.enter_context((folder / 'output.txt').open('w'))
@@ -174,7 +202,7 @@ def run(args):
                     '--seed', '6' if host else '42', '--saves', folder, '--additions', args.build / 'stage/beyond.pack',
                     '--together-test', '--through', 'loop', *(['--time', '--every-picture'] if args.measure else []),
                     '--shots', '418,540,776,794,876,1200', '--shots-to', folder,
-                    '--steps', '2550' if host and args.late else '1270', args.original]
+                    '--steps', '2550' if host and args.late else '1470' if not host and args.cut == 'return' else '1270', args.original]
             game = stack.enter_context(subprocess.Popen(call, stdout=output, stderr=subprocess.STDOUT,
                 pass_fds=(line.fileno(),), env=env | {'BEYOND_OPEN_TRIAL_FD': str(line.fileno()),
                     'HOME': str(folder), 'XDG_DATA_HOME': str(folder), 'XDG_CONFIG_HOME': str(folder)}))
@@ -237,6 +265,11 @@ def run(args):
         proof = []
         for name in ('host', 'guest'):
             log = (root / name / 'output.txt').read_text(errors='replace')
+            if name == 'host' and args.cut in ('door', 'sale'):
+                final = 780 if args.cut == 'sale' else 2400 if args.late else 1200
+                if args.cut == 'sale':
+                    assert '[state] 1200 menu together choose off' in log, 'Back from the notice'
+                assert f'[open-ended] {final}' in log, 'former host must return to the online menu'
             if args.measure and not (name == 'host' and args.cut == 'hard'):
                 pace(name, log)
             snapshots = {}
@@ -255,9 +288,10 @@ def run(args):
         assert guest[745]['deliveries'] == 2 and guest[745]['purse'] == 10 and guest[745]['potions'] == 1, 'shop delivery'
         assert guest[745]['x'] != guest[780]['x'] and any(guest[n]['sword'] for n in (792, 799)), 'input'
         assert guest[838]['room'] != guest[963]['room'] and any(guest[n]['travel'] for n in (855, 875, 890)), 'door'
-        assert guest[1200]['state'] == guest[1200]['host'] == guest[1200]['members'] == 1, 'survivor'
-        assert guest[1200]['purse'] == 10 and guest[1200]['potions'] == 1, 'receipt replay after transfer'
-        assert guest[1200]['term'] == 2 and guest[1200]['floor'] == 4, 'takeover or stairs'
+        survivor = guest[1400 if args.cut == 'return' else 1200]
+        assert survivor['state'] == survivor['host'] == survivor['members'] == 1, 'survivor'
+        assert survivor['purse'] == 10 and survivor['potions'] == 1, 'receipt replay after transfer'
+        assert survivor['term'] == 2 and survivor['floor'] == 4, 'takeover or stairs'
         if args.fight:
             def read(name, tick):
                 text = (root / name / 'output.txt').read_text(errors='replace')
@@ -267,12 +301,14 @@ def run(args):
             start = read('guest', 781)
             hit, keys = read('guest', 838)
             assert start == (1000, 0) and hit < 1000 and keys == 1, 'guest strike and route key'
-            assert read('host', 915) == (hit, keys), 'guest hit and key must reach the idle host'
+            assert read('host', 838) == (hit, keys), 'guest hit and key must reach the idle host'
             print(f'Both games saw energy {hit} and one shared key.')
         if args.cut == 'return':
             assert not first[1110]['host'] and first[1110]['term'] == 2 and first[1110]['members'] == 2, 'old host returned'
             assert first[1110]['purse'] == 10 and first[1110]['potions'] == 1, 'personal progress after reconnect'
-            assert not guest[1110]['nearby'] and guest[1110]['members'] == 2, 'two occupied floors'
+            assert any(row['state'] == row['host'] == 1 and row['term'] == row['members'] == 2 and
+                       not row['nearby'] and row['floor'] == 4 and row['floor'] != first[1110]['floor']
+                       for row in guest.values()), 'two occupied floors after the handoff'
         if args.cut == 'door':
             assert first[745]['purse'] == 10 and first[745]['potions'] == 1, 'personal stock'
             if args.late:

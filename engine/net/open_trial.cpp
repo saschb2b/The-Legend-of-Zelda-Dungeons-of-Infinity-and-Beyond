@@ -48,9 +48,9 @@ bool Trial::enter(int socket, unsigned row, bool willing) {
 }
 
 void Trial::leave() {
-    if (stopped || leaving_) return;
+    if (stopped || leaving) return;
     if (player.serving() && player.roster().members.size() > 1) {
-        leaving_ = true;
+        leaving = true;
         player.retiring();
     } else {
         send(TestMessage::kLeave, 0);
@@ -75,8 +75,8 @@ void Trial::receive(const Packet& message) {
             const auto who = in.get(), visit = in.get(), willing = in.get();
             if (!who || !visit || willing > 1 || !roster.members.emplace(who, Member{visit, willing == 1}).second) return;
         }
-        if (in.done() && player.notice(roster, alias) && leaving_ && !player.serving()) {
-            leaving_ = false;
+        if (in.done() && player.notice(roster, alias) && leaving && !player.serving()) {
+            leaving = false;
             leave();
         }
     } else if (kind == TestMessage::kRelay) {
@@ -109,7 +109,7 @@ void Trial::step(Pose pose) {
         request.put(player.roster().term);
         send(TestMessage::kTransfer, next, request.data);
     }
-    if (player.expired() || (leaving_ && ++retiring_ >= kReturn)) {
+    if (player.expired() || (leaving && ++retiring_ >= kReturn)) {
         send(TestMessage::kLeave, 0);
         player.offline();
         stopped = true;

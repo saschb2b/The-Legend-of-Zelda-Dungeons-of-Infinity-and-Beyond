@@ -14,6 +14,10 @@ public:
     using Mail = std::pair<Id, Packet>;
     // Keep service time separate from game steps. A missing owner or service freezes the run.
     static bool loaded_packet(const Packet& packet, const Membership& roster, Id from, uint32_t& tick, uint32_t& change);
+    // The local service journals acknowledgments. Without that journal, wait
+    // for every nominated successor before exposing any changed state.
+    void require_all_backups() { all_backups_ = true; }
+    bool loaded(uint32_t revision) const { return revision && revision == copy_revision_; }
     bool notice(const Membership& service, Id local);
     void offline();
     void receive(Id from, const Packet& packet);
@@ -39,6 +43,8 @@ private:
     View view_;
     Action pending_;
     bool connected_ = false, retiring_ = false, expired_ = false, refresh_ = false, waiting_ = false;
+    bool all_backups_ = false;
+    uint32_t copy_revision_ = 0;
     uint32_t frame_ = 0, silent_ = 0, stamp_ = 0, digest_ = 0, confirmed_ = 0;
     std::map<Id, uint32_t> received_;
     std::set<Id> loaded_, acted_;

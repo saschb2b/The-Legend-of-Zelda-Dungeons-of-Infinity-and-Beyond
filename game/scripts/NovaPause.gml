@@ -434,7 +434,8 @@ function NovaCurse_Task() {
 
 function NovaPause_Draw() {
     var layout = NovaPause_Layout();
-    NovaMenu_Heading(Say("menus.paused"));
+    NovaMenu_Heading(global.NovaOpenGame == undefined ? Say("menus.paused") :
+        Say("open.players", {count: beyond_open_info(NovaOpenField.Members)}));
     NovaUI_Panel(NovaMenu_Layout().left, layout.top, 175, layout.height);
     if (Together.places == 0 && NovaTogether_Paired()) {
         var label = Say("together.friend", {name: beyond_net_friend()});

@@ -1,14 +1,15 @@
-// The only entry is the staged, isolated Online co-op trial. The native side also
-// requires its own test socket. No friend name, outfit, user record or save goes over it.
+// A public adventure has its own temporary party and a separate consent.
+// No friend name, outfit, user record or save goes over this connection.
 global.NovaOpenGame = undefined;
+global.NovaOpenReturn = "";
 
 // Same order as dungeon::Act and dungeon::Peer in engine/net.
 enum NovaOpenAct { Breach, Key, Door, Chest, Sale, Drop, Torch, Hit, Clear, Arena, Won, Fall, Help, Finish }
-enum NovaOpenField { Available, State, Run, Term, Host, Nearby, Location, Keys, Pack, Cleared, Receipt, Me, Members }
+enum NovaOpenField { Available, State, Run, Term, Host, Nearby, Location, Keys, Pack, Cleared, Receipt, Me, Members, Local }
 
 function NovaOpen_Start(row, willing, team = false) {
     if (!beyond_open_enter(row, willing)) return false;
-    global.NovaOpenGame = {kept: undefined, pending: undefined, room: -1, regions: {}, row: row, team: team, willing: willing, leaving: false, delivered: 0, victory: false, completed: false};
+    global.NovaOpenGame = {kept: undefined, pending: undefined, room: -1, regions: {}, row: row, team: team, willing: willing, matching: false, leaving: false, delivered: 0, victory: false, completed: false};
     return true;
 }
 
@@ -248,6 +249,12 @@ function NovaOpen_Victory() {
 
 function NovaOpen_Step() {
     var game = global.NovaOpenGame;
+    // A transfer can pause briefly. Leave only when the connection has actually ended.
+    if (!game.leaving && beyond_open_info(NovaOpenField.State) < 0 && instance_exists(oGame) && !instance_exists(oQuit)) {
+        global.NovaOpenReturn = "open-ended";
+        instance_create_layer(0, 0, "System", oQuit, {QuitTo: 1});
+        return;
+    }
     if (!instance_exists(oLink) || !is_struct(global.Level) || global.CurrentRoomIndex < 0 || !is_struct(global.CurrentRoom)) {
         beyond_open_step(0, 0, 0, 0, 0);
         return;

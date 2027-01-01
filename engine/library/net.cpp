@@ -39,10 +39,12 @@ Value allow(Call& call) {
     return {};
 }
 Value invite(Call& call) {
+    if (call.engine().open_dungeon) return {};
     session(call).invite(std::string(call.text(0)), call.engine().world.party.most_apart);
     return {};
 }
 Value join(Call& call) {
+    if (call.engine().open_dungeon) return {};
     Meeting::Code code{};
     int place = 0;
     for (auto& thing : code.things) {
@@ -54,16 +56,19 @@ Value join(Call& call) {
     return {};
 }
 Value answer(Call& call) {
+    if (call.engine().open_dungeon) return {};
     if (call.count() == 2) session(call).answer(call.whole(0), call.yes(1));
     else session(call).answer(call.yes(0));
     return {};
 }
 Value leave(Call& call) {
+    if (call.engine().open_dungeon) return {};
     if (call.count()) session(call).part(call.whole(0));
     else session(call).leave();
     return {};
 }
 Value tell(Call& call) {
+    if (call.engine().open_dungeon) return {};
     session(call).tell(static_cast<uint32_t>(call.int64(0)));
     return {};
 }

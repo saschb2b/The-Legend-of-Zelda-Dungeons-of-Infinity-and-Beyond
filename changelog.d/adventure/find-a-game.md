@@ -1,0 +1,1 @@
+- **Find a game without an invitation.** Choose **Online co-op > Find a game** to join an open dungeon. Volunteer to host and you can start one or take over when the host leaves. Your usual adventures stay separate.

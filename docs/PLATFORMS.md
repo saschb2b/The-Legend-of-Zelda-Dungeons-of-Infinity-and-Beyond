@@ -120,7 +120,11 @@ New Nintendo 3DS supports one player only.
 
 **Touch buttons with a controller.** Tap during play to bring back the buttons. Tapping a menu still chooses what you touch. On Android the screen and your controller play the same hero. Press a button or push a stick on your controller to hide the touch buttons again. A friend can join with another controller. On other touch screens a friend can also join by using the touch buttons while you play with the controller.
 
-**On separate devices**, up to four of you can play. Everyone needs the same version. Open **Online co-op** in the main menu to play on your home network or over the internet. If the menu says **LAN co-op**, everyone must be on the same home network.
+**Looking for a group?** In an internet build, choose **Online co-op > Find a game**. Up to 32 people can play together, including the host. You don’t need a code. Decide whether to team up for bosses and whether you can host. Choose **Yes** to hosting if you're happy to start a dungeon or take over when someone leaves. Choose **No** to join as a guest. If no host is available you can still start a game from there.
+
+A volunteer with a current copy can keep the dungeon going after the host leaves. Without one the run ends and progress is lost. Other players receive your actions and a player ID. Your regular saves, name, music and custom outfit stay on your device.
+
+**With a private invitation**, up to four of you can play on separate devices. Everyone needs the same version. Open **Online co-op** in the main menu to play on your home network or over the internet. If the menu says **LAN co-op**, everyone must be on the same home network.
 
 **Only Split-screen co-op?** This edition has no network play. In the browser and on Xbox you can play together on one device. For separate devices, [download the game](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest) on each one. For internet play, use the Windows, macOS or Linux download.
 
