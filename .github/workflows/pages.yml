@@ -8,7 +8,7 @@ concurrency:
 on:
   workflow_dispatch:
   pull_request:
-    paths: [.github/workflows/pages.yml, platforms/site.py, platforms/browser/**, web/**, tests/platforms/*.mjs]
+    paths: [.github/workflows/pages.yml, platforms/site.py, platforms/browser/**, web/**, game/text/site.*.json, tests/platforms/*.mjs]
 permissions:
   actions: read
   contents: read
@@ -46,16 +46,21 @@ jobs:
           version=${version#v}
           git worktree add --detach .build/game "$tag"
           python3 .build/game/platforms/build.py web --version "$version"
-          # Keep each Apple link on the last published package until its replacement arrives.
+          # Keep each late package on its last published version, even if a visitor cannot reach the API.
           if [ "$tag" != HEAD ]; then
             gh api 'repos/{owner}/{repo}/releases?per_page=100' > .build/releases.json
             newest() {
               jq -er --arg file "Dungeons-of-Infinity-and-Beyond-$1" '
                 [.[] | select(.draft == false and .prerelease == false)
-                 | select(any(.assets[]; .name == $file and .state == "uploaded"))][0].tag_name' .build/releases.json
+                 | select(any(.assets[]; .name == $file and .state == "uploaded"))][0].tag_name // ""' .build/releases.json
             }
             ios=$(newest iOS.ipa)
             mac=$(newest macOS.dmg)
+            [[ -n "$mac" && -n "$ios" ]]
+            for entry in "N3DS:3DS.zip" "CIA:3DS.cia" "VITA:Vita.vpk" "WIIU:WiiU.zip"; do
+              latest=$(newest "${entry#*:}")
+              export "${entry%:*}_VERSION=${latest#v}"
+            done
             gh release download "$ios" --pattern '*-iOS.ipa' --dir .build/ios
             export MAC_VERSION="${mac#v}"
           fi

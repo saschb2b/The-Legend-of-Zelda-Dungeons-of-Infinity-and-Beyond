@@ -36,14 +36,14 @@
     : link.closest('section[id]')?.id;
   // The device that the visitor has chosen beside this link
   const chosen = link => link.closest('section')?.querySelector('[name=platform]:checked')?.value;
-  const OUTSIDE = [[/PLATFORMS|pre-releases/, 'guide'], [/\/releases/, 'releases'], [/\/issues/, 'issues'], [/CHANGELOG/, 'changelog'],
+  const OUTSIDE = [[/PLATFORMS|WIIU\.md|pre-releases/, 'guide'], [/\/releases/, 'releases'], [/\/issues/, 'issues'], [/CHANGELOG/, 'changelog'],
     [/^https:\/\/github\.com/, 'github']];
 
   /** The event for a link by where it leads, or nothing if nobody needs to know. */
   function meaning(link) {
     const {hash, href, hostname, pathname, protocol} = link;
     const file = pathname.split('/').pop();
-    if (/\.(zip|apk|exe|dmg|AppImage|nro)$/.test(file) && chosen(link)) {
+    if (/\.(zip|apk|exe|dmg|AppImage|nro|vpk|cia)$/.test(file) && chosen(link)) {
       return ['download', {file, version: pathname.match(/\/releases\/download\/v([^/]+)/)?.[1] || version}];
     }
     if (pathname.endsWith('/play/')) return ['go-play'];

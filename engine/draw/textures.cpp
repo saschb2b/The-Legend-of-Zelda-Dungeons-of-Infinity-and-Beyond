@@ -91,6 +91,12 @@ int Graphics::add_empty_texture(int width, int height, bool small, bool comes_ag
     Texture& texture = textures_[slot];
     if (keeps_ && !comes_again) texture.copy.resize(static_cast<size_t>(texture.width) * static_cast<size_t>(texture.height) * (small ? 2 : 4));
     make_texture(texture, nullptr);
+#if defined(__3DS__)
+    if (!flat_->images_[texture.name].texture) {
+        remove_texture(number_of(static_cast<int>(slot)));
+        return 0;
+    }
+#endif
     return number_of(static_cast<int>(slot));
 }
 

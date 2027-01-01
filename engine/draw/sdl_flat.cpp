@@ -97,6 +97,12 @@ void draw_tiles(SDL_Renderer* renderer, SDL_Texture* image, const SDL_Vertex* ve
         const SDL_Vertex* quad = vertices + at;
         const auto& a = quad[0];
         const auto& c = quad[2];
+#if defined(__3DS__)
+        if (at && std::memcmp(&a.color, &quad[-4].color, sizeof a.color)) {
+            SDL_SetTextureColorMod(image, a.color.r, a.color.g, a.color.b);
+            SDL_SetTextureAlphaMod(image, a.color.a);
+        }
+#endif
         const int ax = static_cast<int>(std::lround(a.tex_coord.x * static_cast<float>(width)));
         const int ay = static_cast<int>(std::lround(a.tex_coord.y * static_cast<float>(height)));
         const int cx = static_cast<int>(std::lround(c.tex_coord.x * static_cast<float>(width)));
@@ -158,6 +164,7 @@ void SdlFlat::make(Graphics::Texture& texture, const void* pixels, bool surface)
     image.texture.reset(SDL_CreateTexture(renderer_, small ? SDL_PIXELFORMAT_RGB565 : SDL_PIXELFORMAT_RGBA32,
                                           surface ? SDL_TEXTUREACCESS_TARGET : SDL_TEXTUREACCESS_STATIC, all.width, all.height));
     if (!image.texture) {
+        texture.framebuffer = 0;  // A failed surface must not accept a drawing target.
         log_line("SDL: cannot make a %d x %d texture: %s", all.width, all.height, SDL_GetError());
         return;
     }
@@ -246,10 +253,21 @@ uint32_t SdlFlat::colours(uint32_t source, uint32_t table, const std::array<floa
     return page;
 }
 
+#if defined(__3DS__)
+// The tile page and its temporary PNG fit together while the heap is still in large pieces. By the time the
+// first room opens, even ten free megabytes can be too fragmented for the four-megabyte SDL texture.
+// Count it in the same budget and evict it last. No extra copy or permanent reservation outside the cache.
+void SdlFlat::prepare_tiles(Graphics& graphics, int texture) {
+    auto& flat = *graphics.flat_;
+    const auto& page = graphics.textures_[graphics.slot_of(texture)];
+    if (flat.picture(page, false)) flat.images_[page.name].last = UINT64_MAX;
+}
+#endif
+
 // Discard pages before decoding the next. Surfaces and pictures made by scripts are never evicted.
 SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
     Image& image = images_[texture.name];
-    image.last = ++clock_;
+    if (image.last != UINT64_MAX) image.last = ++clock_;
     if (image.texture || !image.decode) return image.texture.get();
     const size_t bytes = texture.bytes() * (heart ? kHearts : 1);
     while (pages_ && pages_ + bytes > kBudget) {
@@ -423,6 +441,12 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
         for (uint32_t i = 0; i < count; i++) {
             const Vertex& v = source[base + i];
             auto tint = pixel ? SDL_Color{255, 255, 255, alpha} : colour_of(v.colour);
+#if defined(__3DS__)
+            if (command.block && pixel) {
+                tint = colour_of(v.colour);
+                tint.a = alpha;
+            }
+#endif
             if (name == "shd_NovaLogo") tint = {255, 255, 255, static_cast<Uint8>(tint.r * tint.a / 255)};
             float u = std::clamp(v.u, 0.0f, 1.0f);
             if (heart) {

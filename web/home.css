@@ -216,6 +216,12 @@ a:is(.rain,.street){grid-area:span 5/span 12}
 .install h3{font:600 clamp(1.5rem,1.2rem + 1vw,2.1rem)/1.15 Cinzel,serif;color:var(--cream)}
 .install p{margin:14px 0 24px;max-width:36em;text-wrap:pretty}
 .install .note{margin:26px 0 0}
+.install{min-width:0;overflow-wrap:anywhere}
+#fbi{display:flex;align-items:center;gap:14px 28px;flex-wrap:wrap;margin:0 0 26px}
+#fbi canvas{max-width:100%;height:auto;image-rendering:pixelated}
+#fbi div{flex:1 1 12rem;max-width:21em}
+#fbi strong{color:var(--gold)}
+#fbi p{margin:4px 0 10px}
 
 footer{position:relative;font-size:.92em;color:#a9b6b6;overflow:hidden}
 /* The place of the title, where every adventure begins */
