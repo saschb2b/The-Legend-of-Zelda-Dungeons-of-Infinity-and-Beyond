@@ -48,12 +48,14 @@ int soft_spot(Graphics& graphics) {
 
 }  // namespace
 
-Miniature::Miniature(World& world, Graphics& graphics, Picture& picture, const RoomModels& rooms, Things& things)
-    : world_(world), graphics_(graphics), picture_(picture), rooms_(rooms), things_(things) {}
+Miniature::Miniature(World& world, Graphics& graphics, Picture& picture, RoomModels& rooms, Things& things, TiltedCamera& camera)
+    : world_(world), graphics_(graphics), picture_(picture), rooms_(rooms), things_(things), eye_(camera) {}
 
 Miniature::~Miniature() { release(); }
 
 void Miniature::release() {
+    rooms_.clear();
+    room_ = nullptr;
     for (Cached& cached : floors_) {
         if (cached.surface) graphics_.remove_texture(cached.surface);
         cached = {};
@@ -97,27 +99,34 @@ bool Miniature::begin() {
             return false;
         }
     }
+    if (!world_.room.drawn) rooms_.clear();
+    room_ = rooms_.outline();
+    if (!room_) return false;
+    eye_.aim(RoomModels::rim(*room_));
+    eye_.look_at(0, 0);
+    light_.aim(eye_);
     things_.begin();
     left_ = camera->x;
     top_ = camera->y;
     for (int map = 0; map < Tiles::kMaps; ++map) maps_[map] = level.find_map(map);
     count_ = 0;
     finished_ = false;
-    if (!world_.room.drawn || floor_ != level.floor()) {
+    if (serial_ != room_->serial) {
+        serial_ = room_->serial;
         for (auto& cached : floors_) cached.frame = -1;
         floor_ = level.floor();
     }
-    const bool night = level.first(things_.intro()) != nullptr;
+    rain_ = level.first(things_.intro()) != nullptr;
     dark_ = level.is_dark(level.here()) && read_whole(globals.find("GlobalLighting"), 1);
-    light_.begin(floor_, night, dark_, read_whole(globals.find("NovaDarkRooms"), 0));
+    light_.begin(floor_, rain_, dark_, read_whole(globals.find("NovaDarkRooms"), 0));
+    daylight();
     lights(level.here());
     if (level.next() >= 0) lights(level.next());
-    if (night) {
-        // The storm already draws its blue curtain. Keep a little light in its opening around the traveller.
+    if (rain_) {
         if (const Instance* hero = level.first(things_.link())) {
-            const float x = hero->x - left_, y = Light::down(hero->y - top_) - 5;
-            light_.lamp(static_cast<int>(x), static_cast<int>(y), 74, 160, 120, 84);
-            if (count_ < glows_.size()) glows_[count_++] = {x, y, 55, 0xff0a1f30u};
+            const float x = hero->x - left_, y = down(hero->y - top_) - 5;
+            light_.lamp(static_cast<int>(x), static_cast<int>(y), 70, 141, 98, 36);
+            if (count_ < glows_.size()) glows_[count_++] = {x, y, 38, 0xff061534u};
         }
     }
     if (dark_) lamp(globals.find("LinkLight_Pos"), globals.find("LinkLight_RGB"), 0, true);
@@ -137,11 +146,17 @@ void Miniature::lamp(const Value* at, const Value* colour, int first, bool carri
     const float r = number(colour, 0), g = number(colour, 1), b = number(colour, 2), strength = std::max({r, g, b});
     const float width = number(at, 2);
     if (strength < 0.02f || width < 0.02f) return;
-    const float x = number(at, 0) - left_, y = Light::down(number(at, 1) - top_);
-    const float reach = std::min(128.0f, width * (dark_ ? 64 : 34));
+    const float at_x = number(at, 0), at_y = number(at, 1);
+    float x = at_x - left_, y = down(at_y - top_, carried ? standing(x, at_y - top_, false) : 0);
+    Vector flame;
+    if (!carried && width > 1.2f && rooms_.find_flames(*room_, at_x, at_y, flame)) {
+        x = static_cast<float>(flame.x) - left_;
+        y = down(static_cast<float>(flame.y) - top_, static_cast<float>(flame.z)) - 3;
+    }
+    const float reach = std::min(128.0f, width * (dark_ ? 41 : 31));
     if (x + reach < 0 || x - reach >= Light::kWidth || y + reach < 0 || y - reach >= Light::kHeight) return;
     const bool warm = carried || (strength - std::min({r, g, b}) < 0.1f && width > 1.2f);
-    const float power = dark_ ? 480 : 190;
+    const float power = carried ? 249 : dark_ ? 325 : 181;
     const auto scale = [power](float value) { return static_cast<int>(std::clamp(power * value, 0.0f, 340.0f)); };
     light_.lamp(static_cast<int>(x), static_cast<int>(y), static_cast<int>(reach), scale(r), scale(g * (warm ? 0.76f : 1)), scale(b * (warm ? 0.52f : 1)));
     if (count_ < glows_.size()) {
@@ -149,6 +164,30 @@ void Miniature::lamp(const Value* at, const Value* colour, int first, bool carri
         const uint32_t ink = channel(r) | (channel(g * (warm ? 0.55f : 1)) << 8) | (channel(b * (warm ? 0.23f : 1)) << 16);
         glows_[count_++] = {x, y, std::min(26.0f, reach * 0.45f), ink | 0xff000000u};
     }
+}
+
+float Miniature::down(float y, float height) const {
+    return static_cast<float>(eye_.project(128, y, height).y);
+}
+
+float Miniature::standing(float x, float y, bool low) const {
+    const Relief& relief = room_->relief;
+    if (!relief.walls) return low ? kLowerFloor : 0;
+    return static_cast<float>(relief.height_at(left_ + x, top_ + y, low));
+}
+
+// Let the original Draw event run once. As on the other surfaces, keep its opening fade and light the storm in the view.
+void Miniature::curtain(Layer& layer, const Element& element) {
+    inside_ = true;
+    graphics_.begin_recording();
+    picture_.draw_element(layer, element);
+    graphics_.end_recording();
+    inside_ = false;
+    const auto alpha = static_cast<uint32_t>(std::clamp(read_number(element.instance->find(world_.memory.names.number("DarkScreenAlpha")), 0), 0.0, 1.0) * 255);
+    if (!alpha) return;
+    const auto plain = graphics_.plain();
+    const float u[] = {plain.u, plain.u, plain.u, plain.u}, v[] = {plain.v, plain.v, plain.v, plain.v};
+    quad(graphics_.quads(1, plain.texture), left_, top_, left_ + Light::kWidth, top_ + Light::kHeight, alpha << 24, u, v);
 }
 
 void Miniature::spot(float x, float y, float width, float height, uint32_t ink) {
@@ -171,22 +210,25 @@ void Miniature::finish() {
     for (int first = 0; first < Light::kHeight; first += kRows) {
         graphics_.submit();
         graphics_.read_sent(target, {port.x, port.y + first, Light::kWidth, kRows}, reinterpret_cast<uint8_t*>(strip_));
-        for (int row = 0; row < kRows; ++row) light_.illuminate(first + row, strip_[row]);
+        for (int row = 0; row < kRows; ++row) {
+            uint32_t* pixels = strip_[row];
+            light_.illuminate(first + row, pixels);
+            light_.project(first + row, pixels);
+            shine(first + row, pixels);
+        }
         graphics_.fill_texture(strip_page_, 0, kRows, strip_);
         picture(graphics_, strip_page_, 0, static_cast<float>(first), Light::kWidth, kRows, 0xffffffffu);
-    }
-    graphics_.set_filter(true);
-    graphics_.set_blending(true);
-    graphics_.set_blend_mode(1);
-    for (size_t i = 0; i < count_; ++i) {
-        const Glow& glow = glows_[i];
-        spot(glow.x, glow.y, glow.radius * 2, glow.radius * 2, glow.ink);
     }
     graphics_.set_settings(saved);
 }
 
 bool Miniature::take(Layer& layer, const Element& element) {
-    if (inside_ || finished_) return false;
+    if (inside_) return false;
+    if (rain_ && element.kind == Element::kInstance && element.instance->object == things_.intro()) {
+        curtain(layer, element);
+        return true;
+    }
+    if (finished_) return false;
     if (element.kind == Element::kTileMap) {
         TileMapThing& map = *element.tile_map;
         if (map.tile_width != kTile || map.tile_height != kTile) return false;
@@ -200,17 +242,20 @@ bool Miniature::take(Layer& layer, const Element& element) {
     Instance& instance = *element.instance;
     const ThingType& type = things_.type_of(instance);
     // The sorter calls back for each figure. Keep nested drawings by a figure together at its feet.
-    if (type.kind == ThingType::kSorter || type.kind == ThingType::kSky || type.kind == ThingType::kCover || instance.object == things_.intro()) return false;
+    if (type.kind == ThingType::kSorter || type.kind == ThingType::kSky || type.kind == ThingType::kCover) return false;
     const float x = instance.x - left_, y = instance.y - top_;
+    // A room-sized drawing in a different room already lies outside the game camera. Projecting
+    // its distant origin as if it were the foot of a figure can bring that whole room back in.
+    if (x < -64 || x > 320 || y < -64 || y > 288) return false;
     const bool low = things_.is_on_lower(instance);
-    const float to = Light::down(y, low ? -Light::kLower : 0);
+    const float to = down(y, standing(x, y, low));
     if (type.casts && type.kind == ThingType::kStanding && instance.image_alpha > 0 && x > -16 && x < 272 && y > -16 && y < 240) {
         const auto saved = graphics_.settings();
         graphics_.set_shader(-1);
         graphics_.set_blend_mode(0);
         graphics_.set_filter(true);
         // The soft end falls away from the closest flame. The dark end stays at the foot.
-        float side = 4, reach = 2, nearest = 72 * 72;
+        float side = 5, reach = 3, nearest = 84 * 84;
         for (size_t i = 0; i < count_; ++i) {
             const float dx = x - glows_[i].x, dy = to - glows_[i].y;
             const float distance = dx * dx + dy * dy;
@@ -219,12 +264,21 @@ bool Miniature::take(Layer& layer, const Element& element) {
             side = std::clamp(dx * 0.18f, -7.0f, 7.0f);
             reach = std::clamp(dy * 0.11f, -4.0f, 4.0f);
         }
-        spot(instance.x + side, top_ + to + reach, 28, 12, 0x762c130du);
-        spot(instance.x, top_ + to, 17, 7, 0xa0180e09u);
+        spot(instance.x + side, top_ + to + reach, 34, 15, 0xa62c130du);
+        spot(instance.x, top_ + to, 21, 8, 0xd0180e09u);
         graphics_.set_settings(saved);
     }
     const auto before = graphics_.matrix(Graphics::kView);
     auto view = before;
+    // A card sees just the scale at its feet. Undo the sideways lean of the rows above them.
+    if (type.kind == ThingType::kStanding) {
+        const float scale = light_.width_at(to);
+        const float lean = (128 - x) * light_.step;
+        view.at[4] += lean;
+        view.at[12] -= lean * instance.y;
+        view.at[5] *= scale;
+        view.at[13] -= (scale - 1) * instance.y;
+    }
     view.at[13] += to - y;
     graphics_.set_matrix(Graphics::kView, view);
     inside_ = true;
@@ -234,22 +288,23 @@ bool Miniature::take(Layer& layer, const Element& element) {
     return true;
 }
 
-// Lay each visible cell in the same order as the game. The two planes meet at the risers.
-// A north wall is three tiles high. Each row gives up three pixels of height to the next,
-// so the last stone ends exactly on the projected floor and the cap can sit above it.
+// The map supplies the material. The camera supplies the two ends of each row, joined before the lens
+// brings the columns together. A standing piece has the scale of its foot all the way up.
 void Miniature::tiles(Layer& layer, TileMapThing& tiles, int map) {
     const TileMap& grid = tiles.map;
     const TileSet& set = grid.set();
     const float x = layer.x + tiles.x, y = layer.y + tiles.y;
     const int first = std::max(0, static_cast<int>(std::floor((left_ - x) / kTile)));
     const int last = std::min(grid.columns(), static_cast<int>(std::ceil((left_ + Light::kWidth - x) / kTile)));
-    const int start = std::max(0, static_cast<int>(std::floor((top_ - y) / kTile)));
-    const int end = std::min(grid.rows(), static_cast<int>(std::ceil((top_ + Light::kHeight - y) / kTile)));
+    const int start = std::max(0, static_cast<int>(std::floor((top_ - y) / kTile)) - 4);
+    const int end = std::min(grid.rows(), static_cast<int>(std::ceil((top_ + Light::kHeight - y) / kTile)) + 6);
     if (first >= last || start >= end) return;
     const bool pit = map == Tiles::kMaps, low = pit || Tiles::plane_of(map) == Props::kLower;
     const auto use = pit ? Sheet::kFloor : Tiles::use_of(map);
     const int frame = set.frame_at(picture_.time());
-    Cached* cached = map == Tiles::kFloor ? &floors_[0] : map == Tiles::kFloorLower ? &floors_[1] : map == Tiles::kCeiling ? &floors_[2] : nullptr;
+    const int front = rain_ ? Tiles::kHighest : room_->snows ? Tiles::kWaterLower : Tiles::kCeiling;
+    const int back = rain_ ? Tiles::kWater : Tiles::kFloorLower;
+    Cached* cached = map == Tiles::kFloor ? &floors_[0] : map == back ? &floors_[1] : map == front ? &floors_[2] : nullptr;
     const auto show = [&] {
         const auto saved = graphics_.settings();
         graphics_.set_shader(-1);
@@ -271,47 +326,68 @@ void Miniature::tiles(Layer& layer, TileMapThing& tiles, int map) {
         quad(corners_.data() + old, left, top, left + kTile, bottom, ink, u, v);
     };
     for (int row = start; row < end; ++row) {
-        const float at = top_ + Light::down(y + static_cast<float>(row * kTile) - top_, low ? -Light::kLower : 0);
+        const float depth = y + static_cast<float>(row * kTile) - top_;
+        const float z = low ? kLowerFloor : 0;
+        const float at = top_ + down(depth, z), next = top_ + down(depth + kTile, z);
+        const float cap = top_ + down(depth, kWallHeight), end_cap = top_ + down(depth + kTile, kWallHeight);
+        if (next < top_ && use != Sheet::kWall) continue;
         for (int column = first; column < last; ++column) {
             const uint32_t tile = static_cast<uint32_t>(grid.get(column, row));
             float u[4], v[4];
             if (!tile || !set.find(tile, frame, u, v)) continue;
             moving = moving || set.moving[tile & kTileNumber];
             const float left = x + static_cast<float>(column * kTile);
-            float top = at, foot = at + 7;
+            float top = at, foot = next;
             const int px = static_cast<int>(left - left_), py = static_cast<int>(at - top_);
-            uint32_t ink = low ? 0xffe6d3c4u : 0xffffffffu;
+            uint32_t ink = low ? 0xffd9cabeu : 0xffffffffu;
             const bool edge = row + 1 == end || grid.get(column, row + 1) <= 0;
             if (map == Tiles::kCeiling) {
-                top -= Light::kWall;
-                foot -= Light::kWall;
-                ink = 0xffd0bdb4u;
+                top = cap;
+                foot = end_cap;
+                ink = 0xff3d3027u;
             } else if (use == Sheet::kWall && Sheet::is_wall(tile)) {
                 const int mark = Sheet::wall_mark(tile, low) - WallMark::kStraight;
                 if (mark >= 0 && mark / 6 == WallMark::kNorth) {
-                    const int rise = Light::kWall - (mark % 6 / 2) * 3;
-                    top -= static_cast<float>(rise);
-                    foot = top + 10;
-                    if (rise == 3) light_.shade(px + 2, py + 7, 8, 6, 70);
+                    const int course = mark % 6 / 2;
+                    const float base = depth + static_cast<float>((3 - course) * kTile);
+                    const float crown = down(base - kTile, low ? 0 : kWallHeight);
+                    const float span = (down(base, z) - crown) / 3;
+                    top = top_ + crown + span * static_cast<float>(course);
+                    foot = top + span;
+                    if (course == 2) light_.shade(px + 2, py + 7, 8, 8, 93);
                 } else if (mark >= 0 && mark / 6 == WallMark::kWest) {
-                    ink = 0xffc7b2abu;
-                    if (mark % 6 >= 4) light_.shade(px + 8, py + 2, 6, 7, 64);
+                    ink = 0xffa99088u;
+                    if (mark % 6 >= 4) light_.shade(px + 8, py + 2, 8, 9, 93);
+                } else if (mark >= 0 && mark / 6 == WallMark::kEast) {
+                    if (mark % 6 >= 4) light_.shade(px - 5, py, 5, 9, 56);
                 }
             } else if (use != Sheet::kFloor) {
                 const Prop prop = rooms_.sheet().prop(tile, use);
-                if (prop.stands() || prop.shape == Prop::kFront) {
-                    top -= static_cast<float>(prop.rows);
-                    foot = top + 8;
-                    if (prop.rows == 1) light_.shade(px + 3, py + 6, 8, 5, 65);
+                if (prop.shape == Prop::kStairs) {
+                    const float center = left - left_ + 4;
+                    top = top_ + down(depth, standing(center, depth + 0.1f, low));
+                    foot = top_ + down(depth + kTile, standing(center, depth + 7.9f, low));
+                } else if (prop.stands() || prop.shape == Prop::kFront) {
+                    const float rows = static_cast<float>(std::max(1, static_cast<int>(prop.rows)));
+                    const float floor = down(depth + rows * kTile, z);
+                    const float size = kTile * light_.width_at(floor);
+                    top = top_ + floor - rows * size;
+                    foot = top + size;
+                    if (prop.rows == 1) light_.shade(px + 4, py + 4, 8, 8, 94);
                 } else if (prop.is_top()) {
-                    top -= static_cast<float>(prop.rows);
-                    foot -= static_cast<float>(prop.rows);
+                    top -= static_cast<float>(prop.rows) * 2;
+                    foot -= static_cast<float>(prop.rows) * 2;
                 }
             }
-            if (edge && (map == Tiles::kFloor || map == Tiles::kCeiling || map == Tiles::kFloorLower)) {
-                // A vertical return on the exposed edge. Borrow the material, including any transparency, from that same tile.
-                add(left, foot, foot + (map == Tiles::kCeiling ? Light::kWall : Light::kLower), 0xff83605au, u, v);
+            if (map == Tiles::kWalls && rooms_.sheet().prop(tile, use).shape == Prop::kLow) {
+                top -= 4;
+                add(left, foot - 4, foot + 2, 0xff694537u, u, v);
+                foot -= 4;
             }
+            if (edge && map == Tiles::kFloor) {
+                add(left, foot, top_ + down(depth + kTile, kLowerFloor), 0xff735040u, u, v);
+            }
+            if (foot <= top_ || top >= top_ + Light::kHeight) continue;
             add(left, top, foot, ink, u, v);
         }
     }
@@ -320,12 +396,13 @@ void Miniature::tiles(Layer& layer, TileMapThing& tiles, int map) {
     if (!block) block = graphics_.add_block();
     graphics_.fill_block(block, corners_.data(), static_cast<int>(corners_.size() / 4));
     // Tile and animation changes invalidate only their own layer. Draw events still run in the same order every time.
-    if (cached && corners_.size() >= 4 * 80) {
+    if (cached && (corners_.size() >= 4 * 80 || map == Tiles::kCeiling)) {
         if (!cached->surface) cached->surface = graphics_.add_surface(Light::kWidth, Light::kHeight);
         if (graphics_.set_target(cached->surface)) {
             graphics_.set_view(left_, top_, Light::kWidth, Light::kHeight, {0, 0, Light::kWidth, Light::kHeight});
             graphics_.clear(0);
             graphics_.draw_block(block, set.texture);
+            season(map);
             graphics_.reset_target();
             *cached = {cached->surface, set.texture, tiles.id, frame, x - left_, y - top_, grid.changes(), moving};
             show();

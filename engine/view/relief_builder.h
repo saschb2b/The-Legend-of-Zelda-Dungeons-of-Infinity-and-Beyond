@@ -25,6 +25,7 @@ public:
     void set_doors(std::vector<Door> doors) { doors_ = std::move(doors); }  // through which one sees its walls open
     void stand_in_stone() { in_stone_ = true; }  // The room has solid stone around it, as high as its low walls (wall_mass.h)
     void spare_hidden() { spares_ = true; }      // What an eye above never sees of the walls of a house goes into Relief::hidden.
+    Relief outline();  // the same walls and steps, without making the meshes or their materials
     bool step();  // false if nothing was left to do
     Relief take() { return std::move(relief_); }
 
@@ -42,6 +43,8 @@ private:
     };
 
     void look_around();
+    void lower_walls();
+    void raise_walls();
     bool is_only_lower() const;
     bool is_buried(int column, int row) const;
     bool is_doorway(int column, int row, bool across) const;

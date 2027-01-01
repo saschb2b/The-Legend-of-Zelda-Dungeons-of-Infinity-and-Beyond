@@ -13,6 +13,7 @@
 #include "view/arcade_scenes.h"
 #include "view/height_map.h"
 #include "view/relief.h"
+#include "view/relief_builder.h"
 #include "view/things.h"
 #include "view/wall_faces.h"
 #include "view/wall_stones.h"
@@ -369,14 +370,25 @@ void test_wall_behind_low_one() {
     check(kind(14, 22) == Walls::kEmpty && kind(14, 23) == Walls::kHigh && kind(16, 23) == Walls::kHigh && kind(17, 23) == Walls::kEmpty, "from right behind it on");
 }
 
-Relief with_stairs() {
+Relief with_stairs(bool outline = false) {
     Rows rows = two_floors();
     for (size_t row = 12; row < 15; row++) rows[row] = "######%%%%%%%%____%%%%%%%%######";
-    return build(rows, {{14 * kTile, 12 * kTile, 4 * kTile, true}});
+    const Stairs flight{14 * kTile, 12 * kTile, 4 * kTile, true};
+    if (outline) return ReliefBuilder(read(rows), {flight}, false).outline();
+    return build(rows, {flight});
 }
 
 void test_stairs() {
-    const Relief relief = with_stairs();
+    const Relief relief = with_stairs(), outline = with_stairs(true);
+    check(outline.corners.empty() && outline.walls && outline.below, "the software view keeps both sets of walls without a mesh");
+    for (const bool deep : {false, true}) {
+        for (int row = 0; row < 28 * kTile; ++row) {
+            for (int column = 0; column < 32; ++column) {
+                const double y = (row + 0.5) / kTile;
+                check(height(relief, column + 0.5, y, deep) == height(outline, column + 0.5, y, deep), "same height at walls, steps and both floors");
+            }
+        }
+    }
     for (const bool deep : {false, true}) {
         bool climbs = true;
         double last = height(relief, 16, 15.9, deep);

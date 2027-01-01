@@ -34,6 +34,24 @@ RoomModels::RoomModels(World& world, Graphics& graphics, const KeptFloor* kept) 
 
 // --- The models ------------------------------------------------------------------------------------------------------
 
+const RoomModel* RoomModels::outline() {
+    const int here = level_.here();
+    Level::Room place;
+    if (!level_.find_room(here, place)) return nullptr;
+    uint32_t changes = 0;
+    for (const int which : {RoomTiles::kWalls, RoomTiles::kWallsLower, RoomTiles::kCeiling}) {
+        if (const auto* map = level_.find_map(which)) changes += map->map.changes();
+    }
+    if (const RoomModel* model = current()) {
+        if (model->floor == level_.floor() && model->place == place && model->looked == changes) return model;
+    }
+    clear();
+    auto room = std::make_unique<RoomBuilder>(sheet_, pictures_, grit_, level_, graphics_, here, place, fine_);
+    room->model().looked = changes;
+    show(room->outline());
+    return current();
+}
+
 void RoomModels::update(double x, double y, Sure sure, int passed) {
     x_ = x;
     y_ = y;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "view/camera.h"
 #include "view/mood.h"
 
 namespace beyond {
@@ -16,18 +17,45 @@ int channel(uint32_t pixel, int shift) { return static_cast<int>((pixel >> shift
 
 }  // namespace
 
+void MiniatureLight::aim(const TiltedCamera& camera) {
+    const auto back = camera.project(128, 0, 0), front = camera.project(128, kHeight, 0);
+    step = static_cast<float>((front.size - back.size) / (front.y - back.y));
+    scale = static_cast<float>(back.size - back.y * step);
+}
+
+// The end of the line has no more light than the last stone. The near and far ends go out of focus.
+void MiniatureLight::project(int row, uint32_t* pixels) {
+    const int stride = static_cast<int>(4096 / width_at(static_cast<float>(row)) + 0.5f);
+    const int width = kWidth / 2;
+    int at = width * (4096 - stride) + stride / 2;
+    const auto mean = [](uint32_t a, uint32_t b) { return (a & b) + (((a ^ b) & 0xfefefefeu) >> 1); };
+    const int blur = std::clamp((std::abs(row - kHeight / 2) - 78) / 11, 0, 3);
+    for (int x = 0; x < kWidth; ++x, at += stride) {
+        const int from = std::clamp(at >> 12, 0, kWidth - 1);
+        uint32_t value = pixels[from];
+        if (blur) {
+            const uint32_t beside = mean(pixels[std::max(0, from - blur)], pixels[std::min(kWidth - 1, from + blur)]);
+            value = mean(value, beside);
+        }
+        line[x] = value;
+    }
+    std::copy(line, line + kWidth, pixels);
+}
+
 void MiniatureLight::begin(int floor, bool night, bool dark, int lift) {
     const Mood& mood = night ? mood_of_the_rain() : mood_of(floor);
     const auto shade_of = [&](float key, float haze) {
-        const float amount = night ? 0.70f + haze * 0.52f : std::min(1.0f, key * 0.24f + 0.77f);
-        return static_cast<int>(amount * static_cast<float>(dark && !night ? 60 + 18 * std::clamp(lift, 0, 10) : 247));
+        const float amount = night ? 0.44f + haze * 1.15f : std::min(1.05f, key * 0.29f + 0.67f);
+        return static_cast<int>(amount * static_cast<float>(dark && !night ? 16 + 10 * std::clamp(lift, 0, 10) : 129));
     };
-    const int red = shade_of(mood.key.red, mood.haze.red), green = shade_of(mood.key.green, mood.haze.green), blue = shade_of(mood.key.blue, mood.haze.blue);
+    const int red = night ? 34 : shade_of(mood.key.red, mood.haze.red);
+    const int green = night ? 64 : shade_of(mood.key.green, mood.haze.green);
+    const int blue = night ? 99 : shade_of(mood.key.blue, mood.haze.blue);
     for (int row = 0; row < kDown; ++row) {
         const int y = 2 * row + 1 - kDown;
         for (int column = 0; column < kAcross; ++column) {
             const int x = 2 * column + 1 - kAcross;
-            const int loss = (x * x + 2 * y * y) / 106;
+            const int loss = std::min(234, (2 * x * x + 2 * y * y) / 54);
             light[row][column] = rgb(red * (256 - loss) >> 8, green * (256 - loss) >> 8, blue * (256 - loss * 3 / 4) >> 8);
         }
     }
@@ -36,7 +64,7 @@ void MiniatureLight::begin(int floor, bool night, bool dark, int lift) {
 // Light goes to zero at the rim. Only the part of its disc on screen costs anything, including for a lamp in a neighbouring room.
 void MiniatureLight::lamp(int x, int y, int radius, int red, int green, int blue) {
     if (radius <= 0 || x + radius < 0 || y + radius < 0 || x - radius >= kWidth || y - radius >= kHeight) return;
-    const int square = radius * radius, scale = (1 << 20) / square;
+    const int square = radius * radius, reciprocal = (1 << 20) / square;
     const int left = std::max(0, (x - radius) / kStep), right = std::min(kAcross, (x + radius) / kStep + 1);
     const int top = std::max(0, (y - radius) / kStep), bottom = std::min(kDown, (y + radius) / kStep + 1);
     for (int row = top; row < bottom; ++row) {
@@ -44,7 +72,7 @@ void MiniatureLight::lamp(int x, int y, int radius, int red, int green, int blue
         for (int column = left; column < right; ++column) {
             const int dx = kStep * column + kStep / 2 - x, rest = square - dx * dx - dy * dy;
             if (rest <= 0) continue;
-            const int distance = (rest * scale) >> 12, amount = (distance * distance) >> 8;
+            const int distance = (rest * reciprocal) >> 12, amount = (distance * distance) >> 8;
             auto& at = light[row][column];
             at = rgb(channel(at, 0) + ((red * amount) >> 8), channel(at, 8) + ((green * amount) >> 8), channel(at, 16) + ((blue * amount) >> 8));
         }
@@ -64,7 +92,7 @@ void MiniatureLight::shade(int x, int y, int width, int height, int amount) {
 
 // Let the ends of the model recede into shade, even as the last row of tiles scrolls out of sight.
 void MiniatureLight::edges() {
-    constexpr int kFade[] = {32, 90, 150, 196, 228, 246};
+    constexpr int kFade[] = {55, 96, 142, 189, 215, 241};
     for (int row = 0; row < 6; ++row) {
         const int keep = kFade[row];
         for (const int at : {row, kDown - row - 1}) {
@@ -88,17 +116,17 @@ void MiniatureLight::illuminate(int row, uint32_t* pixels) const {
     const int next = (row + 2) / 4;
     const auto* above = light[std::max(0, next - 1)];
     const auto* below = light[std::min(kDown - 1, next)];
-    uint32_t line[kAcross + 2];
-    for (int i = 0; i < kAcross; ++i) line[i + 1] = mix(above[i], below[i], static_cast<uint32_t>((row + 2) % 4 * 2 + 1));
-    line[0] = line[1];
-    line[kAcross + 1] = line[kAcross];
+    uint32_t field[kAcross + 2];
+    for (int i = 0; i < kAcross; ++i) field[i + 1] = mix(above[i], below[i], static_cast<uint32_t>((row + 2) % 4 * 2 + 1));
+    field[0] = field[1];
+    field[kAcross + 1] = field[kAcross];
     for (int x = 0; x < kWidth; ++x) {
         const int left = (x + 2) / 4;
-        const uint32_t amount = mix(line[left], line[left + 1], static_cast<uint32_t>((x + 2) % 4 * 2 + 1));
+        const uint32_t amount = mix(field[left], field[left + 1], static_cast<uint32_t>((x + 2) % 4 * 2 + 1));
         const uint32_t source = pixels[x];
         const auto lit = [source, amount](int shift) {
             const uint32_t product = ((source >> shift) & 255) * ((amount >> shift) & 255);
-            return ((product + 1 + (product >> 8)) >> 8) << shift;  // exact division by 255 for two bytes
+            return std::min<uint32_t>(product >> 7, 255) << shift;  // Half the range is for highlights.
         };
         pixels[x] = (source & 0xff000000u) | lit(0) | lit(8) | lit(16);
     }

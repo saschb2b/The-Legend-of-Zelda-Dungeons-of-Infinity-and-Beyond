@@ -7,12 +7,17 @@
 
 namespace beyond {
 
+class TiltedCamera;
+
 struct MiniatureLight {
     static constexpr int kWidth = 256, kHeight = 224, kStep = 4;
     static constexpr int kAcross = kWidth / kStep, kDown = kHeight / kStep;
-    static constexpr float kPitch = 7.0f / 8;
-    static constexpr int kInset = 14, kLower = 5, kWall = 9;
-    static constexpr float down(float y, float height = 0) { return kInset + y * kPitch - height; }
+    // The projected width of a level floor changes linearly from one screen row to the next.
+    float scale = 1, step = 0;
+    float width_at(float y) const { return scale + step * y; }
+    void aim(const TiltedCamera& camera);
+    void project(int row, uint32_t* pixels);
+    uint32_t line[kWidth]{};
 
     // One point for every four pixels. The two pictures of the room and everything between them keep their native size.
     uint32_t light[kDown][kAcross]{};
@@ -32,11 +37,12 @@ struct MiniatureLight {
 namespace beyond {
 
 class RoomModels;
+struct RoomModel;
 class Things;
 
 class Miniature {
 public:
-    Miniature(World& world, Graphics& graphics, Picture& picture, const RoomModels& rooms, Things& things);
+    Miniature(World& world, Graphics& graphics, Picture& picture, RoomModels& rooms, Things& things, TiltedCamera& camera);
     ~Miniature();
     Picture::Other part();
 
@@ -46,15 +52,24 @@ private:
     void tiles(Layer& layer, TileMapThing& tiles, int map);
     void lights(int room);
     void lamp(const Value* at, const Value* colour, int first, bool carried);
+    float down(float y, float height = 0) const;
+    float standing(float x, float y, bool low) const;
     void finish();
+    void daylight();
+    void season(int map);
+    void sun(int row, uint32_t* pixels) const;
+    void shine(int row, uint32_t* pixels) const;
+    void curtain(Layer& layer, const Element& element);
     void spot(float x, float y, float width, float height, uint32_t ink);
     void release();
 
     World& world_;
     Graphics& graphics_;
     Picture& picture_;
-    const RoomModels& rooms_;
+    RoomModels& rooms_;
     Things& things_;
+    TiltedCamera& eye_;
+    const RoomModel* room_ = nullptr;
     MiniatureLight light_;
     const TileMapThing* maps_[RoomTiles::kMaps]{};
     // The three broadest static maps. No other layer ties up a full surface.
@@ -65,7 +80,7 @@ private:
         bool moving = false;
     };
     Cached floors_[3];
-    int floor_ = -1;
+    int floor_ = -1, serial_ = -1;
     int blocks_[RoomTiles::kMaps + 1]{};
     std::vector<Vertex> corners_;
     static constexpr int kRows = 16;
@@ -73,10 +88,17 @@ private:
     uint32_t strip_[kRows][MiniatureLight::kWidth]{};
     int strip_page_ = 0, spot_ = 0;
     float left_ = 0, top_ = 0;
-    bool finished_ = false, inside_ = false, dark_ = false;
+    bool finished_ = false, inside_ = false, dark_ = false, rain_ = false;
     struct Glow { float x, y, radius; uint32_t ink; };
     std::array<Glow, 16> glows_{};
     size_t count_ = 0;
+    struct Beam {
+        int x, top, sill, wide;
+        int near_x, near_y, far_x, far_y;
+        bool glass;
+    };
+    std::array<Beam, 12> beams_{};
+    size_t openings_ = 0;
 };
 
 }  // namespace beyond

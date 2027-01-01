@@ -1,15 +1,35 @@
 #include "view/miniature.h"
 
 #include <cassert>
+#include <cmath>
 #include <cstdio>
+
+#include "view/camera.h"
 
 int main() {
     using Light = beyond::MiniatureLight;
-    static_assert(Light::down(0, Light::kWall) >= 0);
-    static_assert(Light::down(224, -Light::kLower) <= 224);
-    static_assert(Light::down(8) - Light::down(0) == 7);
-    static_assert(Light::down(0, Light::kWall) + 3 * 10 == Light::down(24));
     Light light;
+    for (double rim : {0.0, 0.6, 1.0}) {
+        beyond::TiltedCamera camera;
+        camera.aim(rim);
+        light.aim(camera);
+        for (int y = 0; y <= 224; y += 8) {
+            const auto point = camera.project(215, y, 0);
+            const float scale = light.width_at(static_cast<float>(point.y));
+            assert(std::fabs(point.x - (128 + 87 * scale)) < 0.001);
+        }
+        // A straight room gets wider towards us, while the feet in the middle stay where the eye says.
+        int last = 0;
+        for (int row : {20, 112, 204}) {
+            uint32_t line[Light::kWidth];
+            for (int x = 0; x < Light::kWidth; ++x) line[x] = x >= 44 && x < 212 ? 0xffffffffu : 0xff000000u;
+            light.project(row, line);
+            int wide = 0;
+            for (auto pixel : line) wide += (pixel & 255) > 127;
+            assert(wide > last && line[128] == 0xffffffffu && line[0] == 0xff000000u);
+            last = wide;
+        }
+    }
     const auto middle = [&] { return light.light[28][32] & 255; };
     light.begin(1, false, false, 0);
     const auto before = middle();
@@ -40,7 +60,7 @@ int main() {
         for (int x = 1; x < Light::kAcross; ++x) row[x] = 0xffffffff;
     }
     uint32_t line[Light::kWidth];
-    for (auto& pixel : line) pixel = 0x7affffff;
+    for (auto& pixel : line) pixel = 0x7a808080;
     light.illuminate(0, line);
     assert(line[0] == 0x7a000000 && line[1] == line[0]);
     assert(line[2] == 0x7a1f1f1f && line[3] == 0x7a5f5f5f && line[4] == 0x7a9f9f9f && line[5] == 0x7adfdfdf);
@@ -48,6 +68,9 @@ int main() {
     for (auto& pixel : light.light[Light::kDown - 1]) pixel = 0xff0080ff;
     for (auto& pixel : line) pixel = 0x55808080;
     light.illuminate(Light::kHeight - 1, line);
-    for (auto pixel : line) assert(pixel == 0x55004080);
-    std::puts("3DS: floor and wall positions, lamp falloff, clipping, shadows and bilinear light");
+    for (auto pixel : line) assert(pixel == 0x550080ff);
+    for (auto& pixel : line) pixel = 0x7affffff;
+    light.illuminate(Light::kHeight - 1, line);
+    for (auto pixel : line) assert(pixel == 0x7a00ffff);
+    std::puts("3DS: desktop lens, room perspective, lamp falloff, clipping, shadows and bilinear light");
 }

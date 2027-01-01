@@ -229,12 +229,7 @@ bool RoomBuilder::step(const RoomModel* old) {
         case kAtWalls: {
             if (add_to_walls()) return true;
             const RoomTiles tiles = tiles_of(level_, model.index, model.place);
-            const bool has_own = model.hall && (model.hall->windows != RoomWindow::kNone || model.hall->open);
-            RoomWindow::Style style = has_own ? model.hall->windows : windows_on(model.floor, model.is_house);
-            // In a dark room they would show what the game hides, and a storey that builds its openings itself says later where they are (raise_walls).
-            if (opening_of(style) && (level_.is_dark(model.index) || (model.hall->opens && style != RoomWindow::kLake))) style = RoomWindow::kNone;
-            model.windows = find_windows(tiles, model.relief, model.hangings, style, dice_of(tiles));
-            if (model.hall && model.hall->open) model.hall->open(site_of_storey(), model.windows);
+            open_windows(tiles);
             // Those of a storey may still need the walls of the game's own view (raise_walls).
             if (!model.hall || !model.hall->opens) {
                 model.relief.own_walls.reset();
@@ -468,6 +463,34 @@ bool RoomBuilder::add_to_walls() {
     if (model.floor == 13 && model.index == 0 && model.doorways[at].door.down > 0) return true;
     add_doorway(*props_, model.doorways[at], model.relief);
     return true;
+}
+
+void RoomBuilder::open_windows(const RoomTiles& tiles) {
+    RoomModel& model = *model_;
+    const bool has_own = model.hall && (model.hall->windows != RoomWindow::kNone || model.hall->open);
+    RoomWindow::Style style = has_own ? model.hall->windows : windows_on(model.floor, model.is_house);
+    // In a dark room they would show what the game hides, and a storey that builds its openings itself says later where they are (raise_walls).
+    if (opening_of(style) && (level_.is_dark(model.index) || (model.hall->opens && style != RoomWindow::kLake))) style = RoomWindow::kNone;
+    model.windows = find_windows(tiles, model.relief, model.hangings, style, dice_of(tiles));
+    if (model.hall && model.hall->open) model.hall->open(site_of_storey(), model.windows);
+}
+
+std::unique_ptr<RoomModel> RoomBuilder::outline() {
+    RoomModel& model = *model_;
+    // In the open air there is no upper storey. Keep storage bounded even for the largest connected maps.
+    if (!model.place.is_outdoors && model.floor && model.place.columns * model.place.rows <= 64 * 64) {
+        read_tiles();
+        model.props.cells.clear();
+        model.props.cells.shrink_to_fit();
+        model.relief = relief_->outline();
+        model.is_house = model.place.is_house && model.relief.indoors;
+        model.hall = model.relief.walls ? find_hall() : nullptr;
+        open_windows(tiles_of(level_, model.index, model.place));
+        if (model.hall && model.hall->opens) {
+            let_in(model.windows, *model.relief.walls, model.hall->windows, model.hall->opens(site_of_storey()));
+        }
+    }
+    return std::move(model_);
 }
 
 const Hall* RoomBuilder::find_hall() const {

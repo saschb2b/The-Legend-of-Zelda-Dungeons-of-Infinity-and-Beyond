@@ -24,6 +24,24 @@ ReliefBuilder::ReliefBuilder(const CellGrid& given, std::vector<Stairs> stairs, 
     relief_.stairs = std::move(stairs);
 }
 
+void ReliefBuilder::lower_walls() {
+    if (deep_ && relief_.indoors && !relief_.tall && !relief_.meadow) {
+        relief_.below = std::make_unique<const Walls>(given_, relief_.stairs);
+        open_ways();
+    }
+}
+
+Relief ReliefBuilder::outline() {
+    look_around();
+    lower_walls();
+    if (relief_.indoors) raise_walls();
+    return take();
+}
+
+void ReliefBuilder::raise_walls() {
+    relief_.walls = std::make_unique<const Walls>(given_, closed_, relief_.tall, relief_.meadow, relief_.below.get());
+}
+
 bool ReliefBuilder::step() {
     constexpr Relief::Pass kPasses[] = {Relief::kUpperRim, Relief::kLower, Relief::kUpper, Relief::kBetween, Relief::kHigher, Relief::kRoof,
                                         Relief::kWays};
@@ -36,14 +54,11 @@ bool ReliefBuilder::step() {
     if (stage == 0) {
         look_around();
     } else if (stage == 1) {
-        if (deep_ && relief_.indoors && !relief_.tall && !relief_.meadow) {
-            relief_.below = std::make_unique<const Walls>(given_, relief_.stairs);
-            open_ways();
-        }
+        lower_walls();
         if (!relief_.indoors) stage_ = kLast;
         add_slopes();
     } else if (stage == 2) {
-        relief_.walls = std::make_unique<const Walls>(given_, closed_, relief_.tall, relief_.meadow, relief_.below.get());
+        raise_walls();
         if (given_.wall_kind >= 0) courses_ = std::make_unique<WallCourses>(given_, in_stone_);
         else if (given_.beam) drawing_ = std::make_unique<const WallDrawing>(given_);
         if (spares_ && is_house_kind(given_.wall_kind)) courses_->set_hidden(&relief_.hidden);

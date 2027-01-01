@@ -58,7 +58,9 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
     scene_.camera = game_view_;
     watch_.on = true;
 #if defined(__3DS__)
-    miniature_.reset(new (std::nothrow) Miniature(world_, graphics_, picture_, rooms_, things_));
+    quality_ = Quality::kSmallest;
+    rooms_.use(fineness());
+    miniature_.reset(new (std::nothrow) Miniature(world_, graphics_, picture_, rooms_, things_, scene_.camera));
 #endif
     picture.other = own_part();
 }
@@ -123,13 +125,13 @@ bool HdView::can_draw(Quality quality) const { return !choice.on() || shaders_.r
 const char* HdView::name_of(Quality quality) { return kQualityNames[static_cast<int>(quality)]; }
 
 int HdView::wanted_quality() const {
+#if defined(__3DS__)
+    if (miniature_ && read_whole(world_.scripts.globals().find("NovaSmallHD"), 0)) return 1 + static_cast<int>(quality_);
+#endif
     return global(wanted_, 0) < 0.5 ? -1 : std::clamp(static_cast<int>(global(wanted_quality_, 0)), 0, kQualities);
 }
 
 std::string HdView::looks() const {
-#if defined(__3DS__)
-    if (miniature_ && read_whole(world_.scripts.globals().find("NovaSmallHD"), 0)) return "HD-2D";
-#endif
     const int own = wanted_quality();
     if (own < 0) return "flat view";
     return own ? kQualityNames[own - 1] : std::string(kQualityNames[static_cast<int>(choice.best())]) + ", automatic";

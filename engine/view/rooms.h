@@ -41,6 +41,8 @@ public:
     void update(double x, double y, Sure sure = Sure::kComplete, int passed = 1);  // steps since the last picture
     // Instead of that for a kept floor, which is shown as a whole: builds a portion of it. False if nothing was left to do.
     bool prepare();
+    // Low on a software surface only retains the shape of the current room.
+    const RoomModel* outline();
     // The same for the first room of an adventure, before there is a game that has it: that is the one in the south of this floor. The first update()
     // finds it there, or takes it away.
     bool expect(World& world, const KeptFloor& kept);
