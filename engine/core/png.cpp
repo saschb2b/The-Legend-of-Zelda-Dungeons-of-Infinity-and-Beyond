@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
+#include <utility>
 
 #include "core/zip.h"
 
@@ -78,11 +80,9 @@ struct Colour {
     uint8_t red = 0, green = 0, blue = 0, alpha = 255;
 };
 
-// Turns a row of any type into RGBA. `transparent` is the one value that tRNS makes invisible, or no value at all.
+// Turns a row of another type into RGBA. `transparent` is the one value that tRNS makes invisible, or no value at all.
 void convert(int type, const uint8_t* in, uint8_t* out, size_t width, const Colour* palette, const uint16_t* transparent) {
-    if (type == kRgba) {
-        memcpy(out, in, 4 * width);
-    } else if (type == kPalette) {
+    if (type == kPalette) {
         for (size_t x = 0; x < width; ++x) memcpy(out + 4 * x, &palette[in[x]], 4);
     } else if (type == kRgb) {
         for (size_t x = 0; x < width; ++x, in += 3) {
@@ -154,14 +154,27 @@ bool read_png(Bytes file, Pixels& picture) {
     if (!unzip(packed, values, (row + 1) * height)) return false;
     picture.width = header.width;
     picture.height = header.height;
-    picture.rgba.resize(4 * width * height);
+    // An RGBA row only has to lose its filter byte. Compact it into the same allocation. On 3DS a second full
+    // copy of the largest sheet (nine million bytes) can exhaust the heap before the first room is drawn.
+    const bool rgba = header.type == kRgba;
+    if (!rgba) picture.rgba.resize(4 * width * height);
     const std::vector<uint8_t> nothing(row, 0);
     const uint8_t* above = nothing.data();
     for (size_t y = 0; y < height; ++y) {
         uint8_t* here = values.data() + y * (row + 1) + 1;
         if (!unfilter(here[-1], here, above, row, step)) return false;
-        convert(header.type, here, picture.rgba.data() + 4 * width * y, width, palette, transparent);
-        above = here;
+        if (rgba) {
+            uint8_t* to = values.data() + y * row;
+            memmove(to, here, row);
+            above = to;
+        } else {
+            convert(header.type, here, picture.rgba.data() + 4 * width * y, width, palette, transparent);
+            above = here;
+        }
+    }
+    if (rgba) {
+        values.resize(row * height);
+        picture.rgba = std::move(values);
     }
     return true;
 }
