@@ -43,6 +43,63 @@ struct LocalMeeting final : Meeting {
     std::unique_ptr<Wire> take_wire() override { return {}; }
 };
 
+// Drive the script-facing coordinates on each side of the same 20 Hz exchange.
+void motion(TestEngine& test, dungeon::Peer& shown, bool host) {
+    dungeon::Lobby lobby;
+    lobby.join(1, true);
+    lobby.join(2, false);
+    shown = dungeon::Peer{};
+    dungeon::Peer remote;
+    shown.notice(lobby, host ? 1u : 2u);
+    remote.notice(lobby, host ? 2u : 1u);
+    const auto other = [&](int field) { return test.call("beyond_open_other", {0, field}).real(); };
+    const auto play = [&](unsigned x, unsigned room = 257, bool drop = false) {
+        remote.step({room, x, x - 20, 1, 4});
+        if (!drop) for (const auto& mail : remote.outgoing) shown.receive(remote.local(), mail.second);
+        remote.outgoing.clear();
+        test.call("beyond_open_step", {257, 23, 24, 2, 1});
+        for (const auto& mail : shown.outgoing) remote.receive(shown.local(), mail.second);
+        shown.outgoing.clear();
+    };
+    for (int i = 0; i < 12; ++i) play(100);
+    check(other(0) == 100 && other(1) == 80, "first sight has no glide from the origin");
+    for (int i = 0; i < 3; ++i) play(109);
+    const double first = other(0);
+    check(first > 100 && first < 109 && other(1) > 80 && other(1) < 89 && other(0) == first &&
+          other(2) == 2 && other(3) == 4, host ? "host draws between guest samples" : "guest draws between host samples");
+    const auto& raw = shown.view().others;
+    check(raw.count(remote.local()) && raw.at(remote.local()).x == 109 &&
+          (!host || (shown.copy().heroes.at(2).pose.x == 109 && shown.copy().heroes.at(1).pose.x == 23)),
+          "drawing cannot move either hero in the simulation");
+    play(109);
+    check(other(0) > first && other(0) < 109, "the middle step advances even without a packet");
+    play(109);
+    check(other(0) == 109 && other(1) == 89, "the picture catches up within one send interval");
+    for (int i = 0; i < 3; ++i) play(118, 257, true);
+    check(other(0) == 109, "a missing update cannot extrapolate past the last pose");
+    play(118);
+    check(other(0) > 109 && other(0) < 118, "a late sample recovers without a jump");
+    play(118);
+    play(118);
+    check(other(0) == 118, "a late sample has a bounded catch-up");
+    play(400);
+    check(other(0) == 400, "teleport without sliding across the room");
+    for (int i = 0; i < 3; ++i) play(403, 258);
+    check(other(0) == 0, "leaving the room removes the picture");
+    for (int i = 0; i < 3; ++i) play(406);
+    check(other(0) == 406, "returning to the room resets interpolation");
+    if (host) {
+        play(406);
+        play(406);
+        lobby.depart(2, lobby.members.at(2).visit);
+        lobby.join(2, false);
+        shown.notice(lobby, 1);
+        remote.notice(lobby, 2);
+        play(411);
+        check(other(0) == 411, "a new visit cannot inherit the returning alias's motion");
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -91,6 +148,8 @@ int main() {
     check(local.line->player.notice(lobby, who), "service assigned the host");
     for (int i = 0; i < 3; ++i) step();
     check(info(1) == 1 && info(4) == 1 && info(6) == 257 && info(12) == 1, "ready in the requested room");
+    motion(test, local.line->player, true);
+    motion(test, local.line->player, false);
     test.call("beyond_open_leave");
     test.call("beyond_open_finish");
     check(info(1) == 0 && test.files.is_sealed(), "the host is waiting for handoff");

@@ -1326,10 +1326,13 @@ function CheckDoors(){
 	if(KeyBlockInst != noone){
 		if( global.Inventory.ItemData[ItemClass.Key].Amount > 0 || global.Inventory.ItemData[ItemClass.MasterKey].Owns[0]){
 			if(!KeyBlockInst.Unlocked){
-				if(!global.Inventory.ItemData[ItemClass.MasterKey].Owns[0]) Item_Consume(ItemClass.Key, 0, -1);
-				KeyBlockInst.alarm[0] = 6; //destroy timer, so it doesn't destroy instantly
-				audio_play_sound(Sound_DoorUnlock, 1, false);
-				KeyBlockInst.Unlocked = true;
+				var _Master = global.Inventory.ItemData[ItemClass.MasterKey].Owns[0];
+				if(global.NovaOpenGame != undefined){
+					NovaOpen_Request(_Master ? NovaOpenAct.Breach : NovaOpenAct.Door, NovaOpen_Block(KeyBlockInst), noone, NovaOpen_Room());
+				}else{
+					if(!_Master) Item_Consume(ItemClass.Key, 0, -1);
+					NovaOpen_UnlockBlock(KeyBlockInst);
+				}
 			}
 		}
 	}
@@ -1621,7 +1624,7 @@ function Interact(_Look = false){
 	if(TreasureInst != noone && Facing == UP && TreasureInst.visible && TreasureInst.sprite_index != sItem_TreasureBlock && TreasureInst.image_index == 0){
 		if(_Look) return NovaThing_Found(TreasureInst, "OPEN");
 		if(global.NovaOpenGame != undefined){
-			NovaOpen_Request(NovaOpenAct.Chest, NovaOpen_Spot(TreasureInst), TreasureInst, ItemClass.Treasure, 1);
+			NovaOpen_Chest(TreasureInst);
 			exit;
 		}
 		UpdateState(LinkState.TreasureOpening);
@@ -1634,7 +1637,7 @@ function Interact(_Look = false){
 	if(TreasureInst != noone && Facing == UP && TreasureInst.visible && TreasureInst.image_index == 0){
 		if(_Look) return NovaThing_Found(TreasureInst, "OPEN");
 		if(global.NovaOpenGame != undefined){
-			NovaOpen_Request(NovaOpenAct.Chest, NovaOpen_Spot(TreasureInst), TreasureInst, ItemClass.Treasure, 1);
+			NovaOpen_Chest(TreasureInst);
 			exit;
 		}
 		UpdateState(LinkState.TreasureOpening);

@@ -134,16 +134,24 @@ bool Run::load(const Packet& packet) {
 }
 
 Packet Run::view(const Membership& roster, Id who) const {
-    const auto& mine = heroes.at(who);
-    const auto where = mine.pose.room;
-    Write out;
-    out.put(tick);
+    RoomView image;
+    image.capture(*this, roster, who);
+    return image.packet(*this, who);
+}
+
+void RoomView::capture(const Run& run, const Membership& roster, Id who) {
+    const auto& mine = run.heroes.at(who);
+    room_ = mine.pose.room;
+    arena_ = mine.arena;
+    auto& out = fields_;
+    out.data.clear();
+    figures_.clear();
+    const auto room = run.rooms.find(room_);
+    if (room == run.rooms.end()) return;
     out.put(mine.last);
     out.put(mine.accepted);
-    out.put(where);
-    out.put(keys[mine.pose.floor()]);
-    const auto room = rooms.find(where);
-    if (room == rooms.end()) return {};
+    out.put(room_);
+    out.put(run.keys[mine.pose.floor()]);
     out.put(room->second.pack);
     out.put(room->second.cleared);
     out.list(room->second.flames);
@@ -155,15 +163,37 @@ Packet Run::view(const Membership& roster, Id who) const {
         out.put(static_cast<uint32_t>(it->first));
         out.put(it->second);
     }
-    const auto first = routes.lower_bound(uint64_t{where} << 32);
-    const auto end = routes.lower_bound(uint64_t{where + 1} << 32);
-    out.put(static_cast<uint32_t>(std::distance(first, end)));
-    for (auto it = first; it != end; ++it) out.put(static_cast<uint32_t>(*it));
+    // Key claims have a kind above the room number in a checkpoint. Expose
+    // them as room-local marks alongside doors without changing the saved set.
+    const auto& routes = run.routes;
+    const auto begin = uint64_t{room_} << 32, end = uint64_t{room_ + 1} << 32;
+    const auto tag = static_cast<uint64_t>(Act::kKey) << 48;
+    const auto first = routes.lower_bound(begin), last = routes.lower_bound(end);
+    const auto keys = routes.lower_bound(tag | begin), past = routes.lower_bound(tag | end);
+    out.put(static_cast<uint32_t>(std::distance(first, last) + std::distance(keys, past)));
+    for (auto it = first; it != last; ++it) out.put(static_cast<uint32_t>(*it));
+    for (auto it = keys; it != past; ++it) out.put(16777216u + static_cast<uint32_t>(*it));
     for (const auto& member : roster.members) {
-        const auto& other = heroes.at(member.first);
-        if (member.first == who || other.pose.room != where || other.arena != mine.arena || other.finished) continue;
-        out.put(member.first);
-        out.pose(other.pose);
+        const auto& other = run.heroes.at(member.first);
+        if (member.first != who && other.pose.room == room_ && other.arena == arena_ && !other.finished)
+            figures_.push_back({member.first, other.pose});
+    }
+}
+
+Packet RoomView::packet(const Run& run, Id who) const {
+    const auto& mine = run.heroes.at(who);
+    if (fields_.data.empty() || mine.pose.room != room_) return {};
+    Write out;
+    out.data.reserve(max_bytes());
+    out.put(run.tick);
+    out.data.insert(out.data.end(), fields_.data.begin(), fields_.data.end());
+    for (const auto& figure : figures_) {
+        const auto& other = run.heroes.at(figure.who);
+        if (other.pose.room != room_) continue;
+        // A pending arena change must not show movement in a different group.
+        const bool together = mine.arena == arena_ && other.arena == arena_;
+        out.put(figure.who);
+        out.pose(together ? other.pose : figure.pose);
     }
     return std::move(out.data);
 }

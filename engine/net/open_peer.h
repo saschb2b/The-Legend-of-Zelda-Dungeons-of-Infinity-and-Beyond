@@ -31,6 +31,9 @@ public:
     bool expired() const { return expired_; }
     Id local() const { return local_; }
     const View& view() const { return view_; }
+    // Room pixels for drawing only. One step advances the picture, never a read.
+    struct Position { double x = 0, y = 0; };
+    Position picture(Id who) const;
     const Run& copy() const { return copy_; }
     const Membership& roster() const { return roster_; }
     std::vector<Mail> outgoing;
@@ -42,12 +45,21 @@ private:
     Run copy_;
     View view_;
     Action pending_;
+    std::map<Id, RoomView> published_;
+    struct Motion {
+        uint32_t visit = 0;
+        Pose target;
+        Position position;
+        unsigned remaining = 0;
+    };
+    std::map<Id, Motion> motion_;
+    unsigned since_send_ = 0;
     bool connected_ = false, retiring_ = false, expired_ = false, refresh_ = false, waiting_ = false;
     bool all_backups_ = false;
     uint32_t copy_revision_ = 0;
     uint32_t frame_ = 0, silent_ = 0, stamp_ = 0, digest_ = 0, confirmed_ = 0;
     std::map<Id, uint32_t> received_;
-    std::set<Id> loaded_, acted_;
+    std::set<Id> loaded_, acted_, receipts_;
     struct Assembly {
         Packet data;
         uint32_t size = 0;
@@ -56,7 +68,9 @@ private:
     uint32_t retry_ = 0, sending_ = 0;
     void send(Id to, Kind kind, const Packet& body);
     void backup();
+    void confirm(uint32_t change);
     void show();
+    void animate(uint32_t room);
     void accept(Kind kind, const Packet& body);
     void apply(Id from, const Action& action);
 };

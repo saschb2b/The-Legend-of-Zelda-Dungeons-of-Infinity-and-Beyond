@@ -166,10 +166,13 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
             action.cost > hero.purse || (action.kind != Act::kSale && action.cost)) return false;
         const auto offer = offers.emplace(claim, Offer{action.item, action.quantity, action.cost}).first->second;
         if (offer.item != action.item || offer.quantity != action.quantity || offer.cost != action.cost) return false;
-        if (offer.item != 40 && hero.bag[offer.item] > 65535 - offer.quantity) return false;
+        // A shop has personal stock, but each accepted ordinary key goes on the floor ring.
+        const bool key = action.kind == Act::kSale && (offer.item & 255u) == 20;  // ItemClass.Key
+        if (!key && offer.item != 40 && hero.bag[offer.item] > 65535 - offer.quantity) return false;
         hero.claims.insert(claim);
         hero.purse -= offer.cost;
-        if (offer.item == 40) hero.purse += offer.quantity;  // ItemClass.Rupee
+        if (key) ++keys[floor];
+        else if (offer.item == 40) hero.purse += offer.quantity;  // ItemClass.Rupee
         else hero.bag[offer.item] += offer.quantity;
         return true;
     }

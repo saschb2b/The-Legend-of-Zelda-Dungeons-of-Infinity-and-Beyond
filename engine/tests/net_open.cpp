@@ -60,6 +60,15 @@ void rules() {
     check(apply(1, Act::kKey, 21) && !apply(2, Act::kKey, 21), "one floor key");
     check(apply(2, Act::kDoor, 12, room + 1) && !apply(1, Act::kDoor, 12, room + 1) &&
           run.open(room + 1, 12) && !run.keys[7], "both sides, one charge");
+    View locks;
+    constexpr uint32_t marker = 16777216 + 21 + 96 * 2048;
+    check(locks.read(run.view(lobby, 8)) && locks.routes.count(marker) && locks.routes.count(12) && !locks.keys,
+          "a spent shared key still marks its chest for another hero");
+    run.move(8, {room + 1, 48, 96});
+    run.step(lobby);
+    check(locks.read(run.view(lobby, 8)) && !locks.routes.count(marker) && locks.routes.count(12),
+          "the chest marker belongs only to its room while the door stays open on both sides");
+    run.move(8, {room, 48, 96});
     check(apply(1, Act::kTorch, 22) && apply(2, Act::kTorch, 23), "light a room together");
     for (Id id : {1u, 2u}) {
         check(apply(id, Act::kChest, 40, 4, 1) && !apply(id, Act::kChest, 40, 4, 1), "private chest");
@@ -68,6 +77,17 @@ void rules() {
         check(apply(id, Act::kSale, 20, 36, 1, 50) && !apply(id, Act::kSale, 20, 36, 1, 50), "personal stock");
         check(run.heroes.at(id).purse == 10 && run.heroes.at(id).bag.at(36) == 1, "charged only on delivery");
     }
+    // An ordinary key in personal stock is paid for once by each buyer.
+    constexpr uint32_t key = 20 + 3 * 256;
+    const Action buy{Act::kSale, run.heroes.at(1).last + 1, room, 24 + 96 * 2048, key, 2, 5};
+    check(run.apply(1, buy) && run.apply(1, buy) && !apply(1, Act::kSale, 24, key, 2, 5) &&
+          run.heroes.at(1).purse == 5 && !run.heroes.at(1).bag.count(key) && run.keys[7] == 1 && !run.keys[0],
+          "an indexed key sale adds one floor key even with a retry and quantity two");
+    check(!apply(2, Act::kSale, 24, key, 2, 4) && apply(2, Act::kSale, 24, key, 2, 5) &&
+          run.heroes.at(2).purse == 5 && !run.heroes.at(2).bag.count(key) && run.keys[7] == 2,
+          "another buyer pays the original price for one shared key");
+    check(!apply(3, Act::kSale, 24, key, 2, 5) && !apply(1, Act::kSale, 145, 20, 1) && run.keys[7] == 2,
+          "a remote or unaffordable sale cannot add a key");
     check(apply(1, Act::kFall, 0) && apply(2, Act::kHelp, 1) && !apply(3, Act::kHelp, 1), "one rescuer");
     check(apply(1, Act::kHit, 55, 768, 384, 1) && apply(2, Act::kHit, 55, 768, 512, 1), "both hit one enemy");
     View nearby;
@@ -259,6 +279,104 @@ void public_receipts() {
     check(last.loaded(revision) && !last.loaded(revision + 1), "only a copy for this membership qualifies");
 }
 
+void moving_receipt() {
+    Lobby lobby;
+    Peer host, buyer, backup;
+    for (Id i = 1; i <= 3; ++i) lobby.join(i, true);
+    host.require_all_backups();
+    host.notice(lobby, 1);
+    buyer.notice(lobby, 2);
+    backup.notice(lobby, 3);
+    std::vector<Packet> held;
+    const auto deliver = [&](Peer& from, bool delay) {
+        for (const auto& mail : from.outgoing) {
+            if (delay && mail.first == 3 && mail.second.front() == kPackedState) held.push_back(mail.second);
+            else (mail.first == 1 ? host : mail.first == 2 ? buyer : backup).receive(from.local(), mail.second);
+        }
+        from.outgoing.clear();
+    };
+    const auto play = [&](unsigned x, bool delay) {
+        buyer.step({kRooms, x, 40});
+        if (delay && x == 41) {
+            const auto sent = std::any_of(buyer.outgoing.begin(), buyer.outgoing.end(),
+                [](const auto& mail) { return mail.second.front() == kPackedState; });
+            check(sent, "a new pickup leaves on the next step between movement packets");
+        }
+        deliver(buyer, false);
+        backup.step({kRooms, 60, 40});
+        deliver(backup, false);
+        host.step({kRooms, x + 20, 40});
+        deliver(host, delay);
+    };
+    for (int tick = 0; tick < 12; ++tick) play(40, false);
+    constexpr uint32_t spot = 41 + 40 * 2048;
+    check(buyer.ask({Act::kKey, 0, kRooms, spot}), "request a shared key");
+    for (unsigned x = 41; x <= 52; ++x) play(x, true);
+    check(!held.empty() && buyer.copy().keys[1] == 1 && backup.copy().keys[1] == 0 &&
+          !host.view().keys && !buyer.view().keys && !backup.view().keys && buyer.view().routes.empty() &&
+          host.view().routes.empty() && backup.view().routes.empty() && !buyer.view().last && !buyer.answer(),
+          "one loaded backup cannot reveal a key or a receipt");
+    const auto moved = [](const Peer& peer, Id who, uint32_t before) {
+        const auto& others = peer.view().others;
+        return others.count(who) && others.at(who).x > before;
+    };
+    check(moved(host, 2, 46) && moved(buyer, 1, 66) && moved(backup, 2, 46),
+          "both directions keep moving while the second checkpoint is in flight");
+
+    for (const auto& packet : held) backup.receive(1, packet);
+    deliver(backup, false);
+    host.step({kRooms, 73, 40});
+    deliver(host, false);
+    check(buyer.answer() == 1 && !buyer.answer() && buyer.view().keys == 1 && backup.copy().keys[1] == 1 &&
+          buyer.view().routes.count(16777216 + spot),
+          "the final acknowledgment releases one receipt without a cadence wait");
+}
+
+// A local owner with no volunteers can confirm a change in a single step.
+// Even then a bystander should see only the ordinary 20 Hz room traffic.
+void busy_receipts() {
+    Lobby lobby;
+    Peer host, buyer, observer;
+    for (Id i = 1; i <= 3; ++i) lobby.join(i, i == 1);
+    host.notice(lobby, 1);
+    buyer.notice(lobby, 2);
+    observer.notice(lobby, 3);
+    unsigned bystander = 0, bulk = 0;
+    const auto play = [&] {
+        for (auto* peer : {&buyer, &observer, &host}) {
+            peer->step({kRooms, 60, 60});
+            for (const auto& mail : peer->outgoing) {
+                if (mail.first == 3) ++bystander;
+                if (mail.first == 2 && mail.second.front() == kPackedState) ++bulk;
+                auto& to = mail.first == 1 ? host : mail.first == 2 ? buyer : observer;
+                to.receive(peer->local(), mail.second);
+            }
+            peer->outgoing.clear();
+        }
+    };
+    for (int i = 0; i < 12; ++i) play();
+    bystander = 0;
+    for (unsigned i = 1; i <= 12; ++i) {
+        check(host.ask({Act::kBreach, 0, kRooms, i}) && buyer.ask({Act::kBreach, 0, kRooms, 100 + i}),
+              "two players can keep requesting changes");
+        play();
+        check(host.answer() == 1 && buyer.answer() == 1, "small receipts reach their owners promptly");
+    }
+    check(bystander == 4 && observer.view().routes.size() == 24, "rapid receipts preserve 20 Hz for bystanders");
+    for (unsigned i = 0; i < 240; ++i) {
+        if (!host.ask({Act::kBreach, 0, kRooms, 200 + i})) return check(false, "prepare a multipart room");
+        play();
+        if (host.answer() != 1) return check(false, "a local receipt never waits on a multipart view");
+    }
+    bulk = 0;
+    check(buyer.ask({Act::kBreach, 0, kRooms, 500}), "request in a multipart room");
+    play();
+    check(!bulk, "a large ordered room does not jump ahead of its normal cadence");
+    play();
+    play();
+    check(bulk == 2 && buyer.answer() == 1 && !buyer.answer(), "one multipart view delivers the receipt within three steps");
+}
+
 void simultaneous() {
     Lobby lobby;
     std::array<Peer, kSeats> players;
@@ -320,6 +438,8 @@ int main() {
     rules();
     simultaneous();
     public_receipts();
+    moving_receipt();
+    busy_receipts();
     lose_backup(false);
     lose_backup(true);
     for (int i = 0; i < 100; ++i) transfer(i % 2 != 0, (i / 2) % 12);
