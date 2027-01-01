@@ -29,6 +29,8 @@ public:
     // The names are plain ones, without a folder. In a save folder that is sealed nothing changes.
     void write(std::string_view name, std::string text);
     void remove(std::string_view name);
+    // Unpacked captions outside savedata. These have no in-game reader and go straight to the worker.
+    void stream(const std::string& name, std::string text);
     // The same as soon as the disk has the players as the game wrote them last. Until then the game still finds it.
     void remove_after_players(std::string_view name);
     // Empty if there is no such text, or none that is whole.
@@ -54,7 +56,7 @@ private:
     struct Work;
 
     void change(std::string_view name, Text text, bool waits);
-    void start(const std::string& name, const Text& text);
+    void start(const std::string& name, const Text& text, bool stream = false);
 
     Files& files_;
     std::vector<Change> changes_;  // the last one of each name
