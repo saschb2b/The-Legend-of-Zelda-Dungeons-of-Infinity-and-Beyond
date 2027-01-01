@@ -54,7 +54,9 @@ public:
     void only_sound_groups() { sounds_only_ = true; }
     // Private to this device, beside the save folder. 0 unsupported, 1 manual, 2 the desktop can open it.
     int custom_mode() const;
-    bool open_custom() const;
+    bool open_custom(bool stream = false) const;
+    // The stream worker gets its own copy of the path. Only ordinary files inside Custom/OBS may change.
+    static bool write_stream(const std::string& saves, std::string_view name, std::string_view text);
     // Names relative to Custom, never part of the ordinary search. Scanning creates only the named folders.
     std::vector<std::string> list_custom(std::string_view folder) const;
     bool read_custom(std::string_view relative, std::vector<uint8_t>& out, size_t limit) const;

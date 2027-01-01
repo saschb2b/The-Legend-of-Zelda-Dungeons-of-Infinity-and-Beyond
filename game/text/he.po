@@ -4637,10 +4637,10 @@ msgctxt "open.title"
 msgid "Open dungeon"
 msgstr "צינוק פתוח"
 
-#. While waiting for the host
+#. Searching for a public game or starting one, one short line.
 msgctxt "open.wait"
-msgid "Looking for a host…"
-msgstr "מחפשים מארח..."
+msgid "Finding a game…"
+msgstr "מחפשים משחק…"
 
 #. When a dungeon cannot be joined
 msgctxt "open.failed"
@@ -4667,35 +4667,35 @@ msgctxt "open.consent"
 msgid "Share a dungeon with other players on this computer? Trial progress can be lost. Your regular saves stay separate."
 msgstr "לחלוק צינוק עם שחקנים אחרים במחשב הזה? ההתקדמות בניסוי עלולה להימחק. השמירות הרגילות נשארות בנפרד."
 
-#. Ask before matching players in boss rooms
-msgctxt "open.team"
-msgid "Join up to three other players for bosses? Choose No to fight alone."
-msgstr "להילחם בבוסים עם עד שלושה שחקנים נוספים? כדי להילחם לבד יש לבחור \"לא\"."
-
 #. Third row under Online co-op. Automatic public matching, one line.
 msgctxt "open.find"
 msgid "Find a game"
 msgstr "חיפוש משחק"
 
-#. Hint below Find a game. No invitation needed, one short line.
+#. Below Find a game. Public run, capacity and temporary progress. One short line.
 msgctxt "open.find.detail"
-msgid "Up to 32 players. No code needed."
-msgstr "עד 32 שחקנים. אין צורך בקוד."
+msgid "Public · Up to 32 players · No saves"
+msgstr "משחק ציבורי · עד 32 שחקנים · ללא שמירה"
 
-#. Confirm public matchmaking before contacting Epic. Above the privacy notice.
-msgctxt "open.public"
-msgid "Play a temporary game with strangers? They get your player ID and actions. Your regular saves stay separate."
-msgstr "לשחק משחק זמני עם זרים? הם מקבלים את מזהה השחקן ואת הפעולות שלך. השמירות הרגילות שלך נשארות בנפרד."
+#. Button that starts matchmaking. One short line.
+msgctxt "open.play"
+msgid "Play now"
+msgstr "לשחק עכשיו"
 
-#. Ask separately about hosting and keeping a backup. No means guest only.
-msgctxt "open.host"
-msgid "Host if needed? You can start a game or take over if the host leaves. Choose No to join only as a guest."
-msgstr "לארח במקרה הצורך? אפשר לפתוח משחק או להחליף מארח שעוזב. בחירה בלא מאפשרת להצטרף כאורח בלבד."
+#. Optional setting on the public play page. One short line.
+msgctxt "open.bosses"
+msgid "Boss fights"
+msgstr "קרבות בוס"
 
-#. A guest found no game. Yes allows starting a new public game.
-msgctxt "open.empty"
-msgid "No host found. Start a game others can join?"
-msgstr "לא נמצא מארח. לפתוח משחק שאחרים יוכלו להצטרף אליו?"
+#. Default for boss fights. Fight alone, one short line.
+msgctxt "open.solo"
+msgid "Solo"
+msgstr "לבד"
+
+#. Optional public boss fights with up to four people including you, one short line.
+msgctxt "open.team"
+msgid "Up to 4 players"
+msgstr "עד 4 שחקנים"
 
 #. Shown after losing a public game without a successor.
 msgctxt "open.ended"
@@ -5096,6 +5096,41 @@ msgctxt "options.check_updates.help"
 msgid "Ask GitHub once a day from the main menu. You choose when to install."
 msgstr "לבדוק ב-GitHub פעם ביום מהתפריט הראשי. ההתקנה רק מתי שמתאים לך."
 
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream"
+msgid "OBS overlay"
+msgstr "שכבת OBS"
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream.help"
+msgid "Show your adventure on stream. Updates files in Custom/OBS on this computer."
+msgstr "הצגת ההרפתקה בשידור. הקבצים מתעדכנים במחשב הזה בתיקייה Custom/OBS."
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_open"
+msgid "Open OBS folder"
+msgstr "פתיחת תיקיית OBS"
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_open.help"
+msgid "In OBS, use overlay.html as a local Browser source, or add individual text files."
+msgstr "ב-OBS אפשר לבחור את overlay.html כמקור דפדפן מקומי או להוסיף קובצי טקסט נפרדים."
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_error.help"
+msgid "Couldn’t write to Custom/OBS. Check the folder and try again."
+msgstr "הכתיבה אל Custom/OBS נכשלה. יש לבדוק את התיקייה ולנסות שוב."
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_attempt"
+msgid "Attempt {number}"
+msgstr "ניסיון {number}"
+
+#. OBS on desktop. Keep Custom/OBS and overlay.html unchanged. The last two captions appear only on stream.
+msgctxt "options.stream_deepest"
+msgid "Deepest floor {number}"
+msgstr "הקומה העמוקה ביותר {number}"
+
 #. Custom files in Options. Keep the folder names exactly as written.
 msgctxt "options.custom_files"
 msgid "Custom files"
@@ -5208,6 +5243,16 @@ msgstr "רשימת היישומים"
 msgctxt "options.app_list.help"
 msgid "Show the game among the apps of your desktop."
 msgstr "להציג את המשחק בין היישומים בשולחן העבודה."
+
+#. Options > Game. Device-wide internet choice for both forms of co-op.
+msgctxt "options.online_play"
+msgid "Online play"
+msgstr "משחק ברשת"
+
+#. Reopen the original choice and its privacy information.
+msgctxt "options.online_play.help"
+msgid "Change how you play online or read the privacy details."
+msgstr "הפעלת משחק ברשת או כיבויו ועיון בפרטי הפרטיות."
 
 msgctxt "options.statistics"
 msgid "Statistics"
@@ -7677,10 +7722,10 @@ msgctxt "together.enter"
 msgid "Enter your friend’s four pictures."
 msgstr "להזין את ארבע התמונות שקיבלת."
 
-#. Below the two choices on editions with home and internet play, up to two lines
+#. Private invitations when online play is enabled.
 msgctxt "together.network"
-msgid "Play on your home network or opt in to internet play."
-msgstr "אפשר לשחק ברשת הביתית או לבחור לשחק דרך האינטרנט."
+msgid "Invite a friend nearby or online."
+msgstr "אפשר להזמין חבר ברשת הביתית או באינטרנט."
 
 #. On the split-screen page of a copy without network play, up to two lines
 msgctxt "together.download"
@@ -7767,17 +7812,47 @@ msgctxt "together.hint.settings"
 msgid "Settings"
 msgstr "הגדרות"
 
-#. First internet game, question above No and Yes
+#. First main menu and Options. Question above the two buttons.
 msgctxt "together.internet"
-msgid "Play over the internet?"
-msgstr "לשחק דרך האינטרנט?"
+msgid "Play online?"
+msgstr "לשחק ברשת?"
 
-#. First internet game, three lines. Keep Epic Online Services
+#. First main menu. Applies to this device. Three short lines.
+msgctxt "together.summary"
+msgid "Join friends or find a public game.\nChange this anytime in Options."
+msgstr "אפשר להצטרף לחברים או למשחק ציבורי.\nאפשר לשנות זאת באפשרויות."
+
+#. Keep solo, local co-op and the home network.
+msgctxt "together.offline"
+msgid "Stay offline"
+msgstr "להישאר במצב לא מקוון"
+
+#. Allow internet play. Does not start a connection.
+msgctxt "together.enable"
+msgid "Enable online play"
+msgstr "הפעלת משחק ברשת"
+
+#. Button for online privacy, also the page title. One short word.
+msgctxt "together.details"
+msgid "Privacy"
+msgstr "פרטיות"
+
+#. What the online service receives. One or two lines.
 msgctxt "together.privacy"
-msgid "Epic Online Services carries it. Epic gets your network address and a random number for this device."
-msgstr "החיבור עובר דרך Epic Online Services. Epic מקבלת את כתובת הרשת שלך ומספר אקראי למכשיר הזה."
+msgid "Epic Online Services gets your IP address and a random device ID."
+msgstr "שירותי Epic Online Services מקבלים את כתובת ה-IP שלך ומזהה מכשיר אקראי."
 
-#. First internet game, two lines. Keep licenses/EULA.txt
+#. Private connections and public play share different information.
+msgctxt "together.peers"
+msgid "Friends see your name and may see your IP address. Public players see your player ID and actions. Your save files stay here."
+msgstr "חברים רואים את שמך ואולי גם את כתובת ה-IP שלך. במשחק ציבורי רואים את מזהה השחקן ואת הפעולות שלך. השמירות נשארות כאן."
+
+#. Only public games can change hosts. Extra data use.
+msgctxt "together.handoff"
+msgid "In public games your device can host or keep a temporary copy and take over if the host leaves. Hosting uses more data."
+msgstr "במשחק ציבורי המכשיר שלך יכול לארח או לשמור עותק זמני ולהחליף את המארח אם יעזוב. אירוח צורך יותר נתונים."
+
+#. Privacy page, two lines. Keep licenses/EULA.txt
 msgctxt "together.terms"
 msgid "Terms in licenses/EULA.txt and on the game's website."
 msgstr "התנאים בקובץ licenses/EULA.txt ובאתר של המשחק."

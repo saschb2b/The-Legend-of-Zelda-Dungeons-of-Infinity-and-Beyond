@@ -27,6 +27,7 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | `NovaDevice` | The quiet lines at the foot of `Options > About`: [what this runs on and how fast](PLATFORMS.md#what-a-device-says) |
 | `NovaStatistics` | The question before the main menu is seen for the first time whether the game may send anonymous statistics, the same page behind `Options > Game > Statistics`, and the list of all that is sent. [What they say](../../docs/STATISTICS.md) |
 | `NovaOptionPictures` | [Extended view](VIEW.md#around-the-games-picture) in `Options > Display` shows the same room on a small wide screen for all three choices. Its floor reaches both edges in Full. Framed dims the sides and Off covers them. |
+| `NovaStream` | [The desktop OBS overlay](SYSTEM.md#obs-overlay), its preview and the words it shares with Pause |
 | `NovaTimer` | [The run timer](INTERFACE.md#run-timer) under the hearts and its preview in `Options > Display` |
 | `NovaPace` | [The frame rate](PLATFORMS.md#the-frame-rate) in the corner of every picture, for who has switched it on in `Options > Display` |
 | `NovaSmooth` | The row *Smooth motion* of `Options > Display`: more pictures [between two steps](SYSTEM.md#pictures-between-two-steps), which only shows where the display is faster than the game |
@@ -108,7 +109,7 @@ On every floor that begins, and in the room of a tent, the game writes down what
 
 **Split-screen co-op** shows the join button and how many can play on this device. Continue uses the selected player's save. New adventure opens the usual setup and keeps its replacement question. Back from setup returns to this page.
 
-**Online co-op** or **LAN co-op** opens directly on Invite a friend and Join a friend. Opening the page starts no connection. See [Playing together](ONLINE.md) for the code and permission steps. Back from the wheels returns to Join, and Back from either co-op page returns to its own main menu row.
+**Online co-op** or **LAN co-op** opens directly on Invite a friend and Join a friend. With online play enabled, **Find a game** also appears on supported builds. Opening the page starts no connection. See [Playing together](ONLINE.md) for the code and permission steps. Back from the wheels returns to Join, and Back from either co-op page returns to its own main menu row.
 
 ## Invitations during play
 

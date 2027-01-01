@@ -51,6 +51,12 @@ struct QuietFiles::Work {
     struct Order {
         std::string path;
         Text text;
+        std::string caption;
+
+        void send() const {
+            if (caption.empty()) bring(path, text.get());
+            else if (!Files::write_stream(path, caption, *text)) log_line("Could not write OBS caption %s", caption.c_str());
+        }
     };
 
     SDL_mutex* const lock = SDL_CreateMutex();  // for everything that follows but the thread
@@ -72,7 +78,7 @@ struct QuietFiles::Work {
             if (work.orders.empty()) return 0;
             const Order order = work.orders.front();
             SDL_UnlockMutex(work.lock);
-            bring(order.path, order.text.get());
+            order.send();
             SDL_LockMutex(work.lock);
             work.orders.pop_front();
             SDL_CondBroadcast(work.news);
@@ -156,8 +162,13 @@ void QuietFiles::send() {
     }
 }
 
-void QuietFiles::start(const std::string& name, const Text& text) {
+void QuietFiles::stream(const std::string& name, std::string text) {
+    start(name, std::make_shared<const std::string>(std::move(text)), true);
+}
+
+void QuietFiles::start(const std::string& name, const Text& text, bool stream) {
 #if defined(__EMSCRIPTEN__)
+    if (stream) return;
     std::string error;
     const std::vector<uint8_t> file = text ? pack(*text) : std::vector<uint8_t>();
     if (text) files_.write(name, {file.data(), file.size()}, error);
@@ -165,14 +176,15 @@ void QuietFiles::start(const std::string& name, const Text& text) {
     files_.settle(error);
 #else
     constexpr size_t kStack = 256 * 1024;  // what a thread gets by itself is little on some systems
-    const std::string path = files_.save_folder() + "/" + name;
+    const std::string path = stream ? files_.save_folder() : files_.save_folder() + "/" + name;
+    Work::Order order{path, text, stream ? name : ""};
     if (!work_) {
         work_ = std::make_unique<Work>();
         work_->thread = SDL_CreateThreadWithStackSize(Work::run, "saves", kStack, work_.get());
     }
-    if (!work_->thread) return bring(path, text.get());
+    if (!work_->thread) return order.send();
     const Locked locked(work_->lock);
-    work_->orders.push_back({path, text});
+    work_->orders.push_back(std::move(order));
     SDL_CondBroadcast(work_->news);
 #endif
 }

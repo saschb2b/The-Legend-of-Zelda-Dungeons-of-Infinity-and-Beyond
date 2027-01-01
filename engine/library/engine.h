@@ -33,6 +33,7 @@
 #include "system/files.h"
 #include "system/input.h"
 #include "system/quiet_files.h"
+#include "system/stream_overlay.h"
 #include "system/window.h"
 #include "view/hd_view.h"
 #include "view/vista.h"
@@ -96,6 +97,7 @@ struct Engine {
     SoundFiles sound_files;  // that the mixer plays
     Files& files;
     QuietFiles quiet_files;  // of its own beside them, for which nobody waits
+    StreamOverlay stream;
     Bookmarks bookmarks;
     Input& input;
     Window& window;

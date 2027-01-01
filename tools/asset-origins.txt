@@ -57,3 +57,6 @@ beyond engine/tools/arcade_light.py game/pictures/sNovaArcade_Light.png
 licensed game/setup/LICENSE.txt game/setup/letters.png game/pictures/sNovaSerif.png game/pictures/sNovaSans.png
 licensed game/buttons/LICENSE.txt game/touch/controls.png
 zelda-derived game/pictures/sLinkCharacter_Link_Xmas.png game/pictures/sLinkCharacter_Link_Xmas.png
+beyond engine/tools/forest_rain.py game/sounds/Sound_NovaRain.ogg
+beyond engine/tools/forest_rain.py game/pictures/sNovaRainDrop.png game/pictures/sNovaRainDrop_NoLights.png
+beyond engine/tools/forest_rain.py game/pictures/sNovaRainSplash.png game/pictures/sNovaRainSplash_NoLights.png

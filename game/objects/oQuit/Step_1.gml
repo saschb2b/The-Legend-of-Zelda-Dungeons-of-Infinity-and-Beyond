@@ -2,6 +2,7 @@ if(global.NovaOpenGame != undefined && !NovaOpen_Depart()) exit;
 
 audio_stop_all();
 NovaTell_Quit(QuitTo);
+NovaStream_Clear();
 
 if(QuitTo == 0) User_DelSaveData(); //another run begins
 if(QuitTo == 0 || !NovaTrail_Kept()){
