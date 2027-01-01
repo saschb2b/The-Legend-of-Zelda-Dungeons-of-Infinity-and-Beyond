@@ -6,6 +6,9 @@
 #include <utility>
 
 #include "draw/drawing.h"
+#if defined(__3DS__)
+#include "draw/sdl_flat.h"
+#endif
 
 namespace beyond {
 
@@ -58,6 +61,7 @@ void compact_tiles(Graphics& graphics, const Game& game, const Game::Tileset& fr
         return true;
     });
     if (!id) return;
+    SdlFlat::prepare_tiles(graphics, id);
     set.texture = id;
     set.left = set.top = 0;
     set.width = set.right_by = 1.0f / static_cast<float>(across);

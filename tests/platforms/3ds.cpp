@@ -47,6 +47,11 @@ int main(int count, char** paths) {
     for (int y = 0; y < kHeight; ++y) {
         for (int x = 0; x < kTop; ++x) assert(rotated[x * kHeight + kHeight - 1 - y] == source[y][x]);
     }
+    source[0][0] = 0xff634221;
+    source[kHeight - 1][kTop - 1] = 0x3c0462bc;
+    rotate<true>(rotated, source[0], kTop, kTop + 1);
+    assert(rotated[kHeight - 1] == 0x214263ff);
+    assert(rotated[(kTop - 1) * kHeight] == 0xbc62043c);
     PanelClock clock;
     assert(clock.advance(2) == PanelClock::kHide);
     assert(clock.advance(2) == PanelClock::kUpdate);

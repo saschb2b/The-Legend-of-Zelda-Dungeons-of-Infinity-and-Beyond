@@ -15,7 +15,7 @@ ctr::Panel bottom;
 SDL_Surface* flat_surface(int& width, int& height) {
     width = ctr::kTop;
     height = ctr::kHeight;
-    return SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA8888);
+    return SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA32);
 }
 
 void close_flat_surface(SDL_Surface* target) { SDL_FreeSurface(target); }

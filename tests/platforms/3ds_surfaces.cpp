@@ -1,6 +1,7 @@
 // Run the 3DS render targets on SDL's software renderer, with the same crops as NovaPicture and oRender.
 #include <SDL.h>
 
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -37,10 +38,26 @@ void tiles() {
     Drawing draw;
     std::string error;
     assert(draw.start(game, find, error));
+    page.patches.clear();  // the compact page must already be in the cache when drawing starts
     auto& chip = draw.graphics;
     chip.set_window(400, 240);
     const auto* source = draw.find_tile_set(0);
     assert(source && chip.width(source->texture) == 16 && chip.height(source->texture) == 16);
+    // Three 4 MiB pages would only just fit without the tiles. The oldest of the three should give way.
+    int decoded = 0;
+    const auto before = chip.memory();
+    for (int i = 0; i < 3; ++i) {
+        const int sprite = chip.add_page(1024, 1024, [&](Pixels& picture) {
+            ++decoded;
+            picture.width = picture.height = 1024;
+            picture.rgba.resize(4 * 1024 * 1024);
+            return true;
+        });
+        const Vertex points[] = {{0, 0, 0xffffffff, 0, 0}, {8, 0, 0xffffffff, 1, 0}, {8, 8, 0xffffffff, 1, 1}, {0, 8, 0xffffffff, 0, 1}};
+        std::copy_n(points, 4, chip.quads(1, sprite));
+        chip.end_picture();
+    }
+    assert(decoded == 3 && chip.memory() - before == 8 * 1024 * 1024);
     {
         TileMap map(chip, *source, 2, 2, {1, 2, 3, 4});
         map.draw(0, 0, 0);
@@ -60,7 +77,7 @@ void tiles() {
 
 int main() {
     using namespace beyond;
-    SDL_Surface* screen = SDL_CreateRGBSurfaceWithFormat(0, 400, 240, 32, SDL_PIXELFORMAT_RGBA8888);
+    SDL_Surface* screen = SDL_CreateRGBSurfaceWithFormat(0, 400, 240, 32, SDL_PIXELFORMAT_RGBA32);
     renderer = SDL_CreateSoftwareRenderer(screen);
     Drawing draw;
     Graphics& chip = draw.graphics;

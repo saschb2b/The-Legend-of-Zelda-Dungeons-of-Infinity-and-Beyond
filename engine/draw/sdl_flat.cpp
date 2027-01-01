@@ -253,10 +253,21 @@ uint32_t SdlFlat::colours(uint32_t source, uint32_t table, const std::array<floa
     return page;
 }
 
+#if defined(__3DS__)
+// The tile page and its temporary PNG fit together while the heap is still in large pieces. By the time the
+// first room opens, even ten free megabytes can be too fragmented for the four-megabyte SDL texture.
+// Count it in the same budget and evict it last. No extra copy or permanent reservation outside the cache.
+void SdlFlat::prepare_tiles(Graphics& graphics, int texture) {
+    auto& flat = *graphics.flat_;
+    const auto& page = graphics.textures_[graphics.slot_of(texture)];
+    if (flat.picture(page, false)) flat.images_[page.name].last = UINT64_MAX;
+}
+#endif
+
 // Discard pages before decoding the next. Surfaces and pictures made by scripts are never evicted.
 SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
     Image& image = images_[texture.name];
-    image.last = ++clock_;
+    if (image.last != UINT64_MAX) image.last = ++clock_;
     if (image.texture || !image.decode) return image.texture.get();
     const size_t bytes = texture.bytes() * (heart ? kHearts : 1);
     while (pages_ && pages_ + bytes > kBudget) {

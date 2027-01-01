@@ -30,9 +30,10 @@ void transition(APT_HookType type, void*) {
     SDL_PushEvent(&event);
 }
 
-void present(gfxScreen_t lcd, const uint32_t* pixels, int width, int pitch) {
+template <gfxScreen_t lcd>
+void present(const uint32_t* pixels, int width, int pitch) {
     auto* out = reinterpret_cast<uint32_t*>(gfxGetFramebuffer(lcd, GFX_LEFT, nullptr, nullptr));
-    ctr::rotate(out, pixels, width, pitch);
+    ctr::rotate<lcd == GFX_TOP>(out, pixels, width, pitch);
     GSPGPU_FlushDataCache(out, static_cast<u32>(width * ctr::kHeight * 4));
     gfxScreenSwapBuffers(lcd, false);
 }
@@ -43,7 +44,7 @@ SDL_Surface* flat_surface(int& width, int& height) {
     // SDL's video driver already owns gfxInit and gfxExit.
     width = ctr::kTop;
     height = ctr::kHeight;
-    SDL_Surface* screen = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA8888);
+    SDL_Surface* screen = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA32);
     if (screen) {
         gfxSet3D(false);
         aptHook(&hook, transition, nullptr);
@@ -68,9 +69,9 @@ void ctr::hide_panel() {
 }
 
 void present_flat_surface(SDL_Surface* screen) {
-    present(GFX_TOP, static_cast<const uint32_t*>(screen->pixels), screen->w, screen->pitch / 4);
+    present<GFX_TOP>(static_cast<const uint32_t*>(screen->pixels), screen->w, screen->pitch / 4);
     if (redraw) {
-        present(GFX_BOTTOM, panel.data(), ctr::kBottom, ctr::kBottom);
+        present<GFX_BOTTOM>(panel.data(), ctr::kBottom, ctr::kBottom);
         redraw = false;
     }
     gspWaitForVBlank();
