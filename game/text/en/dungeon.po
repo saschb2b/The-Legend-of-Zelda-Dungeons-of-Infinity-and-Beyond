@@ -341,7 +341,7 @@ msgid ""
 
 #. The wizard Agahnim, the last enemy
 msgctxt "dungeon.agahnim.greets"
-msgid "Well well, if it isn't my old friend Link. You are foolish to have come here, I have grown more powerful since the last time you saw me. This time you don't stand a chance. Say goodbye to your precious items. MWAH HA HA!"
+msgid "Well, well. If it isn't my old friend! You are foolish to have come here. I have grown more powerful since the last time you saw me. This time you don't stand a chance. Say goodbye to your precious items. MWAH HA HA!"
 
 #. The wizard Agahnim, the last enemy
 msgctxt "dungeon.agahnim.fights"
@@ -349,7 +349,10 @@ msgid "Now, prepare to meet your demise!"
 
 #. The wizard Agahnim, the last enemy
 msgctxt "dungeon.agahnim.beaten"
-msgid "ARRRGH! HOW COULD THIS BE!? I'LL GET YOU NEXT TIME LINK...NEXT TIME!"
+msgid ""
+"ARRRGH! HOW COULD THIS BE!?\n"
+"I'LL GET YOU NEXT TIME...\n"
+"NEXT TIME!"
 
 #. Should never be seen
 msgctxt "dungeon.wrong"
