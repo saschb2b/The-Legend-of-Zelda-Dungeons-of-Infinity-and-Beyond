@@ -175,11 +175,11 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (array_length(global.NovaLanguages) > 1) array_insert(rows, 0, "language");
             if (beyond_app_list()) array_push(rows, "app_list");
             if (beyond_statistics()) array_push(rows, "statistics");
-            if (title && beyond_update_state().can_replace) array_push(rows, "check_updates");
             if (NovaCustom_Mode() == 2) {
                 array_push(rows, "stream");
                 if (complete || NovaStream_On()) array_push(rows, "stream_open");
             }
+            if (title && beyond_update_state().can_replace) array_push(rows, "check_updates");
             if (title && NovaCustom_Mode() > 0) array_push(rows, "custom_files");
             return rows;
         case "custom":
