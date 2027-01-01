@@ -75,4 +75,33 @@ void MiniatureLight::edges() {
     }
 }
 
+// Stretch the field by four with bilinear sampling at pixel centres. Between two samples the weights are
+// 1, 3, 5 and 7 eighths. Red and blue have room for the intermediate sums in their separate halfwords.
+void MiniatureLight::illuminate(int row, uint32_t* pixels) const {
+    static_assert(kStep == 4);
+    const auto mix = [](uint32_t a, uint32_t b, uint32_t part) {
+        constexpr uint32_t rb = 0xff00ff, g = 0xff00;
+        const uint32_t both = ((a & rb) * (8 - part) + (b & rb) * part) >> 3;
+        const uint32_t green = ((a & g) * (8 - part) + (b & g) * part) >> 3;
+        return (both & rb) | (green & g);
+    };
+    const int next = (row + 2) / 4;
+    const auto* above = light[std::max(0, next - 1)];
+    const auto* below = light[std::min(kDown - 1, next)];
+    uint32_t line[kAcross + 2];
+    for (int i = 0; i < kAcross; ++i) line[i + 1] = mix(above[i], below[i], static_cast<uint32_t>((row + 2) % 4 * 2 + 1));
+    line[0] = line[1];
+    line[kAcross + 1] = line[kAcross];
+    for (int x = 0; x < kWidth; ++x) {
+        const int left = (x + 2) / 4;
+        const uint32_t amount = mix(line[left], line[left + 1], static_cast<uint32_t>((x + 2) % 4 * 2 + 1));
+        const uint32_t source = pixels[x];
+        const auto lit = [source, amount](int shift) {
+            const uint32_t product = ((source >> shift) & 255) * ((amount >> shift) & 255);
+            return ((product + 1 + (product >> 8)) >> 8) << shift;  // exact division by 255 for two bytes
+        };
+        pixels[x] = (source & 0xff000000u) | lit(0) | lit(8) | lit(16);
+    }
+}
+
 }  // namespace beyond

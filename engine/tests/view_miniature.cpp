@@ -34,5 +34,20 @@ int main() {
     light.edges();
     assert(middle() == bright && (light.light[0][32] & 255) < bright / 2);
     assert(light.light[0][32] == light.light[55][32]);
-    std::puts("3DS: both floors and wall tops fit, darkness, lamp falloff, clipping and shadows");
+    // A black to white boundary starts at the edge of cell 1. Sample at pixel centres and clamp the ends.
+    for (auto& row : light.light) {
+        row[0] = 0xff000000;
+        for (int x = 1; x < Light::kAcross; ++x) row[x] = 0xffffffff;
+    }
+    uint32_t line[Light::kWidth];
+    for (auto& pixel : line) pixel = 0x7affffff;
+    light.illuminate(0, line);
+    assert(line[0] == 0x7a000000 && line[1] == line[0]);
+    assert(line[2] == 0x7a1f1f1f && line[3] == 0x7a5f5f5f && line[4] == 0x7a9f9f9f && line[5] == 0x7adfdfdf);
+    assert(line[6] == 0x7affffff && line[Light::kWidth - 1] == 0x7affffff);
+    for (auto& pixel : light.light[Light::kDown - 1]) pixel = 0xff0080ff;
+    for (auto& pixel : line) pixel = 0x55808080;
+    light.illuminate(Light::kHeight - 1, line);
+    for (auto pixel : line) assert(pixel == 0x55004080);
+    std::puts("3DS: floor and wall positions, lamp falloff, clipping, shadows and bilinear light");
 }

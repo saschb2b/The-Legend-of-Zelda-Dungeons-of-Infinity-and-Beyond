@@ -134,7 +134,13 @@ function NovaPicture_Draw() {
     }
     // The CRT shader rebuilds the pixels of the game, which a tilted picture no longer has
     if (global.Users[global.UserIndex].Prefs[Pref.CRT] && !global.ArcadeVP_Show && !NovaHD_On()) NovaPicture_DrawCRT(NovaFrame, left, top, width, height);
-    else draw_surface_stretched(NovaFrame, left, top, width, height);
+    else {
+        // NovaFrame already has its opaque black backing. Blending all 320 by 240 pixels again costs
+        // the little software renderer about as much as lighting the whole room.
+        if (global.NovaSmallHD) gpu_set_blendenable(false);
+        draw_surface_stretched(NovaFrame, left, top, width, height);
+        if (global.NovaSmallHD) gpu_set_blendenable(true);
+    }
 
     var is_page = !plays && (instance_exists(oInventory) || instance_exists(oMenu_Game) || instance_exists(oMap));
     if (!is_page && !instance_exists(oChessBoard) && !global.ArcadeVP_Show) NovaTouch_LookBehind(layout);

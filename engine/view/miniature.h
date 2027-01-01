@@ -20,6 +20,7 @@ struct MiniatureLight {
     void lamp(int x, int y, int radius, int red, int green, int blue);
     void shade(int x, int y, int width, int height, int amount);
     void edges();
+    void illuminate(int row, uint32_t* pixels) const;
 };
 
 }  // namespace beyond
@@ -67,7 +68,10 @@ private:
     int floor_ = -1;
     int blocks_[RoomTiles::kMaps + 1]{};
     std::vector<Vertex> corners_;
-    int light_page_ = 0, spot_ = 0;
+    static constexpr int kRows = 16;
+    static_assert(MiniatureLight::kHeight % kRows == 0);
+    uint32_t strip_[kRows][MiniatureLight::kWidth]{};
+    int strip_page_ = 0, spot_ = 0;
     float left_ = 0, top_ = 0;
     bool finished_ = false, inside_ = false, dark_ = false;
     struct Glow { float x, y, radius; uint32_t ink; };

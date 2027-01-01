@@ -59,7 +59,7 @@ void Miniature::release() {
         cached = {};
     }
     for (int& block : blocks_) if (block) graphics_.remove_block(std::exchange(block, 0));
-    if (light_page_) graphics_.remove_texture(std::exchange(light_page_, 0));
+    if (strip_page_) graphics_.remove_texture(std::exchange(strip_page_, 0));
     if (spot_) graphics_.remove_texture(std::exchange(spot_, 0));
     std::vector<Vertex>().swap(corners_);
 }
@@ -83,15 +83,16 @@ bool Miniature::begin() {
     auto& globals = world_.scripts.globals();
     const Level& level = rooms_.level();
     const Camera* camera = world_.cameras.find(world_.room.views[1].camera);
-    if (!camera || camera->width != Light::kWidth || camera->height != Light::kHeight || level.here() < 0 ||
+    const Area port = graphics_.detail(graphics_.target()).pixels(graphics_.port());
+    if (port.width != Light::kWidth || port.height != Light::kHeight || !camera || camera->width != Light::kWidth || camera->height != Light::kHeight || level.here() < 0 ||
         !things_.complete() || !world_.first(things_.camera()) || read_whole(globals.find("NovaSmallHD"), 0) != 1) {
-        if (light_page_) release();
+        if (strip_page_) release();
         return false;
     }
-    if (!light_page_) {
-        light_page_ = graphics_.add_empty_texture(Light::kAcross, Light::kDown, false);
+    if (!strip_page_) {
+        strip_page_ = graphics_.add_empty_texture(Light::kWidth, kRows, false);
         spot_ = soft_spot(graphics_);
-        if (!light_page_ || !spot_) {
+        if (!strip_page_ || !spot_) {
             release();
             return false;
         }
@@ -160,12 +161,22 @@ void Miniature::finish() {
     const auto saved = graphics_.settings();
     graphics_.set_view(0, 0, Light::kWidth, Light::kHeight, graphics_.port());
     graphics_.set_shader(-1);
+    graphics_.set_filter(false);
+    graphics_.set_blending(false);
+    light_.edges();
+    // SDL already holds the room in system memory. Apply the light to sixteen physical rows at a time.
+    // Send the previous strip before refilling its texture. The pixels here are not the script's 4x coordinates.
+    const int target = graphics_.target();
+    const Area port = graphics_.detail(target).pixels(graphics_.port());
+    for (int first = 0; first < Light::kHeight; first += kRows) {
+        graphics_.submit();
+        graphics_.read_sent(target, {port.x, port.y + first, Light::kWidth, kRows}, reinterpret_cast<uint8_t*>(strip_));
+        for (int row = 0; row < kRows; ++row) light_.illuminate(first + row, strip_[row]);
+        graphics_.fill_texture(strip_page_, 0, kRows, strip_);
+        picture(graphics_, strip_page_, 0, static_cast<float>(first), Light::kWidth, kRows, 0xffffffffu);
+    }
     graphics_.set_filter(true);
     graphics_.set_blending(true);
-    graphics_.set_blend_factors(9, 1, 1, 2);  // destination colour times the light map
-    light_.edges();
-    graphics_.fill_texture(light_page_, 0, Light::kDown, light_.light);
-    picture(graphics_, light_page_, 0, 0, Light::kWidth, Light::kHeight, 0xffffffffu);
     graphics_.set_blend_mode(1);
     for (size_t i = 0; i < count_; ++i) {
         const Glow& glow = glows_[i];
