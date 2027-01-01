@@ -238,7 +238,8 @@ void Room::stop(Why reason) {
 }
 
 void Room::fail(Result result) {
-    log_line("Internet service error %s", sdk.EResult_ToString(result));
+    if (test_pair) pair_result = result;
+    else log_line("Internet service error %s", sdk.EResult_ToString(result));
     if (result == Result::EOS_NoConnection || result == Result::EOS_NetworkDisconnected) stop(Why::kNoConnection);
     else if (result == Result::EOS_Lobby_TooManyPlayers) stop(Why::kFull);
     else if (result == Result::EOS_NotFound) stop(Why::kNoGame);
@@ -257,8 +258,11 @@ bool Room::finished(Result result) {
 void Room::begin() {
     if (!platform) {
         Settings settings;
+        trace(PairStage::kSettings);
         if (!settings.read(file)) return stop(Why::kNotInThisProgram);
+        trace(PairStage::kLoad);
         if (!sdk.load()) return stop(sdk.lacks_runtime ? Why::kRuntime : Why::kNotInThisProgram);
+        trace(PairStage::kPlatform);
         platform = settings.open(sdk);
         if (!platform) {
             sdk.stop_at_exit();
@@ -282,6 +286,7 @@ void Room::begin() {
     options.ApiVersion = EOS_CONNECT_CREATEDEVICEID_API_LATEST;
     options.DeviceModel = "Beyond";
     busy = true;
+    trace(PairStage::kDevice);
     sdk.Connect_CreateDeviceId(connect, &options, this, [](const EOS_Connect_CreateDeviceIdCallbackInfo* event) {
         Room& self = room(event->ClientData);
         const auto result = event->ResultCode;
@@ -300,7 +305,10 @@ void Room::login() {
     options.ApiVersion = EOS_CONNECT_LOGIN_API_LATEST;
     options.Credentials = &credentials;
     options.UserLoginInfo = &info;
-    if (!renewing) busy = true;
+    if (!renewing) {
+        busy = true;
+        trace(PairStage::kLogin);
+    }
     sdk.Connect_Login(connect, &options, this, [](const EOS_Connect_LoginCallbackInfo* event) {
         Room& self = room(event->ClientData);
         if (self.renewing) {
@@ -313,6 +321,7 @@ void Room::login() {
             EOS_Connect_CreateUserOptions user{};
             user.ApiVersion = EOS_CONNECT_CREATEUSER_API_LATEST;
             user.ContinuanceToken = event->ContinuanceToken;
+            self.trace(PairStage::kCreateUser);
             self.sdk.Connect_CreateUser(self.connect, &user, &self, [](const EOS_Connect_CreateUserCallbackInfo* created) {
                 Room& owner = room(created->ClientData);
                 if (owner.finished(created->ResultCode)) owner.ready(created->LocalUserId);
@@ -323,7 +332,8 @@ void Room::login() {
 
 void Room::ready(EOS_ProductUserId user) {
     me = user;
-    log_line("Internet sign-in took %.3f s", now - began);
+    if (!test_pair) log_line("Internet sign-in took %.3f s", now - began);
+    trace(PairStage::kListeners);
     if (!member) watch();
     if (!member || !request || !established || !closed || !renew || !status) {
         unwatch();

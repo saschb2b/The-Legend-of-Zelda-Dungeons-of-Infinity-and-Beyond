@@ -28,11 +28,25 @@ inline int open_pair(const char* file, const char* number, bool host, void (*pum
         std::puts(message);
         std::fflush(stdout);
     };
+    // Sample after a complete tick so repeated snapshot retries don't flood stdout.
+    unsigned previous = 0;
+    int previous_result = 0;
+    const auto diagnose = [&] {
+        const auto stage = static_cast<unsigned>(device->pair_stage);
+        const auto result_code = static_cast<int>(device->pair_result);
+        if (previous == stage && previous_result == result_code) return;
+        previous = stage;
+        previous_result = result_code;
+        std::printf("Open pair stage %u (result %d).\n", stage, result_code);
+        std::fflush(stdout);
+    };
+    diagnose();
     bool ready = false, relay = false, asked = false, route = false, second = false, passed = false;
     const double limit = seconds() + 90;
     while (!game->stopped && seconds() < limit) {
         pump(*line, seconds());
         game->step({dungeon::kRooms, host ? 90u : 60u, 70});
+        diagnose();
         const auto& player = game->player;
         const auto& roster = player.roster();
         if (!game->leaving && player.ready() && player.view().room == dungeon::kRooms) {
@@ -77,7 +91,8 @@ inline int open_pair(const char* file, const char* number, bool host, void (*pum
         std::this_thread::sleep_for(std::chrono::milliseconds(16));
     }
     if (!connection->drained() || game->why != Why::kNothing || !relay || !route || !passed) {
-        std::fprintf(stderr, "Open pair incomplete (reason %d).\n", static_cast<int>(game->why));
+        std::printf("Open pair incomplete (reason %d).\n", static_cast<int>(game->why));
+        std::fflush(stdout);
         return 1;
     }
     report(host ? "Open host left" : "Open guest left");

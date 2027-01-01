@@ -15,6 +15,22 @@ using Why = Meeting::Why;
 using Code = Meeting::Code;
 using Result = EOS_EResult;
 
+// Stable diagnostic numbers for the opt-in pair runner. No service strings,
+// lobby attributes, identifiers or clock values cross this boundary.
+enum class PairStage : unsigned {
+    kStart = 1, kSettings = 2, kLoad = 3, kPlatform = 4, kDevice = 5, kLogin = 6, kCreateUser = 7,
+    kListeners = 8, kOpen = 9, kReadRelay = 10, kForceRelay = 11, kVerifyRelay = 12, kOpenListeners = 13,
+    kSearch = 20, kFilter = 21, kFind = 22, kRetry = 23, kReserve = 24, kJoin = 25, kAdmission = 26,
+    kFounder = 30, kEdit = 31, kAddVisit = 32, kAddRun = 33, kAddEpoch = 34, kAddSet = 35,
+    kAdvertise = 36, kPublish = 37, kPublished = 38,
+    kDetails = 40, kInfo = 41, kBucket = 42, kOwner = 43, kPermission = 44, kSeats = 45,
+    kMigration = 46, kInvites = 47, kFeatures = 48, kLobby = 49,
+    kRun = 50, kEpoch = 51, kSet = 52, kVisit = 53, kKey = 54, kVisibility = 55, kValue = 56,
+    kRunMismatch = 57, kRevision = 58, kMemberCount = 59, kMember = 60, kDuplicate = 61,
+    kVisitMismatch = 62, kMissing = 63, kLocal = 64, kLeader = 65, kStamp = 66, kChecksum = 67,
+    kAuthority = 68, kInstall = 69, kPlaying = 70, kAccept = 71, kRelay = 72, kSend = 73, kPromote = 74
+};
+
 // Place zero on a guest's device is its host. Only a host uses places one to three.
 struct Peer {
     EOS_ProductUserId id = nullptr;
@@ -47,6 +63,17 @@ struct Room {
     // One device, but never a private wire and a public dungeon at the same time.
     std::shared_ptr<OpenDungeon> dungeon;
     bool test_pair = false;  // test_net_epic only, separate discovery namespace and two places
+    PairStage pair_stage = PairStage::kStart;
+    Result pair_result = Result::EOS_Success;
+    void trace(PairStage at, Result outcome = Result::EOS_Success) {
+        if (!test_pair) return;
+        pair_stage = at;
+        pair_result = outcome;
+    }
+    bool mismatch(PairStage at, Result outcome = Result::EOS_Success) {
+        trace(at, outcome);
+        return false;
+    }
     std::array<EOS_ProductUserId, 3> early{};
     EOS_HLobbySearch search = nullptr;
     EOS_NotificationId renew = 0, status = 0, member = 0, request = 0, established = 0, closed = 0;

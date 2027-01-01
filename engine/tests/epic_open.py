@@ -4,6 +4,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import secrets
 import selectors
 import subprocess
@@ -11,6 +12,7 @@ import tempfile
 import time
 
 # Only these lines may reach a public log. The SDK's own output stays private.
+DIAGNOSTIC = re.compile(rb'Open pair (?:stage [0-9]{1,3} \(result -?[0-9]{1,10}\)|incomplete \(reason [0-9]{1,3}\))\.')
 STEPS = {
     'host': ['ready', 'relayed', 'saw guest route', 'handed off', 'left'],
     'guest': ['relayed', 'route confirmed', 'serving alone', 'left'],
@@ -55,17 +57,28 @@ def check(program, settings):
                         continue
                     *lines, buffers[role] = (buffers[role] + data).split(b'\n')
                     for line in lines:
+                        line = line.rstrip(b'\r')
+                        if DIAGNOSTIC.fullmatch(line):
+                            print(role, line.decode('ascii'), flush=True)
+                            continue
                         if seen[role] == len(STEPS[role]):
-                            break
+                            continue
                         expected = f'Open {role} {STEPS[role][seen[role]]}'
-                        if line.rstrip() != expected.encode():
+                        if line != expected.encode():
                             continue
                         print(expected, flush=True)
                         seen[role] += 1
                         if expected == 'Open host ready':
                             guest_at = time.monotonic() + 4  # allow the service to index the lobby
-            if len(clients) != 2 or any(proc.wait(timeout=max(0.1, deadlines[role] - time.monotonic())) for role, proc in clients.items()):
-                raise SystemExit('Both programs must leave successfully.')
+            if len(clients) != 2:
+                raise SystemExit('Both programs must participate.')
+            for role, proc in clients.items():
+                try:
+                    code = proc.wait(timeout=max(0.1, deadlines[role] - time.monotonic()))
+                except subprocess.TimeoutExpired:
+                    raise SystemExit(f'Timed out waiting for the {role} to leave.') from None
+                if code:
+                    raise SystemExit(f'The {role} exited with code {code}.')
         finally:
             for proc in clients.values():
                 if proc.poll() is None:

@@ -58,7 +58,7 @@ private:
     // Every change of authority must be visible in the service before playing.
     void pause();
     void inspect();
-    uint64_t attribute(EOS_HLobbyDetails details, const char* key, EOS_ProductUserId user = nullptr) const;
+    uint64_t attribute(EOS_HLobbyDetails details, const char* key, PairStage missing, EOS_ProductUserId user = nullptr) const;
     bool read(EOS_HLobbyDetails details, EOS_ProductUserId& owner, dungeon::Membership& roster,
               Users& users, uint32_t& leader, uint32_t& signature);
     void publish(const dungeon::Membership* roster, bool member);

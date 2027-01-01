@@ -50,7 +50,7 @@ int64_t pair(uint32_t high, uint32_t low) { return (static_cast<int64_t>(high) <
 
 }  // namespace
 
-uint64_t OpenDungeon::attribute(EOS_HLobbyDetails details, const char* key, EOS_ProductUserId user) const {
+uint64_t OpenDungeon::attribute(EOS_HLobbyDetails details, const char* key, PairStage missing, EOS_ProductUserId user) const {
     EOS_Lobby_Attribute* attr = nullptr;
     auto& sdk = device_.sdk;
     Result result;
@@ -66,10 +66,16 @@ uint64_t OpenDungeon::attribute(EOS_HLobbyDetails details, const char* key, EOS_
         get.AttrKey = key;
         result = sdk.LobbyDetails_CopyAttributeByKey(details, &get, &attr);
     }
-    if (result != Result::EOS_Success || !attr) return 0;
+    if (result != Result::EOS_Success || !attr) {
+        device_.trace(missing, result);
+        return 0;
+    }
     const auto* data = attr->Data;
-    const uint64_t value = data && data->Key && !std::strcmp(data->Key, key) && attr->Visibility == Visibility::EOS_LAT_PUBLIC &&
-        data->ValueType == Type::EOS_AT_INT64 && data->Value.AsInt64 > 0 ? static_cast<uint64_t>(data->Value.AsInt64) : 0;
+    uint64_t value = 0;
+    if (!data || !data->Key || std::strcmp(data->Key, key)) device_.trace(PairStage::kKey);
+    else if (attr->Visibility != Visibility::EOS_LAT_PUBLIC) device_.trace(PairStage::kVisibility);
+    else if (data->ValueType != Type::EOS_AT_INT64 || data->Value.AsInt64 <= 0) device_.trace(PairStage::kValue);
+    else value = static_cast<uint64_t>(data->Value.AsInt64);
     sdk.Lobby_Attribute_Release(attr);
     return value;
 }
@@ -78,6 +84,7 @@ void OpenDungeon::publish(const Membership* roster, bool member) {
     auto& sdk = device_.sdk;
     Membership first;
     if (member && founding_) {
+        device_.trace(PairStage::kFounder);
         first.owner = alias(sdk, me_, run_);
         if (!first.owner || !willing_) return stop(Why::kGone);
         first.members.emplace(first.owner, dungeon::Member{visit_, willing_});
@@ -91,6 +98,7 @@ void OpenDungeon::publish(const Membership* roster, bool member) {
     edit.LocalUserId = me_;
     edit.LobbyId = lobby_.c_str();
     EOS_HLobbyModification changes = nullptr;
+    device_.trace(PairStage::kEdit);
     auto result = sdk.Lobby_UpdateLobbyModification(device_.lobbies, &edit, &changes);
     if (result != Result::EOS_Success) return fail(result);
     EOS_Lobby_AttributeData data{};
@@ -105,11 +113,13 @@ void OpenDungeon::publish(const Membership* roster, bool member) {
         add.ApiVersion = EOS_LOBBYMODIFICATION_ADDMEMBERATTRIBUTE_API_LATEST;
         add.Attribute = &data;
         add.Visibility = Visibility::EOS_LAT_PUBLIC;
+        device_.trace(PairStage::kAddVisit);
         result = sdk.LobbyModification_AddMemberAttribute(changes, &add);
     }
     if (roster) {
-        const auto add = [&](const char* key, int64_t value) {
+        const auto add = [&](const char* key, int64_t value, PairStage at) {
             if (result != Result::EOS_Success) return;
+            device_.trace(at);
             data.Key = key;
             data.Value.AsInt64 = value;
             EOS_LobbyModification_AddAttributeOptions options{};
@@ -118,15 +128,16 @@ void OpenDungeon::publish(const Membership* roster, bool member) {
             options.Visibility = Visibility::EOS_LAT_PUBLIC;
             result = sdk.LobbyModification_AddAttribute(changes, &options);
         };
-        add("OPEN_RUN", pair(roster->run, visit_));
-        add("OPEN_EPOCH", pair(roster->term, roster->revision));
-        add("OPEN_SET", pair(roster->committed + 1, signature(*roster)));
+        add("OPEN_RUN", pair(roster->run, visit_), PairStage::kAddRun);
+        add("OPEN_EPOCH", pair(roster->term, roster->revision), PairStage::kAddEpoch);
+        add("OPEN_SET", pair(roster->committed + 1, signature(*roster)), PairStage::kAddSet);
         stamped_ = roster->revision;
         publish_after_ = device_.now + 0.75;
         if (member && result == Result::EOS_Success) {
             EOS_LobbyModification_SetPermissionLevelOptions show{};
             show.ApiVersion = EOS_LOBBYMODIFICATION_SETPERMISSIONLEVEL_API_LATEST;
             show.PermissionLevel = EOS_ELobbyPermissionLevel::EOS_LPL_PUBLICADVERTISED;
+            device_.trace(PairStage::kAdvertise);
             result = sdk.LobbyModification_SetPermissionLevel(changes, &show);
         }
     }
@@ -135,9 +146,11 @@ void OpenDungeon::publish(const Membership* roster, bool member) {
         options.ApiVersion = EOS_LOBBY_UPDATELOBBY_API_LATEST;
         options.LobbyModificationHandle = changes;
         busy_ = true;
+        device_.trace(PairStage::kPublish);
         sdk.Lobby_UpdateLobby(device_.lobbies, &options, this, [](const EOS_Lobby_UpdateLobbyCallbackInfo* event) {
             auto& self = open_room(event->ClientData);
             if (!self.completed(event->ResultCode)) return;
+            self.device_.trace(PairStage::kPublished);
             if (!event->LobbyId || self.lobby_ != event->LobbyId) return self.stop(Why::kGone);
             // Re-read after the response. A member can have left or a new
             // owner can have been appointed during this call.
@@ -174,24 +187,34 @@ bool OpenDungeon::read(EOS_HLobbyDetails details, EOS_ProductUserId& owner, Memb
     EOS_LobbyDetails_CopyInfoOptions info_options{};
     info_options.ApiVersion = EOS_LOBBYDETAILS_COPYINFO_API_LATEST;
     EOS_LobbyDetails_Info* info = nullptr;
-    if (sdk.LobbyDetails_CopyInfo(details, &info_options, &info) != Result::EOS_Success || !info) return false;
+    const auto result = sdk.LobbyDetails_CopyInfo(details, &info_options, &info);
+    if (result != Result::EOS_Success || !info) return device_.mismatch(PairStage::kInfo, result);
     owner = info->LobbyOwnerUserId;
-    const bool valid = compatible(*info) && lobby_ == info->LobbyId && (!promoted_ || owner == promoted_);
+    const bool valid = compatible(*info);
+    const bool same = info->LobbyId && lobby_ == info->LobbyId;
     sdk.LobbyDetails_Info_Release(info);
     if (!valid) return false;
-    const auto run = attribute(details, "OPEN_RUN"), epoch = attribute(details, "OPEN_EPOCH"), set = attribute(details, "OPEN_SET");
+    if (!same) return device_.mismatch(PairStage::kLobby);
+    if (promoted_ && owner != promoted_) return device_.mismatch(PairStage::kOwner);
+    const auto run = attribute(details, "OPEN_RUN", PairStage::kRun);
+    if (!run) return false;
+    const auto epoch = attribute(details, "OPEN_EPOCH", PairStage::kEpoch);
+    if (!epoch) return false;
+    const auto set = attribute(details, "OPEN_SET", PairStage::kSet);
+    if (!set) return false;
     roster.run = static_cast<uint32_t>(run >> 32);
     leader = static_cast<uint32_t>(run);
     roster.term = static_cast<uint32_t>(epoch >> 32);
     roster.revision = static_cast<uint32_t>(epoch);
     roster.committed = static_cast<uint32_t>(set >> 32) - 1;
     checksum = static_cast<uint32_t>(set);
-    if (roster.run != run_ || !leader || !roster.term || !roster.revision || !(set >> 32) ||
-        roster.term < player.roster().term || roster.revision < player.roster().revision) return false;
+    if (roster.run != run_ || !leader) return device_.mismatch(PairStage::kRunMismatch);
+    if (!roster.term || !roster.revision || !(set >> 32) || roster.term < player.roster().term ||
+        roster.revision < player.roster().revision) return device_.mismatch(PairStage::kRevision);
     EOS_LobbyDetails_GetMemberCountOptions count{};
     count.ApiVersion = EOS_LOBBYDETAILS_GETMEMBERCOUNT_API_LATEST;
     auto size = sdk.LobbyDetails_GetMemberCount(details, &count);
-    if (!size || size > seats_) return false;
+    if (!size || size > seats_) return device_.mismatch(PairStage::kMemberCount);
     std::set<EOS_ProductUserId> present;
     std::set<uint32_t> visits;
     for (uint32_t i = 0; i < size; ++i) {
@@ -199,18 +222,23 @@ bool OpenDungeon::read(EOS_HLobbyDetails details, EOS_ProductUserId& owner, Memb
         index.ApiVersion = EOS_LOBBYDETAILS_GETMEMBERBYINDEX_API_LATEST;
         index.MemberIndex = i;
         const auto user = sdk.LobbyDetails_GetMemberByIndex(details, &index);
-        if (!user || !present.insert(user).second) return false;
-        const auto seat = attribute(details, "OPEN_VISIT", user);
-        if (!seat) continue;  // the service admits before the member can opt in to keeping a copy
+        if (!user || !present.insert(user).second) return device_.mismatch(PairStage::kMember);
+        const auto seat = attribute(details, "OPEN_VISIT", PairStage::kVisit, user);
+        if (!seat) {
+            if (user == owner || user == me_) return false;
+            continue;  // the service admits before the member can opt in to keeping a copy
+        }
         const auto visit = static_cast<uint32_t>(seat >> 1);
         const bool willing = (seat & 1) != 0;
         const auto who = alias(sdk, user, run_);
-        if (seat > UINT32_MAX || !visit || !visits.insert(visit).second || !who || !users.emplace(who, user).second) return false;
-        if (user == me_ && (visit != visit_ || willing != willing_)) return false;
+        if (seat > UINT32_MAX || !visit || !visits.insert(visit).second || !who || !users.emplace(who, user).second)
+            return device_.mismatch(PairStage::kDuplicate);
+        if (user == me_ && (visit != visit_ || willing != willing_)) return device_.mismatch(PairStage::kVisitMismatch);
         roster.members.emplace(who, dungeon::Member{visit, willing});
         if (user == owner) roster.owner = who;
     }
-    return roster.owner && visits.count(visit_) && present.count(me_);
+    if (!roster.owner || !visits.count(visit_) || !present.count(me_)) return device_.mismatch(PairStage::kMissing);
+    return true;
 }
 
 void OpenDungeon::inspect() {
@@ -220,7 +248,10 @@ void OpenDungeon::inspect() {
     copy.LobbyId = lobby_.c_str();
     EOS_HLobbyDetails details = nullptr;
     const auto result = device_.sdk.Lobby_CopyLobbyDetailsHandle(device_.lobbies, &copy, &details);
-    if (result != Result::EOS_Success || !details) return pause();
+    if (result != Result::EOS_Success || !details) {
+        device_.trace(PairStage::kDetails, result);
+        return pause();
+    }
     EOS_ProductUserId owner = nullptr;
     Membership roster;
     Users users;
@@ -229,16 +260,24 @@ void OpenDungeon::inspect() {
     device_.sdk.LobbyDetails_Release(details);
     if (!valid) return pause();
     const auto local = alias(device_.sdk, me_, run_);
-    if (!users.count(local) || users.at(local) != me_) return pause();
+    if (!users.count(local) || users.at(local) != me_) {
+        device_.trace(PairStage::kLocal);
+        return pause();
+    }
     promoted_ = nullptr;
     if (owner != me_) passing_ = false;
     if (roster.members.at(roster.owner).visit != leader) {
+        device_.trace(PairStage::kLeader);
         pause();
         if (owner == me_ && !passing_) inherit(roster, users, local);
         return;
     }
-    if (owner == me_ && (passing_ || !willing_ || stamped_ != roster.revision)) return pause();
+    if (owner == me_ && (passing_ || !willing_ || stamped_ != roster.revision)) {
+        device_.trace(PairStage::kStamp);
+        return pause();
+    }
     if (checksum != signature(roster)) {
+        device_.trace(PairStage::kChecksum);
         pause();
         if (owner == me_ && device_.now >= publish_after_) {
             ++roster.revision;
@@ -247,7 +286,10 @@ void OpenDungeon::inspect() {
         }
         return;
     }
-    if (!roster.members.at(roster.owner).willing || (founding_ && owner != me_)) return stop(Why::kGone);
+    if (!roster.members.at(roster.owner).willing || (founding_ && owner != me_)) {
+        device_.trace(PairStage::kAuthority);
+        return stop(Why::kGone);
+    }
     if (playing_ && roster.revision == player.roster().revision && roster.term == player.roster().term &&
         users == users_ && signature(player.roster()) == checksum) return;
     install(roster, users, local);
@@ -278,7 +320,9 @@ void OpenDungeon::inherit(Membership& roster, const Users& users, Id local) {
 }
 
 void OpenDungeon::install(const Membership& roster, const Users& users, Id local) {
+    device_.trace(PairStage::kInstall);
     if (!player.notice(roster, local)) return stop(Why::kGone);
+    device_.trace(PairStage::kPlaying);
     founding_ = false;
     playing_ = true;
     refresh_ = 0;
@@ -303,6 +347,7 @@ void OpenDungeon::promote(EOS_ProductUserId next) {
     options.LobbyId = lobby_.c_str();
     pause();
     passing_ = busy_ = true;
+    device_.trace(PairStage::kPromote);
     device_.sdk.Lobby_PromoteMember(device_.lobbies, &options, this, [](const EOS_Lobby_PromoteMemberCallbackInfo* event) {
         auto& self = open_room(event->ClientData);
         if (!self.completed(event->ResultCode)) return;

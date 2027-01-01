@@ -51,6 +51,39 @@ inline void open_consent() {
     check(guest.game->stopped && guest.game->why == Why::kNoConnection && hub.rooms.empty(), "lost device authentication closes the public game");
 }
 
+inline void open_diagnostics() {
+    OpenHub hub;
+    OpenDevice host(hub);
+    host.link->test_pair = true;
+    hub.reject_relay = true;
+    host.enter();
+    host.step();
+    check(host.game->stopped && host.link->pair_stage == PairStage::kForceRelay && host.link->pair_result == Result::EOS_Disabled,
+          "pair records the relay error before discovery");
+
+    hub.reject_relay = false;
+    hub.delay_update = true;
+    host.enter();
+    host.step();
+    if (!host.here || !hub.pending) return check(false, "expected pending publication");
+    check(host.link->pair_stage == PairStage::kPublish && host.link->pair_result == Result::EOS_Success,
+          "new reservation waits for publication without the old error");
+    host.here->bucket += "-wrong";
+    hub.pending();
+    host.step();
+    check(!host.game->player.serving() && host.link->pair_stage == PairStage::kBucket,
+          "pair distinguishes an incompatible lobby from a slow update");
+    host.here->bucket = host.bucket;
+    host.here->members.at(host.id).clear();
+    host.session.step(host.now += 2);
+    check(!host.game->player.serving() && host.link->pair_stage == PairStage::kVisit && host.link->pair_result == Result::EOS_NotFound,
+          "missing local consent is identified without logging its value");
+    host.session.step(host.now += 31);
+    check(host.game->stopped && host.game->why == Why::kNoAnswer && hub.rooms.empty() &&
+          host.link->pair_stage == PairStage::kVisit && host.link->pair_result == Result::EOS_NotFound,
+          "timeout and cleanup preserve the last failed snapshot check");
+}
+
 inline void open_race() {
     OpenHub hub;
     OpenDevice host(hub), guest(hub), stranger(hub);
@@ -154,6 +187,8 @@ inline void open_boundaries() {
     run_steps(150, {&host, &guest, &probe, &other});
     check(hub.rooms.size() == 3 && probe.here != host.here && other.here != host.here &&
           probe.here && probe.here->seats == 2 && guest.here == host.here, "separate test bucket and version even with stray search results");
+    check(probe.link->pair_stage == PairStage::kPlaying && host.link->pair_stage == PairStage::kStart,
+          "only the opt-in pair records stages");
     if (!guest.connected) return check(false, "expected connection listeners");
     auto notify = guest.connected;
     notify(host.id, Route::EOS_NCT_DirectConnection);
@@ -208,6 +243,7 @@ inline void open_capacity() {
 
 inline void open_dungeon() {
     open_consent();
+    open_diagnostics();
     open_race();
     open_hard_loss();
     open_boundaries();

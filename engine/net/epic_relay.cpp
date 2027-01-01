@@ -20,14 +20,18 @@ bool OpenDungeon::watch() {
     auto& sdk = device_.sdk;
     EOS_P2P_GetRelayControlOptions get{};
     get.ApiVersion = EOS_P2P_GETRELAYCONTROL_API_LATEST;
-    if (sdk.P2P_GetRelayControl(device_.p2p, &get, &previous_) != Result::EOS_Success) return false;
+    auto result = sdk.P2P_GetRelayControl(device_.p2p, &get, &previous_);
+    if (result != Result::EOS_Success) return device_.mismatch(PairStage::kReadRelay, result);
     EOS_P2P_SetRelayControlOptions control{};
     control.ApiVersion = EOS_P2P_SETRELAYCONTROL_API_LATEST;
     control.RelayControl = EOS_ERelayControl::EOS_RC_ForceRelays;
-    if (sdk.P2P_SetRelayControl(device_.p2p, &control) != Result::EOS_Success) return false;
+    result = sdk.P2P_SetRelayControl(device_.p2p, &control);
+    if (result != Result::EOS_Success) return device_.mismatch(PairStage::kForceRelay, result);
     forced_ = true;
     EOS_ERelayControl actual{};
-    if (sdk.P2P_GetRelayControl(device_.p2p, &get, &actual) != Result::EOS_Success || actual != control.RelayControl) return false;
+    result = sdk.P2P_GetRelayControl(device_.p2p, &get, &actual);
+    if (result != Result::EOS_Success || actual != control.RelayControl) return device_.mismatch(PairStage::kVerifyRelay, result);
+    device_.trace(PairStage::kOpenListeners);
 
     EOS_Lobby_AddNotifyLobbyUpdateReceivedOptions update{};
     update.ApiVersion = EOS_LOBBY_ADDNOTIFYLOBBYUPDATERECEIVED_API_LATEST;
@@ -121,13 +125,18 @@ void OpenDungeon::accept(EOS_ProductUserId user) {
     options.RemoteUserId = user;
     options.SocketId = &socket_;
     lines_.insert(user);
-    if (device_.sdk.P2P_AcceptConnection(device_.p2p, &options) != Result::EOS_Success) stop(Why::kNoConnection);
+    const auto result = device_.sdk.P2P_AcceptConnection(device_.p2p, &options);
+    if (result != Result::EOS_Success) {
+        device_.trace(PairStage::kAccept, result);
+        stop(Why::kNoConnection);
+    }
 }
 
 void OpenDungeon::established(const EOS_P2P_OnPeerConnectionEstablishedInfo& event) {
     if (stopped || event.LocalUserId != me_ || !event.RemoteUserId || !ours(event.SocketId)) return;
     if (!lines_.count(event.RemoteUserId)) return close(event.RemoteUserId);
     if (event.NetworkType != EOS_ENetworkConnectionType::EOS_NCT_RelayedConnection) {
+        device_.trace(PairStage::kRelay);
         close(event.RemoteUserId);
         return stop(Why::kNoConnection);
     }
@@ -175,6 +184,7 @@ void OpenDungeon::send() {
         const bool reliable = mail.second.front() == kPackedState;
         options.Reliability = reliable ? EOS_EPacketReliability::EOS_PR_ReliableOrdered : EOS_EPacketReliability::EOS_PR_UnreliableUnordered;
         const auto result = device_.sdk.P2P_SendPacket(device_.p2p, &options);
+        if (result != Result::EOS_Success && (result == Result::EOS_NoConnection || reliable)) device_.trace(PairStage::kSend, result);
         if (result == Result::EOS_NoConnection) {
             close(options.RemoteUserId);
             return pause();
