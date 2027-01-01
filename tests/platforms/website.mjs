@@ -9,17 +9,19 @@ import {openChrome, wait} from './chrome.mjs';
 const [, , address, out] = process.argv;
 if (!out) throw new Error('usage: node website.mjs ADDRESS OUT');
 const FILES = {portmaster: 'PortMaster.zip', android: 'Android.apk', windows: 'Windows-Setup.exe', macos: 'macOS.dmg', linux: 'Linux.AppImage', deck: 'Linux.AppImage',
-  switch: 'Switch.nro', xbox: 'Xbox-UWP.zip', ios: 'altstore.json'};
+  switch: 'Switch.nro', xbox: 'Xbox-UWP.zip', ios: 'altstore.json', n3ds: '3DS.zip', vita: 'Vita.vpk', wiiu: 'WiiU.zip'};
 mkdirSync(out, {recursive: true});
 const {send, evaluate, until, shot} = await openChrome([1280, 800, 1], '-', out);
 await send('Page.navigate', {url: address});
 await until(`document.readyState === 'complete' && document.querySelector('#get')`);
 await wait(3);  // until GitHub has told the page which release has which file
 const buttons = await evaluate(`Array.from(document.querySelectorAll('[name=platform]'), choice => {
+  if (choice.parentElement.hidden) return [choice.value, null];
   choice.checked = true;
   choice.dispatchEvent(new Event('change'));
   const get = document.querySelector('#get');
-  return [choice.value, get.hidden ? '' : get.href, document.querySelector('#guide').href, ...Array.from(document.querySelectorAll('#also a'), one => one.href)];
+  return [choice.value, get.hidden ? '' : get.href, document.querySelector('#guide').href,
+    ...Array.from(document.querySelectorAll('#also a, #fbi a[href]'), one => one.href)];
 })`);
 await evaluate(`document.querySelector('#downloads').scrollIntoView({behavior: 'instant'})`);
 await shot('downloads');
@@ -38,7 +40,10 @@ function check(what, right) {
   console.log(right ? 'ok  ' : 'BAD ', what);
   if (!right) ++mistakes;
 }
-for (const [system, href] of buttons) check(`${system}: ${href}`, FILES[system] && href.endsWith(FILES[system]));
+for (const [system, href] of buttons) {
+  if (href === null && ['n3ds', 'vita', 'wiiu'].includes(system)) continue;
+  check(`${system}: ${href}`, FILES[system] && href?.endsWith(FILES[system]));
+}
 for (const system of Object.keys(FILES)) check(`${system} can be chosen`, buttons.some(([name]) => name === system));
 const known = [new URL(address).hostname, 'api.github.com', 'umami.saschb2b.com'], player = 'www.youtube-nocookie.com';
 check(`before the trailer is wanted: ${before.join(' ')}`, before.every(host => known.includes(host)));
@@ -46,7 +51,7 @@ check(`and after that: ${after.join(' ')}`, after.includes(player) && after.ever
 const film = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(trailer)}`).catch(error => ({status: error.message}));
 check(`${film.status} the trailer can be shown on a page`, film.status === 200);
 const named = href => href.includes('://source?url=') ? decodeURIComponent(href.split('url=')[1]) : href;  // SideStore and AltStore open what stands there
-const pages = new Set([...links, ...buttons.flatMap(([, ...hrefs]) => hrefs)].map(named).filter(href => href.startsWith('http')).map(href => href.split('#')[0]));
+const pages = new Set([...links, ...buttons.flatMap(([, ...hrefs]) => hrefs)].filter(Boolean).map(named).filter(href => href.startsWith('http')).map(href => href.split('#')[0]));
 for (const page of pages) {
   const {status} = await fetch(page, {method: 'HEAD'}).catch(error => ({status: error.message}));
   check(`${status} ${page}`, status === 200);

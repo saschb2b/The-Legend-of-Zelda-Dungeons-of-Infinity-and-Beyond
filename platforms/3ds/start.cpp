@@ -1,5 +1,6 @@
 // Launch from a single folder on the SD card. There is no downloader or account service here.
 #include "app/app.h"
+#include "app/pack.h"
 #include "script/native_code.h"
 #include "system/program.h"
 #include "system/real_files.h"
@@ -40,7 +41,7 @@ int main(int, char**) {
         return explain("   The launcher left too little memory.\n   Please close other software and try again.");
     }
     char name[] = "beyond", folder[] = "sdmc:/3ds/beyond", saves[] = "--saves", data[] = "sdmc:/3ds/beyond/savedata";
-    if (!beyond::file_size(std::string(folder) + "/beyond.pack")) {
+    if (!beyond::own_pack().size && !beyond::file_size(std::string(folder) + "/beyond.pack")) {
         return explain("   Please copy the entire 3ds folder\n   from the download to your SD card.");
     }
     if (!beyond::file_size(std::string(folder) + "/zeldadoi.port")) {
@@ -55,6 +56,6 @@ int main(int, char**) {
     static beyond::App app(&beyond::game_scripts);
     const int code = app.start(4, args);
     if (code == beyond::App::kGoesOn) return beyond::run(app);
-    if (code != 0) return explain("   Cannot start the game. Check both files\n   in /3ds/beyond/ and the SD card.");
+    if (code != 0) return explain("   Cannot start the game. Check the files\n   in /3ds/beyond/ and the SD card.");
     return code;
 }

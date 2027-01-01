@@ -1,7 +1,7 @@
 // Draws any picture of a cut (cuts.js) and gives it back to render.mjs. Everything here only depends on the number of the picture, so a cut looks the same
 // every time, and each second of it can be drawn alone.
 import {CUTS} from './cuts.js';
-import {code} from './code.js';
+import {code} from '../../web/code.js';
 
 const RATE = 60, DEGREE = Math.PI / 180;
 const within = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value)), between = (a, b, part) => a + (b - a) * part;

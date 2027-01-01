@@ -52,15 +52,33 @@ addEventListener('load', async () => {
   results['a click beside it ends it'] = [[cinema.open, frames(), page.document.querySelector('.poster').inert], [false, [], false]];
   results['no script of the page stops'] = [page.umami.errors, []];
   const files = {portmaster: 'PortMaster.zip', android: 'Android.apk', windows: 'Windows-Setup.exe', macos: 'macOS.dmg', linux: 'Linux.AppImage', deck: 'Linux.AppImage',
-    switch: 'Switch.nro', xbox: 'Xbox-UWP.zip'};
+    switch: 'Switch.nro', xbox: 'Xbox-UWP.zip', n3ds: '3DS.zip', vita: 'Vita.vpk', wiiu: 'WiiU.zip'};
   const first = page.document.querySelector('#first');
   const normal = first.textContent;
   results['Xbox has its own installer'] = [!!page.document.querySelector('input[value=xbox]'), true];
+  const fbi = page.document.querySelector('#fbi'), cia = page.document.querySelector('#cia'), qr = fbi.querySelector('canvas');
+  results['all three new systems'] = [['n3ds', 'vita', 'wiiu'].every(key => page.document.querySelector('input[value=' + key + ']')), true];
   for (const choice of page.document.querySelectorAll('[name=platform]')) {
     choice.checked = true;
     choice.dispatchEvent(new Event('change'));
     page.umami.told.length = 0;
     const link = page.document.querySelector('#get');
+    if (choice.value === 'n3ds') {
+      for (let n = 0; n < 100 && qr.hidden; n++) await new Promise(done => setTimeout(done, 10));
+      results['FBI gets the CIA for this ZIP'] = [[fbi.hidden, qr.hidden, qr.dataset.url, cia.href],
+        [false, false, link.href.replace(/\.zip$/, '.cia'), link.href.replace(/\.zip$/, '.cia')]];
+      results['viewing the code is not a download'] = [page.umami.told.length, 0];
+      cia.click();
+      const [event, item] = last();
+      results['a direct CIA download'] = [[event, item.platform, item.file, item.version],
+        ['download', 'n3ds', 'Dungeons-of-Infinity-and-Beyond-3DS.cia', '1.2.3-beta.4']];
+    } else {
+      results['no FBI link for ' + choice.value] = [[fbi.hidden, cia.hasAttribute('href')], [true, false]];
+    }
+    if (['n3ds', 'vita', 'wiiu'].includes(choice.value)) {
+      results['original game for ' + choice.value] = [first.textContent !== normal && page.document.querySelector('.install').textContent.includes('zeldadoi.port'), true];
+      results['visible on ' + choice.value] = [[link.hidden, choice.parentElement.hidden], [false, false]];
+    }
     if (choice.value === 'xbox') {
       results['Xbox setup and guide'] = [[link.hidden, page.document.querySelector('#guide').hash,
         ['PortMaster', 'zeldadoi.zip', 'zeldadoi.port', 'LocalState'].every(word => first.textContent.includes(word))], [false, '#xbox-series-x-and-s', true]];
@@ -113,6 +131,21 @@ async function checkLanguages() {
     action();
   });
   const visit = address => loaded(() => frame.src = address);
+  for (const packages of ['zip', 'both', 'withdrawn', 'forest']) {
+    const target = await visit('/?packages=' + packages);
+    const find = id => target.document.querySelector(id);
+    find('[value=n3ds]').click();
+    const forest = packages === 'forest';
+    const zip = '/releases/download/v' + (forest ? '3.3.1' : '4.0.0') + '/Dungeons-of-Infinity-and-Beyond-3DS.zip';
+    const both = packages === 'both' || forest;
+    for (let n = 0; n < 100 && (!find('#get').href.endsWith(zip) || (both && find('#fbi canvas').hidden)); n++) {
+      await new Promise(done => setTimeout(done, 10));
+    }
+    results['release with ' + packages] = [[find('#get').href.endsWith(zip), find('#fbi').hidden, find('#cia').hasAttribute('href'),
+      find('#first').textContent.includes('Both versions')], [true, !both, both, both]];
+    results['recommend the fixed CIA for 3.3.1 only, ' + packages] = [find('#first').textContent.includes('use the CIA'), forest];
+    if (both) results['only the matching CIA, ' + packages] = [find('#fbi canvas').dataset.url, find('#get').href.replace(/\.zip$/, '.cia')];
+  }
   const cases = [['ja-JP', 'ja'], ['pt-PT', 'pt-BR'], ['es-MX', 'es'], ['xx&accept=de-AT', 'de'], ['fr-CA', 'fr'], ['xx', 'en'], ['en-AU&accept=ja', 'en']];
   cases.push(['zh-Hant', 'zh-Hant'], ['zh-TW', 'zh-Hant'], ['zh-HK', 'zh-Hant'], ['zh-MO', 'zh-Hant'], ['zh-CN', 'zh-Hans'], ['zh', 'zh-Hans']);
   for (const [preferences, code] of cases) {
