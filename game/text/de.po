@@ -755,8 +755,8 @@ msgstr ""
 
 #. The wizard Agahnim, the last enemy
 msgctxt "dungeon.agahnim.greets"
-msgid "Well well, if it isn't my old friend Link. You are foolish to have come here, I have grown more powerful since the last time you saw me. This time you don't stand a chance. Say goodbye to your precious items. MWAH HA HA!"
-msgstr "Sieh an, sieh an, mein alter Freund Link. Wie töricht von dir, hierherzukommen. Ich bin mächtiger geworden, seit wir uns zuletzt gesehen haben. Diesmal hast du keine Chance. Sag deinen kostbaren Items Lebewohl. MUAHAHAHA!"
+msgid "Well, well. If it isn't my old friend! You are foolish to have come here. I have grown more powerful since the last time you saw me. This time you don't stand a chance. Say goodbye to your precious items. MWAH HA HA!"
+msgstr "Sieh an, sieh an, mein alter Freund. Wie töricht von dir, hierherzukommen. Ich bin mächtiger geworden, seit wir uns zuletzt gesehen haben. Diesmal hast du keine Chance. Sag deinen kostbaren Items Lebewohl. MUAHAHAHA!"
 
 #. The wizard Agahnim, the last enemy
 msgctxt "dungeon.agahnim.fights"
@@ -765,8 +765,11 @@ msgstr "Und nun mach dich auf dein Ende gefasst!"
 
 #. The wizard Agahnim, the last enemy
 msgctxt "dungeon.agahnim.beaten"
-msgid "ARRRGH! HOW COULD THIS BE!? I'LL GET YOU NEXT TIME LINK...NEXT TIME!"
-msgstr "ARRRGH! WIE IST DAS MÖGLICH!? NÄCHSTES MAL KRIEGE ICH DICH, LINK... NÄCHSTES MAL!"
+msgid ""
+"ARRRGH! HOW COULD THIS BE!?\n"
+"I'LL GET YOU NEXT TIME...\n"
+"NEXT TIME!"
+msgstr "ARRRGH! WIE IST DAS MÖGLICH!? NÄCHSTES MAL KRIEGE ICH DICH... NÄCHSTES MAL!"
 
 #. Should never be seen
 msgctxt "dungeon.wrong"
@@ -4985,8 +4988,8 @@ msgstr "Von hinten"
 
 #. Below the rows, up to three lines. "Above" and "Behind" are the two choices
 msgctxt "options.camera.help"
-msgid "Above shows the whole room, as the original does. Behind follows Link through it at eye level, and you look around. It is new and still an experiment."
-msgstr "„Von oben“ zeigt den ganzen Raum, wie das Original. „Von hinten“ folgt Link auf Augenhöhe, und du siehst dich um. Das ist neu und noch ein Versuch."
+msgid "Above shows the whole room. Behind lets you look around at eye level. It's still experimental."
+msgstr "„Von oben“ zeigt den ganzen Raum. Mit „Von hinten“ (im Test) kannst du dich auf Augenhöhe umsehen."
 
 #. Behind the name of the choice, in small letters: the view follows the hero then, and this device has not enough speed for it
 msgctxt "options.camera.slower"
@@ -5006,8 +5009,8 @@ msgid "Right"
 msgstr "Rechts"
 
 msgctxt "options.shoulder.help"
-msgid "Choose which shoulder the camera looks over behind Link."
-msgstr "Über welche Schulter soll die Kamera Link schauen?"
+msgid "Choose which shoulder to look over."
+msgstr "Über welche Schulter möchtest du schauen?"
 
 #. A row of Options > Controls with a number, only while the camera is behind the hero
 msgctxt "options.look_speed"
@@ -5016,8 +5019,8 @@ msgstr "Kameratempo"
 
 #. Below the rows. The right stick of a controller, or a finger on the glass of a phone
 msgctxt "options.look_speed.help"
-msgid "How quickly the camera behind Link turns with the right stick, the mouse or a finger."
-msgstr "Wie schnell sich die Kamera hinter Link mit dem rechten Stick, der Maus oder einem Finger dreht."
+msgid "How fast you look around with the right stick, mouse or touch."
+msgstr "Wie schnell sich die Kamera mit dem rechten Stick, der Maus oder einem Finger dreht."
 
 #. A switch of Options > Controls, only while the camera is behind the hero: stick up and stick down change places
 msgctxt "options.look_invert"
@@ -5026,10 +5029,10 @@ msgstr "Kamera umkehren"
 
 #. Below the rows
 msgctxt "options.look_invert.help"
-msgid "Up looks down and down looks up while the camera is behind Link."
-msgstr "Hoch blickt nach unten und runter nach oben, solange die Kamera hinter Link ist."
+msgid "Move up to look down and down to look up."
+msgstr "In der Ansicht von hinten sind oben und unten vertauscht."
 
-#. A row of Options > Controls, only while the camera is above Link and the controller has a right stick
+#. A row of Options > Controls, only while the camera is above the hero and the controller has a right stick
 msgctxt "options.right_stick"
 msgid "Right stick"
 msgstr "Rechter Stick"
@@ -5093,8 +5096,8 @@ msgid "Lantern on belt"
 msgstr "Lampe am Gürtel"
 
 msgctxt "options.lantern.help"
-msgid "Link's lantern hangs on his belt while he carries it. His light stays the same either way."
-msgstr "Link trägt seine Lampe am Gürtel, solange er sie dabeihat. Ihr Licht bleibt so oder so gleich."
+msgid "Show your lantern on your belt. Its light stays the same."
+msgstr "Zeigt deine Lampe am Gürtel. Sie leuchtet so oder so gleich hell."
 
 msgctxt "options.check_updates"
 msgid "Check for updates"
@@ -7080,38 +7083,38 @@ msgstr "Weiter"
 #. After the last fight
 msgctxt "play.end.thanks"
 msgid ""
-"Thanks Link, you're\n"
-"the hero of Hyrule."
+"Thank you!\n"
+"You're our hero."
 msgstr ""
-"Danke, Link, du bist\n"
-"der Held von Hyrule."
+"Danke!\n"
+"Du bist unser Held."
 
 #. After the last fight, when two have played together
 msgctxt "play.end.thanks_both"
 msgid ""
-"Thanks to both of you,\n"
-"the heroes of Hyrule."
+"Thank you both!\n"
+"You're our heroes."
 msgstr ""
-"Danke euch beiden,\n"
-"ihr Helden von Hyrule."
+"Danke euch beiden!\n"
+"Ihr seid unsere Helden."
 
 #. After the last fight, when three or four have played together
 msgctxt "play.end.thanks_all"
 msgid ""
-"Thanks to all of you,\n"
-"the heroes of Hyrule."
+"Thank you all!\n"
+"You're our heroes."
 msgstr ""
-"Danke euch allen,\n"
-"ihr Helden von Hyrule."
+"Danke euch allen!\n"
+"Ihr seid unsere Helden."
 
 #. After the last fight
 msgctxt "play.end.peace"
 msgid ""
-"Finally,\n"
-"peace returns to Hyrule."
+"At last,\n"
+"the kingdom is at peace."
 msgstr ""
-"Endlich kehrt wieder\n"
-"Frieden in Hyrule ein."
+"Endlich herrscht\n"
+"Frieden im Königreich."
 
 #. After the last fight
 msgctxt "play.end.time"
@@ -8559,16 +8562,16 @@ msgstr "Nebenan ist eine Arcade,| da bist du besser aufgehoben."
 #. Zelda in the pub, with her new boyfriend. A name in brackets at the beginning of a page says who speaks from there on
 msgctxt "village.zelda.meets"
 msgid ""
-"Link! How nice to bump into you!\n"
+"How nice to bump into you!\n"
 "This is my boyfriend, Brad.\n"
 "\n"
 "(Brad) Who's this clown?\n"
 "\n"
 "(Zelda) Oh, he's just...a friend.\n"
 "\n"
-"(Link) Just a friend?!!\n"
+"(You) Just a friend?!!\n"
 "\n"
-"(Zelda) I told you Link, I moved on.\n"
+"(Zelda) I told you. I've moved on.\n"
 "I'm with Brad now.\n"
 "\n"
 "(Brad) You hear that clown?\n"
@@ -8577,19 +8580,19 @@ msgid ""
 "So babe, where was I? Oh ya,\n"
 "I was telling you about my pecs.\n"
 "\n"
-"(Zelda) Maybe it's best you leave\n"
-"Link. It was good seeing you."
+"(Zelda) Maybe it's best you leave.\n"
+"It was good seeing you."
 msgstr ""
-"Link! Wie schön, dich zu treffen!\n"
+"Wie schön, dich zu treffen!\n"
 "Das ist Brad, mein Freund.\n"
 "\n"
 "(Brad) Wer ist der Clown?\n"
 "\n"
 "(Zelda) Ach, er ist nur... ein guter Freund.\n"
 "\n"
-"(Link) Nur ein guter Freund?!!\n"
+"(Du) Nur ein guter Freund?!!\n"
 "\n"
-"(Zelda) Ich hab's dir doch gesagt, Link, das ist vorbei.\n"
+"(Zelda) Ich hab's dir doch gesagt. Das ist vorbei.\n"
 "Ich bin jetzt mit Brad zusammen.\n"
 "\n"
 "(Brad) Hast du gehört, Clown?\n"
@@ -8597,12 +8600,12 @@ msgstr ""
 "\n"
 "Also, Babe, wo war ich? Ach ja, bei meinen Brustmuskeln.\n"
 "\n"
-"(Zelda) Es ist wohl besser, du gehst, Link. War schön, dich zu sehen."
+"(Zelda) Es ist wohl besser, du gehst. War schön, dich zu sehen."
 
 #. Zelda in the pub, with her new boyfriend. A name in brackets at the beginning of a page says who speaks from there on
 msgctxt "village.zelda.told"
-msgid "I told you Link, I'm with Brad now."
-msgstr "Ich hab's dir doch gesagt, Link, ich bin jetzt mit Brad zusammen."
+msgid "I told you. I'm with Brad now."
+msgstr "Ich hab's dir doch gesagt. Ich bin jetzt mit Brad zusammen."
 
 #. A guest in the pub, who warns of the lair of Lanmola
 msgctxt "village.guest.lair"
@@ -8707,11 +8710,11 @@ msgstr ""
 "\n"
 "Was für ein seltsames Buch!"
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.gives"
-msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
+msgid "Ah, good to see you again! Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
 msgstr ""
-"Ah, Link, schön, dich wiederzusehen. Oh? Du willst Agahnim besiegen? Großartig!\n"
+"Ah, schön, dich wiederzusehen! Oh? Du willst Agahnim besiegen? Großartig!\n"
 "\n"
 "Ja, er ist ein Halunke, hoffentlich wirst du mit ihm fertig.\n"
 "\n"
@@ -8719,15 +8722,15 @@ msgstr ""
 "\n"
 "Ich gebe dir etwas, das dir auf deiner Reise hilft: einen seltenen *Wunschstein*."
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.pond"
-msgid "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck to you Link."
-msgstr "Such einen Wunschteich und wirf den Stein hinein, dann geht ein Wunsch in Erfüllung. Tief unter der Erde, in der Minenstadt der Zwerge, gibt es einen. Viel Glück, Link."
+msgid "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck out there!"
+msgstr "Such einen Wunschteich und wirf den Stein hinein, dann geht ein Wunsch in Erfüllung. Tief unter der Erde, in der Minenstadt der Zwerge, gibt es einen. Viel Glück da draußen!"
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.luck"
-msgid "Good luck to you Link."
-msgstr "Viel Glück, Link."
+msgid "Good luck out there!"
+msgstr "Viel Glück da draußen!"
 
 #. She misses her mirror, and gives a mushroom for it
 msgctxt "village.lady.waits"

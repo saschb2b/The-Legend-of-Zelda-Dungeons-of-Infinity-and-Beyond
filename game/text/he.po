@@ -748,8 +748,8 @@ msgstr ""
 
 #. The wizard Agahnim, the last enemy
 msgctxt "dungeon.agahnim.greets"
-msgid "Well well, if it isn't my old friend Link. You are foolish to have come here, I have grown more powerful since the last time you saw me. This time you don't stand a chance. Say goodbye to your precious items. MWAH HA HA!"
-msgstr "ובכן, ובכן, הרי זה ידידי הוותיק לינק. טיפשי מצידך לבוא לכאן, התחזקתי מאז שראית אותי לאחרונה. הפעם אין לך שום סיכוי. תיפרד לשלום מהחפצים היקרים שלך. מואה-הא-הא!"
+msgid "Well, well. If it isn't my old friend! You are foolish to have come here. I have grown more powerful since the last time you saw me. This time you don't stand a chance. Say goodbye to your precious items. MWAH HA HA!"
+msgstr "ובכן, ובכן, הרי זה שוב ידידי הוותיק. טיפשי מצידך לבוא לכאן, התחזקתי מאז שראית אותי לאחרונה. הפעם אין לך שום סיכוי. תיפרד לשלום מהחפצים היקרים שלך. מואה-הא-הא!"
 
 #. The wizard Agahnim, the last enemy
 msgctxt "dungeon.agahnim.fights"
@@ -758,8 +758,11 @@ msgstr "ועכשיו, היכון לסופך!"
 
 #. The wizard Agahnim, the last enemy
 msgctxt "dungeon.agahnim.beaten"
-msgid "ARRRGH! HOW COULD THIS BE!? I'LL GET YOU NEXT TIME LINK...NEXT TIME!"
-msgstr "אאאררר! איך זה ייתכן!? בפעם הבאה אתפוס אותך, לינק... בפעם הבאה!"
+msgid ""
+"ARRRGH! HOW COULD THIS BE!?\n"
+"I'LL GET YOU NEXT TIME...\n"
+"NEXT TIME!"
+msgstr "אאאררר! איך זה ייתכן!? בפעם הבאה אתפוס אותך... בפעם הבאה!"
 
 #. Should never be seen
 msgctxt "dungeon.wrong"
@@ -4972,8 +4975,8 @@ msgstr "מאחור"
 
 #. Below the rows, up to three lines. "Above" and "Behind" are the two choices
 msgctxt "options.camera.help"
-msgid "Above shows the whole room, as the original does. Behind follows Link through it at eye level, and you look around. It is new and still an experiment."
-msgstr "\"מלמעלה\" מראה את כל החדר, כמו במקור. \"מאחור\" עוקבת אחרי לינק בגובה העיניים, ואפשר להסתכל סביב. היא חדשה ועדיין בגדר ניסוי."
+msgid "Above shows the whole room. Behind lets you look around at eye level. It's still experimental."
+msgstr "\"מלמעלה\" מראה את כל החדר. \"מאחור\" עוקבת אחרי הדמות בגובה העיניים ומאפשרת להביט סביב. התצוגה הזאת עדיין בניסוי."
 
 #. Behind the name of the choice, in small letters: the view follows the hero then, and this device has not enough speed for it
 msgctxt "options.camera.slower"
@@ -4993,8 +4996,8 @@ msgid "Right"
 msgstr "ימין"
 
 msgctxt "options.shoulder.help"
-msgid "Choose which shoulder the camera looks over behind Link."
-msgstr "במבט מאחור אפשר לבחור מעל איזו כתף של לינק תוצב המצלמה."
+msgid "Choose which shoulder to look over."
+msgstr "אפשר לבחור מעל איזו כתף תוצב המצלמה."
 
 #. A row of Options > Controls with a number, only while the camera is behind the hero
 msgctxt "options.look_speed"
@@ -5003,8 +5006,8 @@ msgstr "מהירות המבט"
 
 #. Below the rows. The right stick of a controller, or a finger on the glass of a phone
 msgctxt "options.look_speed.help"
-msgid "How quickly the camera behind Link turns with the right stick, the mouse or a finger."
-msgstr "כמה מהר המצלמה שמאחורי לינק מסתובבת עם המקל הימני, העכבר או האצבע."
+msgid "How fast you look around with the right stick, mouse or touch."
+msgstr "כמה מהר המצלמה מסתובבת עם המקל הימני, העכבר או האצבע."
 
 #. A switch of Options > Controls, only while the camera is behind the hero: stick up and stick down change places
 msgctxt "options.look_invert"
@@ -5013,10 +5016,10 @@ msgstr "היפוך המבט"
 
 #. Below the rows
 msgctxt "options.look_invert.help"
-msgid "Up looks down and down looks up while the camera is behind Link."
-msgstr "כשהמצלמה מאחורי לינק, תנועה למעלה מטה את המבט למטה, ולהפך."
+msgid "Move up to look down and down to look up."
+msgstr "במבט מאחור, תנועה למעלה מטה את המבט למטה, ולהפך."
 
-#. A row of Options > Controls, only while the camera is above Link and the controller has a right stick
+#. A row of Options > Controls, only while the camera is above the hero and the controller has a right stick
 msgctxt "options.right_stick"
 msgid "Right stick"
 msgstr "מקל ימני"
@@ -5080,8 +5083,8 @@ msgid "Lantern on belt"
 msgstr "מנורה על החגורה"
 
 msgctxt "options.lantern.help"
-msgid "Link's lantern hangs on his belt while he carries it. His light stays the same either way."
-msgstr "המנורה של לינק תלויה על החגורה שלו כשהוא נושא אותה. האור זהה בשני המקרים."
+msgid "Show your lantern on your belt. Its light stays the same."
+msgstr "המנורה מוצגת על החגורה. עוצמת האור נשארת זהה בכל מקרה."
 
 #. Main menu, Options > Game. Optional daily check. Short switch label.
 msgctxt "options.check_updates"
@@ -7070,38 +7073,38 @@ msgstr "המשך"
 #. After the last fight
 msgctxt "play.end.thanks"
 msgid ""
-"Thanks Link, you're\n"
-"the hero of Hyrule."
+"Thank you!\n"
+"You're our hero."
 msgstr ""
-"תודה, לינק, אתה\n"
-"הגיבור של היירול."
+"תודה!\n"
+"אתה הגיבור שלנו."
 
 #. After the last fight, when two have played together
 msgctxt "play.end.thanks_both"
 msgid ""
-"Thanks to both of you,\n"
-"the heroes of Hyrule."
+"Thank you both!\n"
+"You're our heroes."
 msgstr ""
-"תודה לשניכם,\n"
-"גיבורי היירול."
+"תודה לשניכם!\n"
+"אתם הגיבורים שלנו."
 
 #. After the last fight, when three or four have played together
 msgctxt "play.end.thanks_all"
 msgid ""
-"Thanks to all of you,\n"
-"the heroes of Hyrule."
+"Thank you all!\n"
+"You're our heroes."
 msgstr ""
-"תודה לכולכם,\n"
-"גיבורי היירול."
+"תודה לכולכם!\n"
+"אתם הגיבורים שלנו."
 
 #. After the last fight
 msgctxt "play.end.peace"
 msgid ""
-"Finally,\n"
-"peace returns to Hyrule."
+"At last,\n"
+"the kingdom is at peace."
 msgstr ""
-"סוף סוף,\n"
-"השלום חוזר להיירול."
+"סוף סוף חזר\n"
+"השלום לממלכה."
 
 #. After the last fight
 msgctxt "play.end.time"
@@ -8535,16 +8538,16 @@ msgstr "יש ארקייד ממש פה ליד,| למה שלא תלך לבלות �
 #. Zelda in the pub, with her new boyfriend. A name in brackets at the beginning of a page says who speaks from there on
 msgctxt "village.zelda.meets"
 msgid ""
-"Link! How nice to bump into you!\n"
+"How nice to bump into you!\n"
 "This is my boyfriend, Brad.\n"
 "\n"
 "(Brad) Who's this clown?\n"
 "\n"
 "(Zelda) Oh, he's just...a friend.\n"
 "\n"
-"(Link) Just a friend?!!\n"
+"(You) Just a friend?!!\n"
 "\n"
-"(Zelda) I told you Link, I moved on.\n"
+"(Zelda) I told you. I've moved on.\n"
 "I'm with Brad now.\n"
 "\n"
 "(Brad) You hear that clown?\n"
@@ -8553,19 +8556,19 @@ msgid ""
 "So babe, where was I? Oh ya,\n"
 "I was telling you about my pecs.\n"
 "\n"
-"(Zelda) Maybe it's best you leave\n"
-"Link. It was good seeing you."
+"(Zelda) Maybe it's best you leave.\n"
+"It was good seeing you."
 msgstr ""
-"לינק! איזה כיף להיתקל בך!\n"
+"איזה כיף להיתקל בך!\n"
 "זה החבר שלי, בראד.\n"
 "\n"
 "(בראד) מי הליצן הזה?\n"
 "\n"
 "(זלדה) אה, הוא סתם... ידיד.\n"
 "\n"
-"(לינק) סתם ידיד?!!\n"
+"(אתה) סתם ידיד?!!\n"
 "\n"
-"(זלדה) אמרתי לך, לינק, המשכתי הלאה.\n"
+"(זלדה) אמרתי לך. המשכתי הלאה.\n"
 "אני עם בראד עכשיו.\n"
 "\n"
 "(בראד) שמעת, ליצן?\n"
@@ -8574,13 +8577,13 @@ msgstr ""
 "אז איפה הייתי, מותק? אה, כן,\n"
 "סיפרתי לך על שרירי החזה שלי.\n"
 "\n"
-"(זלדה) אולי כדאי שתלך,\n"
-"לינק. היה טוב לראות אותך."
+"(זלדה) אולי כדאי שתלך.\n"
+"היה טוב לראות אותך."
 
 #. Zelda in the pub, with her new boyfriend. A name in brackets at the beginning of a page says who speaks from there on
 msgctxt "village.zelda.told"
-msgid "I told you Link, I'm with Brad now."
-msgstr "כבר אמרתי לך, לינק, אני עם בראד עכשיו."
+msgid "I told you. I'm with Brad now."
+msgstr "כבר אמרתי לך. אני עם בראד עכשיו."
 
 #. A guest in the pub, who warns of the lair of Lanmola
 msgctxt "village.guest.lair"
@@ -8683,20 +8686,20 @@ msgstr ""
 "\n"
 "איזה ספר מוזר!"
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.gives"
-msgid "Ah Link, nice to see you again. Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
-msgstr "אה, לינק, טוב לראות אותך שוב. מה זה? יצאת למסע להביס את אגאהנים? יפה מאוד! כן, הוא נוכל לא קטן, אני מקווה שתוכל לו. הוא צבר עוד כוחות מאז הפגישה האחרונה שלכם, אז תדאג להצטייד היטב לפני שתמשיך. אתן לך משהו שיעזור לך בדרך. זו *אבן משאלות* נדירה."
+msgid "Ah, good to see you again! Oh? You're on a quest to defeat Agahnim? That's great! Yeah, he's a rascal, I hope you can manage. He has gained more powers since your last encounter. So make sure you equip yourself well before proceeding. I'll give you something that can help you on your journey, it's a rare *wishing stone*."
+msgstr "אה, טוב לראות אותך שוב! מה זה? יצאת למסע להביס את אגאהנים? יפה מאוד! כן, הוא נוכל לא קטן, אני מקווה שתוכל לו. הוא צבר עוד כוחות מאז הפגישה האחרונה שלכם, אז תדאג להצטייד היטב לפני שתמשיך. אתן לך משהו שיעזור לך בדרך. זו *אבן משאלות* נדירה."
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.pond"
-msgid "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck to you Link."
-msgstr "כשתמצא בריכת משאלות, זרוק לתוכה את האבן ומשאלתך תתגשם. יש בריכה כזאת עמוק מתחת לאדמה, במכרות הגמדים. בהצלחה, לינק."
+msgid "Find a wishing pond and throw it in, you will be granted a wish. There's one located deep underground in the dwarven mining town. Good luck out there!"
+msgstr "כשתמצא בריכת משאלות, זרוק לתוכה את האבן ומשאלתך תתגשם. יש בריכה כזאת עמוק מתחת לאדמה, במכרות הגמדים. בהצלחה בדרך!"
 
-#. The old man who gives the wishing stone to Link. Sahasrahla in A Link to the Past
+#. The village elder gives you a wishing stone. The two of you have met before.
 msgctxt "village.elder.luck"
-msgid "Good luck to you Link."
-msgstr "בהצלחה, לינק."
+msgid "Good luck out there!"
+msgstr "בהצלחה בדרך!"
 
 #. She misses her mirror, and gives a mushroom for it
 msgctxt "village.lady.waits"

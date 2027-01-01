@@ -1,0 +1,1 @@
+- **The handheld game list now describes the heroes, the dungeon and the village halfway down.**
