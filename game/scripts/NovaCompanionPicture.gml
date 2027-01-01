@@ -39,14 +39,16 @@ function NovaCompanion_Hit(panel, x, y, width, height) {
 
 function NovaCompanion_Map(panel, width, height, scale) {
     var map = panel.map, size = [round(width * scale), round(height * scale), scale];
-    if (map.asked == undefined || map.hidden != global.MapHidden || map.floor_index != global.Level.Index || abs(current_time - map.asked) >= 100) {
-        NovaPartyMap_Ask(map);
+    if (map.asked == undefined || map.hidden != global.MapHidden || map.MapOwned != oHUD.DrawMap || map.CompassOwned != oHUD.DrawCompass
+        || map.floor_index != global.Level.Index || map.visited != global.Level.RoomsVisted || abs(current_time - map.asked) >= 100) {
+        NovaPartyMap_Ask(map, true);
+        map.visited = global.Level.RoomsVisted;
         map.floor_index = global.Level.Index;
     }
     if (!surface_exists(map.sheet) || map.view.seen != map.seen || !array_equals(map.view.size, size)) NovaPartyMap_Paint(map, size, true);
     var open = instance_exists(oMap), lift = 0;
     if (open && NovaCompanion_Rise()) with (oMap) lift = NovaCompanion_Lift();
-    if (lift > 0) NovaUI_Button(width / 2 - 46, height / 2 - 16, 92, 32, Say("menus.hint.close"), false, 1.15, lift);
+    if (lift > 0) NovaCompanion_Legend(map, width, height, lift);
     if (lift < 1) {
         NovaUI_Begin(0, -lift * height * scale, scale);
         NovaUI_DrawSurface(map.sheet, 0, 0, 1);
@@ -57,6 +59,23 @@ function NovaCompanion_Map(panel, width, height, scale) {
         NovaUI_End();
     }
     if ((open || NovaCompanion_CanPlay()) && NovaCompanion_Hit(panel, 0, 0, width, height)) NovaCompanion_Tap(NovaCompanionTap.Map);
+}
+
+// The paper leaves its key behind. The player can still see the meaning of each sign and touch anywhere here to bring the page back.
+function NovaCompanion_Legend(map, width, height, lift) {
+    var name = NovaFloor_Name(global.Level.Index), middle = width / 2;
+    var signs = NovaMap_Legend(map.Symbols), count = array_length(signs), rows = min(count, 5);
+    var top = (height - rows * 24 - 81) / 2, across = min(width - 28, count > 5 ? 216 : 128);
+    NovaUI_Panel(6, 6, width - 12, height - 12, lift);
+    NovaUI_Heading(middle, top, name, min(15, (width - 36) / NovaUI_HeadingWidth(name, 1)), 0.5, lift, NovaGold);
+    NovaUI_Line(middle - 51, top + 23, 102, lift);
+    var column = count > 5 ? across / 2 : across;
+    for (var i = 0; i < count; i++) {
+        var sign = signs[i], px = middle - across / 2 + (i div 5) * column, py = top + 36 + (i mod 5) * 24;
+        NovaUI_Icon(sign.sprite, sign.frame, px, py - 2, 19, lift);
+        NovaUI_Text(px + 24, py, sign.label, NovaUI_Fitting(sign.label, column - 28, 1.08), NovaCream, 0, lift);
+    }
+    NovaUI_Button(middle - 46, top + 43 + rows * 24, 92, 34, Say("menus.hint.close"), false, 1.15, lift);
 }
 
 // Read the actual bindings, including printed labels, SNES positions and remapping. Reuse the interaction already found this step.
@@ -91,12 +110,15 @@ function NovaCompanion_Faces(x, y, width, height, can) {
             else if (global.Inventory.ItemData[ItemClass.Sword].Owns) item = {ItemClass: ItemClass.Sword, ItemIndex: global.Inventory.ItemData[ItemClass.Sword].Index};
         }
         var lit = can && label != "" && !(verb == "item" && item == undefined), alpha = lit || held ? 1 : 0.42;
-        if (held) NovaSoft_Draw(NovaSoft.Pool, px - 21, py - 21, 42, 42, NovaGold, 0.8);
+        if (held) {
+            NovaSoft_Draw(NovaSoft.Pool, px - 21, py - 21, 42, 42, NovaGold, 0.8);
+            NovaUI_Fill(px - 8, py - 8, 16, 16, #211522, 1, 4);
+        }
         NovaUI_ButtonPicture(NovaGlyph(button.binding), px, py, held ? 31 : 28, held ? NovaGold : NovaCream, alpha, held);
         if (item != undefined && item.ItemClass >= 0) {
             NovaItems_DrawThing(item.ItemClass, item.ItemIndex, {x: px - 13, y: y + 32, size: 26}, 0, alpha);
         } else if (label != "") {
-            var font_size = NovaUI_Fitting(label, wide - 3, 1.05);
+            var font_size = NovaUI_Fitting(label, wide - 7, 1.05);
             NovaUI_Text(px, y + 45 - 7.5 * font_size, label, font_size, held ? NovaGold : NovaCream, 0.5, alpha);
         }
     }

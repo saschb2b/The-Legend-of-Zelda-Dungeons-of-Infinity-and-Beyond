@@ -2,19 +2,23 @@ package io.github.saschb2b.beyond;
 
 import android.app.Presentation;
 import android.content.Context;
+import android.graphics.Insets;
 import android.hardware.display.DisplayManager;
 import android.opengl.EGL14;
 import android.opengl.EGLConfig;
 import android.opengl.EGLContext;
 import android.opengl.EGLDisplay;
 import android.opengl.EGLSurface;
+import android.os.Build;
 import android.view.Display;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 
 /** The lower display belongs to the game only during an adventure. Its window never takes the gamepad or the main window's focus. */
 final class Companion implements DisplayManager.DisplayListener, SurfaceHolder.Callback {
@@ -80,25 +84,44 @@ final class Companion implements DisplayManager.DisplayListener, SurfaceHolder.C
         }
         if (page != null && page.getDisplay().getDisplayId() == next.getDisplayId()) return;
         close();
+        try {
+            show(next);
+        } catch (WindowManager.InvalidDisplayException | WindowManager.BadTokenException | SecurityException unavailable) {
+            view = null; // It went away, or this display is reserved by the system.
+        }
+    }
+
+    private void show(Display next) {
         Presentation made = new Presentation(activity, next);
         made.getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        FrameLayout screen = new FrameLayout(made.getContext());
+        screen.setBackgroundColor(0xff100e18);
         view = new SurfaceView(made.getContext());
-        view.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN);
         view.getHolder().addCallback(this);
         view.setOnTouchListener(this::touch);
-        made.setContentView(view);
+        screen.addView(view);
+        // Some second displays keep a taskbar even in full screen. Shrink the actual surface so touches stay in its coordinates.
+        if (Build.VERSION.SDK_INT >= 30) {
+            made.getWindow().setDecorFitsSystemWindows(false);
+            screen.setOnApplyWindowInsetsListener((window, insets) -> {
+                Insets edge = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                window.setPadding(edge.left, edge.top, edge.right, edge.bottom);
+                return insets;
+            });
+        } else {
+            screen.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN);
+        }
+        made.setContentView(screen);
         made.setOnDismissListener(dialog -> {
             if (page == made) {
                 page = null;
                 view = null;
             }
         });
-        try {
-            made.show();
-            page = made;
-        } catch (WindowManager.InvalidDisplayException | WindowManager.BadTokenException | SecurityException unavailable) {
-            view = null; // It went away, or this display is reserved by the system.
-        }
+        made.show();
+        page = made;
+        if (Build.VERSION.SDK_INT >= 30 && screen.getWindowInsetsController() != null)
+            screen.getWindowInsetsController().hide(WindowInsets.Type.systemBars());
     }
 
     // The UI thread owns the view. The game thread takes at most one completed tap with each picture.

@@ -172,11 +172,11 @@ function NovaMap_PaintSheet(view) {
 }
 
 // On a small display the pen is wider than a wall. The rooms are then drawn like those of the small map
-function NovaMap_PaintPlan(view) {
+function NovaMap_PaintPlan(view, keep_walls = false) {
     NovaMap_DrawRooms();
     if (surface_exists(Plan)) surface_free(Plan);
     Plan = NovaMap_SortPlan(-1);
-    if (view.zoom * global.NovaUI.pixels >= NovaMapLeastPixels) return;
+    if (keep_walls || view.zoom * global.NovaUI.pixels >= NovaMapLeastPixels) return;
     var whole = Plan;
     Plan = NovaMap_HalvePlan(whole);
     surface_free(whole);
@@ -287,7 +287,6 @@ function NovaMap_DrawLink(view, lift) {
 // Over the finished picture, in pixels of the window. The sheet is held up from below
 function NovaMap_DrawOver() {
     var part = NovaUI_Ease(Alpha);
-    var lift = NovaCompanion_Rise() ? (300 + NovaMapHigher) * (1 - NovaCompanion_Lift()) : 16 * (1 - part);
     NovaMenu_Backdrop(oRender.NovaFrame, part);
     NovaUI_BeginOver();
     // PAUSE closes the map too, but on the lower edge it would lie on the rooms, and B does the same
@@ -296,6 +295,7 @@ function NovaMap_DrawOver() {
     NovaMenu_Grow(NovaMapHigher);
     var view = NovaMap_Layout(buttons);
     NovaMap_PaintSheet(view);
+    var lift = NovaCompanion_Rise() ? (300 + SheetMore) * (1 - NovaCompanion_Lift()) : 16 * (1 - part);
     NovaUI_DrawSurface(Sheet, -NovaMapSheetMargin, -38 + lift, part);
     global.NovaUI.alpha = part;
     if (!global.MapHidden) NovaMap_DrawLink(view, lift);

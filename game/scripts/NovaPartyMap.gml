@@ -35,19 +35,22 @@ function NovaPartyMap_Draw(place) {
 }
 
 // To ask for everything takes longer than to draw it, so that is done ten times a second
-function NovaPartyMap_Ask(map) {
+function NovaPartyMap_Ask(map, personal = false) {
     var before = beyond_party_now();
     map.asked = current_time;
-    map.MapOwned = false;
-    map.CompassOwned = false;
-    map.hidden = true;
-    for (var i = 0; i >= 0; i = beyond_party_next(i)) {
-        beyond_party_turn(i);
-        map.MapOwned |= oHUD.DrawMap;
-        map.CompassOwned |= oHUD.DrawCompass;
-        map.hidden &= global.MapHidden;
+    // A personal screen has exactly the map its owner can open. The spare fourth part of a shared window has everybody's.
+    map.MapOwned = oHUD.DrawMap;
+    map.CompassOwned = oHUD.DrawCompass;
+    map.hidden = global.MapHidden;
+    if (!personal) {
+        for (var i = 0; i >= 0; i = beyond_party_next(i)) {
+            beyond_party_turn(i);
+            map.MapOwned |= oHUD.DrawMap;
+            map.CompassOwned |= oHUD.DrawCompass;
+            map.hidden &= global.MapHidden;
+        }
+        beyond_party_turn(before);
     }
-    beyond_party_turn(before);
     map.Symbols = map.CompassOwned && !map.hidden ? NovaMap_Symbols() : [];
     map.seen = string(global.Level.Index) + "," + string(global.Level.RoomsVisted) + "," + string(map.MapOwned) + string(map.CompassOwned) + string(map.hidden);
     for (var i = 0; i < array_length(map.Symbols); i++) map.seen += "," + string(map.Symbols[i].sprite) + ":" + string(map.Symbols[i].frame) + ":" + string(map.Symbols[i].x) + ":" + string(map.Symbols[i].y);
@@ -59,7 +62,7 @@ function NovaPartyMap_Paint(map, size, tabs = false) {
     var side = tabs ? 36 : 0;
     var free_w = width - side - 2 * (edge + inside), free_h = height - 2 * edge - inside - NovaPartyMapTitle, zoom = min(free_w / map.Area.w, free_h / map.Area.h, NovaPartyMapMost);
     map.view = {size: size, seen: map.seen, zoom: zoom, left: (width + side - map.Area.w * zoom) / 2, top: edge + NovaPartyMapTitle + (free_h - map.Area.h * zoom) / 2};
-    if (!map.hidden) with (map) NovaMap_PaintPlan(view);
+    if (!map.hidden) with (map) NovaMap_PaintPlan(view, tabs);
     map.sheet = NovaUI_BeginSurface(map.sheet, size[0], size[1], 0, 0, scale);
     NovaParchment_BeginInk();
     // Not as bright as the page, because it stays beside dark pictures

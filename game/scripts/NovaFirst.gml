@@ -28,7 +28,7 @@ function NovaFirst_HasChosen() {
         Audio: ["Vibration", "MuteMusic"],
         Controls: ["ButtonPictures", "LookInvert", "LookSpeed", "RightStick", "TouchOpacity", "TouchSize", "TouchStick"],
         Custom: ["Characters", "Music", "Online", "Outfit"],
-        Display: ["AlwaysSplit", "Camera", "ExtendedView", "FrameLimit", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "IntegerScale", "Rotation", "RunTimer", "Shoulder", "SmoothMotion", "SquarePixels"],
+        Display: ["AlwaysSplit", "Camera", "Companion", "ExtendedView", "FrameLimit", "FrameRate", "FullScreen", "HD2D", "HD2DBlur", "HD2DQuality", "IntegerScale", "Rotation", "RunTimer", "Shoulder", "SmoothMotion", "SquarePixels"],
         Preferences: ["AppList", "CanSkipTitle", "Language", "Lantern", "Seasons", "StreamOverlay"],
         Privacy: ["Streaming"],
         Statistics: ["Send"],

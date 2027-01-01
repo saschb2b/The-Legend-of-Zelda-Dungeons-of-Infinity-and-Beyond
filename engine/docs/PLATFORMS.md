@@ -298,11 +298,11 @@ What differs in the build:
 
 ### A second Android display
 
-`Companion.java` follows [Android presentation displays](https://developer.android.com/reference/android/app/Presentation) while the activity is resumed. Skip the display with the game. A non-focusable presentation keeps the controller with SDL. A finger on its surface belongs only to it. A drag, a second finger, cancellation or a change of surface cancels the tap.
+`Companion.java` follows [Android presentation displays](https://developer.android.com/reference/android/app/Presentation) while the activity is resumed. Skip the display with the game. A non-focusable presentation keeps the controller with SDL. A finger on its surface belongs only to it. A drag, a second finger, cancellation or a change of surface cancels the tap. Leave room for any system bars that stay visible.
 
 `[Display] Companion` in `options.ini` is 0 by default. During an adventure `NovaCompanionPicture` asks for the size and last released tap in pixels. It paints one surface. Before the main swap, `Screen` shows that texture upside down in OpenGL coordinates in the same context on the other window, then restores SDL's surfaces. No readback. The lower display gets no extra pictures between game steps.
 
-For a second screen on the test PC, `BEYOND_TEST_COMPANION=1 python3 tools/beyond.py shot lower --at 6:0 --do "215 call NovaOption_Set companion 1" --size 640x480` photographs it in place of the first one. Only hidden tests have this switch. On Android try a second display in Developer options, touch each screen, turn the switch off and on, disconnect, reconnect and go Home and back. Check a physical gamepad and the touch routing on the handheld too.
+For a second screen on the test PC, `BEYOND_TEST_COMPANION=1 python3 tools/beyond.py shot lower --at 6:0 --do "215 call NovaOption_Set companion 1" --size 640x480` photographs it in place of the first one. Choose `BEYOND_TEST_COMPANION=upper` for the upper display. Both take `--fingers` coordinates on the lower one alone. Only hidden tests have this switch. On Android try a second display in Developer options, touch each screen, turn the switch off and on, disconnect, reconnect and go Home and back. Check a physical gamepad and the touch routing on the handheld too.
 
 ### Setup for Windows
 
