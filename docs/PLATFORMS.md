@@ -46,7 +46,7 @@ You can play upright or across. Connecting a controller hides the [touch buttons
 On handhelds with two screens, turn on **Options > Display > Companion screen**. The switch appears when Android offers a second display. It starts off. Turning it off, leaving the adventure or putting the app in the background frees the other screen.
 
 - Tap the map to bring it up to the main screen. Friends appear on the same floor plan.
-- The four buttons show what the controller does. They light up while held.
+- The four buttons match the layout on your controller. Each shows its current action and lights up while held.
 - Tap an item to equip it. Open a bag to see what’s inside. **Use** and **Drop** work as in the inventory. Play continues while you choose.
 - On a shared handheld the first player controls the bags. In an online game each player sees their own. When playing alone in HD-2D, tap **Camera** to switch between Above and Behind.
 

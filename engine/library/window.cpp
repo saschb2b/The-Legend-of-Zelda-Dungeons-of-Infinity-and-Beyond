@@ -72,14 +72,7 @@ Value companion_frame(Call& call) {
 Value show_companion(Call& call) {
     Drawing& drawing = call.engine().drawing;
     const int surface = call.whole(0);
-    if (!drawing.graphics.is_surface(surface)) return {};
-    if (!test_companion(call)) call.engine().window.companion.texture = drawing.graphics.open_gl_texture(surface);
-    else if (environment("BEYOND_TEST_COMPANION") != "upper") {
-        const bool blended = drawing.graphics.blending();
-        drawing.graphics.set_blending(false);
-        drawing.surface_stretched(surface, 0, 0, window(call).width(), window(call).height());
-        drawing.graphics.set_blending(blended);
-    }
+    if (drawing.graphics.is_surface(surface)) call.engine().window.companion.texture = drawing.graphics.open_gl_texture(surface);
     return {};
 }
 

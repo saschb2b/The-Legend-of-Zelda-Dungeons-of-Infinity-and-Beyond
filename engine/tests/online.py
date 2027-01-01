@@ -163,7 +163,7 @@ def start(args, folder, request, through, first_start=False):
         settings['BEYOND_TEST_COMPANION'] = '1'
         # Equip the hookshot, open the bomb bag, use one, drop the rest, raise the map and put it back.
         command[1:1] = ['--every-picture', '--every', '4', '--fingers',
-                        '392:421:191:395,475:420:363:478,491:421:191:494,510:420:450:513,600:508:450:603,680:165:225:683,755:165:225:758']
+                        '392:396:270:395,475:396:443:478,491:396:270:494,510:94:460:513,600:262:460:603,680:165:225:683,755:165:225:758']
     if args.minimize and not first_start:
         minimized.setup(args.minimize, host, end if args.menu else 240, folder, settings, command)
     if args.moment in (moments.MOMENTS['tent'], moments.MOMENTS['heart']):

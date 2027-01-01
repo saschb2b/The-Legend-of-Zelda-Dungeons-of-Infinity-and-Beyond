@@ -16,18 +16,23 @@ function NovaCompanion_Draw() {
         NovaPartyMap_Free(panel.map);
         return;
     }
-    var scale = min(frame[0] / 376, frame[1] / 300), width = frame[0] / scale, height = frame[1] / scale;
+    // On a very tall display the map spans both columns. The buttons and their counters stay together beside the bags.
+    var tall = frame[1] > frame[0] * 1.15;
+    var scale = tall ? min(frame[0] / 390, frame[1] / 490) : min(frame[0] / 398, frame[1] / 320);
+    var width = frame[0] / scale, height = frame[1] / scale;
     panel.x = frame[2] / scale;
     panel.y = frame[3] / scale;
     panel.picture = NovaUI_BeginSurface(panel.picture, frame[0], frame[1], 0, 0, scale);
     draw_clear_alpha(#100E18, 1);
     global.NovaUI.lettering = global.NovaMenuText;
     if (instance_exists(oLink) && instance_exists(oHUD) && instance_exists(oCamera) && is_struct(global.Level) && global.Level.RoomCount > 0) {
-        var right = clamp(width * 0.39, 154, 189), left = width - right - 6;
-        NovaCompanion_Map(panel, left, height, scale);
+        var right = clamp(width * (tall ? 0.48 : 0.43), 174, 210), left = width - right - 6;
+        var items_y = tall ? height - 184 : 136;
+        NovaCompanion_Map(panel, tall ? width : left, tall ? items_y : height - 49, scale);
         var can = NovaCompanion_CanPlay();
-        NovaCompanion_Faces(left, 6, right, 64, can);
-        NovaCompanion_Items(panel, left, 76, right, height - 82, can);
+        NovaCompanion_Faces(tall ? 6 : left, tall ? items_y : 6, tall ? left - 12 : right, 124, can);
+        NovaCompanion_Items(panel, left, items_y, right, height - 6 - items_y, can);
+        NovaCompanion_Footer(panel, 6, height - 49, left - 12, can);
     }
     NovaUI_EndSurface();
     NovaWindow_ShowCompanion(panel.picture);
@@ -88,15 +93,14 @@ function NovaCompanion_Faces(x, y, width, height, can) {
         if (row.kind != "action") continue;
         var binding = NovaRemap_Binding(row.verb, Input_Index.Gamepad);
         if (binding.__type != "gamepad button" || binding.__value < gp_face1 || binding.__value > gp_face4) continue;
-        var side = NovaGlyph_Part(binding);
-        buttons[side] = {verb: row.verb, label: row.label, binding: binding};
+        buttons[NovaPad_Place(binding.__value)] = {verb: row.verb, label: row.label, binding: binding};
     }
-    var wide = (width - 6) / 4;
+    // Use the physical positions from Controls. Each name or item lies outside its button, leaving the diamond clear.
     for (var i = 0; i < 4; i++) {
-        var button = buttons[i];
-        var px = x + 3 + wide * (i + 0.5), py = y + 18;
+        var button = buttons[i], dx = NovaPad_PlaceX(i), dy = NovaPad_PlaceY(i);
+        var px = x + width / 2 + dx * 28, py = y + height / 2 + dy * 25;
         if (button == undefined) {
-            NovaUI_ButtonPicture(global.NovaGlyphs[NovaPad_Kind()][i], px, py, 28, NovaQuiet, 0.42, false);
+            NovaUI_ButtonPicture(global.NovaGlyphs[NovaPad_Kind()][NovaGlyph_Letter(i)], px, py, 30, NovaQuiet, 0.42, false);
             continue;
         }
         var verb = button.verb, label = button.label, held = input_check(verb), item = undefined;
@@ -114,12 +118,14 @@ function NovaCompanion_Faces(x, y, width, height, can) {
             NovaSoft_Draw(NovaSoft.Pool, px - 21, py - 21, 42, 42, NovaGold, 0.8);
             NovaUI_Fill(px - 8, py - 8, 16, 16, #211522, 1, 4);
         }
-        NovaUI_ButtonPicture(NovaGlyph(button.binding), px, py, held ? 31 : 28, held ? NovaGold : NovaCream, alpha, held);
+        NovaUI_ButtonPicture(NovaGlyph(button.binding), px, py, held ? 33 : 30, held ? NovaGold : NovaCream, alpha, held);
+        var side = width / 2 - 47, word_x = px + dx * (15 + side / 2), word_y = py + dy * 24;
         if (item != undefined && item.ItemClass >= 0) {
-            NovaItems_DrawThing(item.ItemClass, item.ItemIndex, {x: px - 13, y: y + 32, size: 26}, 0, alpha);
+            var size = dx == 0 ? 21 : 27;
+            NovaItems_DrawThing(item.ItemClass, item.ItemIndex, {x: word_x - size / 2, y: word_y - size / 2, size: size}, 0, alpha);
         } else if (label != "") {
-            var font_size = NovaUI_Fitting(label, wide - 7, 1.05);
-            NovaUI_Text(px, y + 45 - 7.5 * font_size, label, font_size, held ? NovaGold : NovaCream, 0.5, alpha);
+            var font_size = NovaUI_Fitting(label, dx == 0 ? width - 18 : side - 3, 1.1);
+            NovaUI_Text(word_x, word_y - 7.5 * font_size, label, font_size, held ? NovaGold : NovaCream, 0.5, alpha);
         }
     }
 }
@@ -140,8 +146,8 @@ function NovaCompanion_Selected(panel) {
 }
 
 function NovaCompanion_Items(panel, x, y, width, height, can) {
-    var across = (width - 10) / 4, step = min(across, (height - 96) / 4), size = step - 3, start = x + 5 + (across - size) / 2;
-    var bottom = y + height, bags_y = bottom - 50 - step, grid_y = y + 29;
+    var across = (width - 10) / 4, step = min(across, (height - 46) / 4), size = step - 3, start = x + 5 + (across - size) / 2;
+    var bags_y = y + height - 1 - step, grid_y = y + 29;
     NovaUI_Panel(x, y, width, bags_y - y - 10);
     NovaUI_Panel(x, bags_y - 4, width, step + 5);
     var titles = SayAll("play.bag.pages");
@@ -196,7 +202,6 @@ function NovaCompanion_Items(panel, x, y, width, height, can) {
         NovaUI_Icon(sHUD_Icon_Defense, 0, middle + 5, row, 12);
         NovaUI_Text(middle + 21, row - 2, string(oLink.DefensePoints), 1.05);
     }
-    NovaCompanion_Footer(panel, x, bottom - 43, width, can);
 }
 
 function NovaCompanion_Place(panel, cell, x, y, size, held, missing, count) {
@@ -211,7 +216,7 @@ function NovaCompanion_Place(panel, cell, x, y, size, held, missing, count) {
 }
 
 function NovaCompanion_Footer(panel, x, y, width, can) {
-    var item = NovaCompanion_Selected(panel), camera = NovaThird_Can() && NovaThird_Fits(), space = camera ? width - 49 : width;
+    var item = NovaCompanion_Selected(panel), camera = NovaThird_Can() && NovaThird_Fits(), space = camera ? width - 68 : width;
     var actions = item != undefined && (global.ItemData[item.ItemClass].CanUse || NovaInventory_CanDrop(item));
     NovaUI_Panel(x, y, space, 43);
     if (item != undefined || (panel.bag >= 0 && Inventory_CountBagItems(panel.bag) == 0)) {
@@ -235,11 +240,11 @@ function NovaCompanion_Footer(panel, x, y, width, can) {
         }
     }
     if (camera) {
-        var px = x + width - 43, above = global.NovaCamera == 0;
-        NovaUI_Button(px, y, 43, 43, "", false, 1, can ? 1 : 0.5);
+        var px = x + width - 62, above = global.NovaCamera == 0;
+        NovaUI_Button(px, y, 62, 43, "", false, 1, can ? 1 : 0.5);
         var word = Say("options.camera"), next = above ? Say("options.camera.2") : Say("options.camera.1");
-        NovaUI_Text(px + 21.5, y + 5, word, NovaUI_Fitting(word, 39, 0.85), NovaQuiet, 0.5);
-        NovaUI_Text(px + 21.5, y + 22, next, NovaUI_Fitting(next, 39, 0.97), NovaCream, 0.5);
-        if (can && NovaCompanion_Hit(panel, px, y, 43, 43)) NovaCompanion_Tap(NovaCompanionTap.Camera);
+        NovaUI_Text(px + 31, y + 5, word, NovaUI_Fitting(word, 55, 0.96), NovaQuiet, 0.5);
+        NovaUI_Text(px + 31, y + 22, next, NovaUI_Fitting(next, 55, 1.06), NovaCream, 0.5);
+        if (can && NovaCompanion_Hit(panel, px, y, 62, 43)) NovaCompanion_Tap(NovaCompanionTap.Camera);
     }
 }

@@ -150,7 +150,13 @@ Pixels Screen::read() {
     pixels.rgba.resize(row * rows);
     gl_.BindFramebuffer(gl::kFramebuffer, bound_);
     gl_.PixelStorei(gl::kPackAlignment, 1);
-    if (hdr_.is_on()) hdr_.read(pixels.rgba.data());
+    // The party draws its hearts over every view at the end. Photograph the lower display separately, the way Android shows it.
+    const Companion& lower = window_->companion;
+    if (lower.texture && environment("BEYOND_TEST_COMPANION") == "1") {
+        paint(lower.texture, &lower);
+        gl_.read(0, 0, pixels.width, pixels.height, pixels.rgba.data());
+        gl_.BindFramebuffer(gl::kFramebuffer, bound_);
+    } else if (hdr_.is_on()) hdr_.read(pixels.rgba.data());
     else gl_.read(0, 0, pixels.width, pixels.height, pixels.rgba.data());
     // OpenGL begins at the bottom. The display does not know transparency.
     for (size_t y = 0; y < rows / 2; y++) {
