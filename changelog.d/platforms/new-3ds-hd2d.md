@@ -1,0 +1,1 @@
+- **New Nintendo 3DS, New 3DS XL and New 2DS XL can show rooms in HD-2D.** Figures stand upright on raised floors, with shadows underfoot and light spilling from lamps. Switch back to the flat view in Options > Display > HD-2D. The map stays on the lower screen.

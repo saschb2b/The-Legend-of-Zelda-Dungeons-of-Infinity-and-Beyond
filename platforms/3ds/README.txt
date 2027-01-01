@@ -13,6 +13,9 @@ The original Nintendo 3DS, 3DS XL and 2DS have too little memory for this build.
    no installer, online play or automatic update. If the DSP service is
    unavailable, the game runs without sound.
 
+Options > Display > HD-2D switches between raised, lit rooms and the flat
+view. Try the flat view if the game runs slowly.
+
 Play on the upper screen with the built-in controls. The lower screen shows
 your explored map. The gold diamond marks your position. The three counts
 are rooms visited, small keys and rupees. The lower screen takes no input.

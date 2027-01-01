@@ -179,8 +179,9 @@ function NovaOptions_DrawModel(row, x, y, width, height) {
     var passed = current_time - model.time;
     model.time = current_time;
     var quick = passed > 250 ? 1 : 1 - power(0.82, passed * 0.06);
-    model.height = lerp(model.height, global.NovaHDView, quick);
-    if (abs(model.height - global.NovaHDView) < 0.01) model.height = global.NovaHDView;
+    var raised = NovaOption_Get("hd2d");
+    model.height = lerp(model.height, raised, quick);
+    if (abs(model.height - raised) < 0.01) model.height = raised;
     if (row == "stream" || row == "square_pixels" || row == "integer_scale" || row == "extended_view" || row == "full_screen" || row == "app_list") {
         NovaUI_Fill(x, y, width, height, #15101D, 1, 2, 0.05);
         NovaOptions_DrawScreen(row, x, y, width, height, quick);

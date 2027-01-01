@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <utility>
 
 #include "draw/drawing.h"
@@ -26,6 +27,46 @@ bool TileSet::find(uint32_t tile, int frame, float u[4], float v[4]) const {
     return true;
 }
 
+#if defined(__3DS__)
+namespace {
+
+// The software renderer copies exact rectangles. Keeping the two repeated texels around each 8 by 8 tile would leave only 3.4 MiB
+// of the page cache for all the figures and the HUD. Pack the tile view in place, after patches. Other users still see the full sheet.
+void compact_tiles(Graphics& graphics, const Game& game, const Game::Tileset& from, TileSet& set) {
+    constexpr int kSide = 8, kBorder = 2, kStride = kSide + 2 * kBorder;
+    const auto& item = game.texture_items[static_cast<size_t>(from.picture)];
+    const auto& page = game.textures[static_cast<size_t>(item.page)];
+    if (from.tile_width != kSide || from.tile_height != kSide || from.border_x != kBorder || from.border_y != kBorder ||
+        item.source_x || item.source_y || item.target_x || item.target_y || item.source_width != page.width || item.source_height != page.height ||
+        page.width % kStride || page.height % kStride || page.width / kStride != from.columns) return;
+    const int across = page.width / kStride, down = page.height / kStride;
+    const int id = graphics.add_page(across * kSide, down * kSide, [&page, across, down](Pixels& pixels) {
+        if (!read_page(page, pixels) || pixels.width != page.width || pixels.height != page.height) return false;
+        uint8_t* to = pixels.rgba.data();
+        for (int row = 0; row < down; ++row) {
+            for (int i = 0; i < kSide; ++i) {
+                const int start = (row * kStride + kBorder + i) * pixels.width + kBorder;
+                for (int column = 0; column < across; ++column) {
+                    std::memmove(to, pixels.rgba.data() + (start + column * kStride) * 4, kSide * 4);
+                    to += kSide * 4;
+                }
+            }
+        }
+        pixels.width = across * kSide;
+        pixels.height = down * kSide;
+        pixels.rgba.resize(static_cast<size_t>(to - pixels.rgba.data()));
+        return true;
+    });
+    if (!id) return;
+    set.texture = id;
+    set.left = set.top = 0;
+    set.width = set.right_by = 1.0f / static_cast<float>(across);
+    set.height = set.down_by = 1.0f / static_cast<float>(down);
+}
+
+}  // namespace
+#endif
+
 void Drawing::add_file_tile_sets(const Game& game) {
     for (const Game::Tileset& from : game.tilesets) {
         TileSet set;
@@ -39,6 +80,9 @@ void Drawing::add_file_tile_sets(const Game& game) {
             set.top = picture.v1 + (static_cast<float>(from.border_y) - picture.top) * v;
             set.right_by = static_cast<float>(from.tile_width + 2 * from.border_x) * u;
             set.down_by = static_cast<float>(from.tile_height + 2 * from.border_y) * v;
+#if defined(__3DS__)
+            compact_tiles(graphics, game, from, set);
+#endif
         }
         set.tile_width = static_cast<float>(from.tile_width);
         set.tile_height = static_cast<float>(from.tile_height);

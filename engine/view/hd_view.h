@@ -54,6 +54,7 @@
 namespace beyond {
 
 class FlatKinds;
+class Miniature;
 class Kinds;
 class World;
 
@@ -325,6 +326,9 @@ private:
     ArcadeScenes games_;
     StoreyWalker walker_;
     Things things_;
+#if defined(__3DS__)
+    std::unique_ptr<Miniature> miniature_;
+#endif
     Draughts draughts_;
     Lighting lighting_;
     Staging staging_;

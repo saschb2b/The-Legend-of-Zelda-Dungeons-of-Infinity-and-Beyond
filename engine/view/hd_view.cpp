@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <new>
 
 #include "view/all_around.h"
 #include "view/arcade_furniture.h"
@@ -12,6 +13,7 @@
 #include "view/heights.h"
 #include "view/kinds.h"
 #include "view/laying.h"
+#include "view/miniature.h"
 #include "view/passed.h"
 #include "view/read.h"
 #include "view/shader_tools.h"
@@ -55,10 +57,16 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
     game_view_.aim(1);
     scene_.camera = game_view_;
     watch_.on = true;
+#if defined(__3DS__)
+    miniature_.reset(new (std::nothrow) Miniature(world_, graphics_, picture_, rooms_, things_));
+#endif
     picture.other = own_part();
 }
 
 Picture::Other HdView::own_part() {
+#if defined(__3DS__)
+    return miniature_ ? miniature_->part() : Picture::Other{};
+#else
     Picture::Other other;
     other.self = this;
     other.begin = [](void* self) { return static_cast<HdView*>(self)->begin_view(); };
@@ -67,6 +75,7 @@ Picture::Other HdView::own_part() {
     other.end = [](void* self) { static_cast<HdView*>(self)->end(); };
     other.element = [](void* self, Layer& layer, const Element& element) { return static_cast<HdView*>(self)->take(layer, element); };
     return other;
+#endif
 }
 
 HdView::~HdView() {
@@ -118,12 +127,18 @@ int HdView::wanted_quality() const {
 }
 
 std::string HdView::looks() const {
+#if defined(__3DS__)
+    if (miniature_ && read_whole(world_.scripts.globals().find("NovaSmallHD"), 0)) return "HD-2D";
+#endif
     const int own = wanted_quality();
     if (own < 0) return "flat view";
     return own ? kQualityNames[own - 1] : std::string(kQualityNames[static_cast<int>(choice.best())]) + ", automatic";
 }
 
 std::string HdView::report() const {
+#if defined(__3DS__)
+    return "New 3DS: " + looks() + ", 256 x 224 playfield";
+#endif
     if (fitting_.scene.width == 0) return "the HD-2D view: no picture yet";
     const int own = static_cast<int>(global(wanted_quality_, 0));
     char text[160];

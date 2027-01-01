@@ -14,6 +14,7 @@ global.NovaShoulder = 0;
 global.NovaRotation = -1;  // no choice, 0 automatic, 1 to 4 the direction to keep on Android
 global.NovaIntegerScale = false;
 global.NovaHDView = true;
+global.NovaSmallHD = false;  // Raised rooms with the classic HUD on the New 3DS.
 global.NovaSlowDriver = false;
 global.NovaHDQuality = 0;  // chosen by the program, or 1 to 4
 global.NovaHDBlur = 5;
@@ -64,7 +65,9 @@ function NovaOptions_ReadDevice() {
     global.NovaRunTimer = ini_read_real("Display", "RunTimer", 0) == 1;
     global.NovaAlwaysSplit = ini_read_real("Display", "AlwaysSplit", 0) == 1;
     global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
-    global.NovaHDView = !NovaWindow_FlatOnly() && ini_read_real("Display", "HD2D", 1) == 1;
+    var raised = ini_read_real("Display", "HD2D", 1) == 1;
+    global.NovaHDView = !NovaWindow_FlatOnly() && raised;
+    global.NovaSmallHD = NovaWindow_CompactHD() && raised;
     global.NovaHDQuality = clamp(round(ini_read_real("Display", "HD2DQuality", 0)), 0, 4);
     global.NovaHDBlur = clamp(round(ini_read_real("Display", "HD2DBlur", 5)), 0, 10);
     global.NovaExtendedView = clamp(round(ini_read_real("Display", "ExtendedView", 0)), 0, 2);
@@ -195,7 +198,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (NovaCustom_Mode() == 2) array_insert(rows, 0, "custom_open");
             return rows;
         case "display":
-            var rows = NovaWindow_FlatOnly() ? [] : ["hd2d"];
+            var rows = NovaWindow_FlatOnly() && !NovaWindow_CompactHD() ? [] : ["hd2d"];
             if (complete || (global.NovaHDView && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "camera");
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "shoulder");
             if (global.NovaHDView || complete) array_push(rows, "hd2d_quality", "hd2d_blur", "extended_view");
@@ -269,7 +272,7 @@ function NovaOption_Info(row) {
         case "online_play": return {label: Say("options.online_play"), kind: "link", fallback: 0, help: Say("options.online_play.help")};
         case "stream_privacy": return {label: Say("options.stream_privacy"), kind: "toggle", fallback: 0, help: Say("options.stream_privacy.help")};
         case "statistics": return {label: Say("options.statistics"), kind: "link", fallback: 0, help: Say("options.statistics.help")};
-        case "hd2d": return {label: Say("options.hd2d"), kind: "toggle", fallback: global.NovaSlowDriver ? 0 : 1, help: NovaVista_OnlySky() ? Say("options.hd2d_slow.help") : Say("options.hd2d.help")};
+        case "hd2d": return {label: Say("options.hd2d"), kind: "toggle", fallback: global.NovaSlowDriver ? 0 : 1, help: NovaVista_OnlySky() && !NovaWindow_CompactHD() ? Say("options.hd2d_slow.help") : Say("options.hd2d.help")};
         case "shoulder": return {label: Say("options.shoulder"), kind: "choice", names: SayAll("options.shoulder"), fallback: 0, help: Say("options.shoulder.help")};
         case "camera": return {label: Say("options.camera"), kind: "choice", names: SayAll("options.camera"), fallback: 0, help: Say("options.camera.help"), note: NovaHD_Strains() > 0 ? Say("options.camera.slower") : ""};
         case "hd2d_quality": return {label: Say("options.hd2d_quality"), kind: "choice", names: SayAll("options.hd2d_quality"), fallback: 0, help: Say("options.hd2d_quality.help")};
@@ -336,7 +339,7 @@ function NovaOption_Get(row) {
         case "stream_privacy": return global.NovaStreamPrivacy ? 1 : 0;
         case "app_list": return global.NovaAppList ? 1 : 0;
         case "gore": return global.Gore ? 1 : 0;
-        case "hd2d": return global.NovaHDView ? 1 : 0;
+        case "hd2d": return global.NovaHDView || global.NovaSmallHD ? 1 : 0;
         case "camera": return global.NovaCamera;
         case "shoulder": return global.NovaShoulder;
         case "hd2d_quality": return global.NovaHDQuality;
@@ -441,6 +444,7 @@ function NovaOption_Set(row, value) {
             break;
         case "hd2d":
             global.NovaHDView = !NovaWindow_FlatOnly() && value == 1;
+            global.NovaSmallHD = NovaWindow_CompactHD() && value == 1;
             NovaOption_Write("Display", "HD2D", value);
             if (global.NovaSlowDriver) NovaOption_Write("Display", "HD2DSlow", 2);
             break;

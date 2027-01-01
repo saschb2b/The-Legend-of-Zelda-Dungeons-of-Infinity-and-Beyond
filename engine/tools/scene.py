@@ -238,7 +238,7 @@ def play(given, folder):
     if is_heard:
         settings.write_text(re.sub(r'(MusicVol|SFXVol)="[^"]*"', r'\1="1"', settings.read_text()))
     steps = given.steps or max([*shots, *(int(command.split()[0]) for command in commands)]) + 2
-    call = [str(given.program), '--additions', str(given.build / 'stage/beyond.pack'), '--saves', str(saves), '--hidden', '--fast', '--strict',
+    call = [str(given.program), '--additions', str(given.additions or given.build / 'stage/beyond.pack'), '--saves', str(saves), '--hidden', '--fast', '--strict',
             '--seed', str(given.seed), '--screen', given.size, '--steps', str(steps), *given.more]
     if given.language:
         call += speaks(given.language, saves)
@@ -313,6 +313,7 @@ def main():
     parser.add_argument('--lines', type=int, default=25, help='of the log that are shown')
     parser.add_argument('--limit', type=int, default=300, help='seconds')
     parser.add_argument('--program', type=Path)
+    parser.add_argument('--additions', type=Path, help='a platform pack of the staged game')
     parser.add_argument('--data', type=Path, default=os.environ.get('BEYOND_ORIGINAL'), help='the folder with the original game')
     parser.add_argument('--original', type=Path, help='its game file, to check the additions against')
     parser.add_argument('more', nargs='*', help='options for the program, after --')

@@ -17,6 +17,7 @@
 #include "script/convert.h"
 #include "script/json.h"
 #include "script/struct.h"
+#include "view/read.h"
 #include "system/app_folder.h"
 #include "system/platform.h"
 #include "system/real_files.h"
@@ -119,8 +120,12 @@ Value beyond_device(Call& call) {
     Engine& engine = call.engine();
     DeviceReport report = report_of(engine);
     const int own = engine.hd_view.wanted_quality();
-    if (own < 0) report.looks = engine.texts.say(text::options_frame_rate_flat);
-    else {
+    if (own < 0) {
+        report.looks = engine.texts.say(text::options_frame_rate_flat);
+#if defined(__3DS__)
+        if (read_whole(engine.scripts.globals().find("NovaSmallHD"), 0)) report.looks = engine.texts.say(text::options_hd2d);
+#endif
+    } else {
         const Quality quality = own ? static_cast<Quality>(own - 1) : engine.hd_view.choice.best();
         report.looks = to_text(quality_name(engine, quality));
         if (!own) report.looks = engine.texts.say(text::options_device_line_automatic, {{value::quality, report.looks}});

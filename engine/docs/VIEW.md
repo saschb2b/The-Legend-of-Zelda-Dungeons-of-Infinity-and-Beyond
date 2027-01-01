@@ -11,6 +11,16 @@ Rules for everything that is changed here:
 - What moves, comes or goes by itself counts the steps of the game and not the pictures (`passed.h`). A slow computer draws only every second or third step, and nothing may be slower there.
 - The flat picture stays as it was, and with the option off all of this costs one comparison for a layer.
 
+## New Nintendo 3DS
+
+The [New 3DS family](PLATFORMS.md#new-nintendo-3ds) has a software renderer. Its **Options > Display > HD-2D** switch sets `NovaSmallHD`. The usual `NovaHDView` stays off so the original HUD, title, controller layout and menu crop still work. The camera, quality, blur and extended-view controls belong to the shader renderer only.
+
+`Miniature` takes the room camera through the same `Picture::Other` hooks. It projects the visible tiles of each map in layer order. Eight pixels across the room stay eight, eight towards the back take seven. The lower floor lies five pixels below the upper one. A north wall rises nine pixels in three courses and meets its cap. Extend `Miniature::tiles` with the marks of `Sheet` for another raised surface. `Things` locates each figure's floor, including those the game draws in a sorted group. Its foot moves with that floor, its sprite stays upright and the Draw event runs once.
+
+The floor's colours, the two rooms' lamps, the carried light, shadows and the dark-room setting feed a 64×56 field. SDL multiplies the room by it and adds the light at the flames before the weather and HUD. The two floor maps and the ceiling can keep their pictures between frames. Scrolling, edits and moving tiles invalidate them. If a layer surface does not fit, that map draws directly. An unavailable light texture or a different camera leaves the flat view in charge.
+
+On Linux with the original installed, run `python3 tools/beyond.py run --build bash tests/platforms/3ds_view.sh build/ctr`. It builds the staged game with the 3DS software path and compact pack. Only the displays are stand-ins in the picture test. It compares switching in both directions, the game state, chance and the lower map. Add `castle --at 1:4 --quality 1 --shots 260 -- --time --every-picture` for a 400×240 frame and host timings. Quality 0 selects flat. These times say nothing about the ARM processor, LCD transfer or battery.
+
 ## How a picture is made
 
 The game draws as always, with all of its scripts, as often and in the same order as without the view. `Picture::other` (`world/picture.h`) tells `HdView` before and after every layer and before every single thing on it. So the view gets everything sorted twice: by floor and by thing.

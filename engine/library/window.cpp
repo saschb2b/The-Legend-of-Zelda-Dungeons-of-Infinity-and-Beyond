@@ -18,6 +18,15 @@ Value flat_only(Call&) {
 #endif
 }
 
+// Only this SDL build offers raised rooms. Its fixed camera and native HUD never need the GLSL options.
+Value compact_hd(Call&) {
+#if defined(__3DS__)
+    return true;
+#else
+    return false;
+#endif
+}
+
 Value slow_driver(Call& call) {
 #ifdef __APPLE__
     return call.engine().options.driver.slow();
@@ -173,6 +182,7 @@ const Function window_functions[] = {
     {"window_enable_borderless_fullscreen", 1, 1, do_nothing},
     {"window_set_showborder", 1, 1, do_nothing},
     {"NovaWindow_FlatOnly", 0, 0, flat_only},
+    {"NovaWindow_CompactHD", 0, 0, compact_hd},
     {"NovaWindow_SlowDriver", 0, 0, slow_driver},
     {"NovaWindow_Calm", 0, 0, calm},
     {"NovaWindow_Choice", 0, 0, choice},

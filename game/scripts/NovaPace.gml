@@ -32,6 +32,7 @@ function NovaPace_Draw() {
     var width = part[2], height = part[3], high = min(height, width * 3 / 4), fit = high / 224, scale = max(min(fit, 2), fit * 0.75);
     var wait = details ? beyond_longest_frame() : 0, looks = details ? beyond_looks() : "";
     // Between two rooms there is no picture of one
+    if (details && global.NovaSmallHD) looks = Say("options.hd2d");
     if (details && looks == "") looks = global.NovaHDView ? pace.looks : Say("options.frame_rate.flat");
     if (rate != pace.rate || wait != pace.wait || looks != pace.looks || scale != pace.scale || !surface_exists(pace.surface)) {
         pace.rate = rate;
