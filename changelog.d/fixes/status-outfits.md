@@ -1,1 +1,0 @@
-- **Online status cards show the outfits you share.** You can tell friends apart even when they chose the same character.

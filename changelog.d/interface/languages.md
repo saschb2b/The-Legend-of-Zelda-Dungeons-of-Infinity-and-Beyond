@@ -1,1 +1,0 @@
-- **You can play in Japanese, Dutch, Italian, Korean, Polish, Russian, Turkish, Simplified Chinese and Traditional Chinese.** Choose your language under Options > Game.

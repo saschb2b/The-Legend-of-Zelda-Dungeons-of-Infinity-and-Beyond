@@ -1,1 +1,0 @@
-- **The village elder's greeting and farewell now fit every hero.**
