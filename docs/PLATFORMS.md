@@ -23,7 +23,7 @@ Unpack the ZIP into the folder `ports` of your card, for example `/roms/ports/`,
 
 ## Windows
 
-Open the file. Windows does not know it yet: choose **More info > Run anyway**. It installs the game without any question, for you alone, and starts it. From then on the game is on your desktop, in the start menu and under **Settings > Apps**. If you uninstall it there, your saves stay, unless you want them to go too.
+Open the installer. It installs the game for your Windows account and starts it. From then on the game is on your desktop, in the start menu and under **Settings > Apps**. If you uninstall it there, your saves stay, unless you want them to go too.
 
 `Dungeons-of-Infinity-and-Beyond-Windows.zip` is the same game to take along, on a USB stick for example. Unpack it anywhere and open **Dungeons of Infinity and Beyond**.
 

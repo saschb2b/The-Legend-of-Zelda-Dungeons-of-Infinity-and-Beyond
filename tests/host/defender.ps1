@@ -43,17 +43,10 @@ $failed = @()
 foreach ($path in @($setup, $zip)) {
     try { Inspect-File $path } catch { $failed += $_.Exception.Message }
 }
-$archive = [IO.Compression.ZipFile]::OpenRead($zip)
-try {
-    foreach ($name in @($game, $sdk)) {
-        $path = Join-Path $work $name
-        $entry = $archive.GetEntry($name)
-        if (!$entry -or $entry.Length -gt 256MB) { throw "Missing or unexpected $name" }
-        [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $path)
-        try { Inspect-File $path } catch { $failed += $_.Exception.Message }
-    }
-} finally {
-    $archive.Dispose()
+python "$PSScriptRoot/windows_payload.py" $root $work
+if ($LASTEXITCODE -ne 0) { throw 'Windows package comparison failed' }
+foreach ($name in @($game, $sdk, 'System.dll')) {
+    try { Inspect-File (Join-Path $work $name) } catch { $failed += $_.Exception.Message }
 }
 if ($failed.Count) { throw ($failed -join [Environment]::NewLine) }
-Write-Host 'Four completed Defender scans. No detection in this build with these definitions.'
+Write-Host 'Five completed Defender scans. No detection in this build with these definitions.'
