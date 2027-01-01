@@ -47,11 +47,13 @@ function NovaPartyStatus_Draw(layout, who, there, corner) {
     var box = beside ? [card.x - NovaSidesMargin, card.y - NovaSidesMargin, NovaSidesWidth + 2 * NovaSidesMargin, (rows == 1 ? NovaSidesHeight : height / rows) + 2 * NovaSidesMargin]
         : [card.x - 44, card.y - 76, NovaPartyCorner + 88, 160];
     NovaStatus_DrawHalf(half, layout, NovaPartyStatus_Shown(status, card), box, there * oHUD.MainAlpha, beside ? NovaPartyStatus_PaintCard : NovaPartyStatus_PaintCorner, card);
+    // An online outfit can arrive or disappear while the rest of the card is still cached.
+    global.NovaUI.alpha = there * oHUD.MainAlpha * NovaStatus_Shown(half);
+    if (beside) NovaPartyStatus_Figure(status, card.x + (card.small > 0 ? 13.5 : NovaSidesWidth / 2), card.y + 34, NovaPartyLight_IsOne(oLink.id) ? 0.32 : 1);
     // A shared picture has one clock, with the first card. On separate devices that card belongs to the local player.
     if (side == 0 && row == 0 && NovaTimer_Here()) {
         var hearts = ceil(global.Inventory.ItemData[ItemClass.HeartPiece].Amount / NovaPartyHearts) * 8.6;
         var counters = NovaStatus_Room(NovaPartyStatus_Counts(status, 0, 3)) + NovaStatus_Room(NovaPartyStatus_Counts(status, 1, 2));
-        global.NovaUI.alpha = there * oHUD.MainAlpha * NovaStatus_Shown(half);
         var things = NovaStatus_Room(max(status.parts[NovaStatusPart.Bar], status.parts[NovaStatusPart.Slot])) * 40;
         var top = beside ? 12 : card.y + max(things, hearts + 4 + 14 * counters);
         NovaTimer_Draw(beside ? width - NovaStatusLeft : card.x + NovaPartyCorner - 6, top, NovaTimer_Elapsed(), layout);
@@ -72,7 +74,7 @@ function NovaPartyStatus_AtTable(status, who) {
 function NovaPartyStatus_Shown(status, card) {
     var items = global.Inventory.ItemData, capacity = items[ItemClass.HeartPiece].Amount;
     return array_concat(NovaStatus_Things(status, {gap: 4, raised: false, folded: false, first: card.x, from: card.x}), [card.y, capacity, NovaStatus_Health(capacity), oHUD.HealthLowPulse > 0,
-        items[ItemClass.Sword].Index, items[ItemClass.Tunic].Index, items[ItemClass.Shield].Index, NovaGuest_Character(), global.NovaPartyDress, oLink.NovaDoes, card.small]);
+        items[ItemClass.Sword].Index, items[ItemClass.Tunic].Index, items[ItemClass.Shield].Index, card.small]);
 }
 
 // Half as high, or a third: he stands beside what he has in his hand, with smaller hearts below. On the smallest there are no counters
@@ -81,7 +83,6 @@ function NovaPartyStatus_PaintSmall(status, card) {
     var upper = y + 46 + ceil(capacity / NovaPartyHeartsSmall) * 7.2, has = card.small < 2 ? 1 : 0, lower = upper + 14 * has * NovaStatus_Room(NovaPartyStatus_Counts(status, 0, 3));
     NovaUI_Panel(x, y, NovaSidesWidth, NovaPartyStatus_SmallHigh(status, card));
     NovaUI_Shade(x + 8, y + 14, 10, 14, 15, 0.34, colour);
-    NovaPartyStatus_Figure(status, x + 13.5, y + 34, NovaPartyLight_IsOne(oLink.id) ? 0.32 : 1);
     NovaPartyStatus_Line(x + 5, y + 39.5, 48, card.who);
     var moves = NovaStatus_Hearts(status, x + 4.2, y + 44, 7.2, capacity, status.passed, NovaPartyHeartsSmall);
     moves = NovaPartyStatus_Things(status, x + 22, y + 3, 32) || moves;
@@ -104,7 +105,6 @@ function NovaPartyStatus_PaintCard(status, card) {
     var lower = upper + 15 * NovaStatus_Room(max(counters[0].part, counters[3].part)), last = lower + 15 * NovaStatus_Room(max(counters[1].part, counters[2].part));
     NovaUI_Panel(x, y, NovaSidesWidth, last + 24.5 - y);
     NovaUI_Shade(x + 22, y + 14, 14, 14, 17, 0.34, colour);
-    NovaPartyStatus_Figure(status, x + NovaSidesWidth / 2, y + 34, NovaPartyLight_IsOne(oLink.id) ? 0.32 : 1);
     NovaPartyStatus_Line(x + 5, y + 39.5, 48, card.who);
     var moves = NovaStatus_Hearts(status, x + 4.8, y + 45, 9.8, capacity, status.passed, NovaPartyHearts);
     moves = NovaPartyStatus_Things(status, x + 9, things + 2, 38) || moves;
@@ -217,6 +217,26 @@ function NovaPartyStatus_MakeFigure(status) {
 
 // (x, y) is the ground between his feet. What is painted now may be a surface itself
 function NovaPartyStatus_Figure(status, x, y, there) {
+    // The usual portrait includes the guest's choice and colours. Only a shared outfit needs the device's own pose.
+    var who = beyond_party_now();
+    if (beyond_party_apart() && global.NovaGuestLooks[who] < 0) {
+        var stand = global.LinkSpr_Stand_Down, pose = NovaOutfit_Pose(who, stand);
+        if (pose != stand) {
+            var palette = NovaOutfit_Palette(noone), tunic = NovaPartyLook_Column();
+            // The standing sprite's origin is three pixels above its feet.
+            var px = NovaUI_SnapX(x), py = NovaUI_SnapY(y - 3);
+            if (palette == noone || tunic == 0) NovaUI_Sprite(pose, 0, px, py, 1, there);
+            else {
+                var filter = gpu_get_texfilter();
+                gpu_set_texfilter(false);
+                PixelRender(false, false, true, palette, tunic, false, []);
+                draw_sprite_ext(pose, 0, px, py, 1, 1, 0, c_white, there * global.NovaUI.alpha);
+                shader_reset();
+                gpu_set_texfilter(filter);
+            }
+            return;
+        }
+    }
     if (!surface_exists(status.figure)) return;
     there *= global.NovaUI.alpha;
     var size = 1 / global.NovaUI.pixels, light = 255 * there;

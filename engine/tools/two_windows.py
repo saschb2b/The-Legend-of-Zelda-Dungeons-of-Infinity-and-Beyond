@@ -39,13 +39,14 @@ def start(given, folder, wish, through, steps):
     late = 0 if wish == 'invite' else LATER
     saves = folder / 'saves'
     saves.mkdir(parents=True)
-    commands = ['2 play 0']
+    commands = [f"2 play {getattr(given, 'hero', 0)}"]
     if not late:
         floor, _, room = given.at.partition(':')
         commands += [f'16 floor {floor}'] + ([f'200 room {room}'] if room else []) + given.do + (['1 bare'] if given.bare else [])
     commands.sort(key=lambda command: int(command.split()[0]))
     (saves / 'nova-stage.txt').write_text('\n'.join(commands) + '\n')
-    (saves / 'options.ini').write_text(scene.options(given.quality, 5).replace('Vol="0"', 'Vol="1"' if given.sound else 'Vol="0"'))
+    options = scene.options(given.quality, 5).replace('Vol="0"', 'Vol="1"' if given.sound else 'Vol="0"')
+    (saves / 'options.ini').write_text(options + getattr(given, 'settings', ''))
     call = ['timeout', str(given.limit), 'nice', given.program, '--additions', given.build / 'stage/beyond.pack', '--saves', saves, '--hidden', '--fast', '--strict', '--every-picture',
             '--seed', str(given.seed), '--screen', given.size, '--steps', str(steps[-1] - late + 2), '--together', wish, '--through', through, *given.more]
     buttons = given.input if not late else earlier(given.friend) if given.friend else ''
