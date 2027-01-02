@@ -116,22 +116,8 @@ int rising_flames(Graphics& graphics) {
 
 }  // namespace
 
-Miniature::Miniature(World& world, Graphics& graphics, Picture& picture, RoomModels& rooms, Things& things, TiltedCamera& camera, Lighting& lighting)
-    : world_(world), graphics_(graphics), picture_(picture), rooms_(rooms), things_(things), eye_(camera), lighting_(lighting) {}
-
-Miniature::~Miniature() { release(false); }
-
 void Miniature::release(bool flush) {
-    rooms_.clear();
-    room_ = nullptr;
-    if (land_) graphics_.remove_texture(std::exchange(land_, 0));
-    baked_ = -1;
-    passages_.clear();
-    bake_state_ = 0;
-    width_ = 0;
-    rows_ = 0;
-    strip_count_ = 0;
-    strip_serial_ = -1;
+    clear_land();
     if (strip_page_) graphics_.remove_texture(std::exchange(strip_page_, 0));
     if (spot_) graphics_.remove_texture(std::exchange(spot_, 0));
     if (flame_page_) graphics_.remove_texture(std::exchange(flame_page_, 0));
@@ -159,20 +145,7 @@ bool Miniature::begin() {
         }
     }
     if (wall_light_obj_ == -2) wall_light_obj_ = find_object(world_.game, "oWallLight");
-    if (!world_.room.drawn || !rooms_.has_current_outline()) {
-        if (land_) graphics_.remove_texture(std::exchange(land_, 0));
-        baked_ = -1;
-        passages_.clear();
-        bake_state_ = 0;
-        width_ = 0;
-        rows_ = 0;
-        rooms_.clear();
-        for (Layer* layer : world_.layers.all()) {
-            if (auto* tiles = world_.layers.tile_map_of(*layer)) tiles->map.clear_blocks();
-        }
-    }
-    room_ = rooms_.outline();
-    if (!room_) return false;
+    if (!enter()) return false;
     eye_.aim(RoomModels::rim(*room_));
     eye_.look_at(0, 0);
     light_.aim(eye_);
@@ -202,6 +175,7 @@ bool Miniature::begin() {
     }
     rain_ = rain;
     dark_ = level.is_dark(level.here()) && read_whole(globals.find("GlobalLighting"), 1);
+    look_ahead();
     light_.begin(floor_, rain_, dark_, read_whole(globals.find("NovaDarkRooms"), 0), lighting_.night().flash(), room_->snows, room_->is_house);
     daylight();
     // The pair by the bomb crack have no oWallLight instances. Lighting places them on the actual rampart.
@@ -216,7 +190,7 @@ bool Miniature::begin() {
         }
     }
     lights(level.here());
-    if (level.next() >= 0) lights(level.next());
+    if (arriving_) lights(arriving_->index);
     if (Instance* hero = level.first(things_.link()); hero && !dark_) {
         const float x = hero->x - left_, foot = hero->y - top_;
         const float y = down(foot, standing(x, foot, things_.is_on_lower(*hero))) - 5;
@@ -244,8 +218,10 @@ void Miniature::lamp(const Value* at, const Value* colour, int first, bool carri
     if (strength < 0.02f || width < 0.02f) return;
     const float at_x = number(at, 0), at_y = number(at, 1);
     float x = at_x - left_, y = down(at_y - top_, carried ? standing(x, at_y - top_, false) : 0);
+    if (!carried && !in_view(at_x, at_y)) return;
     Vector flame;
-    const bool torch = !carried && width > 1.2f && rooms_.find_flames(*room_, at_x, at_y, flame);
+    const auto* const owner = arriving_ ? rooms_.room_at(at_x, at_y) : room_;
+    const bool torch = !carried && width > 1.2f && owner && rooms_.find_flames(*owner, at_x, at_y, flame);
     if (torch) {
         land_point(flame.x, flame.y, flame.z + 3.0, x, y);
     }
@@ -273,6 +249,7 @@ float Miniature::down(float y, float height) const {
 }
 
 float Miniature::standing(float x, float y, bool low) const {
+    if (arriving_) return static_cast<float>(rooms_.height_at(left_ + x, top_ + y, low));
     const Relief& relief = room_->relief;
     if (!relief.walls) return low && !room_->place.is_outdoors ? kLowerFloor : 0;
     return static_cast<float>(relief.height_at(left_ + x, top_ + y, low));
@@ -422,11 +399,9 @@ bool Miniature::take(Layer& layer, const Element& element) {
     const float x = instance.x - left_, y = instance.y - top_;
     if (x < -64 || x > 320 || y < -64 || y > 288) return false;
     // The shared rampart already shows both states. Still run the draw event for its side effects.
-    const bool built = type.built && !passages_.empty() && passages_.front().id < 0;
-    // Only one room fits in the fixed-eye bake. During the scroll the game already draws its neighbours.
-    const bool waiting = type.kind == ThingType::kStanding && !type.hero && !type.held && !type.follows && !type.flies &&
-                         (instance.x < room_->left || instance.x >= room_->right || instance.y < room_->top || instance.y >= room_->bottom) &&
-                         rooms_.level().next() >= 0;
+    const bool built = type.built && !here_.passages.empty() && here_.passages.front().id < 0;
+    // Run draw events once, even for figures whose floor has yet to reach the camera.
+    const bool waiting = !type.hero && !type.held && !type.follows && !type.flies && !in_view(instance.x, instance.y);
     if (waiting || built || type.kind == ThingType::kHidden || things_.is_out_of_sight(instance, layer)) {
         inside_ = true;
         graphics_.begin_recording();
@@ -442,7 +417,8 @@ bool Miniature::take(Layer& layer, const Element& element) {
         if (things_.find_stand(instance, *own, hung) && hung.hung && hung.hung->is_light()) {
             const Things::Size sz = things_.size_of(instance);
             WallFrame frame;
-            if (rooms_.find_hung(*hung.hung, instance.x - sz.left, instance.y - sz.top, frame) == room_) {
+            const auto* const where = rooms_.find_hung(*hung.hung, instance.x - sz.left, instance.y - sz.top, frame);
+            if (where == room_ || (where && where == arriving_)) {
                 inside_ = true;
                 graphics_.begin_recording();
                 picture_.draw_element(layer, element);

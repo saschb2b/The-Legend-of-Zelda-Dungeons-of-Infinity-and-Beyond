@@ -41,10 +41,14 @@ public:
     void update(double x, double y, Sure sure = Sure::kComplete, int passed = 1);  // steps since the last picture
     // Instead of that for a kept floor, which is shown as a whole: builds a portion of it. False if nothing was left to do.
     bool prepare();
-    // Low on a software surface only retains the shape of the current room.
+    // The first room on a software surface. On the New 3DS the next one can follow a piece at a time.
     const RoomModel* outline();
 #if defined(__3DS__)
-    bool has_current_outline() const;
+    const RoomModel* outline_at(int index) const { return find(index); }
+    bool matches_outline(const RoomModel& model) const;
+    std::unique_ptr<RoomBuilder> start_outline(int index);
+    const RoomModel* finish_outline(std::unique_ptr<RoomBuilder> builder);
+    void drop_outline(const RoomModel& model);
     void release_ground_picture(const RoomModel& room, bool upper);
     void release_relief_bake(const RoomModel& room);
     void release_bake(const RoomModel& room);

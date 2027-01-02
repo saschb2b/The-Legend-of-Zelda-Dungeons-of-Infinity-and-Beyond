@@ -43,6 +43,7 @@ struct MiniatureLight {
 }  // namespace beyond
 
 #if defined(__3DS__)
+#include <memory>
 #include <vector>
 
 #include "view/room_cells.h"
@@ -75,7 +76,27 @@ public:
     bool around(const Placing& place, const Rectangle& window);
 
 private:
+    struct Page {
+        int index = -1, texture = 0, serial = -1;
+        float left = 0, top = 0;
+        int width = 0, rows = 0;
+        bool dark = false, rain = false;
+        std::vector<PassagePicture> passages;
+        float strip_y[129]{};
+        int strips = 0;
+        float strip_top = 0, strip_scale = 0, strip_step = 0;
+    };
+    struct Preparation;
+    void discard(Page& page);
+    void clear_land();
+    bool enter();
+    void look_ahead();
+    bool advance();
+    void update(Page& page, const RoomModel& model);
     void background();
+    void bands(Page& page);
+    bool sides(const Page& page, const Placing& place, const Rectangle& window);
+    bool in_view(double x, double y) const;
     void lights(int room);
     void lamp(const Value* at, const Value* colour, int first, bool carried);
     float down(float y, float height = 0) const;
@@ -102,11 +123,12 @@ private:
     const RoomModel* room_ = nullptr;
     MiniatureLight light_;
     const TileMapThing* maps_[RoomTiles::kMaps]{};
-    int land_ = 0, baked_ = -1, floor_ = -1, serial_ = -1;
-    uint32_t bake_state_ = 0;
-    std::vector<PassagePicture> passages_;
-    float start_ = 0, first_ = 0;
-    int width_ = 0, rows_ = 0;
+    int floor_ = -1, serial_ = -1;
+    Page here_, beside_;
+    std::unique_ptr<Preparation> preparation_;
+    const RoomModel* arriving_ = nullptr;
+    float seam_ = 0;
+    int across_ = 0, along_ = 0;
     bool drawn_ = false;
     int fade_ = 0;
     static constexpr int kRows = 16;
@@ -115,9 +137,6 @@ private:
     uint32_t out_strip_[kRows][MiniatureLight::kWidth]{};
     int strip_page_ = 0, spot_ = 0, flame_page_ = 0, margin_ = 0, wall_light_obj_ = -2;
     float left_ = 0, top_ = 0;
-    float strip_y_[129]{};
-    int strip_count_ = 0, strip_serial_ = -1, strip_rows_ = 0;
-    float strip_first_ = 0, strip_top_ = 0, strip_scale_ = 0, strip_step_ = 0;
     bool finished_ = false, inside_ = false, dark_ = false, rain_ = false;
     struct Glow { float x, y, radius; uint32_t ink; };
     std::array<Glow, 16> glows_{};
