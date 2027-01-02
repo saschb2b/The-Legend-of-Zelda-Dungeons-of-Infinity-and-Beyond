@@ -157,6 +157,36 @@ void fresh_return(bool noticed) {
     check(taken.checkpoint() == run.checkpoint(), "another host knows every visit");
 }
 
+// An open dungeon stays open as long as somebody is in it. Whoever goes leaves nothing behind, or one day the
+// record is too large to pass on and the run ends for everybody.
+void gone_for_good() {
+    Lobby lobby;
+    Run run;
+    const Id stays = lobby.join(1, true);
+    run.reconcile(lobby);
+    check(run.move(stays, {kRooms, 48, 96}), "somebody is always there");
+    size_t first = 0;
+    bool same = true;
+    for (uint64_t visitor = 2; visitor < 1200; ++visitor) {
+        const Id who = lobby.join(visitor, false);
+        run.reconcile(lobby);
+        const auto act = [&](Act kind, uint32_t spot, uint32_t item = 0, uint32_t amount = 0, uint32_t cost = 0) {
+            const auto& hero = run.heroes.at(who);
+            return run.apply(who, {kind, hero.last + 1, hero.pose.room, spot, item, amount, cost});
+        };
+        bool all = run.move(who, {2 * kRooms, 48, 96}) && act(Act::kHit, 0);
+        for (uint32_t i = 0; i < 100; ++i) all = all && run.move(who, {2 * kRooms, 2 * i, 96}) && act(Act::kDrop, 2 * i + 96 * 2048, 40, 1);
+        all = all && run.move(who, {3 * kRooms, 48, 96}) && act(Act::kArena, who) && act(Act::kHit, 55, 14 * 256, 256, 1);
+        if (visitor % 2) all = all && act(Act::kWon, 0);
+        if (visitor <= 3) check(all, "a visitor strikes, finds a hundred things and fights a boss");
+        lobby.depart(who, lobby.members.at(who).visit);
+        run.reconcile(lobby);
+        if (visitor == 2) first = run.checkpoint().size();
+        same = same && run.checkpoint().size() == first;
+    }
+    check(first && same, "a thousand visitors later the record is as large as after the first one");
+}
+
 // An enemy falls at another place in every player's game, and a pot breaks somewhere else. The key of that room is still only one.
 void one_key() {
     Lobby lobby;
@@ -618,6 +648,7 @@ int main() {
     rules();
     fresh_return(false);
     fresh_return(true);
+    gone_for_good();
     one_key();
     group_boss();
     simultaneous();
