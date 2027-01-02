@@ -2,6 +2,11 @@
 
 #if defined(__3DS__)
 
+#if defined(__arm__)
+#include <3ds.h>
+#include <malloc.h>
+#endif
+
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -9,7 +14,9 @@
 #include <utility>
 #include <vector>
 
+#include "core/stopwatch.h"
 #include "draw/sdl_flat.h"
+#include "view/read.h"
 #include "view/door_leaves.h"
 #include "view/door_opening.h"
 #include "view/flora.h"
@@ -415,7 +422,8 @@ public:
         }
     }
 
-    void draw(std::vector<PassagePicture>& passages) {
+    // One finite piece of the very same bake, whether the next room is close or already on screen.
+    bool advance(std::vector<PassagePicture>& passages) {
         const Rectangle seen{left_ - 64.0f, top_ - 64.0f, left_ + static_cast<float>(width_) + 64.0f, top_ + static_cast<float>(rows_) / kPitch + 96.0f};
         const size_t body_start = plants_end(), body_stop = bodies_end(), wood_stop = wood_end();
         // Run all relief parts first so room_.relief can be freed before scenery/overhead RoomPictures run,
@@ -423,19 +431,35 @@ public:
         constexpr int kOrder[] = {Atlas::kLower, Atlas::kUpper, Atlas::kHigher, Atlas::kRoof,
                                   RoomPicture::kStones, Atlas::kScenery, Atlas::kOverhead, RoomPicture::kRampart};
         static_assert(std::size(kOrder) == RoomPicture::kParts);
-        RoomPicture rampart;
-        Props::Range breach;
-        for (const int part : kOrder) {
-            if (part == Atlas::kScenery) {
-                if (room_.relief.meadow) draw_meadow_roofs();
-                rooms_.release_relief_bake(room_);
+        if (part_ < RoomPicture::kParts) {
+            const int part = kOrder[part_];
+            if (work_ == RoomPicture::kLay) {
+                if (part == Atlas::kScenery) {
+                    if (room_.relief.meadow) draw_meadow_roofs();
+                    rooms_.release_relief_bake(room_);
+                }
+                const auto side = RoomPicture::side_in(room_, part, seen);
+                bool laid = false;
+                if (side.columns && side.rows) {
+                    paper_ = std::make_unique<RoomPicture>();
+                    laid = paper_->lay(rooms_, room_, part, side);
+                }
+                if (part == Atlas::kLower || part == Atlas::kUpper) rooms_.release_ground_picture(room_, part == Atlas::kUpper);
+                if (laid) ++work_;
+                else {
+                    paper_.reset();
+                    ++part_;
+                }
+                return true;
             }
-            RoomPicture temporary;
-            RoomPicture& page = part == RoomPicture::kRampart ? rampart : temporary;
-            const bool laid = page.lay(rooms_, room_, part, RoomPicture::side_in(room_, part, seen));
-            if (part == Atlas::kLower || part == Atlas::kUpper) rooms_.release_ground_picture(room_, part == Atlas::kUpper);
-            if (!laid) continue;
-            for (int step = RoomPicture::kLookAt; step < RoomPicture::kSteps; ++step) page.go_on(step);
+            if (work_ < RoomPicture::kSteps) {
+                paper_->go_on(work_++);
+                return true;
+            }
+            auto printed = std::move(paper_);
+            RoomPicture& page = *printed;
+            ++part_;
+            work_ = RoomPicture::kLay;
             if (tone_.much > 0) tone_page(page);
             ensure_buffers();
             page_ = &page;
@@ -445,13 +469,14 @@ public:
             origin_y_ = static_cast<float>((page.side().row - 1) * kTile + (part < Atlas::kPlaces ? room_.top : 0));
             if (part == RoomPicture::kRampart) {
                 const Props& props = room_.props;
-                breach = props.between(Props::kBreach, props.y, props.y + props.rows * Props::kRow);
+                breach_ = props.between(Props::kBreach, props.y, props.y + props.rows * Props::kRow);
                 // Standing draws the breach over a complete wall. Keep that small group separate.
                 for (size_t i = body_start; i + 3 < body_stop; i += 4) {
-                    if (i / 4 >= breach.first && i / 4 < breach.first + breach.count) continue;
+                    if (i / 4 >= breach_.first && i / 4 < breach_.first + breach_.count) continue;
                     rampart_face(props.quad_at(i));
                 }
-                continue;
+                if (breach_.count) paper_ = std::move(printed);
+                return true;
             }
             if (part == Atlas::kScenery || part == Atlas::kOverhead) {
                 for (size_t i = body_start; i + 3 < body_stop; i += 4) {
@@ -464,7 +489,7 @@ public:
                     const float v_off = std::floor(bare.v / static_cast<float>(Modeller::kPlain)) * static_cast<float>(Modeller::kPlain);
                     face(quad, false, u_off, v_off, told);
                 }
-                continue;
+                return true;
             }
             for (const auto& place : room_.relief.parts) {
                 if (place.above) continue;
@@ -483,29 +508,60 @@ public:
                     }
                 }
             }
+            return true;
         }
         page_ = nullptr;
-        rooms_.release_relief_bake(room_);
-        ensure_buffers();
-        for (size_t i = body_start; i + 3 < body_stop; i += 4) {
-            const auto* quad = room_.props.quad_at(i);
-            if (StoreyColour::is_known(*quad)) solid(quad, StoreyColour::of(*quad));
+        if (lighting_row_ < 0) {
+            // A whole storey can contain thousands of faces. Stop between groups, before lighting
+            // any row, so the order and depth tests stay identical to a one-shot bake.
+            constexpr size_t kCorners = 384 * 4;
+            if (!solid_at_) {
+                rooms_.release_relief_bake(room_);
+                ensure_buffers();
+                solid_at_ = body_start;
+            }
+            const size_t storey_end = body_stop + room_.storey.corners.size();
+            const size_t end = storey_end + (wood_stop - body_stop);
+            const size_t until = std::min(solid_at_ + kCorners, end);
+            while (solid_at_ < std::min(body_stop, until)) {
+                const auto* quad = room_.props.quad_at(solid_at_);
+                if (StoreyColour::is_known(*quad)) solid(quad, StoreyColour::of(*quad));
+                solid_at_ += 4;
+            }
+            while (solid_at_ < std::min(storey_end, until)) {
+                const auto* quad = &room_.storey.corners[solid_at_ - body_stop];
+                if (!StoreyColour::runs(*quad)) solid(quad, StoreyColour::told_by(*quad));
+                solid_at_ += 4;
+            }
+            if (solid_at_ < until) {
+                draw_wood(body_stop + solid_at_ - storey_end, body_stop + until - storey_end);
+                solid_at_ = until;
+            }
+            if (solid_at_ < end) return true;
+            if (body_start) foliage(body_start);
+            draw_wall_lights();
+            lighting_row_ = 0;
+            return true;
         }
-        for (size_t i = 0; i + 3 < room_.storey.corners.size(); i += 4) {
-            const auto* quad = &room_.storey.corners[i];
-            if (!StoreyColour::runs(*quad)) solid(quad, StoreyColour::told_by(*quad));
+        if (lighting_row_ < rows_) {
+            const int end = std::min(lighting_row_ + 16, rows_);
+            apply_deferred_lighting(lighting_row_, end);
+            lighting_row_ = end;
+            return true;
         }
-        if (wood_stop > body_stop) draw_wood(body_stop, wood_stop);
-        if (body_start) foliage(body_start);
-        draw_wall_lights();
-        // Deferred cast shadows + projected window sunlight + shoulder tone-map (zero extra RAM).
-        apply_deferred_lighting();
-        // 3D lake glass, lava pools, and recessed 3D windows after deferred pass so bright glass/lava are never darkened by wall shadows.
-        if (!room_.storey.water.empty()) draw_lake_glass();
-        if (room_.lava.right > room_.lava.left && room_.lava.bottom > room_.lava.top) draw_lava();
-        if (!room_.windows.all.empty()) draw_windows();
-        if (breach.count) draw_breach(rampart, breach, passages);
-        draw_passages(passages);
+        if (lighting_row_ == rows_) {
+            // Glass, lava and windows come after shadows to keep their own light.
+            if (!room_.storey.water.empty()) draw_lake_glass();
+            if (room_.lava.right > room_.lava.left && room_.lava.bottom > room_.lava.top) draw_lava();
+            if (!room_.windows.all.empty()) draw_windows();
+            if (breach_.count) draw_breach(*paper_, breach_, passages);
+            ++lighting_row_;
+            return true;
+        }
+        if (passage_ < room_.doorways.size()) {
+            draw_passage(room_.doorways[passage_++], passages);
+            return true;
+        }
         // Clear all alpha bytes to 0xff before upload.
         for (int y = 0; y < rows_; ++y) {
             uint32_t* crow = colour_row(y);
@@ -514,6 +570,7 @@ public:
         std::vector<std::unique_ptr<float[]>>().swap(depth_);
         std::vector<Tree>().swap(trees_);
         std::vector<Picture>().swap(plants_);
+        return false;
     }
 
     void upload_and_release(Graphics& graphics, int texture) {
@@ -991,55 +1048,53 @@ private:
         page_ = nullptr;
     }
 
-    void draw_passages(std::vector<PassagePicture>& passages) {
-        for (const auto& dw : room_.doorways) {
-            if (!dw.on_wall) continue;
-            PassagePicture part;
-            part.id = dw.door.id;
-            const Rectangle cut = DoorOpening::bounds(dw, false);
-            Sample points[4];
-            for (int i = 0; i < 4; ++i) {
-                const auto p = dw.frame.at(i % 2 ? cut.right : cut.left, i / 2 ? cut.bottom : cut.top, 0);
-                auto& sample = points[i];
-                sample = project(static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z));
-                sample.u = static_cast<float>(dw.door.aside_of(p.x, p.y));
-                sample.v = static_cast<float>(p.x * dw.door.across + p.y * dw.door.down);
-                include(part.area, sample);
-            }
-            if (!part.area.width || !part.area.height) continue;
-            threshold(dw, part, PassagePicture::kWall);
-            const bool framed = dw.look == DoorLook::kFramed;
-            std::vector<Corner> shutter, lock;
-            if (framed) {
-                ModelSpace space = leaf_space(dw.frame);
-                if (dw.door.gate) space = space.sized({16, DoorLeaf::kHigh, 1.6}, dw.door.scale());
-                for (auto* corners : {&shutter, &lock}) {
-                    Modeller model(space, false, *corners);
-                    build_door_leaf(model, {dw.kind, corners == &lock ? DoorLeaf::kLocked : DoorLeaf::kShutter, dw.frame.looks()});
-                    for (const auto& q : *corners) include(part.area, project(q.x, q.y, q.z));
-                }
-            }
-            const Area& a = part.area;
-            std::vector<float> depth(static_cast<size_t>(a.width * a.height));
-            for (int y = 0; y < a.height; ++y) std::copy_n(depth_row(a.y + y) + a.x, a.width, depth.data() + y * a.width);
-            capture(part, PassagePicture::kWall);
-            const auto restore = [&] {
-                for (int y = 0; y < a.height; ++y) {
-                    std::copy_n(depth.data() + y * a.width, a.width, depth_row(a.y + y) + a.x);
-                    std::copy_n(part.pixels[PassagePicture::kWall].data() + y * a.width, a.width, colour_row(a.y + y) + a.x);
-                }
-            };
-            for (auto state : {PassagePicture::kOpen, PassagePicture::kDim, PassagePicture::kShut, PassagePicture::kLocked}) {
-                if (!framed && state >= PassagePicture::kShut) break;
-                draw_way(dw, points[0], points[1], points[3], state == PassagePicture::kOpen);
-                draw_way(dw, points[3], points[2], points[0], state == PassagePicture::kOpen);
-                if (state >= PassagePicture::kShut) draw_leaf(dw, state == PassagePicture::kLocked ? lock : shutter, state == PassagePicture::kLocked);
-                threshold(dw, part, state);
-                capture(part, state);
-                restore();
-            }
-            passages.push_back(std::move(part));
+    void draw_passage(const Doorway& dw, std::vector<PassagePicture>& passages) {
+        if (!dw.on_wall) return;
+        PassagePicture part;
+        part.id = dw.door.id;
+        const Rectangle cut = DoorOpening::bounds(dw, false);
+        Sample points[4];
+        for (int i = 0; i < 4; ++i) {
+            const auto p = dw.frame.at(i % 2 ? cut.right : cut.left, i / 2 ? cut.bottom : cut.top, 0);
+            auto& sample = points[i];
+            sample = project(static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z));
+            sample.u = static_cast<float>(dw.door.aside_of(p.x, p.y));
+            sample.v = static_cast<float>(p.x * dw.door.across + p.y * dw.door.down);
+            include(part.area, sample);
         }
+        if (!part.area.width || !part.area.height) return;
+        threshold(dw, part, PassagePicture::kWall);
+        const bool framed = dw.look == DoorLook::kFramed;
+        std::vector<Corner> shutter, lock;
+        if (framed) {
+            ModelSpace space = leaf_space(dw.frame);
+            if (dw.door.gate) space = space.sized({16, DoorLeaf::kHigh, 1.6}, dw.door.scale());
+            for (auto* corners : {&shutter, &lock}) {
+                Modeller model(space, false, *corners);
+                build_door_leaf(model, {dw.kind, corners == &lock ? DoorLeaf::kLocked : DoorLeaf::kShutter, dw.frame.looks()});
+                for (const auto& q : *corners) include(part.area, project(q.x, q.y, q.z));
+            }
+        }
+        const Area& a = part.area;
+        std::vector<float> depth(static_cast<size_t>(a.width * a.height));
+        for (int y = 0; y < a.height; ++y) std::copy_n(depth_row(a.y + y) + a.x, a.width, depth.data() + y * a.width);
+        capture(part, PassagePicture::kWall);
+        const auto restore = [&] {
+            for (int y = 0; y < a.height; ++y) {
+                std::copy_n(depth.data() + y * a.width, a.width, depth_row(a.y + y) + a.x);
+                std::copy_n(part.pixels[PassagePicture::kWall].data() + y * a.width, a.width, colour_row(a.y + y) + a.x);
+            }
+        };
+        for (auto state : {PassagePicture::kOpen, PassagePicture::kDim, PassagePicture::kShut, PassagePicture::kLocked}) {
+            if (!framed && state >= PassagePicture::kShut) break;
+            draw_way(dw, points[0], points[1], points[3], state == PassagePicture::kOpen);
+            draw_way(dw, points[3], points[2], points[0], state == PassagePicture::kOpen);
+            if (state >= PassagePicture::kShut) draw_leaf(dw, state == PassagePicture::kLocked ? lock : shutter, state == PassagePicture::kLocked);
+            threshold(dw, part, state);
+            capture(part, state);
+            restore();
+        }
+        passages.push_back(std::move(part));
     }
 
     // Bake 3D wall sconce plates, brackets, iron bowls and ember beds for ALL oWallLight instances in this room (awake and asleep).
@@ -1519,7 +1574,7 @@ private:
     }
 
     // --- Deferred lighting pass: cast shadows + projected window light (lake caustics, stained glass, leaded panes) + shoulder ---
-    void apply_deferred_lighting() {
+    void apply_deferred_lighting(int row_begin, int row_end) {
         const bool do_shadows = !dark_ && !rain_;
         const bool has_sun = !dark_ && !rain_ && sun_.has_sun() && (sun_rgb_.red + sun_rgb_.green + sun_rgb_.blue > 0.005f);
         const bool has_below = !dark_ && !rain_ && below_.has_sun() && (below_rgb_.red + below_rgb_.green + below_rgb_.blue > 0.005f);
@@ -1618,7 +1673,7 @@ private:
             }
         }
 
-        for (int y = 0; y < rows_; ++y) {
+        for (int y = row_begin; y < row_end; ++y) {
             uint32_t* const crow = colour_row(y);
             const float* const drow = d_rows[y];
             const float py_plane = static_cast<float>(y) * inv_pitch + top_ - eye_.y;
@@ -2410,6 +2465,10 @@ private:
     std::vector<std::unique_ptr<float[]>> depth_;
     std::vector<Tree> trees_;
     std::vector<Picture> plants_;
+    int part_ = 0, work_ = RoomPicture::kLay, lighting_row_ = -1;
+    size_t solid_at_ = 0, passage_ = 0;
+    Props::Range breach_{};
+    std::unique_ptr<RoomPicture> paper_;
     const RoomPicture* page_ = nullptr;
     uint32_t paint_ = 0, flags_ = kFlagWritten;
     float solid_gain_ = 1.0f, solid_lit_ = 0.0f;
@@ -2418,10 +2477,184 @@ private:
 
 }  // namespace
 
+struct Miniature::Preparation {
+    std::unique_ptr<RoomBuilder> builder;
+    std::unique_ptr<Land> surface;
+};
+
+Miniature::Miniature(World& world, Graphics& graphics, Picture& picture, RoomModels& rooms, Things& things, TiltedCamera& camera, Lighting& lighting)
+    : world_(world), graphics_(graphics), picture_(picture), rooms_(rooms), things_(things), eye_(camera), lighting_(lighting) {}
+
+Miniature::~Miniature() { release(false); }
+
+void Miniature::discard(Page& page) {
+    if (page.texture) graphics_.remove_texture(page.texture);
+    if (page.index >= 0) {
+        if (const auto* model = rooms_.outline_at(page.index)) rooms_.drop_outline(*model);
+    }
+    page = {};
+}
+
+void Miniature::clear_land() {
+    preparation_.reset();
+    discard(beside_);
+    discard(here_);
+    room_ = arriving_ = nullptr;
+    rooms_.clear();
+}
+
+bool Miniature::enter() {
+    arriving_ = nullptr;
+    across_ = along_ = 0;
+    crossing_ = moved_ = false;
+    const auto& level = rooms_.level();
+    if (level.next() < 0 || !world_.room.drawn || level.here() != here_.index) {
+        lead_ = 0;
+        ready_ = -1;
+    }
+    if (!world_.room.drawn || !room_ || rooms_.outline_at(here_.index) != room_ || !rooms_.matches_outline(*room_)) clear_land();
+    if (beside_.index >= 0) {
+        const auto* model = preparation_ && preparation_->builder ? &preparation_->builder->model() : rooms_.outline_at(beside_.index);
+        if (!model || !rooms_.matches_outline(*model)) {
+            preparation_.reset();
+            discard(beside_);
+        } else if (level.here() == beside_.index) {
+            // A fast walk can beat the preparation. Complete only what remains.
+            while (preparation_ && advance()) {}
+            if (beside_.texture) std::swap(here_, beside_);
+        }
+    }
+    if (here_.index != level.here()) {
+        clear_land();
+        for (Layer* layer : world_.layers.all()) {
+            if (auto* tiles = world_.layers.tile_map_of(*layer)) tiles->map.clear_blocks();
+        }
+        room_ = rooms_.outline();
+        if (!room_) return false;
+        here_.index = room_->index;
+    } else room_ = rooms_.current();
+    return room_ != nullptr;
+}
+
+bool Miniature::advance() {
+    auto& task = *preparation_;
+    if (task.builder) {
+        if (task.builder->step()) return true;
+        const RoomModel* model = rooms_.finish_outline(std::move(task.builder));
+        auto camera = eye_;
+        camera.aim(RoomModels::rim(*model));
+        camera.look_at(0, 0);
+        land_anchor(*model, left_, top_, beside_.left, beside_.top, beside_.width, beside_.rows);
+        beside_.serial = model->serial;
+        task.surface = std::make_unique<Land>(rooms_, *model, camera, world_, things_, beside_.left, beside_.top,
+                                             beside_.width, beside_.rows, beside_.dark, false, wall_light_obj_);
+        return true;
+    }
+    if (task.surface->advance(beside_.passages)) return true;
+    rooms_.release_bake(*rooms_.outline_at(beside_.index));
+    beside_.texture = graphics_.add_empty_texture(beside_.width, beside_.rows, false);
+    if (beside_.texture) task.surface->upload_and_release(graphics_, beside_.texture);
+    preparation_.reset();
+    if (!beside_.texture) discard(beside_);
+    return false;
+}
+
+void Miniature::look_ahead() {
+    if (rain_ || floor_ <= 0 || !here_.texture || room_->place.is_outdoors) return;
+    const Level& level = rooms_.level();
+    const int next = level.next();
+    double x = 0, y = 0;
+    if (!level.find_player(x, y)) return;
+    // The game alone commits to a crossing. Until then only warm a likely doorway, never show it.
+    int wanted = -1;
+    double best = 88 * 88;
+    for (const Door& door : level.doors()) {
+        if (door.beyond < 0 || door.beyond == room_->index || door.secret || door.veiled || door.status == Door::kCurtain ||
+            door.status == Door::kUnused || door.status == Door::kSecret || (next >= 0 && door.beyond != next)) continue;
+        if (door.x < room_->left || door.x >= room_->right || door.y < room_->top || door.y >= room_->bottom) continue;
+        const double dx = door.x + Door::kWide / 2 - x, dy = door.y + Door::kWide / 2 - y;
+        const double score = (dx * dx + dy * dy) * (door.beyond == beside_.index ? 0.6 : 1.0);
+        if (next < 0 && score >= best) continue;
+        wanted = door.beyond;
+        best = score;
+        if (next >= 0) break;
+    }
+    Level::Room place;
+    if ((next < 0 && wanted < 0) || !level.find_room(next >= 0 ? next : wanted, place) || place.is_outdoors || place.is_house) return;
+    const double gone = next < 0 ? 0 : RoomModels::way(room_->place, place, left_, top_);
+    if (gone > 0) pan(place, static_cast<float>(gone));
+    if (wanted < 0) return;
+    const bool dark = level.is_dark(wanted) && read_whole(world_.scripts.globals().find("GlobalLighting"), 1);
+    // Keep at most one spare, and never start another scrolling field or a forest behind the player's back.
+    if (place.columns > 64 || place.rows > 64) return;
+    if (wanted != beside_.index || beside_.dark != dark) {
+        preparation_.reset();
+        discard(beside_);
+#if defined(__arm__)
+        // Keep space for the next sprite sheets and for transient geometry alongside this room.
+        const int spare = static_cast<int>(envGetHeapSize()) - mallinfo().uordblks;
+        if (spare < 10 * 1024 * 1024 + place.columns * place.rows * 2048) return;
+#endif
+        auto builder = rooms_.start_outline(wanted);
+        if (!builder) return;
+        beside_.index = wanted;
+        beside_.dark = dark;
+        preparation_ = std::make_unique<Preparation>();
+        preparation_->builder = std::move(builder);
+    }
+    if (preparation_) {
+        const double until = Stopwatch::now() + (next < 0 ? 0.004 : 0.016);
+        while (advance() && Stopwatch::now() < until) {}
+    }
+    if (gone <= 0) return;
+    crossing_ = preparation_ != nullptr;
+    if (crossing_) {
+        // The game has started through the door. While its clock rests between two steps,
+        // keep travelling into the shadow of the gate. The game camera catches up at the far wall.
+        lead_ += (72.0f - lead_) * 0.017f;
+    } else if (beside_.texture && !beside_.dark && !dark_) {
+        arriving_ = rooms_.next();
+        if (lead_ > 0 && ready_ < 0) ready_ = world_.steps_taken;
+    }
+}
+
+int Miniature::reveal() const {
+    return ready_ < 0 ? 255 : static_cast<int>(std::clamp<int64_t>((world_.steps_taken - ready_) * 24, 0, 255));
+}
+
+void Miniature::pan(const Level::Room& place, float gone) {
+    if (place.x >= room_->right || place.right() <= room_->left) {
+        across_ = place.x >= room_->right ? 1 : -1;
+        seam_ = static_cast<float>(across_ > 0 ? room_->right : room_->left);
+    } else {
+        along_ = place.y >= room_->bottom ? 1 : -1;
+    }
+    if (lead_ > 0) {
+        const float distance = lead_ * (1 - gone);
+        const float dx = distance * static_cast<float>(across_), dy = distance * static_cast<float>(along_);
+        left_ += dx;
+        top_ += dy;
+        moved_ = true;
+        before_pan_ = graphics_.matrix(Graphics::kView);
+        Matrix view = before_pan_;
+        view.at[12] -= dx;
+        view.at[13] -= dy;
+        graphics_.set_matrix(Graphics::kView, view);
+    }
+    if (along_) seam_ = down(static_cast<float>(along_ > 0 ? room_->bottom : room_->top) - top_);
+}
+
+bool Miniature::in_view(double x, double y) const {
+    if (!across_ && !along_ && rooms_.level().next() < 0) return true;
+    const auto* room = rooms_.room_at(x, y);
+    return room == room_ || (room && room == arriving_ && reveal() >= 144);
+}
+
 void Miniature::land_point(double wx, double wy, double wz, float& pre_x, float& screen_y) const {
-    float ax = start_, ay = first_;
-    int pw = width_, pr = rows_;
-    if (!land_ || baked_ != serial_) land_anchor(*room_, left_, top_, ax, ay, pw, pr);
+    const auto& page = arriving_ && rooms_.room_at(wx, wy) == arriving_ ? beside_ : here_;
+    float ax = page.left, ay = page.top;
+    int pw = page.width, pr = page.rows;
+    if (!page.texture || (&page == &here_ && page.serial != serial_)) land_anchor(*room_, left_, top_, ax, ay, pw, pr);
     const TiltedCamera::Way base_eye = eye_.eye();
     const float lex = base_eye.x + ax + static_cast<float>(pw - 256) * 0.5f;
     const float ley = base_eye.y + ay + static_cast<float>(pr) / (2.0f * kPitch) - 112.0f;
@@ -2430,45 +2663,9 @@ void Miniature::land_point(double wx, double wy, double wz, float& pre_x, float&
     screen_y = down(ley + (static_cast<float>(wy) - ley) * toward - top_, 0.0f);
 }
 
-void Miniature::background() {
-    float x = 0, y = 0;
-    int page_width = 0, rows = 0;
-    land_anchor(*room_, left_, top_, x, y, page_width, rows);
-    const uint32_t state = (dark_ ? 1u : 0u) | (rain_ ? 2u : 0u);
-    const bool needs_bake = !land_ || baked_ != serial_ || bake_state_ != state || start_ != x || first_ != y || width_ != page_width || rows_ != rows;
-    if (needs_bake) {
-        passages_.clear();
-        if (land_) {
-            graphics_.remove_texture(std::exchange(land_, 0));
-            SdlFlat::before_room(graphics_);
-        }
-        if (room_->baked_dropped) {
-            rooms_.clear();
-            room_ = rooms_.outline();
-            if (!room_) return;
-            serial_ = room_->serial;
-        }
-        Land surface(rooms_, *room_, eye_, world_, things_, x, y, page_width, rows, dark_, rain_, wall_light_obj_);
-        surface.draw(passages_);
-        // Release static room bake meshes and painted floor buffers before allocating `land_` so
-        // `land_` lands in freed space and the room retains only live collision/lighting data.
-        rooms_.release_bake(*room_);
-        land_ = graphics_.add_empty_texture(page_width, rows, false);
-        if (!land_) {
-            SdlFlat::before_room(graphics_);
-            land_ = graphics_.add_empty_texture(page_width, rows, false);
-        }
-        if (!land_) return;
-        baked_ = serial_;
-        bake_state_ = state;
-        start_ = x;
-        first_ = y;
-        width_ = page_width;
-        rows_ = rows;
-        surface.upload_and_release(graphics_, land_);
-    }
-    const auto live = room_->doorways.empty() ? std::vector<Door>{} : rooms_.level().doors();
-    for (PassagePicture& part : passages_) {
+void Miniature::update(Page& page, const RoomModel& model) {
+    const auto live = model.doorways.empty() ? std::vector<Door>{} : rooms_.level().doors();
+    for (PassagePicture& part : page.passages) {
         auto wanted = PassagePicture::kWall;
         if (part.id < 0) {
             if (!rooms_.level().holes().empty()) wanted = PassagePicture::kOpen;
@@ -2479,16 +2676,59 @@ void Miniature::background() {
                 if (door->status == Door::kLocked || door->status == Door::kHalfLocked) wanted = PassagePicture::kLocked;
                 else if (door->status == Door::kClosed || door->status == Door::kHalfClosed) wanted = PassagePicture::kShut;
                 if (part.pixels[wanted].empty() || wanted == PassagePicture::kWall) {
-                    const bool lit = door->lit && door->status == Door::kOpen && !dark_ && rooms_.level().can_show_light(door->beyond) &&
+                    const bool lit = door->lit && door->status == Door::kOpen && !page.dark && rooms_.level().can_show_light(door->beyond) &&
                                      !lighting_.is_lair(door->beyond) && !lighting_.is_camp();
                     wanted = lit ? PassagePicture::kOpen : PassagePicture::kDim;
                 }
             }
         }
         if (wanted == part.shown) continue;
-        graphics_.fill_texture(land_, part.area, part.pixels[wanted].data());
+        graphics_.fill_texture(page.texture, part.area, part.pixels[wanted].data());
         part.shown = wanted;
     }
+}
+
+void Miniature::background() {
+    float x = 0, y = 0;
+    int page_width = 0, rows = 0;
+    land_anchor(*room_, left_, top_, x, y, page_width, rows);
+    const bool needs_bake = !here_.texture || here_.serial != serial_ || here_.dark != dark_ || here_.rain != rain_ || here_.left != x || here_.top != y || here_.width != page_width || here_.rows != rows;
+    if (needs_bake) {
+        here_.passages.clear();
+        if (here_.texture) {
+            graphics_.remove_texture(std::exchange(here_.texture, 0));
+            SdlFlat::before_room(graphics_);
+        }
+        if (room_->baked_dropped) {
+            clear_land();
+            room_ = rooms_.outline();
+            if (!room_) return;
+            serial_ = room_->serial;
+        }
+        Land surface(rooms_, *room_, eye_, world_, things_, x, y, page_width, rows, dark_, rain_, wall_light_obj_);
+        while (surface.advance(here_.passages)) {}
+        // Release static room bake meshes and painted floor buffers before allocating `here_.texture` so
+        // `here_.texture` lands in freed space and the room retains only live collision/lighting data.
+        rooms_.release_bake(*room_);
+        here_.texture = graphics_.add_empty_texture(page_width, rows, false);
+        if (!here_.texture) {
+            SdlFlat::before_room(graphics_);
+            here_.texture = graphics_.add_empty_texture(page_width, rows, false);
+        }
+        if (!here_.texture) return;
+        here_.serial = serial_;
+        here_.index = room_->index;
+        here_.dark = dark_;
+        here_.rain = rain_;
+        here_.left = x;
+        here_.top = y;
+        here_.width = page_width;
+        here_.rows = rows;
+        here_.strips = 0;
+        surface.upload_and_release(graphics_, here_.texture);
+    }
+    update(here_, *room_);
+    if (arriving_) update(beside_, *arriving_);
     const auto saved = graphics_.settings();
     graphics_.set_shader(-1);
     graphics_.set_filter(true);
@@ -2516,61 +2756,70 @@ void Miniature::background() {
             }
         }
     }
-    const int strips = rows_ / 4;
-    const float world_h = static_cast<float>(rows_) / kPitch;
-    const float inv_strips = 1.0f / static_cast<float>(strips);
-    if (strip_serial_ != serial_ || strip_rows_ != rows_ || strip_first_ != first_ || strip_top_ != top_ ||
-        strip_scale_ != light_.scale || strip_step_ != light_.step) {
-        strip_serial_ = serial_;
-        strip_rows_ = rows_;
-        strip_first_ = first_;
-        strip_top_ = top_;
-        strip_scale_ = light_.scale;
-        strip_step_ = light_.step;
-        strip_count_ = strips;
-        for (int i = 0; i <= strips; ++i) strip_y_[i] = down(first_ - top_ + world_h * (static_cast<float>(i) * inv_strips));
+    if (across_ || along_) {
+        const auto plain = graphics_.plain();
+        auto* v = graphics_.quads(1, plain.texture);
+        const float left = left_ - static_cast<float>(margin_), right = left_ + static_cast<float>(MiniatureLight::kWidth + margin_), bottom = top_ + MiniatureLight::kHeight;
+        *v++ = {left, top_, 0xff000000u, plain.u, plain.v};
+        *v++ = {right, top_, 0xff000000u, plain.u, plain.v};
+        *v++ = {right, bottom, 0xff000000u, plain.u, plain.v};
+        *v++ = {left, bottom, 0xff000000u, plain.u, plain.v};
     }
-    int first_strip = 0;
-    while (first_strip < strips && strip_y_[first_strip + 1] <= 0.0f) ++first_strip;
-    int last_strip = strips;
-    while (last_strip > first_strip && strip_y_[last_strip - 1] >= static_cast<float>(MiniatureLight::kHeight)) --last_strip;
-    if (last_strip > first_strip) {
-        const float x0 = left_ - static_cast<float>(margin_);
-        const float x1 = left_ + static_cast<float>(MiniatureLight::kWidth + margin_);
-        const float land_l = start_, land_r = start_ + static_cast<float>(width_);
-        const float mid_l = std::clamp(land_l, x0, x1), mid_r = std::clamp(land_r, x0, x1);
-        const bool has_left = mid_l > x0, has_mid = mid_r > mid_l, has_right = x1 > mid_r;
-        const int h_parts = (has_left ? 1 : 0) + (has_mid ? 1 : 0) + (has_right ? 1 : 0);
-        const bool pad_top = strip_y_[first_strip] > 0.0f, pad_bot = strip_y_[last_strip] < static_cast<float>(MiniatureLight::kHeight);
-        const int v_count = (last_strip - first_strip) + (pad_top ? 1 : 0) + (pad_bot ? 1 : 0);
-        Vertex* to = graphics_.quads(v_count * h_parts, land_);
-        const float u_mid_l = (mid_l - land_l) / static_cast<float>(width_);
-        const float u_mid_r = (mid_r - land_l) / static_cast<float>(width_);
-        const auto emit_band = [&](float y0, float y1, float v0, float v1) {
-            const auto emit = [&](float a, float b, float ua, float ub) {
-                *to++ = {a, y0, 0xffffffffu, ua, v0};
-                *to++ = {b, y0, 0xffffffffu, ub, v0};
-                *to++ = {b, y1, 0xffffffffu, ub, v1};
-                *to++ = {a, y1, 0xffffffffu, ua, v1};
-            };
-            // The SDL fallback needs a real edge texel. A zero-width source becomes solid white while scrolling.
-            if (has_left) emit(x0, mid_l, 0.0f, 1.0f / static_cast<float>(width_));
-            if (has_mid) emit(mid_l, mid_r, u_mid_l, u_mid_r);
-            if (has_right) emit(mid_r, x1, 1.0f - 1.0f / static_cast<float>(width_), 1.0f);
-        };
-        if (pad_top) emit_band(top_, top_ + strip_y_[first_strip], static_cast<float>(first_strip) * inv_strips, static_cast<float>(first_strip) * inv_strips);
-        for (int i = first_strip; i < last_strip; ++i) {
-            emit_band(top_ + strip_y_[i], top_ + strip_y_[i + 1], static_cast<float>(i) * inv_strips, static_cast<float>(i + 1) * inv_strips);
-        }
-        if (pad_bot) emit_band(top_ + strip_y_[last_strip], top_ + MiniatureLight::kHeight, static_cast<float>(last_strip) * inv_strips, static_cast<float>(last_strip) * inv_strips);
-    }
+    bands(here_);
+    if (arriving_) bands(beside_);
     graphics_.set_settings(saved);
+}
+
+void Miniature::bands(Page& page) {
+    const int strips = page.rows / 4;
+    const float world_h = static_cast<float>(page.rows) / kPitch;
+    const float inv_strips = 1.0f / static_cast<float>(strips);
+    if (page.strips != strips || page.strip_top != top_ || page.strip_scale != light_.scale || page.strip_step != light_.step) {
+        page.strips = strips;
+        page.strip_top = top_;
+        page.strip_scale = light_.scale;
+        page.strip_step = light_.step;
+        for (int i = 0; i <= strips; ++i) page.strip_y[i] = down(page.top - top_ + world_h * (static_cast<float>(i) * inv_strips));
+    }
+    const int side = &page == &here_ ? 1 : -1;
+    const float l = left_ - static_cast<float>(margin_);
+    const float r = left_ + static_cast<float>(MiniatureLight::kWidth + margin_);
+    const float x0 = std::max({page.left, l, side * across_ < 0 ? seam_ : l});
+    const float x1 = std::min({page.left + static_cast<float>(page.width), r, side * across_ > 0 ? seam_ : r});
+    const float top = side * along_ < 0 ? std::max(0.0f, seam_) : 0.0f;
+    const float bottom = side * along_ > 0 ? std::min<float>(MiniatureLight::kHeight, seam_) : MiniatureLight::kHeight;
+    if (x1 <= x0 || bottom <= top) return;
+    int first_strip = 0;
+    while (first_strip < strips && page.strip_y[first_strip + 1] <= top) ++first_strip;
+    int last_strip = strips;
+    while (last_strip > first_strip && page.strip_y[last_strip - 1] >= bottom) --last_strip;
+    if (last_strip <= first_strip) return;
+    const float u0 = (x0 - page.left) / static_cast<float>(page.width);
+    const float u1 = (x1 - page.left) / static_cast<float>(page.width);
+    const uint32_t ink = 0xff000000u | (0x010101u * static_cast<uint32_t>(side > 0 ? 255 : reveal()));
+    auto* to = graphics_.quads(last_strip - first_strip, page.texture);
+    for (int i = first_strip; i < last_strip; ++i) {
+        const float a = page.strip_y[i], b = page.strip_y[i + 1];
+        const float y0 = top > 0 ? std::max(a, top) : a, y1 = bottom < MiniatureLight::kHeight ? std::min(b, bottom) : b;
+        const float v0 = (static_cast<float>(i) + (y0 - a) / (b - a)) * inv_strips;
+        const float v1 = (static_cast<float>(i) + (y1 - a) / (b - a)) * inv_strips;
+        *to++ = {x0, top_ + y0, ink, u0, v0};
+        *to++ = {x1, top_ + y0, ink, u1, v0};
+        *to++ = {x1, top_ + y1, ink, u1, v1};
+        *to++ = {x0, top_ + y1, ink, u0, v1};
+    }
 }
 
 // The game's HUD and menu crop remain on the stage. Its sides show the same geometry beyond
 // the stage, using the exact same tilted projection, padded light field, haze and edge glows.
 bool Miniature::around(const Placing& place, const Rectangle& window) {
-    if (!drawn_ || !land_ || !place.shown.width || !place.shown.height) return false;
+    if (!drawn_ || !here_.texture || !place.shown.width || !place.shown.height) return false;
+    sides(here_, place, window);
+    if (arriving_) sides(beside_, place, window);
+    return true;
+}
+
+bool Miniature::sides(const Page& page, const Placing& place, const Rectangle& window) {
     const float stage_l = static_cast<float>(place.left);
     const float stage_r = static_cast<float>(place.left + place.shown.width);
     const float stage_t = static_cast<float>(place.top);
@@ -2588,15 +2837,29 @@ bool Miniature::around(const Placing& place, const Rectangle& window) {
     graphics_.set_filter(true);
     graphics_.set_blending(false);
 
+    if (across_ || along_) {
+        const int to = &page == &here_ ? 1 : -1;
+        const int split_x = static_cast<int>(std::lround(stage_l + (seam_ - left_) * across));
+        const int split_y = static_cast<int>(std::lround(stage_t + seam_ * high));
+        const int x0 = to * across_ < 0 ? std::max(0, split_x) : 0;
+        const int y0 = to * along_ < 0 ? std::max(0, split_y) : 0;
+        const int x1 = to * across_ > 0 ? std::min(split_x, place.window.width) : place.window.width;
+        const int y1 = to * along_ > 0 ? std::min(split_y, place.window.height) : place.window.height;
+        if (x1 <= x0 || y1 <= y0) {
+            graphics_.set_settings(saved);
+            return true;
+        }
+        graphics_.set_clip({x0, y0, x1 - x0, y1 - y0});
+    }
     // Reuse the cached vertical strip mapping from background(), clipped cleanly to [0, kHeight].
     constexpr int kMaxBands = 20;
-    const int strips = strip_count_;
+    const int strips = page.strips;
     if (strips < 1) {
         graphics_.set_settings(saved);
         return true;
     }
     const float inv_strips = 1.0f / static_cast<float>(strips);
-    const float* const raw_at = strip_y_;
+    const float* const raw_at = page.strip_y;
     float band_at[kMaxBands], band_v[kMaxBands];
     int band_n = 0;
     const float top_at = (window.top - stage_t) / high;
@@ -2645,7 +2908,7 @@ bool Miniature::around(const Placing& place, const Rectangle& window) {
         return true;
     }
 
-    const int fade_keep = std::clamp(255 - fade_, 0, 255);
+    const int fade_keep = std::clamp(255 - fade_, 0, 255) * (&page == &here_ ? 255 : reveal()) / 255;
     const auto split_light = [&](uint32_t l, uint32_t& base_ink, uint32_t& over_ink) {
         const auto part = [&](int shift) {
             const int v = static_cast<int>((l >> shift) & 255u) * 2 * fade_keep / 255;
@@ -2679,7 +2942,7 @@ bool Miniature::around(const Placing& place, const Rectangle& window) {
             for (int c = 0; c <= kCols; ++c) {
                 const float sx = x_a + (x_b - x_a) * (static_cast<float>(c) / static_cast<float>(kCols));
                 const float x_pre = 128.0f + (sx - centre) * inv_w;
-                const float u = std::clamp((left_ - start_ + x_pre) / static_cast<float>(width_), 0.0f, 1.0f);
+                const float u = std::clamp((left_ - page.left + x_pre) / static_cast<float>(page.width), 0.0f, 1.0f);
                 uint32_t base_ink = 0, over_ink = 0;
                 split_light(light_.sample(x_pre, at_clamped), base_ink, over_ink);
                 grid[s][r][c] = {sx, sy, u, v, base_ink, over_ink};
@@ -2693,7 +2956,7 @@ bool Miniature::around(const Placing& place, const Rectangle& window) {
     }
 
     const int total_base_quads = side_count * kCols * row_quads;
-    Vertex* to = graphics_.quads(total_base_quads, land_);
+    Vertex* to = graphics_.quads(total_base_quads, page.texture);
     for (int s = 0; s < side_count; ++s) {
         for (int r = 1; r < band_n; ++r) {
             for (int c = 0; c < kCols; ++c) {
@@ -2710,7 +2973,7 @@ bool Miniature::around(const Placing& place, const Rectangle& window) {
     if (over_quads > 0) {
         graphics_.set_blending(true);
         graphics_.set_blend_mode(1);
-        Vertex* ov = graphics_.quads(over_quads, land_);
+        Vertex* ov = graphics_.quads(over_quads, page.texture);
         for (int s = 0; s < side_count; ++s) {
             for (int r = 1; r < band_n; ++r) {
                 for (int c = 0; c < kCols; ++c) {

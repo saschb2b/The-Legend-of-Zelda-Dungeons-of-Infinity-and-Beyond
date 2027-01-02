@@ -43,17 +43,38 @@ RoomModels::RoomModels(World& world, Graphics& graphics, const KeptFloor* kept) 
 // --- The models ------------------------------------------------------------------------------------------------------
 
 #if defined(__3DS__)
-bool RoomModels::has_current_outline() const {
-    const int here = level_.here();
-    Level::Room place;
-    if (!level_.find_room(here, place)) return false;
-    const RoomModel* const model = current();
-    if (!model || model->floor != level_.floor() || !(model->place == place)) return false;
+namespace {
+uint32_t wall_changes(const Level& level) {
     uint32_t changes = 0;
     for (const int which : {RoomTiles::kWalls, RoomTiles::kWallsLower, RoomTiles::kCeiling}) {
-        if (const auto* map = level_.find_map(which)) changes += map->map.changes();
+        if (const auto* map = level.find_map(which)) changes += map->map.changes();
     }
-    return model->looked == changes;
+    return changes;
+}
+}  // namespace
+
+bool RoomModels::matches_outline(const RoomModel& model) const {
+    Level::Room place;
+    return model.floor == level_.floor() && level_.find_room(model.index, place) && model.place == place && model.looked == wall_changes(level_);
+}
+
+std::unique_ptr<RoomBuilder> RoomModels::start_outline(int index) {
+    Level::Room place;
+    if (!level_.find_room(index, place)) return {};
+    auto room = std::make_unique<RoomBuilder>(sheet_, pictures_, grit(), level_, graphics_, index, place, Fineness{false, false, true}, sight_, TiltedCamera::Sides{32, 0, 32, 0});
+    room->model().looked = wall_changes(level_);
+    room->model().relief.chunked = true;
+    room->model().props.chunked = true;
+    return room;
+}
+
+void RoomModels::drop_outline(const RoomModel& model) {
+    for (size_t i = 0; i < models_.size(); ++i) {
+        if (models_[i].get() == &model) {
+            take_out(i)->remove(graphics_);
+            return;
+        }
+    }
 }
 
 void RoomModels::release_ground_picture(const RoomModel& room, bool upper) {
@@ -144,6 +165,9 @@ void RoomModels::release_bake(const RoomModel& room) {
 
 const RoomModel* RoomModels::outline() {
     const int here = level_.here();
+#if defined(__3DS__)
+    if (const RoomModel* model = current(); model && matches_outline(*model)) return model;
+#else
     Level::Room place;
     if (!level_.find_room(here, place)) return nullptr;
     uint32_t changes = 0;
@@ -153,6 +177,7 @@ const RoomModel* RoomModels::outline() {
     if (const RoomModel* model = current()) {
         if (model->floor == level_.floor() && model->place == place && model->looked == changes) return model;
     }
+#endif
     clear();
 #if defined(__3DS__)
     ModelFiles::clear_cache();
@@ -162,11 +187,12 @@ const RoomModel* RoomModels::outline() {
     for (int map = 0; map < RoomTiles::kMaps; ++map) maps_[map] = level_.find_map(map);
     holes_ = level_.holes();
     read_pictures();
+#if defined(__3DS__)
+    auto room = start_outline(here);
+    if (!room) return nullptr;
+#else
     auto room = std::make_unique<RoomBuilder>(sheet_, pictures_, grit(), level_, graphics_, here, place, Fineness{false, false, true}, sight_, TiltedCamera::Sides{32, 0, 32, 0});
     room->model().looked = changes;
-#if defined(__3DS__)
-    room->model().relief.chunked = true;
-    room->model().props.chunked = true;
 #endif
 #if defined(__3DS__) && !defined(__arm__)
     const size_t initial = mallinfo2().uordblks + mallinfo2().hblkhd;
@@ -182,20 +208,27 @@ const RoomModel* RoomModels::outline() {
     while (room->step()) {}
 #endif
 #if defined(__3DS__)
+    return finish_outline(std::move(room));
+#else
+    const auto& m = room->model();
+    fprintf(stderr,"BUILT %d:%d %dx%d (at %.0f %.0f) %zu %zu %zu %zu ground %d %d\n",m.floor,m.index,m.place.columns,m.place.rows,m.left,m.top,m.relief.corners.size(),m.props.corners.size(),m.storey.corners.size(),m.meadow.corners.size(),m.ground[0].picture.width,m.ground[1].picture.width);
+    show(room->take());
+    return current();
+#endif
+}
+
+#if defined(__3DS__)
+const RoomModel* RoomModels::finish_outline(std::unique_ptr<RoomBuilder> room) {
     ModelFiles::clear_cache();
     Sculpture::clear_cache();
-#endif
     const auto& m = room->model();
-#if defined(__3DS__)
     const int gw0 = !m.ground[0].banded_picture.empty() ? m.ground[0].banded_picture.width : m.ground[0].picture.width;
     const int gw1 = !m.ground[1].banded_picture.empty() ? m.ground[1].banded_picture.width : m.ground[1].picture.width;
     fprintf(stderr,"BUILT %d:%d %dx%d (at %.0f %.0f) %zu %zu %zu %zu ground %d %d\n",m.floor,m.index,m.place.columns,m.place.rows,m.left,m.top,m.relief.corner_count(),m.props.corner_count(),m.storey.corners.size(),m.meadow.corners.size(),gw0,gw1);
-#else
-    fprintf(stderr,"BUILT %d:%d %dx%d (at %.0f %.0f) %zu %zu %zu %zu ground %d %d\n",m.floor,m.index,m.place.columns,m.place.rows,m.left,m.top,m.relief.corners.size(),m.props.corners.size(),m.storey.corners.size(),m.meadow.corners.size(),m.ground[0].picture.width,m.ground[1].picture.width);
-#endif
     show(room->take());
-    return current();
+    return &m;
 }
+#endif
 
 void RoomModels::update(double x, double y, Sure sure, int passed) {
     x_ = x;

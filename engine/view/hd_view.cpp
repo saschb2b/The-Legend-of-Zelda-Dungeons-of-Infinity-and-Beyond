@@ -347,6 +347,7 @@ bool HdView::begin_view() {
     if (world_.room.current_view != kView) return false;
     on_ = miniature_ && miniature_->begin();
     if (on_) {
+        if (miniature_->crossing()) linger().ask(1);
         const auto* camera = world_.cameras.find(world_.room.views[kView].camera);
         left_ = camera->x;
         top_ = camera->y;

@@ -95,6 +95,17 @@ scene ctr-doors --quality 1 --seed 6 --do '16 floor 1' --do '200 room 0' --do '2
 scene ctr-hit --quality 1 --seed 6 --do '16 floor 1' --do '200 room 0' --do '232 clear' --do '233 safe' \
     --do '235 face up' --do '238 give Sword 1' --do '242 spawn oEnemy_Popo 0 -21' --do '243 spawn oEnemy_Popo -42 -21' \
     --do '244 get oEnemy_Popo Energy' --do '251 get oEnemy_Popo Energy' --input 246:0:251 --shots 245,251,254,257,260 -- --every-picture
+
+# Walk through a locked door with a key, turn back and then check the other axis in the same starting room.
+scene ctr-across --quality 1 --seed 6 --do '16 floor 1' --do '200 room 0' --do '227 safe' --do '238 give Key 0 1' \
+    --do '249 doors' --do '252 place 189 134' --do '253 face right' --do '316 doors' --do '390 state' --do '607 state' \
+    --input 276:15:358,455:14:578 --shots 265,348,360,372,390,500,512,524,607 -- --every-picture
+scene ctr-through --quality 1 --seed 6 --do '16 floor 1' --do '200 room 0' --do '227 safe' --do '252 place 184 70' \
+    --do '253 face up' --do '395 state' --do '585 state' --input 276:12:365,440:13:565 \
+    --shots 265,328,340,352,364,395,472,484,496,585 -- --every-picture
+scene ctr-concealed --quality 1 --seed 6 --do '16 floor 1' --do '200 room 3' --do '229 safe' \
+    --do '245 place 128 53' --do '246 face up' --do '260 doors' --do '360 state' --shots 275,360 -- --every-picture
+
 python3 -B - "$shots" <<'PYTHON'
 from pathlib import Path
 import sys
@@ -144,6 +155,34 @@ for bounds in [(238, 16, 294, 60), (302, 87, 348, 143), (175, 206, 228, 240)]:
     assert changed(closed, locked) > 8, f'missing lock at {bounds}'
     assert changed(secret, found) > 8, f'discovered passage stayed hidden at {bounds}'
 
+# Stand against a secret entrance long enough to finish the room if it were eligible.
+hidden = log('ctr-concealed')
+assert any('260 ' in line and 'Top status 8 ' in line and 'to 7' in line for line in hidden.splitlines())
+assert '360 playing; floor 1 room 3 ' in hidden and 'BUILT 1:7 ' not in hidden
+
+# The game wakes the figures in the next room early. Watch the floor *under* them throughout the pan.
+across = log('ctr-across')
+assert any('249 ' in line and 'Right status 2 ' in line for line in across.splitlines())
+assert any('316 ' in line and 'Right status 0 ' in line for line in across.splitlines())
+for scene, entered, room, returned in [('ctr-across', 390, 1, 607), ('ctr-through', 395, 3, 585)]:
+    events = log(scene)
+    assert f'{entered} playing; floor 1 room {room} ' in events and f'{returned} playing; floor 1 room 0 ' in events
+    assert events.count('BUILT 1:0 ') == 1, f'{scene} rebuilt the starting room on return'
+
+# A stretched edge can still have lots of detail in the direction perpendicular to travel.
+for scene, steps, bounds, dx, dy in [
+    ('ctr-across', (348, 360, 372), (242, 50, 341, 190), 1, 0),
+    ('ctr-across', (500, 512, 524), (58, 50, 160, 190), 1, 0),
+    ('ctr-through', (328, 340, 352, 364), (70, 10, 330, 75), 0, 1),
+    ('ctr-through', (472, 484, 496), (70, 157, 330, 220), 0, 1),
+]:
+    for step in steps:
+        pixels = frame(scene, step)
+        left, top, right, bottom = bounds
+        contrast = sum(abs(pixels[x, y][1] - pixels[x + dx, y + dy][1]) > 12
+                       for y in range(top, bottom - 1) for x in range(left, right - 1))
+        assert contrast > 600, f'{scene} step {step} has no approaching room'
+
 # Both targets use the same atlas. Only the one struck should flash.
 hit = log('ctr-hit')
 assert '244 oEnemy_Popo Energy 4 4' in hit and '251 oEnemy_Popo Energy 2.67 4' in hit
@@ -156,5 +195,5 @@ for step, channel in [(251, 0), (257, 2)]:
     struck = frame('ctr-hit', step)
     assert bright(struck, 188, channel) > bright(plain, 188, channel) + 50, f'missing hit colour at step {step}'
     assert bright(struck, 136, channel) <= bright(plain, 136, channel) + 10, f'unhurt enemy flashed at step {step}'
-print('The 3DS blast, door states and sword flashes passed')
+print('The 3DS blast, door states, four crossings and sword flashes passed')
 PYTHON
