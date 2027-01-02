@@ -28,8 +28,8 @@ after setup. If you have zeldadoi.port already, keep it and skip setup.
 There is no online play or automatic update. If the DSP service is
 unavailable, the game runs without sound.
 
-Options > Display > HD-2D switches between raised, lit rooms and the flat
-view. Try the flat view if the game runs slowly.
+Rooms always use HD-2D on the New 3DS family. You can still change
+the shape of the pixels and the scale in Options > Display.
 
 Play on the upper screen with the built-in controls. Tap the map below
 with your stylus to open it on the upper screen. Tap Close below to

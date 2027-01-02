@@ -62,14 +62,21 @@ function NovaOptions_ReadDevice() {
     global.NovaVibration = clamp(round(ini_read_real("Audio", "Vibration", 5)), 0, 10);
     global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
     global.NovaRunTimer = ini_read_real("Display", "RunTimer", 0) == 1;
-    global.NovaCompanionWanted = ini_read_real("Display", "Companion", NovaWindow_CompactHD() ? 1 : 0) == 1;
+    var compact = NovaWindow_CompactHD();
+    global.NovaCompanionWanted = ini_read_real("Display", "Companion", compact ? 1 : 0) == 1;
     global.NovaAlwaysSplit = ini_read_real("Display", "AlwaysSplit", 0) == 1;
     global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
-    var raised = ini_read_real("Display", "HD2D", 1) == 1;
-    global.NovaHDView = !NovaWindow_FlatOnly() && raised;
-    global.NovaHDQuality = clamp(round(ini_read_real("Display", "HD2DQuality", 0)), 0, 4);
-    global.NovaHDBlur = clamp(round(ini_read_real("Display", "HD2DBlur", 5)), 0, 10);
-    global.NovaExtendedView = clamp(round(ini_read_real("Display", "ExtendedView", 0)), 0, 2);
+    // The New 3DS has one room view. Leave any choices from another system in the file.
+    if (compact) {
+        global.NovaHDView = true;
+        global.NovaHDQuality = 1;
+    } else {
+        var raised = ini_read_real("Display", "HD2D", 1) == 1;
+        global.NovaHDView = !NovaWindow_FlatOnly() && raised;
+        global.NovaHDQuality = clamp(round(ini_read_real("Display", "HD2DQuality", 0)), 0, 4);
+        global.NovaHDBlur = clamp(round(ini_read_real("Display", "HD2DBlur", 5)), 0, 10);
+        global.NovaExtendedView = clamp(round(ini_read_real("Display", "ExtendedView", 0)), 0, 2);
+    }
     global.NovaCamera = ini_read_real("Display", "Camera", 0) == 1 ? 1 : 0;
     global.NovaShoulder = ini_read_real("Display", "Shoulder", 0) == 1 ? 1 : 0;
     global.NovaLookSpeed = clamp(round(ini_read_real("Controls", "LookSpeed", 5)), 0, 10);
@@ -197,11 +204,13 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (NovaCustom_Mode() == 2) array_insert(rows, 0, "custom_open");
             return rows;
         case "display":
-            var rows = NovaWindow_FlatOnly() ? [] : ["hd2d"];
+            var compact = NovaWindow_CompactHD();
+            var switchable = !compact && !NovaWindow_FlatOnly();
+            var rows = switchable ? ["hd2d"] : [];
             if (complete || (global.NovaHDView && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "camera");
             if (complete || (global.NovaHDView && global.NovaCamera == 1 && NovaThird_Fits() && !NovaThird_IsForTwo())) array_push(rows, "shoulder");
-            if (complete || (global.NovaHDView && !NovaWindow_CompactHD())) array_push(rows, "hd2d_quality", "hd2d_blur", "extended_view");
-            if (!NovaWindow_FlatOnly() && !NovaWindow_CompactHD() && (!global.NovaHDView || complete)) array_push(rows, "crt");
+            if (!compact && (complete || global.NovaHDView)) array_push(rows, "hd2d_quality", "hd2d_blur", "extended_view");
+            if (switchable && (!global.NovaHDView || complete)) array_push(rows, "crt");
             array_push(rows, "square_pixels", "integer_scale", "gore", "run_timer");
             if (complete || NovaWindow_HasCompanion()) array_push(rows, "companion");
             if (global.NovaRotation >= 0) array_push(rows, "rotation");
@@ -209,7 +218,7 @@ function NovaOption_Rows(tab, complete = false, title = false) {
             if (global.NovaRotation < 0 && NovaWindow_Choice()) array_push(rows, "full_screen");
             rows = array_concat(rows, NovaSmooth_Rows(complete), NovaLimit_Rows(complete), NovaHDR_Rows(complete));
             array_push(rows, "frame_rate");
-            if (title && !NovaWindow_FlatOnly() && !NovaWindow_CompactHD()) array_push(rows, "benchmark");
+            if (title && switchable) array_push(rows, "benchmark");
             return rows;
         case "audio":
             var rows = ["music", "sfx", "vibration", "mute_music"];
@@ -272,7 +281,7 @@ function NovaOption_Info(row) {
         case "online_play": return {label: Say("options.online_play"), kind: "link", fallback: 0, help: Say("options.online_play.help")};
         case "stream_privacy": return {label: Say("options.stream_privacy"), kind: "toggle", fallback: 0, help: Say("options.stream_privacy.help")};
         case "statistics": return {label: Say("options.statistics"), kind: "link", fallback: 0, help: Say("options.statistics.help")};
-        case "hd2d": return {label: Say("options.hd2d"), kind: "toggle", fallback: global.NovaSlowDriver ? 0 : 1, help: NovaVista_OnlySky() && !NovaWindow_CompactHD() ? Say("options.hd2d_slow.help") : Say("options.hd2d.help")};
+        case "hd2d": return {label: Say("options.hd2d"), kind: "toggle", fallback: global.NovaSlowDriver ? 0 : 1, help: global.NovaSlowDriver && !global.NovaHDView ? Say("options.hd2d_slow.help") : Say("options.hd2d.help")};
         case "shoulder": return {label: Say("options.shoulder"), kind: "choice", names: SayAll("options.shoulder"), fallback: 0, help: Say("options.shoulder.help")};
         case "camera": return {label: Say("options.camera"), kind: "choice", names: SayAll("options.camera"), fallback: 0, help: Say("options.camera.help"), note: NovaHD_Strains() > 0 ? Say("options.camera.slower") : ""};
         case "hd2d_quality": return {label: Say("options.hd2d_quality"), kind: "choice", names: SayAll("options.hd2d_quality"), fallback: 0, help: Say("options.hd2d_quality.help")};
@@ -384,6 +393,7 @@ function NovaOption_Get(row) {
 }
 
 function NovaOption_Set(row, value) {
+    if (NovaWindow_CompactHD() && (row == "hd2d" || row == "hd2d_quality" || row == "hd2d_blur" || row == "extended_view")) return;
     var prefs = global.Users[global.UserIndex].Prefs;
     switch (row) {
         case "language": NovaLanguage_Choose(value); break;

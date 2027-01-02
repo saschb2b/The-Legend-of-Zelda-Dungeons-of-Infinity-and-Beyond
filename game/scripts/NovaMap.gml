@@ -84,8 +84,7 @@ function NovaMap_Label(sprite) {
 }
 
 function NovaMap_Init(map_owned, compass_owned) {
-    // When the page moves from one LCD to the other, keep the same paper in either room view.
-    HD = NovaHD_On() || (NovaWindow_CompactHD() && global.NovaCompanionWanted);
+    HD = NovaHD_On();
     MapOwned = map_owned;
     CompassOwned = compass_owned;
     Symbols = compass_owned && !global.MapHidden ? NovaMap_Symbols() : [];
