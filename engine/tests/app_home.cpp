@@ -290,6 +290,10 @@ void check_displays() {
     check_display("a change and a crash", before, holds + crashes, high, before, option("HD2DBlur", 3));
     check_display("a change right after the start", before, begins, high, "[Display]\r\nHD2DBlur=3.000000\r\n" + failed(1), option("HD2DBlur", 3));
     check_display("a change and a good end", before, holds + ends, high, before, high);
+    // Whatever asks for less cannot have been the reason.
+    check_display("a change to the flat view", before, holds + crashes, flat, before, flat);
+    const std::string light = "[Display]\nHD2D=0.000000\nExtendedView=2.000000\n";
+    check_display("and one from it", light, holds + crashes, option("HD2D", 1) + option("ExtendedView", 1), light, flat + option("ExtendedView", 2));
     // Nobody has, but an update may have broken it.
     check_display("a crash in the middle of an adventure", worked, holds + crashes, high, worked, high);
     std::string notes = worked;

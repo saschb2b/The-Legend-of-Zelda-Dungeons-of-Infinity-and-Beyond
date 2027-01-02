@@ -4,7 +4,8 @@
 // As soon as a place has been on 600 pictures and no shader is missing, display.txt beside log.txt keeps the options with which that went well, and the log says
 // so. After a start that did not end by itself the next one (app/home.cpp) goes back to them, if somebody has changed them since. If not, it may have been
 // the player: most handhelds end a program from outside. So only the third such start in a row that never got so far takes back every choice, for an update can
-// break what has worked. Where nothing is known, whatever asks for more than a new game does goes at once.
+// break what has worked. Where nothing is known, whatever asks for more than a new game does goes at once. The flat view and a smaller extended view ask for
+// less, so they always stay.
 #pragma once
 
 #include <cstdint>

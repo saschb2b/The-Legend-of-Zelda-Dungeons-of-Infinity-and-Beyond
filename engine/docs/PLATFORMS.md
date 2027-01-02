@@ -42,10 +42,10 @@ Nobody can try every device, and on one of them the program may die of what its 
 | --- | --- |
 | ended by itself, or had held with the options as they are now | changes nothing |
 | ended in any other way, and the options are not those of `display.txt` | goes back to those |
-| ended in any other way before it held, with the options of `display.txt` | changes nothing yet. Most handhelds end a program from outside, so it may have been the player. After the third in a row every choice goes back to how it was delivered, except the flat view and a smaller extended view |
+| ended in any other way before it held, with the options of `display.txt` | changes nothing yet. Most handhelds end a program from outside, so it may have been the player. After the third in a row every choice goes back to how it was delivered |
 | ended in any other way before it held, and there is no `display.txt`, as after an update from 3.4.0 | takes back what asks for more than a new game: a quality above Low, a blur above 5, the camera behind Link and the second display. After the third in a row the rest goes, too |
 
-`log.txt` says what went back. Other options and the saves stay as they are. HDR has [a net of its own](HDR.md#windows). The browser has neither.
+`log.txt` says what went back. The flat view and a smaller extended view ask for less, so they always stay. Other options and the saves do, too. HDR has [a net of its own](HDR.md#windows). The browser has neither.
 
 ## The first start
 

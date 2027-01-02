@@ -1,5 +1,6 @@
 #include "app/display_trial.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <utility>
 #include <vector>
@@ -19,9 +20,9 @@ constexpr const char *kSettings = "options.ini", *kSection = "Display", *kStarts
 struct Choice {
     const char* key;
     double most;   // More than this is more than a new game asks for. Of the qualities that is the lowest, because the program chooses among all of them.
-    bool is_less;  // whether every choice asks for less than that
+    bool is_less;  // whether a new game has just this, and a choice asks for less the further it is from that. Then nobody takes it back.
 };
-constexpr Choice kChoices[] = {{"HD2D", 1, true}, {"HD2DQuality", 1, false}, {"HD2DBlur", 5, false}, {"ExtendedView", 2, true},
+constexpr Choice kChoices[] = {{"HD2D", 1, true}, {"HD2DQuality", 1, false}, {"HD2DBlur", 5, false}, {"ExtendedView", 0, true},
                                {"Camera", 0, false}, {"SmoothMotion", 2, false}, {"Companion", 0, false}};
 
 std::string path_in(const std::string& folder) { return folder + "/display.txt"; }
@@ -76,7 +77,9 @@ void DisplayTrial::look_back(const std::string& folder, const std::string& saves
     std::string changes;
     for (const Choice& choice : kChoices) {
         const std::string *const now = settings.find(kSection, choice.key), *const then = all ? nullptr : notes.find(kSection, choice.key);
-        if (!now || (then && *then == *now) || (all && choice.is_less) || (!all && !is_known && number(now) <= choice.most)) continue;
+        const auto away = [&](const std::string* value) { return value ? std::abs(number(value) - choice.most) : 0; };
+        if (!now || (then && *then == *now)) continue;
+        if (choice.is_less ? away(now) >= away(then) : !all && !is_known && number(now) <= choice.most) continue;
         ((changes += changes.empty() ? " " : ", ") += choice.key) += " from " + *now + " to " + (then ? *then : "what a new game has");
         if (then) settings.set(kSection, choice.key, *then);
         else settings.remove(kSection, choice.key);
