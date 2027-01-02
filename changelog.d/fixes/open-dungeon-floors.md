@@ -1,0 +1,1 @@
+- **All players of an open dungeon are in the same dungeon.** From the second floor on everybody could get other rooms, doors and chests, depending on what they carried. So friends walked through walls, chests looked shut that were long open, and finds vanished. Every floor is now the same for everybody, only the shops keep wares that suit you.

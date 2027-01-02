@@ -1938,6 +1938,7 @@ function Probs_RandomItemClass(_From){
 
 function Probs_RandomItemClass_Pot(Force, SimpleItems = true){
 
+	var _Dice = NovaOpenFloor_Aside();
 	var _ItemClass = -1;
 	if(Force || Prob(Chance_PotHasItem)){
 		_ItemClass = Probs_RandomItemClass((SimpleItems || global.Level.Index == DungeonLevel.Village) ? ItemFrom.PotSimple : ItemFrom.Pot);
@@ -1953,6 +1954,7 @@ function Probs_RandomItemClass_Pot(Force, SimpleItems = true){
 		}
 	}
 
+	NovaOpenFloor_Back(_Dice);
 
 	return _ItemClass
 }
