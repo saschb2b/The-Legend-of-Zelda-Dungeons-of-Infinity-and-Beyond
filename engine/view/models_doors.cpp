@@ -17,7 +17,8 @@ using Paint = Modeller::Paint;
 
 struct Tones {
     Paint dark, shade, mid, light, gem, shine;
-    Paint edge = {};  // between the last two of the stones
+    Paint edge = {};             // between the last two of the stones
+    Paint claw = {}, slab = {};  // the horns beside a gem, and the ledge over them
 };
 
 enum class Over : uint8_t { kJewels, kGrille, kLobes, kWaves, kEyes, kLog, kClaws, kLeaves, kTimbers, kPeaks, kRocks, kBricks, kSign, kBroken };
@@ -134,10 +135,10 @@ void add_claws(Modeller& to, const Tones& tones) {
     gem.matter = Matter::kCrystal;
     add_stone(to, tones.mid);
     to.inlaid().plate({{7.6, 1.6}, {24.4, 1.6}, {28.4, 5.6}, {28.8, 10}, {3.2, 10}, {3.6, 5.6}}, {kMiddle, 6.4}, 2.6, 3.05, 0.2, tones.dark);
-    add_ledge(to, tones.light);
+    add_ledge(to, tones.slab);
     for (const double side : {-1.0, 1.0}) {
         const auto at = [&](double x, double y, double z) { return Vector{kMiddle + side * x, y, z}; };
-        to.rod({{at(5.4, 9.6, 3), 1.7}, {at(7.6, 7.8, 4), 2}, {at(8.7, 4.8, 4.8), 1.5}, {at(7.6, 1.8, 5.2), 0.35}}, tones.mid);
+        to.rod({{at(5.4, 9.6, 3), 1.7}, {at(7.6, 7.8, 4), 2}, {at(8.7, 4.8, 4.8), 1.5}, {at(7.6, 1.8, 5.2), 0.35}}, tones.claw);
         to.rod({{at(6.8, 7.6, 5.7), 0.4}, {at(7.8, 5.2, 6.1), 0.65}, {at(7.5, 2.6, 5.7), 0.3}}, tones.light);
     }
     to.inlaid().plate(oval({kMiddle, 4}, 4, 4.2, 18), {kMiddle, 4}, 2.6, 4.7, 0.5, tones.dark);
@@ -436,6 +437,22 @@ constexpr Look kLooks[kFloorKinds] = {
     {Over::kClaws, Beside::kQuoins, Matter::kStone, &kClawDyes, &kFrameDyes, &kOpenClawDyes, &kBrickDyes},
 };
 
+// One finds a door because its frame differs from the wall around it, and not because it is light. So in a lit room its stones have other tones of their wall (wall_styles.h) than
+// that has beside them, as in the drawing, and so much light.
+struct Stone {
+    int tone;
+    double light;
+};
+struct Stones {
+    Stone shade, mid, edge, light, claw = mid, slab = light;
+};
+constexpr Stones kPaler{{2, 1.00}, {3, 1.08}, {4, 0.86}, {3, 1.30}}, kPalest{{3, 1.00}, {4, 0.88}, {4, 1.00}, {4, 1.12}},
+    kJointed{{3, 1.00}, {4, 0.78}, {4, 1.00}, {4, 1.12}},  // grey stone as pale as that would be marble without a joint
+    kBright{{3, 1.25}, {4, 1.10}, {4, 1.25}, {4, 1.40}},   // rock that is as pale itself
+    kPlum{{1, 1.0625}, {1, 1.25}, {3, 0.78}, {4, 1.05}, {4, 1.05}, {1, 1.375}};  // dark stones with worn pale edges, and pale horns
+// Castle, basement, prison, catacombs, sewers, caves, Lanmola, ruins, temple, mines, Moldorm, fortress. Two have the colours of their drawing (kOfTheWall).
+constexpr const Stones* kFrameStones[kFloorKinds] = {&kPalest, &kPaler, &kJointed, &kPalest, &kJointed, nullptr, &kPalest, &kPaler, &kPalest, nullptr, &kBright, &kBright};
+
 const Look& look_of(const DoorFrame& frame) { return kLooks[std::clamp(frame.kind, 0, kFloorKinds - 1)]; }
 bool is_hole(const DoorFrame& frame) { return frame.look == DoorLook::kBlown || frame.look == DoorLook::kBreach; }
 
@@ -449,18 +466,36 @@ Tones tones_of(const DoorFrame& frame) {
     Tones tones{paint(dyes.dark, quiet), paint(dyes.shade, quiet), paint(dyes.mid, quiet), paint(dyes.light, quiet), paint(dyes.gem, 1), paint(dyes.shine, 1), paint(dyes.light, quiet)};
     // They are cut from the stone of the wall, and so is what is left around a hole. Only where no light gets is it dark, as in the joints of a wall. So are those that the
     // breach in the castle's wall has left: the game's drawing has nothing where its stones would be.
+    const bool lies = frame.side == WallFrame::kSouth;
     if (kOfTheWall[kind]) {
         tones.dark = wall_paint(kind, 0, 0.7);
-        const bool lies = frame.side == WallFrame::kSouth;
         tones.shade = own_paint(kind, 0.82, lies);
         tones.mid = tones.edge = tones.light = own_paint(kind, 0.95, lies);
     }
+    tones.claw = tones.mid;
+    tones.slab = tones.light;
+    // A hole stays one in its wall, and what the dark of a room hides stays hidden.
+    if (!kOfTheWall[kind] || is_hole(frame) || frame.dark) return tones;
+    const Stones& stones = has_dark_frame(frame) ? kPlum : *kFrameStones[kind];
+    const auto cut = [&](const Stone& stone) { return toned_paint(kind, stone.tone, stone.light, lies); };
+    tones.shade = cut(stones.shade);
+    tones.mid = cut(stones.mid);
+    tones.edge = cut(stones.edge);
+    tones.light = cut(stones.light);
+    tones.claw = cut(stones.claw);
+    tones.slab = cut(stones.slab);
     return tones;
 }
 
 bool is_aside(const DoorFrame& frame) { return frame.side == WallFrame::kWest || frame.side == WallFrame::kEast; }
 
 }  // namespace
+
+// The high walls over the sand are the palest of all beside their doors, so a pale frame is lost there. The low ones in the south and those around a lower floor are dark.
+bool has_dark_frame(const DoorFrame& frame) {
+    constexpr int kSand = 6;
+    return frame.kind == kSand && frame.look == DoorLook::kFramed && !frame.lower && !frame.dark && frame.side != WallFrame::kSouth;
+}
 
 bool is_thin(const DoorFrame& frame) { return frame.lower && frame.look == DoorLook::kFramed && look_of(frame).over_lower == Over::kBricks; }
 

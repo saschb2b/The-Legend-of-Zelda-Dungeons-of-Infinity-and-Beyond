@@ -14,7 +14,7 @@ The HD-2D view is the face of this game and its main work. It shows every room a
 4. **Ours or the game's.** Nothing generated, painted over or photographed. No artwork, letters, shapes or sounds of others, except what is here with its licence. From other works only ideas are taken: how light, material or depth behaves.
 5. **Everything has a body.** Painted clay, wood, stone, felt, glass. Edges are worn round and lighter than the faces. Even a carpet is a finger thick. Things stand upright in their own soft shadow, darkest where they touch the floor. Nothing floats, ends in the air, shows a seam or looks like a card.
 6. **Light comes from somewhere.** It is warm, the shade is cool and never black.
-7. **A room is a stage.** It is open towards us and stands in a dark, soft surrounding that goes on. Its near and far ends are out of focus.
+7. **A room is a stage.** It is open towards us and stands in a dark, soft surrounding that goes on. Its near and far ends are out of focus, but never a door that one can see.
 8. **Few colours in one place, and the game's.** A floor of the dungeon is recognised by them in a picture as small as a stamp.
 9. **Something small always moves,** slowly and for a reason.
 10. **It could be real.** Ask it first, of everything one sees (key `real`).
@@ -240,6 +240,8 @@ On the right the bodies are there, but everything shows the squares of its drawi
 **Wanted.** Straight thick walls of real stones with worn edges, tops that belong to the floor of the dungeon, and things that hang on them as bodies: cloth with folds, shields of metal, round roots, windows that sit deep and glow. The stones of a floor differ a little in tone and height, and some are cracked. A pit is a hole: at its top the stones of its shaft have the light of the room, on the way down they get dark, and below that there is nothing but black. No haze is down there, and no rim shines.
 
 **Doors** have deep frames in thick walls and recessed leaves. On all four walls you see at a glance which are open. Light crosses the sill only from a lit room beyond. Secrets stay hidden.
+
+**A frame stands out from its own wall.** The owner on 2 January 2027, about paler frames on every floor: over the sand of Lanmola's Lair they were "more in line with the color and brightness of the wall they are sitting next to", so a door has to be "not just brighter" but in contrast to where it is. Beside dark stone its frame is paler, as in the drawing. Beside the pale stone over that sand it is of the plum of the bricks below. In a dark room it has the tone of its wall and tells no more than the flat view.
 
 **Each floor has the walls of the game,** built as bodies: the crown that breaks up into thorns of stone in the fortress, folds and points of stone that hang down in the temple, blocks with a square eye on top in sewers and ruins, long smooth golden steps in the castle, large round sandstones, rows of pointed rocks. What is smooth there is quiet here. The table in `floors` has all of them.
 

@@ -1,0 +1,1 @@
+- **Doors stand out from the wall they are in.** Their frames are paler than the stone around them. In Lanmola's Lair, where that stone is pale, they are dark plum. A door at the lower edge of the picture is as sharp as all others. Dark rooms and hidden doors give away no more than before. (HD-2D view)
