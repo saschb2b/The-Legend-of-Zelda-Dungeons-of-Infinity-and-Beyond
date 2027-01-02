@@ -343,11 +343,11 @@ function NovaOpen_Lost(life, energy) {
     return energy - target > EnemyEnergyConsideredDead || (energy > EnemyEnergyConsideredDead && target <= EnemyEnergyConsideredDead) ? energy - target : 0;
 }
 
-// Tells the host of one blow after the other, as soon as the line is free
+// Tells the host of all blows that wait here, as soon as the line is free. They go together: one after the other, those of a long fight would get there seconds later
 function NovaOpen_Report(place) {
-    while (array_length(place.blows) > 0) {
-        var blow = place.blows[0];
-        if (!NovaOpen_Request(NovaOpenAct.Hit, blow.life.spot, noone, round(blow.life.start * 256), round(min(blow.life.start, blow.due) * 256), blow.life.pack)) break;
+    for (var told = 0; array_length(place.blows) > 0; told++) {
+        var blow = place.blows[0], energy = round(blow.life.start * 256), loss = round(min(blow.life.start, blow.due) * 256);
+        if (told == 0 ? !NovaOpen_Request(NovaOpenAct.Hit, blow.life.spot, noone, energy, loss, blow.life.pack) : !beyond_open_also(blow.life.spot, energy, loss)) break;
         place.reported = true;
         array_shift(place.blows);
     }
