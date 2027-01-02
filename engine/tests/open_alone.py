@@ -155,7 +155,7 @@ def again(args, root):
     """Two players have beaten everybody in a room, and after a minute they come back. Its enemies are there again, each time at other places. Both games have the same names for them,
     or nobody's blow would reach the other game. They keep them when the players go out and in"""
     rows = ['160 floor 3', '165 safe 1', '400 room 6', '420 call NovaOpen_Names', '430 call NovaOpen_Beat', '600 room 10', '4400 room 6', '4430 call NovaOpen_Names',
-            '4440 room 10', '4470 call Enemy_Reset 6', '4480 room 6', '4500 call NovaOpen_Names']
+            '4440 room 10', '4480 room 6', '4500 call NovaOpen_Names']
     with ThreadPoolExecutor(2) as pool:
         one, two = (dict((int(step), names.split()) for step, names in re.findall(r'(?m)^\[names\] (\d+) ?(.*)$', said))
                     for said in pool.map(lambda seed: play(args, root, f'again-{seed}', rows, 4520, seed), (42, 6)))
