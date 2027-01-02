@@ -53,8 +53,10 @@ bool Drawing::start(const Game& game, OpenGL::Find find, std::string& error, boo
             return false;
         }
 #if defined(__3DS__)
-        if (sheet.empty() && page.patches.empty() && page.width * page.height >= 512 * 512) SdlFlat::stream_page(graphics, id, page.file);
-        else SdlFlat::prepare_letters(graphics, id, sheet);
+        const bool letters = sheet == "sNovaLetters" && page.width <= 1024;
+        if (page.file.size && page.patches.empty() && (letters || (sheet.empty() && page.width * page.height >= 512 * 512))) {
+            SdlFlat::stream_page(graphics, id, page.file, letters);
+        } else SdlFlat::prepare_letters(graphics, id, sheet);
 #endif
         pages_.push_back(Page{id});
     }

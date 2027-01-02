@@ -14,7 +14,7 @@ public:
     bool open(OpenGL::Find find, int& largest, std::string& error);
     static void prepare(Shader& shader);
 #if defined(__3DS__)
-    static void stream_page(Graphics& graphics, int texture, Bytes file);
+    static void stream_page(Graphics& graphics, int texture, Bytes file, bool letters);
     static void prepare_letters(Graphics& graphics, int texture, std::string_view sheet);
     static void prepare_tiles(Graphics& graphics, int texture);
     static void before_room(Graphics& graphics);
