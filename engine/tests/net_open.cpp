@@ -94,6 +94,14 @@ void rules() {
     check(apply(1, Act::kHit, 55, 768, 384, 1) && apply(2, Act::kHit, 55, 768, 512, 1), "both hit one enemy");
     View nearby;
     check(nearby.read(run.view(lobby, 3)) && nearby.wounds.at(55) == 768, "other players see one defeat");
+    const auto swing = [&](Id id, uint32_t pack, std::vector<Blow> more) {
+        return run.apply(id, {Act::kHit, run.heroes.at(id).last + 1, room, 60, 512, 256, pack, 0, std::move(more)});
+    };
+    check(swing(1, 1, {{61, 512, 512}, {62, 512, 128}}) && nearby.read(run.view(lobby, 3)) && nearby.wounds.at(60) == 256 && nearby.wounds.at(61) == 512 && nearby.wounds.at(62) == 128,
+          "one swing for three");
+    check(!swing(2, 2, {{62, 512, 128}}) && swing(2, 1, {{61, 512, 512}, {62, 512, 128}, {63, 0, 1}}) && nearby.read(run.view(lobby, 3)) &&
+          nearby.wounds.at(60) == 512 && nearby.wounds.at(61) == 512 && nearby.wounds.at(62) == 256 && !nearby.wounds.count(63), "one of them had fallen already, and the others feel it");
+    check(!swing(3, 1, {{61, 512, 512}}) && swing(3, 1, {{62, 512, 1}}), "a swing counts if it hits anybody who still stands");
     check(apply(1, Act::kClear, 0), "clear");
     check(!apply(1, Act::kHit, 0) && apply(2, Act::kHit, 56, 768, 256, 1) && nearby.read(run.view(lobby, 3)) && nearby.cleared && nearby.wounds.at(56) == 256,
           "whoever hides is fought together in a cleared room, too");
@@ -640,6 +648,11 @@ void walks_on() {
     pose = {next + 1, 8, 40};
     play(60, 0);
     check(runner.answer() == -1 && !runner.view().arena, "but nobody fights a boss from behind a door");
+    check(runner.ask({Act::kHit, 0, pose.room, 1, 512, 256, 1}) && runner.also({2, 512, 256}) && runner.also({3, 512, 256}), "a swing at three");
+    play(1, 0);
+    check(!runner.also({4, 512, 256}), "it is on its way");
+    play(60, 0);
+    check(runner.answer() == 1 && runner.view().wounds.size() == 3, "and all three feel it at once");
 }
 
 void simultaneous() {

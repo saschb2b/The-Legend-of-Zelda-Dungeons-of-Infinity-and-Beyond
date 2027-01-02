@@ -26,6 +26,7 @@ public:
     void receive(Id from, const Packet& packet);
     void step(Pose pose);
     bool ask(Action action);
+    bool also(const Blow& blow);  // one more, in the same step as the blow that was just asked for
     int answer();  // take the result once: +1 delivered, -1 refused, 0 not yet
     void retiring();
     Id successor() const;
@@ -73,7 +74,7 @@ private:
     uint32_t base_digest_ = 0;
     std::map<Id, uint32_t> holds_;
     Packet held_;  // of a successor: the copy as it came
-    uint32_t retry_ = 0, sending_ = 0, asked_ = 0;
+    uint32_t retry_ = 0, sending_ = 0, asked_ = 0, asked_in_ = 0;
     std::map<Id, uint32_t> asleep_;  // successors without a copy, and from when on they may have one again
     std::vector<Id> awake() const;
     void send(Id to, Kind kind, const Packet& body);

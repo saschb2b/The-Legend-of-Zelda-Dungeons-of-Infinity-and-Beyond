@@ -184,6 +184,14 @@ bool Run::apply(Id who, const Action& action) {
     return true;
 }
 
+bool Run::strike(Room& room, uint32_t arena, const Blow& blow) {
+    if (!blow.energy || blow.energy > 65535 * 256 || !blow.loss || blow.loss > blow.energy) return false;
+    auto& dealt = room.wounds[source(arena, blow.spot)];
+    if (dealt >= blow.energy) return false;
+    dealt = std::min(blow.energy, dealt + blow.loss);
+    return true;
+}
+
 bool Run::perform(Id who, Hero& hero, const Action& action) {
     const auto floor = action.room / kRooms;
     const auto place = source(action.room, action.spot);
@@ -231,19 +239,21 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
     case Act::kTorch:
         room.helped.insert(who);
         return room.flames.insert(action.spot).second;
-    case Act::kHit:
+    case Act::kHit: {
         // Foes that hide need not fall before a room is cleared. So somebody can still be fought there.
-        if (!hero.arena && room.cleared && !action.quantity) return false;
-        if (action.quantity) {
+        const bool strikes = action.quantity || !action.more.empty();
+        if (!hero.arena && room.cleared && !strikes) return false;
+        if (strikes) {
             // The pack number rejects an attack that was still in flight at respawn.
-            if (action.cost != room.pack || action.item == 0 || action.item > 65535 * 256 || action.quantity > action.item) return false;
-            auto& dealt = room.wounds[source(hero.arena, action.spot)];
-            if (dealt >= action.item) return false;
-            dealt = std::min(action.item, dealt + action.quantity);
+            if (action.cost != room.pack) return false;
+            bool counts = strike(room, hero.arena, {action.spot, action.item, action.quantity});
+            for (const auto& blow : action.more) counts = strike(room, hero.arena, blow) || counts;
+            if (!counts) return false;
         }
         if (hero.arena) hero.contributed = true;
         else room.helped.insert(who);
         return true;
+    }
     case Act::kClear:
         if (hero.arena || room.cleared || !room.helped.count(who)) return false;
         room.cleared = true;
