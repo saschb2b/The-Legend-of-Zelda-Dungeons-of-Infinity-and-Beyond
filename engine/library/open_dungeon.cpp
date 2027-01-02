@@ -111,6 +111,7 @@ Value info(Call& call) {
     case 10: return view.last;
     case 11: return peer.local();
     case 12: return static_cast<int>(peer.roster().members.size());
+    case 14: return view.arena;
     default: return 0;
     }
 }

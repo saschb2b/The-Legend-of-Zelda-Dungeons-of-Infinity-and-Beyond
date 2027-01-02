@@ -109,7 +109,7 @@ bool Run::load(const Packet& packet) {
     }
     for (auto n = in.count(kSeats); n && in.good; --n) {
         const auto leader = in.get();
-        if (!leader || !trial.heroes.count(leader) || trial.arenas.count(leader)) return false;
+        if (!leader || trial.arenas.count(leader)) return false;
         auto& group = trial.arenas[leader];
         in.list(group, 4);
         for (auto who : group) if (!trial.heroes.count(who) || trial.heroes.at(who).arena != leader) return false;
@@ -194,6 +194,7 @@ void RoomView::capture(const Run& run, const Membership& roster, Id who) {
     out.put(run.keys[mine.pose.floor()]);
     out.put(room->second.pack);
     out.put(room->second.cleared);
+    out.put(arena_);
     out.list(room->second.flames);
     const auto& wounds = room->second.wounds;
     const auto group = uint64_t{mine.arena} << 32;
@@ -248,6 +249,7 @@ bool View::read(const Packet& packet) {
     next.keys = in.get();
     next.pack = in.get();
     next.cleared = in.get() != 0;
+    next.arena = in.get();
     if (next.tick < tick || next.room >= kRooms * kFloors || next.accepted > next.last) return false;
     in.list(next.flames);
     for (auto n = in.count(); n && in.good; --n) {

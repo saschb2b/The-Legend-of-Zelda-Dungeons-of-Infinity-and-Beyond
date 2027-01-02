@@ -209,36 +209,38 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
     case Act::kArena: {
         // A zero asks for company. A solo attempt uses the player's own alias and
         // never accepts another player, including after a change of host.
-        if (hero.arena) return false;
-        Id leader = action.spot;
-        const auto free = [&](Id candidate) {
-            return arenas.count(candidate) && arenas.at(candidate).count(candidate) && arenas.at(candidate).size() < 4 &&
-                   heroes.at(candidate).inviting && heroes.at(candidate).pose.room == action.room;
-        };
-        if (!leader) {
-            for (const auto& group : arenas) if (free(group.first)) { leader = group.first; break; }
-            if (!leader) leader = who;
+        if (hero.arena || (action.spot && action.spot != who)) return false;
+        auto group = action.spot ? arenas.end() : std::find_if(arenas.begin(), arenas.end(), [&](const auto& entry) {
+            return entry.second.size() < 4 && std::any_of(entry.second.begin(), entry.second.end(), [&](Id member) {
+                return heroes.at(member).inviting && heroes.at(member).pose.room == action.room;
+            });
+        });
+        if (group == arenas.end()) {
+            // A group goes on without the one who began it, under the same number. He may begin another one meanwhile.
+            Id name = who;
+            while (arenas.count(name)) ++name;
+            room.wounds.erase(room.wounds.lower_bound(source(name, 0)), room.wounds.upper_bound(source(name, UINT32_MAX)));
+            group = arenas.emplace(name, std::set<Id>{}).first;
         }
-        if (leader == who ? arenas.count(leader) != 0 : !free(leader)) return false;
-        if (leader == who) {
-            room.wounds.erase(room.wounds.lower_bound(source(leader, 0)), room.wounds.upper_bound(source(leader, UINT32_MAX)));
-        }
-        arenas[leader].insert(who);
-        hero.arena = leader;
+        group->second.insert(who);
+        hero.arena = group->first;
         hero.inviting = !action.spot;
         hero.contributed = false;
         return true;
     }
     case Act::kWon: {
         if (!hero.arena || !hero.contributed || (floor != 3 && floor != 7 && floor != 11 && floor != 13)) return false;
-        const auto arena = hero.arena;
-        for (auto player : arenas.at(arena)) {
+        // The boss of each of the others falls a moment later. Until then they need to know how much energy it has lost, but nobody can join them any more.
+        auto& group = arenas.at(hero.arena);
+        for (auto player : group) {
             auto& friend_hero = heroes.at(player);
             if (friend_hero.contributed) friend_hero.crystals |= 1u << floor;
-            friend_hero.arena = 0;
-            friend_hero.contributed = friend_hero.inviting = false;
+            friend_hero.inviting = false;
         }
-        arenas.erase(arena);
+        group.erase(who);
+        if (group.empty()) arenas.erase(hero.arena);
+        hero.arena = 0;
+        hero.contributed = false;
         return true;
     }
     case Act::kFall: {

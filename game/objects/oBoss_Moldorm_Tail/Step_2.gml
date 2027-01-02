@@ -5,11 +5,13 @@ if(Hit_Started) NovaPartyFoes_TurnToStriker(); //how strong that was is a questi
 if(oLink.State != LinkState.FallingOverEdge && oLink.State != LinkState.Falling && oBoss_Moldorm.State == EnemyState.Walking){
 
 
-	if(Hit_Started && !LargeBodyCollision){
+	var _Struck = NovaOpen_IsStruck(); //by somebody else, and its energy is less already
 
-		var _Hit = false;
+	if((Hit_Started && !LargeBodyCollision) || _Struck){
 
-		switch(Hit_LinkWeaponClass){
+		var _Hit = _Struck;
+
+		if(Hit_Started && !LargeBodyCollision) switch(Hit_LinkWeaponClass){
 			case LinkWeaponClass.Sword:
 				oBoss_Moldorm.Energy -= global.LinkSwordDamage[ATTACK()][oBoss_Moldorm.EnergyIndex];
 				_Hit = true;
