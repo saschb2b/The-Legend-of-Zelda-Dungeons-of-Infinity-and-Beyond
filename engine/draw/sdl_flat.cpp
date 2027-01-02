@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <new>
 
 #include "core/log.h"
 #if defined(BEYOND_CTR_GRAPHICS)
@@ -23,6 +24,68 @@ SDL_Color colour_of(uint32_t value) {
 }
 
 Uint8 channel(float value) { return static_cast<Uint8>(std::clamp(value * 255 + 0.5f, 0.0f, 255.0f)); }
+
+#if defined(__3DS__)
+// PixelRender.DoColor, after the palette lookup. Only touch the affected sprite, never the atlas or the room target.
+void recolour(Uint8* rgb, const std::array<float, 4>& tint, float middle) {
+    if (!rgb[3]) return;
+    if (tint[0] == -2) {
+        rgb[0] = rgb[1] = rgb[2] = channel((0.2125f * rgb[0] + 0.7154f * rgb[1] + 0.0721f * rgb[2]) / 255);
+        return;
+    }
+    const float value = (0.299f * rgb[0] + 0.587f * rgb[1] + 0.114f * rgb[2]) / 255;
+    for (size_t i = 0; i < 3; ++i) {
+        if (tint[0] == -1) rgb[i] = channel(2.25f * rgb[i] / 255);
+        else if (tint[0] == -3) rgb[i] = static_cast<Uint8>(255 - rgb[i]);
+        else if (value < middle) rgb[i] = channel(tint[i] * (value / middle));
+        else if (value < 1) rgb[i] = channel(tint[i] + (1 - tint[i]) * ((value - middle) / (1 - middle)));
+    }
+}
+
+struct Flash {
+    SDL_Texture* image = nullptr;
+
+    ~Flash() {
+        if (!image) return;
+#if defined(BEYOND_CTR_GRAPHICS)
+        ctr::discard(image);
+#endif
+        SDL_DestroyTexture(image);
+    }
+
+    bool make(SDL_Renderer* renderer, SDL_Texture* sheet, std::vector<SDL_Vertex>& quad, const std::array<float, 4>& tint) {
+        int w, h;
+        if (SDL_QueryTexture(sheet, nullptr, nullptr, &w, &h)) return false;
+        const float width = static_cast<float>(w), height = static_cast<float>(h);
+        int x = w, y = h, right = 0, bottom = 0;
+        for (const auto& v : quad) {
+            const float u = v.tex_coord.x * width, t = v.tex_coord.y * height;
+            x = std::min(x, static_cast<int>(std::floor(u)));
+            y = std::min(y, static_cast<int>(std::floor(t)));
+            right = std::max(right, static_cast<int>(std::ceil(u)));
+            bottom = std::max(bottom, static_cast<int>(std::ceil(t)));
+        }
+        // Keep the staging allocation bounded even for full-screen effects.
+        const SDL_Rect box{x, y, right - x, bottom - y};
+        if (box.w < 1 || box.h < 1 || box.w > 128 || box.h > 128) return false;
+        SDL_Texture* before = SDL_GetRenderTarget(renderer);
+        const size_t bytes = static_cast<size_t>(box.w * box.h * 4);
+        std::unique_ptr<Uint8[]> rgba(new (std::nothrow) Uint8[bytes]);
+        if (!rgba || before == sheet || SDL_SetRenderTarget(renderer, sheet)) return false;
+        const int error = SDL_RenderReadPixels(renderer, &box, SDL_PIXELFORMAT_RGBA32, rgba.get(), box.w * 4);
+        if (SDL_SetRenderTarget(renderer, before) || error) return false;
+        const float middle = 0.299f * tint[0] + 0.587f * tint[1] + 0.114f * tint[2];
+        for (size_t i = 0; i < bytes; i += 4) recolour(rgba.get() + i, tint, middle);
+        image = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, box.w, box.h);
+        if (!image || SDL_UpdateTexture(image, nullptr, rgba.get(), box.w * 4)) return false;
+        for (auto& v : quad) {
+            v.tex_coord.x = (v.tex_coord.x * width - static_cast<float>(x)) / static_cast<float>(box.w);
+            v.tex_coord.y = (v.tex_coord.y * height - static_cast<float>(y)) / static_cast<float>(box.h);
+        }
+        return true;
+    }
+};
+#endif
 
 void colour(SDL_Renderer* renderer, SDL_Color value) { SDL_SetRenderDrawColor(renderer, value.r, value.g, value.b, value.a); }
 
@@ -542,6 +605,10 @@ void SdlFlat::prepare(Shader& shader) {
         add("PaletteStatus");
         add("u_Uvs");
         add("u_paletteId");
+#if defined(__3DS__)
+        add("Color_Status");
+        add("Color_Tint");
+#endif
         shader.samplers = {"gm_BaseTexture", "u_palTexture"};
     } else if (name == "shd_NovaPanel" || name == "shd_NovaLight" || name == "shd_NovaShade" || name == "shd_NovaWritten") {
         add("u_Box");
@@ -692,8 +759,14 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
     SDL_SetTextureBlendMode(image, blend);
     const bool smooth = name == "shd_NovaSerif" || name == "shd_NovaGlyph" || name == "shd_NovaHeart" || (state.sampling & Graphics::kFiltered);
     SDL_SetTextureScaleMode(image, smooth ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
-    for (uint32_t base = 0; base < command.count; base += kBatch) {
-        const auto count = std::min<uint32_t>(command.count - base, kBatch);
+    uint32_t batch = kBatch;
+#if defined(__3DS__)
+    // Color_Status is set with shader_set_uniform_i. Float denormals can flush to zero on ARM.
+    const bool recoloured = pixel && !command.block && graphics.uniform_values_[graphics.uniform_places_[state.uniforms + 4]] != 0;
+    if (recoloured) batch = 4;
+#endif
+    for (uint32_t base = 0; base < command.count; base += batch) {
+        const auto count = std::min<uint32_t>(command.count - base, batch);
         vertices_.resize(count);
         for (uint32_t i = 0; i < count; i++) {
             const Vertex& v = source[base + i];
@@ -712,9 +785,18 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
             }
             vertices_[i] = {point(v.x, v.y), tint, {u, std::clamp(v.v, 0.0f, 1.0f)}};
         }
+        SDL_Texture* sampled = image;
+#if defined(__3DS__)
+        Flash flash;
+        if (recoloured && flash.make(renderer_, image, vertices_, uniform(5))) {
+            sampled = flash.image;
+            SDL_SetTextureBlendMode(sampled, blend);
+            SDL_SetTextureScaleMode(sampled, smooth ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+        }
+#endif
 #if defined(BEYOND_CTR_GRAPHICS)
         const bool mask = images_[texture.name].glyphs;
-        if (ctr::draw(canvas.name, output, renderer_, image, vertices_.data(), count, box, blend, smooth, mask)) continue;
+        if (ctr::draw(canvas.name, output, renderer_, sampled, vertices_.data(), count, box, blend, smooth, mask)) continue;
         ctr::resolve(texture.name, image);
         ctr::resolve(canvas.name, output);
         if (command.block) {
@@ -730,7 +812,7 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
             draw_tiles(renderer_, image, vertices_.data(), count);
             continue;
         }
-        if (SDL_RenderGeometry(renderer_, image, vertices_.data(), static_cast<int>(count), indices_.data(), static_cast<int>(count / 4 * 6))) {
+        if (SDL_RenderGeometry(renderer_, sampled, vertices_.data(), static_cast<int>(count), indices_.data(), static_cast<int>(count / 4 * 6))) {
             log_line("SDL geometry: %s", SDL_GetError());
         }
     }

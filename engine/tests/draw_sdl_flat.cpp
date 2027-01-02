@@ -126,6 +126,17 @@ int main() {
     graphics.read(0, {64, 128, 16, 16}, pixels);
     if (reads != 2 || !right(pixels + 4 * (8 * 16 + 8), 201, 168, 50)) return 8;
 #if defined(__3DS__)
+    // A hit tints the palette result for this draw only. The next draw reuses the unchanged page.
+    const float flash[] = {1, 0, 0, 1};
+    const int disabled = 0;
+    graphics.set_uniform(graphics.find_uniform(room, "Color_Status"), &enabled, 1);
+    graphics.set_uniform(graphics.find_uniform(room, "Color_Tint"), flash, 4);
+    rectangle(page, 0xffffffff, 64, 128);
+    graphics.set_uniform(graphics.find_uniform(room, "Color_Status"), &disabled, 1);
+    rectangle(page, 0xffffffff, 80, 128);
+    graphics.end_picture();
+    graphics.read(0, {64, 128, 32, 1}, pixels);
+    if (!right(pixels, 255, 126, 126) || !right(pixels + 16 * 4, 201, 168, 50) || reads != 2) return 15;
     // Oversized distance fonts keep their logical size. Each group of four samples covers half a pixel.
     int sheets = 0;
     const int letters = graphics.add_page(4, 1050, [&](Pixels& sheet) {
