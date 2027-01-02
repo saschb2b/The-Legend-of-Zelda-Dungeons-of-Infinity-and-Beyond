@@ -13,8 +13,7 @@ function NovaOpen_Challenge(place) {
     place.reported = false;
 }
 
-// What this game knows of a life. What it has lost since the last step was done here, and the host has to know of it. `lost`: so much more the others have taken from it.
-// Too little to matter is only what remains of the 1/256 hearts in which the host counts
+// What this game knows of a life. What it has lost since the last step was done here, and the host has to know of it. `lost`: so much more the others have taken from it
 function NovaOpen_Life(place, kind, number, start, energy) {
     var name = string(kind) + ":" + string(number), life = place.lives[$ name];
     if (life == undefined) {
@@ -24,8 +23,7 @@ function NovaOpen_Life(place, kind, number, start, energy) {
     }
     if (life.last - energy > EnemyEnergyConsideredDead) NovaOpen_Blow(place, life, life.last - max(0, energy));
     life.last = energy;
-    life.lost = energy - max(0, life.start - beyond_open_damage(life.spot) / 256);
-    if (life.lost <= EnemyEnergyConsideredDead) life.lost = 0;
+    life.lost = NovaOpen_Lost(life, energy);
     return life;
 }
 
