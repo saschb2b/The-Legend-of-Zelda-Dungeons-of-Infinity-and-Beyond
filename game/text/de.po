@@ -5502,7 +5502,7 @@ msgctxt "options.full_screen.help"
 msgid "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."
 msgstr "Den ganzen Bildschirm füllen oder in einem Fenster spielen. F11 und Alt+Enter schalten auch um."
 
-#. Short switch label in Options > Display on Android devices with two screens.
+#. Short switch label in Options > Display on Android devices with two screens and on New 3DS.
 msgctxt "options.companion"
 msgid "Companion screen"
 msgstr "Zweitbildschirm"
@@ -5511,6 +5511,11 @@ msgstr "Zweitbildschirm"
 msgctxt "options.companion.help"
 msgid "Show the map and bags on a second screen. Taps change items without pausing. Off frees the screen for other apps."
 msgstr "Zeigt Karte und Taschen auf dem zweiten Bildschirm. Antippen wechselt Gegenstände ohne Pause. Aus gibt ihn für andere Apps frei."
+
+#. New 3DS companion switch. Three short lines below Display. Off keeps a small map without touch.
+msgctxt "options.companion.touch"
+msgid "Tap the map to enlarge it. Change items without pausing. Turn this off for a simple map."
+msgstr "Tippe auf die Karte zum Vergrößern. Wechsle Gegenstände ohne Pause. Aus zeigt die einfache Karte."
 
 #. Short row label in Options > Display on Android.
 msgctxt "options.rotation"

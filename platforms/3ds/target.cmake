@@ -19,7 +19,8 @@ set_property(SOURCE world/picture.cpp world/events.cpp world/layers.cpp world/wo
   view/wood.cpp view/wood_maker.cpp view/wood_stock.cpp view/modeller.cpp view/storey_builder.cpp view/upper_storey.cpp view/storey_colours.cpp
   ../platforms/3ds/accelerator.cpp ../platforms/3ds/screens.cpp ../platforms/3ds/panel.cpp APPEND PROPERTY COMPILE_OPTIONS -O3)
 target_link_libraries(beyond PRIVATE SDL2::SDL2main)
-target_sources(system PRIVATE ../platforms/3ds/screens.cpp ../platforms/3ds/panel.cpp)
+set_source_files_properties(system/companion.cpp PROPERTIES HEADER_FILE_ONLY TRUE)
+target_sources(system PRIVATE ../platforms/3ds/companion.cpp ../platforms/3ds/screens.cpp ../platforms/3ds/panel.cpp)
 target_sources(app PRIVATE ../platforms/3ds/map.cpp)
 target_sources(beyond PRIVATE ../platforms/3ds/audio.cpp)
 target_link_options(beyond PRIVATE -Wl,--wrap=SDL_SYS_CreateThread -Wl,--wrap=threadCreate)

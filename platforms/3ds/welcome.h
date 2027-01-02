@@ -19,7 +19,7 @@ inline bool behind_cover(std::string_view room, double time, double lit) {
 
 enum class Page {
     Opening, Reading, Connecting, Mirror, Downloading, Checking, Offline, WrongZip, NoSpace, Card, Clock,
-    Model, Memory, MissingPack, Legend, CannotStart
+    Model, Memory, MissingPack, Legend, Companion, CannotStart
 };
 
 constexpr size_t kUpperBytes = kTop * kHeight * sizeof(uint32_t);

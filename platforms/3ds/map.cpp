@@ -1,4 +1,4 @@
-// Read the sprite made by Map_UpdateExploredRooms. No room list, hidden rooms or door layer.
+// Present the game's companion sheet, or just Map_UpdateExploredRooms in the lightweight view.
 #include "welcome.h"
 
 #include "library/engine.h"
@@ -31,10 +31,11 @@ void update_panel(Engine& engine) {
         loaded = 0;
         hide_panel();
     };
+    const bool wanted = read_whole(globals.find("NovaCompanionWanted"), 0) != 0;
     if (title) {
         clock.advance(-1);
         loaded = 0;
-        return show_legend();
+        return show_legend(wanted);
     }
     const auto member = [&](const Value* owner, const char* name) { return read_member(owner, engine.memory.names.number(name)); };
     const Value* level = globals.find("Level");
@@ -42,7 +43,22 @@ void update_panel(Engine& engine) {
     // oHUD delays MainAlpha during the HD-2D opening fade-in; keep the lower-screen map parity with the opening curtain.
     Instance* intro = floor == 0 && intro_object >= 0 ? engine.world.first(intro_object) : nullptr;
     const bool shown = intro ? read_number(intro->find("DarkScreenAlpha"), 1) < 1 : read_number(hud ? hud->find("MainAlpha") : nullptr, 0) > 0;
-    if (!hud || !hud->visible || !hero || !shown || read_whole(globals.find("MapHidden"), 1)) return hide();
+    if (!hud || !hud->visible || !hero || !shown) return hide();
+    if (wanted) {
+        const auto* companion = globals.find("NovaCompanion");
+        const int surface = read_whole(member(companion, "picture"), -1);
+        auto& graphics = engine.drawing.graphics;
+        if (!read_whole(member(companion, "visible"), 0) || surface < 0 || !graphics.is_surface(surface) ||
+            graphics.width(surface) != kBottom || graphics.height(surface) != kHeight) return hide();
+        auto& lower = engine.window.companion;
+        if (!lower.texture || lower.texture != graphics.open_gl_texture(surface)) return;
+        lower.texture = 0;
+        clock.advance(-1);
+        loaded = 0;
+        graphics.read(surface, {0, 0, kBottom, kHeight}, reinterpret_cast<uint8_t*>(companion_pixels().data()));
+        return show_companion();
+    }
+    if (read_whole(globals.find("MapHidden"), 1)) return hide();
     const int sprite = read_whole(member(level, "Map_Sprite_Explored"), -1);
     auto& draw = engine.drawing;
     const Drawing::Sprite* sheet = draw.find_sprite(sprite);

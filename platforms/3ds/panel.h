@@ -45,7 +45,46 @@ private:
 
 enum class Symbol { Position, Rooms, Keys, Rupees };
 void mark(Panel& panel, Symbol symbol, int x, int y, uint32_t background);
-void show_legend();
+void show_legend(bool companion);
+
+// A single press belongs to the lower LCD from touch down to release. A new
+// page, sleep or a drag disarms it until the stylus leaves the screen.
+class Stylus {
+public:
+    void cancel() { state_ = kWait; }
+    bool sample(bool down, int x, int y, int& at_x, int& at_y) {
+        at_x = at_y = -1;
+        if (!down) {
+            const bool tapped = state_ == kDown;
+            state_ = kReady;
+            if (tapped) {
+                at_x = last_x_;
+                at_y = last_y_;
+            }
+            return tapped;
+        }
+        if (x < 0 || y < 0 || x >= kBottom || y >= kHeight) cancel();
+        if (state_ == kWait) return false;
+        if (state_ == kReady) {
+            state_ = kDown;
+            first_x_ = x;
+            first_y_ = y;
+        }
+        constexpr int slop = 7;
+        if (x < first_x_ - slop || x > first_x_ + slop || y < first_y_ - slop || y > first_y_ + slop) cancel();
+        last_x_ = x;
+        last_y_ = y;
+        return false;
+    }
+
+private:
+    enum { kWait, kReady, kDown } state_ = kWait;
+    int first_x_ = 0, first_y_ = 0, last_x_ = 0, last_y_ = 0;
+};
+void reset_stylus();
+void read_stylus(int& x, int& y);
+Panel& companion_pixels();
+void show_companion();
 void draw_panel(Panel& panel, const Explored& map, Status status);
 
 // When only the player moves, restore the small square under the marker before drawing it at its new position.

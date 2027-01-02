@@ -62,7 +62,7 @@ function NovaOptions_ReadDevice() {
     global.NovaVibration = clamp(round(ini_read_real("Audio", "Vibration", 5)), 0, 10);
     global.NovaSquarePixels = ini_read_real("Display", "SquarePixels", 0) == 1;
     global.NovaRunTimer = ini_read_real("Display", "RunTimer", 0) == 1;
-    global.NovaCompanionWanted = ini_read_real("Display", "Companion", 0) == 1;
+    global.NovaCompanionWanted = ini_read_real("Display", "Companion", NovaWindow_CompactHD() ? 1 : 0) == 1;
     global.NovaAlwaysSplit = ini_read_real("Display", "AlwaysSplit", 0) == 1;
     global.NovaIntegerScale = ini_read_real("Display", "IntegerScale", 0) == 1;
     var raised = ini_read_real("Display", "HD2D", 1) == 1;
@@ -285,7 +285,7 @@ function NovaOption_Info(row) {
         case "integer_scale": return {label: Say("options.integer_scale"), kind: "toggle", fallback: 0, help: Say("options.integer_scale.help")};
         case "gore": return {label: Say("options.gore"), kind: "toggle", fallback: 1, help: Say("options.gore.help")};
         case "full_screen": return {label: Say("options.full_screen"), kind: "toggle", fallback: 1, help: Say("options.full_screen.help")};
-        case "companion": return {label: Say("options.companion"), kind: "toggle", fallback: 0, help: Say("options.companion.help")};
+        case "companion": return {label: Say("options.companion"), kind: "toggle", fallback: NovaWindow_CompactHD() ? 1 : 0, help: NovaWindow_CompactHD() ? Say("options.companion.touch") : Say("options.companion.help")};
         case "rotation": return {label: Say("options.rotation"), kind: "choice", names: SayAll("options.rotation"), fallback: 0, help: Say("options.rotation.help")};
         case "smooth_motion": return {label: Say("options.smooth_motion"), kind: "choice", names: SayAll("options.smooth_motion"), fallback: 0, help: Say("options.smooth_motion.help")};
         case "frame_limit": return {label: Say("options.frame_limit"), kind: "choice", names: NovaLimit_Names(), fallback: 0, help: Say("options.frame_limit.help")};

@@ -31,10 +31,11 @@ unavailable, the game runs without sound.
 Options > Display > HD-2D switches between raised, lit rooms and the flat
 view. Try the flat view if the game runs slowly.
 
-Play on the upper screen with the built-in controls. The title screen
-explains the map symbols. Your map appears below as you explore.
-The gold diamond marks your position. The three counts are rooms visited,
-small keys and rupees. The lower screen takes no input.
+Play on the upper screen with the built-in controls. Tap the map below
+with your stylus to open it on the upper screen. Tap the key below to
+bring it back. Use Items and Gear to equip, use or drop items while
+play continues. For a simple map without touch controls, turn off
+Companion screen in Options > Display.
 Use the game's exit option before taking out the SD card.
 
 Both launchers use /3ds/beyond/savedata/. To update, install the new CIA

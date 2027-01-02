@@ -258,6 +258,7 @@ GitHub builds with GCC 13 and Clang 18 and runs `tests` without the game. It see
 Keep these unless asked to change them. See `interface` for layout.
 
 - Use the **printed button labels** or choose SNES positions. A interacts, confirms and enters shops. B swings the sword and closes without buying or submitting. X uses the item. Y opens the map.
+- **New 3DS** uses the [companion screen](PLATFORMS.md#new-nintendo-3ds) by default. The stylus operates the map, items and gear. The buttons still control the hero.
 - **Android** touch and controller one share a hero. Controller two can join. [Companion](PLATFORMS.md#android) mirrors the pad. Taps equip, use and drop during play. Map timing stays unchanged.
 - **Two sticks** starts on under **Options > Controls**, outside Accessibility. From above, Link faces the main direction of the left stick. Aim the right stick to strike while walking. Hold to repeat. B stops Link to charge as on SNES. Behind Link, the right stick controls the camera.
 - **Keys** include WASD to walk, J/K/L for B/A/X and all original keys (`NovaKeys.gml`). Show the key in use. K or Alt accepts the marked answer. J or Escape declines.

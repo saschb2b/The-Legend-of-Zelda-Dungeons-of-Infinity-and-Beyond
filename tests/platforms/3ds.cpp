@@ -39,6 +39,21 @@ int main(int count, char** paths) {
     assert(start_thread(true, 1, [](int) { return 0; }) == 0);
     assert(start_thread(false, 1, [](int cpu) { return cpu; }) == 1);
 
+    Stylus pen;
+    int tap_x = 0, tap_y = 0;
+    const auto down = [&](int x, int y) { return pen.sample(true, x, y, tap_x, tap_y); };
+    const auto up = [&] { return pen.sample(false, 0, 0, tap_x, tap_y); };
+    assert(!down(60, 42) && !up());  // held before the companion appeared
+    assert(!down(0, 0) && !down(4, 5) && up() && tap_x == 4 && tap_y == 5);
+    assert(!up() && tap_x == -1 && tap_y == -1);
+    assert(!down(319, 239) && up() && tap_x == 319 && tap_y == 239);
+    assert(!down(320, 239) && !up() && !down(5, 240) && !up());
+    assert(!down(140, 50) && !down(149, 51) && !down(140, 50) && !up());  // drag and return
+    assert(!down(118, 195));
+    pen.cancel();
+    assert(!down(118, 195) && !up());
+    assert(!down(118, 195) && up() && tap_x == 118 && tap_y == 195);
+
     static uint32_t source[kHeight][kTop + 1], rotated[kTop * kHeight];
     for (int y = 0; y < kHeight; ++y) {
         for (int x = 0; x < kTop; ++x) source[y][x] = static_cast<uint32_t>(y * kTop + x);

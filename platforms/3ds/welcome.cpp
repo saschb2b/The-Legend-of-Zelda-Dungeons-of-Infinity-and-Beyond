@@ -21,6 +21,7 @@ constexpr const char* kPath = "/3ds/beyond/zeldadoi.zip";
 
 Message message(Page page) {
     switch (page) {
+        case Page::Companion: return {"Touch screen", "", "", ""};
         case Page::Legend: return {"Map key", "", "", ""};
         case Page::Opening: return {"Loading the game", "Your map will appear here.", "The gold diamond marks your spot.", ""};
         case Page::Reading: return {"Setting up from SD", "Reading zeldadoi.zip", "Keep the SD card in place.", "B   Cancel"};
@@ -103,6 +104,15 @@ void welcome(Panel& lcd, const uint8_t* art, Page page, int percent) {
     draw.jewel(kMiddle, 22, 3, kPaper);
     for (int x : {26, 146, 174, 294}) draw.jewel(x, 23, 2, kGold);
     const auto words = message(page);
+    if (page == Page::Companion) {
+        draw.line(34, words.heading, kGold, kHeading);
+        draw.line(80, "Tap the map to enlarge it.", kPaper);
+        draw.line(110, "Tap an item to equip it.", kPaper);
+        draw.line(140, "Tap a bag to look inside.", kPaper);
+        draw.rule(179, 68, 252, kRim);
+        draw.line(188, "Play continues as you choose.", kGold);
+        return;
+    }
     if (page == Page::Legend) {
         draw.line(34, words.heading, kGold, kHeading);
         const auto row = [&](int y, Symbol icon, const char* text) {

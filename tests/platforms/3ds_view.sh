@@ -37,9 +37,9 @@ room ctr-switch --quality 1 --do "250 call NovaOption_Set hd2d 0" --do "270 call
 shots=build/scenes
 for name in ctr-flat ctr-raised ctr-switch; do
     log="$shots/$name/log.txt"
-    grep -q '^3DS map ' "$log"
+    grep -q '^3DS companion ' "$log"
     grep -q '^\[state\] 279 playing' "$log"
-    grep -E '^3DS map |^\[state\]|^\[stage\] 258 chance ' "$log" > "$shots/$name/world.txt"
+    grep -E '^3DS companion |^\[state\]|^\[stage\] 258 chance ' "$log" > "$shots/$name/world.txt"
 done
 # Checking the picture alone used to miss a tilted view that still told the scripts to draw the flat HUD.
 # Trace goes through NovaHD_On and NovaHD_Point, as do the labels attached to figures.
@@ -61,6 +61,23 @@ cmp "$shots"/{ctr-flat,ctr-switch}/shot_260.png
 cmp "$shots"/{ctr-raised,ctr-switch}/shot_280.png
 echo '3DS: switched both ways, identical world, chance and lower-screen pictures'
 
+# Android's companion route at the 320 by 240 LCD's own coordinates. No gamepad presses.
+scene ctr-stylus --at 6:0 --quality 1 --do '250 give BombBag' --do '251 give Bombs 0 6' --do '252 give Hookshot' \
+    --do '314 hand' --do '408 hand' --do '490 hand' --do '555 state' --do '608 state' \
+    --shots 265,314,346,405,490,549,608 -- --every-picture \
+    --fingers 286:198:135:289,324:198:221:327,348:198:135:351,369:47:230:372,455:131:230:458,523:82:112:526,570:82:112:573
+for at in '314 on X: oItem_Hookshot' '408 on X: oItem_Bombs 0, 5 of them' '490 on X: nothing' '555 map;' '608 playing;'; do
+    grep -Fq "] $at" "$shots/ctr-stylus/log.txt"
+done
+# Switching back to the simple map cancels the old companion. A released tap there cannot open the map above.
+scene ctr-simple --at 6:0 --quality 1 --do '260 call NovaOption_Set companion 0' --do '300 state' \
+    --do '320 call NovaOption_Set companion 1' --do '360 state' --shots 259,280,355 \
+    -- --every-picture --fingers 267:82:112:270,336:82:112:339
+grep -q '^3DS map ' "$shots/ctr-simple/log.txt"
+grep -q '^\[state\] 300 playing;' "$shots/ctr-simple/log.txt"
+grep -q '^\[state\] 360 map;' "$shots/ctr-simple/log.txt"
+echo '3DS: the stylus equipped, used, dropped, opened the map and returned. The simple map took no input.'
+
 # Walk up the forest path, then enter the same view cold. The trunk and
 # flowers must be in the same place after turning the raised view off and on while walking.
 walk() {
@@ -72,7 +89,7 @@ walk ctr-rejoin --quality 1 --do "475 call NovaOption_Set hd2d 0" --do "548 call
 for name in ctr-rain ctr-walk ctr-rejoin; do
     log="$shots/$name/log.txt"
     grep -q '^\[state\] 570 playing.*view at 0,163;' "$log"
-    grep -E '^3DS map |^\[state\]|^\[stage\] 646 chance ' "$log" > "$shots/$name/world.txt"
+    grep -E '^3DS companion |^\[state\]|^\[stage\] 646 chance ' "$log" > "$shots/$name/world.txt"
 done
 diff "$shots"/{ctr-rain,ctr-walk}/world.txt
 diff "$shots"/{ctr-rain,ctr-rejoin}/world.txt

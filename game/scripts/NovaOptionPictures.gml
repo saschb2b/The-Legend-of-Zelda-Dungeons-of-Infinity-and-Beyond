@@ -333,6 +333,9 @@ function NovaOptions_DrawCompanion(x, y, width, height) {
         var size = high * 0.66;
         NovaUI_Icon(sItem_Map, 0, left + wide * 0.28 - size / 2, lower + (high - size) / 2, size);
         NovaUI_Icon(sItem_BombBag, 0, left + wide * 0.72 - size / 2, lower + (high - size) / 2, size);
+    } else if (NovaWindow_CompactHD()) {
+        var side = high * 0.66;
+        NovaUI_Icon(sItem_Map, 0, x + (width - side) / 2, lower + (high - side) / 2, side);
     }
 }
 

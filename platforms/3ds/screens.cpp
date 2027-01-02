@@ -15,12 +15,15 @@ namespace {
 aptHookCookie hook;
 ctr::Panel panel;
 ctr::PanelPicture picture;
-bool visible = false, redraw = true, legend = false;
+bool visible = false, redraw = true, legend = false, help = false;
+ctr::Stylus stylus;
+bool accepting = false;
 
 // SDL calls aptMainLoop in its event pump. Forward the transitions there, on the game thread.
 // The window's event watch settles saves and the audio watch parks the mixer before sleep.
 void transition(APT_HookType type, void*) {
     SDL_Event event{};
+    ctr::reset_stylus();
     switch (type) {
         case APTHOOK_ONSUSPEND:
         case APTHOOK_ONSLEEP: event.type = SDL_APP_WILLENTERBACKGROUND; break;
@@ -50,6 +53,10 @@ SDL_Surface* flat_surface(int& width, int& height) {
     height = ctr::kHeight;
     SDL_Surface* screen = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA32);
     if (screen) {
+        // The touch panel has its own coordinates. Never let SDL mirror its taps to the game above.
+        for (auto event : {SDL_FINGERDOWN, SDL_FINGERMOTION, SDL_FINGERUP, SDL_MOUSEMOTION, SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP})
+            SDL_EventState(event, SDL_IGNORE);
+        ctr::reset_stylus();
         gfxSet3D(false);
         ctr::open_room(screen);
         aptHook(&hook, transition, nullptr);
@@ -66,20 +73,51 @@ const uint8_t* ctr::welcome_data() {
     return welcome_bin;
 }
 
-void ctr::show_legend() {
-    if (legend) return;
-    welcome(panel, welcome_data(), Page::Legend, 0);
+void ctr::reset_stylus() {
+    stylus.cancel();
+    accepting = false;
+}
+
+void ctr::read_stylus(int& x, int& y) {
+    // SDL already polled HID for this step. Do not consume a second set of button edges.
+    touchPosition position{};
+    const bool down = (hidKeysHeld() & KEY_TOUCH) != 0;
+    if (down) hidTouchRead(&position);
+    if (!accepting) {
+        x = y = -1;
+        return;
+    }
+    stylus.sample(down, position.px, position.py, x, y);
+}
+
+void ctr::show_legend(bool companion) {
+    if (legend && help == companion) return;
+    reset_stylus();
+    help = companion;
+    welcome(panel, welcome_data(), companion ? Page::Companion : Page::Legend, 0);
     picture.reset();
     legend = visible = redraw = true;
 }
 
+ctr::Panel& ctr::companion_pixels() { return panel; }
+
+void ctr::show_companion() {
+    accepting = true;
+    for (auto& pixel : panel) pixel = __builtin_bswap32(pixel);
+    picture.reset();
+    legend = false;
+    visible = redraw = true;
+}
+
 void ctr::show_panel(const Explored& map, Status status) {
+    reset_stylus();
     legend = false;
     if (!picture.update(panel, map, status)) return;
     visible = redraw = true;
 }
 
 void ctr::hide_panel() {
+    reset_stylus();
     if (visible) {
         ctr::clear_panel(panel);
         picture.reset();

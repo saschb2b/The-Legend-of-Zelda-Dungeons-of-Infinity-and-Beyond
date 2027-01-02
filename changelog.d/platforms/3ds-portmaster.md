@@ -1,1 +1,1 @@
-- **New Nintendo 3DS downloads the game from PortMaster on the first start.** With Wi-Fi off, put the unopened `zeldadoi.zip` in `/3ds/beyond/` on the SD card. The forest appears while the game loads, and the lower screen explains the map symbols.
+- **New Nintendo 3DS downloads the game from PortMaster on the first start.** With Wi-Fi off, put the unopened `zeldadoi.zip` in `/3ds/beyond/` on the SD card. The forest appears while the game loads, and the lower screen explains the controls.
