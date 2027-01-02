@@ -1,0 +1,1 @@
+- **What you do last in a room of an open dungeon counts, too.** If you beat the last enemy or picked something up and walked out at once, your friends could still find that enemy standing there, and your rupees lay where you had taken them.
