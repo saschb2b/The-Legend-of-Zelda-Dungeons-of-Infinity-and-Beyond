@@ -390,8 +390,9 @@ function NovaOpen_Falls() {
 // Who has to fall before a room is cleared. A chicken does not fight, and out of an emitter there always comes another one
 function NovaOpen_Counts(kind) { return Enemy_GoodForSpecialAttack(kind) && !Enemy_IsBoss(kind) && kind != oEnemy_Chicken && kind != oEnemy_Kyameron_Moving; }
 
-function NovaOpen_IsEmpty(room_index) {
-    with (oEnemy) if (RoomIndex == room_index && NovaOpen_Counts(object_index)) return false;
+// With `falling`, whoever has no energy left or burns does not stand in the way any more
+function NovaOpen_IsEmpty(room_index, falling = false) {
+    with (oEnemy) if (RoomIndex == room_index && NovaOpen_Counts(object_index) && !(falling && (Energy <= EnemyEnergyConsideredDead || State == EnemyState.OnFire))) return false;
     return true;
 }
 
@@ -429,9 +430,9 @@ function NovaOpen_Encounter(ahead = false) {
     place.beaten = false;
     if (beyond_open_info(NovaOpenField.Cleared)) {
         with (oEnemy) if (RoomIndex == here && NovaOpen_Counts(object_index)) NovaOpen_Gone();
-    } else if (NovaOpen_IsEmpty(here)) {
-        place.beaten = place.hit || place.reported || array_length(place.blows) > 0;
-        if (place.reported) NovaOpen_Request(NovaOpenAct.Clear, 0);
+    } else {
+        if (place.reported && NovaOpen_IsEmpty(here)) NovaOpen_Request(NovaOpenAct.Clear, 0);
+        place.beaten = (place.hit || place.reported || array_length(place.blows) > 0) && NovaOpen_IsEmpty(here, true);
     }
 }
 
