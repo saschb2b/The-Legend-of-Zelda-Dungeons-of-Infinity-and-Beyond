@@ -9,12 +9,18 @@
 .out beside texcoord2
 .entry main
 .proc main
-    mov position.xy, v0.xy
-    mov position.zw, plane
+    ; Write each output once. Initialise the spare UV components as well.
+    mov r0, plane
+    mov r0.xy, v0.xy
+    mov position, r0
     mul colour, scale, v1
-    mov material.xy, v2.xy
-    mov light.xy, v2.zw
-    add r0.xy, v2, v2
-    add beside.xy, r0, -v2.zw
+    mov r0, plane.xxxw
+    mov r0.xy, v2.xy
+    mov material, r0
+    add r1.xy, r0, r0
+    mov r0.xy, v2.zw
+    mov light, r0
+    add r0.xy, r1, -r0
+    mov beside, r0
     end
 .end

@@ -109,44 +109,39 @@ void close_room() {
 
 namespace {
 
-// Inside a frame even C3D_SyncTextureCopy queues its source for later. Submit the pending
-// draws once, then use synchronous transfers so the CPU can reuse one small linear buffer.
-struct Transfer {
-    bool resume;
-    explicit Transfer(bool needed) : resume(needed && chip.active) {
+// A readback must finish before the CPU reads or reuses the linear buffer.
+// C3D_SyncTextureCopy queues its work until submission inside a draw frame.
+struct Readback {
+    bool resume = chip.active;
+    Readback() {
         if (resume) {
             C3D_FrameEnd(0);
             chip.active = false;
         }
     }
-    ~Transfer() {
+    ~Readback() {
         if (resume) chip.begin();
     }
 };
 
-// The CPU can only write the linear variant of a texture. VRAM is an opaque GX endpoint.
+// Only targets live in VRAM. Keep every CPU-written texture in linear memory:
+// a GX transfer into a sampled page can stall the console during the first room.
+bool sample_texture(C3D_Tex& tex, u16 width, u16 height, GPU_TEXCOLOR format) {
+    const unsigned pixel = format == GPU_A8 ? 1u : format == GPU_RGBA5551 ? 2u : 4u;
+    const unsigned bytes = static_cast<unsigned>(width) * height * pixel;
+    return linearSpaceFree() >= bytes + kKeepLinear && C3D_TexInit(&tex, width, height, format);
+}
+
 // SDL rows run down the image, the 8-row Morton bands run up the texture.
 template <class Write>
 bool write_rows(C3D_Tex& texture, int first, int last, const Write& write) {
-    const bool video = reinterpret_cast<uintptr_t>(texture.data) - OS_VRAM_VADDR < OS_VRAM_SIZE;
+    if (first < 0 || last > texture.height) return false;
     const unsigned pitch = texture.size / texture.height;
-    const int rows = static_cast<int>(kStageBytes / (8 * pitch)) * 8;
-    if (rows < 8 || first < 0 || last > texture.height) return false;
-    Transfer transfer(video);
-    for (int start = first & ~7; start < last; start += rows) {
-        const int end = std::min((last + 7) & ~7, start + rows);
-        auto* destination = static_cast<u8*>(texture.data) + static_cast<unsigned>(texture.height - end) * pitch;
-        auto* data = video ? reinterpret_cast<u8*>(chip.stage) : destination;
-        for (int y = start; y < end; y += 8) {
-            if (!write(y, data + static_cast<unsigned>(end - y - 8) * pitch)) return false;
-        }
-        if (video) {
-            const unsigned bytes = static_cast<unsigned>(end - start) * pitch;
-            if (R_FAILED(GSPGPU_FlushDataCache(chip.stage, bytes))) return false;
-            C3D_SyncTextureCopy(chip.stage, 0, reinterpret_cast<u32*>(destination), 0, bytes, GX_TRANSFER_RAW_COPY(1));
-        }
+    for (int y = first & ~7; y < last; y += 8) {
+        auto* band = static_cast<u8*>(texture.data) + static_cast<unsigned>(texture.height - y - 8) * pitch;
+        if (!write(y, band)) return false;
     }
-    if (!video) C3D_TexFlush(&texture);
+    C3D_TexFlush(&texture);
     return true;
 }
 
@@ -175,11 +170,9 @@ bool Chip::open() {
     auto* buffers = C3D_GetBufInfo();
     BufInfo_Init(buffers);
     if (BufInfo_Add(buffers, points, sizeof(Point), 3, 0x210) < 0) return false;
-    // Leave VRAM unfragmented for the render targets and large texture pages; flat tile sheets allocate on demand.
     lcd.target = C3D_RenderTargetCreate(kHeight, kTop, GPU_RB_RGBA8, -1);
     if (!lcd.target || !room.make(512, 256) || !lens.make(512, 256) || !crop.make(256, 256) || !hud.make(512, 64)) return false;
-    if (!C3D_TexInit(&lights, 128, 64, GPU_RGBA8) ||
-        (!C3D_TexInit(&glass, 256, 256, GPU_RGBA8) && !C3D_TexInitVRAM(&glass, 256, 256, GPU_RGBA8))) return false;
+    if (!sample_texture(lights, 128, 64, GPU_RGBA8) || !sample_texture(glass, 256, 256, GPU_RGBA8)) return false;
     if (!write_rows(glass, 0, 256, [](int, u8* band) {
             std::memset(band, 0, 256 * 8 * sizeof(u32));
             return true;
@@ -252,15 +245,6 @@ int size_for(int dimension) {
     int value = 8;
     while (value < dimension) value *= 2;
     return value;
-}
-
-bool alloc_page(C3D_Tex& tex, u16 width, u16 height, GPU_TEXCOLOR format, u32 bytes) {
-    const auto try_linear = [&] { return linearSpaceFree() > bytes + kKeepLinear && C3D_TexInit(&tex, width, height, format); };
-    const auto try_vram = [&] { return C3D_TexInitVRAM(&tex, width, height, format); };
-    // Keep VRAM contiguous for 1 MiB+ texture pages so four 512x512 RGBA8 sheets stay resident;
-    // smaller sheets (including the 512 KiB A8 font) prefer linear RAM first.
-    if (bytes >= 1024u * 1024u) return try_vram() || try_linear();
-    return try_linear() || try_vram();
 }
 
 bool upload(SDL_Renderer* renderer, Page& page) {
@@ -362,7 +346,6 @@ Page* Chip::sample(SDL_Renderer* renderer, SDL_Texture* image, bool mask) {
     // The compact tile sheet has a single alpha bit.
     const bool tiles = w == 1000 && h == 1000;
     const auto format = tiles ? GPU_RGBA5551 : mask ? GPU_A8 : GPU_RGBA8;
-    const u32 bytes = static_cast<u32>(width) * height * (mask ? 1u : tiles ? 2u : 4u);
     Page* slot = nullptr;
     bool waited = false;
     for (;;) {
@@ -381,7 +364,7 @@ Page* Chip::sample(SDL_Renderer* renderer, SDL_Texture* image, bool mask) {
             }
             if (!oldest || page.used < oldest->used) oldest = &page;
         }
-        if (slot && alloc_page(slot->texture, width, height, format, bytes)) break;
+        if (slot && sample_texture(slot->texture, width, height, format)) break;
         if (dead) {
             C3D_TexDelete(&dead->texture);
             *dead = {};
@@ -473,7 +456,7 @@ void resolve(unsigned target, SDL_Texture* image) {
     if (image && SDL_QueryTexture(image, nullptr, nullptr, &w, &h)) return;
     // Render targets live in VRAM too. Copy complete tile rows, then undo the
     // LCD rotation or the texture's vertical flip on the CPU in linear memory.
-    Transfer transfer(true);
+    Readback transfer;
     const unsigned stride = buffer.width;
     const unsigned rows = kStageBytes / (stride * 8 * sizeof(u32)) * 8;
     for (unsigned first = 0; first < buffer.height; first += rows) {

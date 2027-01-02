@@ -10,8 +10,8 @@
 #include <cstdio>
 
 extern "C" {
-// Give the remaining address space to newlib. The display and sound buffers alone use linear memory.
-u32 __ctru_linear_heap_size = 6 * 1024 * 1024;
+// The display, sound and sampled texture pages share linear memory. Leave the rest to newlib.
+u32 __ctru_linear_heap_size = 10 * 1024 * 1024;
 u32 __stacksize__ = 1024 * 1024;
 }
 
