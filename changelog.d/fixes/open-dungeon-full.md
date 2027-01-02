@@ -1,0 +1,1 @@
+- **Bombs and arrows that you cannot carry no longer vanish in an open dungeon.** With a full stack they were gone as soon as you touched them. They stay where they are now, and the game says that you have enough.

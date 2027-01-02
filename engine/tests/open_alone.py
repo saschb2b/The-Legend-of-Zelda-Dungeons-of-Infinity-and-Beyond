@@ -108,7 +108,22 @@ def foes(args, root):
     return 'three by a sword, one by fire and one as ice: each with all of its energy'
 
 
-TRIALS = {'floors': floors, 'shop': shop, 'foes': foes}
+def bag(args, root):
+    """Link has all the bombs and arrows that he can carry. More of them stay at his feet, with the sign, and are his once he has used some"""
+    said = play(args, root, 'bag', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '430 give Bombs 0 8', '431 give ArrowQuiver 0', '432 give Arrows 0 80',
+                                    '433 rules sees bag.Bombs bag.Arrows #oItem_Bombs #oItem_Arrows #oInventoryFull', '450 rules thing Bombs 0 0 1', '600 give Bombs 0 -2',
+                                    '700 rules thing Arrows 0 0 1', '850 give Arrows 0 -2'], 950)
+    row, _ = seen(said)
+    full, used = [float(word) for word in row[595]], [float(word) for word in row[690]]
+    assert full == [8, 80, 1, 0, 1], ('the bombs are gone', full)
+    assert used == [7, 80, 0, 0, 0], ('the bombs do not come along', used)
+    full, used = [float(word) for word in row[845]], [float(word) for word in row[940]]
+    assert full == [7, 80, 0, 1, 1], ('the arrows are gone', full)
+    assert used == [7, 79, 0, 0, 0], ('the arrows do not come along', used)
+    return 'bombs and arrows wait at his feet until there is room'
+
+
+TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'bag': bag}
 
 
 def main():

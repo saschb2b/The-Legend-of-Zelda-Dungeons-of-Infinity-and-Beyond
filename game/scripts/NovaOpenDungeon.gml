@@ -99,14 +99,18 @@ function NovaOpen_Request(kind, spot, thing = noone, item = 0, amount = 0, price
     return true;
 }
 
+// Whether he can carry it. What the host has given once it does not give again, so it is only asked for what the bag then takes
 function NovaOpen_Fits(thing, amount) {
-    if (thing.Class == ItemClass.Treasure || global.ItemData[thing.Class].Type == ItemType.Pickup) return true;
-    var slot = Inventory_FindAvailableSlot(thing.Class, thing.Index, amount);
-    return slot[0] >= 0 && slot[1] >= 0;
+    var kind = thing.Class, type = global.ItemData[kind].Type;
+    if (kind == ItemClass.Arrows && type == ItemType.Pickup) return global.Inventory.ItemData[kind].Amount[0] < Inventory_MaxAmount(kind); // with a quiver
+    if (kind == ItemClass.Treasure || type == ItemType.Pickup) return true;
+    var slot = Inventory_FindAvailableSlot(kind, thing.Index, amount);
+    if (slot[0] < 0 || slot[1] < 0) return false;
+    return (type != ItemType.Inv_Stk && type != ItemType.Inv_NoStk) || global.Inventory.Bags[slot[0]].Slots[slot[1]].Amount < Inventory_MaxAmount(kind, thing.Index);
 }
 
+// Only for what fits. Anything else stays where it is, and the game says so as it always does
 function NovaOpen_Pick(thing, amount) {
-    if (!NovaOpen_Fits(thing, amount)) return;
     if (!variable_instance_exists(thing, "NovaSource")) thing.NovaSource = NovaOpen_Spot(thing);
     if (thing.Class == ItemClass.Rupee || thing.Class == ItemClass.Heart) {
         var game = global.NovaOpenGame;
