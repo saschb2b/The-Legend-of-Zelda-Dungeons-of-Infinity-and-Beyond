@@ -55,7 +55,7 @@ bool OpenDungeon::watch() {
     request_ = sdk.P2P_AddNotifyPeerConnectionRequest(device_.p2p, &request, this,
         [](const EOS_P2P_OnIncomingConnectionRequestInfo* event) {
             auto& self = open_room(event->ClientData);
-            if (event->LocalUserId == self.me_ && ours(event->SocketId) && self.playing_ && self.lines_.count(event->RemoteUserId))
+            if (event->LocalUserId == self.me_ && ours(event->SocketId) && self.playing_ && self.partner(event->RemoteUserId))
                 self.accept(event->RemoteUserId);
         });
     EOS_P2P_AddNotifyPeerConnectionEstablishedOptions open{};
@@ -82,8 +82,7 @@ bool OpenDungeon::watch() {
             auto& self = open_room(event->ClientData);
             if (event->LocalUserId != self.me_ || !ours(event->SocketId) ||
                 event->Reason == EOS_EConnectionClosedReason::EOS_CCR_ClosedByLocalUser) return;
-            self.relays_.erase(event->RemoteUserId);
-            if (self.lines_.erase(event->RemoteUserId)) self.pause();
+            self.lost(event->RemoteUserId);
         });
     return updated_ && member_ && request_ && established_ && interrupted_ && closed_;
 }
@@ -103,6 +102,29 @@ void OpenDungeon::unwatch() {
     restore.RelayControl = previous_;
     if (sdk.P2P_SetRelayControl(device_.p2p, &restore) != Result::EOS_Success) why = Why::kNoConnection;
     forced_ = false;
+}
+
+// The star: the owner has a line to everybody, and everybody else one to the owner.
+bool OpenDungeon::partner(EOS_ProductUserId user) const {
+    const auto& roster = player.roster();
+    for (const auto& member : users_) {
+        if (member.second == user) return user != me_ && (roster.owner == player.local() || member.first == roster.owner);
+    }
+    return false;
+}
+
+void OpenDungeon::connect() {
+    const auto old = lines_;
+    for (auto user : old) if (!partner(user)) close(user);
+    for (const auto& member : users_) if (partner(member.second) && !lines_.count(member.second)) accept(member.second);
+}
+
+// Only whoever is at the other end notices. Everybody else plays on, and a second later the line is opened again.
+void OpenDungeon::lost(EOS_ProductUserId user) {
+    relays_.erase(user);
+    if (!lines_.erase(user) || !playing_) return;
+    const double again = device_.now + 1;
+    if (refresh_ == 0 || refresh_ > again) refresh_ = again;
 }
 
 void OpenDungeon::close(EOS_ProductUserId user) {
@@ -129,7 +151,8 @@ void OpenDungeon::accept(EOS_ProductUserId user) {
     const auto result = device_.sdk.P2P_AcceptConnection(device_.p2p, &options);
     if (result != Result::EOS_Success) {
         device_.trace(PairStage::kAccept, result);
-        stop(Why::kNoConnection);
+        if (player.serving()) lost(user);
+        else stop(Why::kNoConnection);
     }
 }
 
@@ -186,11 +209,11 @@ void OpenDungeon::send() {
         options.Reliability = reliable ? EOS_EPacketReliability::EOS_PR_ReliableOrdered : EOS_EPacketReliability::EOS_PR_UnreliableUnordered;
         const auto result = device_.sdk.P2P_SendPacket(device_.p2p, &options);
         if (result != Result::EOS_Success && (result == Result::EOS_NoConnection || reliable)) device_.trace(PairStage::kSend, result);
+        // A full or broken line concerns one player. Whatever has to arrive there is sent again until it is answered.
         if (result == Result::EOS_NoConnection) {
+            lost(options.RemoteUserId);
             close(options.RemoteUserId);
-            return pause();
         }
-        if (result != Result::EOS_Success && reliable) return fail(result);
     }
     player.outgoing.clear();
 }
