@@ -5,17 +5,49 @@
 
 #if defined(__linux__) && !defined(__ANDROID__)
 #include <arpa/inet.h>
+#include <poll.h>
 #include <sys/socket.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
 
 using namespace beyond::dungeon;
 
 namespace {
 
 using Address = sockaddr_in;
+using Time = std::chrono::steady_clock;
+using std::chrono::milliseconds;
+
+// Everything that goes out waits equally long, as on a line around the world. So nothing overtakes anything.
+struct Line {
+    struct Later {
+        Time::time_point due;
+        Address to;
+        Packet packet;
+    };
+    milliseconds delay{0};
+    std::deque<Later> waiting;
+
+    static void post(int fd, const Address& to, const Packet& packet) {
+        ::sendto(fd, packet.data(), packet.size(), 0, reinterpret_cast<const sockaddr*>(&to), sizeof(to));
+    }
+
+    void send(int fd, const Address& to, Packet packet) {
+        if (delay.count() == 0) return post(fd, to, packet);
+        waiting.push_back({Time::now() + delay, to, std::move(packet)});
+    }
+
+    // How long poll may wait until the next one is due
+    int work(int fd) {
+        for (; !waiting.empty() && waiting.front().due <= Time::now(); waiting.pop_front()) post(fd, waiting.front().to, waiting.front().packet);
+        if (waiting.empty()) return -1;
+        return static_cast<int>(std::chrono::duration_cast<milliseconds>(waiting.front().due - Time::now()).count()) + 1;
+    }
+} line;
 
 struct Row {
     Lobby lobby;
@@ -27,7 +59,7 @@ struct Row {
         out.put(static_cast<uint32_t>(kind));
         out.put(id);
         out.data.insert(out.data.end(), body.begin(), body.end());
-        ::sendto(fd, out.data.data(), out.data.size(), 0, reinterpret_cast<const sockaddr*>(&address), sizeof(address));
+        line.send(fd, address, std::move(out.data));
     }
 
     void announce(int fd) const {
@@ -94,14 +126,19 @@ struct Row {
 
 }  // namespace
 
+// SOCKET RUN [MILLISECONDS]: what the line takes from here to a player
 int main(int argc, char** argv) {
-    if (argc != 3) return 2;
+    if (argc != 3 && argc != 4) return 2;
     const auto fd = std::atoi(argv[1]);
+    if (argc == 4) line.delay = milliseconds(std::atoi(argv[3]));
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     std::array<Row, 3> rows;
     auto seed = static_cast<uint32_t>(std::strtoul(argv[2], nullptr, 10));
     for (auto& row : rows) row.lobby.first_run(seed++);
     for (;;) {
+        pollfd news{fd, POLLIN, 0};
+        if (::poll(&news, 1, line.work(fd)) < 0) return 1;
+        if (!news.revents) continue;
         Address address{};
         socklen_t length = sizeof(address);
         uint8_t bytes[kTrialBytes + 1];

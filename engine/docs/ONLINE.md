@@ -62,6 +62,14 @@ Change the last argument to reproduce these cases. Each run prints the folder wi
 - `bag`: more bombs and arrows lie at the feet of somebody who has as many as he can carry.
 - `pile`: Link runs through rupees, hearts and magic over a slow line, and nothing may lie behind him again.
 - `late`: a chest waits for its turn, and Link leaves a chest and bombs behind before the answer comes. They are his all the same.
+- `leaves`: Link takes rupees, beats all five enemies of a room, takes more rupees and walks out before the first answer. All of it counts.
+- `ahead`: Link goes through a door. While the next room comes into view it has to be as the others have left it: untouched, cleared, with one enemy less or full again.
+
+**Players who play by themselves** find what nobody has thought of. Start `engine/tests/open_bots.py 41 42@10 --delay 100` in the same way: three of them in each of two runs, the second one from floor 10 on, and everything takes 100 ms from one to the other. They play five times as fast as people, so five minutes of play take one. Each game [compares what is around Link with what the host knows](../tools/stage/scripts/NovaOpenAudit.gml).
+
+- A script that fails, a game that ends early, or a room with other things for another player is wrong, and the test fails.
+- A doubt is something that has been different for some seconds. It can be a mistake or only the slow line, so read the log of that player around this step.
+- The last lines say how long the answers took. Compare them with those of the program before a change.
 
 [The native checks](../tests/net_open.cpp) cover arrival order, progression and takeover without a renderer. Run `build/test_net_open_load --ten-minutes` for ten simulated minutes per layout, including delayed and dropped packets. [The SDK adapter](../net/epic_open.cpp) has a second, independent offline test in `test_net_epic` with the SDK headers enabled and **no arguments**. The offline test cannot confirm that a particular live deployment permits the required operations.
 

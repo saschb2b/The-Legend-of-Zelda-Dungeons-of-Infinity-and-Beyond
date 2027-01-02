@@ -34,7 +34,7 @@ def play(args, root, name, rows, steps, seed=42):
     (folder / 'nova-stage.txt').write_text('\n'.join(sorted(BEGIN + rows, key=lambda row: int(row.split()[0]))) + '\n')
     (folder / 'options.ini').write_text('[Audio]\nMusicVol="0"\nSFXVol="0"\n[Display]\nHD2D="0"\nHD2DQuality="0"\n')
     env = dict(os.environ, SDL_AUDIODRIVER='dummy', SDL_VIDEODRIVER='offscreen', LIBGL_ALWAYS_SOFTWARE='1', LP_NUM_THREADS='1',
-               HOME=str(folder), XDG_DATA_HOME=str(folder), XDG_CONFIG_HOME=str(folder))
+               MESA_SHADER_CACHE_DIR=str(args.build.resolve() / 'open-shaders'), HOME=str(folder), XDG_DATA_HOME=str(folder), XDG_CONFIG_HOME=str(folder))
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as relay, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as line:
         relay.bind(('127.0.0.1', 0))
         line.bind(('127.0.0.1', 0))

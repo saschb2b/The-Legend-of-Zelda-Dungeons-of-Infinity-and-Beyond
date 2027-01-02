@@ -20,6 +20,7 @@ function NovaOpen_Watch() {
         return;
     }
     if (global.NovaOpenFight != undefined) NovaOpen_Fights();
+    NovaOpen_Audits();
     var point = game[$ "mark"] ?? 0;
     // A single transport test holds the old endpoint for a staged rejoin.
     // All other disconnects take the normal route back to the menu.
@@ -70,7 +71,9 @@ function NovaOpen_LateAnswer() {
     if (late.from < 0) late.from = now;
     if (now - late.from < late.steps) return 0;
     var answer = beyond_open_answer();
-    if (answer != 0) late.from = -1;
+    if (answer == 0) return 0;
+    late.from = -1;
+    NovaOpen_AuditAnswer(answer);
     return answer;
 }
 
