@@ -1,0 +1,1 @@
+- **When the enemies of a room in an open dungeon come back, everybody meets the same number.** Whoever had left before all of them were beaten only found the rest again. Once these had fallen, the room was cleared, and for friends in it the others simply vanished.
