@@ -82,7 +82,7 @@ def check_pickups(name, log):
 
 
 # So many steps the guest needs for the boss of a floor
-BOSSES = {3: 1700, 7: 2450, 11: 2700, 13: 1100}
+BOSSES = {3: 1700, 7: 2450, 11: 2700, 13: 1300}
 
 
 def boss_commands(host, floor):
@@ -90,7 +90,7 @@ def boss_commands(host, floor):
     rows = ['1 day 5 10', '1 call NovaOpen_Fixture 0 1 0 1', '12 play 0', f'160 floor {floor}', '390 safe', '395 rules gear 3 0 -1 -1',
             f'400 room {"boss" if floor < 13 else 1}', f'420 call NovaOpen_Fight {int(host)}', f'{BOSSES[floor] + 200 * host} call NovaOpen_Part']
     if floor == 13:  # Agahnim has something to say before he fights
-        rows += [f'{t + after} rules hold {button}' for t in range(430, 790, 20) for after, button in ((0, 'A'), (6, 'none'))]
+        rows += [f'{t + after} rules hold {button}' for t in range(430, 1000, 20) for after, button in ((0, 'A'), (6, 'none'))]
     return '\n'.join(sorted(rows, key=lambda row: int(row.split()[0]))) + '\n'
 
 

@@ -1,0 +1,1 @@
+- **A boss can be beaten together in an open dungeon.** His blows and his end used to differ from player to player: some fought on for ever while a friend had already won, and at Moldorm the game could stop. Now every blow of the group counts for all, and he falls for everybody at the same time.
