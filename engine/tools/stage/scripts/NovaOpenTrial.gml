@@ -60,6 +60,19 @@ function NovaOpen_Tell() {
         + " travel " + string(oCamera.RoomTransition != NONE) + " team " + string(game.team));
 }
 
+// "call NovaOpen_Late 60": from here on every answer takes that many steps longer, as over a slow line
+global.NovaOpenLate = {steps: 0, from: -1};
+function NovaOpen_Late(steps) { global.NovaOpenLate = {steps: steps, from: -1}; }
+
+function NovaOpen_LateAnswer() {
+    var late = global.NovaOpenLate, now = oNovaStage.Frame;
+    if (late.from < 0) late.from = now;
+    if (now - late.from < late.steps) return 0;
+    var answer = beyond_open_answer();
+    if (answer != 0) late.from = -1;
+    return answer;
+}
+
 function NovaOpen_Coins() {
     var pile = NovaRules_Thing("Rupee", 0, 0, UPPER);
     pile.Amount = 60;
