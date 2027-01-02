@@ -1,0 +1,1 @@
+- **What you pick up in an open dungeon stays picked up.** Over a slow connection, rupees and hearts that you ran across could come back behind you, because you were already too far away when the host heard of them. The same happened right before a door.

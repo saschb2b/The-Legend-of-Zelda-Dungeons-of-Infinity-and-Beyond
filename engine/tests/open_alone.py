@@ -111,11 +111,13 @@ def shop(args, root):
 
 @trial
 def foes(args, root):
-    """Five fall within a moment, and every answer takes half a second longer. The host hears of each, so nobody else still meets one of them"""
+    """Five fall within a moment, and every answer takes half a second longer. The host hears of the three that one swing strikes at once, and of each of the five, so nobody else still
+    meets one of them"""
     said = play(args, root, 'foes', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '430 call NovaOpen_Foes oEnemy_Popo', '440 call NovaOpen_Late 30',
-                                     '450 call NovaOpen_Strike', '460 call NovaOpen_Wounds', '900 call NovaOpen_Wounds'], 920)
+                                     '450 call NovaOpen_Strike', '460 call NovaOpen_Wounds', '490 call NovaOpen_Wounds', '900 call NovaOpen_Wounds'], 920)
     told = {int(step): words.split() for step, words in re.findall(r'(?m)^\[wounds\] (\d+) (.+)$', said)}
     assert [word[0] for word in told[460]] == ['1'] * 4 + ['0'], ('only the ice is gone at once', told[460])
+    assert told[490][:3] == ['0:8'] * 3, ('the host hears of one after the other', told[490])
     assert told[900] == ['0:8'] * 5, told[900]
     return 'three by a sword, one by fire and one as ice: each with all of its energy'
 
@@ -238,11 +240,11 @@ def bag(args, root):
 
 @trial
 def pile(args, root):
-    """Link runs through twelve rupees, three hearts and two jars of magic, and every answer takes 0.3 seconds longer. None of it lies there again behind him"""
+    """Link runs through twelve rupees, three hearts and two jars of magic, and every answer takes two seconds longer. None of it lies there again behind him"""
     things = [f'44{i} rules thing {what} {30 + 12 * i} 4 1' for i, what in enumerate(('Heart', 'Magic', 'Heart', 'Magic', 'Heart'))]
     things += [f'45{i % 8} rules thing Rupee {24 + 5 * i} 0 1' for i in range(12)]
     said = play(args, root, 'pile', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 place 48 128 1', '430 call HealthAdd -5 0', '431 call MagicAdd -40', *things,
-                                     '435 rules sees bag.Rupee oHUD.AddRupees #oItem_Rupee #oItem_Heart #oItem_Magic bag.Heart bag.Magic oLink.x', '458 call NovaOpen_Late 18',
+                                     '435 rules sees bag.Rupee oHUD.AddRupees #oItem_Rupee #oItem_Heart #oItem_Magic bag.Heart bag.Magic oLink.x', '458 call NovaOpen_Late 120',
                                      '470 rules hold right', '560 rules hold none'], 760)
     row, _ = seen(said)
     before, after = [float(word) for word in row[465]], [float(word) for word in row[750]]

@@ -23,6 +23,7 @@ constexpr unsigned kPatience = 2 * kSecond;
 constexpr unsigned kRecovery = 60 * kSecond;
 constexpr unsigned kPacket = 1100;
 constexpr unsigned kCopy = 1024 * 1024;
+constexpr unsigned kBlows = 16;  // what one request can tell of a fight
 constexpr const char* kRows[] = {"Rain", "Ember", "Frost"};
 
 struct Member {
@@ -61,21 +62,28 @@ struct Directory {
 struct Pose {
     uint32_t room = 0, x = 0, y = 0, facing = 0, frame = 0;
     uint32_t floor() const { return room / kRooms; }
+    uint32_t spot() const { return x + 2048 * y; }
     bool valid() const { return floor() < kFloors && x < 2048 && y < 2048 && facing < 4 && frame < 256; }
 };
 
 // Each action names a source in its room, never an instance number or a path.
 // The item and quantity refer to the game's item tables. The host trusts a player's own
-// game with what a shop offers there, and with what is in the purse.
+// game with what a shop offers there, and with what is in the purse. `stood` is where the player
+// was when he asked, in the same numbers as a spot. When it gets here he has walked on.
 enum class Act : uint32_t { kBreach, kKey, kDoor, kChest, kSale, kDrop, kTorch, kHit, kClear, kArena, kWon, kFall, kHelp, kFinish, kCount };
+struct Blow {
+    uint32_t spot = 0, energy = 0, loss = 0;
+};
 struct Action {
     Act kind = Act::kBreach;
-    uint32_t number = 0, room = 0, spot = 0, item = 0, quantity = 0, cost = 0;
+    uint32_t number = 0, room = 0, spot = 0, item = 0, quantity = 0, cost = 0, stood = 0;
+    std::vector<Blow> more;  // a sword that swings round hits several at once
 };
 
 struct Hero {
     Pose pose;
-    uint32_t visit = 0;  // the one that all of this belongs to
+    uint32_t before = 0;  // the room that he came from. Only the host needs it, and only for a moment
+    uint32_t visit = 0;   // the one that all of this belongs to
     // The purse counts what passed the host, never what somebody may spend.
     uint32_t last = 0, accepted = 0, purse = 0, landing = 0, crystals = 0, arena = 0;
     bool down = false, finished = false, inviting = false, contributed = false;
@@ -113,6 +121,7 @@ struct Run {
 
 private:
     bool perform(Id who, Hero& hero, const Action& action);
+    bool strike(Room& room, uint32_t arena, const Blow& blow);
     void part(Id who);
     void settle(uint32_t arena);
     void forget(uint32_t arena);

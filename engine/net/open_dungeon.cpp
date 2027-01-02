@@ -56,10 +56,11 @@ namespace {
 
 uint64_t source(uint32_t room, uint32_t spot) { return (uint64_t{room} << 32) | spot; }
 
-bool near(const Pose& a, const Pose& b) {
-    const int dx = static_cast<int>(a.x) - static_cast<int>(b.x);
-    const int dy = static_cast<int>(a.y) - static_cast<int>(b.y);
-    return a.room == b.room && dx * dx + dy * dy <= 48 * 48;
+// Two spots of the same room, x + 2048 * y
+bool near(uint32_t a, uint32_t b) {
+    const int dx = static_cast<int>(a % 2048) - static_cast<int>(b % 2048);
+    const int dy = static_cast<int>(a / 2048) - static_cast<int>(b / 2048);
+    return dx * dx + dy * dy <= 48 * 48;
 }
 
 }  // namespace
@@ -158,7 +159,10 @@ bool Run::move(Id who, Pose pose) {
     auto& hero = found->second;
     if (hero.down || hero.finished) return false;
     if (hero.pose.floor() != pose.floor()) hero.landing = pose.room;
-    if (hero.pose.room != pose.room) part(who);
+    if (hero.pose.room != pose.room) {
+        part(who);
+        hero.before = hero.pose.room;
+    }
     hero.pose = pose;
     return true;
 }
@@ -173,21 +177,30 @@ bool Run::apply(Id who, const Action& action) {
     if (action.number != hero.last + 1) return false;
     hero.last = action.number;
     ++change;
-    if (hero.down || hero.finished || hero.pose.room != action.room || !perform(who, hero, action)) return false;
+    // He may be through the next door already. But whoever fights a boss, falls or helps somebody does it where he is
+    const bool was_there = action.kind < Act::kArena && hero.before == action.room;
+    if (hero.down || hero.finished || (hero.pose.room != action.room && !was_there) || !perform(who, hero, action)) return false;
     hero.accepted = hero.last;
     return true;
 }
 
+bool Run::strike(Room& room, uint32_t arena, const Blow& blow) {
+    if (!blow.energy || blow.energy > 65535 * 256 || !blow.loss || blow.loss > blow.energy) return false;
+    auto& dealt = room.wounds[source(arena, blow.spot)];
+    if (dealt >= blow.energy) return false;
+    dealt = std::min(blow.energy, dealt + blow.loss);
+    return true;
+}
+
 bool Run::perform(Id who, Hero& hero, const Action& action) {
-    const auto floor = hero.pose.floor();
+    const auto floor = action.room / kRooms;
     const auto place = source(action.room, action.spot);
     auto claim = place | (static_cast<uint64_t>(action.kind) << 48);
     if (action.kind == Act::kDrop) claim |= uint64_t{action.item & 255u} << 52;  // two finds can lie on the same spot
     auto& room = rooms[action.room];
     // The key of a room has no place: it lies elsewhere in every player's game
     if (action.kind == Act::kDrop || action.kind == Act::kChest || action.kind == Act::kSale) {
-        const Pose source_pose{action.room, action.spot % 2048, action.spot / 2048};
-        if (!source_pose.valid() || !near(hero.pose, source_pose)) return false;
+        if (action.spot >= 2048 * 2048 || !near(action.stood, action.spot)) return false;
     }
     switch (action.kind) {
     case Act::kBreach:
@@ -226,19 +239,21 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
     case Act::kTorch:
         room.helped.insert(who);
         return room.flames.insert(action.spot).second;
-    case Act::kHit:
+    case Act::kHit: {
         // Foes that hide need not fall before a room is cleared. So somebody can still be fought there.
-        if (!hero.arena && room.cleared && !action.quantity) return false;
-        if (action.quantity) {
+        const bool strikes = action.quantity || !action.more.empty();
+        if (!hero.arena && room.cleared && !strikes) return false;
+        if (strikes) {
             // The pack number rejects an attack that was still in flight at respawn.
-            if (action.cost != room.pack || action.item == 0 || action.item > 65535 * 256 || action.quantity > action.item) return false;
-            auto& dealt = room.wounds[source(hero.arena, action.spot)];
-            if (dealt >= action.item) return false;
-            dealt = std::min(action.item, dealt + action.quantity);
+            if (action.cost != room.pack) return false;
+            bool counts = strike(room, hero.arena, {action.spot, action.item, action.quantity});
+            for (const auto& blow : action.more) counts = strike(room, hero.arena, blow) || counts;
+            if (!counts) return false;
         }
         if (hero.arena) hero.contributed = true;
         else room.helped.insert(who);
         return true;
+    }
     case Act::kClear:
         if (hero.arena || room.cleared || !room.helped.count(who)) return false;
         room.cleared = true;
@@ -297,7 +312,7 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
     case Act::kHelp: {
         const auto friend_entry = heroes.find(action.spot);
         if (friend_entry == heroes.end() || !friend_entry->second.down || hero.arena != friend_entry->second.arena ||
-            !near(hero.pose, friend_entry->second.pose)) return false;
+            friend_entry->second.pose.room != action.room || !near(action.stood, friend_entry->second.pose.spot())) return false;
         friend_entry->second.down = false;
         if (hero.arena) hero.contributed = true;
         else room.helped.insert(who);

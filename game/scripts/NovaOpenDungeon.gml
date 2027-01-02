@@ -131,10 +131,14 @@ function NovaOpen_HandsFree() {
     return (State == LinkState.Standing || State == LinkState.Walking || State == LinkState.Pushing) && !instance_exists(ItemHolding) && global.DB_Inst == noone && oCamera.RoomTransition == NONE;
 }
 
-function NovaOpen_Request(kind, spot, thing = noone, item = 0, amount = 0, price = 0) {
+// Where Link is, in the same numbers as a spot
+function NovaOpen_Stands() { return clamp(round(oLink.x - global.CurrentRoomX), 0, 2047) + 2048 * clamp(round(oLink.y - global.CurrentRoomY), 0, 2047); }
+
+// `stood`: where he was when he touched it. The host goes by that, for until it hears of it he walks on
+function NovaOpen_Request(kind, spot, thing = noone, item = 0, amount = 0, price = 0, stood = NovaOpen_Stands()) {
     var game = global.NovaOpenGame;
     if (game.pending != undefined || game.leaving || game.room != NovaOpen_Room() || beyond_open_info(NovaOpenField.State) != 1) return false;
-    if (!beyond_open_ask(kind, spot, item, amount, price)) return false;
+    if (!beyond_open_ask(kind, spot, item, amount, price, stood)) return false;
     game.pending = {kind: kind, thing: thing, where: game.room, spot: spot, amount: amount, pickups: []};
     return true;
 }
@@ -163,7 +167,7 @@ function NovaOpen_Pick(thing, amount) {
     if (NovaOpen_Waits(game.pickups, thing) || (game.pending != undefined && NovaOpen_Waits(game.pending.pickups, thing))) return;
     if (!variable_instance_exists(thing, "NovaSource")) thing.NovaSource = kind == ItemClass.Key ? NovaOpenKey : NovaOpen_Spot(thing);
     var is_small = kind == ItemClass.Rupee || kind == ItemClass.Heart || kind == ItemClass.Magic; // used up at once, and a pile has many
-    array_push(game.pickups, {thing: thing, kind: kind, index: thing.Index, amount: amount, sound: thing.Get_Sound, spot: thing.NovaSource, is_small: is_small});
+    array_push(game.pickups, {thing: thing, kind: kind, index: thing.Index, amount: amount, sound: thing.Get_Sound, spot: thing.NovaSource, stood: NovaOpen_Stands(), is_small: is_small});
     if (is_small) instance_deactivate_object(thing);
 }
 
@@ -175,9 +179,9 @@ function NovaOpen_Waits(list, thing) {
 function NovaOpen_Mark(where, one) { return string(where) + ":" + string(one.kind) + ":" + string(one.spot); }
 
 // Only one request travels at a time, and a pile has many rupees. So everything small that Link has touched in the meantime goes in the next one, under the name of
-// whatever lies nearest to him. Until the answer it sleeps, and what has not gone when he leaves the room wakes with it
+// the first. Until the answer it sleeps, and what has not gone when he leaves the room wakes with it
 function NovaOpen_Collect() {
-    var game = global.NovaOpenGame, waiting = game.pickups, goes = [], stays = [], face = undefined, nearest = 48, sum = 0; // pixels: so far the host reaches
+    var game = global.NovaOpenGame, waiting = game.pickups, goes = [], stays = [], sum = 0;
     if (game.pending != undefined) return;
     for (var i = 0; i < array_length(waiting); i++) {
         var one = waiting[i];
@@ -191,21 +195,14 @@ function NovaOpen_Collect() {
             array_push(stays, one);
             continue;
         }
-        var far = one.kind == ItemClass.Key ? 0 : point_distance(round(x - global.CurrentRoomX), round(y - global.CurrentRoomY), one.spot mod 2048, floor(one.spot / 2048));
-        if (far <= nearest) {
-            nearest = far;
-            face = one;
-        }
         array_push(goes, one);
     }
     game.pickups = stays;
-    for (var i = 0; i < array_length(goes); i++) {
-        if (face == undefined) instance_activate_object(goes[i].thing); // he has run on without them
-        else if (goes[i].kind == face.kind) sum += goes[i].amount; // rupee colours are denominations of the same currency
-    }
-    if (face == undefined) return;
+    if (array_length(goes) == 0) return;
+    var face = goes[0];
+    for (var i = 0; i < array_length(goes); i++) if (goes[i].kind == face.kind) sum += goes[i].amount; // rupee colours are denominations of the same currency
     var act = face.kind == ItemClass.Key ? NovaOpenAct.Key : NovaOpenAct.Drop, item = face.kind + (face.is_small ? 0 : 256 * max(0, face.index));
-    if (NovaOpen_Request(act, face.spot, noone, item, clamp(sum, 1, 9999))) game.pending.pickups = goes;
+    if (NovaOpen_Request(act, face.spot, noone, item, clamp(sum, 1, 9999), 0, face.stood)) game.pending.pickups = goes;
     else game.pickups = array_concat(goes, stays);
 }
 
@@ -346,11 +343,11 @@ function NovaOpen_Lost(life, energy) {
     return energy - target > EnemyEnergyConsideredDead || (energy > EnemyEnergyConsideredDead && target <= EnemyEnergyConsideredDead) ? energy - target : 0;
 }
 
-// Tells the host of one blow after the other, as soon as the line is free
+// Tells the host of all blows that wait here, as soon as the line is free. They go together: one after the other, those of a long fight would get there seconds later
 function NovaOpen_Report(place) {
-    while (array_length(place.blows) > 0) {
-        var blow = place.blows[0];
-        if (!NovaOpen_Request(NovaOpenAct.Hit, blow.life.spot, noone, round(blow.life.start * 256), round(min(blow.life.start, blow.due) * 256), blow.life.pack)) break;
+    for (var told = 0; array_length(place.blows) > 0; told++) {
+        var blow = place.blows[0], energy = round(blow.life.start * 256), loss = round(min(blow.life.start, blow.due) * 256);
+        if (told == 0 ? !NovaOpen_Request(NovaOpenAct.Hit, blow.life.spot, noone, energy, loss, blow.life.pack) : !beyond_open_also(blow.life.spot, energy, loss)) break;
         place.reported = true;
         array_shift(place.blows);
     }

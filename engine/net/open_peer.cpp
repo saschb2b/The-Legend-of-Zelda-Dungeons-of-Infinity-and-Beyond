@@ -174,7 +174,8 @@ void Peer::receive(Id from, const Packet& packet) {
             refresh_ = true;
         }
     } else if (kind == Kind::kRequest) {
-        const Action action{static_cast<Act>(in.get()), in.get(), in.get(), in.get(), in.get(), in.get(), in.get()};
+        Action action{static_cast<Act>(in.get()), in.get(), in.get(), in.get(), in.get(), in.get(), in.get(), in.get(), {}};
+        for (auto n = in.count(kBlows); n && in.good; --n) action.more.push_back({in.get(), in.get(), in.get()});
         if (!in.done() || action.kind >= Act::kCount) return;
         // A busy fight has a copy on its way almost all the time. Whoever had to hit the moment between two of them waited for seconds
         if (waiting_) asked_meanwhile_[from] = action;
@@ -371,6 +372,13 @@ void Peer::step(Pose pose) {
             request.put(pending_.item);
             request.put(pending_.quantity);
             request.put(pending_.cost);
+            request.put(pending_.stood);
+            request.put(static_cast<uint32_t>(pending_.more.size()));
+            for (const auto& blow : pending_.more) {
+                request.put(blow.spot);
+                request.put(blow.energy);
+                request.put(blow.loss);
+            }
             send(roster_.owner, Kind::kRequest, request.data);
         }
     }
@@ -378,11 +386,18 @@ void Peer::step(Pose pose) {
 }
 
 bool Peer::ask(Action action) {
-    if (!ready() || pending_.number || retiring_ || action.room != view_.room) return false;
+    if (!ready() || pending_.number || retiring_ || action.room != view_.room || action.more.size() > kBlows) return false;
     action.number = view_.last + 1;
-    pending_ = action;
+    pending_ = std::move(action);
+    asked_in_ = frame_;
     // Send the latest movement before the first request. Retries stay at 20 Hz.
     if (!serving()) since_send_ = kInterval;
+    return true;
+}
+
+bool Peer::also(const Blow& blow) {
+    if (pending_.kind != Act::kHit || !pending_.number || asked_in_ != frame_ || pending_.more.size() >= kBlows) return false;
+    pending_.more.push_back(blow);
     return true;
 }
 
