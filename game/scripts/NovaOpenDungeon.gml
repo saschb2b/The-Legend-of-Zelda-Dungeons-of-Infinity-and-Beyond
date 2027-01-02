@@ -421,9 +421,7 @@ function NovaOpen_Encounter(ahead = false) {
         place.numbers = {};
         place.hit = false;
         place.reported = false;
-        if (NovaOpen_IsEmpty(here)) {
-            for (var i = 0; i < array_length(place.kinds); i++) NovaPartyFoes_Come(here, global.Level.Rooms[here], place.kinds[i], !ahead);
-        }
+        NovaOpen_Refill(place, here, !ahead);
     }
     NovaOpen_Combat(place, ahead);
     if (place.hit && !place.reported) place.reported = NovaOpen_Request(NovaOpenAct.Hit, 0);
@@ -446,6 +444,15 @@ function NovaOpen_Left() {
         if (place.beaten) NovaOpen_Request(NovaOpenAct.Clear, 0, noone, 0, 0, 0, place);
         place.beaten = false;
         game.left = undefined;
+    }
+}
+
+// Of a pack that comes back. Whoever went before everybody had fallen still has some of the last one. Only the others come, so all players meet as many
+function NovaOpen_Refill(place, here, cloud) {
+    var there = NovaPartyFoes_Kinds(here);
+    for (var i = 0; i < array_length(place.kinds); i++) {
+        var at = array_get_index(there, place.kinds[i]);
+        if (at < 0) NovaPartyFoes_Come(here, global.Level.Rooms[here], place.kinds[i], cloud); else array_delete(there, at, 1);
     }
 }
 
