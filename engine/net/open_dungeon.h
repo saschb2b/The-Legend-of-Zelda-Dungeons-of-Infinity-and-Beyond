@@ -74,6 +74,7 @@ struct Action {
 
 struct Hero {
     Pose pose;
+    uint32_t visit = 0;  // the one that all of this belongs to
     // The purse counts what passed the host, never what somebody may spend.
     uint32_t last = 0, accepted = 0, purse = 0, landing = 0, crystals = 0, arena = 0;
     bool down = false, finished = false, inviting = false, contributed = false;
