@@ -126,6 +126,7 @@ void Miniature::release(bool flush) {
     room_ = nullptr;
     if (land_) graphics_.remove_texture(std::exchange(land_, 0));
     baked_ = -1;
+    passages_.clear();
     bake_state_ = 0;
     width_ = 0;
     rows_ = 0;
@@ -161,6 +162,7 @@ bool Miniature::begin() {
     if (!world_.room.drawn || !rooms_.has_current_outline()) {
         if (land_) graphics_.remove_texture(std::exchange(land_, 0));
         baked_ = -1;
+        passages_.clear();
         bake_state_ = 0;
         width_ = 0;
         rows_ = 0;
@@ -202,6 +204,17 @@ bool Miniature::begin() {
     dark_ = level.is_dark(level.here()) && read_whole(globals.find("GlobalLighting"), 1);
     light_.begin(floor_, rain_, dark_, read_whole(globals.find("NovaDarkRooms"), 0), lighting_.night().flash(), room_->snows, room_->is_house);
     daylight();
+    // The pair by the bomb crack have no oWallLight instances. Lighting places them on the actual rampart.
+    if (rain_) {
+        for (const auto& torch : lighting_.torches().all()) {
+            float x, y;
+            land_point(torch.x, torch.y, torch.z, x, y);
+            const float heat = torch.strength;
+            light_.lamp(static_cast<int>(x), static_cast<int>(y), 51, static_cast<int>(243 * heat), static_cast<int>(139 * heat), static_cast<int>(58 * heat));
+            if (count_ < glows_.size()) glows_[count_++] = {x, y - 3, 25, 0xff123e8au};
+            if (flame_count_ < flames_.size()) flames_[flame_count_++] = {x, y, 15 * heat, torch.own & 7};
+        }
+    }
     lights(level.here());
     if (level.next() >= 0) lights(level.next());
     if (Instance* hero = level.first(things_.link()); hero && !dark_) {
@@ -408,7 +421,9 @@ bool Miniature::take(Layer& layer, const Element& element) {
     const DrawnFor moment(world_.party, instance);
     const float x = instance.x - left_, y = instance.y - top_;
     if (x < -64 || x > 320 || y < -64 || y > 288) return false;
-    if (type.kind == ThingType::kHidden || things_.is_out_of_sight(instance, layer)) {
+    // The shared rampart already shows both states. Still run the draw event for its side effects.
+    const bool built = type.built && !passages_.empty() && passages_.front().id < 0;
+    if (built || type.kind == ThingType::kHidden || things_.is_out_of_sight(instance, layer)) {
         inside_ = true;
         graphics_.begin_recording();
         picture_.draw_element(layer, element);

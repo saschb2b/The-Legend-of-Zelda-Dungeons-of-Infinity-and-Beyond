@@ -11,6 +11,7 @@
 
 #include "draw/sdl_flat.h"
 #include "view/door_leaves.h"
+#include "view/door_opening.h"
 #include "view/flora.h"
 #include "view/forest_trees.h"
 #include "view/hall.h"
@@ -414,20 +415,23 @@ public:
         }
     }
 
-    void draw() {
+    void draw(std::vector<PassagePicture>& passages) {
         const Rectangle seen{left_ - 64.0f, top_ - 64.0f, left_ + static_cast<float>(width_) + 64.0f, top_ + static_cast<float>(rows_) / kPitch + 96.0f};
         const size_t body_start = plants_end(), body_stop = bodies_end(), wood_stop = wood_end();
         // Run all relief parts first so room_.relief can be freed before scenery/overhead RoomPictures run,
         // and defer allocating Land's 2.5 MiB colour/depth bands until after the first RoomPicture finishes Outlines/OwnTones.
         constexpr int kOrder[] = {Atlas::kLower, Atlas::kUpper, Atlas::kHigher, Atlas::kRoof,
-                                  RoomPicture::kStones, RoomPicture::kRampart, Atlas::kScenery, Atlas::kOverhead};
+                                  RoomPicture::kStones, Atlas::kScenery, Atlas::kOverhead, RoomPicture::kRampart};
         static_assert(std::size(kOrder) == RoomPicture::kParts);
+        RoomPicture rampart;
+        Props::Range breach;
         for (const int part : kOrder) {
             if (part == Atlas::kScenery) {
                 if (room_.relief.meadow) draw_meadow_roofs();
                 rooms_.release_relief_bake(room_);
             }
-            RoomPicture page;
+            RoomPicture temporary;
+            RoomPicture& page = part == RoomPicture::kRampart ? rampart : temporary;
             const bool laid = page.lay(rooms_, room_, part, RoomPicture::side_in(room_, part, seen));
             if (part == Atlas::kLower || part == Atlas::kUpper) rooms_.release_ground_picture(room_, part == Atlas::kUpper);
             if (!laid) continue;
@@ -439,6 +443,16 @@ public:
             page_height_ = page_stride_ > 0 ? static_cast<int>(page.colours.size()) / page_stride_ : 0;
             origin_x_ = static_cast<float>((page.side().column - 1) * kTile + (part < Atlas::kPlaces ? room_.left : 0));
             origin_y_ = static_cast<float>((page.side().row - 1) * kTile + (part < Atlas::kPlaces ? room_.top : 0));
+            if (part == RoomPicture::kRampart) {
+                const Props& props = room_.props;
+                breach = props.between(Props::kBreach, props.y, props.y + props.rows * Props::kRow);
+                // Standing draws the breach over a complete wall. Keep that small group separate.
+                for (size_t i = body_start; i + 3 < body_stop; i += 4) {
+                    if (i / 4 >= breach.first && i / 4 < breach.first + breach.count) continue;
+                    rampart_face(props.quad_at(i));
+                }
+                continue;
+            }
             if (part == Atlas::kScenery || part == Atlas::kOverhead) {
                 for (size_t i = body_start; i + 3 < body_stop; i += 4) {
                     const auto* quad = room_.props.quad_at(i);
@@ -450,7 +464,6 @@ public:
                     const float v_off = std::floor(bare.v / static_cast<float>(Modeller::kPlain)) * static_cast<float>(Modeller::kPlain);
                     face(quad, false, u_off, v_off, told);
                 }
-                if (part == Atlas::kOverhead) draw_door_leaves();
                 continue;
             }
             for (const auto& place : room_.relief.parts) {
@@ -491,6 +504,8 @@ public:
         if (!room_.storey.water.empty()) draw_lake_glass();
         if (room_.lava.right > room_.lava.left && room_.lava.bottom > room_.lava.top) draw_lava();
         if (!room_.windows.all.empty()) draw_windows();
+        if (breach.count) draw_breach(rampart, breach, passages);
+        draw_passages(passages);
         // Clear all alpha bytes to 0xff before upload.
         for (int y = 0; y < rows_; ++y) {
             uint32_t* crow = colour_row(y);
@@ -514,6 +529,53 @@ public:
 private:
     uint32_t* colour_row(int y) { return colours_[static_cast<size_t>(y / kBand)].get() + static_cast<size_t>(y % kBand) * static_cast<size_t>(width_); }
     float* depth_row(int y) { return depth_[static_cast<size_t>(y / kBand)].get() + static_cast<size_t>(y % kBand) * static_cast<size_t>(width_); }
+
+    Sample project(float x, float y, float z) const {
+        const float toward = eye_.z / std::max(eye_.z - z, 1.0f);
+        return {eye_.x + (x - eye_.x) * toward - left_, (eye_.y + (y - eye_.y) * toward - top_) * kPitch, z, 0, 0, 0, 0, 0};
+    }
+
+    void include(Area& area, const Sample& point) const {
+        const int x = static_cast<int>(std::floor(point.x)), y = static_cast<int>(std::floor(point.y));
+        const int right = std::clamp(std::max(area.x + area.width, x + 2), 0, width_);
+        const int bottom = std::clamp(std::max(area.y + area.height, y + 2), 0, rows_);
+        area.x = std::clamp(std::min(area.width ? area.x : width_, x - 1), 0, width_);
+        area.y = std::clamp(std::min(area.height ? area.y : rows_, y - 1), 0, rows_);
+        area.width = right - area.x;
+        area.height = bottom - area.y;
+    }
+
+    void capture(PassagePicture& part, PassagePicture::State state) {
+        const Area& a = part.area;
+        auto& pixels = part.pixels[state];
+        pixels.resize(static_cast<size_t>(a.width * a.height));
+        for (int y = 0; y < a.height; ++y) {
+            const uint32_t* row = colour_row(a.y + y) + a.x;
+            for (int x = 0; x < a.width; ++x) pixels[static_cast<size_t>(y * a.width + x)] = row[x] | 0xff000000u;
+        }
+    }
+
+    void rampart_face(const Corner* quad) {
+        if (quad->u < Props::kOnCanvas + Atlas::kRampart || quad->v < Atlas::kRoofsTop || quad->v >= Atlas::kCells) return;
+        face(quad, false, Props::kOnCanvas + Atlas::kRampart, Atlas::kRoofsTop, false);
+    }
+
+    void draw_breach(const RoomPicture& page, Props::Range breach, std::vector<PassagePicture>& passages) {
+        PassagePicture part;
+        const auto quad_at = [&](uint32_t i) { return room_.props.quad_at((breach.first + i) * 4); };
+        for (uint32_t i = 0; i < breach.count; ++i) {
+            const auto* quad = quad_at(i);
+            for (int j = 0; j < 4; ++j) include(part.area, project(quad[j].x, quad[j].y, quad[j].z));
+        }
+        if (!part.area.width || !part.area.height) return;
+        capture(part, PassagePicture::kWall);
+        page_ = &page;
+        for (uint32_t i = 0; i < breach.count; ++i) rampart_face(quad_at(i));
+        page_ = nullptr;
+        capture(part, PassagePicture::kOpen);
+        part.shown = PassagePicture::kOpen;
+        passages.push_back(std::move(part));
+    }
 
     size_t group_stride() const { return static_cast<size_t>(room_.props.rows) * Props::kGroups; }
 
@@ -767,44 +829,216 @@ private:
     }
 
     // Bake closed/locked 3D door leaves during the Atlas::kOverhead pass so locked doors show their real planks, iron bands and golden keyhole.
-    void draw_door_leaves() {
-        if (room_.doorways.empty()) return;
-        const std::vector<Door> live = rooms_.level().all_doors();
-        std::vector<Corner> corners;
-        for (const Doorway& doorway : room_.doorways) {
-            if (!doorway.on_wall || doorway.look != DoorLook::kFramed) continue;
-            Door::Status st = doorway.door.status;
-            for (const Door& d : live) {
-                if (d.id == doorway.door.id) { st = d.status; break; }
+    // Project the paving up to the skirting. At a side wall the floor of the way is otherwise only a few samples wide.
+    void threshold(const Doorway& dw, PassagePicture& part, PassagePicture::State state) {
+        const Door& door = dw.door;
+        const auto foot = dw.frame.at(16, Door::kDeep, 0);
+        const float ax = static_cast<float>(door.across), ay = static_cast<float>(door.down);
+        const float z = static_cast<float>(foot.z);
+        const auto at = project(static_cast<float>(foot.x), static_cast<float>(foot.y), z);
+        const bool lit = state == PassagePicture::kOpen;
+        const float half = static_cast<float>(gate_cut(door.scale()));
+        const float end = 12;
+        if (state == PassagePicture::kWall) {
+            for (float side : {-half, half}) {
+                include(part.area, project(static_cast<float>(foot.x) + ay * side - ax * end,
+                                           static_cast<float>(foot.y) + ax * side - ay * end, z));
             }
-            if (st != Door::kLocked && st != Door::kHalfLocked) continue;
-            corners.clear();
-            const DoorLeaf leaf{doorway.kind, DoorLeaf::kLocked, doorway.frame.looks()};
-            ModelSpace space = doorway.door.gate ? leaf_space(doorway.frame).sized({16.0, DoorLeaf::kHigh, 1.6}, doorway.door.scale())
-                                                 : leaf_space(doorway.frame);
-            // Sit cleanly in front of the relief wall plane (y=0) while remaining recessed behind the stone frame piers & lintel.
-            space.corner = space.corner + space.out * 2.4;
-            Modeller model(space, false, corners);
-            build_door_leaf(model, leaf);
-            const RoomPicture* const saved_page = page_;
-            for (size_t i = 0; i + 3 < corners.size(); i += 4) {
-                const Corner* q = &corners[i];
-                const auto m = static_cast<Matter::Kind>(q->colour >> 24 & 31);
-                if (m == Matter::kShade) continue;
-                if (StoreyColour::is_known(*q)) {
-                    page_ = nullptr;
-                    solid(q, StoreyColour::of(*q));
-                    page_ = saved_page;
-                } else {
-                    const bool told = WoodGrain::is_told(*q);
-                    const Corner bare = told ? WoodGrain::without(*q) : *q;
-                    const float v_off = std::floor(bare.v / static_cast<float>(Modeller::kPlain)) * static_cast<float>(Modeller::kPlain);
-                    solid_gain_ = m == Matter::kGold ? 1.62f : 1.26f;
-                    face(q, false, 0.0f, v_off, told);
-                    solid_gain_ = 1.0f;
+            return;
+        }
+        if (state == PassagePicture::kDim || dw.look != DoorLook::kFramed || dark_) return;
+        const auto& a = part.area;
+        const float zoom = (eye_.z - z) / eye_.z;
+        const Colour paving = floor_at(foot, door);
+        for (int y = a.y; y < a.y + a.height; ++y) {
+            auto* row = colour_row(y);
+            const float dy = (static_cast<float>(y) + 0.5f - at.y) * zoom / kPitch;
+            for (int x = a.x; x < a.x + a.width; ++x) {
+                const float dx = (static_cast<float>(x) + 0.5f - at.x) * zoom;
+                const float along = std::fabs(ay * dx + ax * dy), into = -ax * dx - ay * dy;
+                if (along > half || into < 0 || into > end || depth_row(y)[x] > z + 4.5f) continue;
+                const float trim = smoothstep(0, 3, half - along);
+                const uint32_t ink = row[x];
+                const Colour before{static_cast<float>(ink & 255) / 255, static_cast<float>(ink >> 8 & 255) / 255, static_cast<float>(ink >> 16 & 255) / 255};
+                const float glint = 1 - smoothstep(0, 2.5f, into);
+                const float light = lit ? (dw.frame.is_low() ? 1.05f : 0.74f) : 0.16f;
+                const Colour sill = paving * (light + 0.55f * glint) + Colour{0.20f, 0.17f, 0.12f} * glint;
+                const Colour there = mixc(before, sill, trim * (1 - smoothstep(2, lit ? end : 4, into)));
+                row[x] = pack_rgb(there.red, there.green, there.blue);
+            }
+        }
+    }
+
+    // Follow the same ray as the way shader, from the eye through the cut in the wall to the paving or either jamb.
+    void draw_way(const Doorway& dw, const Sample& a, const Sample& b, const Sample& c, bool lit) {
+        const EdgeSetup e = setup_triangle(a, b, c, width_, rows_);
+        if (!e.valid) return;
+        const Door& door = dw.door;
+        const auto foot = dw.frame.at(16, Door::kDeep, 0);
+        const float side = static_cast<float>(door.across ? door.y : door.x);
+        const float out = static_cast<float>(foot.x * door.across + foot.y * door.down);
+        const float floor = static_cast<float>(foot.z);
+        const float eye_out = static_cast<float>(door.across) * eye_.x + static_cast<float>(door.down) * eye_.y;
+        const float eye_along = door.across ? eye_.y : eye_.x;
+        const float end = std::max(4.0f, static_cast<float>(dw.lintel.out - out + (dw.lintel.out - eye_out) *
+                                        (dw.lintel.up - floor) / std::max(1.0, eye_.z - dw.lintel.up)));
+        const Rectangle cut = DoorOpening::bounds(dw, false);
+        const bool stairs = dw.look == DoorLook::kExit || (door.status == Door::kEntrance && dw.look == DoorLook::kFramed);
+        const float falls = stairs ? 0.5f : 0;
+        const uint32_t stone = wall_colour(dw.kind, 2);
+        const Colour wall{static_cast<float>(stone >> 16 & 255) / 255, static_cast<float>(stone >> 8 & 255) / 255, static_cast<float>(stone & 255) / 255};
+        const Colour paving = floor_at(foot, door);
+        for (int y = e.y0; y < e.y1; ++y) {
+            const float dx = static_cast<float>(e.x0) + 0.5f - a.x, dy = static_cast<float>(y) + 0.5f - a.y;
+            float s = dx * e.ds_dx + dy * e.ds_dy, t = dx * e.dt_dx + dy * e.dt_dy;
+            int first = 0, last = 0;
+            if (!span_of(e, s, t, first, last)) continue;
+            s += static_cast<float>(first - e.x0) * e.ds_dx;
+            t += static_cast<float>(first - e.x0) * e.dt_dx;
+            auto* heights = depth_row(y);
+            auto* pixels = colour_row(y);
+            for (int x = first; x <= last; ++x, s += e.ds_dx, t += e.dt_dx) {
+                const float z = a.z + (b.z - a.z) * s + (c.z - a.z) * t;
+                if (heights[x] > z + (dw.is_turned() ? 4.65f : 2.4f)) continue;  // leave the relief of the posts and beam in front
+                const float along = a.u + (b.u - a.u) * s + (c.u - a.u) * t;
+                const float from = a.v + (b.v - a.v) * s + (c.v - a.v) * t;
+                const float turn = side + along - eye_along, leads = from - eye_out;
+                const float to_floor = (floor - falls * (from - out) - z) / std::min(z - eye_.z + falls * leads, -0.001f);
+                const float to_side = ((turn < 0 ? cut.left : cut.right) - along) / (turn < 0 ? turn - 0.001f : turn + 0.001f);
+                const float distance = std::min(to_floor, to_side);
+                const float deep = std::max(from - out + leads * distance, 0.0f);
+                const float across = along + turn * distance;
+                const bool ground = to_floor < to_side;
+                const float corner = ground ? std::min(across - cut.left, cut.right - across) : z - floor + (z - eye_.z) * distance;
+                const float open = 0.45f + 0.55f * smoothstep(0, 5, corner);
+                const float part = clamp01(deep / end), row = lit ? part : 1 - part;
+                const float shade = mixf(0.11f, 0.24f, smoothstep(0.48f, 0.64f, row)) + smoothstep(0.83f, 0.92f, row) * (ground ? 1.0f : 0.4f);
+                // Keep the near sill in shade. Only a visibly lit room can send light back along its paving.
+                const float sill = lit && ground ? mixf(dw.frame.is_low() ? 0.92f : 0.59f, 1.24f, smoothstep(0, 1, part)) : 0;
+                Colour colour = (ground ? paving : wall) * (std::max(shade, sill) * open);
+                if (lit && !ground) colour = mixc(colour, paving * (0.32f + 0.6f * part), 0.72f);
+                if (stairs && ground) {
+                    const bool ahead = door.down > 0;
+                    const bool right = (door.down > door.across) != (door.status == Door::kEntrance);
+                    const float u = (right ? cut.right - across : across - cut.left) + (ahead ? 14.0f : 1.0f);
+                    const float v = deep + (ahead ? 0.0f : 1.5f), turns = ahead ? 0.11f : 0.42f;
+                    const float step = std::atan2(v, u) / turns;
+                    const float edge = smoothstep(0.72f, 0.90f, fractf(step));
+                    colour = wall * ((0.40f + 0.60f * smoothstep(0.05f, 0.45f, fractf(step)) + edge * 0.7f) *
+                                     std::exp2((ahead ? -0.2f : -0.8f) * std::floor(step)));
+                }
+                pixels[x] = pack_rgb(colour.red, colour.green, colour.blue);
+                // The wall behind a leaf has been cut away, including its depth.
+                heights[x] = -10000.0f;
+            }
+        }
+    }
+
+    Colour floor_at(const WallFrame::Place& foot, const Door& door) {
+        // The first two tiles include the dark skirting. Sample the doorway's own floor just beyond it.
+        const auto sample = project(static_cast<float>(foot.x - 19 * door.across), static_cast<float>(foot.y - 19 * door.down), static_cast<float>(foot.z));
+        const int x = std::clamp(static_cast<int>(sample.x), 1, width_ - 2), y = std::clamp(static_cast<int>(sample.y), 1, rows_ - 2);
+        Colour paving{};
+        for (int j = -1; j <= 1; ++j) {
+            for (int i = -1; i <= 1; ++i) {
+                const uint32_t ink = colour_row(y + j)[x + i];
+                paving = paving + Colour{static_cast<float>(ink & 255), static_cast<float>(ink >> 8 & 255), static_cast<float>(ink >> 16 & 255)};
+            }
+        }
+        return paving * (1.0f / (9 * 255));
+    }
+
+    void draw_leaf(const Doorway& dw, const std::vector<Corner>& corners, bool locked) {
+        // The game normally paints only the current leaf. Read its other variant from those same eight tiles.
+        RoomPicture leaf;
+        leaf.colours.assign_rows(32, 32, 0);
+        leaf.tones.assign_rows(32, 32, OwnTones::kSame);
+        const int columns = dw.is_turned() ? 2 : 4;
+        const int left = dw.frame.side() == WallFrame::kWest ? kTile : 0;
+        const int top = dw.frame.side() == WallFrame::kNorth ? kTile : 0;
+        for (int i = 0; i < 8; ++i) {
+            const int column = i % columns, row = i / columns;
+            const auto tile = static_cast<uint32_t>(DoorOpening::leaf_tile(dw, locked, column, row));
+            for (int y = 0; y < kTile; ++y) {
+                auto* to = leaf.colours.row(static_cast<size_t>(top + row * kTile + y)) + left + column * kTile;
+                for (int x = 0; x < kTile; ++x) to[x] = rooms_.pictures().pixel(tile, x, y);
+            }
+        }
+        page_ = &leaf;
+        page_stride_ = page_height_ = 32;
+        origin_x_ = static_cast<float>(dw.door.x);
+        origin_y_ = static_cast<float>(dw.door.y);
+        for (size_t i = 0; i + 3 < corners.size(); i += 4) {
+            const Corner* q = &corners[i];
+            const auto m = static_cast<Matter::Kind>(q->colour >> 24 & 31);
+            if (m == Matter::kShade) continue;
+            if (StoreyColour::is_known(*q)) {
+                page_ = nullptr;
+                solid(q, StoreyColour::of(*q));
+                page_ = &leaf;
+            } else {
+                const bool told = WoodGrain::is_told(*q);
+                const Corner bare = told ? WoodGrain::without(*q) : *q;
+                const float v_off = std::floor(bare.v / static_cast<float>(Modeller::kPlain)) * static_cast<float>(Modeller::kPlain);
+                // Keep the bevel of the keyhole legible on a side wall where the lock is only a few pixels wide.
+                solid_gain_ = m == Matter::kGold ? 2.65f : m == Matter::kWood ? 0.68f : 1.0f;
+                solid_lit_ = m == Matter::kGold ? 0.85f : 0;
+                face(q, false, 0, v_off, told);
+                solid_gain_ = 1;
+                solid_lit_ = 0;
+            }
+        }
+        page_ = nullptr;
+    }
+
+    void draw_passages(std::vector<PassagePicture>& passages) {
+        for (const auto& dw : room_.doorways) {
+            if (!dw.on_wall) continue;
+            PassagePicture part;
+            part.id = dw.door.id;
+            const Rectangle cut = DoorOpening::bounds(dw, false);
+            Sample points[4];
+            for (int i = 0; i < 4; ++i) {
+                const auto p = dw.frame.at(i % 2 ? cut.right : cut.left, i / 2 ? cut.bottom : cut.top, 0);
+                auto& sample = points[i];
+                sample = project(static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z));
+                sample.u = static_cast<float>(dw.door.aside_of(p.x, p.y));
+                sample.v = static_cast<float>(p.x * dw.door.across + p.y * dw.door.down);
+                include(part.area, sample);
+            }
+            if (!part.area.width || !part.area.height) continue;
+            threshold(dw, part, PassagePicture::kWall);
+            const bool framed = dw.look == DoorLook::kFramed;
+            std::vector<Corner> shutter, lock;
+            if (framed) {
+                ModelSpace space = leaf_space(dw.frame);
+                if (dw.door.gate) space = space.sized({16, DoorLeaf::kHigh, 1.6}, dw.door.scale());
+                for (auto* corners : {&shutter, &lock}) {
+                    Modeller model(space, false, *corners);
+                    build_door_leaf(model, {dw.kind, corners == &lock ? DoorLeaf::kLocked : DoorLeaf::kShutter, dw.frame.looks()});
+                    for (const auto& q : *corners) include(part.area, project(q.x, q.y, q.z));
                 }
             }
-            page_ = saved_page;
+            const Area& a = part.area;
+            std::vector<float> depth(static_cast<size_t>(a.width * a.height));
+            for (int y = 0; y < a.height; ++y) std::copy_n(depth_row(a.y + y) + a.x, a.width, depth.data() + y * a.width);
+            capture(part, PassagePicture::kWall);
+            const auto restore = [&] {
+                for (int y = 0; y < a.height; ++y) {
+                    std::copy_n(depth.data() + y * a.width, a.width, depth_row(a.y + y) + a.x);
+                    std::copy_n(part.pixels[PassagePicture::kWall].data() + y * a.width, a.width, colour_row(a.y + y) + a.x);
+                }
+            };
+            for (auto state : {PassagePicture::kOpen, PassagePicture::kDim, PassagePicture::kShut, PassagePicture::kLocked}) {
+                if (!framed && state >= PassagePicture::kShut) break;
+                draw_way(dw, points[0], points[1], points[3], state == PassagePicture::kOpen);
+                draw_way(dw, points[3], points[2], points[0], state == PassagePicture::kOpen);
+                if (state >= PassagePicture::kShut) draw_leaf(dw, state == PassagePicture::kLocked ? lock : shutter, state == PassagePicture::kLocked);
+                threshold(dw, part, state);
+                capture(part, state);
+                restore();
+            }
+            passages.push_back(std::move(part));
         }
     }
 
@@ -2200,24 +2434,10 @@ void Miniature::background() {
     float x = 0, y = 0;
     int page_width = 0, rows = 0;
     land_anchor(*room_, left_, top_, x, y, page_width, rows);
-    // Track dynamic room states that affect baked surfaces (dark/rain and coarse door leaf lock/shutter category).
-    // Wall sconces are baked across both awake and asleep instances on room entry so region wakeups never trigger rebakes.
-    uint64_t state = (dark_ ? 1u : 0u) | (rain_ ? 2u : 0u);
-    if (!room_->doorways.empty()) {
-        const std::vector<Door> live = rooms_.level().all_doors();
-        for (const Doorway& dw : room_->doorways) {
-            if (!dw.on_wall || dw.look != DoorLook::kFramed) continue;
-            Door::Status st = dw.door.status;
-            for (const Door& d : live) {
-                if (d.id == dw.door.id) { st = d.status; break; }
-            }
-            // Track locked doors (keyholes) in bake_state_, not transient battle shutters (kClosed) so shutter slams never stall mid-room.
-            const uint32_t locked = (st == Door::kLocked || st == Door::kHalfLocked) ? 1u : 0u;
-            state = (state * 1315423911u) ^ (static_cast<uint64_t>(dw.door.id) << 1 | locked);
-        }
-    }
+    const uint32_t state = (dark_ ? 1u : 0u) | (rain_ ? 2u : 0u);
     const bool needs_bake = !land_ || baked_ != serial_ || bake_state_ != state || start_ != x || first_ != y || width_ != page_width || rows_ != rows;
     if (needs_bake) {
+        passages_.clear();
         if (land_) {
             graphics_.remove_texture(std::exchange(land_, 0));
             SdlFlat::before_room(graphics_);
@@ -2229,7 +2449,7 @@ void Miniature::background() {
             serial_ = room_->serial;
         }
         Land surface(rooms_, *room_, eye_, world_, things_, x, y, page_width, rows, dark_, rain_, wall_light_obj_);
-        surface.draw();
+        surface.draw(passages_);
         // Release static room bake meshes and painted floor buffers before allocating `land_` so
         // `land_` lands in freed space and the room retains only live collision/lighting data.
         rooms_.release_bake(*room_);
@@ -2246,6 +2466,28 @@ void Miniature::background() {
         width_ = page_width;
         rows_ = rows;
         surface.upload_and_release(graphics_, land_);
+    }
+    const auto live = room_->doorways.empty() ? std::vector<Door>{} : rooms_.level().doors();
+    for (PassagePicture& part : passages_) {
+        auto wanted = PassagePicture::kWall;
+        if (part.id < 0) {
+            if (!rooms_.level().holes().empty()) wanted = PassagePicture::kOpen;
+        } else {
+            const auto door = std::find_if(live.begin(), live.end(), [&](const Door& d) { return d.id == part.id; });
+            if (door == live.end()) continue;
+            if (!door->secret && !door->veiled && door->status != Door::kCurtain && door->status != Door::kUnused) {
+                if (door->status == Door::kLocked || door->status == Door::kHalfLocked) wanted = PassagePicture::kLocked;
+                else if (door->status == Door::kClosed || door->status == Door::kHalfClosed) wanted = PassagePicture::kShut;
+                if (part.pixels[wanted].empty() || wanted == PassagePicture::kWall) {
+                    const bool lit = door->lit && door->status == Door::kOpen && !dark_ && rooms_.level().can_show_light(door->beyond) &&
+                                     !lighting_.is_lair(door->beyond) && !lighting_.is_camp();
+                    wanted = lit ? PassagePicture::kOpen : PassagePicture::kDim;
+                }
+            }
+        }
+        if (wanted == part.shown) continue;
+        graphics_.fill_texture(land_, part.area, part.pixels[wanted].data());
+        part.shown = wanted;
     }
     const auto saved = graphics_.settings();
     graphics_.set_shader(-1);

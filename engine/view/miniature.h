@@ -43,6 +43,8 @@ struct MiniatureLight {
 }  // namespace beyond
 
 #if defined(__3DS__)
+#include <vector>
+
 #include "view/room_cells.h"
 #include "world/picture.h"
 
@@ -53,6 +55,15 @@ struct RoomModel;
 class Things;
 struct Placing;
 class Lighting;
+
+// A small rectangle of the room texture. Only its changed rows are sent to the chip when a passage changes.
+struct PassagePicture {
+    enum State { kWall, kOpen, kDim, kShut, kLocked, kStates };
+    int id = -1;  // the castle breach has no ordinary door
+    Area area;
+    std::array<std::vector<uint32_t>, kStates> pixels;
+    State shown = kWall;
+};
 
 class Miniature {
 public:
@@ -92,7 +103,8 @@ private:
     MiniatureLight light_;
     const TileMapThing* maps_[RoomTiles::kMaps]{};
     int land_ = 0, baked_ = -1, floor_ = -1, serial_ = -1;
-    uint64_t bake_state_ = 0;
+    uint32_t bake_state_ = 0;
+    std::vector<PassagePicture> passages_;
     float start_ = 0, first_ = 0;
     int width_ = 0, rows_ = 0;
     bool drawn_ = false;
