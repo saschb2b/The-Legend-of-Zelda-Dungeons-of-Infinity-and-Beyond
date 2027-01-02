@@ -2,6 +2,10 @@
 // picture.
 #pragma once
 
+#if defined(__3DS__)
+#include <algorithm>
+#include <memory>
+#endif
 #include <cstdint>
 #include <vector>
 
@@ -25,8 +29,14 @@ public:
     void set_doors(std::vector<Door> doors) { doors_ = std::move(doors); }  // through which one sees its walls open
     void stand_in_stone() { in_stone_ = true; }  // The room has solid stone around it, as high as its low walls (wall_mass.h)
     void spare_hidden() { spares_ = true; }      // What an eye above never sees of the walls of a house goes into Relief::hidden.
+    Relief outline();  // the same walls and steps, without making the meshes or their materials
     bool step();  // false if nothing was left to do
+#if defined(__3DS__)
+    void use_chunks() { relief_.chunked = true; }
+    Relief take();
+#else
     Relief take() { return std::move(relief_); }
+#endif
 
 private:
     using Tiles = std::vector<uint8_t>;
@@ -35,6 +45,10 @@ private:
         Relief::Pass pass;
         Tiles only, over;  // these tiles, and those with a wall that stands over the player
         std::vector<Corner> under, level, steep;
+#if defined(__3DS__)
+        Relief::CornerChunks under_chunks, level_chunks, steep_chunks;
+        bool use_chunks = false;
+#endif
         std::unique_ptr<WallFaces> own, lower;  // write into them
         struct End { size_t under, level, steep; };
         std::vector<End> ends;                  // of the parts
@@ -42,6 +56,8 @@ private:
     };
 
     void look_around();
+    void lower_walls();
+    void raise_walls();
     bool is_only_lower() const;
     bool is_buried(int column, int row) const;
     bool is_doorway(int column, int row, bool across) const;
@@ -75,6 +91,12 @@ private:
     }
 
     Relief relief_;
+#if defined(__3DS__)
+    Relief::CornerChunks corners_;
+    size_t corner_count() const { return corners_.size(); }
+#else
+    size_t corner_count() const { return relief_.corners.size(); }
+#endif
     CellGrid given_;
     CellGrid closed_;                 // with the doorways as walls
     std::vector<Door> doors_;

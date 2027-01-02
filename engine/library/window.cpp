@@ -11,7 +11,16 @@ namespace beyond {
 namespace {
 
 Value flat_only(Call&) {
-#if defined(BEYOND_SDL_FLAT)
+#if defined(BEYOND_SDL_FLAT) && !defined(__3DS__)
+    return true;
+#else
+    return false;
+#endif
+}
+
+// This target has a fixed quality and uses the same HD-2D HUD.
+Value compact_hd(Call&) {
+#if defined(__3DS__)
     return true;
 #else
     return false;
@@ -198,6 +207,7 @@ const Function window_functions[] = {
     {"window_enable_borderless_fullscreen", 1, 1, do_nothing},
     {"window_set_showborder", 1, 1, do_nothing},
     {"NovaWindow_FlatOnly", 0, 0, flat_only},
+    {"NovaWindow_CompactHD", 0, 0, compact_hd},
     {"NovaWindow_SlowDriver", 0, 0, slow_driver},
     {"NovaWindow_Calm", 0, 0, calm},
     {"NovaWindow_Choice", 0, 0, choice},

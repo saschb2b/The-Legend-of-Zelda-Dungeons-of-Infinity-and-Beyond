@@ -1,0 +1,1 @@
+- **New Nintendo 3DS, New 3DS XL and New 2DS XL now show every room in HD-2D.** Figures stand upright on raised floors, with shadows underfoot and light spilling from lamps. Tap the map to open it on the upper screen, or use the stylus to change gear while you play.

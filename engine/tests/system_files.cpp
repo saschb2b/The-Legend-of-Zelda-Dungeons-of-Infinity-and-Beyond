@@ -28,6 +28,16 @@
 using namespace beyond;
 namespace fs = std::filesystem;
 
+namespace beyond {
+#if defined(__3DS__)
+struct FilesTestAccess {
+    static void deny_thread(Files& files) { files.allow_async_thread_ = false; }
+    static size_t cache_bytes(const Files& files) { return files.cache_bytes_; }
+    static bool save_dir_known(const Files& files) { return files.save_dir_known_; }
+};
+#endif
+}  // namespace beyond
+
 namespace {
 
 Bytes bytes_of(const std::string& text) { return {reinterpret_cast<const uint8_t*>(text.data()), text.size()}; }
@@ -533,6 +543,146 @@ void check_seal(const fs::path& root) {
     check(files.write("kept.txt", bytes_of("another"), error) && read(files, "kept.txt") == "another", "until it is open again");
 }
 
+// Deferred quiet settings writes (3DS) must preserve Files::settle failure, retry, durable rename ordering, bounds and clean shutdown.
+void check_quiet_settle(const fs::path& root) {
+    const fs::path game = root / "game8", saves = root / "saves8";
+    make(game / "game.droid", "");
+    std::string error;
+
+    // Rapid repeated writes across case variants and clean shutdown without an explicit settle().
+    {
+        Files files;
+        check(files.open(game.string(), saves.string(), error), "quiet: open");
+        for (int i = 0; i < 40; ++i) {
+            const char* opt = (i % 2 == 0) ? "options.ini" : "OPTIONS.INI";
+            const char* menu = (i % 2 == 0) ? "nova-menu.ini" : "NOVA-MENU.INI";
+            const std::string opt_val = "opt=" + std::to_string(i);
+            const std::string menu_val = "menu=" + std::to_string(i);
+            check(files.write(opt, bytes_of(opt_val), error) && files.write(menu, bytes_of(menu_val), error), "quiet: rapid write");
+            check(files.settle_quiet(error), "quiet: rapid settle_quiet");
+            check(read(files, "options.ini") == opt_val && read(files, "nova-menu.ini") == menu_val, "quiet: game sees latest");
+        }
+        check(files.exists("options.ini") && files.exists("nova-menu.ini"), "quiet: exists while queued");
+        check_same(list(files.find("*.ini", false)), "nova-menu.ini options.ini ", "quiet: find while queued");
+    }
+    check_same(text_of(saves / "options.ini"), "opt=39", "quiet: shutdown flushes options.ini");
+    check_same(text_of(saves / "nova-menu.ini"), "menu=39", "quiet: shutdown flushes nova-menu.ini");
+    check(count_files(saves) == 2, "quiet: no leftover temp or duplicate case files");
+
+    // Mixed batches, deletes, renames, player files and non-settings files stay on the synchronous durable path.
+    {
+        Files files;
+        check(files.open(game.string(), saves.string(), error), "quiet: reopen");
+        check(files.write("Users", bytes_of("p1"), error) && files.write("options.ini", bytes_of("o1"), error) && files.settle_quiet(error), "quiet: mixed batch");
+        check(text_of(saves / "Users") == "p1" && text_of(saves / "options.ini") == "o1", "quiet: mixed batch is immediately durable");
+        check(files.write("other.txt", bytes_of("x"), error) && files.settle_quiet(error), "quiet: non-settings write");
+        check_same(text_of(saves / "other.txt"), "x", "quiet: non-settings is immediately durable");
+        check(files.write("sub/options.ini", bytes_of("sub"), error) && files.settle_quiet(error), "quiet: subfolder write");
+        check_same(text_of(saves / "sub/options.ini"), "sub", "quiet: subfolder is immediately durable");
+        check(files.write("options.ini", bytes_of("to_delete"), error) && files.settle_quiet(error), "quiet: queue before delete");
+        check(files.remove("options.ini", error) && files.settle_quiet(error), "quiet: delete drains synchronously");
+        check(!fs::exists(saves / "options.ini") && !files.exists("options.ini"), "quiet: deleted on disk immediately");
+
+        // Durable rename ordering: old file stays on disk if new target fails to write, then completes on retry.
+        check(files.write("options.ini", bytes_of("keep_me"), error) && files.settle_quiet(error), "quiet: queue before rename");
+        fs::create_directory(saves / "options.bak.new");
+        check(files.rename("options.ini", "options.bak", error), "quiet: rename queued");
+        error.clear();
+        check(!files.settle_quiet(error) && !error.empty(), "quiet: blocked rename fails");
+        check(fs::exists(saves / "options.ini") && text_of(saves / "options.ini") == "keep_me" && !fs::exists(saves / "options.bak"),
+              "quiet: old file survives failed rename");
+        fs::remove(saves / "options.bak.new");
+        files.try_again();
+        check(files.settle_quiet(error), "quiet: rename succeeds on retry");
+        check(!fs::exists(saves / "options.ini") && text_of(saves / "options.bak") == "keep_me", "quiet: rename completed cleanly");
+    }
+
+#if !defined(_WIN32)
+    // Failure, non-suppression of retries by cache, and recovery after read-only failure.
+    if (geteuid() != 0) {
+        const fs::path saves_fail = root / "saves8_fail";
+        Files files;
+        check(files.open(game.string(), saves_fail.string(), error), "quiet fail: open");
+        check(files.write("nova-menu.ini", bytes_of("v1"), error) && files.settle(error), "quiet fail: seed v1");
+        fs::permissions(saves_fail, fs::perms::owner_read | fs::perms::owner_exec);
+        check(files.write("nova-menu.ini", bytes_of("v2"), error), "quiet fail: write v2");
+        error.clear();
+        const bool quiet_ok = files.settle_quiet(error);
+        const bool drain_ok = files.settle(error);
+        check((!quiet_ok || !drain_ok) && !error.empty(), "quiet fail: reports write error on drain");
+        check_same(text_of(saves_fail / "nova-menu.ini"), "v1", "quiet fail: disk keeps v1");
+        check_same(read(files, "nova-menu.ini"), "v2", "quiet fail: game still reads v2");
+        check(files.settle(error), "quiet fail: nobody retries without try_again or new change");
+        fs::permissions(saves_fail, fs::perms::owner_all);
+        files.try_again();
+        check(files.settle(error) && text_of(saves_fail / "nova-menu.ini") == "v2", "quiet fail: retry writes v2 (cache did not suppress)");
+
+        // Same retry check when writing identical bytes via settle_quiet after an async failure.
+        fs::permissions(saves_fail, fs::perms::owner_read | fs::perms::owner_exec);
+        check(files.write("nova-menu.ini", bytes_of("v3"), error), "quiet fail: write v3");
+        error.clear();
+        const bool q2 = files.settle_quiet(error);
+        const bool d2 = files.settle(error);
+        check((!q2 || !d2) && !error.empty(), "quiet fail: v3 fails");
+        check_same(text_of(saves_fail / "nova-menu.ini"), "v2", "quiet fail: disk keeps v2");
+        fs::permissions(saves_fail, fs::perms::owner_all);
+        check(files.write("nova-menu.ini", bytes_of("v3"), error) && files.settle_quiet(error) && files.settle(error), "quiet fail: rewrite v3 succeeds");
+        check_same(text_of(saves_fail / "nova-menu.ini"), "v3", "quiet fail: disk now has v3");
+    }
+#endif
+
+#if defined(__3DS__)
+    // Thread-creation failure falls back to the synchronous durable path cleanly.
+    {
+        const fs::path saves_fb = root / "saves8_fb";
+        Files files;
+        check(files.open(game.string(), saves_fb.string(), error), "quiet fb: open");
+        FilesTestAccess::deny_thread(files);
+        check(files.write("options.ini", bytes_of("sync_fb"), error) && files.settle_quiet(error), "quiet fb: write succeeds synchronously");
+        check_same(text_of(saves_fb / "options.ini"), "sync_fb", "quiet fb: immediately on disk");
+#if !defined(_WIN32)
+        if (geteuid() != 0) {
+            fs::permissions(saves_fb, fs::perms::owner_read | fs::perms::owner_exec);
+            error.clear();
+            check(files.write("options.ini", bytes_of("blocked"), error) && !files.settle_quiet(error) && !error.empty(), "quiet fb: fails synchronously");
+            check(text_of(saves_fb / "options.ini") == "sync_fb" && read(files, "options.ini") == "blocked", "quiet fb: preserves old disk and new memory");
+            fs::permissions(saves_fb, fs::perms::owner_all);
+            files.try_again();
+            check(files.settle_quiet(error) && text_of(saves_fb / "options.ini") == "blocked", "quiet fb: recovers on retry");
+        }
+#endif
+    }
+
+    // Cache byte bound and directory-entry count bound.
+    {
+        const fs::path saves_bound = root / "saves8_bound";
+        Files files;
+        check(files.open(game.string(), saves_bound.string(), error), "quiet bound: open");
+        for (int i = 0; i < 6; ++i) {
+            const std::string name = "blob_" + std::to_string(i);
+            const std::string payload(60 * 1024, static_cast<char>('a' + i));
+            check(files.write(name, bytes_of(payload), error) && files.settle(error), "quiet bound: write blob");
+            check(FilesTestAccess::cache_bytes(files) <= 256 * 1024, "quiet bound: cache bytes stay within limit");
+        }
+        for (int i = 0; i < 6; ++i) {
+            const std::string name = "blob_" + std::to_string(i);
+            const std::string expected(60 * 1024, static_cast<char>('a' + i));
+            check(read(files, name.c_str()) == expected, "quiet bound: evicted blob still reads identically");
+            check(FilesTestAccess::cache_bytes(files) <= 256 * 1024, "quiet bound: cache bytes bounded after read");
+        }
+
+        const fs::path saves_many = root / "saves8_many";
+        for (int i = 0; i < 260; ++i) make(saves_many / ("f_" + std::to_string(i)), std::to_string(i));
+        Files many;
+        check(many.open(game.string(), saves_many.string(), error), "quiet bound: open many");
+        check(!FilesTestAccess::save_dir_known(many), "quiet bound: oversized folder disables directory cache");
+        check_same(read(many, "f_259"), "259", "quiet bound: reads still work without directory cache");
+        check(many.write("options.ini", bytes_of("many_ok"), error) && many.settle_quiet(error) && text_of(saves_many / "options.ini") == "many_ok",
+              "quiet bound: settle_quiet falls back synchronously when directory cache is disabled");
+    }
+#endif
+}
+
 }  // namespace
 
 int main(int count, char** arguments) {
@@ -552,6 +702,7 @@ int main(int count, char** arguments) {
         check_listed(root);
         check_seal(root);
         check_players(root);
+        check_quiet_settle(root);
 #if !defined(_WIN32)
         check_failures(root);
 #endif

@@ -55,7 +55,63 @@ struct GroundPlan {
     };
     std::vector<Drip> drips;
     std::vector<GroundTrace> traces;     // what else has happened there
+#if defined(__3DS__)
+    // Stores the drawn floor pixels in 64 KiB chunks (multiple of kTile = 8 so every 8-pixel tile
+    // row stays contiguous) to avoid 1 MiB contiguous allocations on New 3DS.
+    struct DrawnChunks {
+        static constexpr size_t kChunk = 16384;  // 64 KiB
+        std::vector<std::unique_ptr<uint32_t[]>> chunks;
+        size_t total = 0;
+
+        DrawnChunks() = default;
+        DrawnChunks(DrawnChunks&&) noexcept = default;
+        DrawnChunks& operator=(DrawnChunks&&) noexcept = default;
+        DrawnChunks(const DrawnChunks& other) : total(other.total) {
+            chunks.reserve(other.chunks.size());
+            for (size_t i = 0; i < other.chunks.size(); ++i) {
+                const size_t n = std::min(kChunk, total - i * kChunk);
+                auto block = std::make_unique<uint32_t[]>(n);
+                std::copy_n(other.chunks[i].get(), n, block.get());
+                chunks.push_back(std::move(block));
+            }
+        }
+        DrawnChunks& operator=(const DrawnChunks& other) {
+            if (this != &other) *this = DrawnChunks(other);
+            return *this;
+        }
+        bool empty() const { return total == 0; }
+        size_t size() const { return total; }
+        void clear() {
+            std::vector<std::unique_ptr<uint32_t[]>>().swap(chunks);
+            total = 0;
+        }
+        void assign(size_t count, uint32_t value) {
+            clear();
+            total = count;
+            chunks.reserve((count + kChunk - 1) / kChunk);
+            for (size_t pos = 0; pos < count; pos += kChunk) {
+                const size_t n = std::min(kChunk, count - pos);
+                auto block = std::make_unique<uint32_t[]>(n);
+                std::fill_n(block.get(), n, value);
+                chunks.push_back(std::move(block));
+            }
+        }
+        void resize(size_t count) { assign(count, 0); }
+        uint32_t& operator[](size_t index) { return chunks[index / kChunk][index % kChunk]; }
+        const uint32_t& operator[](size_t index) const { return chunks[index / kChunk][index % kChunk]; }
+        bool operator==(const DrawnChunks& other) const {
+            if (total != other.total) return false;
+            for (size_t i = 0; i < chunks.size(); ++i) {
+                const size_t n = std::min(kChunk, total - i * kChunk);
+                if (!std::equal(chunks[i].get(), chunks[i].get() + n, other.chunks[i].get())) return false;
+            }
+            return true;
+        }
+    };
+    DrawnChunks drawn;                   // what the game draws, of every pixel, red in the lowest byte
+#else
     std::vector<uint32_t> drawn;         // what the game draws, of every pixel, red in the lowest byte
+#endif
     std::vector<uint8_t> grounds;        // and what that is: GroundStyle::Kind
     std::vector<uint32_t> upon;          // The blood and the bones that lie on it, as they are drawn, and thin paint. Empty: there is nothing
     std::vector<float> snow;             // and how high snow lies (ground_snow.h). Empty: there is none

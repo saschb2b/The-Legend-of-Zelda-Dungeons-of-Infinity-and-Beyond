@@ -668,7 +668,14 @@ Vertex* Graphics::collect(Command::Kind kind, int texture, uint32_t count) {
     // A corner in the list of triangles has 16 bits, so a command stays within a stretch of 65536 vertices.
     constexpr uint32_t kStretch = 4 * kMostQuads;
     // Whoever builds a floor draws some 100,000 tiles in one go. In parts they need a tenth of the memory, here and in the graphics chip.
-    if (used_ + count > 2 * kStretch && recorded_.empty() && recordings_.empty() && rest_goes_ == kNoRest) submit();
+#if defined(__3DS__)
+    // Floor generation draws the whole dungeon map one pixel at a time. Submit in
+    // the space already allocated at startup instead of growing to 131072 corners.
+    constexpr uint32_t kBatch = kMostQuads;
+#else
+    constexpr uint32_t kBatch = 2 * kStretch;
+#endif
+    if (used_ + count > kBatch && recorded_.empty() && recordings_.empty() && rest_goes_ == kNoRest) submit();
     const int slot = readable(texture);
     std::vector<Command>& commands = noted();
     const bool joins = !changed_ && slot == state_.textures[0] && commands.size() > barrier_ && commands.back().kind == kind;

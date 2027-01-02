@@ -4,6 +4,10 @@
 
 #include <SDL.h>
 
+#if defined(BEYOND_CTR_GRAPHICS)
+#include "../platforms/3ds/accelerator.h"
+#endif
+
 namespace beyond {
 
 namespace {
@@ -46,6 +50,9 @@ void Screen::clear() {
 
 Pixels Screen::read() {
     begin();
+#if defined(BEYOND_CTR_GRAPHICS)
+    ctr::resolve(0, nullptr);
+#endif
     Pixels pixels{window_->whole_width(), window_->whole_height(), {}};
     pixels.rgba.resize(4 * static_cast<size_t>(pixels.width) * static_cast<size_t>(pixels.height));
     SDL_RenderReadPixels(display(), nullptr, SDL_PIXELFORMAT_RGBA32, pixels.rgba.data(), pixels.width * 4);

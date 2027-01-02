@@ -45,15 +45,22 @@ function NovaLantern_Step() {
         return;
     }
     var side = NovaThird_Seen(Facing);  // as he is drawn
-    var was = LanternWas, now = {x: x, y: y, across: 0, down: 0, side: side, doing: State, lights: instance_exists(oLampFlame)};
+    var was = LanternWas, now = {x: x, y: y, across: undefined, down: 0, side: side, doing: State, lights: instance_exists(oLampFlame)};
     LanternWas = now;
     if (was == undefined) return;
     var out = NovaLantern_Out(side), kick = 0;
     if (abs(x - was.x) < 8 && abs(y - was.y) < 8) {  // else he was put somewhere else
         var went = NovaThird_SeenWay(x - was.x, y - was.y);
+        if (was.across == undefined) {
+            now.across = went[0];
+            now.down = went[1];
+            return;
+        }
         now.across = lerp(was.across, went[0], 0.5);  // He goes by whole pixels, not by the same number in every step
         now.down = lerp(was.down, went[1], 0.5);
         kick = (was.across - now.across) * 0.42 + abs(was.down - now.down) * 0.37 * out;
+    } else {
+        now.across = 0;
     }
     if (side != was.side) kick += 0.55 * out;
     if (State != was.doing && NovaLantern_IsSudden(State)) kick += 0.6 * out;

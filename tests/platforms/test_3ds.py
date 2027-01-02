@@ -36,7 +36,7 @@ def sample():
     return header + struct.pack('<6I', 1, 0, 0, 0, 0, 0) + bytes(16) + smdh
 
 
-def installer(pack, icon, version):
+def installer(pack, icon, version, *, network=True, ssl=True):
     """Keep the offsets of the single-title CIA, with synthetic payloads and no game data."""
     app = bytearray(0xc00)
     for i, (name, data) in enumerate(((b'.code', b'program' + pack), (b'banner', b'CBMD'), (b'icon', icon), (b'logo', b'logo'))):
@@ -47,6 +47,9 @@ def installer(pack, icon, version):
     struct.pack_into('<4sIQ', app, 0x100, b'NCCH', len(app) // 512, title)
     struct.pack_into('<Q', app, 0x118, title)
     struct.pack_into('<Q', app, 0x400, title)
+    if network:
+        struct.pack_into('<2Q', app, 0x240, 0x0004013000002e02, 0x0004013000002f02)
+    struct.pack_into('<8s8s', app, 0x450, b'soc:U', b'ssl:C' if ssl else b'')
     struct.pack_into('<II', app, 0x1a0, 5, len(app) // 512 - 5)
     app[0x150:0x15a] = b'CTR-H-DOIB'
     head = bytearray(0x3900)
@@ -66,7 +69,8 @@ class ThreeDSTests(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.path = Path(work.name) / PORT['ASSET']
         self.files = {PORT['PROGRAM']: sample(), 'README.txt': b'Install', 'LICENSE.txt': b'GPL-3.0'}
-        self.additions = {name: b'example' for name in ('additions.txt', 'base/sprites.txt', 'levels/data/data_d', 'levels/data/data_r')}
+        self.additions = {name: b'example' for name in ('additions.txt', 'setup/scene.png', 'base/sprites.txt', 'levels/data/data_d', 'levels/data/data_r')}
+        self.additions.update(dict.fromkeys(PORT['models'](), b'model'))
         self.files[PORT['PACK']] = archive(self.additions)
         self.sign()
 
@@ -104,10 +108,34 @@ class ThreeDSTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 PORT['check_cia'](cia, self.path, VERSION)
 
+    def test_home_menu_needs_services_for_setup(self):
+        cia = self.path.with_name(PORT['CIA'])
+        for missing in ('network', 'ssl'):
+            with self.subTest(missing=missing):
+                cia.write_bytes(installer(self.files[PORT['PACK']], sample()[-0x36c0:], 0x0c00, **{missing: False}))
+                with self.assertRaisesRegex(ValueError, 'network services'):
+                    PORT['check_cia'](cia, self.path, VERSION)
+
     def test_rules_in_the_manifest_match_the_artifact(self):
         self.path.with_name('rules.txt').write_text('12345678\n')
         with self.assertRaisesRegex(ValueError, 'rules'):
             self.check()
+
+    def test_title_needs_the_forest(self):
+        del self.additions['setup/scene.png']
+        self.files[PORT['PACK']] = archive(self.additions)
+        self.sign()
+        with self.assertRaisesRegex(ValueError, 'Missing'):
+            self.check()
+
+    def test_runtime_models(self):
+        declared = {line[5:] for line in (ROOT / 'game/additions.txt').read_text(encoding='utf-8').splitlines() if line.startswith('file models/')}
+        self.assertEqual(PORT['models'](), declared)
+        for missing in ('models/temple/idol.glb', 'models/palette.json'):
+            self.files[PORT['PACK']] = archive({name: data for name, data in self.additions.items() if name != missing})
+            self.sign()
+            with self.assertRaisesRegex(ValueError, 'Missing or repeated additions'):
+                self.check()
 
     def test_no_player_data_or_unexpected_files(self):
         for extra in ('3ds/beyond/zeldadoi.zip', '3ds/beyond/zeldadoi.port', '3ds/beyond/savedata/Users', '../other'):
@@ -115,7 +143,7 @@ class ThreeDSTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Unexpected files'):
                 self.check()
             del self.files[extra]
-        for extra in ('data.win', 'sounds/Music_Level.ogg', '../pack', 'touch/controls.png', 'models/hero.glb'):
+        for extra in ('data.win', 'sounds/Music_Level.ogg', '../pack', 'touch/controls.png', 'setup/controls.png', 'models/hero.glb', 'models/temple/hero.glb'):
             self.files[PORT['PACK']] = archive({**self.additions, extra: b'wrong'})
             self.sign()
             with self.assertRaisesRegex(ValueError, 'Unexpected file in beyond.pack'):

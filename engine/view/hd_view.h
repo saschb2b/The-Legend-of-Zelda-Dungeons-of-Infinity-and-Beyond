@@ -54,6 +54,7 @@
 namespace beyond {
 
 class FlatKinds;
+class Miniature;
 class Kinds;
 class World;
 
@@ -236,12 +237,13 @@ public:
     bool draw_around(const Rectangle& window);
     bool fills_window() const { return is_drawn_around_; }  // whether it has done so in this picture
     // Whether the window shows more of the world around the game's picture. Before the game begins: whether one with room for it would.
-    bool goes_on() const { return on_ ? scene_.camera.sides() != TiltedCamera::Sides() : global(wanted_, 0) > 0.5 && wants_around(); }
+    bool goes_on() const { return on_ ? scene_.camera.sides() != TiltedCamera::Sides() : wants_hd() && wants_around(); }
     bool is_full_view() const { return global(extended_view_, 0) < 0.5; }  // the opening flight uses the same focus and edge light
     // Whether the computer has time for all that the present window could show there.
     bool has_time_around() const;
 
 private:
+    bool wants_hd() const;
     Picture::Other own_part();
     void open(Quality quality);
     void open_canvases(Quality quality, bool is_other_shape);
@@ -325,6 +327,9 @@ private:
     ArcadeScenes games_;
     StoreyWalker walker_;
     Things things_;
+#if defined(__3DS__)
+    std::unique_ptr<Miniature> miniature_;
+#endif
     Draughts draughts_;
     Lighting lighting_;
     Staging staging_;
@@ -438,7 +443,9 @@ private:
     std::vector<Drawn> pieces_;         // what a thing drew, before it began to cover the picture
     // Only there once somebody has asked what the pixels are:
     std::unique_ptr<Kinds> kinds_;
+#if !defined(__3DS__)
     std::unique_ptr<FlatKinds> flat_kinds_;
+#endif
     bool shows_kinds_ = false;
     bool keeps_still_ = false;
 };

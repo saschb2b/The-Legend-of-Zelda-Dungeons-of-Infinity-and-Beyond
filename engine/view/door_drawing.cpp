@@ -5,6 +5,7 @@
 
 #include "view/all_around.h"
 #include "view/closed_walls.h"
+#include "view/door_opening.h"
 #include "view/gate_arch.h"
 #include "view/gate_vault.h"
 #include "view/hangings.h"
@@ -19,8 +20,11 @@ namespace beyond {
 
 namespace {
 
-// Of the drawing of a door: from one side of the opening to the other, and down to the floor.
-constexpr double kLeft = 5.5, kRight = 26.5, kOver = 7, kOverAside = 5, kOverLow = 4, kBelow = 24.2;
+using DoorOpening::kLeft;
+using DoorOpening::kRight;
+using DoorOpening::kOver;
+using DoorOpening::kOverLow;
+using DoorOpening::kBelow;
 
 // Turns around an axis through a place. `axis` is one long.
 Matrix turned(const Vector& place, const Vector& axis, double angle) {
@@ -48,12 +52,6 @@ Matrix narrowed(const Vector& place, double size) {
     return matrix;
 }
 
-// The tiles of a leaf in the sheet: the first of them for each wall.
-struct Tiles {
-    int column, line;
-};
-constexpr Tiles kShutters[] = {{70, 4}, {78, 4}, {78, 0}, {82, 0}}, kLocks[] = {{86, 0}, {86, 4}, {90, 0}, {94, 0}};
-constexpr int kKindsTop = 4, kKindRows = 6;
 constexpr char kLeaves = 0;  // its address stands for them among the models on walls
 
 // Only the parts that can move, and the plane in the opening. The vault itself can be in sight long after its mouth has gone.
@@ -128,7 +126,6 @@ void DoorDrawing::lay(const Atlas& atlas, Structure& structure, bool upper) {
         if (!begun) atlas.use(graphics_, Atlas::kOverhead);
         begun = true;
         const WallFrame::Side side = doorway.frame.side();
-        const Tiles& first = (leaf->motion.is_locked() ? kLocks : kShutters)[side];
         // All of its drawing but the beam
         const bool turned = doorway.is_turned();
         const int columns = turned ? 2 : 4, rows = 6 - columns;
@@ -136,7 +133,7 @@ void DoorDrawing::lay(const Atlas& atlas, Structure& structure, bool upper) {
         structure.leave(Atlas::kOverhead, {static_cast<float>(left), static_cast<float>(top), static_cast<float>(left + columns * kTile), static_cast<float>(top + rows * kTile)});
         for (int at = 0; at < columns * rows; at++) {
             const int column = at % columns, row = at / columns;
-            const int number = (kKindsTop + doorway.kind * kKindRows + first.line + row) * Sheet::kColumns + first.column + column;
+            const int number = DoorOpening::leaf_tile(doorway, leaf->motion.is_locked(), column, row);
             float u[4], v[4];
             if (!set->find(static_cast<uint32_t>(number), 0, u, v)) continue;
             const float x = static_cast<float>(left + column * kTile), y = static_cast<float>(top + row * kTile), tile = static_cast<float>(kTile);
@@ -383,12 +380,7 @@ void DoorDrawing::draw_model(const Frame& frame, const RoomModel& room, const Do
 
 void DoorDrawing::draw_opening(const Frame& frame, const Doorway& doorway) {
     put(graphics_, "Stands", {static_cast<float>(doorway.door.x), static_cast<float>(doorway.door.y), 0});
-    // Along the wall the eye behind the player looks in over its upper edge as soon as the lintel has gone, so there it reaches behind the stones as well.
-    const Door& door = doorway.door;
-    const double high = door.gate ? doorway.frame.at(16, 0, 0).z - doorway.frame.at(16, Door::kDeep, 0).z : kWallHeight;
-    const double over = door.gate ? Door::kDeep * (1 - (gate_high(door.scale()) + 1) / high) : doorway.frame.is_aside() ? kOverAside : doorway.frame.is_low() ? kOverLow : AllAround::is_on() ? kOverAside : kOver;
-    const double half = gate_cut(door.scale()), left = door.gate ? 16 - half : kLeft, right = door.gate ? 16 + half : kRight;
-    const WallMeshes::Mesh& mesh = meshes_.opening(doorway.frame, {static_cast<float>(left), static_cast<float>(over), static_cast<float>(right), static_cast<float>(kBelow)});
+    const auto& mesh = meshes_.opening(doorway.frame, DoorOpening::bounds(doorway, AllAround::is_on()));
     graphics_.draw_mesh(mesh.number, 0, mesh.faces(), frame.flat);
 }
 

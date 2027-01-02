@@ -41,8 +41,13 @@ public:
 
     // Of every pixel, row by row, with a tile more on every side: its colour with red in the lowest byte, the hand of it (skin_hands.h), the map
     // that it comes from, how much darker it is in the middle of a line there, and how bright it is compared with the drawing.
+#if defined(__3DS__)
+    ColourBands colours;
+    ByteBands hands, maps, lines, tones;
+#else
     std::vector<uint32_t> colours;
     std::vector<uint8_t> hands, maps, lines, tones;
+#endif
     size_t stride() const { return stride_; }
     // The first pixel of a tile of the room
     size_t corner(int column, int row) const { return static_cast<size_t>((row - side_.row + 1) * kTile) * stride_ + static_cast<size_t>((column - side_.column + 1) * kTile); }
@@ -70,7 +75,11 @@ private:
     OwnTones own_;
     std::vector<Tile> tiles_;
     ThingTiles things_;
+#if defined(__3DS__)
+    ByteBands seams_;
+#else
     std::vector<uint8_t> seams_;
+#endif
     std::vector<bool> moving_;
     Side side_;
     size_t stride_ = 0;

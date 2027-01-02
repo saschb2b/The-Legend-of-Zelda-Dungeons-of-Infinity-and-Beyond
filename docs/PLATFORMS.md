@@ -9,7 +9,7 @@ There is one file for each system, below the text of each [release](https://gith
 | [macOS](#macos) | `Dungeons-of-Infinity-and-Beyond-macOS.dmg` | macOS 10.15 or newer, Apple's processor or Intel's |
 | [Linux and Steam Deck](#linux-and-steam-deck) | `Dungeons-of-Infinity-and-Beyond-Linux.AppImage` | x86-64, a system from 2020 or newer |
 | [Android](#android) | `Dungeons-of-Infinity-and-Beyond-Android.apk` | 64-bit Android 7 or newer |
-| [New Nintendo 3DS](#new-nintendo-3ds) | `Dungeons-of-Infinity-and-Beyond-3DS.cia` or `Dungeons-of-Infinity-and-Beyond-3DS.zip` when available | New 3DS, New 3DS XL or New 2DS XL, FBI or Homebrew Launcher and your original game |
+| [New Nintendo 3DS](#new-nintendo-3ds) | `Dungeons-of-Infinity-and-Beyond-3DS.cia` or `Dungeons-of-Infinity-and-Beyond-3DS.zip` when available | New 3DS, New 3DS XL or New 2DS XL, FBI or Homebrew Launcher, Wi-Fi or the PortMaster ZIP |
 | [Nintendo Switch](#nintendo-switch) | `Dungeons-of-Infinity-and-Beyond-Switch.nro` | A console with Atmosphère, 150 MB on the SD card |
 | [PlayStation Vita](#playstation-vita) | `Dungeons-of-Infinity-and-Beyond-Vita.vpk` when listed | Homebrew, a copy of the original game and a memory card |
 | [Wii U](WIIU.md) | `Dungeons-of-Infinity-and-Beyond-WiiU.zip` when available | Aroma, SD card and your copy of the original game. Experimental |
@@ -71,9 +71,11 @@ You can play upright or across. Connecting a controller hides the [touch buttons
 
 ## New Nintendo 3DS
 
-**Experimental and offline.** Both versions still need a test on a console. The original 3DS, 3DS XL and 2DS have too little memory. Back up your SD card before installing.
+**Experimental.** Back up your SD card before installing. The original 3DS, 3DS XL and 2DS have too little memory.
 
-Copy the [PortMaster download](#without-a-network) to **`/3ds/beyond/zeldadoi.zip`** on the SD card. Leave it zipped. Create the folder if needed and leave 100 MiB free after copying. The first start checks the game files and makes `zeldadoi.port`. If you have that file already, keep it and skip this step.
+**First start.** Leave 100 MiB free on the card. With Wi-Fi on, the game downloads about 44 MiB from PortMaster once and checks the files. Watch the lower screen for progress. **B** cancels setup. If the download fails, check the connection and system date, then press **A** to retry. You can play offline after setup.
+
+**Without Wi-Fi.** Copy the unopened [PortMaster download](#without-a-network) to **`/3ds/beyond/zeldadoi.zip`**. Create the folder if needed. Keep 100 MiB free after copying. The launcher tries this ZIP before Wi-Fi. Once setup finishes you can move the ZIP back to your computer. If you already have `zeldadoi.port`, keep it and skip setup.
 
 **For version 3.4.0 and earlier**, open the [December 2024 ZIP](#without-a-network) and copy `zeldadoi/zeldadoi.port` into `/3ds/beyond/`. Leave the .port file packed. If you see `gamedata.gz` instead, you have the newer ZIP. Renaming that file will not work.
 
@@ -82,7 +84,9 @@ For **3.3.1**, use the CIA if available. The original ZIP can run out of memory 
 - **HOME Menu.** On another device, open [Downloads](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) and select **New Nintendo 3DS**. If the release has a CIA, choose **Remote Install → Scan QR Code** in FBI on your console and scan the code. You can also download the CIA and install it from the SD card. The CIA includes Beyond's additions. If you see only a ZIP, use the Homebrew Launcher.
 - **Homebrew Launcher.** Extract only `Dungeons-of-Infinity-and-Beyond-3DS.zip` at the root of the SD card so `beyond.3dsx` and `beyond.pack` sit in `/3ds/beyond/`. Choose **Dungeons of Infinity and Beyond** in the launcher.
 
-The built-in buttons control the game on the top screen. The lower screen shows the rooms you have seen and a gold diamond at your position. The numbers at the right count visited rooms, small keys and rupees. This version is for one player. To update, install the new CIA or replace the two Beyond files together. Both versions use the same saves. Keep `zeldadoi.port` and `3ds/beyond/savedata/`. [Installation and limitations](../platforms/3ds/README.txt)
+**Two screens.** The upper screen shows rooms in HD-2D. Move with the built-in controls. Tap the parchment map below to open it on the upper screen. Tap **Close** below to bring it back. The lower screen shows your button assignments, items and gear. You can equip, use and drop items while play continues. For a simple map without touch controls, turn off **Companion screen** in **Options > Display**.
+
+This version is for one player. To update, install the new CIA or replace the two Beyond files together. Both versions use the same saves. Keep `zeldadoi.port` and `3ds/beyond/savedata/`. [Installation and limitations](../platforms/3ds/README.txt)
 
 ## Nintendo Switch
 

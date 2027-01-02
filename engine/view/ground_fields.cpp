@@ -15,28 +15,80 @@ constexpr float kNearby = 5, kAway = 40;
 // Every number becomes the mean of those around it. Twice along the rows (even passes) and twice down (odd ones) make a soft field.
 template <int kReach>
 static void soften(std::vector<float>& field, int width, int height, int pass) {
+    if (width <= 0 || height <= 0) return;
     constexpr float kEach = 1.0f / (2 * kReach + 1);
-    const std::vector<float> last = field;
-    const auto row_of = [&](int y) { return &last[static_cast<size_t>(std::clamp(y, 0, height - 1) * width)]; };
+    const size_t stride = static_cast<size_t>(width);
     if (pass % 2) {
-        std::vector<float> sums(static_cast<size_t>(width));
-        for (int i = -kReach; i <= kReach; i++) std::transform(sums.begin(), sums.end(), row_of(i), sums.begin(), [](float sum, float more) { return sum + more; });
+        constexpr int kRing = kReach + 1;
+        std::vector<float> first_row(field.begin(), field.begin() + static_cast<ptrdiff_t>(stride));
+        std::vector<float> saved(static_cast<size_t>(kRing) * stride);
+        std::vector<float> sums(stride);
+        for (int i = -kReach; i <= kReach; i++) {
+            const float* const row = &field[static_cast<size_t>(std::clamp(i, 0, height - 1)) * stride];
+            std::transform(sums.begin(), sums.end(), row, sums.begin(), [](float sum, float more) { return sum + more; });
+        }
         for (int y = 0; y < height; y++) {
-            float* const to = &field[static_cast<size_t>(y * width)];
-            const float *const comes = row_of(y + kReach + 1), *const goes = row_of(y - kReach);
-            for (int x = 0; x < width; x++) to[x] = sums[static_cast<size_t>(x)] * kEach, sums[static_cast<size_t>(x)] += comes[x] - goes[x];
+            float* const to = &field[static_cast<size_t>(y) * stride];
+            float* const slot = &saved[static_cast<size_t>(y % kRing) * stride];
+            std::copy_n(to, stride, slot);
+            const float* const comes = y + kReach + 1 < height ? &field[static_cast<size_t>(y + kReach + 1) * stride]
+                                     : y < height - 1          ? &field[static_cast<size_t>(height - 1) * stride]
+                                                               : slot;
+            const float* const goes = y - kReach <= 0 ? first_row.data() : &saved[static_cast<size_t>((y - kReach) % kRing) * stride];
+            for (size_t x = 0; x < stride; x++) to[x] = sums[x] * kEach, sums[x] += comes[x] - goes[x];
         }
         return;
     }
+    std::vector<float> row(stride);
     for (int y = 0; y < height; y++) {
-        float* const to = &field[static_cast<size_t>(y * width)];
-        const float* const from = row_of(y);
-        const auto value = [&](int x) { return from[std::clamp(x, 0, width - 1)]; };
+        float* const to = &field[static_cast<size_t>(y) * stride];
+        std::copy_n(to, stride, row.data());
+        const auto value = [&](int x) { return row[static_cast<size_t>(std::clamp(x, 0, width - 1))]; };
         float sum = 0;
         for (int i = -kReach; i <= kReach; i++) sum += value(i);
         for (int x = 0; x < width; x++) to[x] = sum * kEach, sum += value(x + kReach + 1) - value(x - kReach);
     }
 }
+
+#if defined(__3DS__)
+template <int kReach>
+static void soften(RowField& field, int pass) {
+    const int width = field.width(), height = field.height();
+    if (width <= 0 || height <= 0) return;
+    constexpr float kEach = 1.0f / (2 * kReach + 1);
+    const size_t stride = static_cast<size_t>(width);
+    if (pass % 2) {
+        constexpr int kRing = kReach + 1;
+        std::vector<float> first_row(field.row(0), field.row(0) + stride);
+        std::vector<float> saved(static_cast<size_t>(kRing) * stride);
+        std::vector<float> sums(stride);
+        for (int i = -kReach; i <= kReach; i++) {
+            const float* const src = field.row(std::clamp(i, 0, height - 1));
+            std::transform(sums.begin(), sums.end(), src, sums.begin(), [](float sum, float more) { return sum + more; });
+        }
+        for (int y = 0; y < height; y++) {
+            float* const to = field.row(y);
+            float* const slot = &saved[static_cast<size_t>(y % kRing) * stride];
+            std::copy_n(to, stride, slot);
+            const float* const comes = y + kReach + 1 < height ? field.row(y + kReach + 1)
+                                     : y < height - 1          ? field.row(height - 1)
+                                                               : slot;
+            const float* const goes = y - kReach <= 0 ? first_row.data() : &saved[static_cast<size_t>((y - kReach) % kRing) * stride];
+            for (size_t x = 0; x < stride; x++) to[x] = sums[x] * kEach, sums[x] += comes[x] - goes[x];
+        }
+        return;
+    }
+    std::vector<float> row(stride);
+    for (int y = 0; y < height; y++) {
+        float* const to = field.row(y);
+        std::copy_n(to, stride, row.data());
+        const auto value = [&](int x) { return row[static_cast<size_t>(std::clamp(x, 0, width - 1))]; };
+        float sum = 0;
+        for (int i = -kReach; i <= kReach; i++) sum += value(i);
+        for (int x = 0; x < width; x++) to[x] = sum * kEach, sum += value(x + kReach + 1) - value(x - kReach);
+    }
+}
+#endif
 
 GroundFields::GroundFields(const GroundPlan& ground, int fine) : ground_(ground), fine_(fine), texels_(ground.width() * fine) {
     for (std::vector<float>& row : rows_) row.assign(static_cast<size_t>(texels_), 0.0f);
@@ -118,7 +170,11 @@ bool GroundFields::step() {
             case 7: {
                 if (edge_) {
                     if (edge_->step(kPixels)) return true;
+#if defined(__3DS__)
+                    edges_[part_++] = edge_->take_rows();
+#else
                     edges_[part_++] = edge_->take();
+#endif
                     edge_.reset();
                 }
                 while (part_ < kEdges && !edge_) {
@@ -132,9 +188,15 @@ bool GroundFields::step() {
             }
             case 8: {
                 // The edge of a path or of a pavement has teeth in the drawing. Four passes for each take them away.
+#if defined(__3DS__)
+                RowField& field = edges_[part_ < 4 ? kPath : kPaved];
+                if (part_ < 8 && field.empty()) part_ += 4;
+                else if (part_ < 8) return soften<3>(field, part_++), true;
+#else
                 std::vector<float>& field = edges_[part_ < 4 ? kPath : kPaved];
                 if (part_ < 8 && field.empty()) part_ += 4;
                 else if (part_ < 8) return soften<3>(field, ground_.width(), ground_.height(), part_++), true;
+#endif
                 if (part_ < 8) continue;
                 break;
             }
@@ -248,7 +310,12 @@ void GroundFields::spread_fine(Edge edge, float at_y, int begin, int end) {
     const float down = std::clamp(at_y - 0.5f, 0.0f, static_cast<float>(ground_.height()) - 1.001f), none = 0.5f - most_of(edge);
     const int row = static_cast<int>(down);
     const float below = down - static_cast<float>(row);
+#if defined(__3DS__)
+    const float* const upper = edges_[edge].row(row);
+    const float* const lower = edges_[edge].row(std::min(row + 1, ground_.height() - 1));
+#else
     const float *const upper = &edges_[edge][static_cast<size_t>(row * width)], *const lower = upper + width;
+#endif
     const auto is_far = [&](int column) { return std::max(upper[column], lower[column]) < none + 0.01f; };
     int first = begin * kTile, last = end * kTile;
     while (first < last && is_far(first)) first++;

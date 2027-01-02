@@ -1,6 +1,7 @@
 // Writes and reads pictures of all sizes, also damaged. With a folder that tests/data_compare.py filled it compares with
 // Pillow: every N.png in it must give the pixels in N.rgba, and what write_png makes of them goes to N.out for Python.
 #include "core/png.h"
+#include "core/png_rows.h"
 
 #include "tests/files.h"
 
@@ -26,6 +27,30 @@ Pixels make(int kind, int width, int height, bool opaque, TestDice& dice) {
     }
     return picture;
 }
+
+#if defined(__3DS__) && defined(BEYOND_SDL_FLAT)
+void test_rows(Failures& failures) {
+    TestDice dice;
+    for (bool opaque : {false, true}) {
+        // A 512-square sprite page crosses several unpacking windows. Each window can end inside a row.
+        const Pixels picture = make(2, 512, 512, opaque, dice);
+        std::vector<uint8_t> file = write_png(picture);
+        std::vector<uint8_t> seen;
+        const auto append = [](void* out, int y, Bytes row) {
+            auto& pixels = *static_cast<std::vector<uint8_t>*>(out);
+            if (row.size != 512 * 4 || pixels.size() != static_cast<size_t>(y) * row.size) return false;
+            pixels.insert(pixels.end(), row.data, row.data + row.size);
+            return true;
+        };
+        failures.check(read_png_rows(view(file), 512, 512, &seen, append) && seen == picture.rgba, "sprite page in rows");
+        seen.clear();
+        failures.check(!read_png_rows(view(file), 512, 511, &seen, append) && seen.empty(), "wrong sheet size");
+        failures.check(!read_png_rows(view(file), 512, 512, nullptr, [](void*, int y, Bytes) { return y < 16; }), "failed upload");
+        file[file.size() - 17] ^= 1;  // Last byte of Adler-32, before the checksum of IDAT and the empty IEND.
+        failures.check(!read_png_rows(view(file), 512, 512, &seen, append) && seen == picture.rgba, "wrong final checksum");
+    }
+}
+#endif
 
 void test_both_ways(Failures& failures) {
     TestDice dice;
@@ -104,6 +129,9 @@ int main(int count, char** arguments) {
     Failures failures;
     if (count > 1 && has_file(std::string(arguments[1]) + "/0.png")) compare(arguments[1], failures);
     else test_both_ways(failures), test_wide(failures);
+#if defined(__3DS__) && defined(BEYOND_SDL_FLAT)
+    test_rows(failures);
+#endif
     printf("%d failures\n", failures.count);
     return failures.count ? 1 : 0;
 }

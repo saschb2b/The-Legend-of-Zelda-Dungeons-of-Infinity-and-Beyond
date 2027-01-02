@@ -4,7 +4,7 @@ function NovaCompanion_Draw() {
     var panel = global.NovaCompanion;
     if (panel == undefined) {
         if (!instance_exists(oHUD) || !instance_exists(oLink) || !is_struct(global.Level)) return;
-        panel = {visible: false, picture: -1, map: NovaPartyMap_New(), tap: -1, touch: undefined, page: NovaInventoryPage.Items, bag: -1, selected: undefined, cursor: NovaUI_NewCursor()};
+        panel = {visible: false, rest: 0, picture: -1, map: NovaPartyMap_New(), tap: -1, touch: undefined, page: NovaInventoryPage.Items, bag: -1, selected: undefined, cursor: NovaUI_NewCursor()};
         global.NovaCompanion = panel;
         NovaWindow_SetCompanion(true);
     }
@@ -15,6 +15,18 @@ function NovaCompanion_Draw() {
         panel.picture = -1;
         NovaPartyMap_Free(panel.map);
         return;
+    }
+    // A built-in lower LCD keeps its picture between updates. Paint a tap and any disclosure change immediately.
+    if (NovaWindow_CompactHD() && is_struct(global.Level)) {
+        var old = panel.map;
+        if (panel.rest > 0 && frame[2] < 0 && panel.touch == undefined && !instance_exists(oMap)
+            && surface_exists(panel.picture) && surface_exists(old.sheet)
+            && old.asked != undefined && old.floor_index == global.Level.Index && old.hidden == global.MapHidden
+            && instance_exists(oHUD) && old.MapOwned == oHUD.DrawMap && old.CompassOwned == oHUD.DrawCompass && old.visited == global.Level.RoomsVisted) {
+            panel.rest--;
+            return;
+        }
+        panel.rest = frame[2] >= 0 || panel.touch != undefined || instance_exists(oMap) ? 0 : 5;
     }
     // On a very tall display the map spans both columns. The buttons and their counters stay together beside the bags.
     var tall = frame[1] > frame[0] * 1.15;

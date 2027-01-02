@@ -64,11 +64,7 @@ constexpr Part kParts[] = {
     {Part::kSound, 3, 5043284, 8773712, 5528},
 };
 
-}  // namespace
-
-bool load_tables(Bytes pack, const Archive::Read& read, size_t size, Game& game, std::string& error) {
-    Archive archive;
-    if (!archive.open(pack, error)) return false;
+bool load_tables_from(Archive& archive, const Archive::Read& read, size_t size, Game& game, std::string& error) {
     const auto table = [&](const std::string& name, std::vector<uint8_t>& data) {
         const auto* entry = archive.find("base/" + name);
         return entry && entry->size <= 1024 * 1024 && archive.read(*entry, data, error);
@@ -102,6 +98,18 @@ bool load_tables(Bytes pack, const Archive::Read& read, size_t size, Game& game,
         }
     }
     return BaseTables(game, table).read(error);
+}
+
+}  // namespace
+
+bool load_tables(Bytes pack, const Archive::Read& read, size_t size, Game& game, std::string& error) {
+    Archive archive;
+    return archive.open(pack, error) && load_tables_from(archive, read, size, game, error);
+}
+
+bool load_tables(uint64_t pack_size, const Archive::Read& pack_read, const Archive::Read& read, size_t size, Game& game, std::string& error) {
+    Archive archive;
+    return archive.open(pack_size, pack_read, error) && load_tables_from(archive, read, size, game, error);
 }
 
 bool check_media(std::string_view name, Bytes data, std::string& error) {

@@ -1,5 +1,6 @@
 #include "script/memory.h"
 
+#include <cmath>
 #include <cstdlib>
 
 #include "script/array.h"
@@ -35,6 +36,29 @@ Memory::~Memory() {
 Ref<Array> Memory::make_array(size_t size) {
     Ref<Array> array(new Array(*this));
     if (size > 0) array->values.assign(size, Value(0));
+    return array;
+}
+
+Value Memory::make_array(size_t size, const Value& initial) {
+#if defined(__3DS__)
+    // Every room starts with fifteen empty tile grids. Give each row its own
+    // identity, but share the packed zeros until someone looks inside that row.
+    constexpr size_t kRoom = 32;
+    if (size && size % kRoom == 0 && size / kRoom <= std::size(blank_rows_) &&
+        initial.kind() == Kind::kReal && initial.real() == 0 && !std::signbit(initial.real())) {
+        auto& row = blank_rows_[size / kRoom - 1];
+        if (!row) {
+            Packer packer(*this, size + 8);
+            const size_t start = packer.begin();
+            for (size_t i = 0; i < size; ++i) packer.add_number(0);
+            packer.end_array(start, static_cast<uint32_t>(size));
+            row = packer.finish();
+        }
+        return make_packed(Kind::kArray, row, 0);
+    }
+#endif
+    auto array = make_array();
+    array->values.assign(size, initial);
     return array;
 }
 

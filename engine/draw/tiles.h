@@ -66,6 +66,10 @@ public:
 
     // Draws what the present view shows of it, with its upper left corner at x, y. `time` in microseconds moves the animated tiles.
     void draw(float x, float y, int64_t time, const TileChoice& choice = {});
+#if defined(__3DS__)
+    // Drops cached flat-mode tile vertex blocks when returning to the 3DS HD-2D room view.
+    void clear_blocks();
+#endif
 
 private:
     // Tiles around a view whose vertices the graphics processor keeps. As long as the view stays inside, nothing has to be sent.

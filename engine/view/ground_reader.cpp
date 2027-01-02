@@ -345,7 +345,7 @@ private:
         const size_t corner = static_cast<size_t>(row * kTile * ground_.width() + column * kTile), stride = static_cast<size_t>(ground_.width());
         if (drawn.is_full) {
             for (size_t line = 0; line < kTile; line++) {
-                std::copy_n(drawn.pixels + line * kTile, kTile, ground_.drawn.begin() + static_cast<ptrdiff_t>(corner + line * stride));
+                std::copy_n(drawn.pixels + line * kTile, kTile, &ground_.drawn[corner + line * stride]);
                 std::fill_n(ground_.grounds.begin() + static_cast<ptrdiff_t>(corner + line * stride), kTile, what.ground);
             }
         } else {

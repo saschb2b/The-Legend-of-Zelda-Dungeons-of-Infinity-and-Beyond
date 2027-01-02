@@ -601,6 +601,14 @@ void start(Read read) {
     }
 }
 
+void clear_cache() {
+    Files& all = files();
+    for (int i = 0; i < kNames; i++) {
+        all.models[i] = {};
+        all.tried[i] = false;
+    }
+}
+
 void stop() { files() = {}; }
 
 void preview_detail(Name name, bool fine) { files().models[name].workshop_detail = fine; }

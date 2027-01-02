@@ -707,6 +707,75 @@ void test_shades() {
     check(of_houses > 0, "those of a house go with it: " + std::to_string(of_houses));
 }
 
+// Corner storage spans multiple 4096-corner chunks cleanly, including bodies and parted shades straddling a boundary.
+void test_chunked_corners() {
+    const auto make_quad = [](float x, float y, uint32_t colour) {
+        return std::array<Corner, 4>{{{x, y, 1, colour, 0, 0}, {x + 4, y, 1, colour, 1, 0},
+                                      {x, y + 4, 0, colour, 0, 1}, {x + 4, y + 4, 0, colour, 1, 1}}};
+    };
+    const uint32_t solid_col = 0xff808080u;
+    const uint32_t shade_col = (static_cast<uint32_t>(Matter::kShade) << 24) | 0x00808080u;
+    for (const bool around : {false, true}) {
+        AllAround::set(around);
+        Props props;
+        props.width = 16;
+        props.height = 16;
+        props.cells.resize(static_cast<size_t>(Props::kPlanes * props.width * props.height));
+        PropBuilder builder(props, true);
+        // 1020 single quads (4080 corners), then a 20-quad body straddling the 4096 boundary with alternating solid/shade quads.
+        for (int i = 0; i < 1020; i++) {
+            const auto q = make_quad(static_cast<float>(i % 16) * 4, static_cast<float>(i / 16), solid_col);
+            Corner arr[4] = {q[0], q[1], q[2], q[3]};
+            builder.add({Props::kOnUpper, 2, PropBuilder::kBodyTurn, 32, static_cast<double>(i)}, arr);
+        }
+        std::vector<Corner> mixed;
+        for (int i = 0; i < 20; i++) {
+            const auto q = make_quad(static_cast<float>(i) * 4, 80, (i % 2) ? shade_col : solid_col);
+            mixed.insert(mixed.end(), q.begin(), q.end());
+        }
+        builder.add_body({Props::kOnUpper, 5, PropBuilder::kBodyTurn, 80, 0}, mixed);
+        builder.finish();
+        const auto bodies = quads(props, Props::kOnUpper, -kEverything, kEverything, Props::kBodies);
+        const auto shades = quads(props, Props::kOnUpper, -kEverything, kEverything, Props::kShades);
+        check(props.corners.size() == (1020 + 20) * 4, "chunked corner pool preserves every quad across chunk boundaries");
+        if (around) {
+            check(bodies.size() == 1030 && shades.size() == 10, "part_shades splits a body straddling a chunk boundary");
+        } else {
+            check(bodies.size() == 1040 && shades.empty(), "without around mode all quads stay in bodies across chunk boundaries");
+        }
+    }
+#if defined(__3DS__)
+    {
+        // Verify Props::chunked writes identical quads to CornerChunks without contiguous props.corners.
+        Props flat, chunked;
+        flat.width = chunked.width = 16;
+        flat.height = chunked.height = 16;
+        flat.cells.resize(static_cast<size_t>(Props::kPlanes * 16 * 16));
+        chunked.cells.resize(static_cast<size_t>(Props::kPlanes * 16 * 16));
+        chunked.chunked = true;
+        PropBuilder fb(flat, true), cb(chunked, true);
+        for (int i = 0; i < 1050; i++) {
+            const auto q = make_quad(static_cast<float>(i % 16) * 4, static_cast<float>(i / 16), (i % 3) ? solid_col : shade_col);
+            Corner arr[4] = {q[0], q[1], q[2], q[3]};
+            fb.add({Props::kOnUpper, 2, PropBuilder::kBodyTurn, 32, static_cast<double>(i)}, arr);
+            cb.add({Props::kOnUpper, 2, PropBuilder::kBodyTurn, 32, static_cast<double>(i)}, arr);
+        }
+        fb.finish();
+        cb.finish();
+        bool same = chunked.corners.empty() && chunked.corner_count() == flat.corners.size();
+        for (size_t i = 0; same && i < flat.corners.size() / 4; ++i) {
+            const Corner* a = flat.quad_at(i);
+            const Corner* b = chunked.quad_at(i);
+            for (int c = 0; c < 4; ++c) {
+                same = same && a[c].x == b[c].x && a[c].y == b[c].y && a[c].z == b[c].z && a[c].colour == b[c].colour;
+            }
+        }
+        check(same, "3DS Props::CornerChunks matches contiguous corners quad-for-quad");
+    }
+#endif
+    AllAround::set(false);
+}
+
 }  // namespace
 
 int main() {
@@ -730,5 +799,6 @@ int main() {
     test_rail_below_a_bridge();
     test_rows();
     test_shades();
+    test_chunked_corners();
     return result();
 }

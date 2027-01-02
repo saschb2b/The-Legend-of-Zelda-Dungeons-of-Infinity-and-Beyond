@@ -1,0 +1,26 @@
+; The game has already chosen the camera. The two sets of UVs can address
+; the same point on the room and on its much smaller field of lights.
+.constf scale(0.003921569, 0.003921569, 0.003921569, 0.003921569)
+.constf plane(0, 0, -0.5, 1)
+.out position position
+.out colour color
+.out material texcoord0
+.out light texcoord1
+.out beside texcoord2
+.entry main
+.proc main
+    ; Write each output once. Initialise the spare UV components as well.
+    mov r0, plane
+    mov r0.xy, v0.xy
+    mov position, r0
+    mul colour, scale, v1
+    mov r0, plane.xxxw
+    mov r0.xy, v2.xy
+    mov material, r0
+    add r1.xy, r0, r0
+    mov r0.xy, v2.zw
+    mov light, r0
+    add r0.xy, r1, -r0
+    mov beside, r0
+    end
+.end

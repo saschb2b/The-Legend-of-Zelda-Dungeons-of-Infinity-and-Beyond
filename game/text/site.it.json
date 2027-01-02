@@ -124,7 +124,7 @@
   "fbi.scan": "In FBI scegli “Remote Install” → “Scan QR Code”.",
   "fbi.get": "Scarica il CIA",
   "controls.n3ds_details": "Per New 3DS, New 3DS XL e New 2DS XL. Copia il tuo file zeldadoi.port originale in /3ds/beyond/ sulla scheda SD.",
-  "controls.n3ds_portmaster": "Per New 3DS, New 3DS XL e New 2DS XL. Copia zeldadoi.zip di PortMaster in /3ds/beyond/ sulla scheda SD senza estrarlo.",
+  "controls.n3ds_portmaster": "Per New 3DS, New 3DS XL e New 2DS XL. Al primo avvio il gioco scarica i file da PortMaster via Wi-Fi. Se sei offline, copia zeldadoi.zip in /3ds/beyond/ sulla scheda SD senza estrarlo.",
   "controls.n3ds_label": "Scarica lo ZIP per Homebrew Launcher",
   "controls.n3ds_data": "Per Homebrew Launcher, estrai solo lo ZIP di Beyond nella cartella principale della scheda SD. Entrambe le versioni sono sperimentali e condividono i salvataggi.",
   "controls.n3ds_forest": "Per la versione 3.3.1 usa il CIA. La versione ZIP può bloccarsi entrando nella foresta. Entrambe sono sperimentali e condividono i salvataggi.",

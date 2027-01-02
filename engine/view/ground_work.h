@@ -32,6 +32,9 @@ struct GroundModel {
     GroundStyle::Dust dusty;        // and what it is like
     // And what is painted:
     Pixels picture;                 // as ground_painter.h makes it. Empty for a room without any that is known, and as long as it is not done
+#if defined(__3DS__)
+    BandedPixels banded_picture;    // 32-row banded ground picture used by Miniature on New 3DS
+#endif
     GroundSkin skin;
     int paint = 0, texture = 0;     // both of them. The alpha of the first is how much it covers. 0: nothing
     GroundPainter::Lines rows;      // that are there of the first: all, or for a while only what somebody sees (GroundWork::begin_with)

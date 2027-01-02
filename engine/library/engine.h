@@ -85,6 +85,8 @@ struct Engine {
     Drawing& drawing;
 #if defined(BEYOND_SDL_FLAT)
     Bytes menu_pack{};
+    uint64_t menu_pack_size = 0;
+    Archive::Read menu_pack_read;
     int menu_scene = -1;
 #endif
     std::unordered_set<int> surfaces;  // made by scripts in this game, on this device

@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "view/hd_view.h"
+#include "view/miniature.h"
 #include "view/read.h"
 #include "world/world.h"
 
@@ -119,6 +120,12 @@ bool HdView::draw_around(const Rectangle& window) {
     is_drawn_around_ = on_ && window_.is_there();
     const Picture::Whole& whole = picture_.whole();
     if (on_) told_in_ = whole;
+#if defined(__3DS__)
+    if (on_ && miniature_) {
+        is_drawn_around_ = miniature_->around(placing(shown_size()), window);
+        return is_drawn_around_;
+    }
+#endif
     if (!is_drawn_around_) return false;
     const Placing now = placing(shown_size());  // The script has just said so.
     if (whole.width == picture_.window_width() && whole.height == picture_.window_height()) {

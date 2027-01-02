@@ -73,7 +73,7 @@ int App::start(int count, char** arguments) {
     if (std::sscanf(away.c_str(), "%d:%d", &hdr_away_from_, &hdr_away_until_) != 2) hdr_away_until_ = 0;
     pack_.open(options_);
     choose_language();
-    if (by_player && pack_.bytes().size == 0) error = pack_.missing();
+    if (by_player && !pack_.has()) error = pack_.missing();
     if (by_player && error.empty() && !prelude_.start(options_, home_, window_settings(), pack_, languages_.texts)) {
         prelude_.stop();
         log_line("%s", kProgramEnds);
@@ -143,7 +143,8 @@ int App::start(int count, char** arguments) {
 
 // As soon as there is something to say. Without FOLDER that is the first page, or that the game is open already, otherwise the game itself.
 void App::choose_language() {
-    languages_.open(pack_.bytes().size > 0 ? pack_.bytes() : own_pack(), options_.saves);
+    if (pack_.read()) languages_.open(pack_.size(), pack_.read(), options_.saves);
+    else languages_.open(pack_.bytes().size > 0 ? pack_.bytes() : own_pack(), options_.saves);
     languages_.begin(options_.language, !options_.counted());
 }
 
@@ -426,7 +427,7 @@ bool App::frame() {
         step();
     }
     play_.flush_online();
-    settle();  // before the picture that says that something is saved
+    settle(true);  // before the picture that says that something is saved
     judge_hdr();
     updates_.work(play_.about(), kPart);  // after the steps: a script that wants the new version to begin ends the game at once
     app_list_.work(play_.about().app_list, options_.counted());
@@ -582,10 +583,11 @@ void App::step() {
 }
 
 // What the game has written goes to the disk. That of a slow card takes its time.
-void App::settle() {
+void App::settle(bool quiet) {
     const double begin = Clock::now();
     std::string error;
-    if (!files_.settle(error)) log_line("Not everything could be saved. %s", error.c_str());
+    const bool ok = quiet ? files_.settle_quiet(error) : files_.settle(error);
+    if (!ok) log_line("Not everything could be saved. %s", error.c_str());
     play_.settle();
     const double took = Clock::now() - begin;
     timings_.add(Timings::kSteps, took);

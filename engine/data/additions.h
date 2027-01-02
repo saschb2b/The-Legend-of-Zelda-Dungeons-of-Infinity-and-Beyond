@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/archive.h"
 #include "core/bytes.h"
 #include "data/game.h"
 
@@ -17,6 +18,7 @@ namespace beyond {
 // False with a reason if something in the pack is wrong. If it is in additions.txt, the reason begins with that and the line's
 // number. The game is not to be used then. The pictures take a while, so `meanwhile` is called after each of them.
 bool add_additions(Bytes pack, Game& game, std::string& error, const std::function<void()>& meanwhile = {});
+bool add_additions(uint64_t pack_size, Archive::Read pack_read, Game& game, std::string& error, const std::function<void()>& meanwhile = {});
 // The same with a pack that then belongs to the game, see Game::pack.
 bool add_additions(std::vector<uint8_t> pack, Game& game, std::string& error);
 

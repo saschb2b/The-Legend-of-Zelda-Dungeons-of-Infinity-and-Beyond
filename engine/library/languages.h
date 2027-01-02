@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/archive.h"
 #include "core/bytes.h"
 #include "language/texts.h"
 
@@ -22,6 +23,7 @@ public:
 
     // Where they are. The bytes of the pack have to stay.
     void open(Bytes pack, const std::string& save_folder);
+    void open(uint64_t size, Archive::Read read, const std::string& save_folder);
     // All that are there now, by their names.
     std::vector<Language> all() const;
 
@@ -38,8 +40,11 @@ public:
 private:
     std::string own_file(std::string_view code) const;
     bool find(std::string_view code, std::string& file) const;
+    bool read_pack(const std::string& name, std::string& text) const;
 
     Bytes pack_;
+    uint64_t pack_size_ = 0;
+    Archive::Read pack_read_;
     std::string folder_, saves_;
 };
 

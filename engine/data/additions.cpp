@@ -59,6 +59,7 @@ struct Addition {
 class Adder {
 public:
     Adder(Game& game, Bytes pack) : game_(game), pack_(pack) {}
+    Adder(Game& game, uint64_t pack_size, Archive::Read pack_read) : game_(game), pack_size_(pack_size), pack_read_(std::move(pack_read)) {}
 
     bool run(std::string& error, const std::function<void()>& meanwhile);
 
@@ -98,7 +99,7 @@ private:
     // The values of a line: words[1] is the first one.
     double number(const Line& line, size_t place);
     int whole(const Line& line, size_t place, int lowest = -kFarthest, int highest = kFarthest);
-    Bytes file(const Line& line, size_t place);
+    Bytes file(const Line& line, size_t place, bool keep = true);
     const Pixels& png(const Line& line);
     void keep_sheet(bool apart) {
         Game::Texture& sheet = game_.textures.back();
@@ -142,6 +143,8 @@ private:
     Game& game_;
     std::vector<Sheet> sheets_;  // decode a borrowed sheet once, up to its last use
     Bytes pack_;
+    uint64_t pack_size_ = 0;
+    Archive::Read pack_read_;
     Archive archive_;
     Bytes png_file_;
     Pixels pixels_;  // of the last file that png has read
@@ -211,7 +214,8 @@ bool Adder::run(std::string& error, const std::function<void()>& meanwhile) {
     constexpr Kind kKinds[] = {{"sprite", &Adder::sprite}, {"tileset", &Adder::tileset}, {"sound", &Adder::sound}, {"shader", &Adder::shader},
                                {"object", &Adder::object}, {"room", &Adder::room},       {"file", &Adder::loose_file}};
     std::vector<uint8_t> text;
-    if (!archive_.open(pack_, error)) return false;
+    const bool opened = pack_read_ ? archive_.open(pack_size_, pack_read_, error) : archive_.open(pack_, error);
+    if (!opened) return false;
     const ArchiveEntry* const list = archive_.find(kList);
     if (!list) {
         error = std::string("it has no ") + kList;
@@ -276,8 +280,8 @@ int Adder::whole(const Line& line, size_t place, int lowest, int highest) {
     return 0;
 }
 
-// The bytes of a file in the pack. They stay with the game.
-Bytes Adder::file(const Line& line, size_t place) {
+// Check a file in the pack. Keep its bytes only if something in the game refers to them.
+Bytes Adder::file(const Line& line, size_t place, bool keep) {
     const std::string_view name = line.words[place];
     const ArchiveEntry* const entry = archive_.find(name);
     std::string error;
@@ -285,9 +289,10 @@ Bytes Adder::file(const Line& line, size_t place) {
         wrong(line, "there is no file " + std::string(name) + " in the pack");
         return {};
     }
-    if (entry->packed) {
+    if (entry->packed || pack_read_) {
         std::vector<uint8_t> contents;
         if (!archive_.read(*entry, contents, error)) wrong(line, error);
+        if (!keep) return {};
         game_.made.push_back(std::move(contents));
         return {game_.made.back().data(), game_.made.back().size()};
     }
@@ -570,13 +575,18 @@ void Adder::room(const Addition& addition) {
 // Scripts and the program read it later, from Files.
 void Adder::loose_file(const Addition& addition) {
     check(addition, false, {});
-    file(addition.head, 1);
+    // Files reads these by name from the archive. Discard the temporary inflation after checking it.
+    file(addition.head, 1, false);
     if (good()) game_.added_files.emplace_back(addition.head.words[1]);
 }
 
 }  // namespace
 
 bool add_additions(Bytes pack, Game& game, std::string& error, const std::function<void()>& meanwhile) { return Adder(game, pack).run(error, meanwhile); }
+
+bool add_additions(uint64_t pack_size, Archive::Read pack_read, Game& game, std::string& error, const std::function<void()>& meanwhile) {
+    return Adder(game, pack_size, std::move(pack_read)).run(error, meanwhile);
+}
 
 bool add_additions(std::vector<uint8_t> pack, Game& game, std::string& error) {
     game.pack = std::move(pack);

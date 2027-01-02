@@ -116,6 +116,16 @@ TileMap::~TileMap() {
     for (const Window& window : windows_) graphics_.remove_block(window.block);
 }
 
+#if defined(__3DS__)
+void TileMap::clear_blocks() {
+    for (Window& window : windows_) {
+        if (window.block) graphics_.remove_block(std::exchange(window.block, 0));
+        window.outdated = true;
+    }
+    std::vector<Vertex>().swap(vertices_);
+}
+#endif
+
 int TileMap::get(int column, int row) const {
     if (column < 0 || row < 0 || column >= columns_ || row >= rows_) return -1;
     return static_cast<int>(tiles_[static_cast<size_t>(row) * static_cast<size_t>(columns_) + static_cast<size_t>(column)]);
@@ -197,6 +207,9 @@ void TileMap::build(Window& window) {
     }
     if (window.block == 0) window.block = graphics_.add_block();
     graphics_.fill_block(window.block, vertices_.data(), static_cast<int>(vertices_.size() / 4));
+#if defined(__3DS__)
+    std::vector<Vertex>().swap(vertices_);
+#endif
 }
 
 }  // namespace beyond

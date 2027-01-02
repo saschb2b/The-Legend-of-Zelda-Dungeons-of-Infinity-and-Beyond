@@ -84,6 +84,14 @@ bool GroundPainter::prepare() {
                 prepared_--;
                 return true;
             case 8:
+#if defined(__3DS__)
+                // SlabLayer is gone and GroundLooks::read() is the last reader of ground_.drawn;
+                // pre-read all rows and free ground_.drawn before allocating the same-sized picture_.
+                if (!ground_.drawn.empty()) {
+                    looks_->read(0, ground_.height());
+                    ground_.drawn.clear();
+                }
+#endif
                 if (make_room()) prepared_--;
                 else begin_part();
                 return true;
@@ -125,6 +133,16 @@ void GroundPainter::find_seen() {
 
 // The results of a large room have some ten million bytes, and the first touch of each takes its time. False if nothing was left to do.
 bool GroundPainter::make_room() {
+#if defined(__3DS__)
+    // Miniature only reads banded ground pixels. Store them in 32-row bands (~64 KiB each)
+    // and skip skin buffers, keeping only a tiny 4-line height ring to fold tile bevel relief directly into the picture.
+    if (banded_picture_.empty()) {
+        banded_picture_.allocate(ground_.width(), ground_.height());
+        sums_.resize(static_cast<size_t>(kRing * ground_.width() * 3));
+        if (has_highs_) highs_.resize(static_cast<size_t>(4 * fine_ * texels_), 0.0f);
+    }
+    return false;
+#else
     constexpr size_t kBytes = 1 << 20;
     const size_t all = static_cast<size_t>(texels_) * static_cast<size_t>(ground_.height() * fine_);
     if (picture_.rgba.empty()) {
@@ -144,6 +162,7 @@ bool GroundPainter::make_room() {
     if (is_lit_) skin_.small.resize(std::min(skin_.small.size() + kBytes / 2, all), levels_[128]);
     else skin_.rgba.resize(std::min(skin_.rgba.size() + kBytes, all * 4), 128);
     return skin_.small.size() + skin_.rgba.size() / 4 < all;
+#endif
 }
 
 // --- Line by line ----------------------------------------------------------------------------------------------------
@@ -195,7 +214,11 @@ int GroundPainter::cost_of(int line) const {
 
 void GroundPainter::paint_line(int line) {
     std::fill_n(&sums_[slot(line) * 3], ground_.width() * 3, 0.0f);
+#if defined(__3DS__)
+    if (has_highs_) std::fill_n(&highs_[static_cast<size_t>((line & 3) * fine_ * texels_)], static_cast<size_t>(fine_ * texels_), 0.0f);
+#else
     if (has_highs_) std::fill_n(&highs_[slot(line) * static_cast<size_t>(fine_ * fine_)], texels_ * fine_, 0.0f);
+#endif
     const auto [begin, end] = spans_[static_cast<size_t>(line / kTile)];
     if (begin < end) {
         looks_->read(line, line + 1);
@@ -229,9 +252,12 @@ void GroundPainter::find_pieces(int y) {
 
 void GroundPainter::paint_row(int y) {
     const float *const wide = grit_.row(Grit::kWide, 0, y), *const rough = grit_.row(Grit::kRough, 0, y), *const fine = grit_.row(Grit::kFine, 0, y);
-    const float part = 255.0f / static_cast<float>(fine_ * fine_), high = static_cast<float>(fine_) / 2.2f / kBump;
+    const float part = 255.0f / static_cast<float>(fine_ * fine_);
     const float from_x = static_cast<float>(ground_.goes_on ? ground_.left : 0), from_y = static_cast<float>(ground_.goes_on ? ground_.top : 0);
+#if !defined(__3DS__)
+    const float high = static_cast<float>(fine_) / 2.2f / kBump;
     const auto byte = [](float number) { return static_cast<uint8_t>(unit(number) * 255 + 0.5f); };
+#endif
     GroundPlace here;
     here.y = y, here.row = y / fine_, here.below = y % fine_;
     here.at_y = middle_of(y);
@@ -240,9 +266,13 @@ void GroundPainter::paint_row(int y) {
     if (carpet_) carpet_->begin_row(y);
     const uint8_t* const kinds = &shown_[static_cast<size_t>(here.row * ground_.width())];
     float* const sums = &sums_[slot(here.row) * 3];
+#if defined(__3DS__)
+    float* const highs = has_highs_ ? &highs_[static_cast<size_t>(((y / fine_) & 3) * fine_ + y % fine_) * static_cast<size_t>(texels_)] : nullptr;
+#else
     uint16_t* const bright = &bright_[slot_of_row(y)];
     float* const highs = has_highs_ ? &highs_[slot_of_row(y)] : nullptr;
     uint8_t* const skin = is_lit_ ? nullptr : &skin_.rgba[static_cast<size_t>(y) * static_cast<size_t>(texels_) * 4];
+#endif
     const auto [begin, end] = spans_[static_cast<size_t>(here.row / kTile)];
     const GroundStyle* const dusty = looks_->dusty();
     for (here.column = begin * kTile; here.column < end * kTile; here.column++) {
@@ -270,6 +300,9 @@ void GroundPainter::paint_row(int y) {
             const float red = unit(texel.red), green = unit(texel.green), blue = unit(texel.blue);
             sum[0] += red * part, sum[1] += green * part, sum[2] += blue * part;
             bare += texel.bare;
+#if defined(__3DS__)
+            if (highs) highs[x] = texel.high;
+#else
             bright[x] = static_cast<uint16_t>((0.30f * red + 0.59f * green + 0.11f * blue) * 65535);
             if (highs) highs[x] = texel.high;
             if (is_lit_) continue;
@@ -280,6 +313,7 @@ void GroundPainter::paint_row(int y) {
             to[1] = byte(texel.glow > 0 ? 0.48f - 0.44f * std::min(texel.glow, 1.0f) : 0.6f + 0.4f * unit(texel.metal) - 0.1f * unit(texel.ridge * texel.bare));
             // skin_shaders.h turns the difference between two texels into a slope.
             to[2] = byte(0.5f + texel.high * high);
+#endif
         }
         // Its last row: now everything lies there.
         if (here.below < fine_ - 1) continue;
@@ -322,12 +356,68 @@ void GroundPainter::find_bright(int line, std::vector<float>& to) const {
 }
 
 void GroundPainter::finish_line(int line) {
+#if !defined(__3DS__)
     if (line == first_) find_bright(line - 1, lines_[1]), find_bright(line, lines_[2]);
     std::swap(lines_[0], lines_[1]);
     std::swap(lines_[1], lines_[2]);
     find_bright(line + 1, lines_[2]);
+#endif
     const int width = ground_.width();
     const float* const sums = &sums_[slot(line) * 3];
+#if defined(__3DS__)
+    uint8_t* const to = banded_picture_.row(line);
+    const uint8_t* const kinds = &shown_[static_cast<size_t>(line * width)];
+    const int last_row = ground_.height() * fine_ - 1;
+    const auto high_row = [&](int ry) -> const float* {
+        return &highs_[static_cast<size_t>(((ry / fine_) & 3) * fine_ + ry % fine_) * static_cast<size_t>(texels_)];
+    };
+    // Hoist per-subrow height pointers out of the horizontal pixel loop (fine_ is 1, 2, or 4).
+    const float *h_rows[4]{}, *h_up_rows[4]{}, *h_dn_rows[4]{};
+    const int sub_rows = has_highs_ ? std::min(fine_, 4) : 0;
+    for (int dy = 0; dy < sub_rows; ++dy) {
+        const int ry = line * fine_ + dy;
+        h_rows[dy] = high_row(ry);
+        h_up_rows[dy] = high_row(ry > 0 ? ry - 1 : 0);
+        h_dn_rows[dy] = high_row(ry < last_row ? ry + 1 : last_row);
+    }
+    const float inv_sub = 1.0f / static_cast<float>(fine_ * fine_);
+    const float base_steep = 0.15f * static_cast<float>(fine_);
+    for (int x = 0; x < width; x++) {
+        const uint8_t kind = kinds[x];
+        if (kind == GroundStyle::kNothing) {
+            to[x * 4] = 0;
+            to[x * 4 + 1] = 0;
+            to[x * 4 + 2] = 0;
+            to[x * 4 + 3] = 255;
+            continue;
+        }
+        float bevel = 1.0f;
+        if (sub_rows > 0) {
+            const float steep = is_lit_ ? base_steep : base_steep * style_of(kind).tint.above;
+            if (steep > 0.0f) {
+                float delta = 0.0f;
+                const int rx0 = x * fine_;
+                for (int dy = 0; dy < sub_rows; ++dy) {
+                    const float* const h = h_rows[dy];
+                    const float* const h_up = h_up_rows[dy];
+                    const float* const h_dn = h_dn_rows[dy];
+                    for (int dx = 0; dx < fine_; ++dx) {
+                        const int rx = rx0 + dx;
+                        const int before = rx > 0 ? rx - 1 : rx;
+                        const int after = rx + 1 < texels_ ? rx + 1 : rx;
+                        delta += std::clamp(steep * (h[after] - h[before] + h_dn[rx] - h_up[rx]), -0.26f, 0.20f);
+                    }
+                }
+                bevel = 1.0f + delta * inv_sub;
+            }
+        }
+        for (int part = 0; part < 3; part++) {
+            to[x * 4 + part] = static_cast<uint8_t>(std::clamp(sums[x * 3 + part] * bevel, 0.0f, 255.0f) + 0.5f);
+        }
+        // The game's shader leaves out what has no alpha at all.
+        to[x * 4 + 3] = 1;
+    }
+#else
     uint8_t* const to = &picture_.rgba[static_cast<size_t>(line * width * 4)];
     for (int x = 0; x < width; x++) {
         const bool is_ground = shown_[static_cast<size_t>(line * width + x)] != GroundStyle::kNothing;
@@ -336,6 +426,7 @@ void GroundPainter::finish_line(int line) {
         to[x * 4 + 3] = is_ground ? 1 : 255;
     }
     for (int y = line * fine_; y < (line + 1) * fine_; y++) finish_row(y);
+#endif
 }
 
 // How much brighter each texel is than the picture there.

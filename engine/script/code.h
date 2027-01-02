@@ -249,7 +249,13 @@ struct Routine {
 };
 
 // All the calls that are going on together.
+#if defined(__3DS__)
+// New 3DS runs compiled scripts and only uses interpreter registers to pass arguments across native calls.
+constexpr int kMostRegisters = 1 << 14;
+constexpr int kMostCalls = 512;
+#else
 constexpr int kMostRegisters = 1 << 18;
 constexpr int kMostCalls = 4000;
+#endif
 
 }  // namespace beyond

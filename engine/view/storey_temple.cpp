@@ -408,7 +408,11 @@ void trim_floors(Relief& relief, const RoomTiles& tiles, Rectangle (&lit)[2]) {
         const float margin = relief.meadow || between || lit[0].right > lit[0].left ? 0.5f : -0.01f;
         uint32_t first = part.first;
         for (uint32_t at = first; at < part.first + part.count; at++) {
+#if defined(__3DS__)
+            const Corner* const quad = relief.quad_at(4 * at);
+#else
             const Corner* const quad = &relief.corners[4 * at];
+#endif
             if (upper && relief.tall) continue;
             if ((relief.meadow || between || (upper && relief.below)) && !has_picture(tiles, quad, margin)) continue;
             if (!between) {
@@ -419,7 +423,11 @@ void trim_floors(Relief& relief, const RoomTiles& tiles, Rectangle (&lit)[2]) {
                     area = {std::min(area.left, c.x - kAround), std::min(area.top, c.y - kAround), std::max(area.right, c.x + kAround), std::max(area.bottom, c.y + kAround)};
                 }
             }
+#if defined(__3DS__)
+            if (first < at) std::copy_n(quad, 4, relief.quad_at(first * 4));
+#else
             if (first < at) std::copy_n(quad, 4, &relief.corners[first * 4]);
+#endif
             first++;
         }
         part.count = first - part.first;

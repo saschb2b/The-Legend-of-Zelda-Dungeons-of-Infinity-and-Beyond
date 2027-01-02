@@ -20,10 +20,8 @@ constexpr std::string_view kEnd = ".po", kPacked = "text/";
 // Made by tools/additions.py: "fr Français", a tab and who has translated it, so that nobody has to read all of them for their names.
 constexpr const char* kList = "text/languages.txt";
 
-bool read_packed(Bytes pack, const std::string& name, std::string& text) {
-    Archive archive;
+bool read_packed(Archive& archive, const std::string& name, std::string& text) {
     std::string error;
-    if (pack.size == 0 || !archive.open(pack, error)) return false;
     const ArchiveEntry* const entry = archive.find(name);
     std::vector<uint8_t> contents;
     if (!entry || !archive.read(*entry, contents, error)) return false;
@@ -52,8 +50,29 @@ std::string sorted_as(std::string_view name) {
 
 void Languages::open(Bytes pack, const std::string& save_folder) {
     pack_ = pack;
+    pack_size_ = 0;
+    pack_read_ = {};
     saves_ = save_folder;
     folder_ = save_folder.empty() ? "" : save_folder + "/texts";
+}
+
+void Languages::open(uint64_t size, Archive::Read read, const std::string& save_folder) {
+    pack_ = {};
+    pack_size_ = size;
+    pack_read_ = std::move(read);
+    saves_ = save_folder;
+    folder_ = save_folder.empty() ? "" : save_folder + "/texts";
+}
+
+bool Languages::read_pack(const std::string& name, std::string& text) const {
+    Archive archive;
+    std::string error;
+    if (pack_read_) {
+        if (!pack_size_ || !archive.open(pack_size_, pack_read_, error)) return false;
+    } else if (pack_.size == 0 || !archive.open(pack_, error)) {
+        return false;
+    }
+    return read_packed(archive, name, text);
 }
 
 std::vector<Languages::Language> Languages::all() const {
@@ -65,7 +84,7 @@ std::vector<Languages::Language> Languages::all() const {
         if (!language.by.empty()) same->by = std::move(language.by);
     };
     std::string list;
-    read_packed(pack_, kList, list);
+    read_pack(kList, list);
     for (size_t at = 0; at < list.size();) {
         const size_t end = std::min(list.find('\n', at), list.size()), space = list.find(' ', at), tab = std::min(list.find('\t', at), end);
         if (space < tab) add({list.substr(at, space - at), list.substr(space + 1, tab - space - 1), list.substr(std::min(tab + 1, end), end - std::min(tab + 1, end)), true});
@@ -102,7 +121,7 @@ bool Languages::find(std::string_view code, std::string& text) const {
     std::vector<uint8_t> file;
     if (!is_code(code)) return false;
     const std::string name = std::string(code) + std::string(kEnd);
-    if (folder_.empty() || !read_file(folder_ + "/" + name, file)) return read_packed(pack_, std::string(kPacked) + name, text);
+    if (folder_.empty() || !read_file(folder_ + "/" + name, file)) return read_pack(std::string(kPacked) + name, text);
     text.assign(file.begin(), file.end());
     return true;
 }

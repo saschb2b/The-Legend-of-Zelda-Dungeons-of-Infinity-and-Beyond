@@ -124,7 +124,7 @@
   "fbi.scan": "在 FBI 中选择“Remote Install”→“Scan QR Code”。",
   "fbi.get": "下载 CIA",
   "controls.n3ds_details": "仅支持 New 3DS、New 3DS XL 和 New 2DS XL。请将你的原版 zeldadoi.port 复制到 SD 卡的 /3ds/beyond/ 目录。",
-  "controls.n3ds_portmaster": "仅支持 New 3DS、New 3DS XL 和 New 2DS XL。请将从 PortMaster 下载的 zeldadoi.zip 原样复制到 SD 卡的 /3ds/beyond/ 目录，无需解压。",
+  "controls.n3ds_portmaster": "仅支持 New 3DS、New 3DS XL 和 New 2DS XL。首次启动时，游戏会通过 Wi-Fi 从 PortMaster 下载所需文件。离线时，请将 zeldadoi.zip 原样复制到 SD 卡的 /3ds/beyond/ 目录，无需解压。",
   "controls.n3ds_label": "下载 Homebrew Launcher 版 ZIP",
   "controls.n3ds_data": "使用 Homebrew Launcher 时，请只将 Beyond 的 ZIP 解压到 SD 卡根目录。两种版本均为实验版，存档通用。",
   "controls.n3ds_forest": "3.3.1 请使用 CIA 版。ZIP 版在进入森林时可能会卡住。两种版本均为实验版，存档通用。",

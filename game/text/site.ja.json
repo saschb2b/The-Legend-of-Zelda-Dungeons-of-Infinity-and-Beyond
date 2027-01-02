@@ -124,7 +124,7 @@
   "fbi.scan": "FBIで「Remote Install」→「Scan QR Code」を選びます。",
   "fbi.get": "CIAをダウンロード",
   "controls.n3ds_details": "New 3DS、New 3DS LL、New 2DS LL に対応。お手持ちのオリジナル版の zeldadoi.port をSDカードの /3ds/beyond/ にコピーしてください。",
-  "controls.n3ds_portmaster": "New 3DS、New 3DS LL、New 2DS LL に対応。PortMaster の zeldadoi.zip を解凍せずに SD カードの /3ds/beyond/ にコピーしてください。",
+  "controls.n3ds_portmaster": "New 3DS、New 3DS LL、New 2DS LL に対応。初回起動時に Wi-Fi で PortMaster からファイルをダウンロードします。オフラインの場合は、zeldadoi.zip を解凍せずに SD カードの /3ds/beyond/ にコピーしてください。",
   "controls.n3ds_label": "Homebrew Launcher用ZIPをダウンロード",
   "controls.n3ds_data": "Homebrew Launcherを使う場合は、SDカードのルートにBeyond の ZIP だけを展開してください。どちらも試験版で、セーブデータは共通です。",
   "controls.n3ds_forest": "3.3.1 では CIA 版をお使いください。ZIP 版は森に入るときに止まることがあります。どちらも試験版で、セーブデータは共通です。",

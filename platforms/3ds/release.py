@@ -58,6 +58,11 @@ def check_cia(path, launcher, version):
             or struct.unpack_from('<Q', content, 0x118)[0] != TITLE_ID or content[0x150:0x15a] != b'CTR-H-DOIB'
             or struct.unpack_from('<Q', content, 0x400)[0] != TITLE_ID):
         raise ValueError('Wrong HOME Menu application')
+    # A launcher build inherits services. A HOME Menu installation needs them in its own extended header.
+    dependencies = set(struct.unpack_from('<48Q', content, 0x240))
+    services = {content[i:i + 8].rstrip(b'\0') for i in range(0x450, 0x550, 8)}
+    if not {0x0004013000002e02, 0x0004013000002f02} <= dependencies or not {b'soc:U', b'ssl:C'} <= services:
+        raise ValueError('Missing HOME Menu network services for first setup')
     sector, count = struct.unpack_from('<II', content, 0x1a0)
     if sector < 5 or not count or (sector + count) * 512 != length:
         raise ValueError('Wrong CIA executable extent')
@@ -103,10 +108,17 @@ def executable(data, version):
     return code, ro, rw, bss
 
 
+def models():
+    """Only the project's declared models, independent of what a download says it contains."""
+    listing = Path(__file__).resolve().parents[2] / 'game' / 'additions.txt'
+    return set(re.findall(r'^file (models/(?:palette\.json|[a-z0-9_-]+/[a-z0-9_-]+\.glb))$', listing.read_text(encoding='utf-8'), re.M))
+
+
 def additions(data):
     with ZipFile(io.BytesIO(data)) as pack:
         names = set(pack.namelist())
-        required = {'additions.txt', 'base/sprites.txt', 'levels/data/data_d', 'levels/data/data_r'}
+        required = {'additions.txt', 'setup/scene.png', 'base/sprites.txt', 'levels/data/data_d', 'levels/data/data_r'}
+        required.update(models())
         if not required <= names or len(pack.infolist()) != len(names):
             raise ValueError('Missing or repeated additions')
         for name in names - required:

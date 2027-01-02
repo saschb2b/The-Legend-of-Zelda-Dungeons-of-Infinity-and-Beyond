@@ -16,6 +16,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -34,7 +35,7 @@ public:
     const Archive& pack() const { return pack_; }
     static constexpr const char *kPackage = "zeldadoi.port", *kPlayers = "Users";
 
-    Files() = default;
+    Files();
     ~Files();
     Files(const Files&) = delete;
     Files& operator=(const Files&) = delete;
@@ -49,6 +50,7 @@ public:
     // The files with these names in the pack are there from now on. Its bytes have to stay until the next call. Without names there are none
     // any more. False with a reason if the pack is damaged or has no such file.
     bool set_added(Bytes pack, const std::vector<std::string>& names, std::string& error);
+    bool set_added(uint64_t size, Archive::Read read, const std::vector<std::string>& names, std::string& error);
     // After the compiled game has read its pictures and controller tables, only the sound groups
     // may still come from the download. In particular, use the player's settings or the defaults.
     void only_sound_groups() { sounds_only_ = true; }
@@ -105,6 +107,10 @@ public:
     // half of it. False with the reasons if something did not work. On the disk that file is as it was before then, but the game goes on with its
     // own, and it is tried again together with the next change.
     bool settle(std::string& error);
+    // For the per-step call in App: on 3DS, pure top-level settings INI updates may finish on a background thread; everything else stays on settle().
+    bool settle_quiet(std::string& error);
+    // Called by QuietFiles when it writes or removes a top-level file directly in save_folder_.
+    void note_external(std::string_view name);
     // The next settle() does so without one, too.
     void try_again() { is_new_ = true; }
     // Why the players are not on the disk as the game wrote them last. In the browser it can take a moment until that is known.
@@ -164,6 +170,45 @@ private:
     mutable std::vector<uint8_t> players_;     // as the disk had them last
     mutable std::vector<std::string> unread_;  // files that the game wanted to read and could not
     Trouble trouble_ = Trouble::kNone;
+#if defined(__3DS__)
+    friend struct FilesTestAccess;
+    struct SaveEntry {
+        std::string name;
+        bool is_dir = false;
+        bool cached = false;
+        bool external = false;  // touched directly in save_folder_ (QuietFiles), so check disk
+        std::vector<uint8_t> contents;
+    };
+    struct PendingAsync {
+        std::string name;
+        std::string path;
+        std::vector<uint8_t> contents;
+        uint64_t generation = 0;
+    };
+    struct AsyncWriter;
+    bool is_top_save(const std::string& path, std::string_view& name) const;
+    SaveEntry* find_save_entry(std::string_view name) const;
+    const PendingAsync* find_pending_async(std::string_view name) const;
+    void drop_save_dir_cache() const;
+    void note_save_file(std::string_view name) const;
+    void cache_save_entry(std::string_view name, const std::vector<uint8_t>& contents) const;
+    void invalidate_save_cache(std::string_view name) const;
+    void note_save_dir(std::string_view name);
+    void erase_save_entry(std::string_view name);
+    bool can_defer_quiet() const;
+    bool ensure_writer();
+    bool reap_async(std::string& error);
+    void flush_async() const;
+    void stop_async();
+
+    mutable std::vector<SaveEntry> save_dir_;
+    mutable size_t cache_bytes_ = 0;
+    mutable bool save_dir_known_ = false;
+    std::vector<PendingAsync> pending_async_;
+    uint64_t async_gen_ = 0;
+    bool allow_async_thread_ = true;
+    mutable std::unique_ptr<AsyncWriter> writer_;
+#endif
 };
 
 }  // namespace beyond

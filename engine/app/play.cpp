@@ -193,7 +193,10 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     if (scripts && options.game_file == "game.droid") {
         size_t size = 0;
         program.files.find_size(options.game_file, size);
-        if (!load_tables(program.pack.bytes(), program.files.find_parts(options.game_file), size, game, error)) return false;
+        const bool loaded = program.pack.read()
+            ? load_tables(program.pack.size(), program.pack.read(), program.files.find_parts(options.game_file), size, game, error)
+            : load_tables(program.pack.bytes(), program.files.find_parts(options.game_file), size, game, error);
+        if (!loaded) return false;
         for (const char* name : {"data/controller_db/controllerblacklist.csv", "data/controller_db/controllertypes.csv"}) {
             std::vector<uint8_t> data;
             if (!program.files.read(name, data)) {
@@ -240,6 +243,8 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
     program.meanwhile();
 #if defined(BEYOND_SDL_FLAT)
     engine.menu_pack = program.pack.bytes();
+    engine.menu_pack_size = program.pack.size();
+    engine.menu_pack_read = program.pack.read();
 #else
     if (!options.counted()) recall_shaders();
 #endif
@@ -276,12 +281,18 @@ bool Play::start(const Program& program, const std::string& chip, std::string& e
 
 // Puts what our version adds into the original game (docs/ADDITIONS.md). The test copies of the game file already have it.
 bool Play::add_pack(const Program& program, Game& game, std::string& error) {
-    if (program.pack.bytes().size == 0) {
+    if (!program.pack.has()) {
         error = program.pack.missing();
         return false;
     }
-    if (add_additions(program.pack.bytes(), game, error, program.meanwhile)) {
-        if (!program.files.set_added(program.pack.bytes(), game.added_files, error)) return false;
+    const bool added = program.pack.read()
+        ? add_additions(program.pack.size(), program.pack.read(), game, error, program.meanwhile)
+        : add_additions(program.pack.bytes(), game, error, program.meanwhile);
+    if (added) {
+        const bool ok = program.pack.read()
+            ? program.files.set_added(program.pack.size(), program.pack.read(), game.added_files, error)
+            : program.files.set_added(program.pack.bytes(), game.added_files, error);
+        if (!ok) return false;
         ModelFiles::start([&program](const std::string& path, std::vector<uint8_t>& to) { return program.files.read(path, to); });
         Sculpture::load([&](const std::string& path, std::vector<uint8_t>& to) { return program.files.read(path, to); });
         return true;
@@ -325,6 +336,7 @@ void Play::stop() {
     std::string error;
     program_->files.set_added({}, {}, error);
     ModelFiles::stop();
+    Sculpture::stop();
     split_.reset();
     own_packs_.clear();
     own_game_.clear();

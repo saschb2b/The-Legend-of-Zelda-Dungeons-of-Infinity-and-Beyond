@@ -8,6 +8,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#if defined(__3DS__)
+#include <memory>
+#endif
 #include <vector>
 
 #include "draw/graphics.h"
@@ -106,6 +109,38 @@ struct Props {
     // So much more says that u and v are a place on the canvas with the flat pictures, whatever part of the room that shows.
     static constexpr float kOnCanvas = 131072;
     std::vector<Corner> corners;
+#if defined(__3DS__)
+    // Stores ordered prop corners in 96 KiB chunks (multiple of 4 so every quad is contiguous),
+    // avoiding a ~2 MiB contiguous props.corners allocation on New 3DS.
+    struct CornerChunks {
+        static constexpr size_t kChunk = 4096;
+        std::vector<std::unique_ptr<Corner[]>> chunks;
+        size_t total = 0;
+
+        size_t size() const { return total; }
+        bool empty() const { return total == 0; }
+        const Corner& operator[](size_t index) const { return chunks[index / kChunk][index % kChunk]; }
+        void clear() {
+            std::vector<std::unique_ptr<Corner[]>>().swap(chunks);
+            total = 0;
+        }
+        void append(const Corner* src, size_t n) {
+            size_t pos = 0;
+            while (pos < n) {
+                const size_t block = total / kChunk, off = total % kChunk;
+                if (block == chunks.size()) chunks.push_back(std::make_unique<Corner[]>(kChunk));
+                const size_t take = std::min(n - pos, kChunk - off);
+                std::copy_n(src + pos, take, chunks[block].get() + off);
+                total += take;
+                pos += take;
+            }
+        }
+    };
+    bool chunked = false;
+    CornerChunks corner_chunks;
+    size_t corner_count() const { return chunked ? corner_chunks.size() : corners.size(); }
+    const Corner* quad_at(size_t index) const { return chunked ? &corner_chunks[index] : &corners[index]; }
+#endif
     // They are sorted by rows of pixels from north to south. What is made of tiles stands in every fourth one, and only what grows in all of them.
     static constexpr double kRow = 2;
     int rows = 0;

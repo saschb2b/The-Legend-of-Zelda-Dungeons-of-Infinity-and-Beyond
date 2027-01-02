@@ -1,1 +1,1 @@
-- **On New Nintendo 3DS, you can leave the PortMaster ZIP unopened.** Copy `zeldadoi.zip` to `/3ds/beyond/` on the SD card. The game prepares the files the first time you play.
+- **New Nintendo 3DS downloads the game from PortMaster on the first start.** With Wi-Fi off, put the unopened `zeldadoi.zip` in `/3ds/beyond/` on the SD card. The forest appears while the game loads, and the lower screen explains the controls.

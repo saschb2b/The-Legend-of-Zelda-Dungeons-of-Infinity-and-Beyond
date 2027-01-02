@@ -81,6 +81,9 @@ struct RoomModel {
     bool around = false;                               // it is to be seen from all sides (all_around.h)
     bool leaves = true;                                // and its plants have every leaf (Fineness),
     bool coarse = false;                               // or it lacks faces that Low does not need
+#if defined(__3DS__)
+    bool baked_dropped = false;                        // static bake geometry/floor pixels released after Land::draw()
+#endif
     uint32_t looked = 0;                               // RoomModels::changes() when it was last compared with
     uint64_t mark = 0;                                 //   the tiles that it was built from (room_cells.h)
     uint64_t floors = 0;                               // and of those that one walks on (ground_reader.h)
@@ -143,11 +146,14 @@ public:
     bool has_cells() const { return stage_ > kRead; }  // whether the model says what it is built from
     std::unique_ptr<RoomModel> take(RoomModel* old = nullptr);
 
+    // Low on a software surface takes the shape and the light openings, before there are meshes or painted surfaces.
+    std::unique_ptr<RoomModel> outline();
     static RoomTiles tiles_of(const Level& level, int index, const Level::Room& place);
 
 private:
     enum Stage { kRead, kLowerGround, kLowerForm, kWoodland, kUpperGround, kUpperForm, kPools, kStones, kRelief, kAtWalls, kScenery, kMeadow, kOrder, kReliefMesh, kSceneryMesh, kStorey, kWindowWalls, kStoreyMesh, kBodies, kMeadowMesh, kFloors, kDone };
     void read_tiles();
+    void open_windows(const RoomTiles& tiles);
     bool adjoins(bool right) const;
     bool read_floor(bool upper, const RoomModel* old);
     void find_ground(bool upper, GroundPlan ground, const RoomModel* old);

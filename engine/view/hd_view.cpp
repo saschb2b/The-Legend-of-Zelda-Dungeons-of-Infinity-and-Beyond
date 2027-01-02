@@ -3,15 +3,19 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <new>
 
 #include "view/all_around.h"
 #include "view/arcade_furniture.h"
 #include "view/arcade_machines.h"
 #include "view/chest_finds.h"
+#if !defined(__3DS__)
 #include "view/flat_kinds.h"
+#endif
 #include "view/heights.h"
 #include "view/kinds.h"
 #include "view/laying.h"
+#include "view/miniature.h"
 #include "view/passed.h"
 #include "view/read.h"
 #include "view/shader_tools.h"
@@ -55,6 +59,11 @@ HdView::HdView(World& world, Drawing& drawing, Picture& picture, HdView* first)
     game_view_.aim(1);
     scene_.camera = game_view_;
     watch_.on = true;
+#if defined(__3DS__)
+    quality_ = Quality::kSmallest;
+    rooms_.use(fineness());
+    miniature_.reset(new (std::nothrow) Miniature(world_, graphics_, picture_, rooms_, things_, scene_.camera, lighting_));
+#endif
     picture.other = own_part();
 }
 
@@ -113,8 +122,22 @@ bool HdView::can_draw(Quality quality) const { return !choice.on() || shaders_.r
 
 const char* HdView::name_of(Quality quality) { return kQualityNames[static_cast<int>(quality)]; }
 
+// A saved preference or a script can still carry an old choice. On New 3DS
+// every playable room uses the compact camera, including the first after a load.
+bool HdView::wants_hd() const {
+#if defined(__3DS__)
+    return true;
+#else
+    return global(wanted_, 0) > 0.5;
+#endif
+}
+
 int HdView::wanted_quality() const {
+#if defined(__3DS__)
+    return 1 + static_cast<int>(Quality::kSmallest);
+#else
     return global(wanted_, 0) < 0.5 ? -1 : std::clamp(static_cast<int>(global(wanted_quality_, 0)), 0, kQualities);
+#endif
 }
 
 std::string HdView::looks() const {
@@ -124,6 +147,9 @@ std::string HdView::looks() const {
 }
 
 std::string HdView::report() const {
+#if defined(__3DS__)
+    return "New 3DS: " + looks() + ", 256 x 224 playfield";
+#endif
     if (fitting_.scene.width == 0) return "the HD-2D view: no picture yet";
     const int own = static_cast<int>(global(wanted_quality_, 0));
     char text[160];
@@ -296,7 +322,7 @@ void HdView::close() {
 bool HdView::expect(const KeptFloor& kept, const RoomModels& rooms, const Scene& scene, const Size& shown, int left, int top) {
     const Quality quality = shaders_.quality();  // that of the title, which has the same shaders
     if (on_ || !ready() || !can_draw(quality)) return false;
-    const bool is_wanted = global(wanted_, 0) > 0.5;
+    const bool is_wanted = wants_hd();
     if (is_expecting_ && (!is_wanted || quality_ != quality)) close();
     if (!is_wanted) return false;
     const Picture::Whole& whole = picture_.whole();
@@ -329,6 +355,19 @@ bool HdView::expect(const KeptFloor& kept, const RoomModels& rooms, const Scene&
 // --- While the game draws its layers ---------------------------------------------------------------------------------
 
 bool HdView::begin_view() {
+#if defined(__3DS__)
+    if (!world_.room.current_view) on_ = false;
+    if (world_.room.current_view != kView) return false;
+    on_ = miniature_ && miniature_->begin();
+    if (on_) {
+        if (miniature_->crossing()) linger().ask(1);
+        const auto* camera = world_.cameras.find(world_.room.views[kView].camera);
+        left_ = camera->x;
+        top_ = camera->y;
+        game_view_ = scene_.camera;
+    }
+    return on_;
+#endif
     if (world_.room.current_view == 0) begin_picture();
     if (!on_ || world_.room.current_view != kView) return false;
     const Camera* const camera = world_.cameras.find(world_.room.views[kView].camera);
@@ -410,21 +449,21 @@ bool HdView::begin_view() {
 }
 
 bool HdView::wants_rooms() const {
-    return ready() && global(wanted_, 0) > 0.5 && world_.first(things_.camera()) && static_cast<int>(global(room_, -1)) != -1;
+    return ready() && wants_hd() && world_.first(things_.camera()) && static_cast<int>(global(room_, -1)) != -1;
 }
 
 void HdView::begin_picture() {
     const bool on = wants_rooms();
     pass_time();
     if (on_ && !on) {
-        if (global(wanted_, 0) > 0.5) remembered_.clear(), broken_.clear();  // The adventure is over for now, and nobody has only chosen the other view.
+        if (wants_hd()) remembered_.clear(), broken_.clear();  // The adventure is over for now, and nobody has only chosen the other view.
         close();
     }
     if (!on) {
         on_ = false;
         told_in_.reset();
         set_detail({});
-        if (ready() && global(wanted_, 0) > 0.5) ask_around(choice.best());  // The title waits for those, too, and no flight from there has to.
+        if (ready() && wants_hd()) ask_around(choice.best());  // The title waits for those, too, and no flight from there has to.
         return;
     }
     const Size whole = shown_size();
@@ -503,6 +542,9 @@ TiltedCamera::Point HdView::place_of_camera() const {
 }
 
 void HdView::before(const Layer& layer) {
+#if defined(__3DS__)
+    return;
+#endif
     if (floor_ == Atlas::kPlaces) return;
     for (int floor = Atlas::kUpper; floor <= Atlas::kRoof; floor++) {
         if (&layer == floors_[floor - 1]) floor_ = floor;
@@ -511,6 +553,10 @@ void HdView::before(const Layer& layer) {
 }
 
 void HdView::after(const Layer& layer) {
+#if defined(__3DS__)
+    if (layer.name == "Tiles_Ceiling") miniature_->finish();
+    return;
+#endif
     if (floor_ == Atlas::kPlaces) return;
     scene_.end_flat();
     if (&layer != floors_[3]) return;
@@ -521,6 +567,9 @@ void HdView::after(const Layer& layer) {
 }
 
 bool HdView::take(Layer& layer, const Element& element) {
+#if defined(__3DS__)
+    return miniature_->take(layer, element);
+#endif
     if (element.kind == Element::kTileMap && floor_ < Atlas::kPlaces) return take_tiles(layer, *element.tile_map);
     return element.kind == Element::kInstance && take_instance(layer, element);
 }
@@ -776,6 +825,9 @@ Rectangle HdView::own_picture() const {
 // --- The picture -----------------------------------------------------------------------------------------------------
 
 void HdView::end() {
+#if defined(__3DS__)
+    return miniature_->finish();
+#endif
     if (floor_ == Atlas::kPlaces) over_.push_back(graphics_.end_recording());
     covers_.clear();
     if (window_.is_there()) {
@@ -1263,12 +1315,17 @@ void HdView::draw_rooms(float early) {
 
 // In the flat view this one has no part, so there somebody else takes its place.
 void HdView::show_kinds(bool on) {
+#if defined(__3DS__)
+    // No flat classification pass can take over the compact room callbacks.
+    (void)on;
+#else
     if (!kinds_) {
         kinds_ = std::make_unique<Kinds>(graphics_, shaders_, world_.game);
         flat_kinds_ = std::make_unique<FlatKinds>(world_, drawing_, picture_, things_, *kinds_);
     }
     shows_kinds_ = on;
     picture_.other = on && !on_ ? flat_kinds_->other() : own_part();
+#endif
 }
 
 // Gives how long it took. Reading a pixel waits until the graphics processor is through with everything that was drawn before.

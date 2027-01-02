@@ -16,7 +16,7 @@ PORT = runpy.run_path(str(HERE / 'release.py'))
 
 
 def pack(game, work):
-    """Use the ordinary packer. Discard only the setup, model and touch files that are never used on this path."""
+    """Use the ordinary packer. Keep the forest used behind the title. The top LCD has no touch controls."""
     import additions
     import letter_pages
 
@@ -26,9 +26,9 @@ def pack(game, work):
     checker.languages.update(letter_pages.pages(game))
     for group in (checker.languages, checker.files):
         for name in list(group):
-            if name.startswith(('models/', 'setup/', 'touch/')):
+            if name.startswith('touch/') or name == 'setup/title.png':
                 del group[name]
-    listing = re.sub(r'(?m)^file (?:models|setup|touch)/.*\n', '', checker.path.read_text(encoding='utf-8'))
+    listing = re.sub(r'(?m)^file (?:setup/title\.png|touch/.*)\n', '', checker.path.read_text(encoding='utf-8'))
     checker.path = work / 'additions.txt'
     checker.path.write_text(listing, encoding='utf-8')
     path = work / 'beyond.pack'
@@ -96,8 +96,11 @@ def package(build, version, program, out):
         expected.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(rules, expected)
     files = {PORT['PROGRAM']: binary, PORT['PACK']: additions_file, 'README.txt': HERE / 'README.txt'}
-    newlib = (build.HERE / 'licenses/switch/newlib.txt').read_text().replace('for the Switch', 'for the New Nintendo 3DS')
-    files['LICENSE.txt'] = build.licenses('3ds') + '\n\n' + newlib
+    notices = [build.licenses('3ds')]
+    for name in ('newlib', 'curl', 'mbed-tls', 'zlib'):
+        notice = (build.HERE / f'licenses/switch/{name}.txt').read_text(encoding='utf-8')
+        notices.append(notice.replace('the Switch', 'the New Nintendo 3DS'))
+    files['LICENSE.txt'] = '\n\n'.join(notices)
     sums = {name: hashlib.sha256(file.read_bytes() if isinstance(file, Path) else file.encode()).hexdigest() for name, file in files.items()}
     manifest = {'target': '3ds', 'version': version, 'commit': commit, 'rules': build.game_rules('3ds'), 'sha256': sums}
     files[PORT['MANIFEST']] = json.dumps(manifest, indent=2, sort_keys=True) + '\n'

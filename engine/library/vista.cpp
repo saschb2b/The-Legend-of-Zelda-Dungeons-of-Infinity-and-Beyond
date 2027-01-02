@@ -30,7 +30,9 @@ Value open(Call& call) {
         std::string error;
         std::vector<uint8_t> file;
         Pixels picture;
-        const auto* entry = archive.open(game.menu_pack, error) ? archive.find("setup/scene.png") : nullptr;
+        const bool opened = game.menu_pack_read ? archive.open(game.menu_pack_size, game.menu_pack_read, error)
+                                                : archive.open(game.menu_pack, error);
+        const auto* entry = opened ? archive.find("setup/scene.png") : nullptr;
         if (entry && archive.read(*entry, file, error) && read_png({file.data(), file.size()}, picture)) {
             game.menu_scene = drawing(call).add_sprite(picture, 1, 0, 0);
         }

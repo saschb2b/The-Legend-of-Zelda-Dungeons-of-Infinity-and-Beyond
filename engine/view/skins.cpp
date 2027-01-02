@@ -453,9 +453,16 @@ void Skins::sum_blocks() {
             const size_t line = first + y * stride;
             uint64_t pixels[2];
             uint32_t hands, lines;
+#if defined(__3DS__)
+            const size_t ry = line / stride, rx = line % stride;
+            std::memcpy(pixels, picture_.colours.row(ry) + rx, sizeof pixels);
+            std::memcpy(&hands, picture_.hands.row(ry) + rx, sizeof hands);
+            std::memcpy(&lines, picture_.lines.row(ry) + rx, sizeof lines);
+#else
             std::memcpy(pixels, &picture_.colours[line], sizeof pixels);
             std::memcpy(&hands, &picture_.hands[line], sizeof hands);
             std::memcpy(&lines, &picture_.lines[line], sizeof lines);
+#endif
             sum = mixed(mixed(mixed(sum, pixels[0]), pixels[1]), static_cast<uint64_t>(hands) << 32 | lines);
             any |= pixels[0] | pixels[1];
         }
@@ -494,12 +501,22 @@ bool Skins::take_ground(const RoomModel& room, int part, int column, int row) {
 
 // Whether a tile shows nothing else. When a door opens, something may lie there that was not there before.
 bool Skins::shows_ground(int column, int row) const {
+#if defined(__3DS__)
+    const size_t first = picture_.corner(column, row), stride = picture_.stride();
+    const size_t base_y = first / stride, base_x = first % stride;
+    for (size_t y = 0; y < kTile; y++) {
+        const uint8_t* const line = picture_.hands.row(base_y + y) + base_x;
+        if (std::any_of(line, line + kTile, [](uint8_t hand) { return hand != Hand::kGround; })) return false;
+    }
+    return true;
+#else
     const auto first = picture_.hands.begin() + static_cast<ptrdiff_t>(picture_.corner(column, row));
     for (ptrdiff_t y = 0; y < kTile; y++) {
         const auto line = first + y * static_cast<ptrdiff_t>(picture_.stride());
         if (std::any_of(line, line + kTile, [](uint8_t hand) { return hand != Hand::kGround; })) return false;
     }
     return true;
+#endif
 }
 
 // The number of each in the store, and what is missing there, for the next few rows
@@ -549,9 +566,16 @@ void Skins::find_cells(const RoomModel& room, int which, std::vector<int>& cells
             if (!patch) continue;
             for (int y = 0; y < kSide; y++) {
                 const size_t line = first + static_cast<size_t>(y) * stride;
+#if defined(__3DS__)
+                const size_t ry = line / stride, rx = line % stride;
+                std::memcpy(patch->colours + y * kSide, picture_.colours.row(ry) + rx, kSide * sizeof(uint32_t));
+                std::memcpy(patch->hands + y * kSide, picture_.hands.row(ry) + rx, kSide);
+                std::memcpy(patch->lines + y * kSide, picture_.lines.row(ry) + rx, kSide);
+#else
                 std::memcpy(patch->colours + y * kSide, &picture_.colours[line], kSide * sizeof(uint32_t));
                 std::memcpy(patch->hands + y * kSide, &picture_.hands[line], kSide);
                 std::memcpy(patch->lines + y * kSide, &picture_.lines[line], kSide);
+#endif
             }
             patch->crack = crack;
             if (is_on_ground) store_.lay_over(cell, own_);

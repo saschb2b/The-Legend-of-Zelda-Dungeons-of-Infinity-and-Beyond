@@ -57,7 +57,11 @@ private:
     GroundForm form_;
     std::vector<float> blotch_, warp_, stain_, dust_, hollow_, track_;  // one number for every few pixels, as in GroundUse. Empty if nobody asks for it
     std::unique_ptr<EdgeField> edge_;                  // the one in hand
+#if defined(__3DS__)
+    RowField edges_[kEdges];                           // of every pixel, in 32-row strips. Empty if there is none
+#else
     std::vector<float> edges_[kEdges];                 // of every pixel. Empty if there is none
+#endif
     std::vector<float> rows_[kSofts];                  // of every texel in one row
 };
 

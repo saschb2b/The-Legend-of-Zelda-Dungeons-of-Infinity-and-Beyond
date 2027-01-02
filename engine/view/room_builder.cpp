@@ -7,6 +7,10 @@
 
 #include "view/all_around.h"
 #include "view/atlas.h"
+#if defined(__3DS__)
+#include "view/model_files.h"
+#include "view/sculptures.h"
+#endif
 #include "view/crests.h"
 #include "view/flora.h"
 #include "view/gate_arch.h"
@@ -105,7 +109,12 @@ void RoomModel::remove(Graphics& graphics) const {
 // The picture and the skin of a floor are here and there.
 size_t RoomModel::bytes() const {
     size_t bytes = corners * sizeof(Corner) + stone_picture.rgba.size() * 2 + stone_skin.rgba.size() + heights.lower.bytes() + heights.upper.bytes();
-    for (const GroundModel& one : ground) bytes += 2 * (one.picture.rgba.size() + one.skin.rgba.size() + one.skin.small.size() * sizeof(uint16_t)) + (one.cast ? one.cast->bytes() : 0);
+    for (const GroundModel& one : ground) {
+        bytes += 2 * (one.picture.rgba.size() + one.skin.rgba.size() + one.skin.small.size() * sizeof(uint16_t)) + (one.cast ? one.cast->bytes() : 0);
+#if defined(__3DS__)
+        bytes += one.banded_picture.bytes();
+#endif
+    }
     for (const Pools& one : pools) bytes += static_cast<size_t>((one.place.right - one.place.left) * (one.place.bottom - one.place.top)) * 4;
     return bytes;
 }
@@ -193,7 +202,9 @@ bool RoomBuilder::step(const RoomModel* old) {
             stage_ = kUpperGround;
             return true;
         case kPools:
+#if !defined(__3DS__)
             if (paint_pools()) return true;
+#endif
             stage_ = kStones;
             return true;
         case kStones:
@@ -229,12 +240,7 @@ bool RoomBuilder::step(const RoomModel* old) {
         case kAtWalls: {
             if (add_to_walls()) return true;
             const RoomTiles tiles = tiles_of(level_, model.index, model.place);
-            const bool has_own = model.hall && (model.hall->windows != RoomWindow::kNone || model.hall->open);
-            RoomWindow::Style style = has_own ? model.hall->windows : windows_on(model.floor, model.is_house);
-            // In a dark room they would show what the game hides, and a storey that builds its openings itself says later where they are (raise_walls).
-            if (opening_of(style) && (level_.is_dark(model.index) || (model.hall->opens && style != RoomWindow::kLake))) style = RoomWindow::kNone;
-            model.windows = find_windows(tiles, model.relief, model.hangings, style, dice_of(tiles));
-            if (model.hall && model.hall->open) model.hall->open(site_of_storey(), model.windows);
+            open_windows(tiles);
             // Those of a storey may still need the walls of the game's own view (raise_walls).
             if (!model.hall || !model.hall->opens) {
                 model.relief.own_walls.reset();
@@ -248,7 +254,13 @@ bool RoomBuilder::step(const RoomModel* old) {
             for (const bool upper : {false, true}) let_in_rain(upper);
             stand_at_feet(tiles);
             mark_floors();
+#if defined(__3DS__)
+            // Finish floor painting before building scenery meshes so GroundPainter/EdgeField
+            // never overlap with PropBuilder's geometry buffers.
+            stage_ = !model.around && model.work ? kFloors : kScenery;
+#else
             stage_ = kScenery;
+#endif
             return true;
         }
         case kScenery:
@@ -266,6 +278,11 @@ bool RoomBuilder::step(const RoomModel* old) {
             meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_, model.is_house ? Flora::Wayside() : wayside_in(model.season, flora_of(model.floor).wayside), level_.hung(),
                                                       doors_of(model.doorways), around_ ? around_->further() : 0, &model.relief.forms[1].land, level_.is_kept());
             for (const bool upper : {false, true}) meadow_->see_streets(upper, ends_[upper]);
+#if defined(__3DS__)
+            // Scenery geometry is built; drop cached GLB models before ordering props and painting floors.
+            ModelFiles::clear_cache();
+            Sculpture::clear_cache();
+#endif
             stage_ = kMeadow;
             return true;
         case kMeadow:
@@ -283,18 +300,30 @@ bool RoomBuilder::step(const RoomModel* old) {
             stage_ = kReliefMesh;
             return true;
         case kReliefMesh:
+#if !defined(__3DS__)
             model.heights.begin(model.relief, model.grid, {static_cast<float>(model.left), static_cast<float>(model.top), static_cast<float>(model.right), static_cast<float>(model.bottom)});
+#endif
             model.relief.hidden = {};
+#if !defined(__3DS__)
             model.shown = {model.place.columns, model.place.rows, model.left, model.top};
             model.shown.add(model.relief);
+#endif
             if (!model.around && fine_.coarse && ((model.floor == 6 && model.relief.meadow) || (model.hall && model.hall->windows == RoomWindow::kLake))) {
                 trim_floors(model.relief, tiles_of(level_, model.index, model.place), model.lit_floor);
             }
+#if !defined(__3DS__)
             model.finish_relief();
+#endif
+#if defined(__3DS__)
+            if (model.relief.chunked) model.corners += model.relief.corner_chunks.size();
+            else model.relief_mesh = send(model.relief.corners, model.relief.closed);
+#else
             model.relief_mesh = send(model.relief.corners, model.relief.closed);
+#endif
             stage_ = kSceneryMesh;
             return true;
         case kSceneryMesh:
+#if !defined(__3DS__)
             model.heights.add(model.props);
             for (const bool upper : {false, true}) {
                 if (model.around) footing_[upper] = find_footing(model.props, upper);
@@ -332,7 +361,13 @@ bool RoomBuilder::step(const RoomModel* old) {
                 if (has_window) model.props.window_quads.push_back(quad);
                 if (has_pool) model.props.pool_quads.push_back(quad);
             }
+#endif
+#if defined(__3DS__)
+            if (model.props.chunked) model.corners += model.props.corner_chunks.size();
+            else model.props_mesh = send(model.props.corners);
+#else
             model.props_mesh = send(model.props.corners);
+#endif
             if (model.hall) {
                 StoreySite site = site_of_storey();
                 if (model.hall->hang && !site.is_dark) {
@@ -385,7 +420,11 @@ bool RoomBuilder::step(const RoomModel* old) {
         case kFloors:
             if (model.work && model.work->step(model.ground)) return true;
             model.work.reset();
+#if defined(__3DS__)
+            stage_ = props_ ? kScenery : kDone;
+#else
             stage_ = kDone;
+#endif
             return true;
         case kDone: break;
     }
@@ -437,6 +476,10 @@ bool RoomBuilder::paint_pools() {
 
 // The graphics processor has them from now on.
 int RoomBuilder::send(std::vector<Corner>& corners, bool one_sided) {
+#if defined(__3DS__)
+    model_->corners += corners.size();
+    return 0;
+#endif
     const int mesh = graphics_.add_mesh(corners.data(), corners.size() / 4, one_sided);
     model_->corners += corners.size();
     std::vector<Corner>().swap(corners);
@@ -468,6 +511,33 @@ bool RoomBuilder::add_to_walls() {
     if (model.floor == 13 && model.index == 0 && model.doorways[at].door.down > 0) return true;
     add_doorway(*props_, model.doorways[at], model.relief, level_.is_dark(model.index));
     return true;
+}
+
+void RoomBuilder::open_windows(const RoomTiles& tiles) {
+    RoomModel& model = *model_;
+    const bool has_own = model.hall && (model.hall->windows != RoomWindow::kNone || model.hall->open);
+    RoomWindow::Style style = has_own ? model.hall->windows : windows_on(model.floor, model.is_house);
+    // In a dark room they would show what the game hides, and a storey that builds its openings itself says later where they are (raise_walls).
+    if (opening_of(style) && (level_.is_dark(model.index) || (model.hall && model.hall->opens && style != RoomWindow::kLake))) style = RoomWindow::kNone;
+    model.windows = find_windows(tiles, model.relief, model.hangings, style, dice_of(tiles));
+    if (model.hall && model.hall->open) model.hall->open(site_of_storey(), model.windows);
+}
+
+std::unique_ptr<RoomModel> RoomBuilder::outline() {
+    RoomModel& model = *model_;
+    // In the open air there is no upper storey. Keep storage bounded even for the largest connected maps.
+    if (!model.place.is_outdoors && model.floor && model.place.columns * model.place.rows <= 64 * 64) {
+        read_tiles();
+        model.props = {};
+        model.relief = relief_->outline();
+        model.is_house = model.place.is_house && model.relief.indoors;
+        model.hall = model.relief.walls ? find_hall() : nullptr;
+        open_windows(tiles_of(level_, model.index, model.place));
+        if (model.hall && model.hall->opens) {
+            let_in(model.windows, *model.relief.walls, model.hall->windows, model.hall->opens(site_of_storey()));
+        }
+    }
+    return std::move(model_);
 }
 
 const Hall* RoomBuilder::find_hall() const {
@@ -559,6 +629,9 @@ void RoomBuilder::read_tiles() {
     for (const bool right : {false, true}) props.adjoins[right] = adjoins(right);
     props.seen_beside = is_seen_beside_;
     relief_ = std::make_unique<ReliefBuilder>(model_->grid, level_.stairs_of(model_->index), model_->place.is_outdoors);
+#if defined(__3DS__)
+    if (model_->relief.chunked) relief_->use_chunks();
+#endif
     std::vector<Door> doors;
     for (const Doorway& doorway : model_->doorways) doors.push_back(doorway.door);
     relief_->set_doors(std::move(doors));
@@ -730,6 +803,10 @@ bool RoomBuilder::raise_ground() {
 
 // The tiles that show nothing else as one block, a long quad for all that lie side by side.
 void RoomBuilder::lay_tiles(GroundModel& model) {
+#if defined(__3DS__)
+    (void)model;
+    return;
+#endif
     if (model.tiles) graphics_.remove_block(std::exchange(model.tiles, 0));
     const int columns = model_->place.columns, rows = model_->place.rows;
     const float left = static_cast<float>(model_->left), top = static_cast<float>(model_->top), across = 1.0f / static_cast<float>(columns), down = 1.0f / static_cast<float>(rows);
@@ -937,8 +1014,10 @@ void RoomBuilder::paint_stones() {
     model_->stone_picture = paint_wall_stones(kind_, model_->floor * 64 + model_->index);
     if (is_house_kind(model_->grid.wall_kind)) colour_house_tops(model_->grid.wall_kind - kHouseWalls, model_->stone_picture);
     if (model_->grid.beam && model_->stone_picture.width > 0) paint_beam(pictures_, model_->grid.beam, model_->stone_picture);
+#if !defined(__3DS__)
     if (model_->stone_picture.width > 0) model_->stones = graphics_.add_texture(model_->stone_picture);
     if (Rampart::is_there(model_->props)) model_->rampart = graphics_.add_texture(paint_rampart());
+#endif
 }
 
 }  // namespace beyond
