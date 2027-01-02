@@ -175,6 +175,25 @@ function NovaOpen_Energy() {
     show_debug_message(text);
 }
 
+// "call NovaOpen_Beat": Link has beaten everybody who lives in this room
+function NovaOpen_Beat() { with (oEnemy) if (RoomIndex == global.CurrentRoomIndex) Enemy_Hit_KnockBack(false, Energy); }
+
+// "call NovaOpen_Minute": so long he stands where he is, and the clock of the host goes on
+function NovaOpen_Minute() { repeat (61 * 60) beyond_open_step(NovaOpen_Room(), round(oLink.x - global.CurrentRoomX), round(oLink.y - global.CurrentRoomY), 0, 0); }
+
+// "call NovaOpen_Names": how far the nearest enemy in this room is from Link, by what the host knows all of them, and of which pack they are
+function NovaOpen_Names() {
+    var names = [], least = 1000;
+    with (oEnemy) if (RoomIndex == global.CurrentRoomIndex && variable_instance_exists(id, "NovaVital")) {
+        array_push(names, string(NovaVital.pack) + ":" + string(NovaVital.spot));
+        least = min(least, point_distance(x, y, oLink.x, oLink.y));
+    }
+    array_sort(names, true);
+    var text = "[names] " + string(oNovaStage.Frame) + " " + string(round(least));
+    for (var i = 0; i < array_length(names); i++) text += " " + names[i];
+    show_debug_message(text);
+}
+
 // "call NovaOpen_Wounds": who of them still stands, and how much of its energy the host knows to be gone
 function NovaOpen_Wounds() {
     var text = "[wounds] " + string(oNovaStage.Frame);
