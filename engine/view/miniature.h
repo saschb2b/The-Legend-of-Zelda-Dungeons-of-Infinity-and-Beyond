@@ -135,6 +135,10 @@ private:
     Matrix before_pan_;
     float seam_ = 0, lead_ = 0;
     int64_t ready_ = -1;
+#if defined(__arm__)
+    int64_t retry_after_ = 0;
+    int deferred_room_ = -1;
+#endif
     bool crossing_ = false, moved_ = false;
     int across_ = 0, along_ = 0;
     bool drawn_ = false;
