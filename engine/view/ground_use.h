@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#if defined(__3DS__)
+#include <memory>
+#endif
 #include <utility>
 #include <vector>
 
@@ -55,21 +58,72 @@ private:
     size_t next_ = 0;                                             // the next one of the doors
 };
 
+#if defined(__3DS__)
+// Stores a width x height float field in 32-row strips (~64 KiB each at width=512) so large
+// distance fields pack into fragmented heap holes without >1 MiB contiguous allocations.
+class RowField {
+public:
+    static constexpr int kStrip = 32;
+
+    RowField() = default;
+    RowField(int width, int height, float value) : width_(width), height_(height) {
+        if (width <= 0 || height <= 0) return;
+        strips_.reserve(static_cast<size_t>((height + kStrip - 1) / kStrip));
+        for (int y = 0; y < height; y += kStrip) {
+            const int rows = std::min(kStrip, height - y);
+            const size_t count = static_cast<size_t>(rows) * static_cast<size_t>(width);
+            auto block = std::make_unique<float[]>(count);
+            std::fill_n(block.get(), count, value);
+            strips_.push_back(std::move(block));
+        }
+    }
+
+    bool empty() const { return strips_.empty(); }
+    int width() const { return width_; }
+    int height() const { return height_; }
+    float* row(int y) { return strips_[static_cast<size_t>(y / kStrip)].get() + static_cast<size_t>(y % kStrip) * static_cast<size_t>(width_); }
+    const float* row(int y) const { return strips_[static_cast<size_t>(y / kStrip)].get() + static_cast<size_t>(y % kStrip) * static_cast<size_t>(width_); }
+    std::vector<float> flatten() const {
+        std::vector<float> out(static_cast<size_t>(width_) * static_cast<size_t>(height_));
+        for (int y = 0; y < height_; ++y) std::copy_n(row(y), width_, out.data() + static_cast<size_t>(y) * static_cast<size_t>(width_));
+        return out;
+    }
+
+private:
+    int width_ = 0, height_ = 0;
+    std::vector<std::unique_ptr<float[]>> strips_;
+};
+#endif
+
 // Pixels to the edge of what `inside` marks with 1, from pixel to pixel and up to `most`: above 0 inside of it and below 0 outside.
 class EdgeField {
 public:
     EdgeField(std::vector<uint8_t> inside, int width, int height, float most);
     bool step(int pixels);                                        // goes over about so many. False if nothing was left to do
+#if defined(__3DS__)
+    std::vector<float> take() { return in_.flatten(); }
+    RowField take_rows() { return std::move(in_); }
+#else
     std::vector<float> take() { return std::move(in_); }
+#endif
 
 private:
+#if defined(__3DS__)
+    enum Stage { kFindBox, kFill, kInDown, kInUp, kFillOut, kOutDown, kOutUp, kJoin, kDone };
+#else
     enum Stage { kFindBox, kFill, kInDown, kInUp, kOutDown, kOutUp, kJoin, kDone };
+#endif
     void do_row(int y);
 
     const std::vector<uint8_t> inside_;
     const int width_, height_;
     const float most_;
-    std::vector<float> in_, out_;
+#if defined(__3DS__)
+    RowField in_;
+#else
+    std::vector<float> in_;
+    std::vector<float> out_;
+#endif
     int left_, top_, right_ = -1, bottom_ = -1;                   // further away than `most` from all that is marked nothing changes
     int stage_ = kFindBox, done_ = 0;                             // rows of this stage
 };

@@ -624,6 +624,27 @@ void test_matter() {
     check(right && found.size() == 2, "a floor is cut where it is made of something else");
 }
 
+#if defined(__3DS__)
+void test_chunked_relief() {
+    CellGrid grid = read(hall());
+    ReliefBuilder flat_b(grid, {}, true), chunk_b(grid, {}, true);
+    chunk_b.use_chunks();
+    while (flat_b.step()) {}
+    while (chunk_b.step()) {}
+    const Relief flat = flat_b.take(), chunked = chunk_b.take();
+    bool exact = chunked.chunked && chunked.corners.empty() && chunked.corner_count() == flat.corners.size() && flat.corners.size() > 0;
+    for (size_t i = 0; exact && i < flat.corners.size(); i += 4) {
+        const Corner* a = flat.quad_at(i);
+        const Corner* b = chunked.quad_at(i);
+        for (int c = 0; c < 4; ++c) {
+            exact = exact && a[c].x == b[c].x && a[c].y == b[c].y && a[c].z == b[c].z &&
+                    a[c].colour == b[c].colour && a[c].u == b[c].u && a[c].v == b[c].v;
+        }
+    }
+    check(exact, "3DS Relief::CornerChunks matches contiguous relief corners quad-for-quad");
+}
+#endif
+
 }  // namespace
 
 int main() {
@@ -650,5 +671,8 @@ int main() {
     test_lower_rim();
     test_meadow();
     test_matter();
+#if defined(__3DS__)
+    test_chunked_relief();
+#endif
     return result();
 }

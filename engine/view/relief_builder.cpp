@@ -14,6 +14,26 @@
 
 namespace beyond {
 
+#if defined(__3DS__)
+Relief ReliefBuilder::take() {
+    rows_.reset();
+    courses_.reset();
+    drawing_.reset();
+    given_ = {};
+    closed_ = {};
+    std::vector<Door>().swap(doors_);
+    std::vector<uint8_t>().swap(ground_[0]);
+    std::vector<uint8_t>().swap(ground_[1]);
+    if (relief_.chunked) {
+        relief_.corner_chunks = std::move(corners_);
+        corners_.clear();
+    } else {
+        corners_.drain_to(relief_.corners);
+    }
+    return std::move(relief_);
+}
+#endif
+
 ReliefBuilder::ReliefBuilder(const CellGrid& given, std::vector<Stairs> stairs, bool meadow) : given_(given), closed_(given) {
     relief_.width = given.width;
     relief_.height = given.height;
@@ -192,12 +212,12 @@ void ReliefBuilder::add_slopes() {
     const std::vector<Corner> plain = std::move(relief_.corners);
     relief_.corners = {};
     for (Relief::Part& part : relief_.parts) {
-        const uint32_t from = part.first, first = static_cast<uint32_t>(relief_.corners.size() / 4);
+        const uint32_t from = part.first, first = static_cast<uint32_t>(corner_count() / 4);
         std::vector<Corner> own(plain.data() + from * 4, plain.data() + (from + part.count) * 4);
         if (part.pass == Relief::kLower || part.pass == Relief::kUpper) raise(own, 0, own, storey_of(part.pass));
         for (size_t corner = 0; corner < own.size(); corner += 4) add_quad(&own[corner], storey_of(part.pass));
         part.first = first;
-        part.count = static_cast<uint32_t>(relief_.corners.size() / 4) - first;
+        part.count = static_cast<uint32_t>(corner_count() / 4) - first;
     }
 }
 
@@ -240,6 +260,9 @@ void ReliefBuilder::begin_pass(Relief::Pass pass, Tiles only, Tiles over) {
     rows.pass = pass;
     rows.only = std::move(only);
     rows.over = std::move(over);
+#if defined(__3DS__)
+    rows.use_chunks = !AllAround::is_on();
+#endif
     rows.own = std::make_unique<WallFaces>(*relief_.walls, courses_.get(), drawing_.get(), given_.wall_kind, rows.under, rows.level, rows.steep);
     if (in_stone_) rows.own->stand_in_stone();
     // The walls around the lower floor lie below the edge of the upper one where that has its turn.
@@ -278,7 +301,24 @@ bool ReliefBuilder::add_rows() {
         if (rows.pass == Relief::kLower || rows.pass == Relief::kUpper) raise(rows.level, first, rows.steep, storey_of(rows.pass));
         if ((row + 1) % WallFaces::kPartRows != 0 && row + 1 != given_.height) continue;
         if (rows.pass == Relief::kLower && lower && courses_ && courses_->has(CellGrid::kLower)) lay_lava_banks(*courses_, given_, row / WallFaces::kPartRows * WallFaces::kPartRows, row + 1, rows.steep);
+#if defined(__3DS__)
+        if (rows.use_chunks) {
+            const bool do_run_out = given_.is_seen_beside && (rows.pass == Relief::kWays || (relief_.indoors && !relief_.meadow));
+            const auto flush = [&](std::vector<Corner>& src, Relief::CornerChunks& dst) {
+                if (do_run_out) run_out(src);
+                if (!src.empty()) dst.append(src.data(), src.size());
+                src.clear();
+            };
+            flush(rows.under, rows.under_chunks);
+            flush(rows.level, rows.level_chunks);
+            flush(rows.steep, rows.steep_chunks);
+            rows.ends.push_back({rows.under_chunks.size(), rows.level_chunks.size(), rows.steep_chunks.size()});
+        } else {
+            rows.ends.push_back({rows.under.size(), rows.level.size(), rows.steep.size()});
+        }
+#else
         rows.ends.push_back({rows.under.size(), rows.level.size(), rows.steep.size()});
+#endif
     }
     return true;
 }
@@ -287,6 +327,44 @@ void ReliefBuilder::end_pass() {
     constexpr int kPartRows = WallFaces::kPartRows;
     Rows& rows = *rows_;
     const bool are_ways = rows.pass == Relief::kWays;
+#if defined(__3DS__)
+    if (rows.use_chunks) {
+        std::vector<Corner>().swap(rows.under);
+        std::vector<Corner>().swap(rows.level);
+        std::vector<Corner>().swap(rows.steep);
+        const bool has_feet = relief_.tall && rows.pass > Relief::kUpper;
+        const auto is_foot = [&](const Corner* quad) { return has_feet && std::any_of(quad, quad + 4, [](const Corner& corner) { return corner.z < -0.01f; }); };
+        const auto add_chunk_layer = [&](Relief::Layer layer, Relief::CornerChunks& chunks, size_t Rows::End::*end, bool release_as_read) {
+            size_t corner = 0, released = 0;
+            for (size_t i = 0; i < rows.ends.size(); i++) {
+                const size_t begin = corner;
+                const float top = relief_.y + static_cast<float>(i) * kPartRows * kTile;
+                const float bottom = std::min(top + kPartRows * kTile, relief_.y + static_cast<float>(given_.height * kTile));
+                for (int side = 0; side < (are_ways ? Relief::kSides : 1); side++) {
+                    const uint32_t first = static_cast<uint32_t>(corner_count() / 4);
+                    for (corner = begin; corner < rows.ends[i].*end; corner += 4) {
+                        const Corner* const quad = chunks.quad_at(corner);
+                        if (layer >= Relief::kFoot && is_foot(quad) != (layer == Relief::kFoot)) continue;
+                        if (!are_ways || side_of(quad) == side) add_quad(quad, storey_of(rows.pass));
+                    }
+                    const uint32_t count = static_cast<uint32_t>(corner_count() / 4) - first;
+                    if (count > 0) relief_.parts.push_back({rows.pass, layer, first, count, top, bottom, static_cast<Relief::Side>(side)});
+                }
+                if (release_as_read) {
+                    const size_t done_blocks = corner / Relief::CornerChunks::kChunk;
+                    while (released < done_blocks) chunks.chunks[released++].reset();
+                }
+            }
+            if (release_as_read) chunks.clear();
+        };
+        add_chunk_layer(Relief::kUnder, rows.under_chunks, &Rows::End::under, true);
+        add_chunk_layer(Relief::kLevel, rows.level_chunks, &Rows::End::level, true);
+        if (has_feet) add_chunk_layer(Relief::kFoot, rows.steep_chunks, &Rows::End::steep, false);
+        add_chunk_layer(Relief::kSteep, rows.steep_chunks, &Rows::End::steep, true);
+        rows_.reset();
+        return;
+    }
+#endif
     for (std::vector<Corner>* const corners : {&rows.under, &rows.level, &rows.steep}) {
         // On the last floor a wall, too, goes on beyond its room: that between the two. Cliffs lead into the land around them.
         if (given_.is_seen_beside && (are_ways || (relief_.indoors && !relief_.meadow))) run_out(*corners);
@@ -311,18 +389,20 @@ void ReliefBuilder::end_pass() {
             const float top = relief_.y + static_cast<float>(i) * kPartRows * kTile;
             const float bottom = std::min(top + kPartRows * kTile, relief_.y + static_cast<float>(given_.height * kTile));
             for (int side = 0; side < (are_ways ? Relief::kSides : 1); side++) {
-                const uint32_t first = static_cast<uint32_t>(relief_.corners.size() / 4);
+                const uint32_t first = static_cast<uint32_t>(corner_count() / 4);
                 for (corner = begin; corner < rows.ends[i].*end; corner += 4) {
                     if (layer >= Relief::kFoot && is_foot(&corners[corner]) != (layer == Relief::kFoot)) continue;
                     if (!are_ways || side_of(&corners[corner]) == side) add_quad(&corners[corner], storey_of(rows.pass));
                 }
-                const uint32_t count = static_cast<uint32_t>(relief_.corners.size() / 4) - first;
+                const uint32_t count = static_cast<uint32_t>(corner_count() / 4) - first;
                 if (count > 0) relief_.parts.push_back({rows.pass, layer, first, count, top, bottom, static_cast<Relief::Side>(side)});
             }
         }
     };
     add_layer(Relief::kUnder, rows.under, &Rows::End::under);
+    std::vector<Corner>().swap(rows.under);
     add_layer(Relief::kLevel, rows.level, &Rows::End::level);
+    std::vector<Corner>().swap(rows.level);
     if (has_feet) add_layer(Relief::kFoot, rows.steep, &Rows::End::steep);
     add_layer(Relief::kSteep, rows.steep, &Rows::End::steep);
     rows_.reset();
@@ -342,10 +422,10 @@ void ReliefBuilder::close() {
         }
         if (relief_.meadow && !faces.empty()) faces.resize(1);  // From behind one sees those of a cliff as well.
         for (size_t face = 0; face < faces.size(); face++) {
-            const uint32_t first = static_cast<uint32_t>(relief_.corners.size() / 4);
+            const uint32_t first = static_cast<uint32_t>(corner_count() / 4);
             const size_t end = face + 1 < faces.size() ? faces[face + 1].first : corners.size();
             for (size_t corner = faces[face].first; corner < end; corner += 4) add_quad(&corners[corner], storey);
-            const uint32_t count = static_cast<uint32_t>(relief_.corners.size() / 4) - first;
+            const uint32_t count = static_cast<uint32_t>(corner_count() / 4) - first;
             if (count == 0) continue;
             Relief::Part part{pass, Relief::kSteep, first, count, top, bottom};
             if (!relief_.meadow) part.across = faces[face].across, part.down = faces[face].down, part.line = static_cast<float>(faces[face].line), part.above = faces[face].above, part.cap = faces[face].cap;
@@ -367,12 +447,17 @@ void ReliefBuilder::close_ends() {
     for (size_t part = 0; part < parts; part++) {
         const Relief::Part from = relief_.parts[part];
         if (from.layer != Relief::kSteep || from.pass == Relief::kWays) continue;
-        const uint32_t first = static_cast<uint32_t>(relief_.corners.size() / 4);
+        const uint32_t first = static_cast<uint32_t>(corner_count() / 4);
         for (size_t quad = from.first * size_t{4}; quad < (from.first + from.count) * size_t{4}; quad += 4) {
             for (size_t side = 0; side < 4; side++) {
                 Corner ends[4];
+#if defined(__3DS__)
+                ends[0] = ends[3] = corners_[quad + side];
+                ends[1] = ends[2] = corners_[quad + (side + 1) % 4];
+#else
                 ends[0] = ends[3] = relief_.corners[quad + side];
                 ends[1] = ends[2] = relief_.corners[quad + (side + 1) % 4];
+#endif
                 if (std::fabs(ends[0].z - ends[1].z) < kOn) continue;
                 const auto lies_on = [&](float Corner::*across, float edge) { return std::fabs(ends[0].*across - edge) < kOn && std::fabs(ends[1].*across - edge) < kOn; };
                 const bool is_aside = lies_on(&Corner::x, left) || lies_on(&Corner::x, right);
@@ -389,10 +474,14 @@ void ReliefBuilder::close_ends() {
                 }
                 if (deep == 0) continue;
                 for (Corner* const end : {&ends[2], &ends[3]}) (is_aside ? end->y : end->x) += deep;
+#if defined(__3DS__)
+                corners_.append(ends, 4);
+#else
                 relief_.corners.insert(relief_.corners.end(), ends, ends + 4);
+#endif
             }
         }
-        const uint32_t count = static_cast<uint32_t>(relief_.corners.size() / 4) - first;
+        const uint32_t count = static_cast<uint32_t>(corner_count() / 4) - first;
         if (count > 0) relief_.parts.push_back({from.pass, Relief::kSteep, first, count, from.top, from.bottom});
     }
 }
@@ -403,7 +492,7 @@ void ReliefBuilder::add_ground_below() {
     constexpr float kFurther = 3, kLower = 0.6f;  // The lowest stones stand a little beyond their tile: it reaches below the floor there.
     constexpr uint32_t kDim = 0xff608080u;  // It lies level, and not much light comes there from above.
     const Walls& walls = *relief_.walls;
-    const uint32_t first = static_cast<uint32_t>(relief_.corners.size() / 4);
+    const uint32_t first = static_cast<uint32_t>(corner_count() / 4);
     for (int row = 0; row < walls.height(); row++) {
         for (int column = 0; column < walls.width(); column++) {
             const double left = walls.x() + column * kTile, top = walls.y() + row * kTile, x = left + kTile / 2.0, y = top + kTile / 2.0;
@@ -431,7 +520,7 @@ void ReliefBuilder::add_ground_below() {
             add_quad(quad, walls.is_lower() ? CellGrid::kLower : CellGrid::kUpper);
         }
     }
-    const uint32_t count = static_cast<uint32_t>(relief_.corners.size() / 4) - first;
+    const uint32_t count = static_cast<uint32_t>(corner_count() / 4) - first;
     if (count > 0) relief_.parts.push_back({walls.is_lower() ? Relief::kLower : Relief::kUpper, Relief::kLevel, first, count, relief_.y, relief_.y + static_cast<float>(given_.height * kTile)});
 }
 
@@ -681,12 +770,20 @@ uint8_t ReliefBuilder::matter_at(CellGrid::Storey storey, double x, double y) co
 
 // The picture of a face says what it is made of. Floors, which are as long as a row, are cut where that changes.
 void ReliefBuilder::add_quad(const Corner* quad, CellGrid::Storey storey) {
-    const auto add = [&](const Corner& corner, uint8_t matter) {
+    const auto add = [&](Corner corner, uint8_t matter) {
+        corner.v += static_cast<float>(matter) * Relief::kMatter;
+#if defined(__3DS__)
+        corners_.push_back(corner);
+#else
         relief_.corners.push_back(corner);
-        relief_.corners.back().v += static_cast<float>(matter) * Relief::kMatter;
+#endif
     };
     if (quad[0].v >= Relief::kMatter) {  // a blade, which is of steel on any floor
+#if defined(__3DS__)
+        corners_.append(quad, 4);
+#else
         relief_.corners.insert(relief_.corners.end(), quad, quad + 4);
+#endif
         return;
     }
     const auto [left, right] = std::minmax({quad[0].u, quad[1].u, quad[2].u, quad[3].u});

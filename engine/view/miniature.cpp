@@ -9,6 +9,7 @@
 #if defined(BEYOND_CTR_GRAPHICS)
 #include "../platforms/3ds/accelerator.h"
 #endif
+#include "draw/sdl_flat.h"
 #include "view/lighting.h"
 #include "view/read.h"
 #include "view/rooms.h"
@@ -55,9 +56,9 @@ int soft_spot(Graphics& graphics) {
 Miniature::Miniature(World& world, Graphics& graphics, Picture& picture, RoomModels& rooms, Things& things, TiltedCamera& camera, Lighting& lighting)
     : world_(world), graphics_(graphics), picture_(picture), rooms_(rooms), things_(things), eye_(camera), lighting_(lighting) {}
 
-Miniature::~Miniature() { release(); }
+Miniature::~Miniature() { release(false); }
 
-void Miniature::release() {
+void Miniature::release(bool flush) {
     rooms_.clear();
     room_ = nullptr;
     if (land_) graphics_.remove_texture(std::exchange(land_, 0));
@@ -68,6 +69,7 @@ void Miniature::release() {
     strip_serial_ = -1;
     if (strip_page_) graphics_.remove_texture(std::exchange(strip_page_, 0));
     if (spot_) graphics_.remove_texture(std::exchange(spot_, 0));
+    if (flush) SdlFlat::before_room(graphics_);
 }
 
 bool Miniature::begin() {
@@ -89,7 +91,16 @@ bool Miniature::begin() {
             return false;
         }
     }
-    if (!world_.room.drawn) rooms_.clear();
+    if (!world_.room.drawn || !rooms_.has_current_outline()) {
+        if (land_) graphics_.remove_texture(std::exchange(land_, 0));
+        baked_ = -1;
+        width_ = 0;
+        rows_ = 0;
+        rooms_.clear();
+        for (Layer* layer : world_.layers.all()) {
+            if (auto* tiles = world_.layers.tile_map_of(*layer)) tiles->map.clear_blocks();
+        }
+    }
     room_ = rooms_.outline();
     if (!room_) return false;
     eye_.aim(RoomModels::rim(*room_));

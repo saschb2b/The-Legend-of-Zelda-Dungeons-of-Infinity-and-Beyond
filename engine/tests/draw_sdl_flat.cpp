@@ -136,7 +136,9 @@ int main() {
         return true;
     });
     SdlFlat::prepare_letters(graphics, letters, "sNovaSans");
-    if (graphics.width(letters) != 4 || graphics.height(letters) != 1050 || graphics.detail(letters).down != 0.5f) return 9;
+    // Repeat prepare_letters must be a safe no-op without calling the cleared decoder.
+    SdlFlat::prepare_letters(graphics, letters, "sNovaSans");
+    if (graphics.width(letters) != 4 || graphics.height(letters) != 1050 || graphics.detail(letters).down != 0.5f || sheets != 1) return 9;
     graphics.set_shader(-1);
     for (int pass = 0; pass < 2; ++pass) {
         graphics.clear(0xff000000);
@@ -144,6 +146,56 @@ int main() {
         graphics.end_picture();
         graphics.read(0, {64, 128, 16, 16}, pixels);
         if (sheets != 1 || pixels[0] < 126 || pixels[0] > 129 || pixels[4 * 255] != pixels[0]) return 10;
+    }
+    // before_room() immediately reclaims unreferenced removed textures, idle spare surfaces and evictable pages.
+    const int temp_tex = graphics.add_empty_texture(64, 64, false);
+    const int temp_surf = graphics.add_surface(64, 64);
+    graphics.end_picture();
+    const size_t before_drop = graphics.memory();
+    graphics.remove_texture(temp_tex);
+    graphics.remove_texture(temp_surf);
+    SdlFlat::before_room(graphics);
+    if (graphics.memory() + 2 * 64 * 64 * 4 > before_drop) return 11;
+    // Accidental heart shader on an evicted alpha-only letter sheet must not invoke empty decode().
+    const int heart_shader = graphics.add_shader("shd_NovaHeart", "", "");
+    graphics.set_shader(heart_shader);
+    graphics.clear(0xff000000);
+    rectangle(letters, 0xffffffff, 64, 128);
+    graphics.end_picture();
+    graphics.set_shader(-1);
+    // Evicted half-res letter sheets stream back from stored alpha without re-running the original PNG decoder.
+    graphics.clear(0xff000000);
+    rectangle(letters, 0xffffffff, 64, 128);
+    graphics.end_picture();
+    graphics.read(0, {64, 128, 16, 16}, pixels);
+    if (sheets != 1 || pixels[0] < 126 || pixels[0] > 129 || pixels[4 * 255] != pixels[0]) return 12;
+
+    // Matching-size replaceable pages past the cache budget evict and reuse SDL textures cleanly.
+    const size_t base_memory = graphics.memory();
+    int big_pages[15]{};
+    for (int i = 0; i < 15; ++i) {
+        const uint8_t r = static_cast<uint8_t>(20 + i * 15), g = static_cast<uint8_t>(230 - i * 12), b = static_cast<uint8_t>(40 + i * 10);
+        big_pages[i] = graphics.add_page(512, 512, [r, g, b](Pixels& out) {
+            out.width = 512;
+            out.height = 512;
+            out.rgba.resize(512 * 512 * 4);
+            for (size_t j = 0; j < out.rgba.size(); j += 4) {
+                out.rgba[j + 0] = r;
+                out.rgba[j + 1] = g;
+                out.rgba[j + 2] = b;
+                out.rgba[j + 3] = 255;
+            }
+            return true;
+        });
+    }
+    for (int i = 0; i < 15; ++i) {
+        graphics.clear(0xff000000);
+        rectangle(big_pages[i], 0xffffffff, 64, 128);
+        graphics.end_picture();
+        graphics.read(0, {64, 128, 16, 16}, pixels);
+        const int r = 20 + i * 15, g = 230 - i * 12, b = 40 + i * 10;
+        if (!right(pixels + 4 * (8 * 16 + 8), r, g, b)) return 13;
+        if (graphics.memory() > base_memory + (static_cast<size_t>(BEYOND_SDL_PAGES_MB) << 20)) return 14;
     }
 #endif
     graphics.stop();

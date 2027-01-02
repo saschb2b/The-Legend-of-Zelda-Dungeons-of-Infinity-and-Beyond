@@ -160,19 +160,19 @@ void PropBuilder::keep(const Order& order, const Corner* corners, size_t count) 
     const size_t first = corners_.size();
     faces_.push_back({order, static_cast<uint32_t>(first), static_cast<uint32_t>(count), own_});
     if (order.foot < 0) faces_.back().order.foot = order.row;
-    corners_.insert(corners_.end(), corners, corners + count);
+    corners_.append(corners, count);
     for (size_t at = first; at + 4 <= corners_.size(); at += 4) {
-        Corner* const quad = &corners_[at];
-        for (int i = 0; copies_ && i < 4; i++) {
-            const uint32_t across = quad[i].colour & 0xff;
-            quad[i].x = static_cast<float>(mirror_ * 2) - quad[i].x;
-            if (order.group < Props::kFeetLower) quad[i].colour = (quad[i].colour & ~0xffu) | (across ? 256 - across : 255);
+        for (size_t i = 0; copies_ && i < 4; i++) {
+            Corner& c = corners_[at + i];
+            const uint32_t across = c.colour & 0xff;
+            c.x = static_cast<float>(mirror_ * 2) - c.x;
+            if (order.group < Props::kFeetLower) c.colour = (c.colour & ~0xffu) | (across ? 256 - across : 255);
         }
         // Now they go around it. Slopes meet along the diagonal that joins the higher corners, and a quad's triangles meet between its first
         // and third corner.
-        const bool falling = quad[0].z + quad[3].z > quad[1].z + quad[2].z;
-        if (falling) std::swap(quad[2], quad[3]);
-        else std::swap(quad[0], quad[1]);
+        const bool falling = corners_[at].z + corners_[at + 3].z > corners_[at + 1].z + corners_[at + 2].z;
+        if (falling) std::swap(corners_[at + 2], corners_[at + 3]);
+        else std::swap(corners_[at], corners_[at + 1]);
     }
 }
 
@@ -181,7 +181,7 @@ void PropBuilder::add_plant(Order order, const std::vector<Corner>& corners, Pro
     order.kind = kind;
     if (order.foot < 0) order.foot = order.row;
     faces_.push_back({order, static_cast<uint32_t>(corners_.size()), static_cast<uint32_t>(corners.size()), own_});
-    corners_.insert(corners_.end(), corners.begin(), corners.end());
+    corners_.append(corners.data(), corners.size());
 }
 
 void PropBuilder::add_whole(const Order& order, const std::vector<Corner>& leaves, const std::vector<Corner>& wood) {
@@ -836,20 +836,24 @@ void PropBuilder::part_shades() {
         const Face face = faces_[i];
         if (face.order.kind != Props::kBodies) continue;
         shades.clear();
-        Corner* const first = &corners_[face.first];
-        Corner* to = first;
-        for (const Corner* quad = first; quad != first + face.count; quad += 4) {
-            if (is_soft(*quad)) shades.insert(shades.end(), quad, quad + 4);
-            else if (to == quad) to += 4;
-            else to = std::copy(quad, quad + 4, to);
+        uint32_t kept = 0;
+        for (uint32_t quad = 0; quad < face.count; quad += 4) {
+            if (is_soft(corners_[face.first + quad])) {
+                for (uint32_t j = 0; j < 4; j++) shades.push_back(corners_[face.first + quad + j]);
+            } else {
+                if (kept != quad) {
+                    for (uint32_t j = 0; j < 4; j++) corners_[face.first + kept + j] = corners_[face.first + quad + j];
+                }
+                kept += 4;
+            }
         }
         if (shades.empty()) continue;
-        std::copy(shades.begin(), shades.end(), to);
+        for (size_t j = 0; j < shades.size(); j++) corners_[face.first + kept + j] = shades[j];
         Face rest = face;
         rest.order.kind = Props::kShades;
-        rest.first = face.first + static_cast<uint32_t>(to - first);
+        rest.first = face.first + kept;
         rest.count = static_cast<uint32_t>(shades.size());
-        if (to == first) {
+        if (kept == 0) {
             faces_[i] = rest;
             continue;
         }
@@ -861,6 +865,15 @@ void PropBuilder::part_shades() {
 
 void PropBuilder::finish(const Meadow& meadow) {
     place_neighbours();
+#if defined(__3DS__)
+    // Release builder-only caches before allocating the ordered props_.corners buffer.
+    std::vector<Standing>().swap(standing_);
+    std::vector<Grown>().swap(trees_);
+    std::vector<Built>().swap(models_);
+    std::vector<Neighbour>().swap(neighbours_);
+    std::vector<size_t>().swap(of_neighbours_);
+    std::vector<int>().swap(hedges_);
+#endif
     if (AllAround::is_on()) part_shades();
     const int kinds = AllAround::is_on() ? Props::kKinds : Props::kShades;
     // Faces of one kind do not overlap, except where a copy at the room's edge meets the room. There the place decides.
@@ -877,25 +890,67 @@ void PropBuilder::finish(const Meadow& meadow) {
     for (const Face& face : faces_) tiles = std::max(tiles, face.order.row + 1);
     if (!meadow.starts.empty()) tiles = std::max(tiles, (meadow.rows + kLater + kRows - 1) / kRows);
     props_.rows = tiles * kRows;
+#if defined(__3DS__)
+    if (!props_.chunked) props_.corners.reserve(corners_.size() + meadow.corners.size());
+#else
     props_.corners.reserve(corners_.size() + meadow.corners.size());
+#endif
     props_.starts.reserve(static_cast<size_t>(kinds * Props::kGroups * props_.rows + 1));
+#if defined(__3DS__)
+    // Release PropBuilder::corners_ chunks incrementally as their faces are copied into props_,
+    // avoiding holding both the unsorted pool and the ordered destination pool simultaneously.
+    std::vector<uint32_t> chunk_refs;
+    if (!AllAround::is_on() && !corners_.chunks.empty()) {
+        chunk_refs.assign(corners_.chunks.size(), 0);
+        for (const Face& f : faces_) {
+            if (f.count == 0) continue;
+            const size_t first_chunk = f.first / CornerPool::kChunk;
+            const size_t last_chunk = (f.first + f.count - 1) / CornerPool::kChunk;
+            for (size_t c = first_chunk; c <= last_chunk; ++c) ++chunk_refs[c];
+        }
+        for (size_t c = 0; c < chunk_refs.size(); ++c) {
+            if (chunk_refs[c] == 0) corners_.chunks[c].reset();
+        }
+    }
+#endif
     std::vector<uint32_t> begins;
     auto face = faces_.begin();
     for (int kind = 0; kind < kinds; kind++) {
         for (int group = 0; group < Props::kGroups; group++) {
             Props::Spread& spread = props_.spreads[group];
             for (int row = 0; row < props_.rows; row++) {
+#if defined(__3DS__)
+                const size_t before = props_.corner_count();
+#else
                 const size_t before = props_.corners.size();
+#endif
                 props_.starts.push_back(count_quads());
                 const auto is_here = [&](const Order& at) { return at.kind == kind && at.group == group && std::clamp(at.row, 0, tiles - 1) * kRows == row; };
                 for (; face != faces_.end() && is_here(face->order); ++face) {
-                    begins.push_back(count_quads());
+                    if (AllAround::is_on()) begins.push_back(count_quads());
                     put_face(*face);
+#if defined(__3DS__)
+                    if (!chunk_refs.empty() && face->count > 0) {
+                        const size_t first_chunk = face->first / CornerPool::kChunk;
+                        const size_t last_chunk = (face->first + face->count - 1) / CornerPool::kChunk;
+                        for (size_t c = first_chunk; c <= last_chunk; ++c) {
+                            if (--chunk_refs[c] == 0) corners_.chunks[c].reset();
+                        }
+                    }
+#endif
                 }
                 if (kind == Props::kPlants) put_meadow(meadow, group, row);
                 if (kind == Props::kBodies) continue;
                 const float y = static_cast<float>(props_.y + row * Props::kRow);
+#if defined(__3DS__)
+                const size_t end_corners = props_.corner_count();
+                for (size_t i = before; i < end_corners; i++) {
+                    const float cy = props_.chunked ? props_.corner_chunks[i].y : props_.corners[i].y;
+                    spread = {std::max(spread.north, y - cy), std::max(spread.south, cy - y)};
+                }
+#else
                 for (size_t i = before; i < props_.corners.size(); i++) spread = {std::max(spread.north, y - props_.corners[i].y), std::max(spread.south, props_.corners[i].y - y)};
+#endif
             }
         }
     }
@@ -920,12 +975,12 @@ void PropBuilder::put_wholes(const std::vector<uint32_t>& begins) {
             part.is_body = part.quads.count + part.shades.count > kFew;
             continue;
         }
-        const Corner* const corners = &corners_[face.first];
+        const Corner& first_corner = corners_[face.first];
         const bool is_plant = face.own >= kTrees && face.order.kind == Props::kPlants;
         const auto height_of = [&](const Corner& corner) { return corner.z + (is_plant ? static_cast<float>(high_of(corner)) : 0.0f); };  // The shader lifts a crown to its place.
-        WholePart part{{begins[i], face.count / 4, static_cast<Props::Group>(group), face.order.kind}, {corners->x, corners->y, corners->x, corners->y}, height_of(*corners), height_of(*corners), face.count / 4 > kFew || face.order.is_part};
+        WholePart part{{begins[i], face.count / 4, static_cast<Props::Group>(group), face.order.kind}, {first_corner.x, first_corner.y, first_corner.x, first_corner.y}, height_of(first_corner), height_of(first_corner), face.count / 4 > kFew || face.order.is_part};
         for (uint32_t at = 1; at < face.count; at++) {
-            const Corner& corner = corners[at];
+            const Corner& corner = corners_[face.first + at];
             part.place = {std::min(part.place.left, corner.x), std::min(part.place.top, corner.y), std::max(part.place.right, corner.x), std::max(part.place.bottom, corner.y)};
             part.low = std::min(part.low, height_of(corner));
             part.high = std::max(part.high, height_of(corner));
@@ -935,7 +990,8 @@ void PropBuilder::put_wholes(const std::vector<uint32_t>& begins) {
         if (is_plant) {
             float leaves = part.high;
             for (uint32_t at = 0; at < face.count; at++) {
-                if (part_of(corners[at]) == PlantPart::kCrown) leaves = std::min(leaves, height_of(corners[at]));
+                const Corner& corner = corners_[face.first + at];
+                if (part_of(corner) == PlantPart::kCrown) leaves = std::min(leaves, height_of(corner));
             }
             part.leaves = leaves - part.low;
         }
@@ -970,7 +1026,12 @@ void PropBuilder::put_face(const Face& face) {
         while (soil < face.count && kind_of_wood(corners_[face.first + soil]) == WoodKind::kSoil) soil += 4;
         if (soil > 0) props_.soils.push_back({count_quads(), soil / 4, static_cast<Props::Group>(at.group), Props::kWood});
     }
-    props_.corners.insert(props_.corners.end(), &corners_[face.first], &corners_[face.first] + face.count);
+#if defined(__3DS__)
+    if (props_.chunked) corners_.copy_to(face.first, face.count, props_.corner_chunks);
+    else corners_.copy_to(face.first, face.count, props_.corners);
+#else
+    corners_.copy_to(face.first, face.count, props_.corners);
+#endif
 }
 
 // The rows of a meadow are as wide. Those that stand before somebody come later than other scenery would.
@@ -980,7 +1041,12 @@ void PropBuilder::put_meadow(const Meadow& meadow, int group, int row) {
     const Props::Range range = meadow.in_row(layer, row - kLater);
     if (range.count > 0) props_.plants |= kMeadowPlants;
     const Corner* const first = meadow.corners.data() + range.first * 4;
+#if defined(__3DS__)
+    if (props_.chunked) props_.corner_chunks.append(first, range.count * 4);
+    else props_.corners.insert(props_.corners.end(), first, first + range.count * 4);
+#else
     props_.corners.insert(props_.corners.end(), first, first + range.count * 4);
+#endif
 }
 
 }  // namespace beyond

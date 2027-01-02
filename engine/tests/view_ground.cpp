@@ -598,6 +598,105 @@ void test_leaves() {
     check(after.picture.rgba == again.picture.rgba, "and each lies at the same place whenever one comes there");
 }
 
+void test_edge_field() {
+    auto reference = [](const std::vector<uint8_t>& inside, int width, int height, float most) {
+        std::vector<float> in(inside.size(), 0.5f - most);
+        int left = width, top = height, right = -1, bottom = -1;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (!inside[static_cast<size_t>(y * width + x)]) continue;
+                left = std::min(left, x), right = std::max(right, x + 1);
+                top = std::min(top, y), bottom = std::max(bottom, y + 1);
+            }
+        }
+        if (right < 0) return in;
+        const int reach = static_cast<int>(most) + 1;
+        left = std::max(left - reach, 0), top = std::max(top - reach, 0), right = std::min(right + reach, width), bottom = std::min(bottom + reach, height);
+        std::vector<float> out = in;
+        const int box_w = right - left, box_h = bottom - top;
+        for (int y = 0; y < box_h; y++) {
+            for (int x = 0; x < box_w; x++) {
+                const size_t at = static_cast<size_t>((top + y) * width + left + x);
+                in[at] = inside[at] ? most : 0.0f;
+                out[at] = inside[at] ? 0.0f : most;
+            }
+        }
+        const auto sweep = [&](std::vector<float>& field) {
+            constexpr float kSlant = 1.4142f;
+            for (const bool back : {false, true}) {
+                for (int y = 0; y < box_h; y++) {
+                    float* const here = &field[static_cast<size_t>((back ? bottom - 1 - y : top + y) * width + left)];
+                    const float* const before = y > 0 ? here + (back ? width : -width) : nullptr;
+                    if (before) {
+                        here[0] = std::min({here[0], before[0] + 1.0f, before[box_w > 1] + kSlant});
+                        for (int x = 1; x + 1 < box_w; x++) here[x] = std::min(std::min(here[x], before[x] + 1.0f), std::min(before[x - 1], before[x + 1]) + kSlant);
+                        if (box_w > 1) here[box_w - 1] = std::min({here[box_w - 1], before[box_w - 1] + 1.0f, before[box_w - 2] + kSlant});
+                    }
+                    for (int x = 1; !back && x < box_w; x++) here[x] = std::min(here[x], here[x - 1] + 1.0f);
+                    for (int x = box_w - 1; back && x-- > 0;) here[x] = std::min(here[x], here[x + 1] + 1.0f);
+                }
+            }
+        };
+        sweep(in);
+        sweep(out);
+        for (int y = 0; y < box_h; y++) {
+            for (int x = 0; x < box_w; x++) {
+                const size_t at = static_cast<size_t>((top + y) * width + left + x);
+                in[at] = inside[at] ? in[at] - 0.5f : 0.5f - out[at];
+            }
+        }
+        return in;
+    };
+    const auto verify = [&](const std::vector<uint8_t>& mask, int w, int h, float most, const char* label) {
+        EdgeField field(mask, w, h, most);
+        while (field.step(137)) {}
+        const std::vector<float> got = field.take(), want = reference(mask, w, h, most);
+        check(got == want, std::string("EdgeField matches two-buffer reference: ") + label);
+    };
+    verify(std::vector<uint8_t>(40 * 30, 0), 40, 30, 12.0f, "empty");
+    {
+        std::vector<uint8_t> one(1 * 15, 0);
+        one[7] = 1;
+        verify(one, 1, 15, 5.0f, "width-1");
+    }
+    {
+        std::vector<uint8_t> border(48 * 36, 0);
+        for (int x = 0; x < 6; x++) border[static_cast<size_t>(x)] = 1;
+        for (int y = 30; y < 36; y++) border[static_cast<size_t>(y * 48 + 47)] = 1;
+        verify(border, 48, 36, 15.0f, "border");
+    }
+    {
+        std::vector<uint8_t> islands(64 * 48, 0);
+        uint32_t rng = 0x12345678u;
+        for (int y = 4; y < 44; y++) {
+            for (int x = 4; x < 60; x++) {
+                rng = rng * 1664525u + 1013904223u;
+                const bool box = (x >= 8 && x < 24 && y >= 10 && y < 22) || (x >= 34 && x < 50 && y >= 20 && y < 38);
+                islands[static_cast<size_t>(y * 64 + x)] = box ? ((rng >> 28) != 0 ? 1 : 0) : ((rng >> 24) < 8 ? 1 : 0);
+            }
+        }
+        verify(islands, 64, 48, 40.0f, "islands");
+    }
+}
+
+void test_drawn_chunks() {
+    GroundPlan plan;
+    constexpr size_t kTotal = 40000;  // spans 3 x 16384-pixel chunks on 3DS
+    plan.drawn.assign(kTotal, 0x11223344u);
+    check(plan.drawn.size() == kTotal && !plan.drawn.empty(), "GroundPlan::drawn assign allocates full size");
+    for (size_t i = 0; i < kTotal; i += 257) plan.drawn[i] = static_cast<uint32_t>(i * 2654435761u);
+    const GroundPlan copy = plan;
+    check(copy.drawn == plan.drawn, "GroundPlan::drawn copy preserves all values across chunk boundaries");
+    bool exact = true;
+    for (size_t i = 0; i < kTotal; ++i) {
+        const uint32_t want = (i % 257 == 0) ? static_cast<uint32_t>(i * 2654435761u) : 0x11223344u;
+        if (copy.drawn[i] != want) exact = false;
+    }
+    check(exact, "GroundPlan::drawn every pixel matches after copy");
+    plan.drawn.clear();
+    check(plan.drawn.empty() && plan.drawn.size() == 0, "GroundPlan::drawn clear empties storage");
+}
+
 int main() {
     test_tiles();
     test_reading();
@@ -617,5 +716,7 @@ int main() {
     test_steps();
     test_snow();
     test_leaves();
+    test_edge_field();
+    test_drawn_chunks();
     return result();
 }

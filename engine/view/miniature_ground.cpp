@@ -5,7 +5,10 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <memory>
+#include <utility>
 
+#include "draw/sdl_flat.h"
 #include "view/flora.h"
 #include "view/forest_trees.h"
 #include "view/hedges.h"
@@ -61,25 +64,51 @@ void calm_down_plant(float* colours, float much) {
 
 class Land {
 public:
-    Land(const RoomModels& rooms, const RoomModel& room, const TiltedCamera& camera, float left, float top, int width, int rows)
+    static constexpr int kBand = 32;  // 32-row bands (~80 KiB each at width=640) avoid >1 MiB contiguous buffers
+
+    Land(RoomModels& rooms, const RoomModel& room, const TiltedCamera& camera, float left, float top, int width, int rows)
         : rooms_(rooms), room_(room), eye_(camera.eye()), lean_(camera.lean()), left_(left), top_(top), width_(width), rows_(rows),
           tone_(room.floor == 0 ? plain_tone() : room.is_house && room.floor == 6 ? tone_of_a_house() : room.snows ? tone_of_the_winter() : tone_of(room.floor)),
-          colours_(static_cast<size_t>(width * rows), room.floor == 0 ? 0xff101c11u : 0xff090605u),
-          depth_(static_cast<size_t>(width * rows), -10000.0f),
           trees_(plants_end() ? all_trees(room.floor) : std::vector<Tree>{}) {
         eye_.x += left + static_cast<float>(width - 256) / 2;
         eye_.y += top + static_cast<float>(rows) / (2 * kPitch) - 112;
         build_palettes();
     }
 
-    const uint32_t* draw() {
+    void ensure_buffers() {
+        if (!colours_.empty()) return;
+        const uint32_t bg = room_.floor == 0 ? 0xff101c11u : 0xff090605u;
+        const size_t bands = static_cast<size_t>((rows_ + kBand - 1) / kBand);
+        colours_.reserve(bands);
+        depth_.reserve(bands);
+        for (int y = 0; y < rows_; y += kBand) {
+            const size_t count = static_cast<size_t>(std::min(kBand, rows_ - y)) * static_cast<size_t>(width_);
+            auto cband = std::make_unique<uint32_t[]>(count);
+            std::fill_n(cband.get(), count, bg);
+            colours_.push_back(std::move(cband));
+            auto dband = std::make_unique<float[]>(count);
+            std::fill_n(dband.get(), count, -10000.0f);
+            depth_.push_back(std::move(dband));
+        }
+    }
+
+    void draw() {
         const Rectangle seen{left_ - 64, top_ - 64, left_ + static_cast<float>(width_) + 64, top_ + static_cast<float>(rows_) / kPitch + 96};
         const size_t body_start = plants_end(), body_stop = bodies_end(), wood_stop = wood_end();
-        for (int part = 0; part < RoomPicture::kParts; ++part) {
+        // Run all relief parts first so room_.relief can be freed before scenery/overhead RoomPictures run,
+        // and defer allocating Land's 2.5 MiB colour/depth bands until after the first RoomPicture finishes Outlines/OwnTones.
+        constexpr int kOrder[] = {Atlas::kLower, Atlas::kUpper, Atlas::kHigher, Atlas::kRoof,
+                                  RoomPicture::kStones, RoomPicture::kRampart, Atlas::kScenery, Atlas::kOverhead};
+        static_assert(std::size(kOrder) == RoomPicture::kParts);
+        for (const int part : kOrder) {
+            if (part == Atlas::kScenery) rooms_.release_relief_bake(room_);
             RoomPicture page;
-            if (!page.lay(rooms_, room_, part, RoomPicture::side_in(room_, part, seen))) continue;
+            const bool laid = page.lay(rooms_, room_, part, RoomPicture::side_in(room_, part, seen));
+            if (part == Atlas::kLower || part == Atlas::kUpper) rooms_.release_ground_picture(room_, part == Atlas::kUpper);
+            if (!laid) continue;
             for (int step = RoomPicture::kLookAt; step < RoomPicture::kSteps; ++step) page.go_on(step);
             if (tone_.much > 0) tone_page(page);
+            ensure_buffers();
             page_ = &page;
             page_stride_ = static_cast<int>(page.stride());
             page_height_ = page_stride_ > 0 ? static_cast<int>(page.colours.size()) / page_stride_ : 0;
@@ -87,7 +116,7 @@ public:
             origin_y_ = static_cast<float>((page.side().row - 1) * kTile + (part < Atlas::kPlaces ? room_.top : 0));
             if (part == Atlas::kScenery || part == Atlas::kOverhead) {
                 for (size_t i = body_start; i + 3 < body_stop; i += 4) {
-                    const auto* quad = &room_.props.corners[i];
+                    const auto* quad = room_.props.quad_at(i);
                     const bool told = WoodGrain::is_told(*quad);
                     const Corner bare = told ? WoodGrain::without(*quad) : *quad;
                     if (bare.u >= Props::kOnCanvas - 8192 || (bare.u >= Props::kOverhead / 2) != (part == Atlas::kOverhead)) continue;
@@ -104,7 +133,7 @@ public:
                                    place.pass == Relief::kHigher ? Atlas::kHigher : Atlas::kRoof;
                 if (part != source && part < Atlas::kPlaces) continue;
                 for (size_t i = place.first; i < place.first + place.count; ++i) {
-                    const Corner* quad = &room_.relief.corners[i * 4];
+                    const Corner* quad = room_.relief.quad_at(i * 4);
                     const int kind = static_cast<int>(std::floor(quad->u / Relief::kBeside + 0.5f));
                     if ((kind < 8 && (kind & 1) ? static_cast<int>(RoomPicture::kStones) : source) != part) continue;
                     const float matter = std::floor((quad->v + 1024) / Relief::kMatter);
@@ -113,8 +142,10 @@ public:
             }
         }
         page_ = nullptr;
+        rooms_.release_relief_bake(room_);
+        ensure_buffers();
         for (size_t i = body_start; i + 3 < body_stop; i += 4) {
-            const auto* quad = &room_.props.corners[i];
+            const auto* quad = room_.props.quad_at(i);
             if (StoreyColour::is_known(*quad)) solid(quad, StoreyColour::of(*quad));
         }
         for (size_t i = 0; i + 3 < room_.storey.corners.size(); i += 4) {
@@ -123,10 +154,24 @@ public:
         }
         if (wood_stop > body_stop) draw_wood(body_stop, wood_stop);
         if (body_start) foliage(body_start);
-        return colours_.data();
+        std::vector<std::unique_ptr<float[]>>().swap(depth_);
+        std::vector<Tree>().swap(trees_);
+        std::vector<Picture>().swap(plants_);
+    }
+
+    void upload_and_release(Graphics& graphics, int texture) {
+        for (int y = 0; y < rows_; y += kBand) {
+            const int count = std::min(kBand, rows_ - y);
+            auto& band = colours_[static_cast<size_t>(y / kBand)];
+            graphics.fill_texture(texture, y, count, band.get());
+            band.reset();
+        }
+        std::vector<std::unique_ptr<uint32_t[]>>().swap(colours_);
     }
 
 private:
+    uint32_t* colour_row(int y) { return colours_[static_cast<size_t>(y / kBand)].get() + static_cast<size_t>(y % kBand) * static_cast<size_t>(width_); }
+    float* depth_row(int y) { return depth_[static_cast<size_t>(y / kBand)].get() + static_cast<size_t>(y % kBand) * static_cast<size_t>(width_); }
     size_t group_stride() const { return static_cast<size_t>(room_.props.rows) * Props::kGroups; }
 
     size_t plants_end() const {
@@ -138,13 +183,13 @@ private:
     size_t bodies_end() const {
         const auto& props = room_.props;
         const size_t stride = group_stride();
-        return props.rows && props.starts.size() > 2 * stride ? static_cast<size_t>(props.starts[2 * stride]) * 4 : props.corners.size();
+        return props.rows && props.starts.size() > 2 * stride ? static_cast<size_t>(props.starts[2 * stride]) * 4 : props.corner_count();
     }
 
     size_t wood_end() const {
         const auto& props = room_.props;
         const size_t stride = group_stride();
-        return props.rows && props.starts.size() > 3 * stride ? static_cast<size_t>(props.starts[3 * stride]) * 4 : props.corners.size();
+        return props.rows && props.starts.size() > 3 * stride ? static_cast<size_t>(props.starts[3 * stride]) * 4 : props.corner_count();
     }
 
     void build_palettes() {
@@ -192,11 +237,15 @@ private:
 
     void tone_page(RoomPicture& page) const {
         constexpr float kInv = 1.0f / 255.0f;
-        for (uint32_t& pixel : page.colours) {
-            if (!(pixel >> 24)) continue;
-            const Colour there = toned(tone_, {static_cast<float>(pixel & 255u) * kInv, static_cast<float>((pixel >> 8) & 255u) * kInv,
-                                               static_cast<float>((pixel >> 16) & 255u) * kInv});
-            pixel = (pixel & 0xff000000u) | (pack_rgb(there.red, there.green, there.blue) & 0x00ffffffu);
+        for (size_t y = 0; y < page.colours.rows; ++y) {
+            uint32_t* const row = page.colours.row(y);
+            for (size_t x = 0; x < page.colours.stride; ++x) {
+                uint32_t& pixel = row[x];
+                if (!(pixel >> 24)) continue;
+                const Colour there = toned(tone_, {static_cast<float>(pixel & 255u) * kInv, static_cast<float>((pixel >> 8) & 255u) * kInv,
+                                                   static_cast<float>((pixel >> 16) & 255u) * kInv});
+                pixel = (pixel & 0xff000000u) | (pack_rgb(there.red, there.green, there.blue) & 0x00ffffffu);
+            }
         }
     }
 
@@ -285,7 +334,7 @@ private:
     void draw_wood(size_t first, size_t stop) {
         leaves_ = nullptr;
         for (size_t i = first; i + 3 < stop; i += 4) {
-            const auto* quad = &room_.props.corners[i];
+            const auto* quad = room_.props.quad_at(i);
             if (!is_wood(*quad) || kind_of_wood(*quad) == WoodKind::kPlain) continue;
             paint_ = wood_colour(*quad);
             const float high = is_aloft(*quad) ? static_cast<float>(WoodCorner::kAloft) : 0.0f;
@@ -316,7 +365,7 @@ private:
     void foliage(size_t stop) {
         const PlantSight sight;
         for (size_t i = 0; i < stop; i += 4) {
-            const auto* quad = &room_.props.corners[i];
+            const auto* quad = room_.props.quad_at(i);
             if (quad->v < 0) {
                 blades(*quad);
                 continue;
@@ -516,8 +565,8 @@ private:
             const float k = static_cast<float>(start - e.x0);
             const float s = s_row + k * e.ds_dx, t = t_row + k * e.dt_dx;
             float z = a.z + bz * s + cz * t, l = a.light + bl * s + cl * t;
-            uint32_t* crow = &colours_[static_cast<size_t>(y * width_)];
-            float* drow = &depth_[static_cast<size_t>(y * width_)];
+            uint32_t* crow = colour_row(y);
+            float* drow = depth_row(y);
             for (int x = start; x <= end; ++x, z += dz_dx, l += dl_dx) {
                 if (z + 0.01f >= drow[x]) {
                     drow[x] = z;
@@ -546,8 +595,8 @@ private:
             const float s = s_row + k * e.ds_dx, t = t_row + k * e.dt_dx;
             float z = a.z + bz * s + cz * t, l = a.light + bl * s + cl * t;
             float u = a.u + bu * s + cu * t, v = a.v + bv * s + cv * t;
-            uint32_t* crow = &colours_[static_cast<size_t>(y * width_)];
-            float* drow = &depth_[static_cast<size_t>(y * width_)];
+            uint32_t* crow = colour_row(y);
+            float* drow = depth_row(y);
             for (int x = start; x <= end; ++x, z += dz_dx, l += dl_dx, u += du_dx, v += dv_dx) {
                 if (z + 0.01f < drow[x]) continue;
                 const int iu = std::clamp(static_cast<int>(u), 0, lw - 1);
@@ -571,8 +620,8 @@ private:
         float s_row = dx0 * e.ds_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.ds_dy;
         float t_row = dx0 * e.dt_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.dt_dy;
         const int pw = page_stride_, ph = page_height_;
-        const uint32_t* pcol = page_->colours.data();
-        const uint8_t* ptone = page_->tones.data();
+        const ColourBands& pcol = page_->colours;
+        const ByteBands& ptone = page_->tones;
         for (int y = e.y0; y < e.y1; ++y, s_row += e.ds_dy, t_row += e.dt_dy) {
             int start = 0, end = 0;
             if (!span_of(e, s_row, t_row, start, end)) continue;
@@ -580,24 +629,23 @@ private:
             const float s = s_row + k * e.ds_dx, t = t_row + k * e.dt_dx;
             float z = a.z + bz * s + cz * t, l = a.light + bl * s + cl * t;
             float u = a.u + bu * s + cu * t, v = a.v + bv * s + cv * t;
-            uint32_t* crow = &colours_[static_cast<size_t>(y * width_)];
-            float* drow = &depth_[static_cast<size_t>(y * width_)];
+            uint32_t* crow = colour_row(y);
+            float* drow = depth_row(y);
             for (int x = start; x <= end; ++x, z += dz_dx, l += dl_dx, u += du_dx, v += dv_dx) {
                 if (z + 0.01f < drow[x]) continue;
                 const int iu = static_cast<int>(u), iv = static_cast<int>(v);
                 if (static_cast<unsigned>(iu) >= static_cast<unsigned>(pw) || static_cast<unsigned>(iv) >= static_cast<unsigned>(ph)) continue;
-                const size_t source = static_cast<size_t>(iv * pw + iu);
-                const uint32_t ink = pcol[source];
+                const uint32_t ink = pcol.row(static_cast<size_t>(iv))[iu];
                 if (!(ink >> 24)) continue;
                 drow[x] = z;
-                const int light = std::max(0, static_cast<int>(l)) * ptone[source] >> 7;
+                const int light = std::max(0, static_cast<int>(l)) * ptone.row(static_cast<size_t>(iv))[iu] >> 7;
                 crow[x] = lit(ink, light);
             }
         }
     }
 
     struct Picture { PlantPicture picture; unsigned variant; Leaves leaves; };
-    const RoomModels& rooms_;
+    RoomModels& rooms_;
     const RoomModel& room_;
     TiltedCamera::Way eye_, lean_;
     float left_, top_, origin_x_ = 0, origin_y_ = 0;
@@ -605,8 +653,8 @@ private:
     Tone tone_;
     float plant_palette_[kPlantColours * kColoursOfPlant][3]{};
     float wood_palette_[6][3]{};
-    std::vector<uint32_t> colours_;
-    std::vector<float> depth_;
+    std::vector<std::unique_ptr<uint32_t[]>> colours_;
+    std::vector<std::unique_ptr<float[]>> depth_;
     std::vector<Tree> trees_;
     std::vector<Picture> plants_;
     const RoomPicture* page_ = nullptr;
@@ -629,20 +677,35 @@ void Miniature::background() {
     };
     const float x = start(left_, room_->left, room_->right, static_cast<float>(page_width), 256);
     const float y = start(top_, room_->top, room_->bottom, static_cast<float>(rows) / kPitch, 224);
-    if (land_ && (page_width != width_ || rows != rows_)) {
-        graphics_.remove_texture(land_);
-        land_ = 0;
-    }
-    if (!land_) land_ = graphics_.add_empty_texture(page_width, rows, false);
-    if (!land_) return;
-    if (baked_ != serial_ || start_ != x || first_ != y || width_ != page_width || rows_ != rows) {
+    const bool needs_bake = !land_ || baked_ != serial_ || start_ != x || first_ != y || width_ != page_width || rows_ != rows;
+    if (needs_bake) {
+        if (land_) {
+            graphics_.remove_texture(std::exchange(land_, 0));
+            SdlFlat::before_room(graphics_);
+        }
+        if (room_->baked_dropped) {
+            rooms_.clear();
+            room_ = rooms_.outline();
+            if (!room_) return;
+            serial_ = room_->serial;
+        }
+        Land surface(rooms_, *room_, eye_, x, y, page_width, rows);
+        surface.draw();
+        // Release static room bake meshes and painted floor buffers before allocating `land_` so
+        // `land_` lands in freed space and the room retains only live collision/lighting data.
+        rooms_.release_bake(*room_);
+        land_ = graphics_.add_empty_texture(page_width, rows, false);
+        if (!land_) {
+            SdlFlat::before_room(graphics_);
+            land_ = graphics_.add_empty_texture(page_width, rows, false);
+        }
+        if (!land_) return;
         baked_ = serial_;
         start_ = x;
         first_ = y;
         width_ = page_width;
         rows_ = rows;
-        Land surface(rooms_, *room_, eye_, start_, first_, width_, rows_);
-        graphics_.fill_texture(land_, 0, rows_, surface.draw());
+        surface.upload_and_release(graphics_, land_);
     }
     const auto saved = graphics_.settings();
     graphics_.set_shader(-1);

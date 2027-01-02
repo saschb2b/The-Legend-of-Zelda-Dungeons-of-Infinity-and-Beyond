@@ -129,7 +129,11 @@ void Surroundings::add_land(Relief& relief) const {
     for (const Relief::Part& part : relief.parts) {
         const bool is_ground = part.pass == Relief::kUpper && part.layer == Relief::kLevel;  // what lies over the player shows other tiles at the same place
         for (size_t at = part.first; at < part.first + part.count; at++) {
+#if defined(__3DS__)
+            Corner* const quad = relief.quad_at(at * 4);
+#else
             Corner* const quad = &relief.corners[at * 4];
+#endif
             const bool is_level = part.layer == Relief::kLevel && std::all_of(quad, quad + 4, [](const Corner& corner) { return corner.z > -1; });
             if (!is_level || static_cast<double>(quad[2].y) <= KeptFloor::kBottom - kRim * kTile) continue;
             // Nothing takes light away from its last rows.
@@ -143,13 +147,22 @@ void Surroundings::add_land(Relief& relief) const {
             if (static_cast<double>(quad[0].y) < kFirst) end_at(&path[path.size() - 4], 0, kFirst);
         }
     }
+#if defined(__3DS__)
+    const uint32_t first = static_cast<uint32_t>(relief.corner_count() / 4);
+#else
     const uint32_t first = static_cast<uint32_t>(relief.corners.size() / 4);
+#endif
     const auto add = [&](const Edges& place, const Edges& shown, uint8_t matter) {
         const float row = Relief::kMatter * static_cast<float>(matter);
         for (int i = 0; i < 4; i++) {
             const bool is_east = i == 1 || i == 2, is_south = i >= 2;
-            relief.corners.push_back({number(is_east ? place.right : place.left), number(is_south ? place.bottom : place.top), 0, 0xffff8080u,
-                                      number(is_east ? shown.right : shown.left), number(is_south ? shown.bottom : shown.top) + row});
+            const Corner corner{number(is_east ? place.right : place.left), number(is_south ? place.bottom : place.top), 0, 0xffff8080u,
+                                number(is_east ? shown.right : shown.left), number(is_south ? shown.bottom : shown.top) + row};
+#if defined(__3DS__)
+            relief.push_corner(corner);
+#else
+            relief.corners.push_back(corner);
+#endif
         }
     };
     // Beside the path that would show tufts on which no blade grows. Its pieces end where the picture turns back, or that would be drawn out there.
@@ -174,11 +187,19 @@ void Surroundings::add_land(Relief& relief) const {
                 const double from = static_cast<double>(corner.y);
                 corner.y = number(begin + (turns_back ? kLast - from : from - kFirst));
                 if (turns_back) corner.colour = (corner.colour & 0xffff00ffu) | std::min<uint32_t>(256 - (corner.colour >> 8 & 0xff), 255u) << 8;
+#if defined(__3DS__)
+                relief.push_corner(corner);
+#else
                 relief.corners.push_back(corner);
+#endif
             }
         }
     }
+#if defined(__3DS__)
+    const uint32_t count = static_cast<uint32_t>(relief.corner_count() / 4) - first;
+#else
     const uint32_t count = static_cast<uint32_t>(relief.corners.size() / 4) - first;
+#endif
     relief.parts.push_back({Relief::kUpperRim, Relief::kLevel, first, count, number(kLast - kOver), number(Valley::kSouth)});
 }
 

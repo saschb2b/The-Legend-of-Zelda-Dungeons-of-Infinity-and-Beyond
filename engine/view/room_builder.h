@@ -81,6 +81,9 @@ struct RoomModel {
     bool around = false;                               // it is to be seen from all sides (all_around.h)
     bool leaves = true;                                // and its plants have every leaf (Fineness),
     bool coarse = false;                               // or it lacks faces that Low does not need
+#if defined(__3DS__)
+    bool baked_dropped = false;                        // static bake geometry/floor pixels released after Land::draw()
+#endif
     uint32_t looked = 0;                               // RoomModels::changes() when it was last compared with
     uint64_t mark = 0;                                 //   the tiles that it was built from (room_cells.h)
     uint64_t floors = 0;                               // and of those that one walks on (ground_reader.h)

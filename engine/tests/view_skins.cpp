@@ -99,6 +99,41 @@ void test_lines() {
     std::fill(shelf.hands.begin(), shelf.hands.end(), Hand::kShelf);
     shelf.take();
     check(shelf.pixels[Drawing::at(20, 20)] == kBlack && shelf.lines[Drawing::at(20, 20)] == 0, "and between things on a shelf it stays dark");
+
+    // A line pixel next to an identical-colour border pixel keeps lines == 0 when unchanged.
+    Drawing edge;
+    edge.fill(0, 8, 3, 12, kBlack);
+    edge.fill(2, 20, 3, 24, kBlack);
+    edge.take();
+    check(edge.pixels[Drawing::at(2, 10)] == kBlack && edge.lines[Drawing::at(2, 10)] == 0, "an unchanged border-adjacent dark pixel leaves no line mark");
+    check(edge.pixels[Drawing::at(2, 22)] == kSand && edge.lines[Drawing::at(2, 22)] > 150, "a border-adjacent black stroke still takes the brighter neighbour");
+#if defined(__3DS__)
+    {
+        // ColourBands (32-row bands) + ByteBands (64-row bands) match flat Outlines bit-for-bit across band boundaries.
+        Drawing ref;
+        ref.fill(8, 28, 36, 36, kBlack);
+        ref.fill(10, 30, 34, 34, kDust);
+        ColourBands banded;
+        ByteBands hands_b, lines_b, seams_b;
+        banded.assign_rows(kSide, kSide, 0);
+        hands_b.assign_rows(kSide, kSide, 0);
+        for (int y = 0; y < kSide; ++y) {
+            std::copy_n(&ref.pixels[static_cast<size_t>(y * kSide)], kSide, banded.row(static_cast<size_t>(y)));
+            std::copy_n(&ref.hands[static_cast<size_t>(y * kSide)], kSide, hands_b.row(static_cast<size_t>(y)));
+        }
+        ref.take();
+        Outlines banded_out;
+        banded_out.look_at(banded, kSide);
+        banded_out.find(hands_b, kSide);
+        banded_out.take_found(banded, hands_b, kSide, lines_b);
+        banded_out.find_seams(kSide, seams_b);
+        bool same = lines_b.size() == ref.lines.size() && seams_b.size() == ref.seams.size();
+        for (size_t i = 0; same && i < ref.pixels.size(); ++i) {
+            same = same && banded[i] == ref.pixels[i] && lines_b[i] == ref.lines[i] && seams_b[i] == ref.seams[i];
+        }
+        check(same, "3DS ColourBands and ByteBands match flat Outlines bit-for-bit across band boundaries");
+    }
+#endif
 }
 
 // Four rows of stones with joints, which are only a little darker.

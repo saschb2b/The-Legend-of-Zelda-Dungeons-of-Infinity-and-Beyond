@@ -4,6 +4,8 @@
 // (walls.h), and everywhere else the ground slopes (slopes.h). Plain data in and out, so it can be tested by itself.
 #pragma once
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -70,6 +72,82 @@ struct Relief {
     // how far it is from the edge: more than a half on grass, and a whole one so many pixels away.
     static constexpr float kBeside = 32768, kTrodden = 8 * kBeside, kEdge = 12.75f;
     std::vector<Corner> corners;
+#if defined(__3DS__)
+    // Stores room relief quads in 96 KiB chunks (4096 corners = 1024 quads) on New 3DS so building,
+    // crests, uplands, and surroundings never allocate >1 MiB contiguous buffers.
+    struct CornerChunks {
+        static constexpr size_t kChunk = 4096;
+        std::vector<std::unique_ptr<Corner[]>> chunks;
+        size_t total = 0;
+
+        size_t size() const { return total; }
+        bool empty() const { return total == 0; }
+        void clear() {
+            std::vector<std::unique_ptr<Corner[]>>().swap(chunks);
+            total = 0;
+        }
+        Corner& operator[](size_t index) { return chunks[index / kChunk][index % kChunk]; }
+        const Corner& operator[](size_t index) const { return chunks[index / kChunk][index % kChunk]; }
+        Corner* quad_at(size_t corner_index) { return &chunks[corner_index / kChunk][corner_index % kChunk]; }
+        const Corner* quad_at(size_t corner_index) const { return &chunks[corner_index / kChunk][corner_index % kChunk]; }
+        void push_back(const Corner& corner) {
+            const size_t block = total / kChunk, off = total % kChunk;
+            if (block == chunks.size()) chunks.push_back(std::make_unique<Corner[]>(kChunk));
+            chunks[block][off] = corner;
+            ++total;
+        }
+        void append(const Corner* src, size_t count) {
+            size_t done = 0;
+            while (done < count) {
+                const size_t block = total / kChunk, off = total % kChunk;
+                if (block == chunks.size()) chunks.push_back(std::make_unique<Corner[]>(kChunk));
+                const size_t take = std::min(kChunk - off, count - done);
+                std::copy_n(src + done, take, chunks[block].get() + off);
+                total += take;
+                done += take;
+            }
+        }
+        void resize(size_t count) {
+            if (count == 0) {
+                clear();
+                return;
+            }
+            if (count <= total) {
+                chunks.resize((count + kChunk - 1) / kChunk);
+                total = count;
+            } else {
+                while (total < count) push_back(Corner{});
+            }
+        }
+        void drain_to(std::vector<Corner>& out) {
+            if (!total) return;
+            out.reserve(out.size() + total);
+            for (size_t i = 0; i < chunks.size(); ++i) {
+                const size_t take = std::min(kChunk, total - i * kChunk);
+                out.insert(out.end(), chunks[i].get(), chunks[i].get() + take);
+                chunks[i].reset();
+            }
+            clear();
+        }
+    };
+    bool chunked = false;
+    CornerChunks corner_chunks;
+    size_t corner_count() const { return chunked ? corner_chunks.size() : corners.size(); }
+    Corner* quad_at(size_t corner_index) { return chunked ? corner_chunks.quad_at(corner_index) : &corners[corner_index]; }
+    const Corner* quad_at(size_t corner_index) const { return chunked ? corner_chunks.quad_at(corner_index) : &corners[corner_index]; }
+    void push_corner(const Corner& corner) {
+        if (chunked) corner_chunks.push_back(corner);
+        else corners.push_back(corner);
+    }
+    void append_corners(const Corner* src, size_t count) {
+        if (chunked) corner_chunks.append(src, count);
+        else corners.insert(corners.end(), src, src + count);
+    }
+    void resize_corners(size_t count) {
+        if (chunked) corner_chunks.resize(count);
+        else corners.resize(count);
+    }
+#endif
     std::vector<Corner> hidden;  // Faces of walls that no eye above sees, if they were asked for (ReliefBuilder::spare_hidden). Only the heights know of them.
 
     // Of a room with walls that stand straight:

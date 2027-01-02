@@ -41,6 +41,46 @@ struct GroundSkin {
     uint32_t texel(int x, int y) const;  // in four bytes
 };
 
+#if defined(__3DS__)
+// Stores a painted ground picture in 32-row bands (~64 KiB each at width=512) so 512x512 floors
+// pack into fragmented heap holes without 1 MiB contiguous allocations.
+struct BandedPixels {
+    static constexpr int kBand = 32;
+    int width = 0, height = 0;
+    std::vector<std::unique_ptr<uint8_t[]>> bands;
+
+    bool empty() const { return bands.empty(); }
+    void allocate(int w, int h) {
+        clear();
+        width = w;
+        height = h;
+        if (w <= 0 || h <= 0) return;
+        bands.reserve(static_cast<size_t>((h + kBand - 1) / kBand));
+        for (int y = 0; y < h; y += kBand) {
+            const size_t count = static_cast<size_t>(std::min(kBand, h - y)) * static_cast<size_t>(w) * 4;
+            bands.push_back(std::make_unique<uint8_t[]>(count));
+        }
+    }
+    void clear() {
+        std::vector<std::unique_ptr<uint8_t[]>>().swap(bands);
+        width = height = 0;
+    }
+    uint8_t* row(int y) { return bands[static_cast<size_t>(y / kBand)].get() + static_cast<size_t>(y % kBand) * static_cast<size_t>(width) * 4; }
+    const uint8_t* row(int y) const { return bands[static_cast<size_t>(y / kBand)].get() + static_cast<size_t>(y % kBand) * static_cast<size_t>(width) * 4; }
+    size_t bytes() const { return empty() ? 0 : static_cast<size_t>(width) * static_cast<size_t>(height) * 4; }
+    Pixels flatten() const {
+        Pixels out;
+        if (empty()) return out;
+        out.width = width;
+        out.height = height;
+        out.rgba.resize(bytes());
+        const size_t stride = static_cast<size_t>(width) * 4;
+        for (int y = 0; y < height; ++y) std::copy_n(row(y), stride, out.rgba.data() + static_cast<size_t>(y) * stride);
+        return out;
+    }
+};
+#endif
+
 class GroundPainter {
 public:
     static constexpr float kBump = 2.5f;  // the skin's heights mean so much more than those of others (matter.h)
@@ -72,7 +112,12 @@ public:
 
     // Alpha is how much of what lies below stays: 1 of 255 for ground, and all of it where there is none.
     const Pixels& picture() const { return picture_; }
+#if defined(__3DS__)
+    Pixels take_picture() { return !banded_picture_.empty() ? banded_picture_.flatten() : std::move(picture_); }
+    BandedPixels take_banded_picture() { return std::move(banded_picture_); }
+#else
     Pixels take_picture() { return std::move(picture_); }
+#endif
     // Red is how much a texel shines, green whether it is metal, blue how high it is, and alpha how much brighter than its pixel. With `is_lit`
     // only the last one says something. Shine and metal begin above the middle. Right below that, down to the middle, green says that this is a ridge of rock.
     // Further down it is light of its own, and red says how deep a foot sinks in there, or that a floor moves and where to.
@@ -135,6 +180,9 @@ private:
     std::vector<float> lines_[3];              // how bright each pixel is, of the line before the one in hand, of that one and of the next
     uint16_t levels_[256] = {};                // a texel of the lighter qualities for each brightness (skin_texture.h)
     Pixels picture_;
+#if defined(__3DS__)
+    BandedPixels banded_picture_;
+#endif
     GroundSkin skin_;
 };
 

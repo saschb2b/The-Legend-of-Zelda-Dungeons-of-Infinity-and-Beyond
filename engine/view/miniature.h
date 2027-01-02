@@ -76,7 +76,7 @@ private:
     void windows(int row, uint32_t* pixels, bool overlay) const;
     void curtain(Layer& layer, const Element& element);
     void spot(float x, float y, float width, float height, uint32_t ink);
-    void release();
+    void release(bool flush = true);
 
     World& world_;
     Graphics& graphics_;

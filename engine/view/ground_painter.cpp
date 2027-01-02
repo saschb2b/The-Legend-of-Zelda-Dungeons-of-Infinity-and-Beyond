@@ -90,6 +90,14 @@ bool GroundPainter::prepare() {
                 prepared_--;
                 return true;
             case 8:
+#if defined(__3DS__)
+                // SlabLayer is gone and GroundLooks::read() is the last reader of ground_.drawn;
+                // pre-read all rows and free ground_.drawn before allocating the same-sized picture_.
+                if (!ground_.drawn.empty()) {
+                    looks_->read(0, ground_.height());
+                    ground_.drawn.clear();
+                }
+#endif
                 if (make_room()) prepared_--;
                 else begin_part();
                 return true;
@@ -132,10 +140,10 @@ void GroundPainter::find_seen() {
 // The results of a large room have some ten million bytes, and the first touch of each takes its time. False if nothing was left to do.
 bool GroundPainter::make_room() {
 #if defined(__3DS__)
-    // Miniature only reads GroundModel::picture. Skip skin buffers and relief normals on New 3DS.
-    if (picture_.rgba.empty()) {
-        picture_.width = ground_.width(), picture_.height = ground_.height();
-        picture_.rgba.resize(ground_.grounds.size() * 4);
+    // Miniature only reads banded ground pixels. Store them in 32-row bands (~64 KiB each)
+    // and skip skin buffers and relief normals on New 3DS.
+    if (banded_picture_.empty()) {
+        banded_picture_.allocate(ground_.width(), ground_.height());
         sums_.resize(static_cast<size_t>(kRing * ground_.width() * 3));
     }
     return false;
@@ -353,7 +361,11 @@ void GroundPainter::finish_line(int line) {
 #endif
     const int width = ground_.width();
     const float* const sums = &sums_[slot(line) * 3];
+#if defined(__3DS__)
+    uint8_t* const to = banded_picture_.row(line);
+#else
     uint8_t* const to = &picture_.rgba[static_cast<size_t>(line * width * 4)];
+#endif
     for (int x = 0; x < width; x++) {
         const bool is_ground = shown_[static_cast<size_t>(line * width + x)] != GroundStyle::kNothing;
         for (int part = 0; part < 3; part++) to[x * 4 + part] = is_ground ? static_cast<uint8_t>(std::min(sums[x * 3 + part], 255.0f) + 0.5f) : uint8_t{0};

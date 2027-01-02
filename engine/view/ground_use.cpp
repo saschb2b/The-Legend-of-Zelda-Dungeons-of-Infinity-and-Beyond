@@ -25,6 +25,32 @@ void spread(float* here, const float* before, int width, float straight, bool ba
     for (int x = width - 1; back && x-- > 0;) here[x] = std::min(here[x], here[x + 1] + straight);
 }
 
+#if defined(__3DS__)
+// Same sweep as spread(), updating only pixels where `inside` is 0 and treating `inside` != 0 as 0.0f,
+// so the outside distance shares the single float buffer without overwriting the inside distances.
+void spread_outside(float* here, const float* before, const uint8_t* inside, const uint8_t* before_inside, int width, float straight, bool back) {
+    const float slanted = straight * 1.4142f;
+    const auto of = [](const float* row, const uint8_t* mask, int x) { return mask[x] ? 0.0f : row[x]; };
+    if (before) {
+        if (!inside[0]) here[0] = std::min({here[0], of(before, before_inside, 0) + straight, of(before, before_inside, width > 1) + slanted});
+        for (int x = 1; x + 1 < width; x++) {
+            if (inside[x]) continue;
+            here[x] = std::min(std::min(here[x], of(before, before_inside, x) + straight),
+                               std::min(of(before, before_inside, x - 1), of(before, before_inside, x + 1)) + slanted);
+        }
+        if (width > 1 && !inside[width - 1]) {
+            here[width - 1] = std::min({here[width - 1], of(before, before_inside, width - 1) + straight, of(before, before_inside, width - 2) + slanted});
+        }
+    }
+    for (int x = 1; !back && x < width; x++) {
+        if (!inside[x]) here[x] = std::min(here[x], of(here, inside, x - 1) + straight);
+    }
+    for (int x = width - 1; back && x-- > 0;) {
+        if (!inside[x]) here[x] = std::min(here[x], of(here, inside, x + 1) + straight);
+    }
+}
+#endif
+
 // Every number becomes the mean of those around it, once along the rows and once down for each pass. A sum goes along: one comes, and one goes.
 template <int kReach>
 void soften(std::vector<float>& field, int width, int height, int passes) {
@@ -57,7 +83,11 @@ void soften(std::vector<float>& field, int width, int height, int passes) {
 }  // namespace
 
 EdgeField::EdgeField(std::vector<uint8_t> inside, int width, int height, float most)
+#if defined(__3DS__)
+    : inside_(std::move(inside)), width_(width), height_(height), most_(most), in_(width, height, 0.5f - most), left_(width), top_(height) {}
+#else
     : inside_(std::move(inside)), width_(width), height_(height), most_(most), in_(inside_.size(), 0.5f - most), left_(width), top_(height) {}
+#endif
 
 bool EdgeField::step(int pixels) {
     for (int sum = 0; sum < pixels; done_++) {
@@ -67,7 +97,9 @@ bool EdgeField::step(int pixels) {
                 const int reach = static_cast<int>(most_) + 1;
                 if (right_ < 0) stage_ = kJoin;
                 left_ = std::max(left_ - reach, 0), top_ = std::max(top_ - reach, 0), right_ = std::min(right_ + reach, width_), bottom_ = std::min(bottom_ + reach, height_);
+#if !defined(__3DS__)
                 if (stage_ != kJoin) out_ = in_;
+#endif
             }
             stage_++, done_ = 0;
         }
@@ -91,9 +123,30 @@ void EdgeField::do_row(int y) {
     }
     const bool back = stage_ == kInUp || stage_ == kOutUp;
     const int width = right_ - left_;
-    const size_t at = static_cast<size_t>((back ? bottom_ - 1 - y : top_ + y) * width_ + left_);
+    const int row_y = back ? bottom_ - 1 - y : top_ + y;
+    const size_t at = static_cast<size_t>(row_y * width_ + left_);
     const uint8_t* const inside = &inside_[at];
-    float *const in = &in_[at], *const out = &out_[at];
+#if defined(__3DS__)
+    float* const in = in_.row(row_y) + left_;
+    if (stage_ == kFill) {
+        for (int x = 0; x < width; x++) in[x] = inside[x] ? most_ : 0.0f;
+    } else if (stage_ == kFillOut) {
+        for (int x = 0; x < width; x++) {
+            if (!inside[x]) in[x] = most_;
+        }
+    } else if (stage_ == kJoin) {
+        for (int x = 0; x < width; x++) in[x] = inside[x] ? in[x] - 0.5f : 0.5f - in[x];
+    } else if (stage_ <= kInUp) {
+        const float* const before = y > 0 ? in_.row(row_y + (back ? 1 : -1)) + left_ : nullptr;
+        spread(in, before, width, 1, back);
+    } else {
+        const float* const before = y > 0 ? in_.row(row_y + (back ? 1 : -1)) + left_ : nullptr;
+        const uint8_t* const before_inside = y > 0 ? inside + (back ? width_ : -width_) : nullptr;
+        spread_outside(in, before, inside, before_inside, width, 1, back);
+    }
+#else
+    float* const in = &in_[at];
+    float* const out = &out_[at];
     if (stage_ == kFill) {
         for (int x = 0; x < width; x++) in[x] = inside[x] ? most_ : 0, out[x] = inside[x] ? 0 : most_;
     } else if (stage_ == kJoin) {
@@ -102,6 +155,7 @@ void EdgeField::do_row(int y) {
         float* const field = stage_ <= kInUp ? in : out;
         spread(field, y > 0 ? field + (back ? width_ : -width_) : nullptr, width, 1, back);
     }
+#endif
 }
 
 GroundUse::GroundUse(const GroundPlan& ground) : GroundUse(ground, InSteps()) {

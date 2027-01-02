@@ -7,6 +7,10 @@
 
 #include "view/all_around.h"
 #include "view/atlas.h"
+#if defined(__3DS__)
+#include "view/model_files.h"
+#include "view/sculptures.h"
+#endif
 #include "view/crests.h"
 #include "view/flora.h"
 #include "view/gate_arch.h"
@@ -105,7 +109,12 @@ void RoomModel::remove(Graphics& graphics) const {
 // The picture and the skin of a floor are here and there.
 size_t RoomModel::bytes() const {
     size_t bytes = corners * sizeof(Corner) + stone_picture.rgba.size() * 2 + stone_skin.rgba.size() + heights.lower.bytes() + heights.upper.bytes();
-    for (const GroundModel& one : ground) bytes += 2 * (one.picture.rgba.size() + one.skin.rgba.size() + one.skin.small.size() * sizeof(uint16_t)) + (one.cast ? one.cast->bytes() : 0);
+    for (const GroundModel& one : ground) {
+        bytes += 2 * (one.picture.rgba.size() + one.skin.rgba.size() + one.skin.small.size() * sizeof(uint16_t)) + (one.cast ? one.cast->bytes() : 0);
+#if defined(__3DS__)
+        bytes += one.banded_picture.bytes();
+#endif
+    }
     for (const Pools& one : pools) bytes += static_cast<size_t>((one.place.right - one.place.left) * (one.place.bottom - one.place.top)) * 4;
     return bytes;
 }
@@ -245,7 +254,13 @@ bool RoomBuilder::step(const RoomModel* old) {
             for (const bool upper : {false, true}) let_in_rain(upper);
             stand_at_feet(tiles);
             mark_floors();
+#if defined(__3DS__)
+            // Finish floor painting before building scenery meshes so GroundPainter/EdgeField
+            // never overlap with PropBuilder's geometry buffers.
+            stage_ = !model.around && model.work ? kFloors : kScenery;
+#else
             stage_ = kScenery;
+#endif
             return true;
         }
         case kScenery:
@@ -263,6 +278,11 @@ bool RoomBuilder::step(const RoomModel* old) {
             meadow_ = std::make_unique<MeadowBuilder>(model.grid, model.props, grass_, model.is_house ? Flora::Wayside() : wayside_in(model.season, flora_of(model.floor).wayside), level_.hung(),
                                                       doors_of(model.doorways), around_ ? around_->further() : 0, &model.relief.forms[1].land, level_.is_kept());
             for (const bool upper : {false, true}) meadow_->see_streets(upper, ends_[upper]);
+#if defined(__3DS__)
+            // Scenery geometry is built; drop cached GLB models before ordering props and painting floors.
+            ModelFiles::clear_cache();
+            Sculpture::clear_cache();
+#endif
             stage_ = kMeadow;
             return true;
         case kMeadow:
@@ -294,7 +314,12 @@ bool RoomBuilder::step(const RoomModel* old) {
 #if !defined(__3DS__)
             model.finish_relief();
 #endif
+#if defined(__3DS__)
+            if (model.relief.chunked) model.corners += model.relief.corner_chunks.size();
+            else model.relief_mesh = send(model.relief.corners, model.relief.closed);
+#else
             model.relief_mesh = send(model.relief.corners, model.relief.closed);
+#endif
             stage_ = kSceneryMesh;
             return true;
         case kSceneryMesh:
@@ -337,7 +362,12 @@ bool RoomBuilder::step(const RoomModel* old) {
                 if (has_pool) model.props.pool_quads.push_back(quad);
             }
 #endif
+#if defined(__3DS__)
+            if (model.props.chunked) model.corners += model.props.corner_chunks.size();
+            else model.props_mesh = send(model.props.corners);
+#else
             model.props_mesh = send(model.props.corners);
+#endif
             if (model.hall) {
                 StoreySite site = site_of_storey();
                 if (model.hall->hang && !site.is_dark) {
@@ -392,7 +422,11 @@ bool RoomBuilder::step(const RoomModel* old) {
         case kFloors:
             if (model.work && model.work->step(model.ground)) return true;
             model.work.reset();
+#if defined(__3DS__)
+            stage_ = props_ ? kScenery : kDone;
+#else
             stage_ = kDone;
+#endif
             return true;
         case kDone: break;
     }
@@ -597,6 +631,9 @@ void RoomBuilder::read_tiles() {
     for (const bool right : {false, true}) props.adjoins[right] = adjoins(right);
     props.seen_beside = is_seen_beside_;
     relief_ = std::make_unique<ReliefBuilder>(model_->grid, level_.stairs_of(model_->index), model_->place.is_outdoors);
+#if defined(__3DS__)
+    if (model_->relief.chunked) relief_->use_chunks();
+#endif
     std::vector<Door> doors;
     for (const Doorway& doorway : model_->doorways) doors.push_back(doorway.door);
     relief_->set_doors(std::move(doors));

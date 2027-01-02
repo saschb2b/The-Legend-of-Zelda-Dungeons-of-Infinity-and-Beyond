@@ -165,7 +165,12 @@ void WallNiches::add(const std::vector<Corner>& body) {
 WallNiches::Front WallNiches::front_of(const Relief& relief, const Relief::Part& part, const Front& as) {
     Front wall = as.bare();
     for (size_t quad = size_t{part.first} * 4; quad < size_t{part.first + part.count} * 4; quad += 4) {
-        if (wall.reaches(&relief.corners[quad])) wall.add_wall(&relief.corners[quad]);
+#if defined(__3DS__)
+        const Corner* const face = relief.quad_at(quad);
+#else
+        const Corner* const face = &relief.corners[quad];
+#endif
+        if (wall.reaches(face)) wall.add_wall(face);
     }
     return wall;
 }
@@ -265,6 +270,44 @@ void WallNiches::push_back(std::vector<Corner>& wall, const std::vector<Hole>& h
 }
 
 void WallNiches::open(Relief& relief) const {
+#if defined(__3DS__)
+    if (relief.chunked) {
+        Relief::CornerChunks all;
+        size_t done = 0;
+        const auto keep = [&](size_t until) {
+            for (size_t q = done; q < until; q += 4) all.append(relief.quad_at(q), 4);
+            done = until;
+        };
+        for (Relief::Part& part : relief.parts) {
+            const size_t first = size_t{part.first} * 4, end = first + size_t{part.count} * 4;
+            keep(first);
+            const uint32_t begins = static_cast<uint32_t>(all.size() / 4);
+            if (is_northern(part)) {
+                std::vector<Corner> wall;
+                wall.reserve(end - first);
+                for (size_t q = first; q < end; q += 4) {
+                    const Corner* const face = relief.quad_at(q);
+                    wall.insert(wall.end(), face, face + 4);
+                }
+                std::vector<Hole> holes;
+                for (const Front& front : fronts_) {
+                    const std::vector<Hole> more = front.hidden_by(front_of(relief, part, front));
+                    holes.insert(holes.end(), more.begin(), more.end());
+                }
+                push_back(wall, holes);
+                all.append(wall.data(), wall.size());
+                part.count = static_cast<uint32_t>(wall.size() / 4);
+                done = end;
+            } else {
+                keep(end);
+            }
+            part.first = begins;
+        }
+        keep(relief.corner_chunks.size());
+        relief.corner_chunks = std::move(all);
+        return;
+    }
+#endif
     std::vector<Corner> all;
     all.reserve(relief.corners.size());
     size_t done = 0;  // corners of the relief

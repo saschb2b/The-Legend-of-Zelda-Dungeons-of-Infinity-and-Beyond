@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#if defined(__3DS__)
+#include <memory>
+#endif
 
 #include "view/all_around.h"
 #include "view/cells.h"
@@ -139,9 +142,34 @@ Crest::Crest(std::vector<GrassEdge>& edges, const Rectangle& room) {
 void Crest::add_to(Relief& relief) const {
     constexpr size_t kAtOnce = 48;  // boulders in a part of the relief
     constexpr float kStone = WallCourses::kPlain + WallCourses::kRoof, kMatter = Relief::kMatter * static_cast<float>(Matter::kRough);
+#if defined(__3DS__)
+    // When relief uses CornerChunks, append directly in 96 KiB chunks with zero reallocation.
+    // Otherwise stage in 96 KiB chunks in a single pass before growing contiguous relief.corners.
+    constexpr size_t kChunk = 4096;
+    const bool direct = relief.chunked;
+    const size_t base = relief.corner_count();
+    std::vector<std::unique_ptr<Corner[]>> added_chunks;
+    size_t added = 0;
+    const auto push_corner = [&](const Corner& corner) {
+        if (direct) {
+            relief.corner_chunks.push_back(corner);
+            return;
+        }
+        const size_t block = added / kChunk, off = added % kChunk;
+        if (block == added_chunks.size()) added_chunks.push_back(std::make_unique<Corner[]>(kChunk));
+        added_chunks[block][off] = corner;
+        ++added;
+    };
+#else
+    const auto push_corner = [&](const Corner& corner) { relief.corners.push_back(corner); };
+#endif
     for (size_t start = 0; start < boulders_.size(); start += kAtOnce) {
         const size_t stop = std::min(start + kAtOnce, boulders_.size());
+#if defined(__3DS__)
+        const uint32_t first = static_cast<uint32_t>((direct ? relief.corner_chunks.size() : base + added) / 4);
+#else
         const uint32_t first = static_cast<uint32_t>(relief.corners.size() / 4);
+#endif
         for (size_t i = start; i < stop; i++) {
             const Boulder& boulder = boulders_[i];
             const Line& line = lines_[boulder.line];
@@ -164,18 +192,49 @@ void Crest::add_to(Relief& relief) const {
                 const uint32_t way = byte(128 + 127 * told.x) | byte(128 + 127 * told.y) << 8 | byte(255 * lit) << 24;
                 const auto add = [&](const Crag::Point& point) {
                     const Vector at = place(line, point);
-                    relief.corners.push_back({static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z), way | byte(255 * point.open) << 16,
-                                              static_cast<float>(tone + 0.04 + 0.92 * std::min(point.joint / kJoint, 0.5)) + kStone, 0.27f + kMatter});
+                    push_corner({static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z), way | byte(255 * point.open) << 16,
+                                 static_cast<float>(tone + 0.04 + 0.92 * std::min(point.joint / kJoint, 0.5)) + kStone, 0.27f + kMatter});
                 };
                 for (int k = 1; k + 1 < face.count; k += 2) {
                     for (const int which : {0, k, k + 1, std::min(k + 2, face.count - 1)}) add(points[which]);
                 }
             }
         }
+#if defined(__3DS__)
+        const uint32_t count = static_cast<uint32_t>((direct ? relief.corner_chunks.size() : base + added) / 4) - first;
+#else
         const uint32_t count = static_cast<uint32_t>(relief.corners.size() / 4) - first;
+#endif
         const float reach = static_cast<float>(kDeep);
         if (count) relief.parts.push_back({Relief::kRoof, Relief::kSteep, first, count, static_cast<float>(boulders_[start].y) - reach, static_cast<float>(boulders_[stop - 1].y) + reach});
     }
+#if defined(__3DS__)
+    if (direct || !added) return;
+    if (base + added > relief.corners.capacity() && relief.corners.capacity() * sizeof(Corner) >= 256 * 1024) {
+        std::vector<std::unique_ptr<Corner[]>> old_chunks;
+        old_chunks.reserve((base + kChunk - 1) / kChunk);
+        for (size_t pos = 0; pos < base; pos += kChunk) {
+            const size_t take = std::min(kChunk, base - pos);
+            auto block = std::make_unique<Corner[]>(take);
+            std::copy_n(relief.corners.data() + pos, take, block.get());
+            old_chunks.push_back(std::move(block));
+        }
+        std::vector<Corner>().swap(relief.corners);
+        relief.corners.reserve(base + added);
+        for (size_t i = 0; i < old_chunks.size(); ++i) {
+            const size_t take = std::min(kChunk, base - i * kChunk);
+            relief.corners.insert(relief.corners.end(), old_chunks[i].get(), old_chunks[i].get() + take);
+            old_chunks[i].reset();
+        }
+    } else {
+        relief.corners.reserve(base + added);
+    }
+    for (size_t i = 0; i < added_chunks.size(); ++i) {
+        const size_t take = std::min(kChunk, added - i * kChunk);
+        relief.corners.insert(relief.corners.end(), added_chunks[i].get(), added_chunks[i].get() + take);
+        added_chunks[i].reset();
+    }
+#endif
 }
 
 // Where wind has left snow on the lip of the cliff and on the stones above it.

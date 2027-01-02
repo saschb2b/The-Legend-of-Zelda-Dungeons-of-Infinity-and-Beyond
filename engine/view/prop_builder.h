@@ -1,7 +1,9 @@
 // Builds the scenery of a room (props.h). The shapes that are made of single tiles are in prop_shapes.cpp, and stairs in stairs.cpp.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -192,15 +194,63 @@ private:
     void put_face(const Face& face);
     void put_wholes(const std::vector<uint32_t>& begins);
     void put_meadow(const Meadow& meadow, int group, int row);
+#if defined(__3DS__)
+    uint32_t count_quads() const { return static_cast<uint32_t>(props_.corner_count() / 4); }
+#else
     uint32_t count_quads() const { return static_cast<uint32_t>(props_.corners.size() / 4); }
+#endif
     Props& props_;
     const bool leaves_, fine_;
     static PlantSight all_around(PlantSight sight, bool coarse);  // for an eye that goes around the player
     const PlantSight sight_;
     int stage_ = 0;
     int part_ = 0;  // of that stage, if it has several
+    struct CornerPool {
+        static constexpr size_t kChunk = 4096;  // 96 KiB per block (1024 quads), avoiding multi-megabyte vector doubling
+        std::vector<std::unique_ptr<Corner[]>> chunks;
+        size_t total = 0;
+
+        size_t size() const { return total; }
+        Corner& operator[](size_t index) { return chunks[index / kChunk][index % kChunk]; }
+        const Corner& operator[](size_t index) const { return chunks[index / kChunk][index % kChunk]; }
+
+        void append(const Corner* src, size_t n) {
+            size_t pos = 0;
+            while (pos < n) {
+                const size_t block = total / kChunk, off = total % kChunk;
+                if (block == chunks.size()) chunks.push_back(std::make_unique<Corner[]>(kChunk));
+                const size_t take = std::min(n - pos, kChunk - off);
+                std::copy_n(src + pos, take, chunks[block].get() + off);
+                total += take;
+                pos += take;
+            }
+        }
+
+        void copy_to(size_t first, size_t n, std::vector<Corner>& out) const {
+            size_t pos = 0;
+            while (pos < n) {
+                const size_t cur = first + pos;
+                const size_t block = cur / kChunk, off = cur % kChunk;
+                const size_t take = std::min(n - pos, kChunk - off);
+                out.insert(out.end(), chunks[block].get() + off, chunks[block].get() + off + take);
+                pos += take;
+            }
+        }
+#if defined(__3DS__)
+        void copy_to(size_t first, size_t n, Props::CornerChunks& out) const {
+            size_t pos = 0;
+            while (pos < n) {
+                const size_t cur = first + pos;
+                const size_t block = cur / kChunk, off = cur % kChunk;
+                const size_t take = std::min(n - pos, kChunk - off);
+                out.append(chunks[block].get() + off, take);
+                pos += take;
+            }
+        }
+#endif
+    };
     std::vector<Face> faces_;
-    std::vector<Corner> corners_;
+    CornerPool corners_;
     struct Standing {
         const Tree* tree;
         const Piece* piece;

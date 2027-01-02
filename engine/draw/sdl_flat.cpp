@@ -180,6 +180,9 @@ void SdlFlat::make(Graphics::Texture& texture, const void* pixels, bool surface)
 #endif
     if (image.texture && SDL_GetRenderTarget(renderer_) == image.texture.get()) target(0);
     image.texture.reset();
+    image.bytes = 0;
+    image.width = image.height = 0;
+    image.small = false;
     const Area all = texture.detail.pixels({0, 0, texture.width, texture.height});
     const bool small = texture.small && !surface;
 #if defined(__3DS__)
@@ -196,6 +199,9 @@ void SdlFlat::make(Graphics::Texture& texture, const void* pixels, bool surface)
         return;
     }
     image.bytes = static_cast<size_t>(all.width) * static_cast<size_t>(all.height) * (small ? 2 : 4);
+    image.width = all.width;
+    image.height = all.height;
+    image.small = small;
     if (pixels) fill(texture.name, all, pixels, small);
 }
 
@@ -212,7 +218,7 @@ void SdlFlat::remove(uint32_t name) {
     ctr::discard(image.texture.get());
 #endif
     if (image.texture && SDL_GetRenderTarget(renderer_) == image.texture.get()) target(0);
-    if (image.decode) pages_ -= image.bytes;
+    if (image.replaceable()) pages_ -= image.bytes;
     image = {};
     spare_.push_back(name);
 }
@@ -295,6 +301,7 @@ void SdlFlat::prepare_letters(Graphics& graphics, int texture, std::string_view 
     auto& page = graphics.textures_[graphics.slot_of(texture)];
     if ((page.width <= 1024 && page.height <= 1024) || page.width % 2 || page.height % 2) return;
     auto& image = graphics.flat_->images_[page.name];
+    if (!image.decode || !image.alpha.empty()) return;
     Pixels pixels;
     if (!image.decode(pixels) || pixels.width != page.width || pixels.height != page.height) return;
     const int width = page.width / 2, height = page.height / 2;
@@ -308,16 +315,9 @@ void SdlFlat::prepare_letters(Graphics& graphics, int texture, std::string_view 
         }
     }
     page.detail = {0.5f, 0.5f};
-#if defined(__3DS__)
     image.glyphs = true;
-#endif
-    image.decode = [width, height, alpha = std::move(alpha)](Pixels& out) {
-        out.width = width;
-        out.height = height;
-        out.rgba.assign(alpha.size() * 4, 255);
-        for (size_t j = 0; j < alpha.size(); ++j) out.rgba[j * 4 + 3] = alpha[j];
-        return true;
-    };
+    image.alpha = std::move(alpha);
+    image.decode = {};
 }
 
 void Graphics::read_tile(int texture, const Area& part, uint32_t* pixels) {
@@ -337,48 +337,161 @@ void SdlFlat::prepare_tiles(Graphics& graphics, int texture) {
     if (flat.picture(page, false)) flat.images_[page.name].last = UINT64_MAX;
 }
 
-// The builder needs large temporary arrays. Give it the space used by replaceable
-// sprite pages, keeping the pinned tiles it will sample.
+// The builder needs large temporary arrays. Reclaim already-removed textures and idle spare
+// surfaces not referenced by queued commands, then drop replaceable sprite pages while keeping
+// the pinned tile sheet.
 void SdlFlat::before_room(Graphics& graphics) {
+    if (!graphics.flat_) return;
+    if (graphics.recorded_.empty() && graphics.recordings_.empty() && graphics.rest_goes_ == Graphics::kNoRest && !graphics.keeps_removed()) {
+        const auto in_use = [&](size_t slot) {
+            const int place = static_cast<int>(slot);
+            for (const Graphics::Command& cmd : graphics.commands_) {
+                if (cmd.state.target == place) return true;
+                if (cmd.is_clearing()) continue;
+                for (const int tex : cmd.state.textures) {
+                    if (tex == place) return true;
+                }
+            }
+            return false;
+        };
+        for (size_t i = graphics.removed_textures_.size(); i-- > 0;) {
+            const size_t slot = graphics.removed_textures_[i];
+            if (in_use(slot)) continue;
+            graphics.removed_textures_.erase(graphics.removed_textures_.begin() + static_cast<ptrdiff_t>(i));
+            graphics.delete_texture(slot);
+        }
+        if (graphics.holds_back_ || graphics.held_.empty()) {
+            for (size_t i = graphics.free_spares_; i-- > 0;) {
+                const size_t slot = graphics.spare_surfaces_[i];
+                if (in_use(slot)) continue;
+                graphics.spare_surfaces_.erase(graphics.spare_surfaces_.begin() + static_cast<ptrdiff_t>(i));
+                graphics.free_spares_--;
+                graphics.delete_texture(slot);
+            }
+        }
+    }
     graphics.flat_->trim(0);
 }
 #endif
 
-void SdlFlat::trim(size_t limit) {
+void SdlFlat::trim(size_t limit, std::unique_ptr<SDL_Texture, Free>* reuse, int want_w, int want_h, bool want_small) {
     while (pages_ > limit) {
         Image* oldest = nullptr;
         for (Image& other : images_) {
-            if (other.decode && other.texture && other.last != UINT64_MAX && (!oldest || other.last < oldest->last)) oldest = &other;
+            if (other.replaceable() && other.texture && other.last != UINT64_MAX && (!oldest || other.last < oldest->last)) oldest = &other;
         }
         if (!oldest) break;
         pages_ -= oldest->bytes;
 #if defined(BEYOND_CTR_GRAPHICS)
         ctr::discard(oldest->texture.get());
 #endif
-        oldest->texture.reset();
+        if (SDL_GetRenderTarget(renderer_) == oldest->texture.get()) target(0);
+        if (reuse && !*reuse && oldest->width == want_w && oldest->height == want_h && oldest->small == want_small) {
+            *reuse = std::move(oldest->texture);
+        } else {
+            oldest->texture.reset();
+        }
         oldest->bytes = 0;
+        oldest->width = oldest->height = 0;
+        oldest->small = false;
     }
 }
 
-// Discard pages before decoding the next. Surfaces and pictures made by scripts are never evicted.
+// Discard pages before decoding the next. Reuse matching evicted SDL textures and allocate the
+// persistent texture before decoding the temporary PNG so freed decode buffers sit at the top
+// of the arena instead of trapping holes below retained pages. Surfaces and script pictures are
+// never evicted.
 SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
     Image& image = images_[texture.name];
     if (image.last != UINT64_MAX) image.last = ++clock_;
-    if (image.texture || !image.decode) return image.texture.get();
+    if (image.texture || !image.replaceable()) return image.texture.get();
     const Area size = texture.detail.pixels({0, 0, texture.width, texture.height});
-    const size_t bytes = static_cast<size_t>(size.width) * static_cast<size_t>(size.height) * 4 * (heart ? kHearts : 1);
-    trim(kBudget - std::min(kBudget, bytes));
+    const int target_w = heart ? size.width * kHearts : size.width;
+    const int target_h = size.height;
+    const size_t bytes = static_cast<size_t>(target_w) * static_cast<size_t>(target_h) * 4;
+    std::unique_ptr<SDL_Texture, Free> reused;
+    trim(kBudget - std::min(kBudget, bytes), &reused, target_w, target_h, false);
+    const auto create = [&](bool quiet) {
+        if (reused) {
+            image.texture = std::move(reused);
+            image.bytes = bytes;
+            image.width = target_w;
+            image.height = target_h;
+            image.small = false;
+            SDL_SetTextureColorMod(image.texture.get(), 255, 255, 255);
+            SDL_SetTextureAlphaMod(image.texture.get(), 255);
+            return true;
+        }
+#if defined(__3DS__)
+        constexpr auto access = SDL_TEXTUREACCESS_TARGET;
+#else
+        constexpr auto access = SDL_TEXTUREACCESS_STATIC;
+#endif
+        image.texture.reset(SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, access, target_w, target_h));
+        if (!image.texture) {
+            if (!quiet) log_line("SDL: cannot make a %d x %d texture: %s", target_w, target_h, SDL_GetError());
+            return false;
+        }
+        image.bytes = bytes;
+        image.width = target_w;
+        image.height = target_h;
+        image.small = false;
+        return true;
+    };
+    if (!create(pages_ > 0)) {
+        trim(0, &reused, target_w, target_h, false);
+        if (!create(false)) return nullptr;
+    }
+#if defined(__3DS__)
+    if (!image.alpha.empty()) {
+        if (heart || image.alpha.size() != static_cast<size_t>(target_w) * static_cast<size_t>(target_h)) {
+#if defined(BEYOND_CTR_GRAPHICS)
+            ctr::discard(image.texture.get());
+#endif
+            image.texture.reset();
+            image.bytes = 0;
+            image.width = image.height = 0;
+            image.small = false;
+            log_line("SDL: cannot read a %d x %d page", texture.width, texture.height);
+            return nullptr;
+        }
+        // Stream half-resolution letter coverage row by row without allocating a full RGBA buffer.
+        uint8_t row[1024 * 4];
+        for (int y = 0; y < target_h; ++y) {
+            const uint8_t* src = image.alpha.data() + static_cast<size_t>(y) * static_cast<size_t>(target_w);
+            for (int x = 0; x < target_w; x += 1024) {
+                const int chunk = std::min(1024, target_w - x);
+                for (int i = 0; i < chunk; ++i) {
+                    row[i * 4 + 0] = 255;
+                    row[i * 4 + 1] = 255;
+                    row[i * 4 + 2] = 255;
+                    row[i * 4 + 3] = src[x + i];
+                }
+                const SDL_Rect box{x, y, chunk, 1};
+                if (SDL_UpdateTexture(image.texture.get(), &box, row, chunk * 4)) log_line("SDL: %s", SDL_GetError());
+            }
+        }
+#if defined(BEYOND_CTR_GRAPHICS)
+        ctr::changed(image.texture.get(), 0, target_h);
+#endif
+        pages_ += image.bytes;
+        return image.texture.get();
+    }
+#endif
     Pixels page;
-    if (!image.decode(page) || page.width != size.width || page.height != size.height) {
+    if (!image.decode || !image.decode(page) || page.width != size.width || page.height != size.height) {
+#if defined(BEYOND_CTR_GRAPHICS)
+        ctr::discard(image.texture.get());
+#endif
+        image.texture.reset();
+        image.bytes = 0;
+        image.width = image.height = 0;
+        image.small = false;
         log_line("SDL: cannot read a %d x %d page", texture.width, texture.height);
         return nullptr;
     }
-    auto now = texture;
-    if (heart) {
-        page = hearts(page);
-        now.width = page.width;
-    }
-    make(now, page.rgba.data(), false);
+    if (heart) page = hearts(page);
+    fill(texture.name, {0, 0, target_w, target_h}, page.rgba.data(), false);
     pages_ += image.bytes;
     return image.texture.get();
 }

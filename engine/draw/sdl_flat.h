@@ -37,9 +37,19 @@ private:
         std::function<bool(Pixels&)> decode;
         uint64_t last = 0;
         size_t bytes = 0;
+        int width = 0, height = 0;
+        bool small = false;
 #if defined(__3DS__)
         bool glyphs = false;
+        std::vector<uint8_t> alpha;
 #endif
+        bool replaceable() const {
+#if defined(__3DS__)
+            return static_cast<bool>(decode) || !alpha.empty();
+#else
+            return static_cast<bool>(decode);
+#endif
+        }
     };
     struct Palette {
         uint32_t source = 0, table = 0, page = 0;
@@ -58,7 +68,7 @@ private:
     std::vector<SDL_Vertex> vertices_;
     std::vector<int> indices_;
     uint64_t clock_ = 0;
-    void trim(size_t limit);
+    void trim(size_t limit, std::unique_ptr<SDL_Texture, Free>* reuse = nullptr, int want_w = 0, int want_h = 0, bool want_small = false);
     size_t pages_ = 0;
 };
 

@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#if defined(__3DS__)
+#include <memory>
+#endif
 #include <utility>
 
 #include "view/chance.h"
@@ -54,12 +57,78 @@ void Uplands::lay(Relief& relief, double left, double top, double right, double 
     const double x[] = {right, left, left, right}, y[] = {top, top, bottom, bottom};
     for (int i = 0; i < 4; i++) {
         const uint32_t open = static_cast<uint32_t>(std::lround(255 * light_at(x[i], y[i])));
-        relief.corners.push_back({number(x[i]), number(y[i]), number(high_), 0xff008080u | open << 16, WallFaces::kRoof + number(x[i] - left), number(y[i] - top)});
+        const Corner corner{number(x[i]), number(y[i]), number(high_), 0xff008080u | open << 16, WallFaces::kRoof + number(x[i] - left), number(y[i] - top)};
+#if defined(__3DS__)
+        relief.push_corner(corner);
+#else
+        relief.corners.push_back(corner);
+#endif
     }
 }
 
 // The next rooms have tops of their own. Those of this one's rim would cover the stones at the edge of theirs.
 void Uplands::leave_out_next(Relief& relief) const {
+#if defined(__3DS__)
+    const uint32_t total = static_cast<uint32_t>(relief.corner_count() / 4);
+#else
+    const uint32_t total = static_cast<uint32_t>(relief.corners.size() / 4);
+#endif
+    bool in_order = true;
+    uint32_t prev_end = 0;
+    for (const Relief::Part& part : relief.parts) {
+        if (part.first < prev_end || part.first + part.count > total) {
+            in_order = false;
+            break;
+        }
+        prev_end = part.first + part.count;
+    }
+    if (in_order) {
+        uint32_t write = 0;
+        for (Relief::Part& part : relief.parts) {
+            const uint32_t first = write;
+            for (uint32_t quad = part.first; quad < part.first + part.count; quad++) {
+#if defined(__3DS__)
+                const Corner* const corner = relief.quad_at(quad * size_t{4});
+#else
+                const Corner* const corner = &relief.corners[quad * size_t{4}];
+#endif
+                const double x = static_cast<double>(corner[0].x + corner[2].x) / 2, y = static_cast<double>(corner[0].y + corner[2].y) / 2;
+                if (part.pass != Relief::kRoof || is_land(x, y) || nearest(x, y) == own_) {
+#if defined(__3DS__)
+                    if (write != quad) std::copy_n(corner, 4, relief.quad_at(write * size_t{4}));
+#else
+                    if (write != quad) std::copy_n(corner, 4, &relief.corners[write * size_t{4}]);
+#endif
+                    write++;
+                }
+            }
+            part.first = first;
+            part.count = write - first;
+        }
+#if defined(__3DS__)
+        relief.resize_corners(write * size_t{4});
+#else
+        relief.corners.resize(write * size_t{4});
+#endif
+        return;
+    }
+#if defined(__3DS__)
+    if (relief.chunked) {
+        Relief::CornerChunks kept;
+        for (Relief::Part& part : relief.parts) {
+            const uint32_t first = static_cast<uint32_t>(kept.size() / 4);
+            for (uint32_t quad = part.first; quad < part.first + part.count; quad++) {
+                const Corner* const corner = relief.quad_at(quad * size_t{4});
+                const double x = static_cast<double>(corner[0].x + corner[2].x) / 2, y = static_cast<double>(corner[0].y + corner[2].y) / 2;
+                if (part.pass != Relief::kRoof || is_land(x, y) || nearest(x, y) == own_) kept.append(corner, 4);
+            }
+            part.first = first;
+            part.count = static_cast<uint32_t>(kept.size() / 4) - first;
+        }
+        relief.corner_chunks = std::move(kept);
+        return;
+    }
+#endif
     std::vector<Corner> kept;
     kept.reserve(relief.corners.size());
     for (Relief::Part& part : relief.parts) {
@@ -82,16 +151,31 @@ void Uplands::add_land(Relief& relief) {
     const Level::Room& own = rooms_[own_];
     high_ = walls.base() + walls.high();
     find_trees();
-    uint32_t first = static_cast<uint32_t>(relief.corners.size() / 4);
+#if defined(__3DS__)
+    Relief added;
+    const bool direct = relief.chunked;
+    Relief& target = direct ? relief : added;
+    const uint32_t base = direct ? 0 : static_cast<uint32_t>(relief.corners.size() / 4);
+    uint32_t first = base + static_cast<uint32_t>(target.corner_count() / 4);
     const auto end_part = [&](Relief::Side side, double from, double to) {
-        const uint32_t end = static_cast<uint32_t>(relief.corners.size() / 4);
+        const uint32_t end = base + static_cast<uint32_t>(target.corner_count() / 4);
         if (end > first) relief.parts.push_back({Relief::kWays, Relief::kSteep, first, end - first, number(from), number(to), side});
         first = end;
     };
+#else
+    Relief& target = relief;
+    const uint32_t base = 0;
+    uint32_t first = base + static_cast<uint32_t>(target.corners.size() / 4);
+    const auto end_part = [&](Relief::Side side, double from, double to) {
+        const uint32_t end = base + static_cast<uint32_t>(target.corners.size() / 4);
+        if (end > first) relief.parts.push_back({Relief::kWays, Relief::kSteep, first, end - first, number(from), number(to), side});
+        first = end;
+    };
+#endif
     const double left = own.x - reach_.left, top = own.y - reach_.top, right = own.right() + reach_.right, bottom = own.bottom() + reach_.bottom;
     for (double y = top; y < bottom; y += kCell) {
         for (double x = left; x < right; x += kCell) {
-            if (is_land(x, y) && nearest(x + kCell / 2, y + kCell / 2) == own_) lay(relief, x, y, x + kCell, y + kCell);
+            if (is_land(x, y) && nearest(x + kCell / 2, y + kCell / 2) == own_) lay(target, x, y, x + kCell, y + kCell);
         }
     }
     end_part(Relief::kAround, top, bottom);
@@ -111,10 +195,37 @@ void Uplands::add_land(Relief& relief) {
         for (int column = 0; column < walls.width(); column++) {
             const int from = column;
             while (column < walls.width() && ends(column, row)) column++;
-            if (column > from) lay(relief, walls.x() + from * kTile, walls.y() + row * kTile, walls.x() + column * kTile, walls.y() + (row + 1) * kTile);
+            if (column > from) lay(target, walls.x() + from * kTile, walls.y() + row * kTile, walls.x() + column * kTile, walls.y() + (row + 1) * kTile);
         }
     }
     end_part(Relief::kOverEdge, own.y, own.bottom());
+#if defined(__3DS__)
+    if (!direct && !added.corners.empty()) {
+        const size_t total = relief.corners.size() + added.corners.size();
+        if (total > relief.corners.capacity() && relief.corners.capacity() * sizeof(Corner) >= 256 * 1024) {
+            constexpr size_t kChunk = 4096;
+            const size_t count = relief.corners.size();
+            std::vector<std::unique_ptr<Corner[]>> chunks;
+            chunks.reserve((count + kChunk - 1) / kChunk);
+            for (size_t pos = 0; pos < count; pos += kChunk) {
+                const size_t take = std::min(kChunk, count - pos);
+                auto block = std::make_unique<Corner[]>(take);
+                std::copy_n(relief.corners.data() + pos, take, block.get());
+                chunks.push_back(std::move(block));
+            }
+            std::vector<Corner>().swap(relief.corners);
+            relief.corners.reserve(total);
+            for (size_t i = 0; i < chunks.size(); ++i) {
+                const size_t take = std::min(kChunk, count - i * kChunk);
+                relief.corners.insert(relief.corners.end(), chunks[i].get(), chunks[i].get() + take);
+                chunks[i].reset();
+            }
+        } else {
+            relief.corners.reserve(total);
+        }
+        relief.corners.insert(relief.corners.end(), added.corners.begin(), added.corners.end());
+    }
+#endif
 }
 
 // It is darker below the trees.

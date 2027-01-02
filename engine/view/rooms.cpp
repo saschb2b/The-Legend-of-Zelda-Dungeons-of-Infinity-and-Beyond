@@ -42,6 +42,106 @@ RoomModels::RoomModels(World& world, Graphics& graphics, const KeptFloor* kept) 
 
 // --- The models ------------------------------------------------------------------------------------------------------
 
+#if defined(__3DS__)
+bool RoomModels::has_current_outline() const {
+    const int here = level_.here();
+    Level::Room place;
+    if (!level_.find_room(here, place)) return false;
+    const RoomModel* const model = current();
+    if (!model || model->floor != level_.floor() || !(model->place == place)) return false;
+    uint32_t changes = 0;
+    for (const int which : {RoomTiles::kWalls, RoomTiles::kWallsLower, RoomTiles::kCeiling}) {
+        if (const auto* map = level_.find_map(which)) changes += map->map.changes();
+    }
+    return model->looked == changes;
+}
+
+void RoomModels::release_ground_picture(const RoomModel& room, bool upper) {
+    for (std::unique_ptr<RoomModel>& candidate : models_) {
+        if (candidate.get() != &room) continue;
+        GroundModel& g = candidate->ground[upper];
+        std::vector<uint8_t>().swap(g.picture.rgba);
+        g.picture.width = g.picture.height = 0;
+        g.banded_picture.clear();
+        std::vector<uint8_t>().swap(g.skin.rgba);
+        std::vector<uint16_t>().swap(g.skin.small);
+        g.skin.width = g.skin.height = 0;
+        candidate->baked_dropped = true;
+        return;
+    }
+}
+
+void RoomModels::release_relief_bake(const RoomModel& room) {
+    for (std::unique_ptr<RoomModel>& candidate : models_) {
+        if (candidate.get() != &room) continue;
+        RoomModel& m = *candidate;
+        std::vector<Corner>().swap(m.relief.corners);
+        m.relief.corner_chunks.clear();
+        std::vector<Relief::Part>().swap(m.relief.parts);
+        std::vector<Corner>().swap(m.relief.hidden);
+        std::vector<uint8_t>().swap(m.stone_picture.rgba);
+        m.stone_picture.width = m.stone_picture.height = 0;
+        std::vector<uint8_t>().swap(m.stone_skin.rgba);
+        m.stone_skin.width = m.stone_skin.height = 0;
+        m.baked_dropped = true;
+        return;
+    }
+}
+
+void RoomModels::release_bake(const RoomModel& room) {
+    for (std::unique_ptr<RoomModel>& candidate : models_) {
+        if (candidate.get() != &room) continue;
+        RoomModel& m = *candidate;
+        std::vector<Corner>().swap(m.relief.corners);
+        m.relief.corner_chunks.clear();
+        std::vector<Relief::Part>().swap(m.relief.parts);
+        std::vector<Corner>().swap(m.relief.hidden);
+        std::vector<Corner>().swap(m.props.corners);
+        m.props.corner_chunks.clear();
+        std::vector<uint32_t>().swap(m.props.starts);
+        std::vector<Props::Wall>().swap(m.props.walls);
+        std::vector<Props::Trunk>().swap(m.props.trunks);
+        std::vector<Props::Grown>().swap(m.props.grown);
+        std::vector<Props::Hung>().swap(m.props.hung);
+        std::vector<Props::Whole>().swap(m.props.wholes);
+        std::vector<Props::Quads>().swap(m.props.quads);
+        std::vector<Props::Quads>().swap(m.props.soils);
+        std::vector<uint32_t>().swap(m.props.crystal_quads);
+        std::vector<uint32_t>().swap(m.props.globe_quads);
+        std::vector<uint32_t>().swap(m.props.window_quads);
+        std::vector<uint32_t>().swap(m.props.pool_quads);
+        std::vector<Corner>().swap(m.storey.corners);
+        std::vector<Corner>().swap(m.storey.water);
+        std::vector<UpperStorey::Part>().swap(m.storey.parts);
+        std::vector<UpperStorey::Part>().swap(m.storey.pours);
+        std::vector<UpperStorey::Run>().swap(m.storey.runs);
+        std::vector<UpperStorey::Mark>().swap(m.storey.marks);
+        std::vector<UpperStorey::Seam>().swap(m.storey.seams);
+        std::vector<Lamp>().swap(m.storey.lights);
+        std::vector<size_t>().swap(m.storey.of_light);
+        std::vector<UpperStorey::Opening>().swap(m.storey.openings);
+        std::vector<UpperStorey::Range>().swap(m.storey.soft);
+        std::vector<UpperStorey::Pillar>().swap(m.storey.pillars);
+        std::vector<Corner>().swap(m.meadow.corners);
+        std::vector<uint32_t>().swap(m.meadow.starts);
+        for (GroundModel& g : m.ground) {
+            std::vector<uint8_t>().swap(g.picture.rgba);
+            g.picture.width = g.picture.height = 0;
+            g.banded_picture.clear();
+            std::vector<uint8_t>().swap(g.skin.rgba);
+            std::vector<uint16_t>().swap(g.skin.small);
+            g.skin.width = g.skin.height = 0;
+        }
+        std::vector<uint8_t>().swap(m.stone_picture.rgba);
+        m.stone_picture.width = m.stone_picture.height = 0;
+        std::vector<uint8_t>().swap(m.stone_skin.rgba);
+        m.stone_skin.width = m.stone_skin.height = 0;
+        m.baked_dropped = true;
+        return;
+    }
+}
+#endif
+
 const RoomModel* RoomModels::outline() {
     const int here = level_.here();
     Level::Room place;
@@ -64,6 +164,10 @@ const RoomModel* RoomModels::outline() {
     read_pictures();
     auto room = std::make_unique<RoomBuilder>(sheet_, pictures_, grit(), level_, graphics_, here, place, Fineness{false, false, true}, sight_, TiltedCamera::Sides{32, 0, 32, 0});
     room->model().looked = changes;
+#if defined(__3DS__)
+    room->model().relief.chunked = true;
+    room->model().props.chunked = true;
+#endif
 #if defined(__3DS__) && !defined(__arm__)
     const size_t initial = mallinfo2().uordblks + mallinfo2().hblkhd;
     size_t peak = initial;
@@ -82,7 +186,13 @@ const RoomModel* RoomModels::outline() {
     Sculpture::clear_cache();
 #endif
     const auto& m = room->model();
+#if defined(__3DS__)
+    const int gw0 = !m.ground[0].banded_picture.empty() ? m.ground[0].banded_picture.width : m.ground[0].picture.width;
+    const int gw1 = !m.ground[1].banded_picture.empty() ? m.ground[1].banded_picture.width : m.ground[1].picture.width;
+    fprintf(stderr,"BUILT %d:%d %dx%d (at %.0f %.0f) %zu %zu %zu %zu ground %d %d\n",m.floor,m.index,m.place.columns,m.place.rows,m.left,m.top,m.relief.corner_count(),m.props.corner_count(),m.storey.corners.size(),m.meadow.corners.size(),gw0,gw1);
+#else
     fprintf(stderr,"BUILT %d:%d %dx%d (at %.0f %.0f) %zu %zu %zu %zu ground %d %d\n",m.floor,m.index,m.place.columns,m.place.rows,m.left,m.top,m.relief.corners.size(),m.props.corners.size(),m.storey.corners.size(),m.meadow.corners.size(),m.ground[0].picture.width,m.ground[1].picture.width);
+#endif
     show(room->take());
     return current();
 }

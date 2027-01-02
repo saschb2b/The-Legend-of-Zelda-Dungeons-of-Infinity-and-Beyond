@@ -43,6 +43,12 @@ public:
     bool prepare();
     // Low on a software surface only retains the shape of the current room.
     const RoomModel* outline();
+#if defined(__3DS__)
+    bool has_current_outline() const;
+    void release_ground_picture(const RoomModel& room, bool upper);
+    void release_relief_bake(const RoomModel& room);
+    void release_bake(const RoomModel& room);
+#endif
     // The same for the first room of an adventure, before there is a game that has it: that is the one in the south of this floor. The first update()
     // finds it there, or takes it away.
     bool expect(World& world, const KeptFloor& kept);
