@@ -386,7 +386,7 @@ void Peer::step(Pose pose) {
 }
 
 bool Peer::ask(Action action) {
-    if (!ready() || pending_.number || retiring_ || action.room != view_.room || action.more.size() > kBlows) return false;
+    if (!ready() || pending_.number || retiring_ || action.more.size() > kBlows) return false;
     action.number = view_.last + 1;
     pending_ = std::move(action);
     asked_in_ = frame_;

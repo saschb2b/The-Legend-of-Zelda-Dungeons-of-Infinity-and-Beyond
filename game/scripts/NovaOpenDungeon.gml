@@ -9,7 +9,7 @@ enum NovaOpenField { Available, State, Run, Term, Host, Nearby, Location, Keys, 
 
 function NovaOpen_Start(row, willing, team = false) {
     if (!beyond_open_enter(row, willing)) return false;
-    global.NovaOpenGame = {kept: undefined, pending: undefined, sale: undefined, chest: undefined, pickups: [], had: {}, room: -1, regions: {}, row: row, team: team, willing: willing, matching: false, leaving: false, delivered: 0, victory: false, completed: false};
+    global.NovaOpenGame = {kept: undefined, pending: undefined, sale: undefined, chest: undefined, left: undefined, pickups: [], had: {}, room: -1, regions: {}, row: row, team: team, willing: willing, matching: false, leaving: false, delivered: 0, victory: false, completed: false};
     return true;
 }
 
@@ -131,15 +131,15 @@ function NovaOpen_HandsFree() {
     return (State == LinkState.Standing || State == LinkState.Walking || State == LinkState.Pushing) && !instance_exists(ItemHolding) && global.DB_Inst == noone && oCamera.RoomTransition == NONE;
 }
 
-// Where Link is, in the same numbers as a spot
-function NovaOpen_Stands() { return clamp(round(oLink.x - global.CurrentRoomX), 0, 2047) + 2048 * clamp(round(oLink.y - global.CurrentRoomY), 0, 2047); }
+// Where Link is: the room, and the place in it in the same numbers as a spot
+function NovaOpen_Stands() { return {where: NovaOpen_Room(), spot: clamp(round(oLink.x - global.CurrentRoomX), 0, 2047) + 2048 * clamp(round(oLink.y - global.CurrentRoomY), 0, 2047)}; }
 
-// `stood`: where he was when he touched it. The host goes by that, for until it hears of it he walks on
+// `stood`: where he was when he touched it. The host goes by that, for until it hears of it he walks on, also through a door
 function NovaOpen_Request(kind, spot, thing = noone, item = 0, amount = 0, price = 0, stood = NovaOpen_Stands()) {
     var game = global.NovaOpenGame;
     if (game.pending != undefined || game.leaving || game.room != NovaOpen_Room() || beyond_open_info(NovaOpenField.State) != 1) return false;
-    if (!beyond_open_ask(kind, spot, item, amount, price, stood)) return false;
-    game.pending = {kind: kind, thing: thing, where: game.room, spot: spot, amount: amount, pickups: []};
+    if (!beyond_open_ask(kind, stood.where, spot, item, amount, price, stood.spot)) return false;
+    game.pending = {kind: kind, thing: thing, where: stood.where, spot: spot, amount: amount, pickups: []};
     return true;
 }
 
@@ -179,19 +179,19 @@ function NovaOpen_Waits(list, thing) {
 function NovaOpen_Mark(where, one) { return string(where) + ":" + string(one.kind) + ":" + string(one.spot); }
 
 // Only one request travels at a time, and a pile has many rupees. So everything small that Link has touched in the meantime goes in the next one, under the name of
-// the first. Until the answer it sleeps, and what has not gone when he leaves the room wakes with it
+// the first. Until the answer it sleeps
 function NovaOpen_Collect() {
     var game = global.NovaOpenGame, waiting = game.pickups, goes = [], stays = [], sum = 0;
     if (game.pending != undefined) return;
     for (var i = 0; i < array_length(waiting); i++) {
-        var one = waiting[i];
-        if (!one.is_small && (!instance_exists(one.thing) || !one.thing.Get_WhenLinkCollides)) continue;
-        if (game.had[$ NovaOpen_Mark(game.room, one)] != undefined) { // the same thing once more pays nothing
+        var one = waiting[i], where = one.stood.where;
+        if (!one.is_small && where == game.room && (!instance_exists(one.thing) || !one.thing.Get_WhenLinkCollides)) continue;
+        if (game.had[$ NovaOpen_Mark(where, one)] != undefined) { // the same thing once more pays nothing
             instance_activate_object(one.thing);
             instance_destroy(one.thing);
             continue;
         }
-        if (array_length(goes) && !(one.is_small && goes[0].is_small)) {
+        if (array_length(goes) && !(one.is_small && goes[0].is_small && where == goes[0].stood.where)) {
             array_push(stays, one);
             continue;
         }
@@ -347,7 +347,7 @@ function NovaOpen_Lost(life, energy) {
 function NovaOpen_Report(place) {
     for (var told = 0; array_length(place.blows) > 0; told++) {
         var blow = place.blows[0], energy = round(blow.life.start * 256), loss = round(min(blow.life.start, blow.due) * 256);
-        if (told == 0 ? !NovaOpen_Request(NovaOpenAct.Hit, blow.life.spot, noone, energy, loss, blow.life.pack) : !beyond_open_also(blow.life.spot, energy, loss)) break;
+        if (told == 0 ? !NovaOpen_Request(NovaOpenAct.Hit, blow.life.spot, noone, energy, loss, blow.life.pack, place) : !beyond_open_also(blow.life.spot, energy, loss)) break;
         place.reported = true;
         array_shift(place.blows);
     }
@@ -379,8 +379,9 @@ function NovaOpen_Falls() {
 // Who has to fall before a room is cleared. A chicken does not fight, and out of an emitter there always comes another one
 function NovaOpen_Counts(kind) { return Enemy_GoodForSpecialAttack(kind) && !Enemy_IsBoss(kind) && kind != oEnemy_Chicken && kind != oEnemy_Kyameron_Moving; }
 
-function NovaOpen_IsEmpty(room_index) {
-    with (oEnemy) if (RoomIndex == room_index && NovaOpen_Counts(object_index)) return false;
+// With `falling`, whoever has no energy left or burns does not stand in the way any more
+function NovaOpen_IsEmpty(room_index, falling = false) {
+    with (oEnemy) if (RoomIndex == room_index && NovaOpen_Counts(object_index) && !(falling && (Energy <= EnemyEnergyConsideredDead || State == EnemyState.OnFire))) return false;
     return true;
 }
 
@@ -388,7 +389,7 @@ function NovaOpen_Encounter() {
     var game = global.NovaOpenGame, here = global.CurrentRoomIndex, key = string(game.room);
     var place = game.regions[$ key], pack = beyond_open_info(NovaOpenField.Pack);
     if (place == undefined) {
-        place = {pack: pack, kinds: NovaPartyFoes_Kinds(here), hit: false, reported: false, arena: false, lives: {}, blows: [], numbers: {}};
+        place = {where: game.room, spot: 0, pack: pack, kinds: NovaPartyFoes_Kinds(here), hit: false, reported: false, beaten: false, arena: false, lives: {}, blows: [], numbers: {}};
         game.regions[$ key] = place;
     }
     if (global.Level.RoomIndex_Boss == here || global.Level.Index == 13) {
@@ -412,12 +413,29 @@ function NovaOpen_Encounter() {
     }
     NovaOpen_Combat(place);
     if (place.hit && !place.reported) place.reported = NovaOpen_Request(NovaOpenAct.Hit, 0);
+    place.beaten = false;
     if (beyond_open_info(NovaOpenField.Cleared)) {
         with (oEnemy) if (RoomIndex == here && NovaOpen_Counts(object_index)) {
             if (ItemHolding == ItemClass.Key) Enemy_DestroySpawnItem(ItemHolding, Size, ItemSpawnType.DropShort, false); // nobody has it yet, and the locked door needs it
             instance_destroy();
         }
-    } else if (place.reported && NovaOpen_IsEmpty(here)) NovaOpen_Request(NovaOpenAct.Clear, 0);
+    } else {
+        if (place.reported && NovaOpen_IsEmpty(here)) NovaOpen_Request(NovaOpenAct.Clear, 0);
+        place.beaten = (place.hit || place.reported || array_length(place.blows) > 0) && NovaOpen_IsEmpty(here, true);
+    }
+}
+
+// He has walked on, and of his last room the host does not know everything yet: the blows that wait, and that he has beaten everybody there
+function NovaOpen_Left() {
+    var game = global.NovaOpenGame, place = game.left;
+    if (place == undefined || game.pending != undefined) return;
+    if (array_length(place.blows) > 0) NovaOpen_Report(place);
+    else if (place.hit && !place.reported) place.reported = NovaOpen_Request(NovaOpenAct.Hit, 0, noone, 0, 0, 0, place);
+    else {
+        if (place.beaten) NovaOpen_Request(NovaOpenAct.Clear, 0, noone, 0, 0, 0, place);
+        place.beaten = false;
+        game.left = undefined;
+    }
 }
 
 // Of a pack that comes back. Whoever went before everybody had fallen still has some of the last one. Only the others come, so all players meet as many
@@ -459,7 +477,10 @@ function NovaOpen_Step() {
     beyond_open_step(where, clamp(px, 0, 2047), clamp(py, 0, 2047), clamp(oLink.Facing - 1, 0, 3), frame);
     if (beyond_open_info(NovaOpenField.State) != 1 || beyond_open_info(NovaOpenField.Location) != where || game.leaving) return;
     if (game.room != where) {
-        game.pickups = [];
+        // What is small and a key come after him. Anything that has to go into his bag waits there until he is back
+        game.pickups = array_filter(game.pickups, function(one) { return one.is_small || one.kind == ItemClass.Key; });
+        game.left = game.regions[$ string(game.room)];
+        if (game.left != undefined && game.left.arena) game.left = undefined; // the boss of a fight that is over
         game.chest = undefined;
         game.completed = false;
         game.victory = false;
@@ -471,6 +492,7 @@ function NovaOpen_Step() {
         NovaOpen_Open();
         NovaOpen_Trade();
         NovaOpen_Collect();
+        NovaOpen_Left();
     }
     if (!global.SaveLevel && oCamera.RoomTransition == NONE) {
         NovaOpen_Locks();

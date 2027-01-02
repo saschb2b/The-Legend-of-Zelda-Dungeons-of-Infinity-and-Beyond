@@ -102,10 +102,17 @@ function NovaOpen_Elsewhere(place, act = NovaOpenAct.Clear, spot = 0) {
     var where = global.Level.Index * 256 + place, acts = act == NovaOpenAct.Clear ? [NovaOpenAct.Hit, act] : [act];
     for (var i = 0; i < array_length(acts); i++) {
         repeat (4) beyond_open_step(where, 128, 128, 0, 0);
-        if (!beyond_open_ask(acts[i], spot, 0, 0, 0, 0)) throw "the line is busy";
+        if (!beyond_open_ask(acts[i], where, spot, 0, 0, 0, 0)) throw "the line is busy";
         repeat (4) beyond_open_step(where, 128, 128, 0, 0);
         if (beyond_open_answer() != 1) throw "the host has refused it";
     }
+}
+
+// "call NovaOpen_Look 6": whether the host counts that room as cleared. For a moment it sees him there
+function NovaOpen_Look(place) {
+    repeat (4) beyond_open_step(global.Level.Index * 256 + place, 128, 128, 0, 0);
+    show_debug_message("[look] " + string(oNovaStage.Frame) + " " + string(beyond_open_info(NovaOpenField.Cleared)));
+    repeat (4) beyond_open_step(NovaOpen_Room(), 128, 128, 0, 0);
 }
 
 // "call NovaOpen_Solved": whether the host knows that the puzzle of this room is solved, whether it is so here, how many doors are shut and how many chests hidden
@@ -237,8 +244,8 @@ function NovaOpen_Wounds() {
     show_debug_message(text);
 }
 
-function NovaOpen_Coins() {
-    var pile = NovaRules_Thing("Rupee", 0, 0, UPPER);
+function NovaOpen_Coins(px = 0) {
+    var pile = NovaRules_Thing("Rupee", px, 0, UPPER);
     pile.Amount = 60;
 }
 

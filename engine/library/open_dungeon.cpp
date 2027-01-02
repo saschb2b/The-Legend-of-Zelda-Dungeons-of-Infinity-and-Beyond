@@ -75,8 +75,8 @@ Value step(Call& call) {
 Value ask(Call& call) {
     const auto& game = call.engine().open_dungeon;
     if (!game || game->stopped || game->leaving || !game->player.ready() || number(call, 0) >= static_cast<uint32_t>(dungeon::Act::kCount)) return 0;
-    const auto result = game->player.ask({static_cast<dungeon::Act>(number(call, 0)), 0, game->player.view().room,
-                                           number(call, 1), number(call, 2), number(call, 3), number(call, 4), number(call, 5), {}});
+    const auto result = game->player.ask({static_cast<dungeon::Act>(number(call, 0)), 0, number(call, 1), number(call, 2), number(call, 3),
+                                           number(call, 4), number(call, 5), number(call, 6), {}});
     return result ? 1 : 0;
 }
 
@@ -177,7 +177,7 @@ const Function open_functions[] = {
     {"beyond_open_damage", 1, 1, damage},
     {"beyond_open_enter", 2, 2, enter},
     {"beyond_open_step", 5, 5, step},
-    {"beyond_open_ask", 6, 6, ask},
+    {"beyond_open_ask", 7, 7, ask},
     {"beyond_open_also", 3, 3, also},
     {"beyond_open_answer", 0, 0, answer},
     {"beyond_open_leave", 0, 0, leave},
