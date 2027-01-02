@@ -9,7 +9,11 @@ from pathlib import Path
 import re
 import socket
 import subprocess
+import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from scene import fill_memory  # noqa: E402
 
 BEGIN = ['1 day 5 10', '1 call NovaOpen_Fixture 0 1 0', '12 play 0']
 
@@ -82,6 +86,7 @@ def main():
         parser.error('Run with the project tool or supply --original. The trials are ' + ', '.join(TRIALS))
     if {name for _, name in socket.if_nameindex()} != {'lo'} or os.environ.get('DO_NOT_TRACK') != '1':
         raise SystemExit('Use the isolated network namespace and DO_NOT_TRACK=1')
+    fill_memory()
     root = Path(tempfile.mkdtemp(prefix='open-alone-', dir=args.build))
     print('Evidence', root, flush=True)
     with ThreadPoolExecutor(2) as pool:
