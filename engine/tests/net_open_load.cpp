@@ -42,7 +42,7 @@ void late_hour(unsigned count) {
             const unsigned way = tick / (10 * kSecond), where = (1 + (way + i) % 12) * kRooms + way / 12 * 8 + i, x = 56 + i * 4, y = 52 + tick / 3 % 72;
             if (peer.answer() == 1 && tick >= last) waited += tick - asked[i], ++answers;
             if (tick % kSecond == i * 7 % kSecond && tick % (10 * kSecond) > kSecond &&
-                peer.ask({Act::kDrop, 0, where, (y << 11) + x, 40 + 256 * (finds[i] % 200), 1})) asked[i] = tick, ++finds[i];
+                peer.ask({Act::kDrop, 0, where, (y << 11) + x, 40 + 256 * (finds[i] % 200), 1, 0, (y << 11) + x})) asked[i] = tick, ++finds[i];
             peer.step({where, x, y, 1, tick % 6});
             for (auto& out : peer.outgoing) {
                 if (!i && tick >= last) {
@@ -85,7 +85,7 @@ void exercise(unsigned count, bool spread) {
             const unsigned where = spread ? (i % 12 + 1) * kRooms + i : kRooms;
             const unsigned step = tick / 3 % 144, x = 56 + i * 4 + tick / 600, y = 52 + (step < 72 ? step : 143 - step);
             if (tick % 600 == 120 && i == (tick / 600) % count) {
-                check(peer.ask({Act::kDrop, 0, where, (y << 11) + x, 40, 1}), "a pickup while moving");
+                check(peer.ask({Act::kDrop, 0, where, (y << 11) + x, 40, 1, 0, (y << 11) + x}), "a pickup while moving");
             }
             peer.step({where, x, y, 1, tick % 6});
             if (peer.answer() == 1) receipts++;
