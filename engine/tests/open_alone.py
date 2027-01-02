@@ -118,6 +118,23 @@ def mace(args, root):
     return 'five soldiers with a mace stay until they are beaten'
 
 
+def hidden(args, root):
+    """Kinds that lie in the ground or cannot be seen. Somebody else strikes five of them, first a little: whoever is out feels it, and the others as soon as they come out. Then all
+    fall, also the hidden ones, and none of them comes back. And what Link does to one of them the host knows"""
+    def one(kind):
+        said = play(args, root, f'hidden-{kind}', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', f'430 call NovaOpen_Foes oEnemy_{kind} 1',
+                                                   '432 call NovaOpen_Scratch', '440 call NovaOpen_Ally 3', '446 call NovaOpen_Energy', '447 call NovaOpen_Rise',
+                                                   '449 call NovaOpen_Energy', '480 call NovaOpen_Ally 8', '560 call NovaOpen_Wounds', '900 call NovaOpen_Energy'], 920)
+        return [line.split()[2:] for line in re.findall(r'(?m)^\[(?:energy|wounds)\] .+$', said)]
+
+    kinds = ('Zol', 'Wizzrobe', 'Leever', 'Geldman')
+    with ThreadPoolExecutor(4) as pool:
+        for kind, (hides, out, struck, end) in zip(kinds, pool.map(one, kinds)):
+            print(kind, hides, out, struck, end, flush=True)
+            assert end == ['-'] * 5, (kind, end)
+    return 'a friend strikes them as well'
+
+
 def bag(args, root):
     """Link has all the bombs and arrows that he can carry. More of them stay at his feet, with the sign, and are his once he has used some"""
     said = play(args, root, 'bag', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '430 give Bombs 0 8', '431 give ArrowQuiver 0', '432 give Arrows 0 80',
@@ -149,7 +166,7 @@ def pile(args, root):
     return 'twelve rupees, three hearts and two jars of magic are his at the other end'
 
 
-TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'mace': mace, 'bag': bag, 'pile': pile}
+TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'mace': mace, 'hidden': hidden, 'bag': bag, 'pile': pile}
 
 
 def main():

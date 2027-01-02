@@ -73,16 +73,18 @@ function NovaOpen_LateAnswer() {
     return answer;
 }
 
-// "call NovaOpen_Foes oEnemy_Popo": five of a kind stand around Link and wait for him
+// "call NovaOpen_Foes oEnemy_Popo": five of a kind stand around Link and wait for him. With a 1 behind it they do as they like
 global.NovaOpenFoes = [];
-function NovaOpen_Foes(name) {
+function NovaOpen_Foes(name, free = 0) {
     var kind = asset_get_index(string_replace_all(name, " ", "_")); // the stage takes the lines out of a word
     var at = [[-64, -40], [64, -40], [-64, 40], [64, 40], [0, -64]];
     for (var i = 0; i < array_length(at); i++) {
         var one = instance_create_layer(oLink.x + at[i][0], oLink.y + at[i][1], "Objs_Upper", kind, {FloorLevel: UPPER, RoomIndex: oLink.RoomIndex, SectionID: 0, ItemHolding: -1});
         with (one) {
-            State = EnemyState.Stunned;
-            StunCounter = 100000;
+            if (!free) {
+                State = EnemyState.Stunned;
+                StunCounter = 100000;
+            }
             EnergyMax = 8;
             Energy = 8;
         }
@@ -105,9 +107,30 @@ function NovaOpen_Strike() {
 // "call NovaOpen_Scratch": one of them is hit a little
 function NovaOpen_Scratch() {
     with (global.NovaOpenFoes[0].foe) {
-        global.NovaOpenFoes[0].spot = NovaVital.spot;
+        if (variable_instance_exists(id, "NovaVital")) global.NovaOpenFoes[0].spot = NovaVital.spot;
         Enemy_Hit_KnockBack(false, 1);
     }
+}
+
+// "call NovaOpen_Ally 3": somebody else has struck each of them so much. The host tells everybody the same, whoever it was
+function NovaOpen_Ally(amount) {
+    var game = global.NovaOpenGame;
+    for (var i = 0; i < array_length(global.NovaOpenFoes); i++) with (global.NovaOpenFoes[i].foe) if (variable_instance_exists(id, "NovaVital")) {
+        global.NovaOpenFoes[i].spot = NovaVital.spot;
+        NovaOpen_Blow(game.regions[$ string(game.room)], {spot: NovaVital.spot, pack: NovaVital.pack, start: NovaVital.start}, amount);
+    }
+}
+
+// "call NovaOpen_Rise": the first two come out
+function NovaOpen_Rise() {
+    for (var i = 0; i < 2; i++) with (global.NovaOpenFoes[i].foe) Enemy_UpdateState(object_index == oEnemy_Wizzrobe ? EnemyState.Shooting : EnemyState.Walking);
+}
+
+// "call NovaOpen_Energy": how much each of them still has, and nothing for whoever is gone
+function NovaOpen_Energy() {
+    var text = "[energy] " + string(oNovaStage.Frame);
+    for (var i = 0; i < array_length(global.NovaOpenFoes); i++) text += " " + (instance_exists(global.NovaOpenFoes[i].foe) ? string(global.NovaOpenFoes[i].foe.Energy) : "-");
+    show_debug_message(text);
 }
 
 // "call NovaOpen_Wounds": who of them still stands, and how much of its energy the host knows to be gone

@@ -243,7 +243,7 @@ function NovaOpen_Locks() {
 function NovaOpen_Combat(place) {
     var here = global.CurrentRoomIndex;
     with (oEnemy) if (RoomIndex == here && variable_instance_exists(id, "Reset_StartX") &&
-        (Enemy_GoodForSpecialAttack(object_index) || Enemy_IsBoss(object_index))) {
+        (Enemy_GoodForSpecialAttack(object_index) || Enemy_CanBeHidden(object_index) || Enemy_IsBoss(object_index))) {
         if (!variable_instance_exists(id, "NovaVital") || NovaVital.pack != place.pack) {
             var px = clamp(round(Reset_StartX - global.CurrentRoomX), 0, 2047);
             var py = clamp(round(Reset_StartY - global.CurrentRoomY), 0, 2047);
@@ -253,7 +253,10 @@ function NovaOpen_Combat(place) {
         var life = NovaVital;
         if (life.last > Energy) NovaOpen_Blow(place, life, life.last - max(0, Energy));
         var target = max(0, life.start - beyond_open_damage(life.spot) / 256);
-        if (Energy > target && target < life.start) Enemy_Hit_KnockBack(false, Energy - target);
+        if (Energy > target && target < life.start && (target <= 0 || !NovaOpen_Hides())) {
+            if (target <= 0 && Enemy_CanBeHidden(object_index)) for (var i = 0; i < 4; i++) alarm[i] = -1; // none of these brings it back while it falls
+            Enemy_Hit_KnockBack(false, Energy - target);
+        }
         life.last = Energy;
     }
     while (array_length(place.blows) > 0) {
@@ -263,6 +266,9 @@ function NovaOpen_Combat(place) {
         array_shift(place.blows);
     }
 }
+
+// Of a foe. Some lie in the ground or cannot be seen, and there nothing reaches them. So a friend's blow waits until they come out. Only the last one finds them where they are
+function NovaOpen_Hides() { return Enemy_CanBeHidden(object_index) && (State == EnemyState.Idle || State == EnemyState.Wake || State == EnemyState.Sleep); }
 
 // What a foe has lost waits here until the line is free. The foe may be gone long before, and for everybody else it has to fall as well
 function NovaOpen_Blow(place, life, amount) {
