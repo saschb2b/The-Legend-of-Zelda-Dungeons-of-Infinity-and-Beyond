@@ -17,6 +17,7 @@ Packet Run::checkpoint() const {
     for (const auto& entry : heroes) {
         const auto& hero = entry.second;
         out.put(entry.first);
+        out.put(hero.visit);
         out.pose(hero.pose);
         out.put(hero.last);
         out.put(hero.accepted);
@@ -71,6 +72,7 @@ bool Run::load(const Packet& packet) {
         const auto who = in.get();
         if (!who || trial.heroes.count(who)) return false;
         auto& hero = trial.heroes[who];
+        hero.visit = in.get();
         hero.pose = in.pose();
         hero.last = in.get();
         hero.accepted = in.get();

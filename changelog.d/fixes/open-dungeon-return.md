@@ -1,0 +1,1 @@
+- **Whoever comes back to an open dungeon can play again.** If you left and the next game led you to the same players, chests stayed shut, finds vanished before your eyes and shops refused you. Now you begin afresh, and everything is there for you again.
