@@ -174,7 +174,7 @@ void Peer::receive(Id from, const Packet& packet) {
             refresh_ = true;
         }
     } else if (kind == Kind::kRequest) {
-        const Action action{static_cast<Act>(in.get()), in.get(), in.get(), in.get(), in.get(), in.get(), in.get()};
+        const Action action{static_cast<Act>(in.get()), in.get(), in.get(), in.get(), in.get(), in.get(), in.get(), in.get()};
         if (!in.done() || action.kind >= Act::kCount) return;
         // A busy fight has a copy on its way almost all the time. Whoever had to hit the moment between two of them waited for seconds
         if (waiting_) asked_meanwhile_[from] = action;
@@ -371,6 +371,7 @@ void Peer::step(Pose pose) {
             request.put(pending_.item);
             request.put(pending_.quantity);
             request.put(pending_.cost);
+            request.put(pending_.stood);
             send(roster_.owner, Kind::kRequest, request.data);
         }
     }

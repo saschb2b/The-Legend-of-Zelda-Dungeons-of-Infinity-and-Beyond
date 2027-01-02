@@ -102,7 +102,7 @@ function NovaOpen_Elsewhere(place, act = NovaOpenAct.Clear, spot = 0) {
     var where = global.Level.Index * 256 + place, acts = act == NovaOpenAct.Clear ? [NovaOpenAct.Hit, act] : [act];
     for (var i = 0; i < array_length(acts); i++) {
         repeat (4) beyond_open_step(where, 128, 128, 0, 0);
-        if (!beyond_open_ask(acts[i], spot, 0, 0, 0)) throw "the line is busy";
+        if (!beyond_open_ask(acts[i], spot, 0, 0, 0, 0)) throw "the line is busy";
         repeat (4) beyond_open_step(where, 128, 128, 0, 0);
         if (beyond_open_answer() != 1) throw "the host has refused it";
     }

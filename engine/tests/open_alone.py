@@ -233,11 +233,11 @@ def bag(args, root):
 
 @trial
 def pile(args, root):
-    """Link runs through twelve rupees, three hearts and two jars of magic, and every answer takes 0.3 seconds longer. None of it lies there again behind him"""
+    """Link runs through twelve rupees, three hearts and two jars of magic, and every answer takes two seconds longer. None of it lies there again behind him"""
     things = [f'44{i} rules thing {what} {30 + 12 * i} 4 1' for i, what in enumerate(('Heart', 'Magic', 'Heart', 'Magic', 'Heart'))]
     things += [f'45{i % 8} rules thing Rupee {24 + 5 * i} 0 1' for i in range(12)]
     said = play(args, root, 'pile', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 place 48 128 1', '430 call HealthAdd -5 0', '431 call MagicAdd -40', *things,
-                                     '435 rules sees bag.Rupee oHUD.AddRupees #oItem_Rupee #oItem_Heart #oItem_Magic bag.Heart bag.Magic oLink.x', '458 call NovaOpen_Late 18',
+                                     '435 rules sees bag.Rupee oHUD.AddRupees #oItem_Rupee #oItem_Heart #oItem_Magic bag.Heart bag.Magic oLink.x', '458 call NovaOpen_Late 120',
                                      '470 rules hold right', '560 rules hold none'], 760)
     row, _ = seen(said)
     before, after = [float(word) for word in row[465]], [float(word) for word in row[750]]

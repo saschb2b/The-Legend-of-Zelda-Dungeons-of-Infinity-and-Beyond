@@ -53,10 +53,10 @@ void rules() {
     const auto apply = [&](Id id, Act kind, uint32_t spot, uint32_t item = 0, uint32_t amount = 0, uint32_t cost = 0) {
         const auto& hero = run.heroes.at(id);
         if (kind == Act::kKey || kind == Act::kDrop || kind == Act::kSale || kind == Act::kChest) spot += 96 << 11;
-        return run.apply(id, {kind, hero.last + 1, hero.pose.room, spot, item, amount, cost});
+        return run.apply(id, {kind, hero.last + 1, hero.pose.room, spot, item, amount, cost, hero.pose.spot()});
     };
     const uint32_t room = 7 * kRooms + 2;
-    check(!run.apply(1, {Act::kDrop, 1, room, 44, 40, 100}), "no remote pickup");
+    check(!run.apply(1, {Act::kDrop, 1, room, 44, 40, 100, 0, 48 + 96 * 2048}), "no remote pickup");
     check(apply(1, Act::kKey, 21) && !apply(2, Act::kKey, 21), "one floor key");
     check(apply(2, Act::kDoor, 12, room + 1) && !apply(1, Act::kDoor, 12, room + 1) &&
           run.open(room + 1, 12) && !run.keys[7], "both sides, one charge");
@@ -79,7 +79,7 @@ void rules() {
     }
     // An ordinary key in personal stock is paid for once by each buyer.
     constexpr uint32_t key = 20 + 3 * 256;
-    const Action buy{Act::kSale, run.heroes.at(1).last + 1, room, 24 + 96 * 2048, key, 2, 5};
+    const Action buy{Act::kSale, run.heroes.at(1).last + 1, room, 24 + 96 * 2048, key, 2, 5, 48 + 96 * 2048};
     check(run.apply(1, buy) && run.apply(1, buy) && !apply(1, Act::kSale, 24, key, 2, 5) &&
           run.heroes.at(1).purse == 5 && !run.heroes.at(1).bag.count(key) && run.keys[7] == 1 && !run.keys[0],
           "an indexed key sale adds one floor key even with a retry and quantity two");
@@ -135,7 +135,7 @@ void fresh_return(bool noticed) {
     run.reconcile(lobby);
     constexpr uint32_t room = 3 * kRooms + 5, chest = 40 + 96 * 2048;
     const auto act = [&](Id id, Act kind, uint32_t spot, uint32_t item = 0, uint32_t amount = 0) {
-        return run.apply(id, {kind, run.heroes.at(id).last + 1, room, spot, item, amount, 0});
+        return run.apply(id, {kind, run.heroes.at(id).last + 1, room, spot, item, amount, 0, run.heroes.at(id).pose.spot()});
     };
     for (Id id : {friendly, leaving}) {
         check(run.move(id, {room, 48, 96}) && act(id, Act::kChest, chest, 4, 1) && act(id, Act::kArena, 0) &&
@@ -172,7 +172,7 @@ void gone_for_good() {
         run.reconcile(lobby);
         const auto act = [&](Act kind, uint32_t spot, uint32_t item = 0, uint32_t amount = 0, uint32_t cost = 0) {
             const auto& hero = run.heroes.at(who);
-            return run.apply(who, {kind, hero.last + 1, hero.pose.room, spot, item, amount, cost});
+            return run.apply(who, {kind, hero.last + 1, hero.pose.room, spot, item, amount, cost, hero.pose.spot()});
         };
         bool all = run.move(who, {2 * kRooms, 48, 96}) && act(Act::kHit, 0);
         for (uint32_t i = 0; i < 100; ++i) all = all && run.move(who, {2 * kRooms, 2 * i, 96}) && act(Act::kDrop, 2 * i + 96 * 2048, 40, 1);
@@ -273,10 +273,10 @@ void transfer(bool hard, int cut) {
     };
     for (int i = 0; i < 10; ++i) play();
     check(second.ready() && second.view().others.size() == 1, "late arrival sees host");
-    check(second.ask({Act::kDrop, 0, 260, 99 + 88 * 2048, 40, 60}), "guest picks up rupees");
+    check(second.ask({Act::kDrop, 0, 260, 99 + 88 * 2048, 40, 60, 0, 88 + 88 * 2048}), "guest picks up rupees");
     for (int i = 0; i < 12; ++i) play();
     check(second.answer() == 1 && !second.answer(), "one receipt");
-    check(second.ask({Act::kSale, 0, 260, 88 + 88 * 2048, 36, 1, 50}), "guest buys");
+    check(second.ask({Act::kSale, 0, 260, 88 + 88 * 2048, 36, 1, 50, 88 + 88 * 2048}), "guest buys");
     for (int i = 0; i < cut; ++i) play();
     const auto old = static_cast<Membership>(lobby);
     if (!hard) {
@@ -333,11 +333,11 @@ void lose_backup(bool both_loaded) {
     };
     for (int tick = 0; tick < 12; ++tick) play(false);
     const auto pile = 48 + 96 * 2048;
-    check(buyer.ask({Act::kDrop, 0, kRooms, pile, 40, 60}), "buyer has funds");
+    check(buyer.ask({Act::kDrop, 0, kRooms, pile, 40, 60, 0, pile}), "buyer has funds");
     for (int tick = 0; tick < 12; ++tick) play(false);
     check(buyer.answer() == 1 && !previous.empty() && players[1].copy().checkpoint() == buyer.copy().checkpoint(),
           "two backups at the same tick before the sale");
-    const Action purchase{Act::kSale, 0, kRooms, pile - 4, 36, 1, 50};
+    const Action purchase{Act::kSale, 0, kRooms, pile - 4, 36, 1, 50, pile};
     check(buyer.ask(purchase), "sale with two volunteers");
     for (int tick = 0; tick < 12; ++tick) play(true);
     check(buyer.answer() == 1 && players[1].copy().heroes.at(3).purse == 10, "one acknowledged sale");
@@ -384,7 +384,7 @@ void public_receipts() {
         }
     };
     for (int tick = 0; tick < 12; ++tick) play(true);
-    check(first.ask({Act::kDrop, 0, kRooms, 30 + 30 * 2048, 40, 60}), "public guest requests a drop");
+    check(first.ask({Act::kDrop, 0, kRooms, 30 + 30 * 2048, 40, 60, 0, 30 + 30 * 2048}), "public guest requests a drop");
     for (int tick = 0; tick < 20; ++tick) play(false);
     check(first.copy().change > last.copy().change && !first.answer(), "one stale volunteer holds back the receipt");
     for (int tick = 0; tick < 30; ++tick) play(true);
@@ -552,25 +552,43 @@ void busy_receipts() {
     check(bulk == 2 && buyer.answer() == 1 && !buyer.answer(), "one multipart view delivers the receipt within three steps");
 }
 
+// Four players who are all equally far from each other. What one of them sends reaches the others so many steps later.
+struct Apart {
+    struct Mail { Id from, to; Packet bytes; };
+    std::array<Peer, 4> players;
+    std::vector<std::vector<Mail>> transit;
+    unsigned tick = 0;
+    explicit Apart(unsigned steps) : transit(steps + 1) {
+        Lobby lobby;
+        for (Id i = 1; i <= players.size(); ++i) lobby.join(i, true);
+        for (Id i = 1; i <= players.size(); ++i) {
+            players[i - 1].require_all_backups();
+            players[i - 1].notice(lobby, i);
+        }
+    }
+    void arrive() {
+        for (auto& letter : std::exchange(transit[tick % transit.size()], {})) players[letter.to - 1].receive(letter.from, letter.bytes);
+    }
+    void step(Id who, Pose pose) {
+        auto& peer = players[who - 1];
+        peer.step(pose);
+        for (auto& mail : peer.outgoing) transit[(tick + transit.size() - 1) % transit.size()].push_back({who, mail.first, std::move(mail.second)});
+        peer.outgoing.clear();
+    }
+};
+
 // A fight of four who strike all the time, 67 ms apart. The host has a copy on its way in almost every step, and whatever reaches it meanwhile has its turn right after that.
 // One of them once got a single stroke through in a minute, and no chest opened for them either.
 void busy_fight() {
-    struct Mail { Id from, to; Packet bytes; };
     constexpr unsigned kWay = 4;
-    Lobby lobby;
-    std::array<Peer, 4> players;
-    for (Id i = 1; i <= players.size(); ++i) lobby.join(i, true);
-    for (Id i = 1; i <= players.size(); ++i) {
-        players[i - 1].require_all_backups();
-        players[i - 1].notice(lobby, i);
-    }
-    std::array<std::vector<Mail>, kWay + 1> transit;
+    Apart apart(kWay);
+    auto& tick = apart.tick;
     std::array<unsigned, 4> asked{}, strokes{}, longest{};
     unsigned waited = 0, answers = 0;
-    for (unsigned tick = 0; tick < 60 * kSecond; ++tick) {
-        for (auto& letter : std::exchange(transit[tick % transit.size()], {})) players[letter.to - 1].receive(letter.from, letter.bytes);
-        for (Id who = 1; who <= players.size(); ++who) {
-            auto& peer = players[who - 1];
+    for (; tick < 60 * kSecond; ++tick) {
+        apart.arrive();
+        for (Id who = 1; who <= asked.size(); ++who) {
+            auto& peer = apart.players[who - 1];
             auto& since = asked[who - 1];
             if (peer.answer()) {
                 longest[who - 1] = std::max(longest[who - 1], tick - since);
@@ -578,16 +596,50 @@ void busy_fight() {
                 ++answers;
             }
             if (peer.ask({Act::kHit, 0, kRooms, who, 65535 * 256, 1, 1})) since = tick, ++strokes[who - 1];
-            peer.step({kRooms, 40 + who, 40});
-            for (auto& mail : peer.outgoing) transit[(tick + kWay) % transit.size()].push_back({who, mail.first, std::move(mail.second)});
-            peer.outgoing.clear();
+            apart.step(who, {kRooms, 40 + who, 40});
         }
     }
     std::printf("strokes of four, 67 ms apart: %u answers after %.1f steps, of each of them %u %u %u %u\n",
         answers, static_cast<double>(waited) / answers, strokes[0], strokes[1], strokes[2], strokes[3]);
-    for (Id who = 1; who <= players.size(); ++who) {
+    for (Id who = 1; who <= asked.size(); ++who) {
         check(std::max(longest[who - 1], 60 * kSecond - asked[who - 1]) <= 6 * kWay + 6, "every stroke has its turn");
     }
+}
+
+// Somebody runs over a find and on, or through a door, before the host hears of it. It is theirs all the same.
+void walks_on() {
+    constexpr uint32_t way = 7, room = kRooms, next = room + 1;
+    Apart apart(way);
+    auto& runner = apart.players[2];
+    Pose pose{room, 40, 40};
+    const auto play = [&](unsigned steps, unsigned pace) {
+        for (; steps; --steps, ++apart.tick, pose.x += pace) {
+            apart.arrive();
+            for (Id who = 1; who <= 4; ++who) {
+                if (who != 3) apart.players[who - 1].answer(), apart.players[who - 1].ask({Act::kHit, 0, room, who, 65535 * 256, 1, 1});
+                apart.step(who, who == 3 ? pose : Pose{room, 60, 60});
+            }
+        }
+    };
+    const auto takes = [&](uint32_t spot) { return runner.ask({Act::kDrop, 0, pose.room, spot, 40, 5, 0, pose.spot()}); };
+    play(60, 0);
+    check(takes(44 + 40 * 2048), "a find beside him");
+    play(60, 3);
+    check(pose.x == 220 && runner.answer() == 1, "he has run on, and it is his");
+    play(20, 0);
+    check(takes(230 + 40 * 2048), "one more before the door");
+    play(1, 0);
+    pose = {next, 8, 40};
+    play(60, 1);
+    check(runner.answer() == 1 && runner.view().room == next, "and through the door");
+    check(takes(200 + 40 * 2048), "nobody reaches so far");
+    play(60, 0);
+    check(runner.answer() == -1, "wherever he says that he stood");
+    check(runner.ask({Act::kArena, 0, next, 0}), "a challenge");
+    play(1, 0);
+    pose = {next + 1, 8, 40};
+    play(60, 0);
+    check(runner.answer() == -1 && !runner.view().arena, "but nobody fights a boss from behind a door");
 }
 
 void simultaneous() {
@@ -606,7 +658,7 @@ void simultaneous() {
         }
     };
     for (int tick = 0; tick < 12; ++tick) play(false);
-    for (auto& peer : players) check(peer.ask({Act::kDrop, 0, kRooms, 48 + 96 * 2048, 40, 60}), "same pile at once");
+    for (auto& peer : players) check(peer.ask({Act::kDrop, 0, kRooms, 48 + 96 * 2048, 40, 60, 0, 48 + 96 * 2048}), "same pile at once");
     // Discard the first copy. No receipt is visible before a volunteer confirms the retry.
     for (int tick = 0; tick < 15; ++tick) play(true);
     for (auto& peer : players) check(!peer.answer(), "no early receipt");
@@ -633,7 +685,7 @@ void only_news() {
         const uint32_t room = (1 + turn / 400) * kRooms + roll(20), spot = roll(300) + (roll(200) << 11);
         run.move(who, {room, spot % 2048, spot / 2048});
         const Act kinds[] = {Act::kKey, Act::kDrop, Act::kChest, Act::kHit, Act::kTorch, Act::kClear, Act::kArena, Act::kSale};
-        run.apply(who, {kinds[roll(8)], run.heroes.at(who).last + 1, room, spot, 1 + roll(40), 1 + roll(9), 0});
+        run.apply(who, {kinds[roll(8)], run.heroes.at(who).last + 1, room, spot, 1 + roll(40), 1 + roll(9), 0, spot});
         for (unsigned i = roll(30); i; --i) run.step(lobby);
         const auto next = run.checkpoint(), news = changes(held, next);
         fits = fits && !news.empty() && renewed(held, news) == next;
@@ -691,6 +743,7 @@ int main() {
     group_boss();
     simultaneous();
     busy_fight();
+    walks_on();
     public_receipts();
     sleeping_successor();
     moving_receipt();
