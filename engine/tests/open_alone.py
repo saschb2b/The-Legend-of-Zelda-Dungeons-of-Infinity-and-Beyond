@@ -100,12 +100,22 @@ def shop(args, root):
 
 def foes(args, root):
     """Five fall within a moment, and every answer takes half a second longer. The host hears of each, so nobody else still meets one of them"""
-    said = play(args, root, 'foes', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '430 call NovaOpen_Foes', '440 call NovaOpen_Late 30',
+    said = play(args, root, 'foes', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '430 call NovaOpen_Foes oEnemy_Popo', '440 call NovaOpen_Late 30',
                                      '450 call NovaOpen_Strike', '460 call NovaOpen_Wounds', '900 call NovaOpen_Wounds'], 920)
     told = {int(step): words.split() for step, words in re.findall(r'(?m)^\[wounds\] (\d+) (.+)$', said)}
     assert [word[0] for word in told[460]] == ['1'] * 4 + ['0'], ('only the ice is gone at once', told[460])
     assert told[900] == ['0:8'] * 5, told[900]
     return 'three by a sword, one by fire and one as ice: each with all of its energy'
+
+
+def mace(args, root):
+    """Five soldiers with a mace, and one of them is hit a little. They stay until Link has beaten them, and then the room counts as cleared"""
+    said = play(args, root, 'mace', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '430 call NovaOpen_Foes oEnemy_Soldier_Mace',
+                                     '450 call NovaOpen_Scratch', '600 call NovaOpen_Wounds', '610 call NovaOpen_Strike', '900 call NovaOpen_Wounds'], 920)
+    told = {int(step): words.split() for step, words in re.findall(r'(?m)^\[wounds\] (\d+) (.+)$', said)}
+    assert [word[0] for word in told[600]] == ['1'] * 5, ('gone after one blow', told[600])
+    assert told[900] == ['0:8'] * 5, told[900]
+    return 'five soldiers with a mace stay until they are beaten'
 
 
 def bag(args, root):
@@ -139,7 +149,7 @@ def pile(args, root):
     return 'twelve rupees, three hearts and two jars of magic are his at the other end'
 
 
-TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'bag': bag, 'pile': pile}
+TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'mace': mace, 'bag': bag, 'pile': pile}
 
 
 def main():
