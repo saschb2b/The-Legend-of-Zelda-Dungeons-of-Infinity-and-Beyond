@@ -183,19 +183,24 @@ def hidden(args, root):
 @trial
 def again(args, root):
     """Two players have beaten everybody in a room, and after a minute they come back. Its enemies are there again, each time at other places, but never close to Link. Both games have the
-    same names for them, or nobody's blow would reach the other game. They keep them when the players go out and in"""
-    rows = ['160 floor 3', '165 safe 1', '400 room 6', '420 call NovaOpen_Names', '430 call NovaOpen_Beat', '600 room 10', '610 call NovaOpen_Minute', '620 room 6',
-            '626 call NovaOpen_Names', '670 room 10', '690 room 6', '720 call NovaOpen_Names']
-    with ThreadPoolExecutor(2) as pool:
+    same names for them, or nobody's blow would reach the other game. They keep them when the players go out and in. A third one has beaten only two and left the others to them. He meets
+    as many as they do"""
+    def rows(beat):
+        return ['160 floor 3', '165 safe 1', '400 room 6', '420 call NovaOpen_Names', *beat, '600 room 10', '610 call NovaOpen_Minute', '620 room 6',
+                '626 call NovaOpen_Names', '670 room 10', '690 room 6', '720 call NovaOpen_Names']
+
+    all_of_them, two_of_them = ['430 call NovaOpen_Beat'], ['430 call NovaOpen_Beat 2', '604 call NovaOpen_Elsewhere 6']
+    with ThreadPoolExecutor(3) as pool:
         told = [re.findall(r'(?m)^\[names\] (\d+) (\d+) ?(.*)$', said) for said in
-                pool.map(lambda seed: play(args, root, f'again-{seed}', rows, 740, seed), (42, 6))]
-    one, two = ({int(step): names.split() for step, _, names in lines} for lines in told)
+                pool.map(lambda seed, beat: play(args, root, f'again-{seed}', rows(beat), 740, seed), (42, 6, 9), (all_of_them, all_of_them, two_of_them))]
+    one, two, three = ({int(step): names.split() for step, _, names in lines} for lines in told)
     assert len(one[420]) == 5 and one[420] == two[420], ('the first pack', one[420], two[420])
     assert len(one[626]) >= 3 and all(name.startswith('2:') for name in one[626] + two[626]), ('nobody came back', one[626], two[626])
-    assert all(int(far) > 70 for lines in told for step, far, _ in lines if step == '626'), ('too close to Link', told)
+    assert all(int(far) > 70 for lines in told[:2] for step, far, _ in lines if step == '626'), ('too close to Link', told)
     assert one[626] == two[626], ('other names in the other game', one[626], two[626])
+    assert one[626] == three[626], ('others for somebody who had left some of them', one[626], three[626])
     assert one[720] == one[626] and two[720] == two[626], ('other names after they went out and in', one[720], two[720])
-    return f'{len(one[626])} enemies who came back have the same names for two players'
+    return f'{len(one[626])} enemies who came back have the same names for two players, and somebody who had beaten only two meets all of them, too'
 
 
 @trial
