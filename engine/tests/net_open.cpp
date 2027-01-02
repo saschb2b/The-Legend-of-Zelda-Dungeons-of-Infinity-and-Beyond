@@ -640,6 +640,9 @@ void walks_on() {
     pose = {next, 8, 40};
     play(60, 1);
     check(runner.answer() == 1 && runner.view().room == next, "and through the door");
+    check(runner.ask({Act::kDrop, 0, room, 244 + 40 * 2048, 40, 5, 0, 240 + 40 * 2048}), "one that he had touched before it, and the line was busy");
+    play(60, 0);
+    check(runner.answer() == 1, "is his as well");
     check(takes(200 + 40 * 2048), "nobody reaches so far");
     play(60, 0);
     check(runner.answer() == -1, "wherever he says that he stood");
