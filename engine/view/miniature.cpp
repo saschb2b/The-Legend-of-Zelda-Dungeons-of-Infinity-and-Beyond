@@ -131,7 +131,7 @@ bool Miniature::begin() {
     const Camera* camera = world_.cameras.find(world_.room.views[1].camera);
     const Area port = graphics_.detail(graphics_.target()).pixels(graphics_.port());
     if (port.width != Light::kWidth || port.height != Light::kHeight || !camera || camera->width != Light::kWidth || camera->height != Light::kHeight || level.here() < 0 ||
-        !things_.complete() || !world_.first(things_.camera()) || read_whole(globals.find("NovaHDView"), 0) != 1) {
+        !things_.complete() || !world_.first(things_.camera())) {
         if (strip_page_) release();
         return false;
     }

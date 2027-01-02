@@ -9,7 +9,9 @@
 #include "view/arcade_furniture.h"
 #include "view/arcade_machines.h"
 #include "view/chest_finds.h"
+#if !defined(__3DS__)
 #include "view/flat_kinds.h"
+#endif
 #include "view/heights.h"
 #include "view/kinds.h"
 #include "view/laying.h"
@@ -120,11 +122,22 @@ bool HdView::can_draw(Quality quality) const { return !choice.on() || shaders_.r
 
 const char* HdView::name_of(Quality quality) { return kQualityNames[static_cast<int>(quality)]; }
 
+// A saved preference or a script can still carry an old choice. On New 3DS
+// every playable room uses the compact camera, including the first after a load.
+bool HdView::wants_hd() const {
+#if defined(__3DS__)
+    return true;
+#else
+    return global(wanted_, 0) > 0.5;
+#endif
+}
+
 int HdView::wanted_quality() const {
 #if defined(__3DS__)
-    if (miniature_ && global(wanted_, 0) >= 0.5) return 1 + static_cast<int>(Quality::kSmallest);
-#endif
+    return 1 + static_cast<int>(Quality::kSmallest);
+#else
     return global(wanted_, 0) < 0.5 ? -1 : std::clamp(static_cast<int>(global(wanted_quality_, 0)), 0, kQualities);
+#endif
 }
 
 std::string HdView::looks() const {
@@ -309,7 +322,7 @@ void HdView::close() {
 bool HdView::expect(const KeptFloor& kept, const RoomModels& rooms, const Scene& scene, const Size& shown, int left, int top) {
     const Quality quality = shaders_.quality();  // that of the title, which has the same shaders
     if (on_ || !ready() || !can_draw(quality)) return false;
-    const bool is_wanted = global(wanted_, 0) > 0.5;
+    const bool is_wanted = wants_hd();
     if (is_expecting_ && (!is_wanted || quality_ != quality)) close();
     if (!is_wanted) return false;
     const Picture::Whole& whole = picture_.whole();
@@ -436,21 +449,21 @@ bool HdView::begin_view() {
 }
 
 bool HdView::wants_rooms() const {
-    return ready() && global(wanted_, 0) > 0.5 && world_.first(things_.camera()) && static_cast<int>(global(room_, -1)) != -1;
+    return ready() && wants_hd() && world_.first(things_.camera()) && static_cast<int>(global(room_, -1)) != -1;
 }
 
 void HdView::begin_picture() {
     const bool on = wants_rooms();
     pass_time();
     if (on_ && !on) {
-        if (global(wanted_, 0) > 0.5) remembered_.clear(), broken_.clear();  // The adventure is over for now, and nobody has only chosen the other view.
+        if (wants_hd()) remembered_.clear(), broken_.clear();  // The adventure is over for now, and nobody has only chosen the other view.
         close();
     }
     if (!on) {
         on_ = false;
         told_in_.reset();
         set_detail({});
-        if (ready() && global(wanted_, 0) > 0.5) ask_around(choice.best());  // The title waits for those, too, and no flight from there has to.
+        if (ready() && wants_hd()) ask_around(choice.best());  // The title waits for those, too, and no flight from there has to.
         return;
     }
     const Size whole = shown_size();
@@ -1302,12 +1315,17 @@ void HdView::draw_rooms(float early) {
 
 // In the flat view this one has no part, so there somebody else takes its place.
 void HdView::show_kinds(bool on) {
+#if defined(__3DS__)
+    // No flat classification pass can take over the compact room callbacks.
+    (void)on;
+#else
     if (!kinds_) {
         kinds_ = std::make_unique<Kinds>(graphics_, shaders_, world_.game);
         flat_kinds_ = std::make_unique<FlatKinds>(world_, drawing_, picture_, things_, *kinds_);
     }
     shows_kinds_ = on;
     picture_.other = on && !on_ ? flat_kinds_->other() : own_part();
+#endif
 }
 
 // Gives how long it took. Reading a pixel waits until the graphics processor is through with everything that was drawn before.

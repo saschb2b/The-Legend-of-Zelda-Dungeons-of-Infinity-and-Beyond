@@ -56,6 +56,9 @@ void Home::read_driver(Options& options) {
 // The game has its own settings for that (NovaOptions_Load), but reads them later, and then the window would change before the player's eyes. `leaves_hdr`: it
 // is switched off there, as if the player had done it.
 static void read_choices(Options& options, bool leaves_hdr, int& quality, QualityChoice::Found& measured) {
+#if defined(__3DS__)
+    quality = 1 + static_cast<int>(Quality::kSmallest);
+#endif
     Ini settings;
     if (!read_settings(options, settings) && !leaves_hdr) return;
     // Up to beta.7 Windows had no such row, but "Defaults" wrote an Off for it all the same, which nobody had chosen. What a player chooses has HDRLight
@@ -76,8 +79,10 @@ static void read_choices(Options& options, bool leaves_hdr, int& quality, Qualit
         return text ? std::strtod(text->c_str(), nullptr) : otherwise;
     };
     measured = measured_quality(settings);
+#if !defined(__3DS__)
     const double chosen = std::round(number("Display", "HD2DQuality", 0));
     quality = number("Display", "HD2D", 1) == 1 && chosen >= 0 && chosen <= 4 ? static_cast<int>(chosen) : -1;
+#endif
     options.window = options.window || number("Display", "FullScreen", 1) != 1;
     options.hdr.wanted = number("Display", "HDR", HdrChoice::kAtFirst ? 1 : 0) == 1;
     options.hdr.white = static_cast<float>(number("Display", "HDRWhite", 0));
