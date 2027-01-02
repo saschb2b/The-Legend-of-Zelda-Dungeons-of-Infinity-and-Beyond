@@ -66,7 +66,7 @@ class ThreeDSTests(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.path = Path(work.name) / PORT['ASSET']
         self.files = {PORT['PROGRAM']: sample(), 'README.txt': b'Install', 'LICENSE.txt': b'GPL-3.0'}
-        self.additions = {name: b'example' for name in ('additions.txt', 'base/sprites.txt', 'levels/data/data_d', 'levels/data/data_r')}
+        self.additions = {name: b'example' for name in ('additions.txt', 'setup/scene.png', 'base/sprites.txt', 'levels/data/data_d', 'levels/data/data_r')}
         self.additions.update(dict.fromkeys(PORT['models'](), b'model'))
         self.files[PORT['PACK']] = archive(self.additions)
         self.sign()
@@ -108,6 +108,13 @@ class ThreeDSTests(unittest.TestCase):
     def test_rules_in_the_manifest_match_the_artifact(self):
         self.path.with_name('rules.txt').write_text('12345678\n')
         with self.assertRaisesRegex(ValueError, 'rules'):
+            self.check()
+
+    def test_title_needs_the_forest(self):
+        del self.additions['setup/scene.png']
+        self.files[PORT['PACK']] = archive(self.additions)
+        self.sign()
+        with self.assertRaisesRegex(ValueError, 'Missing'):
             self.check()
 
     def test_runtime_models(self):
