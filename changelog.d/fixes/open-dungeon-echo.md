@@ -1,0 +1,1 @@
+- **Your own blow throws an enemy back only once in an open dungeon.** With some swords it flew back a second time and was stunned for longer, as soon as the host had counted the blow.

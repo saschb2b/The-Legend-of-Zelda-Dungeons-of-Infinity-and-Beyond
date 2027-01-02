@@ -85,6 +85,9 @@ function NovaOpen_Return() {
     oLink.Facing = UP;
 }
 
+// "call NovaOpen_Loose": a key lies openly on the floor, as __Dungeon_Draw_SpecialObjs makes it
+function NovaOpen_Loose() { instance_create_layer(oLink.x + 40, oLink.y, "Objs_" + oLink.FloorLevelStr, oItem_Key); }
+
 // "call NovaOpen_ToKey": Link goes to the nearest key that lies here, if there is one
 function NovaOpen_ToKey() {
     var one = instance_nearest(oLink.x, oLink.y, oItem_Key);
@@ -158,10 +161,10 @@ function NovaOpen_Strike() {
 }
 
 // "call NovaOpen_Scratch": one of them is hit a little
-function NovaOpen_Scratch() {
+function NovaOpen_Scratch(over = 1, under = 1) {
     with (global.NovaOpenFoes[0].foe) {
         if (variable_instance_exists(id, "NovaVital")) global.NovaOpenFoes[0].spot = NovaVital.spot;
-        Enemy_Hit_KnockBack(false, 1);
+        Enemy_Hit_KnockBack(false, over / under);
     }
 }
 
