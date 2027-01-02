@@ -2500,6 +2500,9 @@ void Miniature::clear_land() {
     discard(beside_);
     discard(here_);
     room_ = arriving_ = nullptr;
+#if defined(__arm__)
+    deferred_room_ = -1;
+#endif
     rooms_.clear();
 }
 
@@ -2588,12 +2591,22 @@ void Miniature::look_ahead() {
     // Keep at most one spare, and never start another scrolling field or a forest behind the player's back.
     if (place.columns > 64 || place.rows > 64) return;
     if (wanted != beside_.index || beside_.dark != dark) {
+#if defined(__arm__)
+        // mallinfo walks the free list. When a room did not fit, try it again after a second,
+        // or immediately if the game actually starts through its door.
+        if (next < 0 && wanted == deferred_room_ && world_.steps_taken < retry_after_) return;
+#endif
         preparation_.reset();
         discard(beside_);
 #if defined(__arm__)
         // Keep space for the next sprite sheets and for transient geometry alongside this room.
         const int spare = static_cast<int>(envGetHeapSize()) - mallinfo().uordblks;
-        if (spare < 10 * 1024 * 1024 + place.columns * place.rows * 2048) return;
+        if (spare < 10 * 1024 * 1024 + place.columns * place.rows * 2048) {
+            deferred_room_ = wanted;
+            retry_after_ = world_.steps_taken + 60;
+            return;
+        }
+        deferred_room_ = -1;
 #endif
         auto builder = rooms_.start_outline(wanted);
         if (!builder) return;
