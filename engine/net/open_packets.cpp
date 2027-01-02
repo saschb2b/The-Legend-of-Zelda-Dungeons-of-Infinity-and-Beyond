@@ -123,6 +123,56 @@ bool Run::load(const Packet& packet) {
     return true;
 }
 
+Packet changes(const Packet& before, const Packet& after) {
+    constexpr size_t kSame = 4, kAhead = 48;  // so many equal numbers join the two again, and so far it looks for them
+    const Bytes old{before.data(), before.size()}, now{after.data(), after.size()};
+    const size_t had = before.size() / 4, has = after.size() / 4;
+    const auto equal = [&](size_t i, size_t j) { return old.u32(i * 4) == now.u32(j * 4); };
+    const auto joins = [&](size_t i, size_t j) {
+        if (i > had || j > has) return false;
+        for (size_t n = 0; n < kSame; ++n, ++i, ++j) {
+            if (i == had || j == has) return i == had && j == has;
+            if (!equal(i, j)) return false;
+        }
+        return true;
+    };
+    Write out;
+    for (size_t i = 0, j = 0; i < had || j < has;) {
+        size_t keep = 0;
+        while (i + keep < had && j + keep < has && equal(i + keep, j + keep)) ++keep;
+        i += keep;
+        j += keep;
+        size_t drop = had - i, add = has - j;
+        for (size_t far = 1, found = 0; far <= kAhead && !found; ++far) {
+            for (size_t less = 0; less <= far && !found; ++less) {
+                if (!joins(i + less, j + far - less)) continue;
+                drop = less;
+                add = far - less;
+                found = 1;
+            }
+        }
+        for (auto number : {keep, drop, add}) out.put(static_cast<uint32_t>(number));
+        for (i += drop; add; --add) out.put(now.u32(j++ * 4));
+        if (out.data.size() >= after.size()) return {};
+    }
+    return std::move(out.data);
+}
+
+Packet renewed(const Packet& before, const Packet& changes) {
+    Read in(changes);
+    Packet out;
+    size_t at = 0;
+    while (in.good && in.at < in.input.size) {
+        const size_t keep = size_t{in.get()} * 4, drop = size_t{in.get()} * 4, add = size_t{in.get()} * 4;
+        if (!in.good || keep > before.size() - at || drop > before.size() - at - keep || !in.input.has(in.at, add) || out.size() + keep + add > kCopy) return {};
+        out.insert(out.end(), before.data() + at, before.data() + at + keep);
+        out.insert(out.end(), changes.data() + in.at, changes.data() + in.at + add);
+        at += keep + drop;
+        in.at += add;
+    }
+    return in.good && at == before.size() ? out : Packet{};
+}
+
 Packet Run::view(const Membership& roster, Id who) const {
     RoomView image;
     image.capture(*this, roster, who);
