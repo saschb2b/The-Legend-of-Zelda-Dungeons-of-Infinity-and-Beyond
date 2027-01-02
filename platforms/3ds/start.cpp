@@ -1,17 +1,16 @@
-// Launch from a single folder on the SD card. There is no downloader or account service here.
+// Both launchers use one folder on the SD card. Only setup needs Wi-Fi.
 #include "app/app.h"
 #include "app/pack.h"
-#include "app/setup.h"
+#include "prepare.h"
 #include "script/native_code.h"
 #include "system/program.h"
 #include "system/real_files.h"
 
 #include <3ds.h>
-#include <sys/iosupport.h>
+#include <SDL.h>
 
-#include <algorithm>
-#include <cstdio>
-#include <vector>
+#include <cstring>
+#include <memory>
 
 extern "C" {
 // The display, sound and sampled texture pages share linear memory. Leave the rest to newlib.
@@ -20,91 +19,121 @@ u32 __stacksize__ = 1024 * 1024;
 }
 
 namespace {
+using namespace beyond::ctr;
 
-// SDL takes over both screens after setup. Leave no console output pointing into its framebuffers.
-struct Notice {
-    const devoptab_t* out = devoptab_list[STD_OUT];
-    const devoptab_t* err = devoptab_list[STD_ERR];
+// Use SDL's framebuffers from the first picture, including the wait before App opens a window.
+// Hand the same display to the game. Starting gfx twice can leave the top LCD white.
+struct Notice final : Display {
+    std::unique_ptr<Panel> panel = std::make_unique<Panel>();
+    Page last = Page::Opening;
+    int previous = -1;
 
-    Notice() {
-        gfxInitDefault();
-        consoleInit(GFX_TOP, nullptr);
-    }
-
-    ~Notice() {
-        consoleClear();
+    void show(Page page, int percent = 0) override {
+        if (page == last && percent == previous) return;
+        last = page;
+        previous = percent;
+        welcome(*panel, welcome_data(), page, percent);
+        std::memcpy(gfxGetFramebuffer(GFX_TOP, GFX_LEFT, nullptr, nullptr), welcome_data(), kUpperBytes);
+        auto* bottom = reinterpret_cast<uint32_t*>(gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, nullptr, nullptr));
+        rotate(bottom, panel->data(), kBottom, kBottom);
         gfxFlushBuffers();
+        gfxSwapBuffers();
         gspWaitForVBlank();
-        devoptab_list[STD_OUT] = out;
-        devoptab_list[STD_ERR] = err;
-        gfxExit();
     }
 
-    int explain(const char* reason) {
-        consoleClear();
-        std::printf("\n   Dungeons of Infinity and Beyond\n\n%s\n\n   Press START to return to the launcher.\n", reason);
+    bool running() override {
+        if (!aptMainLoop()) return false;
+        if (last == Page::Connecting || last == Page::Mirror) show(last, static_cast<int>((osGetTime() / 250) % 8));
+        hidScanInput();
+        return (hidKeysDown() & (KEY_B | KEY_START)) == 0;
+    }
+
+    bool retry(Page reason) override {
+        show(reason);
+        const bool again = reason == Page::Offline || reason == Page::Clock || reason == Page::WrongZip;
         while (aptMainLoop()) {
             hidScanInput();
-            if (hidKeysDown() & KEY_START) break;
+            const auto pressed = hidKeysDown();
+            if (pressed & (KEY_START | KEY_B)) break;
+            if (again && (pressed & KEY_A)) return true;
             gspWaitForVBlank();
         }
+        return false;
+    }
+
+    int stop(Page reason) {
+        retry(reason);
         return 1;
     }
 };
 
-// Give HOME and sleep a turn between chunks, even on a slow card.
-int prepare(const std::string& folder) {
-    if (beyond::file_size(folder + "/zeldadoi.port")) return 0;
-    Notice screen;
-    beyond::FileReader zip;
-    if (!zip.open(folder + "/zeldadoi.zip")) {
-        return screen.explain("   Copy PortMaster's zeldadoi.zip to\n   /3ds/beyond/ on your SD card.\n   Leave the ZIP unopened.");
-    }
-    beyond::Setup setup;
-    std::string error;
-    bool good = setup.start(folder, error);
-    if (good) {
-        std::printf("\n   Dungeons of Infinity and Beyond\n\n   Preparing the game from zeldadoi.zip\n"
-                    "   Keep the SD card in until setup ends.\n\n");
-        std::vector<uint8_t> piece(128 * 1024);
-        while (good && setup.received() < zip.size()) {
-            if (!aptMainLoop()) return 1;
-            const size_t count = static_cast<size_t>(std::min<uint64_t>(piece.size(), zip.size() - setup.received()));
-            std::printf("\r   Reading the ZIP   %3u%%", static_cast<unsigned>(setup.received() * 100 / zip.size()));
-            good = zip.read(setup.received(), piece.data(), count) && setup.put({piece.data(), count}, error);
+// App::start reads the scripts and the pictures synchronously. Until it returns, only this
+// thread presents the lower LCD. A static picture is fine if a launcher declines the thread.
+struct Waiting {
+    LightEvent done;
+    Notice& screen;
+
+    static void glow(void* data) {
+        auto& self = *static_cast<Waiting*>(data);
+        int step = 0;
+        while (LightEvent_WaitTimeout(&self.done, 250000000)) {
+            if (!aptIsActive()) continue;
+            welcome(*self.screen.panel, welcome_data(), Page::Opening, ++step);
+            auto* bottom = reinterpret_cast<uint32_t*>(gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, nullptr, nullptr));
+            rotate(bottom, self.screen.panel->data(), kBottom, kBottom);
+            GSPGPU_FlushDataCache(bottom, sizeof(Panel));
+            gfxScreenSwapBuffers(GFX_BOTTOM, false);
         }
-        if (good && setup.finish(error)) return 0;
     }
-    if (setup.cannot_write()) {
-        return screen.explain("   Could not save the game data.\n   Check the SD card and its free space.");
+
+    int open(beyond::App& app, char** args) {
+        LightEvent_Init(&done, RESET_STICKY);
+        Thread worker = threadCreate(glow, this, 16 * 1024, 0x30, 0, false);
+        const int code = app.start(5, args);
+        if (worker) {
+            LightEvent_Signal(&done);
+            threadJoin(worker, UINT64_MAX);
+            threadFree(worker);
+        }
+        return code;
     }
-    return screen.explain("   Could not open this ZIP.\n   Copy PortMaster's full zeldadoi.zip to\n   /3ds/beyond/ and try again.");
+};
+
+int start() {
+    char name[] = "beyond", folder[] = "sdmc:/3ds/beyond", saves[] = "--saves", data[] = "sdmc:/3ds/beyond/savedata";
+    // The full title already stands on the upper LCD. Take the same short entrance as first setup on PC.
+    char shown[] = "--title-stood";
+    char* args[] = {name, folder, saves, data, shown, nullptr};
+    static beyond::App app(&beyond::game_scripts);
+    int code;
+    {
+        Notice screen;
+        bool newer = false;
+        if (R_FAILED(APT_CheckNew3DS(&newer)) || !newer) return screen.stop(Page::Model);
+        if (envGetHeapSize() < 80 * 1024 * 1024) return screen.stop(Page::Memory);
+        screen.show(Page::Opening);
+        if (!beyond::own_pack().size && !beyond::file_size(std::string(folder) + "/beyond.pack")) {
+            return screen.stop(Page::MissingPack);
+        }
+        if (!prepare(folder, screen)) return 1;
+        std::string error;
+        if (!beyond::make_folder(data, error)) return screen.stop(Page::Card);
+        beyond::end_renames(data, true);
+        screen.show(Page::Opening);
+        Waiting waiting{{}, screen};
+        code = waiting.open(app, args);
+    }
+    if (code == beyond::App::kGoesOn) return beyond::run(app);
+    if (code != 0 && SDL_WasInit(SDL_INIT_VIDEO)) Notice{}.retry(Page::CannotStart);
+    return code;
 }
 
 }  // namespace
 
 int main(int, char**) {
-    bool newer = false;
-    if (R_FAILED(APT_CheckNew3DS(&newer)) || !newer) {
-        return Notice{}.explain("   This build needs a New Nintendo 3DS,\n   New 3DS XL or New 2DS XL.");
-    }
-    if (envGetHeapSize() < 80 * 1024 * 1024) {
-        return Notice{}.explain("   The launcher left too little memory.\n   Please close other software and try again.");
-    }
-    char name[] = "beyond", folder[] = "sdmc:/3ds/beyond", saves[] = "--saves", data[] = "sdmc:/3ds/beyond/savedata";
-    if (!beyond::own_pack().size && !beyond::file_size(std::string(folder) + "/beyond.pack")) {
-        return Notice{}.explain("   Please copy the entire 3ds folder\n   from the download to your SD card.");
-    }
-    if (prepare(folder) != 0) return 1;
-    std::string error;
-    if (!beyond::make_folder(data, error)) {
-        return Notice{}.explain("   Cannot open /3ds/beyond/savedata/.\n   Check the SD card and its free space.");
-    }
-    beyond::end_renames(data, true);
-    char* args[] = {name, folder, saves, data, nullptr};
-    static beyond::App app(&beyond::game_scripts);
-    const int code = app.start(4, args);
-    if (code == beyond::App::kGoesOn) return beyond::run(app);
-    if (code != 0) return Notice{}.explain("   Cannot start the game. Check the files\n   in /3ds/beyond/ and the SD card.");
-    return code;
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) return 1;
+    gfxSet3D(false);
+    const int result = start();
+    SDL_Quit();
+    return result;
 }

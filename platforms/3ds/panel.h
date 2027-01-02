@@ -43,6 +43,9 @@ private:
     int left_ = 0;
 };
 
+enum class Symbol { Position, Rooms, Keys, Rupees };
+void mark(Panel& panel, Symbol symbol, int x, int y, uint32_t background);
+void show_legend();
 void draw_panel(Panel& panel, const Explored& map, Status status);
 
 // When only the player moves, restore the small square under the marker before drawing it at its new position.

@@ -36,7 +36,7 @@ def sample():
     return header + struct.pack('<6I', 1, 0, 0, 0, 0, 0) + bytes(16) + smdh
 
 
-def installer(pack, icon, version):
+def installer(pack, icon, version, *, network=True, ssl=True):
     """Keep the offsets of the single-title CIA, with synthetic payloads and no game data."""
     app = bytearray(0xc00)
     for i, (name, data) in enumerate(((b'.code', b'program' + pack), (b'banner', b'CBMD'), (b'icon', icon), (b'logo', b'logo'))):
@@ -47,6 +47,9 @@ def installer(pack, icon, version):
     struct.pack_into('<4sIQ', app, 0x100, b'NCCH', len(app) // 512, title)
     struct.pack_into('<Q', app, 0x118, title)
     struct.pack_into('<Q', app, 0x400, title)
+    if network:
+        struct.pack_into('<2Q', app, 0x240, 0x0004013000002e02, 0x0004013000002f02)
+    struct.pack_into('<8s8s', app, 0x450, b'soc:U', b'ssl:C' if ssl else b'')
     struct.pack_into('<II', app, 0x1a0, 5, len(app) // 512 - 5)
     app[0x150:0x15a] = b'CTR-H-DOIB'
     head = bytearray(0x3900)
@@ -104,6 +107,14 @@ class ThreeDSTests(unittest.TestCase):
             cia.write_bytes(data)
             with self.assertRaises(ValueError):
                 PORT['check_cia'](cia, self.path, VERSION)
+
+    def test_home_menu_needs_services_for_setup(self):
+        cia = self.path.with_name(PORT['CIA'])
+        for missing in ('network', 'ssl'):
+            with self.subTest(missing=missing):
+                cia.write_bytes(installer(self.files[PORT['PACK']], sample()[-0x36c0:], 0x0c00, **{missing: False}))
+                with self.assertRaisesRegex(ValueError, 'network services'):
+                    PORT['check_cia'](cia, self.path, VERSION)
 
     def test_rules_in_the_manifest_match_the_artifact(self):
         self.path.with_name('rules.txt').write_text('12345678\n')

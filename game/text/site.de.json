@@ -124,7 +124,7 @@
   "fbi.scan": "Wähle in FBI „Remote Install“ → „Scan QR Code“.",
   "fbi.get": "CIA herunterladen",
   "controls.n3ds_details": "Für New 3DS, New 3DS XL und New 2DS XL. Kopiere deine originale zeldadoi.port nach /3ds/beyond/ auf der SD-Karte.",
-  "controls.n3ds_portmaster": "Für New 3DS, New 3DS XL und New 2DS XL. Kopiere zeldadoi.zip von PortMaster ungeöffnet nach /3ds/beyond/ auf der SD-Karte.",
+  "controls.n3ds_portmaster": "Für New 3DS, New 3DS XL und New 2DS XL. Beim ersten Start lädt das Spiel die Dateien über WLAN von PortMaster. Ohne WLAN kopierst du zeldadoi.zip ungeöffnet nach /3ds/beyond/ auf der SD-Karte.",
   "controls.n3ds_label": "ZIP für den Homebrew Launcher",
   "controls.n3ds_data": "Entpacke für den Homebrew Launcher nur die Beyond-ZIP direkt auf der SD-Karte. Beide Varianten sind experimentell und nutzen dieselben Spielstände.",
   "controls.n3ds_forest": "Nimm für 3.3.1 die CIA. Die ZIP-Version kann beim Betreten des Waldes hängen bleiben. Beide Versionen sind experimentell und nutzen dieselben Spielstände.",

@@ -9,7 +9,7 @@ namespace beyond::ctr {
 
 void update_panel(Engine& engine) {
     static const int hud_object = find_object(engine.game, "oHUD"), hero_object = find_object(engine.game, "oLink"),
-                     intro_object = find_object(engine.game, "oIntro");
+                     intro_object = find_object(engine.game, "oIntro"), title_object = find_object(engine.game, "oTitle");
     auto& globals = engine.scripts.globals();
     Instance* hud = hud_object >= 0 ? engine.world.first(hud_object) : nullptr;
     Instance* hero = hero_object >= 0 ? engine.world.first(hero_object) : nullptr;
@@ -20,6 +20,11 @@ void update_panel(Engine& engine) {
         loaded = 0;
         hide_panel();
     };
+    if (!hud && title_object >= 0 && engine.world.first(title_object)) {
+        clock.advance(-1);
+        loaded = 0;
+        return show_legend();
+    }
     const auto member = [&](const Value* owner, const char* name) { return read_member(owner, engine.memory.names.number(name)); };
     const Value* level = globals.find("Level");
     const int floor = read_whole(member(level, "Index"), -1);

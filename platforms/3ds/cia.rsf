@@ -1,4 +1,4 @@
-# Homebrew application on the SD card. No network, installed-title or NAND access.
+# Homebrew application on the SD card. First-run download only. No installed-title or NAND access.
 BasicInfo:
   Title: "Beyond"
   ProductCode: CTR-H-DOIB
@@ -91,6 +91,8 @@ AccessControlInfo:
     - hid:USER
     - ir:rst
     - ptm:u
+    - soc:U
+    - ssl:C
 SystemControlInfo:
   SaveDataSize: 0KB
   RemasterVersion: $(VERSION)
@@ -104,3 +106,5 @@ SystemControlInfo:
     hid: 0x0004013000001d02
     ir: 0x0004013000003302
     ptm: 0x0004013000002202
+    soc: 0x0004013000002e02
+    ssl: 0x0004013000002f02

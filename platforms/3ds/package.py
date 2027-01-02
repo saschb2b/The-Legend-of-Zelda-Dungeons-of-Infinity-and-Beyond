@@ -96,8 +96,11 @@ def package(build, version, program, out):
         expected.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(rules, expected)
     files = {PORT['PROGRAM']: binary, PORT['PACK']: additions_file, 'README.txt': HERE / 'README.txt'}
-    newlib = (build.HERE / 'licenses/switch/newlib.txt').read_text().replace('for the Switch', 'for the New Nintendo 3DS')
-    files['LICENSE.txt'] = build.licenses('3ds') + '\n\n' + newlib
+    notices = [build.licenses('3ds')]
+    for name in ('newlib', 'curl', 'mbed-tls', 'zlib'):
+        notice = (build.HERE / f'licenses/switch/{name}.txt').read_text(encoding='utf-8')
+        notices.append(notice.replace('the Switch', 'the New Nintendo 3DS'))
+    files['LICENSE.txt'] = '\n\n'.join(notices)
     sums = {name: hashlib.sha256(file.read_bytes() if isinstance(file, Path) else file.encode()).hexdigest() for name, file in files.items()}
     manifest = {'target': '3ds', 'version': version, 'commit': commit, 'rules': build.game_rules('3ds'), 'sha256': sums}
     files[PORT['MANIFEST']] = json.dumps(manifest, indent=2, sort_keys=True) + '\n'

@@ -26,6 +26,7 @@ void ctr::show_panel(const Explored& map, Status status) {
     for (const auto pixel : bottom) sum = sum * 31 + pixel;
     std::printf("3DS map %08x\n", sum);
 }
+void ctr::show_legend() { clear_panel(bottom); }  // The host checks the launch artwork separately.
 void ctr::hide_panel() { clear_panel(bottom); }
 
 }  // namespace beyond

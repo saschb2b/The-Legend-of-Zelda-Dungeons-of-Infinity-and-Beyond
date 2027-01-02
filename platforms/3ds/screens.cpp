@@ -5,6 +5,8 @@
 
 #include "accelerator.h"
 #include "panel.h"
+#include "welcome.h"
+#include "welcome_bin.h"
 
 namespace beyond {
 
@@ -13,7 +15,7 @@ namespace {
 aptHookCookie hook;
 ctr::Panel panel;
 ctr::PanelPicture picture;
-bool visible = false, redraw = true;
+bool visible = false, redraw = true, legend = false;
 
 // SDL calls aptMainLoop in its event pump. Forward the transitions there, on the game thread.
 // The window's event watch settles saves and the audio watch parks the mixer before sleep.
@@ -53,13 +55,26 @@ SDL_Surface* flat_surface(int& width, int& height) {
         aptHook(&hook, transition, nullptr);
         ctr::clear_panel(panel);
         picture.reset();
-        visible = false;
+        visible = legend = false;
         redraw = true;
     }
     return screen;
 }
 
+const uint8_t* ctr::welcome_data() {
+    static_assert(welcome_bin_size == kWelcomeBytes);
+    return welcome_bin;
+}
+
+void ctr::show_legend() {
+    if (legend) return;
+    welcome(panel, welcome_data(), Page::Legend, 0);
+    picture.reset();
+    legend = visible = redraw = true;
+}
+
 void ctr::show_panel(const Explored& map, Status status) {
+    legend = false;
     if (!picture.update(panel, map, status)) return;
     visible = redraw = true;
 }
@@ -68,7 +83,7 @@ void ctr::hide_panel() {
     if (visible) {
         ctr::clear_panel(panel);
         picture.reset();
-        visible = false;
+        visible = legend = false;
         redraw = true;
     }
 }

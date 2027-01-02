@@ -124,7 +124,7 @@
   "fbi.scan": "FBI içinde “Remote Install” → “Scan QR Code” yolunu izle.",
   "fbi.get": "CIA dosyasını indir",
   "controls.n3ds_details": "New 3DS, New 3DS XL ve New 2DS XL için. Orijinal zeldadoi.port dosyanı SD karttaki /3ds/beyond/ klasörüne kopyala.",
-  "controls.n3ds_portmaster": "New 3DS, New 3DS XL ve New 2DS XL için. PortMaster’dan aldığın zeldadoi.zip dosyasını açmadan SD karttaki /3ds/beyond/ klasörüne kopyala.",
+  "controls.n3ds_portmaster": "New 3DS, New 3DS XL ve New 2DS XL için. Oyun ilk açılışta dosyaları Wi-Fi üzerinden PortMaster’dan indirir. İnternet yoksa zeldadoi.zip dosyasını açmadan SD karttaki /3ds/beyond/ klasörüne kopyala.",
   "controls.n3ds_label": "Homebrew Launcher için ZIP indir",
   "controls.n3ds_data": "Homebrew Launcher için yalnızca Beyond ZIP dosyasını SD kartın kök dizinine çıkar. Her iki sürüm de deneyseldir ve aynı kayıtları kullanır.",
   "controls.n3ds_forest": "3.3.1 için CIA sürümünü kullan. ZIP sürümü ormana girerken takılabilir. İki sürüm de deneyseldir ve aynı kayıtları kullanır.",

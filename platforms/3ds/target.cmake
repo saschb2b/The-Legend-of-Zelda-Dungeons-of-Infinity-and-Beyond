@@ -24,6 +24,27 @@ target_sources(app PRIVATE ../platforms/3ds/map.cpp)
 target_sources(beyond PRIVATE ../platforms/3ds/audio.cpp)
 target_link_options(beyond PRIVATE -Wl,--wrap=SDL_SYS_CreateThread -Wl,--wrap=threadCreate)
 
+# Bake the first picture with the game's own backdrop and Clear font on the build host.
+# The 3DS can then show both LCDs before opening the pack.
+set(welcome_sources ../platforms/3ds/welcome_art.cpp system/first_light.cpp
+  core/png.cpp core/zip.cpp core/crc32.cpp core/unzip.cpp core/unzip_stream.cpp)
+set(welcome_data "${CMAKE_CURRENT_BINARY_DIR}/welcome.bin")
+add_custom_command(OUTPUT "${welcome_data}"
+  COMMAND c++ -std=c++17 -O2 -I. ${welcome_sources} -o "${CMAKE_CURRENT_BINARY_DIR}/welcome-art"
+  COMMAND "${CMAKE_COMMAND}" -E chdir ../game "${CMAKE_CURRENT_BINARY_DIR}/welcome-art" "${welcome_data}"
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  DEPENDS ${welcome_sources} ../platforms/3ds/welcome.h ../platforms/3ds/panel.h system/first_window.h
+    ../game/setup/scene.png ../game/setup/title.png ../game/pictures/letters.txt ../game/pictures/sNovaSans.png VERBATIM)
+add_custom_target(welcome_data_file DEPENDS "${welcome_data}")
+dkp_set_target_file(welcome_data_file "${welcome_data}")
+dkp_add_embedded_binary_library(welcome_art welcome_data_file)
+target_sources(system PRIVATE ../platforms/3ds/welcome.cpp)
+target_link_libraries(system PRIVATE welcome_art)
+target_sources(beyond PRIVATE ../platforms/3ds/prepare.cpp ../platforms/3ds/download.cpp)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(PORT_CURL REQUIRED IMPORTED_TARGET libcurl)
+target_link_libraries(beyond PRIVATE PkgConfig::PORT_CURL)
+
 # The project's .ico already has the launcher-size PNG. Keep the same sign at every size.
 set(ctr_icon "${CMAKE_CURRENT_BINARY_DIR}/beyond-48.png")
 add_custom_command(OUTPUT "${ctr_icon}"

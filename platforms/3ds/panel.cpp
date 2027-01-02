@@ -44,12 +44,43 @@ void marker(Panel& panel, const Explored& map, Status status) {
         map[static_cast<size_t>(4 * (status.y * kMap + status.x) + 3)]) {
         const int x = kInset + status.x * kSide / kMap, y = kInset + status.y * kSide / kMap;
         diamond(panel, x, y, 5, kDark);
-        diamond(panel, x, y, 4, kGold);
-        diamond(panel, x, y, 2, kBright);
+        mark(panel, Symbol::Position, x, y, kDark);
     }
 }
 
 }  // namespace
+
+void mark(Panel& panel, Symbol symbol, int x, int y, uint32_t background) {
+    constexpr uint32_t kBlue = 0x72c8eaff, kGreen = 0x55db98ff;
+    switch (symbol) {
+        case Symbol::Position:
+            diamond(panel, x, y, 4, kGold);
+            diamond(panel, x, y, 2, kBright);
+            break;
+        case Symbol::Rooms:
+            bar(panel, x - 7, y - 8, 15, 3, kBlue);
+            bar(panel, x + 6, y - 8, 3, 17, kBlue);
+            for (int i = 0; i < 3; ++i) {
+                const int u = x + (i == 0 ? -7 : 7), v = y + (i == 2 ? 7 : -7);
+                bar(panel, u - 5, v - 5, 11, 11, kBlue);
+                bar(panel, u - 2, v - 2, 5, 5, background);
+            }
+            break;
+        case Symbol::Keys:
+            diamond(panel, x - 7, y, 8, kGold);
+            diamond(panel, x - 7, y, 3, background);
+            bar(panel, x, y - 2, 14, 5, kGold);
+            bar(panel, x + 4, y + 2, 3, 5, kGold);
+            bar(panel, x + 11, y + 2, 3, 5, kGold);
+            break;
+        case Symbol::Rupees:
+            diamond(panel, x, y - 4, 8, kGreen);
+            diamond(panel, x, y + 4, 8, kGreen);
+            bar(panel, x - 8, y - 4, 17, 9, kGreen);
+            bar(panel, x - 3, y - 5, 3, 11, 0xbaffd1ff);
+            break;
+    }
+}
 
 void draw_panel(Panel& panel, const Explored& map, Status status) {
     panel.fill(kDark);
@@ -71,31 +102,11 @@ void draw_panel(Panel& panel, const Explored& map, Status status) {
 
     bar(panel, 240, 5, 73, 230, kWell);
     for (int y : {81, 158}) bar(panel, 250, y, 53, 1, kLine);
-    // Rooms visited, keys and rupees.
-    constexpr uint32_t kBlue = 0x72c8eaff;
-    bar(panel, 269, 20, 15, 3, kBlue);
-    bar(panel, 282, 20, 3, 17, kBlue);
-    const auto room = [&](int x, int y) {
-        bar(panel, x - 5, y - 5, 11, 11, kBlue);
-        bar(panel, x - 2, y - 2, 5, 5, kWell);
-    };
-    room(269, 21);
-    room(283, 21);
-    room(283, 35);
+    mark(panel, Symbol::Rooms, kCentre, 28, kWell);
     number(panel, 49, status.rooms);
-
-    diamond(panel, 269, 105, 8, kGold);
-    diamond(panel, 269, 105, 3, kWell);
-    bar(panel, 276, 103, 14, 5, kGold);
-    bar(panel, 280, 107, 3, 5, kGold);
-    bar(panel, 287, 107, 3, 5, kGold);
+    mark(panel, Symbol::Keys, kCentre, 105, kWell);
     number(panel, 126, status.keys);
-
-    constexpr uint32_t kGreen = 0x55db98ff;
-    diamond(panel, kCentre, 178, 8, kGreen);
-    diamond(panel, kCentre, 186, 8, kGreen);
-    bar(panel, kCentre - 8, 178, 17, 9, kGreen);
-    bar(panel, kCentre - 3, 177, 3, 11, 0xbaffd1ff);
+    mark(panel, Symbol::Rupees, kCentre, 182, kWell);
     number(panel, 203, status.rupees);
 }
 
