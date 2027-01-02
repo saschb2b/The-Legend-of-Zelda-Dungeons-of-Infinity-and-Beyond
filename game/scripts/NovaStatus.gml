@@ -57,6 +57,9 @@ function NovaStatus_Scale(layout) {
 function NovaStatus_Draw(layout, there, playing) {
     var status = Status;
     var part = NovaUI_Move(status.motion, there, 6);
+    // His card shows all of this now and goes on with what is in `Status` (NovaPartyStatus.gml). On a device of his own both are asked in each picture, and there time
+    // stands still within one: the card would find that none has passed, and nothing new would ever come, nor the button of the thing in hand (NovaTouch_SayThing)
+    if (part <= 0 && NovaPartySight_Own() <= 0) return;
     status.passed = clamp((current_time - status.time) * 0.06, 0, 6);
     status.time = current_time;
     if (part <= 0 || !instance_exists(oHUD)) {

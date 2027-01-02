@@ -886,13 +886,13 @@ function Value(word) {
     return digits != "" && digits == string_replace(string_replace(word, "-", ""), ".", "") ? real(word) : string_replace_all(string_replace_all(word, "_", " "), "|", "\n");
 }
 
-// The middle of every button of the touch screen that is there, in pixels of the game's part of the window
+// The middle of every button of the touch screen that is there, in pixels of the game's part of the window, how wide it is, and whether the last picture had no use for it
 function TouchPlaces() {
     if (!NovaTouch_There()) return "no touch screen";
     var names = ["A", "B", "X", "Y", "L", "R", "SELECT", "START", "STATUS", "pad"], part = NovaTouch_Part();
     for (var i = 0; i < array_length(names); i++) {
         var place = NovaTouch_Place(i);
-        if (place != undefined) names[i] += " " + string(place[0] + place[2] / 2 - part[0]) + " " + string(place[1] + place[3] / 2 - part[1]) + " " + string(place[2]);
+        if (place != undefined) names[i] += " " + string(place[0] + place[2] / 2 - part[0]) + " " + string(place[1] + place[3] / 2 - part[1]) + " " + string(place[2]) + (NovaTouch_IsAway(i) ? " away" : "");
     }
     // Where a page of 400 units lies in it and how many pixels one of them has, so that a finger can be put on what is drawn there
     NovaUI_BeginPage(part[0], part[1], part[2], part[3]);
