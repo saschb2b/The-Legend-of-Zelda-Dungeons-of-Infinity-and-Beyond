@@ -75,10 +75,9 @@ struct Waiting {
 
     static void glow(void* data) {
         auto& self = *static_cast<Waiting*>(data);
-        int step = 0;
         while (LightEvent_WaitTimeout(&self.done, 250000000)) {
             if (!aptIsActive()) continue;
-            welcome(*self.screen.panel, welcome_data(), Page::Opening, ++step);
+            welcome(*self.screen.panel, welcome_data(), Page::Opening, static_cast<int>((osGetTime() / 250) % 8));
             auto* bottom = reinterpret_cast<uint32_t*>(gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, nullptr, nullptr));
             rotate(bottom, self.screen.panel->data(), kBottom, kBottom);
             GSPGPU_FlushDataCache(bottom, sizeof(Panel));
@@ -87,6 +86,7 @@ struct Waiting {
     }
 
     int open(beyond::App& app, char** args) {
+        cover = Cover::Reading;
         LightEvent_Init(&done, RESET_STICKY);
         Thread worker = threadCreate(glow, this, 16 * 1024, 0x30, 0, false);
         const int code = app.start(5, args);
@@ -95,6 +95,7 @@ struct Waiting {
             threadJoin(worker, UINT64_MAX);
             threadFree(worker);
         }
+        cover = Cover::Waiting;
         return code;
     }
 };

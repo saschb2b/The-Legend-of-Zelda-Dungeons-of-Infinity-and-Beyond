@@ -1,5 +1,5 @@
 // Read the sprite made by Map_UpdateExploredRooms. No room list, hidden rooms or door layer.
-#include "panel.h"
+#include "welcome.h"
 
 #include "library/engine.h"
 #include "script/instance.h"
@@ -13,6 +13,17 @@ void update_panel(Engine& engine) {
     auto& globals = engine.scripts.globals();
     Instance* hud = hud_object >= 0 ? engine.world.first(hud_object) : nullptr;
     Instance* hero = hero_object >= 0 ? engine.world.first(hero_object) : nullptr;
+    Instance* title = !hud && title_object >= 0 ? engine.world.first(title_object) : nullptr;
+    if (cover == Cover::Waiting) {
+        const auto room = static_cast<size_t>(engine.world.room.number);
+        const auto name = room < engine.game.rooms.size() ? engine.game.rooms[room].name : std::string_view{};
+        // Read the title's own fade endpoint. Leaving early for a menu or an adventure always uncovers it.
+        const auto* course = globals.find("NovaTitle_Course");
+        const auto* light = read_member(course, engine.memory.names.number("light"));
+        const double lit = read_number(read_item(light, 1), 0);
+        if (behind_cover(name, title ? read_number(title->find("Time"), lit) : lit, lit)) return;
+        cover = Cover::None;
+    }
     static PanelClock clock;
     static int loaded = 0;
     const auto hide = [] {
@@ -20,7 +31,7 @@ void update_panel(Engine& engine) {
         loaded = 0;
         hide_panel();
     };
-    if (!hud && title_object >= 0 && engine.world.first(title_object)) {
+    if (title) {
         clock.advance(-1);
         loaded = 0;
         return show_legend();

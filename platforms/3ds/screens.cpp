@@ -90,6 +90,23 @@ void ctr::hide_panel() {
 
 void present_flat_surface(SDL_Surface* screen) {
     const bool native = ctr::present_room();
+    // During App::start the launcher owns the lower LCD. Never exchange buffers with it.
+    // Through the initial black frames keep the forest on top and move the diamond below.
+    if (!native && ctr::cover != ctr::Cover::None) {
+        if (ctr::cover == ctr::Cover::Waiting) {
+            static int previous = -1;
+            const int tick = static_cast<int>((osGetTime() / 250) % 8);
+            if (tick != previous || redraw) {
+                ctr::welcome(panel, ctr::welcome_data(), ctr::Page::Opening, tick);
+                present<GFX_BOTTOM>(panel.data(), ctr::kBottom, ctr::kBottom);
+                visible = true;
+                previous = tick;
+                redraw = false;
+            }
+        }
+        gspWaitForVBlank();
+        return;
+    }
     if (!native) present<GFX_TOP>(static_cast<const uint32_t*>(screen->pixels), screen->w, screen->pitch / 4);
     if (redraw) {
         present<GFX_BOTTOM>(panel.data(), ctr::kBottom, ctr::kBottom);

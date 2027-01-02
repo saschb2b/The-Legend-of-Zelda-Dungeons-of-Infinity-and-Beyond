@@ -26,6 +26,9 @@ int main(int argc, char** argv) {
         }
     }
     if (std::all_of(screens.rgba.begin(), screens.rgba.end(), [](uint8_t v) { return v == 0 || v == 255; })) return 1;
+    if (!behind_cover("Room_Init", 0, 0) || !behind_cover("Room_Title", 524, 540) ||
+        behind_cover("Room_Title", 540, 540) || behind_cover("Room_Menu", 524, 540) ||
+        behind_cover("Room_Title", 0, 0)) return 1;
     static Panel panel, before;
     for (int i = 0; i <= static_cast<int>(Page::CannotStart); ++i) {
         const auto page = static_cast<Page>(i);
