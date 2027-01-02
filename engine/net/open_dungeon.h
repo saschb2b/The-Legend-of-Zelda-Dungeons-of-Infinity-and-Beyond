@@ -19,6 +19,7 @@ constexpr unsigned kFloors = 14;
 constexpr unsigned kSecond = 60;
 constexpr unsigned kBackup = 2 * kSecond;
 constexpr unsigned kReturn = 15 * kSecond;
+constexpr unsigned kPatience = 2 * kSecond;
 constexpr unsigned kRecovery = 60 * kSecond;
 constexpr unsigned kPacket = 1100;
 constexpr unsigned kCopy = 1024 * 1024;

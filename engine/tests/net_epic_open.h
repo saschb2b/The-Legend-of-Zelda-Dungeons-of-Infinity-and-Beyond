@@ -239,6 +239,31 @@ inline void open_hard_loss() {
     check(observer.game->stopped && !observer.game->player.serving() && hub.rooms.empty(), "no volunteer, no invented replacement");
 }
 
+// A phone in a pocket. Its player stays in the lobby and on the line, but nothing answers there any more.
+inline void open_sleeper() {
+    OpenHub hub;
+    OpenDevice host(hub), guest(hub), sleeper(hub);
+    host.enter();
+    run_steps(10, {&host});
+    guest.enter();
+    sleeper.enter();
+    run_steps(180, {&host, &guest, &sleeper});
+    auto& player = guest.game->player;
+    check(host.game->player.roster().members.size() == 3 && player.ready() && sleeper.game->player.copy().id, "both guests keep a copy");
+    check(player.ask({dungeon::Act::kBreach, 0, dungeon::kRooms, 9}), "a door");
+    run_steps(60, {&host, &guest});
+    check(!player.answer(), "a second of silence holds the receipt back");
+    run_steps(120, {&host, &guest});
+    check(player.answer() == 1, "then the run goes on without the sleeper");
+    const auto revision = player.roster().revision;
+    run_steps(20 * dungeon::kSecond, {&host, &guest});
+    check(host.game->player.serving() && !host.game->stopped && player.ready() && player.roster().revision == revision,
+          "and it does not end after fifteen seconds");
+    host.gone(sleeper.id);
+    run_steps(180, {&sleeper, &guest});
+    check(sleeper.game->stopped && player.serving() && player.view().routes.count(9), "the sleeper cannot take over, whoever kept up does");
+}
+
 inline void open_boundaries() {
     OpenHub hub;
     OpenDevice host(hub), guest(hub), probe(hub), other(hub);
@@ -312,6 +337,7 @@ inline void open_dungeon() {
     open_privacy();
     open_race();
     open_hard_loss();
+    open_sleeper();
     open_boundaries();
     open_capacity();
     std::puts("Open dungeon SDK mock: consent, occupied rooms, 32 seats, relay, handoff, hard loss and last exit");

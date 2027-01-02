@@ -310,6 +310,57 @@ void public_receipts() {
     check(last.loaded(revision) && !last.loaded(revision + 1), "only a copy for this membership qualifies");
 }
 
+// A phone in a pocket. Its player is still in the lobby, but nothing answers there any more.
+void sleeping_successor() {
+    Lobby lobby;
+    std::array<Peer, 3> players;
+    for (Id i = 1; i <= 3; ++i) lobby.join(i, true);
+    for (Id i = 1; i <= 3; ++i) {
+        players[i - 1].require_all_backups();
+        players[i - 1].notice(lobby, i);
+    }
+    auto& host = players[0];
+    auto& guest = players[1];
+    auto& sleeper = players[2];
+    const auto play = [&](unsigned ticks, bool sleeps) {
+        for (unsigned tick = 0; tick < ticks; ++tick) {
+            if (host.overdue()) {  // the service writes down a new revision for the owner
+                ++lobby.revision;
+                lobby.committed = host.copy().change;
+                for (auto* peer : {&host, &guest}) check(peer->notice(lobby, peer->local()), "the next revision");
+            }
+            for (auto& peer : players) {
+                if (sleeps && &peer == &sleeper) continue;
+                peer.step({kRooms, 30, 30});
+                for (const auto& mail : peer.outgoing) {
+                    if (!sleeps || mail.first != 3) players[mail.first - 1].receive(peer.local(), mail.second);
+                }
+                peer.outgoing.clear();
+            }
+        }
+    };
+    play(12, false);
+    check(guest.ask({Act::kBreach, 0, kRooms, 5}), "a door");
+    play(kPatience / 2, true);
+    check(!guest.answer(), "a second of silence holds the receipt back");
+    play(kPatience, true);
+    check(guest.answer() == 1 && guest.view().routes.count(5), "then the run goes on without the sleeper");
+    for (unsigned door : {6u, 7u}) {
+        check(guest.ask({Act::kBreach, 0, kRooms, door}), "the next door");
+        play(20, true);
+        check(guest.answer() == 1, "nobody waits for a sleeper twice");
+    }
+    play(2 * kReturn, true);
+    check(host.serving() && !host.expired() && guest.ready() && lobby.revision == 4, "for as long as they like");
+    auto taken = lobby;
+    check(taken.promote(1, taken.term, 3) && !sleeper.notice(taken, 3), "a sleeper cannot take over with the old copy");
+    check(sleeper.notice(lobby, 3), "awake again");
+    play(kSecond, false);
+    check(sleeper.ready() && !sleeper.loaded(lobby.revision) && !host.overdue(), "they play, and have no copy yet");
+    play(kRecovery, false);
+    check(sleeper.loaded(lobby.revision) && sleeper.copy().change == host.copy().change && lobby.revision == 4, "later they keep a copy again");
+}
+
 void moving_receipt() {
     Lobby lobby;
     Peer host, buyer, backup;
@@ -471,6 +522,7 @@ int main() {
     fresh_return(true);
     simultaneous();
     public_receipts();
+    sleeping_successor();
     moving_receipt();
     busy_receipts();
     lose_backup(false);
