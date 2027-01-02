@@ -1,7 +1,7 @@
 // The loopback harness is the only program with this script and a test relay.
 // It supplies fresh anonymous players. No saved game or private invitation is loaded.
-function NovaOpen_Fixture(row = 0, willing = true, point = 0) {
-    if (!NovaOpen_Start(row, willing)) throw "open trial needs its isolated service";
+function NovaOpen_Fixture(row = 0, willing = true, point = 0, team = false) {
+    if (!NovaOpen_Start(row, willing, team)) throw "open trial needs its isolated service";
     global.NovaOpenGame.mark = point;
 }
 
@@ -19,6 +19,7 @@ function NovaOpen_Watch() {
         if (!game.matching) NovaOpen_Step();
         return;
     }
+    if (global.NovaOpenFight != undefined) NovaOpen_Fights();
     var point = game[$ "mark"] ?? 0;
     // A single transport test holds the old endpoint for a staged rejoin.
     // All other disconnects take the normal route back to the menu.
@@ -190,6 +191,25 @@ function NovaOpen_Beat() { with (oEnemy) if (RoomIndex == global.CurrentRoomInde
 
 // "call NovaOpen_Minute": so long he stands where he is, and the clock of the host goes on
 function NovaOpen_Minute() { repeat (61 * 60) beyond_open_step(NovaOpen_Room(), round(oLink.x - global.CurrentRoomX), round(oLink.y - global.CurrentRoomY), 0, 0); }
+
+// "call NovaOpen_Fight 1": from here on he strikes the boss whenever it can be struck. With a 0 he only stands there. Every ten steps the game says how much energy is left
+global.NovaOpenFight = undefined;
+function NovaOpen_Fight(strikes) { global.NovaOpenFight = {strikes: strikes, over: false}; }
+
+function NovaOpen_Fights() {
+    var fight = global.NovaOpenFight, frame = oNovaStage.Frame, left = 0, parts = 0;
+    if (fight.over) return;
+    if (fight.strikes && frame mod 10 == 5) with (oEnemy) {
+        if (object_index != oBoss_Armos && object_index != oBoss_Lanmola && object_index != oBoss_Moldorm_Tail && object_index != oBoss_Aghanim) continue;
+        if (Hit_Allowed && Enemy_LinkWeaponHit(object_index == oBoss_Aghanim ? LinkWeaponClass.Bomb : LinkWeaponClass.Sword, 0, id, x, y, 0)) break;
+    }
+    with (oBoss_Armos) if (Energy > 0) { left += Energy; parts++; }
+    with (oBoss_Lanmola_C) for (var i = 0; i < 3; i++) if (!Destroyed[i]) { left += Energy[i]; parts++; }
+    with (oBoss_Moldorm) { left += Energy; parts++; }
+    with (oBoss_Aghanim) { left += Energy; parts++; }
+    fight.over = instance_exists(oBossHeartCrystal) || global.GameBeaten;
+    if (fight.over || frame mod 10 == 0) show_debug_message("[boss] " + string(frame) + " " + string(left) + " " + string(parts) + (fight.over ? " over" : ""));
+}
 
 // "call NovaOpen_Names": how far the nearest enemy in this room is from Link, by what the host knows all of them, and of which pack they are
 function NovaOpen_Names() {
