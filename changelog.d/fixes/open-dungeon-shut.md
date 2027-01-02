@@ -1,0 +1,1 @@
+- **No door locks you in any more.** In an open dungeon, the door of a room that somebody else had just cleared could shut behind you for good. In a room with a single door there was no way out.
