@@ -94,6 +94,15 @@ int main() {
     assert(chip.memory() - before == 4 * (400 * 225 + 2 * 256 * 224));
     assert(chip.width(canvas) == 1600 && chip.height(canvas) == 900);
     assert(chip.width(room) == 1024 && chip.height(room) == 896);
+    // Only the intermediate blur can shrink. Both the finished backdrop and the companion
+    // are read in their own pixels, including touch targets close to the right edge.
+    const size_t pages = chip.memory();
+    const int blur = chip.add_surface(512, 384);
+    assert(chip.width(blur) == 512 && chip.height(blur) == 384);
+    assert((chip.detail(blur) == Graphics::Detail{0.5f, 0.5f}));
+    const int backdrop = chip.add_surface(160, 120), lower = chip.add_surface(320, 240);
+    assert(chip.detail(backdrop) == Graphics::Detail{} && chip.detail(lower) == Graphics::Detail{});
+    assert(chip.memory() - pages == 4 * (256 * 192 + 160 * 120 + 320 * 240));
     const int map = chip.add_surface(256, 256);
     assert(chip.detail(map) == Graphics::Detail{});
     chip.set_blending(false);
@@ -155,5 +164,5 @@ int main() {
     tiles();
     SDL_DestroyRenderer(renderer);
     SDL_FreeSurface(screen);
-    std::puts("3DS: 818752 bytes for three targets, full room and warp crops at 400x240, logical readback, compact tile interiors");
+    std::puts("3DS: 818752 bytes for three targets, 256x192 blur, full LCDs, room and warp crops at 400x240, logical readback, compact tile interiors");
 }

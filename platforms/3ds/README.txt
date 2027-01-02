@@ -32,7 +32,7 @@ Options > Display > HD-2D switches between raised, lit rooms and the flat
 view. Try the flat view if the game runs slowly.
 
 Play on the upper screen with the built-in controls. Tap the map below
-with your stylus to open it on the upper screen. Tap the key below to
+with your stylus to open it on the upper screen. Tap Close below to
 bring it back. Use Items and Gear to equip, use or drop items while
 play continues. For a simple map without touch controls, turn off
 Companion screen in Options > Display.
