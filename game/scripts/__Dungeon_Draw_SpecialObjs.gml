@@ -1199,8 +1199,9 @@ function SpawnTorches(_RoomIndex){
 
 	if(global.ChallengeOptions[ChallengeOption.Darkness] == ChallengeOption_Darkness.NoLights) return false
 
-	//As a switch they need a flame. Whoever has dropped his candle on an earlier floor could never open the doors
-	if(global.Switch_Add && global.Inventory.ItemData[ItemClass.Lamp].Index == -1) return false
+	//As a switch they need a flame. Whoever has dropped his candle on an earlier floor could never open the doors.
+	//In an open dungeon the room is the same for everybody, and the flame of another hero counts as well
+	if(global.Switch_Add && global.NovaOpenGame == undefined && global.Inventory.ItemData[ItemClass.Lamp].Index == -1) return false
 
 	var TorchArray = Room.Template[$ "Sections"][Room.Section_ID][$ "Torches"];
 
@@ -1890,8 +1891,10 @@ function SpawnEnemies(_RoomIndex, _SpecialItem = -1){
 
 			if(_ItemHolding == -1 && CanHoldBonusItem){
 				if(Prob(Chance_EnemyBonusItem)){
+					var _Dice = NovaOpenFloor_Aside();
 					_ItemHolding = Probs_RandomItemClass_Pot(true, false);
 					if(_ItemHolding == ItemClass.Fairy) _ItemHolding = Probs_RandomItemClass_Pot(true, true);
+					NovaOpenFloor_Back(_Dice);
 				}
 			}
 

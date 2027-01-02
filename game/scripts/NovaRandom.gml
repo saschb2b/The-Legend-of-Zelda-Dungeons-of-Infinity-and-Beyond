@@ -244,7 +244,11 @@ function NovaRandom_PrepareFloor(level_index) {
     var run = global.NovaRandom;
     if (run.dungeon_plans == undefined) NovaRandom_BuildPlan();
     random_set_seed(NovaRandom_FloorSeed(run.run_seed, level_index, NovaRandom_Flags(run)));
-    // Reset room template bags and transform order so every racer sees the same floor
+    NovaRandom_RenewBags();
+}
+
+// Reset room template bags and transform order so every racer sees the same floor
+function NovaRandom_RenewBags() {
     for (var c = 0; c < RoomTemplateClasses; c++) {
         var subs = array_length(global.UnusedRoomTemplatesList[c]);
         for (var s = 0; s < subs; s++) ds_list_clear(global.UnusedRoomTemplatesList[c][s]);
