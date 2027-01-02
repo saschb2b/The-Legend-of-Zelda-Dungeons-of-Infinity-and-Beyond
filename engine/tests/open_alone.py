@@ -154,16 +154,16 @@ def hidden(args, root):
 def again(args, root):
     """Two players have beaten everybody in a room, and after a minute they come back. Its enemies are there again, each time at other places. Both games have the same names for them,
     or nobody's blow would reach the other game. They keep them when the players go out and in"""
-    rows = ['160 floor 3', '165 safe 1', '400 room 6', '420 call NovaOpen_Names', '430 call NovaOpen_Beat', '600 room 10', '4400 room 6', '4430 call NovaOpen_Names',
-            '4440 room 10', '4480 room 6', '4500 call NovaOpen_Names']
+    rows = ['160 floor 3', '165 safe 1', '400 room 6', '420 call NovaOpen_Names', '430 call NovaOpen_Beat', '600 room 10', '610 call NovaOpen_Minute', '620 room 6',
+            '660 call NovaOpen_Names', '670 room 10', '690 room 6', '720 call NovaOpen_Names']
     with ThreadPoolExecutor(2) as pool:
         one, two = (dict((int(step), names.split()) for step, names in re.findall(r'(?m)^\[names\] (\d+) ?(.*)$', said))
-                    for said in pool.map(lambda seed: play(args, root, f'again-{seed}', rows, 4520, seed), (42, 6)))
+                    for said in pool.map(lambda seed: play(args, root, f'again-{seed}', rows, 740, seed), (42, 6)))
     assert len(one[420]) == 5 and one[420] == two[420], ('the first pack', one[420], two[420])
-    assert len(one[4430]) >= 3 and all(name.startswith('2:') for name in one[4430] + two[4430]), ('nobody came back', one[4430], two[4430])
-    assert one[4430] == two[4430], ('other names in the other game', one[4430], two[4430])
-    assert one[4500] == one[4430] and two[4500] == two[4430], ('other names after they went out and in', one[4500], two[4500])
-    return f'{len(one[4430])} enemies who came back have the same names for two players'
+    assert len(one[660]) >= 3 and all(name.startswith('2:') for name in one[660] + two[660]), ('nobody came back', one[660], two[660])
+    assert one[660] == two[660], ('other names in the other game', one[660], two[660])
+    assert one[720] == one[660] and two[720] == two[660], ('other names after they went out and in', one[720], two[720])
+    return f'{len(one[660])} enemies who came back have the same names for two players'
 
 
 @trial

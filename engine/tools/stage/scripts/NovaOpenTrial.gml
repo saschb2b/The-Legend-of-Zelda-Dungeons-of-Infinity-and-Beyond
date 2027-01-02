@@ -159,6 +159,9 @@ function NovaOpen_Energy() {
 // "call NovaOpen_Beat": Link has beaten everybody who lives in this room
 function NovaOpen_Beat() { with (oEnemy) if (RoomIndex == global.CurrentRoomIndex) Enemy_Hit_KnockBack(false, Energy); }
 
+// "call NovaOpen_Minute": so long he stands where he is, and the clock of the host goes on
+function NovaOpen_Minute() { repeat (61 * 60) beyond_open_step(NovaOpen_Room(), round(oLink.x - global.CurrentRoomX), round(oLink.y - global.CurrentRoomY), 0, 0); }
+
 // "call NovaOpen_Names": by what the host knows everybody in this room, and of which pack they are
 function NovaOpen_Names() {
     var names = [], text = "[names] " + string(oNovaStage.Frame);

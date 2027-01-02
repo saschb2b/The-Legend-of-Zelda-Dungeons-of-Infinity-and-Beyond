@@ -377,7 +377,7 @@ function NovaOpen_Encounter() {
         place.hit = false;
         place.reported = false;
         if (NovaOpen_IsEmpty(here)) {
-            for (var i = 0; i < array_length(place.kinds); i++) NovaPartyFoes_Come(here, global.CurrentRoom, place.kinds[i]);
+            for (var i = 0; i < array_length(place.kinds); i++) NovaPartyFoes_Come(here, global.Level.Rooms[here], place.kinds[i]);
         }
     }
     NovaOpen_Combat(place);
