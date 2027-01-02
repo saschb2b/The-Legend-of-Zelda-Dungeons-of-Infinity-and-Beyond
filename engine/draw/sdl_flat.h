@@ -61,7 +61,7 @@ private:
     uint32_t next();
     uint32_t colours(uint32_t source, uint32_t table, const std::array<float, 4>& box, float column);
     std::array<Palette, 16> colours_{};
-    SDL_Texture* picture(const Graphics::Texture& texture, bool heart);
+    SDL_Texture* picture(const Graphics::Texture& texture, bool heart, int rows = 0);
     bool target(uint32_t name);
     SDL_Renderer* renderer_ = nullptr;
     bool software_ = false;

@@ -484,13 +484,29 @@ void SdlFlat::trim(size_t limit, [[maybe_unused]] bool keep_letters, std::unique
 // persistent texture before decoding the temporary PNG so freed decode buffers sit at the top
 // of the arena instead of trapping holes below retained pages. Surfaces and script pictures are
 // never evicted.
-SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
+SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart, int rows) {
     Image& image = images_[texture.name];
+#if defined(__3DS__)
+    // Only draws with known UVs can request a prefix of a sheet. Direct reads and the
+    // palette path need the full image. Never shrink it until the cache evicts it.
+    if (image.texture && (image.file.size || !image.alpha.empty())) {
+        const int full = image.alpha.empty() ? texture.height : texture.height / 2;
+        if (image.height < (rows ? rows : full)) {
+#if defined(BEYOND_CTR_GRAPHICS)
+            ctr::discard(image.texture.get());
+#endif
+            image.texture.reset();
+            pages_ -= image.bytes;
+            image.bytes = 0;
+            image.width = image.height = 0;
+        }
+    }
+#endif
     if (image.last != UINT64_MAX) image.last = ++clock_;
     if (image.texture || !image.replaceable()) return image.texture.get();
     const Area size = texture.detail.pixels({0, 0, texture.width, texture.height});
     const int target_w = heart ? size.width * kHearts : size.width;
-    const int target_h = size.height;
+    const int target_h = rows ? rows : size.height;
     const size_t bytes = static_cast<size_t>(target_w) * static_cast<size_t>(target_h) * 4;
     std::unique_ptr<SDL_Texture, Free> reused;
     trim(kBudget - std::min(kBudget, bytes), false, &reused, target_w, target_h, false);
@@ -527,7 +543,7 @@ SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
     }
 #if defined(__3DS__)
     if (!image.alpha.empty()) {
-        if (heart || image.alpha.size() != static_cast<size_t>(target_w) * static_cast<size_t>(target_h)) {
+        if (heart || image.alpha.size() != static_cast<size_t>(target_w) * static_cast<size_t>(size.height)) {
 #if defined(BEYOND_CTR_GRAPHICS)
             ctr::discard(image.texture.get());
 #endif
@@ -569,6 +585,7 @@ SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
     const auto upload = [](void* target, int y, Bytes row) {
         const SDL_Rect box{0, y, static_cast<int>(row.size / 4), 1};
         auto& page_image = *static_cast<Image*>(target);
+        if (y >= page_image.height) return true;
         if (!page_image.glyphs) return !SDL_UpdateTexture(page_image.texture.get(), &box, row.data, static_cast<int>(row.size));
         // sNovaLetters stores coverage in red. The PNG predictor still needs its unmodified row.
         SDL_Color letters[1024];
@@ -576,7 +593,7 @@ SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
         for (int x = 0; x < box.w; ++x) letters[x] = {255, 255, 255, row.data[4 * x]};
         return !SDL_UpdateTexture(page_image.texture.get(), &box, letters, static_cast<int>(row.size));
     };
-    if (streamed && read_png_rows(image.file, target_w, target_h, &image, upload)) {
+    if (streamed && read_png_rows(image.file, target_w, size.height, &image, upload)) {
 #if defined(BEYOND_CTR_GRAPHICS)
         ctr::changed(image.texture.get(), 0, target_h);
 #endif
@@ -840,13 +857,34 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
 
     const auto& texture = graphics.textures_[static_cast<size_t>(state.textures[0])];
     const bool heart = name == "shd_NovaHeart";
+    const bool paletted = pixel && uniform(1)[0] != 0 && uniform(3)[0] > 0;
+    int rows = 0;
+#if defined(__3DS__)
+    // The full alpha sheet or compressed PNG stays available. A 512-square Status sheet
+    // needs only its first 223 rows here, and the common map lettering fits in 320 rows.
+    // Upload more in bands as other sprites and languages need them. Include a filter row.
+    int full = 0;
+    const auto& sheet = images_[texture.name];
+    const bool font = !sheet.alpha.empty();
+    const bool atlas = sheet.file.size && !sheet.glyphs && texture.width == 512 && texture.height == 512;
+    if (!paletted && !heart && (font || atlas)) {
+        full = font ? texture.height / 2 : texture.height;
+        if (sheet.height < full) {
+            float last = 0;
+            for (uint32_t j = 0; j < command.count; ++j) last = std::max(last, source[j].v);
+            const int edge = static_cast<int>(std::ceil(std::min(last, 1.0f) * static_cast<float>(full))) + 1;
+            const int band = font ? 64 : 128;
+            rows = std::min(full, std::max(font ? 320 : 256, (edge + band - 1) & -band));
+        }
+    }
+#endif
     SDL_Texture* image = nullptr;
-    if (pixel && uniform(1)[0] != 0 && uniform(3)[0] > 0) {
+    if (paletted) {
         const auto& palette = graphics.textures_[static_cast<size_t>(state.textures[1])];
         auto painted = texture;
         painted.name = colours(texture.name, palette.name, uniform(2), uniform(3)[0]);
         image = picture(painted, false);
-    } else image = picture(texture, heart);
+    } else image = picture(texture, heart, rows);
     if (!image) return;
     SDL_SetTextureBlendMode(image, blend);
     const bool smooth = name == "shd_NovaSerif" || name == "shd_NovaGlyph" || name == "shd_NovaHeart" || (state.sampling & Graphics::kFiltered);
@@ -877,6 +915,12 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
             }
             vertices_[i] = {point(v.x, v.y), tint, {u, std::clamp(v.v, 0.0f, 1.0f)}};
         }
+#if defined(__3DS__)
+        // Recover the source row before normalising it again. A rounded scale can move a glyph by one pixel.
+        if (rows && sheet.height < full) {
+            for (auto& vertex : vertices_) vertex.tex_coord.y = vertex.tex_coord.y * static_cast<float>(full) / static_cast<float>(sheet.height);
+        }
+#endif
         SDL_Texture* sampled = image;
 #if defined(__3DS__)
         Flash flash;
