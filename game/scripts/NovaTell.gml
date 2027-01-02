@@ -272,7 +272,7 @@ function NovaTell_Arena() {
     var here = global.CurrentRoomIndex;
     if (!TemplateCheck(here, RoomTemplateClass.Other, RoomTemplateClass_Other.Boss) && !TemplateCheck(here, RoomTemplateClass.Other, RoomTemplateClass_Other.Unique, "FinalBoss")) return undefined;
     var arena = {name: "", kind: noone, from: -1, to: 0};
-    switch (global.Level.Index) {
+    switch (NovaRandom_BossAt(global.Level.Index)) {
         case DungeonLevel.CastleJails: arena.name = "armos"; arena.kind = oBoss_Armos; break;
         case DungeonLevel.LanmolasLair: arena.name = "lanmola"; arena.kind = oBoss_Lanmola; break;
         case DungeonLevel.MoldormsLair: arena.name = "moldorm"; arena.kind = oBoss_Moldorm; break;

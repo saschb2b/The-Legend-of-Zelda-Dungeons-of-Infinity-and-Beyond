@@ -1,0 +1,1 @@
+- **A key that somebody else has taken no longer lies around in an open dungeon.** It was still there for you and vanished as soon as you touched it, and the key of one enemy could count several times. Now each key counts once for everybody and is gone everywhere. And if the enemies of a room are beaten already when you come in, their key is still there.

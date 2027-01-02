@@ -1,0 +1,1 @@
+- **Enemies come back to an open dungeon.** A room that has been empty for a minute has its enemies again, as it was meant to be. Everybody's blows on them count together, and none of them appears right next to you.

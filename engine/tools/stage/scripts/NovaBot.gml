@@ -93,6 +93,11 @@ function NovaBot_Level() { return string(global.Level.Index) + (global.SaveLevel
 function NovaBot_Say(text) {
     show_debug_message("[bot] " + NovaBot_Who() + string(global.NovaBot.frame) + " " + text);
 }
+// "as 1 hand" can ask about one hero immediately, even when the bot runs as another.
+function NovaBot_Hand() {
+    var slot = Inventory_NoItemIsEquiped ? undefined : Inventory_EquipedItem;
+    return "on X: " + (slot == undefined ? "nothing" : object_get_name(ObjIndexFromItemClass(slot.ItemClass)) + " " + string(slot.ItemIndex) + ", " + string(slot.Amount) + " of them");
+}
 function NovaBot_Where() {
     return "floor " + NovaBot_Level() + " room " + string(global.CurrentRoomIndex) + " at " + string(round(oLink.x - global.CurrentRoomX)) + "," + string(round(oLink.y - global.CurrentRoomY))
         + " level " + string(oLink.FloorLevel) + " state " + string(oLink.State) + " hearts " + string(LinkHealth) + "/" + string(global.Inventory.ItemData[ItemClass.HeartPiece].Amount)
@@ -263,9 +268,8 @@ function NovaBot_Do(bot, task) {
             return true;
         case "safe": bot.safe = true; return true;
         case "hears": bot.hears = true; return true;
-        case "hand":  // what lies on X
-            var slot = Inventory_NoItemIsEquiped ? undefined : global.Inventory.Bags[global.Inventory.SlotEquiped[0]].Slots[global.Inventory.SlotEquiped[1]];
-            NovaBot_Say("on X: " + (slot == undefined ? "nothing" : object_get_name(ObjIndexFromItemClass(slot.ItemClass)) + " " + string(slot.ItemIndex) + ", " + string(slot.Amount) + " of them"));
+        case "hand":
+            NovaBot_Say(NovaBot_Hand());
             return true;
         case "swing":  // the sword so many times, every so many steps
             var gap = NovaBot_Number(task, 2, 24);

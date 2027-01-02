@@ -1,0 +1,1 @@
+- **A chest opens at the first press in an open dungeon.** It stayed shut if the game was still waiting for another answer. If you left the room a moment too early, it never opened again, and a find that you had just touched was lost. Now both are still yours when you come back.

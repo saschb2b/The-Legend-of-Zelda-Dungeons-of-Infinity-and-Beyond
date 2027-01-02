@@ -1,0 +1,1 @@
+- **Whoever hosts an open dungeon no longer needs a fast line.** An hour into an adventure with four players the host sent about 146 kilobytes every second, and with eight more than 500. Most of it was the same thing again and again. Now it is 7 and 18, so phones and weak lines keep up.

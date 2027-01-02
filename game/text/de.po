@@ -3677,6 +3677,91 @@ msgctxt "menus.setup.restore.detail"
 msgid "Every challenge returns to Hero's Path."
 msgstr "Alle stehen dann wieder auf „Heldenpfad“."
 
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.randomizer"
+msgid "Randomizer"
+msgstr "Randomizer"
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.off"
+msgid "Standard dungeons and items. Customize opens the randomizer."
+msgstr "Normale Dungeons und Gegenstände. „Anpassen“ öffnet den Randomizer."
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.on"
+msgid "Shuffles enemies, bosses and items. Customize changes each rule."
+msgstr "Mischt Gegner, Bosse und Gegenstände. „Anpassen“ ändert jede Regel."
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.custom"
+msgid "Your own mix of randomizer rules. Customize changes each one."
+msgstr "Deine eigene Mischung. „Anpassen“ ändert jede Regel einzeln."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.seed"
+msgid "Run seed"
+msgstr "Start-Seed"
+
+#. Value of Run seed when no fixed 6-digit seed is chosen.
+msgctxt "menus.randomizer.seed.random"
+msgid "Random"
+msgstr "Zufall"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.seed.help"
+msgid "Leave random for a fresh run, or set a seed to share."
+msgstr "Zufall für jeden Lauf, oder einen Seed zum Teilen eingeben."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.enemies"
+msgid "Enemizer"
+msgstr "Enemizer"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.enemies.help"
+msgid "Shuffles enemies across floors with scaled strength."
+msgstr "Mischt Gegner über Ebenen mit angepasster Stärke."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.bosses"
+msgid "Boss shuffle"
+msgstr "Boss-Tausch"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.bosses.help"
+msgid "Swaps bosses across floors 3, 7 and 11."
+msgstr "Tauscht Bosse auf Ebene 3, 7 und 11."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.items"
+msgid "Open items"
+msgstr "Freie Funde"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.items.help"
+msgid "Lifts floor and chest caps so any gear can appear early."
+msgstr "Hebt Ebenen- und Truhenlimits auf, für frühe Ausrüstung."
+
+#. Confirmation dialog on the randomizer page.
+msgctxt "menus.randomizer.restore"
+msgid "Turn randomizer off?"
+msgstr "Randomizer ausschalten?"
+
+#. Confirmation dialog on the randomizer page.
+msgctxt "menus.randomizer.restore.detail"
+msgid "Clears the seed and turns every randomizer rule off."
+msgstr "Löscht den Seed und schaltet alle Randomizer-Regeln aus."
+
+#. Button on the 6-digit seed keypad that applies the typed seed.
+msgctxt "menus.randomizer.seed.save"
+msgid "Use seed"
+msgstr "Übernehmen"
+
+#. Short hint below the 6 digit slots on the seed keypad when empty.
+msgctxt "menus.randomizer.seed.help_pad"
+msgid "Enter up to 6 digits, or leave empty for a random seed."
+msgstr "Bis zu 6 Ziffern eingeben, oder leer für einen Zufalls-Seed."
+
 #. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
 msgctxt "menus.setup.heroes.1"
 msgid "Link"
@@ -5099,10 +5184,12 @@ msgctxt "options.lantern.help"
 msgid "Show your lantern on your belt. Its light stays the same."
 msgstr "Zeigt deine Lampe am Gürtel. Sie leuchtet so oder so gleich hell."
 
+#. Main menu, Options > Game. Optional daily check. Short switch label.
 msgctxt "options.check_updates"
 msgid "Check for updates"
 msgstr "Updates suchen"
 
+#. Main menu, Options > Game. Optional daily check. Explain the network request before the player opts in.
 msgctxt "options.check_updates.help"
 msgid "Ask GitHub once a day from the main menu. You choose when to install."
 msgstr "Im Hauptmenü einmal täglich bei GitHub nachsehen. Du bestimmst, wann du installierst."
@@ -5414,6 +5501,16 @@ msgstr "Vollbild"
 msgctxt "options.full_screen.help"
 msgid "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."
 msgstr "Den ganzen Bildschirm füllen oder in einem Fenster spielen. F11 und Alt+Enter schalten auch um."
+
+#. Short switch label in Options > Display on Android devices with two screens.
+msgctxt "options.companion"
+msgid "Companion screen"
+msgstr "Zweitbildschirm"
+
+#. Help under Companion screen. Three short lines.
+msgctxt "options.companion.help"
+msgid "Show the map and bags on a second screen. Taps change items without pausing. Off frees the screen for other apps."
+msgstr "Zeigt Karte und Taschen auf dem zweiten Bildschirm. Antippen wechselt Gegenstände ohne Pause. Aus gibt ihn für andere Apps frei."
 
 #. Short row label in Options > Display on Android.
 msgctxt "options.rotation"
@@ -6744,6 +6841,11 @@ msgctxt "play.do.save"
 msgid "Save"
 msgstr "Speichern"
 
+#. One word beside the action button on the second display.
+msgctxt "play.do.run"
+msgid "Run"
+msgstr "Rennen"
+
 #. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
 msgctxt "play.do.throw"
 msgid "Throw"
@@ -7461,18 +7563,22 @@ msgctxt "start.preparing.view"
 msgid "Preparing this view. Only the first time takes this long."
 msgstr "Diese Ansicht wird vorbereitet. Nur beim ersten Mal dauert es so lange."
 
+#. Live shader preparation progress on the title or castle stairs
 msgctxt "start.preparing.progress"
 msgid "Preparing graphics · {percent}% ({done} of {all})"
 msgstr "Grafik wird vorbereitet · {percent}% ({done} von {all})"
 
+#. Live warming-up progress after shaders are linked
 msgctxt "start.preparing.warming"
 msgid "Warming up graphics · {percent}% ({done} of {all})"
 msgstr "Grafik wird aufgewärmt · {percent}% ({done} von {all})"
 
+#. Live progress when switching camera or HD-2D quality for the first time
 msgctxt "start.preparing.view_progress"
 msgid "Preparing this view · {percent}% ({done} of {all})"
 msgstr "Diese Ansicht wird vorbereitet · {percent}% ({done} von {all})"
 
+#. Quiet reassurance below the view-preparation progress line
 msgctxt "start.preparing.view.help"
 msgid "Only the first time takes this long."
 msgstr "Nur beim ersten Mal dauert es so lange."
@@ -7507,10 +7613,12 @@ msgctxt "start.prepares.help"
 msgid "Only the first start takes this long."
 msgstr "Nur der erste Start dauert so lange."
 
+#. Below the bar during first-start shader preparation
 msgctxt "start.prepares.count"
 msgid "{percent}% · {done} of {all}"
 msgstr "{percent}% · {done} von {all}"
 
+#. Shown below the bar if a single complex shader takes longer than usual
 msgctxt "start.prepares.still"
 msgid "Still working on complex graphics. Please wait."
 msgstr "Aufwendige Grafik wird noch vorbereitet. Bitte warten."
@@ -7873,8 +7981,12 @@ msgstr "Online spielen?"
 
 #. First main menu. Applies to this device. Three short lines.
 msgctxt "together.summary"
-msgid "Join friends or find a public game.\nChange this anytime in Options."
-msgstr "Mit Freunden oder öffentlich spielen.\nIn den Optionen jederzeit änderbar."
+msgid ""
+"Join friends or find a public game.\n"
+"Change this anytime in Options."
+msgstr ""
+"Mit Freunden oder öffentlich spielen.\n"
+"In den Optionen jederzeit änderbar."
 
 #. Keep solo, local co-op and the home network.
 msgctxt "together.offline"

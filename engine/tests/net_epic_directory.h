@@ -62,7 +62,8 @@ struct OpenDevice {
     std::deque<Letter> inbox;
     std::function<void(User, Status)> status;
     std::function<void()> updated, logout;
-    std::function<void(User)> member, request, interrupt;
+    std::function<void(User)> member, request, interrupt, closed;
+    Result refusal = Result::EOS_Success;  // what somebody hears who sends a packet here
     std::function<void(User, Route)> connected;
 
     template<class Handle> static OpenDevice& device(Handle handle) { return *reinterpret_cast<OpenDevice*>(handle); }
@@ -106,6 +107,14 @@ struct OpenDevice {
     void step() {
         session.step(now += 1.0 / 60);
         if (game) game->step({dungeon::kRooms, 80, 90});
+    }
+
+    // The line between these two times out, and both hear of it.
+    void cut(OpenDevice& other) {
+        accepted.erase(other.id);
+        other.accepted.erase(id);
+        closed(other.id);
+        other.closed(id);
     }
 
     void gone(User successor = nullptr) {
@@ -211,8 +220,21 @@ struct OpenDevice {
             };
             return EOS_NotificationId{8};
         };
-        fake.P2P_AddNotifyPeerConnectionClosed = [](auto, const auto*, auto, auto) { return EOS_NotificationId{9}; };
-        fake.P2P_RemoveNotifyPeerConnectionClosed = [](auto, auto) {};
+        fake.P2P_AddNotifyPeerConnectionClosed = [](auto handle, const auto*, auto context, auto callback) {
+            auto& target = device(handle);
+            target.closed = [context, callback, &target](User who) {
+                EOS_P2P_SocketId socket{EOS_P2P_SOCKETID_API_LATEST, "BeyondOpen"};
+                EOS_P2P_OnRemoteConnectionClosedInfo event{};
+                event.ClientData = context;
+                event.LocalUserId = target.id;
+                event.RemoteUserId = who;
+                event.SocketId = &socket;
+                event.Reason = EOS_EConnectionClosedReason::EOS_CCR_TimedOut;
+                callback(&event);
+            };
+            return EOS_NotificationId{9};
+        };
+        fake.P2P_RemoveNotifyPeerConnectionClosed = [](auto handle, auto) { device(handle).closed = {}; };
         fake.P2P_RemoveNotifyPeerConnectionInterrupted = [](auto handle, auto) { device(handle).interrupt = {}; };
         fake.P2P_RemoveNotifyPeerConnectionEstablished = [](auto handle, auto) { device(handle).connected = {}; };
         fake.P2P_RemoveNotifyPeerConnectionRequest = [](auto handle, auto) { device(handle).request = {}; };
@@ -476,6 +498,7 @@ struct OpenDevice {
             auto& target = device(options->RemoteUserId);
             const auto* bytes = static_cast<const uint8_t*>(options->Data);
             const bool reliable = options->Reliability == EOS_EPacketReliability::EOS_PR_ReliableOrdered;
+            if (target.refusal != Result::EOS_Success) return target.refusal;
             check(ours(options->SocketId) && options->Channel == 4 && options->bDisableAutoAcceptConnection &&
                   !options->bAllowDelayedDelivery && options->DataLengthBytes <= dungeon::kPacket && from.accepted.count(target.id) &&
                   from.relay == Relay::EOS_RC_ForceRelays && (bytes[0] == kPackedState) == reliable, "relay only, no implicit connection");

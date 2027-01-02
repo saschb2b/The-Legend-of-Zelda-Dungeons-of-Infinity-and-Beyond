@@ -69,6 +69,31 @@ def share(mask, half=None):
     return mask.histogram()[255] / (mask.width * mask.height)
 
 
+def four_pictures(given, folder, quality, menu, tell):
+    """The camera in the title and the rain behind the menu at 240 Hz. Every fourth picture must still be the one at 60 Hz."""
+    first, count = (180 if menu else 380), 12
+    size = 320 * 240 * 4
+    name = 'main menu' if menu else 'title'
+
+    def film(between):
+        home = folder / str(between)
+        home.mkdir(parents=True)
+        (home / 'nova-stage.txt').write_text('1 day 5 10\n' + ('2 menu\n' if menu else ''))
+        (home / 'options.ini').write_text(f'[Display]\r\nHD2D="1"\r\nHD2DQuality="{quality}"\r\n')
+        call = [given.program, '--additions', given.pack, '--saves', str(home), '--hidden', '--fast', '--strict', '--seed', '6', '--screen', '320x240',
+                '--steps', str(first + count), '--between', str(between), '--film', f'{first}:{first + count - 1}', '-', given.original]
+        with (home / 'log.txt').open('w') as log:
+            data = subprocess.run(call, check=True, stdout=subprocess.PIPE, stderr=log, timeout=900).stdout
+        if len(data) != count * (between + 1) * size:
+            sys.exit(f'{name}: missing pictures, see {home}/log.txt')
+        return [data[i:i + size] for i in range(0, len(data), size)]
+
+    ordinary, fast = film(0), film(3)
+    moving = sum(len(set(fast[i:i + 4])) == 4 for i in range(0, len(fast), 4))
+    tell(moving == count, f'{name}, quality {quality}: four distinct pictures in {moving} of {count} steps')
+    tell(ordinary == fast[3::4], f'{name}, quality {quality}: every fourth picture matches 60 Hz')
+
+
 def main():
     fill_memory()
     words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -87,6 +112,9 @@ def main():
         print(text if good else f'WRONG {text}', flush=True)
 
     with tempfile.TemporaryDirectory() as passing:
+        for quality in given.quality.split(',') if given.only in (None, 'title') else ():
+            for menu in (False, True):
+                four_pictures(given, Path(given.keep or passing) / f'{"menu" if menu else "title"}, quality {quality}', quality, menu, tell)
         for scene, (_, _, _, jumps, ways) in SCENES.items():
             for quality in given.quality.split(',') if given.only in (None, scene) else ():
                 folder = Path(given.keep or passing) / f'{scene}, quality {quality}'

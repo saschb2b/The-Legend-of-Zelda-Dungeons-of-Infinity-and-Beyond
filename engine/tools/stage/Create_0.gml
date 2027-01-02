@@ -64,6 +64,7 @@ function RunDue() {
 function Run(words) {
     switch (words[1]) {
         case "state": return State();
+        case "hand": return NovaBot_Hand();
         case "seats": return Seats();
         case "looks": return GuestLooks();
         case "join": return JoinSpot();
@@ -885,13 +886,13 @@ function Value(word) {
     return digits != "" && digits == string_replace(string_replace(word, "-", ""), ".", "") ? real(word) : string_replace_all(string_replace_all(word, "_", " "), "|", "\n");
 }
 
-// The middle of every button of the touch screen that is there, in pixels of the game's part of the window
+// The middle of every button of the touch screen that is there, in pixels of the game's part of the window, how wide it is, and whether the last picture had no use for it
 function TouchPlaces() {
     if (!NovaTouch_There()) return "no touch screen";
     var names = ["A", "B", "X", "Y", "L", "R", "SELECT", "START", "STATUS", "pad"], part = NovaTouch_Part();
     for (var i = 0; i < array_length(names); i++) {
         var place = NovaTouch_Place(i);
-        if (place != undefined) names[i] += " " + string(place[0] + place[2] / 2 - part[0]) + " " + string(place[1] + place[3] / 2 - part[1]) + " " + string(place[2]);
+        if (place != undefined) names[i] += " " + string(place[0] + place[2] / 2 - part[0]) + " " + string(place[1] + place[3] / 2 - part[1]) + " " + string(place[2]) + (NovaTouch_IsAway(i) ? " away" : "");
     }
     // Where a page of 400 units lies in it and how many pixels one of them has, so that a finger can be put on what is drawn there
     NovaUI_BeginPage(part[0], part[1], part[2], part[3]);
@@ -1015,8 +1016,9 @@ function MenuState() {
     if (oMenu.Page == "statistics") return "menu " + StatisticsState(oMenu.Statistics);
     var notice = oMenu.Page == "home" && oMenu.Update.notice != "" ? " notice " + oMenu.Update.notice : "";
     return "menu " + oMenu.Page + " row " + string(oMenu.Focus) + (oMenu.Page == "home" ? " " + beyond_in_english(NovaHome_RowName(NovaMenu_HomeRows()[oMenu.Focus])) : "") + (oMenu.Dialog ? " asks row " + string(oMenu.DialogFocus) : "")
-        + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "") + (oMenu.Page == "benchmark" ? " says " + beyond_in_english(global.NovaBenchTold.notice) : "")
-        + (oMenu.Page == "setup" || oMenu.Page == "challenges" ? " with " + DraftState(oMenu.Draft) : "") + " as " + global.Users[global.UserIndex].Name + notice;
+        + (oMenu.Page == "rename" ? " typed " + oMenu.TypedName : "") + (oMenu.Page == "seed" ? " typed " + oMenu.TypedSeed + " cell " + string(oMenu.SeedCell) : "")
+        + (oMenu.Page == "benchmark" ? " says " + beyond_in_english(global.NovaBenchTold.notice) : "")
+        + (oMenu.Page == "setup" || oMenu.Page == "challenges" || oMenu.Page == "randomizer" ? " with " + DraftState(oMenu.Draft) : "") + " as " + global.Users[global.UserIndex].Name + notice;
 }
 // Whoever drags the size of the buttons on the glass sees them over the title
 function BehindState() {
@@ -1025,7 +1027,12 @@ function BehindState() {
     return NovaOptions_Away() < 1 ? "" : (seen ? " over the title" : " over nothing");
 }
 // Hero, gear and the challenges in one word, so that a walk can say that nothing has changed
-function DraftState(draft) { return string(draft.character) + "-" + string(draft.bonus) + "-" + string_join_ext("", draft.challenges); }
+function DraftState(draft) {
+    var base = string(draft.character) + "-" + string(draft.bonus) + "-" + string_join_ext("", draft.challenges);
+    if (!NovaRandom_Any(draft.randomizer)) return base;
+    var r = draft.randomizer;
+    return base + "-r" + string(r.seed) + ":" + string(r.enemies ? 1 : 0) + string(r.bosses ? 1 : 0) + string(r.items ? 1 : 0);
+}
 function StatisticsState(page) { return "statistics " + (page.open ? "list " + string(page.page) : "row " + string(page.focus)); }
 // The board as chess players write it: a square is a letter and a number
 function ChessState() {

@@ -42,6 +42,7 @@ function NovaPicture_InitEach() {
 }
 
 function NovaPicture_Free() {
+    NovaCompanion_Close();
     if (surface_exists(NovaFrame)) surface_free(NovaFrame);
     if (surface_exists(NovaHUD)) surface_free(NovaHUD);
     NovaPicture_FreeEach();
@@ -240,6 +241,8 @@ function NovaPicture_Draw() {
     if (!is_page && !plays) NovaDevice_ShowPlace();
 
     if (!asks && !is_page && !modal && !ends && beyond_net_host() && beyond_party_most_apart() > 2) NovaTogether_DrawKnock();
+
+    if (global.NovaCompanionWanted && NovaCompanion_Here()) NovaCompanion_Draw();
 
     // The guest already sees the room, but may have to wait for the host to leave a doorway.
     if (!asks && beyond_party_apart() && !beyond_net_host() && !NovaParty_Has(beyond_net_place())) {

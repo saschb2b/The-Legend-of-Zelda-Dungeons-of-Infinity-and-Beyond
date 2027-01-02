@@ -1199,8 +1199,9 @@ function SpawnTorches(_RoomIndex){
 
 	if(global.ChallengeOptions[ChallengeOption.Darkness] == ChallengeOption_Darkness.NoLights) return false
 
-	//As a switch they need a flame. Whoever has dropped his candle on an earlier floor could never open the doors
-	if(global.Switch_Add && global.Inventory.ItemData[ItemClass.Lamp].Index == -1) return false
+	//As a switch they need a flame. Whoever has dropped his candle on an earlier floor could never open the doors.
+	//In an open dungeon the room is the same for everybody, and the flame of another hero counts as well
+	if(global.Switch_Add && global.NovaOpenGame == undefined && global.Inventory.ItemData[ItemClass.Lamp].Index == -1) return false
 
 	var TorchArray = Room.Template[$ "Sections"][Room.Section_ID][$ "Torches"];
 
@@ -1648,7 +1649,7 @@ function SpawnEnemies(_RoomIndex, _SpecialItem = -1){
 			//don't add wall-type enemies to list
 			if(Enemy_IsWall(_ObjIndex) || Enemy_IsObstacle(_ObjIndex)) continue;
 
-			if(global.Level.Index == DungeonLevel.LanmolasLair){
+			if(global.Level.Index == DungeonLevel.LanmolasLair || NovaRandom_EnemizerOn()){
 				//if room doesn't have sand, or room has a crystal which they can get stuck in, don't use enemies that emerge from sand
 				if(Enemy_IsUnderground(_ObjIndex)){
 					if(!Room.Sand || Room.SpecialObject == SpecialDungeonObj.Crystal){
@@ -1690,7 +1691,7 @@ function SpawnEnemies(_RoomIndex, _SpecialItem = -1){
 			var _Data = global.EnemyData[_ObjIndex];
 			if(!is_struct(_Data)) continue;
 
-			var EnemyMultiple = _Data.Levels[global.Level.Index];
+			var EnemyMultiple = NovaRandom_EnemizerOn() ? NovaRandom_EnemyWeight(_ObjIndex, global.Level.Index) : _Data.Levels[global.Level.Index];
 			repeat(EnemyMultiple){ //add this amount to the list, higher values mean more likely it will get picked
 				ds_list_add(EnemyList, _ObjIndex);
 			}
@@ -1751,10 +1752,10 @@ function SpawnEnemies(_RoomIndex, _SpecialItem = -1){
 	var WallEnemiesList = ds_list_create();
 	if(!global.SpawnedRollingSpikes && Prob(Chance_SpawnWallEnemies)){
 		if( !((Room.TemplateClass == RoomTemplateClass.Main_Lower && Room.SizeIndex == RoomSize._1x1) || Room.TemplateClass == RoomTemplateClass.Stairs) ){
-			repeat(global.EnemyData[oEnemy_Beamos].Levels[global.Level.Index]){ds_list_add(WallEnemiesList, oEnemy_Beamos)};
-			repeat(global.EnemyData[oEnemy_Cannon].Levels[global.Level.Index]){ds_list_add(WallEnemiesList, oEnemy_Cannon)};
+			repeat(NovaRandom_EnemizerOn() ? NovaRandom_WallWeight(oEnemy_Beamos, global.Level.Index) : global.EnemyData[oEnemy_Beamos].Levels[global.Level.Index]){ds_list_add(WallEnemiesList, oEnemy_Beamos)};
+			repeat(NovaRandom_EnemizerOn() ? NovaRandom_WallWeight(oEnemy_Cannon, global.Level.Index) : global.EnemyData[oEnemy_Cannon].Levels[global.Level.Index]){ds_list_add(WallEnemiesList, oEnemy_Cannon)};
 		}
-		repeat(global.EnemyData[oEnemy_Medusa].Levels[global.Level.Index]){ds_list_add(WallEnemiesList, oEnemy_Medusa)};
+		repeat(NovaRandom_EnemizerOn() ? NovaRandom_WallWeight(oEnemy_Medusa, global.Level.Index) : global.EnemyData[oEnemy_Medusa].Levels[global.Level.Index]){ds_list_add(WallEnemiesList, oEnemy_Medusa)};
 	}
 
 	if(ds_list_size(WallEnemiesList) > 0){
@@ -1890,8 +1891,10 @@ function SpawnEnemies(_RoomIndex, _SpecialItem = -1){
 
 			if(_ItemHolding == -1 && CanHoldBonusItem){
 				if(Prob(Chance_EnemyBonusItem)){
+					var _Dice = NovaOpenFloor_Aside();
 					_ItemHolding = Probs_RandomItemClass_Pot(true, false);
 					if(_ItemHolding == ItemClass.Fairy) _ItemHolding = Probs_RandomItemClass_Pot(true, true);
+					NovaOpenFloor_Back(_Dice);
 				}
 			}
 
@@ -1899,6 +1902,7 @@ function SpawnEnemies(_RoomIndex, _SpecialItem = -1){
 																										ItemHolding : _ItemHolding,
 																										SectionID: Room.Section_ID,
 																										RoomIndex: _RoomIndex});
+			if(NovaRandom_EnemizerOn()) NovaRandom_ScaleEnemy(EnemyInst);
 
 			if(CheckForObjs){
 

@@ -647,9 +647,11 @@ function Dungeon_InitLevel(_LevelIndex){
 
 	Dungeon_Clear();
 	if(global.NovaOpenGame != undefined){
-		random_set_seed(beyond_open_info(NovaOpenField.Run) + _LevelIndex * 65537);
-		DungeonSeq_Init(global.UserIndex);
-	}else NovaStairs_Note(_LevelIndex, false);
+		NovaOpenFloor_Begin(_LevelIndex);
+	}else{
+		NovaStairs_Note(_LevelIndex, false);
+		NovaRandom_PrepareFloor(_LevelIndex);
+	}
 
 	global.Level = new Dungeon_CreateStruct_Level(_LevelIndex);
 
@@ -798,6 +800,7 @@ function Dungeon_InitLevel(_LevelIndex){
 	for(var _RoomListIndex = 0; _RoomListIndex < global.Level.RoomCount; _RoomListIndex++){
 
 		var _RoomIndex = ShuffledRoomIndexesList[| _RoomListIndex];
+		NovaOpenFloor_Room(_LevelIndex, _RoomIndex);
 
 
 		//check if this room's template is a boss room. There may be  up to 3 possible boss rooms, any that don't have the door at pos 6 or 12 should be ignored since those should not be used based on dungeon rotation
@@ -1343,6 +1346,8 @@ function Dungeon_PickTemplateIndex(_LevelIndex, _Class, _Transformation){
 			case DungeonLevel.Mines: return 3
 		}
 	}
+
+	if(NovaRandom_IsOn()) return NovaRandom_DungeonTemplate(_LevelIndex);
 
 	var _Templates = array_length(global.Templates_Dungeon[_Class]);
 

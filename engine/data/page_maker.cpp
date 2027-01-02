@@ -63,6 +63,23 @@ int add_picture(Game& game, const Pixels& sheet, int x, int y, int width, int he
     return add_part(game, page, 0, 0, width, height);
 }
 
+int add_frame(Game& game, const Pixels& sheet, const Game::TextureItem& item) {
+    const int width = item.bound_width, height = item.bound_height;
+    const auto fits = [](int at, int length, int side) { return at >= 0 && length > 0 && at <= side - length; };
+    if (item.source_width != item.target_width || item.source_height != item.target_height ||
+        !fits(item.source_x, item.source_width, sheet.width) || !fits(item.source_y, item.source_height, sheet.height) ||
+        !fits(item.target_x, item.target_width, width) || !fits(item.target_y, item.target_height, height)) return -1;
+    Pixels frame{width, height, {}};
+    frame.rgba.resize(place_of(frame, 0, height));
+    for (int y = 0; y < item.source_height; ++y) {
+        memcpy(frame.rgba.data() + place_of(frame, item.target_x, item.target_y + y),
+               sheet.rgba.data() + place_of(sheet, item.source_x, item.source_y + y), 4 * static_cast<size_t>(item.source_width));
+    }
+    const int page = add_sheet(game, std::move(frame));
+    game.textures.back().apart = false;
+    return add_part(game, page, 0, 0, width, height);
+}
+
 Pixels with_border(const Pixels& sheet, int x, int y, int width, int height, int border_x, int border_y) {
     Pixels result{width + 2 * border_x, height + 2 * border_y, {}};
     result.rgba.resize(place_of(result, 0, result.height));

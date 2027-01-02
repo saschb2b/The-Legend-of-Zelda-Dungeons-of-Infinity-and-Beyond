@@ -3664,6 +3664,91 @@ msgctxt "menus.setup.restore.detail"
 msgid "Every challenge returns to Hero's Path."
 msgstr "כל האתגרים יחזרו לדרך הגיבור."
 
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.randomizer"
+msgid "Randomizer"
+msgstr "אקראי"
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.off"
+msgid "Standard dungeons and items. Customize opens the randomizer."
+msgstr "מבוכים ופריטים רגילים. \"התאמה\" פותח את האפשרויות."
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.on"
+msgid "Shuffles enemies, bosses and items. Customize changes each rule."
+msgstr "מערבב אויבים, בוסים ופריטים. \"התאמה\" משנה כל כלל."
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.custom"
+msgid "Your own mix of randomizer rules. Customize changes each one."
+msgstr "שילוב כללים משלך. \"התאמה\" משנה כל אחד מהם."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.seed"
+msgid "Run seed"
+msgstr "מספר ריצה"
+
+#. Value of Run seed when no fixed 6-digit seed is chosen.
+msgctxt "menus.randomizer.seed.random"
+msgid "Random"
+msgstr "אקראי"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.seed.help"
+msgid "Leave random for a fresh run, or set a seed to share."
+msgstr "אקראי לריצה חדשה, או מספר לשיתוף אותו מבוך."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.enemies"
+msgid "Enemizer"
+msgstr "ערבוב אויבים"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.enemies.help"
+msgid "Shuffles enemies across floors with scaled strength."
+msgstr "מערבב אויבים בין קומות בעוצמה מותאמת."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.bosses"
+msgid "Boss shuffle"
+msgstr "ערבוב בוסים"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.bosses.help"
+msgid "Swaps bosses across floors 3, 7 and 11."
+msgstr "מחליף בוסים בין קומות 3, 7 ו-11."
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.items"
+msgid "Open items"
+msgstr "פריטים חופשיים"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.items.help"
+msgid "Lifts floor and chest caps so any gear can appear early."
+msgstr "מסיר מגבלות קומה ותיבה כדי למצוא ציוד מוקדם."
+
+#. Confirmation dialog on the randomizer page.
+msgctxt "menus.randomizer.restore"
+msgid "Turn randomizer off?"
+msgstr "לכבות את המצב האקראי?"
+
+#. Confirmation dialog on the randomizer page.
+msgctxt "menus.randomizer.restore.detail"
+msgid "Clears the seed and turns every randomizer rule off."
+msgstr "מנקה את המספר ומכבה את כל הכללים."
+
+#. Button on the 6-digit seed keypad that applies the typed seed.
+msgctxt "menus.randomizer.seed.save"
+msgid "Use seed"
+msgstr "החל מספר"
+
+#. Short hint below the 6 digit slots on the seed keypad when empty.
+msgctxt "menus.randomizer.seed.help_pad"
+msgid "Enter up to 6 digits, or leave empty for a random seed."
+msgstr "עד 6 ספרות, או ריק למספר אקראי."
+
 #. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
 msgctxt "menus.setup.heroes.1"
 msgid "Link"
@@ -5404,6 +5489,16 @@ msgctxt "options.full_screen.help"
 msgid "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."
 msgstr "למלא את כל המסך או לשחק בחלון. גם F11 ו-Alt+Enter מחליפים."
 
+#. Short switch label in Options > Display on Android devices with two screens.
+msgctxt "options.companion"
+msgid "Companion screen"
+msgstr "מסך נוסף"
+
+#. Help under Companion screen. Three short lines.
+msgctxt "options.companion.help"
+msgid "Show the map and bags on a second screen. Taps change items without pausing. Off frees the screen for other apps."
+msgstr "מציג את המפה והתיקים במסך נוסף. נגיעה מחליפה חפץ בלי לעצור את המשחק. כיבוי מפנה את המסך ליישומים אחרים."
+
 #. Short row label in Options > Display on Android.
 msgctxt "options.rotation"
 msgid "Rotation"
@@ -6734,6 +6829,11 @@ msgctxt "play.do.save"
 msgid "Save"
 msgstr "לשמור"
 
+#. One word beside the action button on the second display.
+msgctxt "play.do.run"
+msgid "Run"
+msgstr "ריצה"
+
 #. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
 msgctxt "play.do.throw"
 msgid "Throw"
@@ -7869,8 +7969,12 @@ msgstr "לשחק ברשת?"
 
 #. First main menu. Applies to this device. Three short lines.
 msgctxt "together.summary"
-msgid "Join friends or find a public game.\nChange this anytime in Options."
-msgstr "אפשר להצטרף לחברים או למשחק ציבורי.\nאפשר לשנות זאת באפשרויות."
+msgid ""
+"Join friends or find a public game.\n"
+"Change this anytime in Options."
+msgstr ""
+"אפשר להצטרף לחברים או למשחק ציבורי.\n"
+"אפשר לשנות זאת באפשרויות."
 
 #. Keep solo, local co-op and the home network.
 msgctxt "together.offline"

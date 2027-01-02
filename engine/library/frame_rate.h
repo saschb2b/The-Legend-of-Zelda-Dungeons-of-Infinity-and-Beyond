@@ -41,7 +41,7 @@ private:
         double seconds = 0;
         bool is_late = false;
     };
-    static constexpr int kKept = 600;  // pictures: two seconds of a display with 300 Hz
+    static constexpr int kKept = 1000;  // pictures: two seconds of a display with 500 Hz
     const Picture& before(int count) const { return pictures_[static_cast<size_t>((newest_ + kKept - count) % kKept)]; }
     void count();
 

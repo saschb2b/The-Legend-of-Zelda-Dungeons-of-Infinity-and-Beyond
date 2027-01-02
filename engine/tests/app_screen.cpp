@@ -119,6 +119,35 @@ void check_every_pixel() {
     check(rig.screen.show_again() && rig.look_into(0) == drawn, "and so it does when it is shown again");
 }
 
+void check_companion() {
+    Rig rig("0");
+    if (!rig.ready) return;
+    rig.screen.keep(true);
+    rig.screen.begin();
+    rig.draw();
+    const Pixels upper = rig.screen.read();
+    // A script surface begins at the top. Its first row is green and the last is blue.
+    Companion& lower = rig.window.companion;
+    lower.width = kWidth;
+    lower.height = kHeight;
+    const uint8_t rows[] = {0, 255, 0, 255, 0, 0, 255, 255};
+    uint32_t texture = 0;
+    rig.gl.GenTextures(1, &texture);
+    rig.gl.BindTexture(gl::kTexture2D, texture);
+    rig.gl.TexImage2D(gl::kTexture2D, 0, static_cast<int>(gl::kRgba), 1, 2, 0, gl::kRgba, gl::kByte, rows);
+    rig.gl.TexParameteri(gl::kTexture2D, gl::kMinFilter, gl::kNearest);
+    rig.gl.TexParameteri(gl::kTexture2D, gl::kMagFilter, gl::kNearest);
+    lower.texture = texture;
+    SDL_setenv("BEYOND_TEST_COMPANION", "1", 1);
+    const Pixels picture = rig.screen.read();
+    check(picture.rgba[1] == 255 && picture.rgba[picture.rgba.size() - 2] == 255, "the second display is the right way up");
+    SDL_setenv("BEYOND_TEST_COMPANION", "upper", 1);
+    check(rig.screen.read().rgba == upper.rgba, "the two displays have separate pictures");
+    rig.screen.show();
+    check(lower.texture == 0, "the next picture needs a new surface from the game");
+    rig.gl.DeleteTextures(1, &texture);
+}
+
 void check_not_kept() {
     Rig rig("0");
     if (!rig.ready) return;
@@ -137,6 +166,7 @@ int main(int, char**) {
     check_not_kept();
     check_repeated();
     check_every_pixel();
+    check_companion();
     SDL_Quit();
     return result();
 }

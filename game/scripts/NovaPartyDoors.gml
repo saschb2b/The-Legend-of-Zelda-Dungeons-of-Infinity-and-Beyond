@@ -262,9 +262,12 @@ function NovaPartyDoors_WalkIn() {
     }
 }
 
+// Whether somebody else can do something in a room while he is at its door. In an open dungeon, too, although nobody there is of his party
+function NovaPartyDoors_IsShared() { return NovaParty_IsOn() || global.NovaOpenGame != undefined; }
+
 // He comes through a door that is just shutting behind his friend. Then it stays open, that one has no more to wait for, and it shuts behind him
 function NovaPartyDoors_HoldsOpen(door) {
-    if (!NovaParty_IsOn() || !door.Close || !NovaParty_Has(door.NovaShutBy)) return false;
+    if (!NovaPartyDoors_IsShared() || !door.Close || (NovaParty_IsOn() && !NovaParty_Has(door.NovaShutBy))) return false;
     door.Close = false;
     door.DoorChangeAniFrame = 0;
     var before = beyond_party_turn(door.NovaShutBy);
@@ -277,11 +280,11 @@ function NovaPartyDoors_HoldsOpen(door) {
 // Whatever kept this room shut is over: its last enemy is beaten, or somebody has found the switch. One of us may be on his way into it still. Then nothing would
 // ever open the door again that shuts behind him, so from now on none does
 function NovaPartyDoors_Open(room_index) {
-    if (!NovaParty_IsOn()) return;
+    if (!NovaPartyDoors_IsShared()) return;
     global.Level.Rooms[room_index].NovaOpen = true;
     with (oDoor) if (RoomIndex == room_index && NovaPartyDoors_HoldsOpen(id)) Open = true;
 }
-function NovaPartyDoors_StaysOpen(door) { return NovaParty_IsOn() && (global.Level.Rooms[door.RoomIndex][$ "NovaOpen"] ?? false); }
+function NovaPartyDoors_StaysOpen(door) { return NovaPartyDoors_IsShared() && (global.Level.Rooms[door.RoomIndex][$ "NovaOpen"] ?? false); }
 
 // Whether this friend is on the same way through the same door
 function NovaPartyDoors_IsFollowed(friend) {

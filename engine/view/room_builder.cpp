@@ -509,7 +509,7 @@ bool RoomBuilder::add_to_walls() {
     if (at >= model.doorways.size()) return false;
     // The last stair opens onto the round platform. An eye behind the player would see the blank back of the lintel.
     if (model.floor == 13 && model.index == 0 && model.doorways[at].door.down > 0) return true;
-    add_doorway(*props_, model.doorways[at], model.relief);
+    add_doorway(*props_, model.doorways[at], model.relief, level_.is_dark(model.index));
     return true;
 }
 

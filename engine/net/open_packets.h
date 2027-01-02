@@ -65,8 +65,31 @@ struct Read {
     }
 };
 
+// What is new in the later one of two checkpoints. Both are rows of numbers, most of them stay the same and a few come in between.
+// Empty if a whole one is shorter. The second function puts it into the earlier one, and is empty if it does not fit.
+Packet changes(const Packet& before, const Packet& after);
+Packet renewed(const Packet& before, const Packet& changes);
+
+// A recipient's last confirmed room. While a newer checkpoint is in flight,
+// refresh only the tick and the positions of people already visible here.
+class RoomView {
+public:
+    void capture(const Run& run, const Membership& roster, Id who);
+    size_t max_bytes() const { return 4 + fields_.data.size() + 16 * figures_.size(); }
+    Packet packet(const Run& run, Id who) const;
+
+private:
+    struct Figure {
+        Id who;
+        Pose pose;
+    };
+    Write fields_;
+    std::vector<Figure> figures_;
+    uint32_t room_ = 0, arena_ = 0;
+};
+
 struct View {
-    uint32_t tick = 0, last = 0, accepted = 0, room = 0, pack = 0, keys = 0;
+    uint32_t tick = 0, last = 0, accepted = 0, room = 0, pack = 0, keys = 0, arena = 0;
     bool cleared = false;
     std::map<Id, Pose> others;
     std::map<uint32_t, uint32_t> wounds;

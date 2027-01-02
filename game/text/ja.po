@@ -3580,6 +3580,91 @@ msgctxt "menus.setup.restore.detail"
 msgid "Every challenge returns to Hero's Path."
 msgstr "すべて「勇者の道」の条件に戻ります。"
 
+#. The page on which a new adventure is put together.
+msgctxt "menus.setup.randomizer"
+msgid "Randomizer"
+msgstr "ランダム化"
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.off"
+msgid "Standard dungeons and items. Customize opens the randomizer."
+msgstr "通常のダンジョンと道具です。「変更」でランダム設定を開きます。"
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.on"
+msgid "Shuffles enemies, bosses and items. Customize changes each rule."
+msgstr "敵・ボス・道具を混ぜます。「変更」でひとつずつ選べます。"
+
+#. "Customize" is the word beside its button (menus.hint.customize)
+msgctxt "menus.setup.help.randomizer.custom"
+msgid "Your own mix of randomizer rules. Customize changes each one."
+msgstr "自分で選んだランダム設定です。「変更」でひとつずつ選べます。"
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.seed"
+msgid "Run seed"
+msgstr "シード値"
+
+#. Value of Run seed when no fixed 6-digit seed is chosen.
+msgctxt "menus.randomizer.seed.random"
+msgid "Random"
+msgstr "おまかせ"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.seed.help"
+msgid "Leave random for a fresh run, or set a seed to share."
+msgstr "毎回おまかせか、番号で同じ冒険を共有できます。"
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.enemies"
+msgid "Enemizer"
+msgstr "敵シャッフル"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.enemies.help"
+msgid "Shuffles enemies across floors with scaled strength."
+msgstr "階をこえて敵を混ぜ、強さを階に合わせます。"
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.bosses"
+msgid "Boss shuffle"
+msgstr "ボス入替"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.bosses.help"
+msgid "Swaps bosses across floors 3, 7 and 11."
+msgstr "3・7・11階のボスを入れ替えます。"
+
+#. The page that configures the randomizer for a new adventure.
+msgctxt "menus.randomizer.items"
+msgid "Open items"
+msgstr "道具開放"
+
+#. Help text on the randomizer page.
+msgctxt "menus.randomizer.items.help"
+msgid "Lifts floor and chest caps so any gear can appear early."
+msgstr "階や宝箱の制限を解除し、最初から装備が出ます。"
+
+#. Confirmation dialog on the randomizer page.
+msgctxt "menus.randomizer.restore"
+msgid "Turn randomizer off?"
+msgstr "ランダム化をオフにしますか？"
+
+#. Confirmation dialog on the randomizer page.
+msgctxt "menus.randomizer.restore.detail"
+msgid "Clears the seed and turns every randomizer rule off."
+msgstr "番号を消してすべての設定をオフに戻します。"
+
+#. Button on the 6-digit seed keypad that applies the typed seed.
+msgctxt "menus.randomizer.seed.save"
+msgid "Use seed"
+msgstr "決定"
+
+#. Short hint below the 6 digit slots on the seed keypad when empty.
+msgctxt "menus.randomizer.seed.help_pad"
+msgid "Enter up to 6 digits, or leave empty for a random seed."
+msgstr "6けたまで入力。空のままなら毎回おまかせになります。"
+
 #. The heroes to choose from: a person or an animal in Link's clothes, each as a heading below its picture
 msgctxt "menus.setup.heroes.1"
 msgid "Link"
@@ -4999,10 +5084,12 @@ msgctxt "options.lantern.help"
 msgid "Show your lantern on your belt. Its light stays the same."
 msgstr "持っているカンテラを腰に下げます。明るさは変わりません。"
 
+#. Main menu, Options > Game. Optional daily check. Short switch label.
 msgctxt "options.check_updates"
 msgid "Check for updates"
 msgstr "更新を確認"
 
+#. Main menu, Options > Game. Optional daily check. Explain the network request before the player opts in.
 msgctxt "options.check_updates.help"
 msgid "Ask GitHub once a day from the main menu. You choose when to install."
 msgstr "メインメニューで1日1回、GitHubに更新があるか確認します。インストールするタイミングは自分で選べます。"
@@ -5314,6 +5401,16 @@ msgstr "全画面表示"
 msgctxt "options.full_screen.help"
 msgid "Fill the whole screen or play in a window. F11 and Alt+Enter switch as well."
 msgstr "全画面とウィンドウを切り替えます。F11やAlt+Enterでも切り替えられます。"
+
+#. Short switch label in Options > Display on Android devices with two screens.
+msgctxt "options.companion"
+msgid "Companion screen"
+msgstr "サブ画面"
+
+#. Help under Companion screen. Three short lines.
+msgctxt "options.companion.help"
+msgid "Show the map and bags on a second screen. Taps change items without pausing. Off frees the screen for other apps."
+msgstr "もう一つの画面に地図と袋を表示します。プレイを止めずにタッチでアイテムを切り替えられます。オフにすると他のアプリで使えます。"
 
 #. Short row label in Options > Display on Android.
 msgctxt "options.rotation"
@@ -6617,6 +6714,11 @@ msgctxt "play.do.save"
 msgid "Save"
 msgstr "セーブ"
 
+#. One word beside the action button on the second display.
+msgctxt "play.do.run"
+msgid "Run"
+msgstr "走る"
+
 #. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
 msgctxt "play.do.throw"
 msgid "Throw"
@@ -7334,18 +7436,22 @@ msgctxt "start.preparing.view"
 msgid "Preparing this view. Only the first time takes this long."
 msgstr "この表示の準備中です。時間がかかるのは初回だけです。"
 
+#. Live shader preparation progress on the title or castle stairs
 msgctxt "start.preparing.progress"
 msgid "Preparing graphics · {percent}% ({done} of {all})"
 msgstr "描画の準備中　{percent}%（{done}/{all}）"
 
+#. Live warming-up progress after shaders are linked
 msgctxt "start.preparing.warming"
 msgid "Warming up graphics · {percent}% ({done} of {all})"
 msgstr "描画の試運転中　{percent}%（{done}/{all}）"
 
+#. Live progress when switching camera or HD-2D quality for the first time
 msgctxt "start.preparing.view_progress"
 msgid "Preparing this view · {percent}% ({done} of {all})"
 msgstr "表示の準備中　{percent}%（{done}/{all}）"
 
+#. Quiet reassurance below the view-preparation progress line
 msgctxt "start.preparing.view.help"
 msgid "Only the first time takes this long."
 msgstr "時間がかかるのは初回だけです。"
@@ -7380,10 +7486,12 @@ msgctxt "start.prepares.help"
 msgid "Only the first start takes this long."
 msgstr "こんなに時間がかかるのは初回だけです。"
 
+#. Below the bar during first-start shader preparation
 msgctxt "start.prepares.count"
 msgid "{percent}% · {done} of {all}"
 msgstr "{percent}% · {done} / {all}"
 
+#. Shown below the bar if a single complex shader takes longer than usual
 msgctxt "start.prepares.still"
 msgid "Still working on complex graphics. Please wait."
 msgstr "複雑な描画を準備しています。もう少しお待ちください。"

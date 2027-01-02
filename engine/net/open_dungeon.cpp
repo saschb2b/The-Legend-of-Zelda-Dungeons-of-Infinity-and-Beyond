@@ -69,21 +69,54 @@ void Run::reconcile(const Membership& roster) {
         *this = {};
         id = roster.run;
     }
-    for (const auto& entry : roster.members) heroes.try_emplace(entry.first);
+    for (const auto& entry : roster.members) {
+        // The same person comes back under the same number, but with a new adventure. What the last one
+        // took, bought or did would refuse it everything, and a hero who fell then could not even walk.
+        auto& hero = heroes[entry.first];
+        if (hero.visit == entry.second.visit) continue;
+        hero = {};
+        hero.visit = entry.second.visit;
+    }
     for (auto it = arenas.begin(); it != arenas.end();) {
+        const auto arena = it->first;
         auto& group = it->second;
         for (auto member = group.begin(); member != group.end();) {
-            if (roster.members.count(*member)) ++member;
-            else {
-                auto& leaving = heroes.at(*member);
-                leaving.arena = 0;
-                leaving.contributed = leaving.inviting = false;
-                member = group.erase(member);
+            auto& hero = heroes.at(*member);
+            if (roster.members.count(*member) && hero.arena == arena) {
+                ++member;
+                continue;
             }
+            hero.arena = 0;
+            hero.contributed = hero.inviting = hero.won = false;
+            member = group.erase(member);
         }
-        if (group.empty()) it = arenas.erase(it);
-        else ++it;
+        ++it;
+        settle(arena);
     }
+}
+
+// Takes somebody out of his fight.
+void Run::part(Id who) {
+    auto& hero = heroes.at(who);
+    const auto arena = hero.arena;
+    if (!arena) return;
+    hero.arena = 0;
+    hero.contributed = hero.inviting = hero.won = false;
+    arenas.at(arena).erase(who);
+    settle(arena);
+}
+
+// A fight is over for the whole group at once, when the boss of each of them has fallen. Until then the first
+// victors belong to it, so they and those who still fight see each other.
+void Run::settle(uint32_t arena) {
+    const auto group = arenas.at(arena);
+    if (std::any_of(group.begin(), group.end(), [&](Id who) { return !heroes.at(who).won; })) return;
+    for (auto who : group) {
+        auto& hero = heroes.at(who);
+        hero.arena = 0;
+        hero.contributed = hero.inviting = hero.won = false;
+    }
+    arenas.erase(arena);
 }
 
 void Run::step(const Membership& roster) {
@@ -107,13 +140,7 @@ bool Run::move(Id who, Pose pose) {
     auto& hero = found->second;
     if (hero.down || hero.finished) return false;
     if (hero.pose.floor() != pose.floor()) hero.landing = pose.room;
-    if (hero.arena && hero.pose.room != pose.room) {
-        auto& group = arenas.at(hero.arena);
-        group.erase(who);
-        if (group.empty()) arenas.erase(hero.arena);
-        hero.arena = 0;
-        hero.contributed = hero.inviting = false;
-    }
+    if (hero.pose.room != pose.room) part(who);
     hero.pose = pose;
     return true;
 }
@@ -136,9 +163,11 @@ bool Run::apply(Id who, const Action& action) {
 bool Run::perform(Id who, Hero& hero, const Action& action) {
     const auto floor = hero.pose.floor();
     const auto place = source(action.room, action.spot);
-    const auto claim = place | (static_cast<uint64_t>(action.kind) << 48);
+    auto claim = place | (static_cast<uint64_t>(action.kind) << 48);
+    if (action.kind == Act::kDrop) claim |= uint64_t{action.item & 255u} << 52;  // two finds can lie on the same spot
     auto& room = rooms[action.room];
-    if (action.kind == Act::kKey || action.kind == Act::kDrop || action.kind == Act::kChest || action.kind == Act::kSale) {
+    // The key of a room has no place: it lies elsewhere in every player's game
+    if (action.kind == Act::kDrop || action.kind == Act::kChest || action.kind == Act::kSale) {
         const Pose source_pose{action.room, action.spot % 2048, action.spot / 2048};
         if (!source_pose.valid() || !near(hero.pose, source_pose)) return false;
     }
@@ -162,22 +191,26 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
     case Act::kSale:
     case Act::kChest:
     case Act::kDrop: {
+        // Stock and price are personal: what somebody owns, a coupon or a curse changes both. Rupees also
+        // come out of chests, where nobody asks the host. So only the player's own game knows what it can pay.
         if (hero.claims.count(claim) || !action.quantity || action.quantity > 9999 || action.item > 65535 ||
-            action.cost > hero.purse || (action.kind != Act::kSale && action.cost)) return false;
-        const auto offer = offers.emplace(claim, Offer{action.item, action.quantity, action.cost}).first->second;
-        if (offer.item != action.item || offer.quantity != action.quantity || offer.cost != action.cost) return false;
-        if (offer.item != 40 && hero.bag[offer.item] > 65535 - offer.quantity) return false;
+            (action.kind != Act::kSale && action.cost)) return false;
+        // Each ordinary key that somebody buys goes on the floor ring.
+        const bool key = action.kind == Act::kSale && (action.item & 255u) == 20;  // ItemClass.Key
+        if (!key && action.item != 40 && hero.bag[action.item] > 65535 - action.quantity) return false;
         hero.claims.insert(claim);
-        hero.purse -= offer.cost;
-        if (offer.item == 40) hero.purse += offer.quantity;  // ItemClass.Rupee
-        else hero.bag[offer.item] += offer.quantity;
+        hero.purse -= std::min(hero.purse, action.cost);
+        if (key) ++keys[floor];
+        else if (action.item == 40) hero.purse += action.quantity;  // ItemClass.Rupee
+        else hero.bag[action.item] += action.quantity;
         return true;
     }
     case Act::kTorch:
         room.helped.insert(who);
         return room.flames.insert(action.spot).second;
     case Act::kHit:
-        if (!hero.arena && room.cleared) return false;
+        // Foes that hide need not fall before a room is cleared. So somebody can still be fought there.
+        if (!hero.arena && room.cleared && !action.quantity) return false;
         if (action.quantity) {
             // The pack number rejects an attack that was still in flight at respawn.
             if (action.cost != room.pack || action.item == 0 || action.item > 65535 * 256 || action.quantity > action.item) return false;
@@ -196,36 +229,37 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
     case Act::kArena: {
         // A zero asks for company. A solo attempt uses the player's own alias and
         // never accepts another player, including after a change of host.
-        if (hero.arena) return false;
-        Id leader = action.spot;
-        const auto free = [&](Id candidate) {
-            return arenas.count(candidate) && arenas.at(candidate).count(candidate) && arenas.at(candidate).size() < 4 &&
-                   heroes.at(candidate).inviting && heroes.at(candidate).pose.room == action.room;
-        };
-        if (!leader) {
-            for (const auto& group : arenas) if (free(group.first)) { leader = group.first; break; }
-            if (!leader) leader = who;
+        if (hero.arena || (action.spot && action.spot != who)) return false;
+        auto group = action.spot ? arenas.end() : std::find_if(arenas.begin(), arenas.end(), [&](const auto& entry) {
+            return entry.second.size() < 4 && std::any_of(entry.second.begin(), entry.second.end(), [&](Id member) {
+                return heroes.at(member).inviting && heroes.at(member).pose.room == action.room;
+            });
+        });
+        if (group == arenas.end()) {
+            // A group goes on without the one who began it, under the same number. He may begin another one meanwhile.
+            Id name = who;
+            while (arenas.count(name)) ++name;
+            room.wounds.erase(room.wounds.lower_bound(source(name, 0)), room.wounds.upper_bound(source(name, UINT32_MAX)));
+            group = arenas.emplace(name, std::set<Id>{}).first;
         }
-        if (leader == who ? arenas.count(leader) != 0 : !free(leader)) return false;
-        if (leader == who) {
-            room.wounds.erase(room.wounds.lower_bound(source(leader, 0)), room.wounds.upper_bound(source(leader, UINT32_MAX)));
-        }
-        arenas[leader].insert(who);
-        hero.arena = leader;
+        group->second.insert(who);
+        hero.arena = group->first;
         hero.inviting = !action.spot;
         hero.contributed = false;
         return true;
     }
     case Act::kWon: {
         if (!hero.arena || !hero.contributed || (floor != 3 && floor != 7 && floor != 11 && floor != 13)) return false;
-        const auto arena = hero.arena;
-        for (auto player : arenas.at(arena)) {
+        // The boss of each of the others falls a moment later. Until then they need to know how much
+        // energy it has lost, but nobody can join them any more.
+        for (auto player : arenas.at(hero.arena)) {
             auto& friend_hero = heroes.at(player);
             if (friend_hero.contributed) friend_hero.crystals |= 1u << floor;
-            friend_hero.arena = 0;
-            friend_hero.contributed = friend_hero.inviting = false;
+            friend_hero.inviting = false;
         }
-        arenas.erase(arena);
+        hero.contributed = false;
+        hero.won = true;
+        settle(hero.arena);
         return true;
     }
     case Act::kFall: {
@@ -237,7 +271,7 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
         for (auto member : group) {
             auto& fallen = heroes.at(member);
             fallen.arena = 0;
-            fallen.down = fallen.inviting = fallen.contributed = false;
+            fallen.down = fallen.inviting = fallen.contributed = fallen.won = false;
             fallen.pose.room = fallen.landing;
         }
         arenas.erase(attempt);
@@ -254,6 +288,7 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
     }
     case Act::kFinish:
         if (floor != 13 || hero.crystals != ((1u << 3) | (1u << 7) | (1u << 11) | (1u << 13))) return false;
+        part(who);
         hero.finished = true;
         return true;
     case Act::kCount:

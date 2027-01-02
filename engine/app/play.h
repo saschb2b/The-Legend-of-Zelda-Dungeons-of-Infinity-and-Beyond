@@ -118,6 +118,7 @@ public:
     bool draw_again(double much);
     // Whether the HD-2D view shows rooms, whether something can glide there now, and how many seconds a picture of them should take, 0 if nobody knows.
     bool has_rooms() const;
+    bool shows_title() const;
     bool fills_window() const;
     bool glides() const;
     bool draw_less();  // where there is no time for all pictures (HdView)

@@ -17,6 +17,7 @@ Packet Run::checkpoint() const {
     for (const auto& entry : heroes) {
         const auto& hero = entry.second;
         out.put(entry.first);
+        out.put(hero.visit);
         out.pose(hero.pose);
         out.put(hero.last);
         out.put(hero.accepted);
@@ -28,6 +29,7 @@ Packet Run::checkpoint() const {
         out.put(hero.finished);
         out.put(hero.inviting);
         out.put(hero.contributed);
+        out.put(hero.won);
         out.list(hero.claims);
         out.put(static_cast<uint32_t>(hero.bag.size()));
         for (const auto& item : hero.bag) {
@@ -48,13 +50,6 @@ Packet Run::checkpoint() const {
             out.wide(damage.first);
             out.put(damage.second);
         }
-    }
-    out.put(static_cast<uint32_t>(offers.size()));
-    for (const auto& entry : offers) {
-        out.wide(entry.first);
-        out.put(entry.second.item);
-        out.put(entry.second.quantity);
-        out.put(entry.second.cost);
     }
     out.put(static_cast<uint32_t>(arenas.size()));
     for (const auto& entry : arenas) {
@@ -78,6 +73,7 @@ bool Run::load(const Packet& packet) {
         const auto who = in.get();
         if (!who || trial.heroes.count(who)) return false;
         auto& hero = trial.heroes[who];
+        hero.visit = in.get();
         hero.pose = in.pose();
         hero.last = in.get();
         hero.accepted = in.get();
@@ -89,6 +85,7 @@ bool Run::load(const Packet& packet) {
         hero.finished = in.get() != 0;
         hero.inviting = in.get() != 0;
         hero.contributed = in.get() != 0;
+        hero.won = in.get() != 0;
         if (hero.accepted > hero.last || hero.landing >= kFloors * kRooms) return false;
         in.list(hero.claims);
         for (auto left = in.count(65536); left && in.good; --left) {
@@ -112,14 +109,9 @@ bool Run::load(const Packet& packet) {
             if (!amount || !room.wounds.emplace(key, amount).second) return false;
         }
     }
-    for (auto n = in.count(); n && in.good; --n) {
-        const auto place = in.wide();
-        Offer offer{in.get(), in.get(), in.get()};
-        if (!trial.offers.emplace(place, offer).second) return false;
-    }
     for (auto n = in.count(kSeats); n && in.good; --n) {
         const auto leader = in.get();
-        if (!leader || !trial.heroes.count(leader) || trial.arenas.count(leader)) return false;
+        if (!leader || trial.arenas.count(leader)) return false;
         auto& group = trial.arenas[leader];
         in.list(group, 4);
         for (auto who : group) if (!trial.heroes.count(who) || trial.heroes.at(who).arena != leader) return false;
@@ -133,19 +125,78 @@ bool Run::load(const Packet& packet) {
     return true;
 }
 
-Packet Run::view(const Membership& roster, Id who) const {
-    const auto& mine = heroes.at(who);
-    const auto where = mine.pose.room;
+Packet changes(const Packet& before, const Packet& after) {
+    constexpr size_t kSame = 4, kAhead = 48;  // so many equal numbers join the two again, and so far it looks for them
+    const Bytes old{before.data(), before.size()}, now{after.data(), after.size()};
+    const size_t had = before.size() / 4, has = after.size() / 4;
+    const auto equal = [&](size_t i, size_t j) { return old.u32(i * 4) == now.u32(j * 4); };
+    const auto joins = [&](size_t i, size_t j) {
+        if (i > had || j > has) return false;
+        for (size_t n = 0; n < kSame; ++n, ++i, ++j) {
+            if (i == had || j == has) return i == had && j == has;
+            if (!equal(i, j)) return false;
+        }
+        return true;
+    };
     Write out;
-    out.put(tick);
+    for (size_t i = 0, j = 0; i < had || j < has;) {
+        size_t keep = 0;
+        while (i + keep < had && j + keep < has && equal(i + keep, j + keep)) ++keep;
+        i += keep;
+        j += keep;
+        size_t drop = had - i, add = has - j;
+        for (size_t far = 1, found = 0; far <= kAhead && !found; ++far) {
+            for (size_t less = 0; less <= far && !found; ++less) {
+                if (!joins(i + less, j + far - less)) continue;
+                drop = less;
+                add = far - less;
+                found = 1;
+            }
+        }
+        for (auto number : {keep, drop, add}) out.put(static_cast<uint32_t>(number));
+        for (i += drop; add; --add) out.put(now.u32(j++ * 4));
+        if (out.data.size() >= after.size()) return {};
+    }
+    return std::move(out.data);
+}
+
+Packet renewed(const Packet& before, const Packet& changes) {
+    Read in(changes);
+    Packet out;
+    size_t at = 0;
+    while (in.good && in.at < in.input.size) {
+        const size_t keep = size_t{in.get()} * 4, drop = size_t{in.get()} * 4, add = size_t{in.get()} * 4;
+        if (!in.good || keep > before.size() - at || drop > before.size() - at - keep || !in.input.has(in.at, add) || out.size() + keep + add > kCopy) return {};
+        out.insert(out.end(), before.data() + at, before.data() + at + keep);
+        out.insert(out.end(), changes.data() + in.at, changes.data() + in.at + add);
+        at += keep + drop;
+        in.at += add;
+    }
+    return in.good && at == before.size() ? out : Packet{};
+}
+
+Packet Run::view(const Membership& roster, Id who) const {
+    RoomView image;
+    image.capture(*this, roster, who);
+    return image.packet(*this, who);
+}
+
+void RoomView::capture(const Run& run, const Membership& roster, Id who) {
+    const auto& mine = run.heroes.at(who);
+    room_ = mine.pose.room;
+    arena_ = mine.arena;
+    auto& out = fields_;
+    out.data.clear();
+    figures_.clear();
+    const auto room = run.rooms.find(room_);
+    if (room == run.rooms.end()) return;
     out.put(mine.last);
     out.put(mine.accepted);
-    out.put(where);
-    out.put(keys[mine.pose.floor()]);
-    const auto room = rooms.find(where);
-    if (room == rooms.end()) return {};
+    out.put(room_);
+    out.put(run.keys[mine.pose.floor()]);
     out.put(room->second.pack);
     out.put(room->second.cleared);
+    out.put(arena_);
     out.list(room->second.flames);
     const auto& wounds = room->second.wounds;
     const auto group = uint64_t{mine.arena} << 32;
@@ -155,15 +206,37 @@ Packet Run::view(const Membership& roster, Id who) const {
         out.put(static_cast<uint32_t>(it->first));
         out.put(it->second);
     }
-    const auto first = routes.lower_bound(uint64_t{where} << 32);
-    const auto end = routes.lower_bound(uint64_t{where + 1} << 32);
-    out.put(static_cast<uint32_t>(std::distance(first, end)));
-    for (auto it = first; it != end; ++it) out.put(static_cast<uint32_t>(*it));
+    // Key claims have a kind above the room number in a checkpoint. Expose
+    // them as room-local marks alongside doors without changing the saved set.
+    const auto& routes = run.routes;
+    const auto begin = uint64_t{room_} << 32, end = uint64_t{room_ + 1} << 32;
+    const auto tag = static_cast<uint64_t>(Act::kKey) << 48;
+    const auto first = routes.lower_bound(begin), last = routes.lower_bound(end);
+    const auto keys = routes.lower_bound(tag | begin), past = routes.lower_bound(tag | end);
+    out.put(static_cast<uint32_t>(std::distance(first, last) + std::distance(keys, past)));
+    for (auto it = first; it != last; ++it) out.put(static_cast<uint32_t>(*it));
+    for (auto it = keys; it != past; ++it) out.put(16777216u + static_cast<uint32_t>(*it));
     for (const auto& member : roster.members) {
-        const auto& other = heroes.at(member.first);
-        if (member.first == who || other.pose.room != where || other.arena != mine.arena || other.finished) continue;
-        out.put(member.first);
-        out.pose(other.pose);
+        const auto& other = run.heroes.at(member.first);
+        if (member.first != who && other.pose.room == room_ && other.arena == arena_ && !other.finished)
+            figures_.push_back({member.first, other.pose});
+    }
+}
+
+Packet RoomView::packet(const Run& run, Id who) const {
+    const auto& mine = run.heroes.at(who);
+    if (fields_.data.empty() || mine.pose.room != room_) return {};
+    Write out;
+    out.data.reserve(max_bytes());
+    out.put(run.tick);
+    out.data.insert(out.data.end(), fields_.data.begin(), fields_.data.end());
+    for (const auto& figure : figures_) {
+        const auto& other = run.heroes.at(figure.who);
+        if (other.pose.room != room_) continue;
+        // A pending arena change must not show movement in a different group.
+        const bool together = mine.arena == arena_ && other.arena == arena_;
+        out.put(figure.who);
+        out.pose(together ? other.pose : figure.pose);
     }
     return std::move(out.data);
 }
@@ -178,6 +251,7 @@ bool View::read(const Packet& packet) {
     next.keys = in.get();
     next.pack = in.get();
     next.cleared = in.get() != 0;
+    next.arena = in.get();
     if (next.tick < tick || next.room >= kRooms * kFloors || next.accepted > next.last) return false;
     in.list(next.flames);
     for (auto n = in.count(); n && in.good; --n) {

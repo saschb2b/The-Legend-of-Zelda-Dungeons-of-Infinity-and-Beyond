@@ -94,6 +94,21 @@ Rooms make_rooms() {
     return place;
 }
 
+void test_moving_camera() {
+    const TiltedCamera from = camera_for({640, 480});
+    TiltedCamera::Shot next;
+    next.tilt = 70;
+    next.z = 150;
+    next.width = from.width() - 2;
+    next.height = from.height() - 1;
+    TiltedCamera to;
+    to.take(next);
+    const TiltedCamera middle = TiltedCamera::on_the_way(from, to, 0.5);
+    check(middle.low() == 1, "the horizon stays there between two views of the title");
+    check(to.height() < middle.height() && middle.height() < from.height(), "the lens travels part of its way");
+    check(is_near(middle.eye().z, (from.eye().z + to.eye().z) / 2, 0.001), "the eye travels half the way up");
+}
+
 void test_canvas() {
     const Size screens[] = {{320, 240}, {640, 480}, {720, 720}, {1280, 960}, {1080, 2400}, {2560, 1080}, {2880, 1920}, {3840, 2160}};
     constexpr int kMost = 1000;  // steps, more than any window has
@@ -490,6 +505,7 @@ void test_cover() {
 
 int main() {
     const Rooms place = make_rooms();
+    test_moving_camera();
     test_canvas();
     test_arrival();
     test_tiny_windows();

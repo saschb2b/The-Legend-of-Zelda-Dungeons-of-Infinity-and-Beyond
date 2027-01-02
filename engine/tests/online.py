@@ -64,6 +64,8 @@ def prepare(folder, host, args):
     # In the two departures the host has the two different views. The guest always has the other one.
     if args.moment == moments.MOMENTS['bag'] and host == args.leave:
         settings = '[Display]\nHD2D="1"\nHD2DQuality="1"\n'
+    if args.moment == moments.MOMENTS['companion'] and not host:
+        settings += 'Companion="1"\n'
     if args.pictures:
         settings = '[Display]\n' + args.displays[0 if host else 1].options()
     if args.menu and args.through == 'epic':
@@ -157,6 +159,11 @@ def start(args, folder, request, through, first_start=False):
         command += ['--online', args.online]
     command.append(args.game)
     settings = dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy', LIBGL_ALWAYS_SOFTWARE='1')
+    if args.moment == moments.MOMENTS['companion'] and not host:
+        settings['BEYOND_TEST_COMPANION'] = '1'
+        # Equip the hookshot, open the bomb bag, use one, drop the rest, raise the map and put it back.
+        command[1:1] = ['--every-picture', '--every', '4', '--fingers',
+                        '392:396:270:395,475:396:443:478,491:396:270:494,510:94:460:513,600:262:460:603,680:165:225:683,755:165:225:758']
     if args.minimize and not first_start:
         minimized.setup(args.minimize, host, end if args.menu else 240, folder, settings, command)
     if args.moment in (moments.MOMENTS['tent'], moments.MOMENTS['heart']):
@@ -247,6 +254,8 @@ def run(args, work):
                             raise RuntimeError(f'Missed the shared retry on {folder.name}: {marker}')
                     if folder == host and (out.count('Together: sending ') != 2 or not (host / 'room-0').is_file()):
                         raise RuntimeError('The host did not send the room again')
+                if args.moment == moments.MOMENTS['companion']:
+                    moments.check_companion(out)
                 if args.moment == moments.MOMENTS['help']:
                     moments.check_help(out)
                 if args.moment == moments.MOMENTS['fairy'] and '[stage] 350 oFairy_Health WaitForSoundEnd\n' not in out:

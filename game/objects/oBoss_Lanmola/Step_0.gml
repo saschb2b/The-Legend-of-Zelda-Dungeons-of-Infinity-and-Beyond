@@ -9,7 +9,7 @@ if(global.Paused){
 	exit;
 }
 
-if(Hit_Started && Hit_LinkWeaponEffect > 0 && !oBoss_Lanmola_C.Hit[ID] && !oBoss_Lanmola_C.Destroyed[ID]){
+if(((Hit_Started && Hit_LinkWeaponEffect > 0) || NovaOpen_IsStruck()) && !oBoss_Lanmola_C.Hit[ID] && !oBoss_Lanmola_C.Destroyed[ID]){
 
 	oBoss_Lanmola_C.Hit[ID] = true;
 	oBoss_Lanmola_C.Energy[ID] = Energy;

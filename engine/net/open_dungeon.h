@@ -19,6 +19,7 @@ constexpr unsigned kFloors = 14;
 constexpr unsigned kSecond = 60;
 constexpr unsigned kBackup = 2 * kSecond;
 constexpr unsigned kReturn = 15 * kSecond;
+constexpr unsigned kPatience = 2 * kSecond;
 constexpr unsigned kRecovery = 60 * kSecond;
 constexpr unsigned kPacket = 1100;
 constexpr unsigned kCopy = 1024 * 1024;
@@ -64,8 +65,8 @@ struct Pose {
 };
 
 // Each action names a source in its room, never an instance number or a path.
-// The item and quantity refer to the game's item tables. The local trial registers
-// the game's own offers. An untrusted client must not register offers in a public game.
+// The item and quantity refer to the game's item tables. The host trusts a player's own
+// game with what a shop offers there, and with what is in the purse.
 enum class Act : uint32_t { kBreach, kKey, kDoor, kChest, kSale, kDrop, kTorch, kHit, kClear, kArena, kWon, kFall, kHelp, kFinish, kCount };
 struct Action {
     Act kind = Act::kBreach;
@@ -74,8 +75,11 @@ struct Action {
 
 struct Hero {
     Pose pose;
+    uint32_t visit = 0;  // the one that all of this belongs to
+    // The purse counts what passed the host, never what somebody may spend.
     uint32_t last = 0, accepted = 0, purse = 0, landing = 0, crystals = 0, arena = 0;
     bool down = false, finished = false, inviting = false, contributed = false;
+    bool won = false;  // his boss has fallen, that of a friend may still stand
     std::set<uint64_t> claims;
     std::map<uint32_t, uint32_t> bag;
 };
@@ -89,16 +93,11 @@ struct Room {
     std::map<uint64_t, uint32_t> wounds;
 };
 
-struct Offer {
-    uint32_t item = 0, quantity = 0, cost = 0;
-};
-
 // One authoritative copy and at most two willing successors. Ticks are game steps.
 struct Run {
     uint32_t id = 0, tick = 0, change = 0;
     std::map<Id, Hero> heroes;
     std::map<uint32_t, Room> rooms;
-    std::map<uint64_t, Offer> offers;
     std::array<uint32_t, kFloors> keys{};
     std::set<uint64_t> routes;
     std::map<uint32_t, std::set<Id>> arenas;
@@ -114,6 +113,8 @@ struct Run {
 
 private:
     bool perform(Id who, Hero& hero, const Action& action);
+    void part(Id who);
+    void settle(uint32_t arena);
 };
 
 }  // namespace beyond::dungeon

@@ -1326,10 +1326,13 @@ function CheckDoors(){
 	if(KeyBlockInst != noone){
 		if( global.Inventory.ItemData[ItemClass.Key].Amount > 0 || global.Inventory.ItemData[ItemClass.MasterKey].Owns[0]){
 			if(!KeyBlockInst.Unlocked){
-				if(!global.Inventory.ItemData[ItemClass.MasterKey].Owns[0]) Item_Consume(ItemClass.Key, 0, -1);
-				KeyBlockInst.alarm[0] = 6; //destroy timer, so it doesn't destroy instantly
-				audio_play_sound(Sound_DoorUnlock, 1, false);
-				KeyBlockInst.Unlocked = true;
+				var _Master = global.Inventory.ItemData[ItemClass.MasterKey].Owns[0];
+				if(global.NovaOpenGame != undefined){
+					NovaOpen_Request(_Master ? NovaOpenAct.Breach : NovaOpenAct.Door, NovaOpen_Block(KeyBlockInst), noone, NovaOpen_Room());
+				}else{
+					if(!_Master) Item_Consume(ItemClass.Key, 0, -1);
+					NovaOpen_UnlockBlock(KeyBlockInst);
+				}
 			}
 		}
 	}
@@ -1621,7 +1624,7 @@ function Interact(_Look = false){
 	if(TreasureInst != noone && Facing == UP && TreasureInst.visible && TreasureInst.sprite_index != sItem_TreasureBlock && TreasureInst.image_index == 0){
 		if(_Look) return NovaThing_Found(TreasureInst, "OPEN");
 		if(global.NovaOpenGame != undefined){
-			NovaOpen_Request(NovaOpenAct.Chest, NovaOpen_Spot(TreasureInst), TreasureInst, ItemClass.Treasure, 1);
+			NovaOpen_Chest(TreasureInst);
 			exit;
 		}
 		UpdateState(LinkState.TreasureOpening);
@@ -1634,7 +1637,7 @@ function Interact(_Look = false){
 	if(TreasureInst != noone && Facing == UP && TreasureInst.visible && TreasureInst.image_index == 0){
 		if(_Look) return NovaThing_Found(TreasureInst, "OPEN");
 		if(global.NovaOpenGame != undefined){
-			NovaOpen_Request(NovaOpenAct.Chest, NovaOpen_Spot(TreasureInst), TreasureInst, ItemClass.Treasure, 1);
+			NovaOpen_Chest(TreasureInst);
 			exit;
 		}
 		UpdateState(LinkState.TreasureOpening);
@@ -2329,7 +2332,7 @@ function CheckItems(){
 					var _Amount = global.ItemData[ItemInst.Class].Type == ItemType.Inv_Chrg ? ItemInst.Amount : max(ItemInst.Amount, 1);
 					var _GetDialogue = ItemInst.Get_ShowDialogue && Item_GetDialogueClass(ItemInst.Class) && ItemInst.From != ItemFrom.Inventory && State != LinkState.Star && State != LinkState.SwordSpin;
 
-					if(global.NovaOpenGame != undefined && ItemInst.From != ItemFrom.Inventory){
+					if(global.NovaOpenGame != undefined && ItemInst.From != ItemFrom.Inventory && NovaOpen_Fits(ItemInst, _Amount)){
 						NovaOpen_Pick(ItemInst, _Amount);
 						break;
 					}
@@ -2590,6 +2593,8 @@ function Defense_GearPoints(){
 }
 
 function AttackOrDefenseTooHigh(_AttackOrDefense){
+
+	if(NovaRandom_OpenItemsOn()) return false;
 
 	if(global.Level.Index == DungeonLevel.Village) return false; //ignore village level as Link can upgrade all he wants, he would just be denied upgrades in later levels if he's too high
 

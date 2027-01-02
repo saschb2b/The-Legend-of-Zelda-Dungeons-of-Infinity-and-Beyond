@@ -1,0 +1,1 @@
+- **You can run through a pile of rupees in an open dungeon.** Each rupee waited for an answer of its own, so most of a pile lay there again behind you. Now all of it is yours, also hearts and magic.

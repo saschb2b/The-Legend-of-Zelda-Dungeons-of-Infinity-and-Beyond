@@ -60,19 +60,43 @@ void rules() {
     check(apply(1, Act::kKey, 21) && !apply(2, Act::kKey, 21), "one floor key");
     check(apply(2, Act::kDoor, 12, room + 1) && !apply(1, Act::kDoor, 12, room + 1) &&
           run.open(room + 1, 12) && !run.keys[7], "both sides, one charge");
+    View locks;
+    constexpr uint32_t marker = 16777216 + 21 + 96 * 2048;
+    check(locks.read(run.view(lobby, 8)) && locks.routes.count(marker) && locks.routes.count(12) && !locks.keys,
+          "a spent shared key still marks its chest for another hero");
+    run.move(8, {room + 1, 48, 96});
+    run.step(lobby);
+    check(locks.read(run.view(lobby, 8)) && !locks.routes.count(marker) && locks.routes.count(12),
+          "the chest marker belongs only to its room while the door stays open on both sides");
+    run.move(8, {room, 48, 96});
     check(apply(1, Act::kTorch, 22) && apply(2, Act::kTorch, 23), "light a room together");
     for (Id id : {1u, 2u}) {
         check(apply(id, Act::kChest, 40, 4, 1) && !apply(id, Act::kChest, 40, 4, 1), "private chest");
-        check(!apply(id, Act::kSale, 20, 36, 1, 50), "no credit");
         check(apply(id, Act::kDrop, 31, 40, 60) && !apply(id, Act::kDrop, 31, 40, 60), "private drop");
+        check(apply(id, Act::kDrop, 31, 5, 4), "another find on the same spot");
         check(apply(id, Act::kSale, 20, 36, 1, 50) && !apply(id, Act::kSale, 20, 36, 1, 50), "personal stock");
         check(run.heroes.at(id).purse == 10 && run.heroes.at(id).bag.at(36) == 1, "charged only on delivery");
     }
+    // An ordinary key in personal stock is paid for once by each buyer.
+    constexpr uint32_t key = 20 + 3 * 256;
+    const Action buy{Act::kSale, run.heroes.at(1).last + 1, room, 24 + 96 * 2048, key, 2, 5};
+    check(run.apply(1, buy) && run.apply(1, buy) && !apply(1, Act::kSale, 24, key, 2, 5) &&
+          run.heroes.at(1).purse == 5 && !run.heroes.at(1).bag.count(key) && run.keys[7] == 1 && !run.keys[0],
+          "an indexed key sale adds one floor key even with a retry and quantity two");
+    check(apply(2, Act::kSale, 24, key, 2, 2) && run.heroes.at(2).purse == 8 && run.keys[7] == 2,
+          "a coupon lowers the price for one of two buyers");
+    check(!apply(1, Act::kSale, 145, 20, 1) && run.keys[7] == 2, "a remote sale cannot add a key");
+    // Hero 3 found a rupee chest. The host has never heard of that money, or of his shelf without the potion.
+    check(!run.heroes.at(3).purse && apply(3, Act::kSale, 20, 12, 1, 300) && !run.heroes.at(3).purse &&
+          run.heroes.at(3).bag.at(12) == 1 && !apply(3, Act::kSale, 20, 12, 1, 300),
+          "another price, other stock and rupees from a chest buy once");
     check(apply(1, Act::kFall, 0) && apply(2, Act::kHelp, 1) && !apply(3, Act::kHelp, 1), "one rescuer");
     check(apply(1, Act::kHit, 55, 768, 384, 1) && apply(2, Act::kHit, 55, 768, 512, 1), "both hit one enemy");
     View nearby;
     check(nearby.read(run.view(lobby, 3)) && nearby.wounds.at(55) == 768, "other players see one defeat");
     check(apply(1, Act::kClear, 0), "clear");
+    check(!apply(1, Act::kHit, 0) && apply(2, Act::kHit, 56, 768, 256, 1) && nearby.read(run.view(lobby, 3)) && nearby.cleared && nearby.wounds.at(56) == 256,
+          "whoever hides is fought together in a cleared room, too");
     run.step(lobby);
     for (Id i = 1; i <= 8; ++i) run.move(i, {i * kRooms, 80, 120});
     for (unsigned i = 1; i < kRecovery; ++i) run.step(lobby);
@@ -88,6 +112,7 @@ void rules() {
     check(apply(2, Act::kHit, 55, 768, 128, 2) && nearby.read(run.view(lobby, 4)) && nearby.wounds.at(55) == 128 &&
           nearby.read(run.view(lobby, 5)) && nearby.wounds.empty(), "boss damage stays with the group");
     check(apply(1, Act::kWon, 0) && run.heroes.at(4).crystals == 128 && !run.heroes.at(5).crystals, "only this arena");
+    check(run.move(1, {room + 1, 70, 32}) && run.move(1, {room, 70, 32}), "out of the room and in again");
     check(apply(1, Act::kArena, 1) && !apply(2, Act::kArena, 1) && !apply(1, Act::kWon, 0), "solo attempt has no inherited hits");
     check(apply(1, Act::kFall, 0) && !run.heroes.at(1).arena && run.heroes.at(5).arena == 5, "a wipe resets only this attempt");
     Run restored;
@@ -100,6 +125,95 @@ void rules() {
         check(apply(1, Act::kArena, 1) && apply(1, Act::kHit, 0) && apply(1, Act::kWon, 0), "personal victory");
     }
     check(apply(1, Act::kFinish, 0) && !apply(2, Act::kFinish, 0) && run.move(2, {2 * kRooms, 16, 44}), "one ends, the others continue");
+}
+
+// Somebody leaves and presses Play now again. The same run may still be there, and it knows them.
+void fresh_return(bool noticed) {
+    Lobby lobby;
+    Run run;
+    const Id friendly = lobby.join(11, true), leaving = lobby.join(22, true);
+    run.reconcile(lobby);
+    constexpr uint32_t room = 3 * kRooms + 5, chest = 40 + 96 * 2048;
+    const auto act = [&](Id id, Act kind, uint32_t spot, uint32_t item = 0, uint32_t amount = 0) {
+        return run.apply(id, {kind, run.heroes.at(id).last + 1, room, spot, item, amount, 0});
+    };
+    for (Id id : {friendly, leaving}) {
+        check(run.move(id, {room, 48, 96}) && act(id, Act::kChest, chest, 4, 1) && act(id, Act::kArena, 0) &&
+              act(id, Act::kHit, 0), "both open their chest and enter the fight");
+    }
+    check(act(leaving, Act::kFall, 0) && !run.move(leaving, {room, 50, 96}), "one falls");
+    lobby.depart(leaving, lobby.members.at(leaving).visit);
+    if (noticed) run.reconcile(lobby);
+    check(lobby.join(22, true) == leaving, "the same number for the same person");
+    run.reconcile(lobby);
+    const auto& hero = run.heroes.at(leaving);
+    check(!hero.last && hero.claims.empty() && hero.bag.empty() && !hero.down && !hero.arena, "a new visit begins with nothing");
+    check(run.arenas.at(friendly).size() == 1 && run.heroes.at(friendly).arena == friendly, "the fight goes on without the old visit");
+    check(run.move(leaving, {room, 48, 96}) && act(leaving, Act::kChest, chest, 4, 1), "the returning player walks and opens the chest");
+    check(!act(friendly, Act::kChest, chest, 4, 1), "nobody who stayed opens it twice");
+    Run taken;
+    check(taken.load(run.checkpoint()), "a copy of the run");
+    taken.reconcile(lobby);
+    check(taken.checkpoint() == run.checkpoint(), "another host knows every visit");
+}
+
+// An enemy falls at another place in every player's game, and a pot breaks somewhere else. The key of that room is still only one.
+void one_key() {
+    Lobby lobby;
+    Run run;
+    const Id first = lobby.join(11, true), second = lobby.join(22, true);
+    run.reconcile(lobby);
+    constexpr uint32_t room = 3 * kRooms + 5;
+    const auto take = [&](Id id, uint32_t from) { return run.apply(id, {Act::kKey, run.heroes.at(id).last + 1, from, 1}); };
+    check(run.move(first, {room, 900, 700}) && run.move(second, {room, 48, 96}), "two in one room");
+    check(take(first, room) && !take(second, room) && run.keys[3] == 1, "one key, wherever it lay");
+    check(!take(second, room + 1) && run.move(second, {room + 1, 48, 96}) && take(second, room + 1) && run.keys[3] == 2,
+          "the next room has one of its own, for whoever is there");
+}
+
+// Every game has a boss of its own, and that of a friend falls a moment later. So the first victory must not end the fight of the others.
+void group_boss() {
+    Lobby lobby;
+    Run run;
+    Id id[5];
+    for (int i = 0; i < 5; ++i) id[i] = lobby.join(static_cast<uint64_t>(11 * (i + 1)), true);
+    run.reconcile(lobby);
+    constexpr uint32_t room = 7 * kRooms + 5, life = 55, energy = 14 * 256;
+    const auto act = [&](Id who, Act kind, uint32_t spot, uint32_t item = 0, uint32_t amount = 0, uint32_t cost = 0) {
+        return run.apply(who, {kind, run.heroes.at(who).last + 1, room, spot, item, amount, cost});
+    };
+    struct Seen { uint32_t arena, lost; size_t others; };
+    const auto sees = [&](Id who, uint32_t arena, uint32_t lost, size_t others) {
+        View view;
+        if (!view.read(run.view(lobby, who))) return false;
+        return view.arena == arena && (view.wounds.count(life) ? view.wounds.at(life) : 0) == lost && view.others.size() == others;
+    };
+    for (Id who : {id[0], id[1], id[2]}) check(run.move(who, {room, 48, 96}) && act(who, Act::kArena, 0), "three go in together");
+    check(act(id[0], Act::kHit, life, energy, energy - 256, 1) && act(id[1], Act::kHit, life, energy, 256, 1), "two of them strike");
+    check(sees(id[0], id[0], energy, 2) && sees(id[1], id[0], energy, 2) && sees(id[2], id[0], energy, 2), "all three know that it has nothing left");
+
+    check(act(id[0], Act::kWon, 0) && !act(id[0], Act::kWon, 0), "the first victory, and only once");
+    check(run.heroes.at(id[0]).crystals == 128 && run.heroes.at(id[1]).crystals == 128 && !run.heroes.at(id[2]).crystals, "a crystal for whoever has struck");
+    check(sees(id[1], id[0], energy, 2) && sees(id[2], id[0], energy, 2), "the others still know what their boss has lost");
+    check(sees(id[0], id[0], energy, 2), "the victor and the others still see each other");
+    check(run.move(id[3], {room, 48, 96}) && act(id[3], Act::kArena, 0) && sees(id[3], id[3], 0, 0), "nobody joins them any more, a new attempt is another one");
+
+    check(run.move(id[0], {room + 1, 48, 96}) && run.move(id[0], {room, 48, 96}) && sees(id[1], id[0], energy, 1), "the victor leaves, and the fight keeps its number");
+    check(act(id[3], Act::kFall, 0) && !run.heroes.at(id[3]).arena && act(id[0], Act::kArena, 0) && run.heroes.at(id[0]).arena == id[1],
+          "whoever began that fight can begin another one meanwhile");
+    check(sees(id[0], id[1], 0, 0) && sees(id[2], id[0], energy, 1), "and the two do not mix");
+    Run copy;
+    check(copy.load(run.checkpoint()) && copy.checkpoint() == run.checkpoint(), "another host can take over in the middle of it");
+
+    check(act(id[1], Act::kWon, 0) && run.heroes.at(id[1]).arena == id[0], "the second boss falls");
+    check(!act(id[2], Act::kWon, 0) && act(id[2], Act::kHit, 0) && act(id[2], Act::kWon, 0) && run.heroes.at(id[2]).crystals == 128, "the last one needs a part in it");
+    check(!run.arenas.count(id[0]) && !run.heroes.at(id[1]).arena && !run.heroes.at(id[2]).arena, "now it is over for all of them");
+    check(act(id[1], Act::kArena, 0) && run.heroes.at(id[1]).arena == id[1], "and they can begin again, with whoever is at it already");
+
+    // Somebody goes out of a fight that he began, and comes back while a friend is still in it.
+    check(run.move(id[4], {room, 48, 96}) && act(id[4], Act::kArena, 0) && run.heroes.at(id[4]).arena == id[1], "a friend comes in time");
+    check(run.move(id[1], {room + 1, 48, 96}) && run.move(id[1], {room, 48, 96}) && act(id[1], Act::kArena, 0) && run.heroes.at(id[1]).arena == id[1] &&
+          run.arenas.at(id[1]).size() == 3, "back in the same fight");
 }
 
 void transfer(bool hard, int cut) {
@@ -259,6 +373,155 @@ void public_receipts() {
     check(last.loaded(revision) && !last.loaded(revision + 1), "only a copy for this membership qualifies");
 }
 
+// A phone in a pocket. Its player is still in the lobby, but nothing answers there any more.
+void sleeping_successor() {
+    Lobby lobby;
+    std::array<Peer, 3> players;
+    for (Id i = 1; i <= 3; ++i) lobby.join(i, true);
+    for (Id i = 1; i <= 3; ++i) {
+        players[i - 1].require_all_backups();
+        players[i - 1].notice(lobby, i);
+    }
+    auto& host = players[0];
+    auto& guest = players[1];
+    auto& sleeper = players[2];
+    const auto play = [&](unsigned ticks, bool sleeps) {
+        for (unsigned tick = 0; tick < ticks; ++tick) {
+            if (host.overdue()) {  // the service writes down a new revision for the owner
+                ++lobby.revision;
+                lobby.committed = host.copy().change;
+                for (auto* peer : {&host, &guest}) check(peer->notice(lobby, peer->local()), "the next revision");
+            }
+            for (auto& peer : players) {
+                if (sleeps && &peer == &sleeper) continue;
+                peer.step({kRooms, 30, 30});
+                for (const auto& mail : peer.outgoing) {
+                    if (!sleeps || mail.first != 3) players[mail.first - 1].receive(peer.local(), mail.second);
+                }
+                peer.outgoing.clear();
+            }
+        }
+    };
+    play(12, false);
+    check(guest.ask({Act::kBreach, 0, kRooms, 5}), "a door");
+    play(kPatience / 2, true);
+    check(!guest.answer(), "a second of silence holds the receipt back");
+    play(kPatience, true);
+    check(guest.answer() == 1 && guest.view().routes.count(5), "then the run goes on without the sleeper");
+    for (unsigned door : {6u, 7u}) {
+        check(guest.ask({Act::kBreach, 0, kRooms, door}), "the next door");
+        play(20, true);
+        check(guest.answer() == 1, "nobody waits for a sleeper twice");
+    }
+    play(2 * kReturn, true);
+    check(host.serving() && !host.expired() && guest.ready() && lobby.revision == 4, "for as long as they like");
+    auto taken = lobby;
+    check(taken.promote(1, taken.term, 3) && !sleeper.notice(taken, 3), "a sleeper cannot take over with the old copy");
+    check(sleeper.notice(lobby, 3), "awake again");
+    play(kSecond, false);
+    check(sleeper.ready() && !sleeper.loaded(lobby.revision) && !host.overdue(), "they play, and have no copy yet");
+    play(kRecovery, false);
+    check(sleeper.loaded(lobby.revision) && sleeper.copy().change == host.copy().change && lobby.revision == 4, "later they keep a copy again");
+}
+
+void moving_receipt() {
+    Lobby lobby;
+    Peer host, buyer, backup;
+    for (Id i = 1; i <= 3; ++i) lobby.join(i, true);
+    host.require_all_backups();
+    host.notice(lobby, 1);
+    buyer.notice(lobby, 2);
+    backup.notice(lobby, 3);
+    std::vector<Packet> held;
+    const auto deliver = [&](Peer& from, bool delay) {
+        for (const auto& mail : from.outgoing) {
+            if (delay && mail.first == 3 && mail.second.front() == kPackedState) held.push_back(mail.second);
+            else (mail.first == 1 ? host : mail.first == 2 ? buyer : backup).receive(from.local(), mail.second);
+        }
+        from.outgoing.clear();
+    };
+    const auto play = [&](unsigned x, bool delay) {
+        buyer.step({kRooms, x, 40});
+        if (delay && x == 41) {
+            const auto sent = std::any_of(buyer.outgoing.begin(), buyer.outgoing.end(),
+                [](const auto& mail) { return mail.second.front() == kPackedState; });
+            check(sent, "a new pickup leaves on the next step between movement packets");
+        }
+        deliver(buyer, false);
+        backup.step({kRooms, 60, 40});
+        deliver(backup, false);
+        host.step({kRooms, x + 20, 40});
+        deliver(host, delay);
+    };
+    for (int tick = 0; tick < 12; ++tick) play(40, false);
+    constexpr uint32_t spot = 41 + 40 * 2048;
+    check(buyer.ask({Act::kKey, 0, kRooms, spot}), "request a shared key");
+    for (unsigned x = 41; x <= 52; ++x) play(x, true);
+    check(!held.empty() && buyer.copy().keys[1] == 1 && backup.copy().keys[1] == 0 &&
+          !host.view().keys && !buyer.view().keys && !backup.view().keys && buyer.view().routes.empty() &&
+          host.view().routes.empty() && backup.view().routes.empty() && !buyer.view().last && !buyer.answer(),
+          "one loaded backup cannot reveal a key or a receipt");
+    const auto moved = [](const Peer& peer, Id who, uint32_t before) {
+        const auto& others = peer.view().others;
+        return others.count(who) && others.at(who).x > before;
+    };
+    check(moved(host, 2, 46) && moved(buyer, 1, 66) && moved(backup, 2, 46),
+          "both directions keep moving while the second checkpoint is in flight");
+
+    for (const auto& packet : held) backup.receive(1, packet);
+    deliver(backup, false);
+    host.step({kRooms, 73, 40});
+    deliver(host, false);
+    check(buyer.answer() == 1 && !buyer.answer() && buyer.view().keys == 1 && backup.copy().keys[1] == 1 &&
+          buyer.view().routes.count(16777216 + spot),
+          "the final acknowledgment releases one receipt without a cadence wait");
+}
+
+// A local owner with no volunteers can confirm a change in a single step.
+// Even then a bystander should see only the ordinary 20 Hz room traffic.
+void busy_receipts() {
+    Lobby lobby;
+    Peer host, buyer, observer;
+    for (Id i = 1; i <= 3; ++i) lobby.join(i, i == 1);
+    host.notice(lobby, 1);
+    buyer.notice(lobby, 2);
+    observer.notice(lobby, 3);
+    unsigned bystander = 0, bulk = 0;
+    const auto play = [&] {
+        for (auto* peer : {&buyer, &observer, &host}) {
+            peer->step({kRooms, 60, 60});
+            for (const auto& mail : peer->outgoing) {
+                if (mail.first == 3) ++bystander;
+                if (mail.first == 2 && mail.second.front() == kPackedState) ++bulk;
+                auto& to = mail.first == 1 ? host : mail.first == 2 ? buyer : observer;
+                to.receive(peer->local(), mail.second);
+            }
+            peer->outgoing.clear();
+        }
+    };
+    for (int i = 0; i < 12; ++i) play();
+    bystander = 0;
+    for (unsigned i = 1; i <= 12; ++i) {
+        check(host.ask({Act::kBreach, 0, kRooms, i}) && buyer.ask({Act::kBreach, 0, kRooms, 100 + i}),
+              "two players can keep requesting changes");
+        play();
+        check(host.answer() == 1 && buyer.answer() == 1, "small receipts reach their owners promptly");
+    }
+    check(bystander == 4 && observer.view().routes.size() == 24, "rapid receipts preserve 20 Hz for bystanders");
+    for (unsigned i = 0; i < 240; ++i) {
+        if (!host.ask({Act::kBreach, 0, kRooms, 200 + i})) return check(false, "prepare a multipart room");
+        play();
+        if (host.answer() != 1) return check(false, "a local receipt never waits on a multipart view");
+    }
+    bulk = 0;
+    check(buyer.ask({Act::kBreach, 0, kRooms, 500}), "request in a multipart room");
+    play();
+    check(!bulk, "a large ordered room does not jump ahead of its normal cadence");
+    play();
+    play();
+    check(bulk == 2 && buyer.answer() == 1 && !buyer.answer(), "one multipart view delivers the receipt within three steps");
+}
+
 void simultaneous() {
     Lobby lobby;
     std::array<Peer, kSeats> players;
@@ -282,6 +545,41 @@ void simultaneous() {
     for (int tick = 0; tick < 30; ++tick) play(false);
     for (auto& peer : players) check(peer.answer() == 1 && !peer.answer(), "every player received one share");
     check(players.front().copy().change == kSeats, "one ordered change per player");
+}
+
+// A successor has the last copy already. So it only gets what is new, and that fits into one packet however long the adventure lasts.
+void only_news() {
+    unsigned dice = 7;
+    const auto roll = [&](unsigned sides) { return dice = dice * 1664525u + 1013904223u, (dice >> 8) % sides; };
+    Lobby lobby;
+    Run run;
+    for (unsigned i = 1; i <= 6; ++i) lobby.join(i, true);
+    run.reconcile(lobby);
+    Packet held = run.checkpoint();
+    size_t longest = 0;
+    bool fits = true;
+    for (unsigned turn = 0; turn < 4000; ++turn) {
+        const Id who = 1 + roll(6);
+        if (turn == 2500) lobby.depart(6, lobby.members.at(6).visit);
+        if (turn == 2600) lobby.join(6, true), run.reconcile(lobby);
+        const uint32_t room = (1 + turn / 400) * kRooms + roll(20), spot = roll(300) + (roll(200) << 11);
+        run.move(who, {room, spot % 2048, spot / 2048});
+        const Act kinds[] = {Act::kKey, Act::kDrop, Act::kChest, Act::kHit, Act::kTorch, Act::kClear, Act::kArena, Act::kSale};
+        run.apply(who, {kinds[roll(8)], run.heroes.at(who).last + 1, room, spot, 1 + roll(40), 1 + roll(9), 0});
+        for (unsigned i = roll(30); i; --i) run.step(lobby);
+        const auto next = run.checkpoint(), news = changes(held, next);
+        fits = fits && !news.empty() && renewed(held, news) == next;
+        if (turn != 2600) longest = std::max(longest, news.size());  // there somebody comes back, and all that they had goes
+        // Cut short or damaged on the way it may not fit, but it never does any harm.
+        auto broken = news;
+        broken[roll(static_cast<unsigned>(broken.size()))] ^= static_cast<uint8_t>(1 + roll(255));
+        if (roll(2)) broken.resize(roll(static_cast<unsigned>(broken.size())));
+        renewed(held, broken);
+        if (turn % 3) held = next;
+    }
+    std::printf("the last copy has %zu bytes, what was new in one never more than %zu\n", held.size(), longest);
+    check(fits && held.size() > 20000 && longest < 1000, "a copy made of the last one and the news");
+    check(renewed(held, changes(held, held)) == held && changes(held, {}).empty() && renewed({}, changes(held, run.checkpoint())).empty(), "no news, and nothing to add them to");
 }
 
 void crowd(unsigned count, bool spread) {
@@ -318,10 +616,18 @@ void crowd(unsigned count, bool spread) {
 int main() {
     lifetime();
     rules();
+    fresh_return(false);
+    fresh_return(true);
+    one_key();
+    group_boss();
     simultaneous();
     public_receipts();
+    sleeping_successor();
+    moving_receipt();
+    busy_receipts();
     lose_backup(false);
     lose_backup(true);
+    only_news();
     for (int i = 0; i < 100; ++i) transfer(i % 2 != 0, (i / 2) % 12);
     for (unsigned n : {4u, 8u, 16u, 32u}) {
         crowd(n, false);

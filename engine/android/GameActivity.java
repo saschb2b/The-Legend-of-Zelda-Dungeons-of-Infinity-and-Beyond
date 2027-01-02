@@ -82,8 +82,17 @@ public final class GameActivity extends SDLActivity {
         return request;
     }
 
+    private Companion companion;
+
+    public boolean hasCompanion() { return companion != null && companion.available(); }
+    public void setCompanion(boolean on) { if (companion != null) companion.enable(on); }
+    public int[] companionFrame() { return companion == null ? null : companion.frame(); }
+    public boolean beginCompanion(int width, int height) { return companion != null && companion.begin(width, height); }
+    public void endCompanion() { companion.end(); }
+
     @Override protected void onResume() {
         super.onResume();
+        if (companion != null) companion.resume();
         if (rotation != 0 || super.getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR) applyRotation();
     }
 
@@ -93,6 +102,7 @@ public final class GameActivity extends SDLActivity {
      */
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        companion = new Companion(this);
         if (Build.VERSION.SDK_INT < 29 || mLayout == null) return;
         mLayout.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
             view.setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, right - left, bottom - top))));
@@ -275,6 +285,7 @@ public final class GameActivity extends SDLActivity {
     }
 
     @Override protected void onPause() {
+        if (companion != null) companion.pause();
         pulse(0);
         super.onPause();
     }

@@ -666,6 +666,7 @@ bool Play::draw(const ShownPart& part) {
     const bool holds = this->holds(), waits = engine_->vista.waits();
     part_ = holds ? ShownPart{false, 1, false, part.waits} : part;
     engine_->hd_view.show_part(part_);
+    engine_->vista.show_part(view.on() || split_->is_on() ? ShownPart{} : part_);
     const bool is_still = program_->window.touch_screen().still;
     engine_->hd_view.keep_still(is_still);
     engine_->vista.keep_still(is_still);
@@ -775,29 +776,33 @@ bool Play::draw_again(double much) {
         drawn = split_->draw_again(much);
     } else {
         engine_->picture.begin_again();
-        drawn = engine_->hd_view.draw_again(much);
+        drawn = engine_->vista.can_glide() ? engine_->vista.draw_again(much) : engine_->hd_view.draw_again(much);
     }
     drawing_.graphics.suspend();
     return drawn;
 }
 
 void Play::work_ahead(double seconds) {
+    if (shows_title()) return;
     drawing_.graphics.resume();
     split_->is_on() ? split_->work_ahead(seconds) : engine_->hd_view.work_ahead(seconds);
     drawing_.graphics.suspend();
 }
 
 bool Play::has_rooms() const { return begun_ && engine_->hd_view.on(); }
+bool Play::shows_title() const { return begun_ && !has_rooms() && engine_->vista.moving(); }
 bool Play::fills_window() const { return begun_ && engine_->hd_view.fills_window(); }
-bool Play::glides() const { return begun_ && (split_->is_on() ? split_->glides() : engine_->hd_view.can_glide()); }
+bool Play::glides() const { return begun_ && (split_->is_on() ? split_->glides() : engine_->hd_view.can_glide() || engine_->vista.can_glide()); }
 bool Play::draw_less() { return begun_ && engine_->hd_view.draw_less(); }
 
 double Play::picture_takes() const {
+    if (shows_title()) return engine_->vista.picture_takes();
     const HdView& view = engine_->hd_view;
     return split_->choice().takes(view.quality(), view.scale());
 }
 
 size_t Play::between_memory() const {
+    if (shows_title()) return engine_->vista.between_memory() + drawing_.graphics.rest_memory();
     return (split_->is_on() ? split_->between_memory() : engine_->hd_view.between_memory()) + drawing_.graphics.rest_memory();
 }
 

@@ -69,7 +69,7 @@ public:
 private:
     std::string text(uint32_t what) const;
     bool resize();
-    void paint(uint32_t texture);
+    void paint(uint32_t texture, const Companion* lower = nullptr);
     void make_opaque();
 
     Window* window_ = nullptr;

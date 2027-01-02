@@ -37,7 +37,7 @@ def run(given):
         one = Player(given, folder, 14)
         # Come through the menus. Left from Hero's Path must keep the same challenges.
         said = one.play(['2 menu', '135 state', '510 state', '520 get global NovaExplorer'],
-                        press(60, CONFIRM, UP, 14) + press(155, DOWN, CONFIRM), steps=530)
+                        press(60, CONFIRM, UP, UP, 14) + press(155, DOWN, DOWN, CONFIRM), steps=530)
         check(said, 'menu setup row 2', '520 global NovaExplorer 1')
         print('Left from Hero’s Path begins Explorer’s Path.')
 

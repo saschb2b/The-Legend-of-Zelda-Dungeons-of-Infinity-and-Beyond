@@ -381,8 +381,9 @@ void test_every_line(const std::string& original, const std::vector<uint8_t>& pa
             std::string error;
             if (load(original, repack(pack, join(list, '\n')), game, error)) {
                 accepted++;
-                // Another name for something new, or a setting that may be left out.
-                const bool fine = is_complete(game) && ((begins && word == 1) || words.size() == 1);
+                // Removing one of several original frame numbers leaves a shorter animation.
+                const bool shorter = words[0] == "original" && words.size() > 3 && word >= words.size() + 2 && word < 2 * words.size();
+                const bool fine = is_complete(game) && ((begins && word == 1) || words.size() == 1 || shorter);
                 failures.check(fine, "accepted: " + list[i]);
                 continue;
             }

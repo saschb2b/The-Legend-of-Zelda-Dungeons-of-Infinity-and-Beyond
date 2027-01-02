@@ -1,0 +1,1 @@
+- **Enemies that hide fall together, too.** Zols, Wizzrobes, Leevers and Geldmen in an open dungeon now feel the blows of everybody in the room. Until now each player had to beat them alone.

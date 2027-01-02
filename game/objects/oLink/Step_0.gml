@@ -228,23 +228,7 @@ if( (State == LinkState.Standing || State == LinkState.Walking || State == LinkS
 
 	}
 
-	var _CanPutDownObj = false;
-	if(ItemHolding != noone){
-		if(instance_exists(ItemHolding)){
-			switch(ItemHolding.object_index){
-				case oBomb:
-					if(ItemHolding.Red) break;
-				case oOrb:
-				case oGem:
-				case oWishStone:
-					if(InDoor_Facing) break;
-					_CanPutDownObj = true;
-					break;
-			}
-		}
-	}
-
-	if(_CanPutDownObj && Action[ActionKey.Sword]){
+	if(NovaInventory_CanPutDown() && Action[ActionKey.Sword]){
 		UpdateState(LinkState.PutDown);
 	}else if(Action[ActionKey.Interact]){
 		NovaKnown_CountAction();

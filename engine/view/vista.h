@@ -6,11 +6,13 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "draw/drawing.h"
+#include "view/between.h"
 #include "view/effects.h"
 #include "view/first_uses.h"
 #include "view/fitting.h"
@@ -23,6 +25,7 @@
 #include "view/rooms.h"
 #include "view/scene.h"
 #include "view/shader_set.h"
+#include "view/shown_part.h"
 #include "view/staging.h"
 #include "view/steady_time.h"
 #include "view/things.h"
@@ -111,6 +114,13 @@ public:
     void draw(const View& view);
     // Brings it to a part of what is being drawn now.
     void show(const Rectangle& to);
+    // Extra pictures of a moving title. A page may also keep the last canvas without drawing the place again.
+    void show_part(const ShownPart& part);
+    bool moving() const { return shown_ && moves_; }
+    bool can_glide() const { return moving() && part_.glides; }
+    bool draw_again(double much);
+    double picture_takes() const { return choice_.takes(quality_, scale_); }
+    size_t between_memory() const { return between_.memory(); }
     // Draws the last picture again and again for a moment, where nobody sees it, and says how long each took.
     void time_pictures(SteadyTime& times);
 
@@ -131,6 +141,9 @@ private:
     double time_of(int pictures, int canvas);
     double without_waits(double seconds);
     void draw_scene();
+    void draw_part(bool same_flat, bool again);
+    void look_back(float early);
+    void project(const Rectangle& to);
     void lay_board();
     void turn_to(int sprite);
     void set_things();
@@ -180,6 +193,13 @@ private:
     TitleTime title_time_;              // and what that says about the rooms, and about other sizes
     std::vector<std::string> news_;
     View view_;
+    ShownPart part_;
+    Between between_{graphics_};
+    bool moves_ = false, shown_ = false;
+    float early_ = 0;
+    std::optional<Graphics::Settings> place_;
+    Rectangle to_;
+    int rest_ = 0;
     int canvas_ = 0;                    // of the last picture
     std::vector<Stand> stands_, scenery_;
     const std::vector<Fall> falls_;

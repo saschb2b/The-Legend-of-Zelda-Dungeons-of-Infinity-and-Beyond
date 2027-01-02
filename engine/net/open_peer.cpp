@@ -12,6 +12,8 @@ namespace {
 constexpr uint32_t kProtocol = 0x01444f;  // OD, version 1
 constexpr unsigned kHeader = 32;
 constexpr unsigned kPart = kPacket - kHeader;
+constexpr unsigned kInterval = kSecond / 20;
+constexpr double kTeleport = 32;  // room pixels
 uint32_t sum(const Packet& bytes) { return crc32({bytes.data(), bytes.size()}); }
 
 }  // namespace
@@ -45,11 +47,25 @@ bool Peer::notice(const Membership& service, Id local) {
     const bool founder = !roster_.run && service.owner == local && service.term == 1;
     const bool holding = service.owner == local && service.members.at(local).willing && copy_.id == service.run;
     if (service.owner == local && ((!founder && !holding) || copy_.change < service.committed)) return false;
-    if (service.revision != roster_.revision) view_.others.clear();
+    if (service.revision != roster_.revision) {
+        if (overdue()) for (auto target : awake()) if (!loaded_.count(target)) asleep_[target] = frame_ + kRecovery;
+        for (auto it = asleep_.begin(); it != asleep_.end();) {
+            if (service.present(it->first, roster_.members.at(it->first).visit)) ++it;
+            else it = asleep_.erase(it);
+        }
+        // Whoever is gone or came again leaves the picture. Everybody else stays in it.
+        for (auto it = view_.others.begin(); it != view_.others.end();) {
+            const auto before = roster_.members.find(it->first);
+            if (before != roster_.members.end() && service.present(it->first, before->second.visit)) ++it;
+            else it = view_.others.erase(it);
+        }
+    }
     if (service.term != roster_.term) {
         view_ = {};
+        motion_.clear();
         retiring_ = false;
     }
+    published_.clear();
     local_ = local;
     roster_ = service;
     connected_ = true;
@@ -57,9 +73,12 @@ bool Peer::notice(const Membership& service, Id local) {
     loaded_.clear();
     received_.clear();
     acted_.clear();
+    receipts_.clear();
     state_ = {};
     room_ = {};
     sent_.clear();
+    base_.clear();
+    holds_.clear();
     outgoing.clear();
     waiting_ = false;
     if (founder || holding) {
@@ -71,6 +90,8 @@ bool Peer::notice(const Membership& service, Id local) {
 
 void Peer::offline() {
     connected_ = false;
+    motion_.clear();
+    published_.clear();
     outgoing.clear();
 }
 
@@ -104,8 +125,8 @@ void Peer::receive(Id from, const Packet& packet) {
     const auto total = in.get(), offset = in.get();
     if (!total || total > kCopy || offset >= total || offset % kPart || packet.size() - kHeader != std::min<uint32_t>(kPart, total - offset)) return;
     if (from == roster_.owner) {
-        if (kind != Kind::kView && kind != Kind::kCheckpoint) return;
-        if (kind == Kind::kCheckpoint && !roster_.members.at(local_).willing) return;
+        if (kind != Kind::kView && kind != Kind::kCheckpoint && kind != Kind::kNews) return;
+        if (kind != Kind::kView && !roster_.members.at(local_).willing) return;
         if (total <= kPart) {
             accept(kind, Packet(packet.begin() + kHeader, packet.end()));
             return;
@@ -126,13 +147,16 @@ void Peer::receive(Id from, const Packet& packet) {
     if (!serving() || offset || total > kPart) return;
     if (kind == Kind::kLoaded) {
         const auto tick = in.get(), change = in.get(), digest = in.get();
-        const auto targets = roster_.backups();
+        const auto targets = awake();
         if (!in.done() || tick != stamp_ || change != sending_ || digest != digest_ ||
             std::find(targets.begin(), targets.end(), from) == targets.end()) return;
         loaded_.insert(from);
-        if (all_backups_ && loaded_.size() != targets.size()) return;
+        holds_[from] = digest;
+        if (!waiting_ || (all_backups_ && loaded_.size() != targets.size())) return;
         waiting_ = false;
-        confirmed_ = sending_;
+        confirm(sending_);
+        base_ = std::move(sent_);
+        base_digest_ = digest_;
         sent_.clear();
         return;
     }
@@ -141,6 +165,12 @@ void Peer::receive(Id from, const Packet& packet) {
         const auto number = in.get();
         const auto pose = in.pose();
         if (in.done() && number > received_[from] && copy_.move(from, pose)) received_[from] = number;
+        // They walk again, so they are awake. Not at once, or a bad line holds everybody up again and again.
+        const auto sleeper = asleep_.find(from);
+        if (sleeper != asleep_.end() && frame_ >= sleeper->second) {
+            asleep_.erase(sleeper);
+            refresh_ = true;
+        }
     } else if (kind == Kind::kRequest) {
         const Action action{static_cast<Act>(in.get()), in.get(), in.get(), in.get(), in.get(), in.get(), in.get()};
         if (in.done() && action.kind < Act::kCount) apply(from, action);
@@ -158,12 +188,21 @@ void Peer::accept(Kind kind, const Packet& body) {
         silent_ = 0;
         return;
     }
+    if (kind == Kind::kNews) {
+        Read in(body);
+        const auto before = in.get(), after = in.get();
+        if (!in.good || held_.empty() || sum(held_) != before) return;
+        const auto whole = renewed(held_, Packet(body.begin() + static_cast<std::ptrdiff_t>(in.at), body.end()));
+        if (!whole.empty() && sum(whole) == after) accept(Kind::kCheckpoint, whole);
+        return;  // if it does not fit, the host sends a whole copy half a second later
+    }
     Run candidate;
     if (!candidate.load(body) || candidate.id != roster_.run || candidate.tick < copy_.tick ||
         candidate.change < copy_.change || !candidate.heroes.count(local_)) return;
     for (const auto& member : roster_.members) if (!candidate.heroes.count(member.first)) return;
     copy_ = std::move(candidate);
     copy_revision_ = roster_.revision;
+    held_ = body;
     Write ack;
     ack.put(copy_.tick);
     ack.put(copy_.change);
@@ -172,14 +211,20 @@ void Peer::accept(Kind kind, const Packet& body) {
     silent_ = 0;
 }
 
+std::vector<Id> Peer::awake() const {
+    auto targets = roster_.backups();
+    targets.erase(std::remove_if(targets.begin(), targets.end(), [&](Id who) { return asleep_.count(who) != 0; }), targets.end());
+    return targets;
+}
+
 void Peer::backup() {
-    const auto targets = roster_.backups();
+    const auto targets = awake();
     refresh_ = false;
-    acted_.clear();
     stamp_ = copy_.tick;
+    asked_ = frame_;
     loaded_.clear();
     if (targets.empty()) {
-        confirmed_ = copy_.change;
+        confirm(copy_.change);
         return;
     }
     sent_ = copy_.checkpoint();
@@ -191,16 +236,85 @@ void Peer::backup() {
     sending_ = copy_.change;
     waiting_ = true;
     retry_ = frame_ + kSecond / 2;
-    for (auto target : targets) send(target, Kind::kCheckpoint, sent_);
+    Write news;
+    news.put(base_digest_);
+    news.put(digest_);
+    const auto fresh = base_.empty() ? Packet{} : changes(base_, sent_);
+    news.data.insert(news.data.end(), fresh.begin(), fresh.end());
+    for (auto target : targets) {
+        const auto holds = holds_.find(target);
+        const bool follows = !fresh.empty() && holds != holds_.end() && holds->second == base_digest_;
+        send(target, follows ? Kind::kNews : Kind::kCheckpoint, follows ? news.data : sent_);
+    }
+}
+
+void Peer::confirm(uint32_t change) {
+    if (change == confirmed_) return;
+    confirmed_ = change;
+    if (copy_.change != confirmed_) return;
+    // A second player's request can arrive in the same receive loop. Preserve
+    // this receipt before the next change, even if it needs another round trip.
+    for (const auto& entry : roster_.members) published_[entry.first].capture(copy_, roster_, entry.first);
+    receipts_.swap(acted_);
+    acted_.clear();
 }
 
 void Peer::show() {
-    // Don't expose a receipt or a route until a willing successor can reproduce it.
-    if (copy_.change != confirmed_) return;
+    const bool regular = since_send_ >= kInterval;
+    if (regular) since_send_ = 0;
     for (const auto& entry : roster_.members) {
-        auto body = copy_.view(roster_, entry.first);
-        if (entry.first == local_) view_.read(body);
-        else send(entry.first, Kind::kView, body);
+        const auto who = entry.first;
+        // Only a buyer's own small receipt should go out early. Keep the
+        // ordinary cadence for observers and large ordered transfers.
+        if (!regular && who != local_ && !receipts_.count(who)) continue;
+        auto& image = published_[who];
+        if (regular && copy_.change == confirmed_) image.capture(copy_, roster_, who);
+        if (!regular && who != local_ && image.max_bytes() > kPart) continue;
+        const auto body = image.packet(copy_, who);
+        if (body.empty()) continue;
+        if (who == local_) view_.read(body);
+        else send(who, Kind::kView, body);
+    }
+    receipts_.clear();
+}
+
+Peer::Position Peer::picture(Id who) const {
+    const auto actor = view_.others.find(who);
+    if (actor == view_.others.end()) return {};
+    const auto found = motion_.find(who);
+    if (found != motion_.end() && roster_.present(who, found->second.visit)) return found->second.position;
+    const auto& pose = actor->second;
+    return {static_cast<double>(pose.x), static_cast<double>(pose.y)};
+}
+
+void Peer::animate(uint32_t room) {
+    if (!ready() || room != view_.room) {
+        motion_.clear();
+        return;
+    }
+    for (auto it = motion_.begin(); it != motion_.end();) {
+        if (!view_.others.count(it->first)) it = motion_.erase(it);
+        else ++it;
+    }
+    for (const auto& entry : view_.others) {
+        const auto& pose = entry.second;
+        const auto visit = roster_.members.at(entry.first).visit;
+        auto& track = motion_[entry.first];
+        const double dx = pose.x - track.position.x, dy = pose.y - track.position.y;
+        if (visit != track.visit || pose.room != track.target.room || dx * dx + dy * dy > kTeleport * kTeleport) {
+            track.position = {static_cast<double>(pose.x), static_cast<double>(pose.y)};
+            track.remaining = 0;
+        } else if (pose.x != track.target.x || pose.y != track.target.y) {
+            // Retarget from this picture on jitter. Stop at the sample even if the next one is lost.
+            track.remaining = kInterval;
+        }
+        track.target = pose;
+        track.visit = visit;
+        if (track.remaining) {
+            track.position.x += dx / track.remaining;
+            track.position.y += dy / track.remaining;
+            --track.remaining;
+        }
     }
 }
 
@@ -223,7 +337,7 @@ void Peer::step(Pose pose) {
         }
     } else silent_ = 0;
     if (!connected_) return;
-    const bool send_now = frame_ % 3 == 0;
+    ++since_send_;
     if (serving()) {
         if (!retiring_) {
             copy_.move(local_, pose);
@@ -233,11 +347,12 @@ void Peer::step(Pose pose) {
         // Retry the same bytes and stamp. A later receipt cannot confirm an earlier copy.
         if (waiting_ && frame_ >= retry_) {
             retry_ = frame_ + kSecond / 2;
-            for (auto target : roster_.backups()) send(target, Kind::kCheckpoint, sent_);
+            for (auto target : awake()) if (!loaded_.count(target)) send(target, Kind::kCheckpoint, sent_);
         }
         if (!waiting_ && (refresh_ || copy_.change != confirmed_ || copy_.tick - stamp_ >= kBackup)) backup();
-        if (send_now && connected_) show();
-    } else if (send_now) {
+        if (connected_ && (since_send_ >= kInterval || !receipts_.empty())) show();
+    } else if (since_send_ >= kInterval) {
+        since_send_ = 0;
         Write movement;
         movement.put(frame_);
         movement.pose(pose);
@@ -254,12 +369,15 @@ void Peer::step(Pose pose) {
             send(roster_.owner, Kind::kRequest, request.data);
         }
     }
+    animate(pose.room);
 }
 
 bool Peer::ask(Action action) {
     if (!ready() || pending_.number || retiring_ || action.room != view_.room) return false;
     action.number = view_.last + 1;
     pending_ = action;
+    // Send the latest movement before the first request. Retries stay at 20 Hz.
+    if (!serving()) since_send_ = kInterval;
     return true;
 }
 
@@ -278,7 +396,7 @@ void Peer::retiring() {
 
 Id Peer::successor() const {
     if (!serving() || !retiring_ || waiting_ || refresh_) return 0;
-    for (auto target : roster_.backups()) if (loaded_.count(target)) return target;
+    for (auto target : awake()) if (loaded_.count(target)) return target;
     return 0;
 }
 

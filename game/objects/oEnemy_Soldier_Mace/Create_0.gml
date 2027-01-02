@@ -14,6 +14,14 @@ switch(global.Level.Index){
 		Enemy_SetEnergy(9);
 		Attack = 3.25;
 		break;
+	default:
+		if(NovaRandom_EnemizerOn()){
+			ColorIndex = global.Level.Index >= DungeonLevel.WaterTemple ? SoldierColor.Gold : SoldierColor.Grey;
+			HeadIndex = global.Level.Index >= DungeonLevel.WaterTemple ? SoldierHead.Warrior : SoldierHead.Knight;
+			Enemy_SetEnergy(clamp(3 + floor(global.Level.Index / 2), 3, 9));
+			Attack = clamp(1 + floor(global.Level.Index / 3) * 0.5, 1, 3.25);
+		}
+		break;
 
 }
 

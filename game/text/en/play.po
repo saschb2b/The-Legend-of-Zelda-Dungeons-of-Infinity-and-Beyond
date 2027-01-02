@@ -287,6 +287,10 @@ msgid "Status"
 msgctxt "play.do.save"
 msgid "Save"
 
+#. One word beside the action button on the second display.
+msgctxt "play.do.run"
+msgid "Run"
+
 #. What the action button does with the thing before the hero: a word on a small sign at that thing, and in capitals in the flat view. One word if your language has one
 msgctxt "play.do.throw"
 msgid "Throw"

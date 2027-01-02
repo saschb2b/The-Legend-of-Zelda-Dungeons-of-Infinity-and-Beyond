@@ -232,6 +232,15 @@ def map_of(*walls):
     return [['3,4' if any(left <= column < right and top <= row < bottom for left, top, right, bottom in walls) else '.' for column in range(33)] for row in range(29)]
 
 
+def project(rim, x, y, z):
+    """As TiltedCamera::aim() and project() have it."""
+    high, half = tell.WALL * rim, tell.HIGH / 2
+    top, bottom, far = -half * tell.COSINE - high * tell.SINE, half * tell.COSINE, tell.AWAY + half * tell.SINE - high * tell.COSINE
+    near = tell.AWAY - half * tell.SINE
+    down, across, away = (far + near) / (bottom - top), (far + (near - far) * 0.3) / 128, tell.AWAY - (y - half) * tell.SINE - z * tell.COSINE
+    return 128 * (1 + (x - 128) * across / away), half * (1 + ((y - half) * tell.COSINE - z * tell.SINE - top - far / down) * down / away)
+
+
 class TellTests(unittest.TestCase):
     """What this view tells beside the flat one."""
 
@@ -240,36 +249,26 @@ class TellTests(unittest.TestCase):
         self.assertEqual([*map(float, re.search(r'kCosine = ([\d.]+), kSine = ([\d.]+)', camera).groups())], [tell.COSINE, tell.SINE])
         self.assertEqual([float(re.search(rf' {name} = (-?\d+)', camera + cells)[1]) for name in ('away_', 'kWallHeight', 'kLowerFloor', 'kWidth', 'kHeight')],
                          [tell.AWAY, tell.WALL, tell.LOWER, tell.WIDE, tell.HIGH])
-
-        def project(rim, x, y, z):  # as TiltedCamera::aim() and project() have it
-            high, half = tell.WALL * rim, tell.HIGH / 2
-            top, bottom, far = -half * tell.COSINE - high * tell.SINE, half * tell.COSINE, tell.AWAY + half * tell.SINE - high * tell.COSINE
-            near = tell.AWAY - half * tell.SINE
-            down, across, away = (far + near) / (bottom - top), (far + (near - far) * 0.3) / 128, tell.AWAY - (y - half) * tell.SINE - z * tell.COSINE
-            return 128 * (1 + (x - 128) * across / away), half * (1 + ((y - half) * tell.COSINE - z * tell.SINE - top - far / down) * down / away)
-
         self.assertAlmostEqual(project(1, 9, 0, tell.WALL)[1], 0)  # the rim of the wall is at the upper edge, the floor ends at the lower one
         self.assertAlmostEqual(project(0.3, 9, 224, 0)[1], 224)
         for rim, height, x, y in ((0, 0, 0, 0), (1, 0, 256, 224), (0.4, 0, 30, 190), (1, tell.LOWER, 200, 60)):
             with self.subTest(rim=rim, height=height):
-                a, b, c, d, e, f, g, h = tell.way_back((640, 480), rim, height)
-                u, v = x * tell.FINE, y * tell.FINE
-                below, wanted = g * u + h * v + 1, project(rim, x, y, height)
-                self.assertAlmostEqual((a * u + b * v + c) / below, wanted[0] * 640 / 256)
-                self.assertAlmostEqual((d * u + e * v + f) / below, wanted[1] * 480 / 224)
+                for there, wanted, size in zip(tell.place((640, 480), rim, x, y, height), project(rim, x, y, height), (640 / 256, 480 / 224)):
+                    self.assertAlmostEqual(there, wanted * size)
 
     def test_what_the_stage_says_of_a_room(self):
         def lines(name):
             return f' {name}\n' + ''.join(f'    {" ".join(row)}\n' for row in maps[name])
-        # A wall around a floor with a hole of 2 to 3 tiles, blood on it, and the foot of a pillar beside the wall.
+        # A wall around a floor with a hole of 2 to 3 tiles, blood on it, and the foot of a pillar beside the wall. One of its doors is behind a curtain, another below the picture.
         maps = {'Ceiling': map_of((0, 0, 33, 2)), 'Walls_Upper': map_of((0, 2, 33, 6)), 'Decor_Lower': map_of((20, 20, 22, 21), (30, 6, 31, 7)), 'Floor_Upper': map_of((0, 6, 10, 29), (10, 6, 12, 10), (10, 13, 12, 29), (12, 6, 33, 29))}
-        log = ('[stage] 200 room 0\n[stage] 312 seen from 0,40: oPot 40,96,56,112; oLink 120,104,136,120; oWall 0,0,8,8; oItem 64,64,64,80; oTorch 8,0,24,12;\ntiles\n'
+        doors = '[stage] 312 Top status 1 light 0 at 112,56 to 3; Left below status 10 light 3 at 16,112 to -1; Bottom status 0 light 0 at 72,262 to 2\n'
+        log = (f'[stage] 200 room 0\n{doors}[stage] 312 seen from 0,40: oPot 40,96,56,112; oLink 120,104,136,120; oWall 0,0,8,8; oItem 64,64,64,80; oTorch 8,0,24,12;\ntiles\n'
                + ''.join(map(lines, maps)) + '[stage] 372 room 2\n')
-        (number, (begin, boxes, found)), = tell.read(log).items()
-        self.assertEqual((number, begin, found), (1, (0, 40), maps))
+        (number, (begin, boxes, found, ways)), = tell.read(log).items()
+        self.assertEqual((number, begin, found, ways), (1, (0, 40), maps, [('Top', False, 1, 112, 16), ('Left', True, 10, 16, 72), ('Bottom', False, 0, 72, 222)]))
         self.assertNotIn('oItem', [name for name, *_ in boxes])  # it is not there yet
-        room = tell.Room(begin, boxes, found)
-        self.assertEqual(room.rim, 0.5)
+        room = tell.Room(begin, boxes, found, ways)
+        self.assertEqual((room.rim, room.doors), (0.5, [('Top', False, (112, 16, 144, 40))]))
         self.assertEqual([room.kinds[place] for place in ((3, 1), (3, 3), (3, 8), (10, 11))], ['wall', 'wall', 'floor', 'hole'])
         self.assertEqual({(name, box) for name, box, _ in room.things}, {('oPot', (40, 96, 56, 112)), ('hole', (80, 80, 96, 104)), ('tile 3,4', (160, 160, 176, 168))})
         maps['Ceiling'] = map_of()
@@ -333,6 +332,36 @@ class TellTests(unittest.TestCase):
         (far, statue), = tell.bright(glows, None, things[:1])
         self.assertEqual(statue[1], (200, 24, 232, 64))
         self.assertGreater(far, tell.GLOW)
+
+    @unittest.skipUnless(importlib.util.find_spec('PIL'), 'needs Pillow')
+    def test_doors_that_their_walls_hide(self):
+        from PIL import Image, ImageDraw
+        ways = [('Top', False, 1, 112, 16), ('Left', True, 0, 40, 96), ('Right', False, 2, 216, 96), ('Bottom', False, 0, 112, 208)]
+        seen = (0, 0), [], {'Ceiling': map_of((0, 0, 33, 1)), 'Walls_Upper': map_of((0, 1, 33, 5)), 'Floor_Upper': map_of((0, 5, 33, 29))}, ways
+        rim, wall, stone = tell.Room(*seen).rim, (90, 60, 40), (200, 190, 170)
+        flat = Image.new('RGB', (tell.WIDE, tell.HIGH), wall)
+        for *_, (left, top, right, bottom) in tell.Room(*seen).doors:
+            ImageDraw.Draw(flat).rectangle((left, top, right - 1, bottom - 1), fill=stone)
+        # Where they are in this view, each with a frame that stands out: one is upright, two lean back with their walls, and the last lies on the steps of a low one.
+        faces = [[(112, 40, 0), (144, 40, 0), (144, 39, 35), (112, 39, 35)], [(64, 96, tell.LOWER), (64, 128, tell.LOWER), (55, 128, tell.LOWER + 35), (55, 96, tell.LOWER + 35)],
+                 [(216, 96, 0), (216, 128, 0), (229, 128, 35), (229, 96, 35)], [(112, 208, 2), (144, 208, 2), (144, 236, 12), (112, 236, 12)]]
+        with tempfile.TemporaryDirectory() as folder:
+            def told(*colours):
+                here = Image.new('RGB', (1280, 960), wall)
+                for (side, *_), face, colour in zip(ways, faces, colours):
+                    for out in range(4):
+                        corners = [project(rim, x - out * tell.OUTWARD[side][0], y - out * tell.OUTWARD[side][1], z) for x, y, z in face]
+                        ImageDraw.Draw(here).polygon([(x * 5, y * 960 / 224) for x, y in corners], fill=colour)
+                flame = [project(rim, x, 40, z) for x, z in ((104, 0), (110, 0), (110, 35), (104, 35))]  # beside the first, where it makes nothing plainer
+                ImageDraw.Draw(here).polygon([(x * 5, y * 960 / 224) for x, y in flame], fill=(255, 170, 40))
+                flat.save(Path(folder, 'flat.png'))
+                here.save(Path(folder, 'here.png'))
+                return [tell.judged(thing) for thing in tell.measure(Path(folder, 'flat.png'), Path(folder, 'here.png'), seen)[0] if thing[0] == 'oDoor']
+            self.assertLess(max(far for _, far in told(*[stone] * 4)), tell.MUCH / 3)
+            for hidden_one in range(4):
+                with self.subTest(wall=ways[hidden_one][0]):
+                    self.assertEqual([way == 'harder' and far > tell.MUCH for way, far in told(*(wall if number == hidden_one else stone for number in range(4)))],
+                                     [number == hidden_one for number in range(4)])
 
 
 class CommandTests(unittest.TestCase):

@@ -2,6 +2,7 @@ depth = -1000;
 
 Alpha = 0;
 AlphaSpeed = 0.18;
+NovaOpened = current_time;
 
 Open = true;
 Close = false;

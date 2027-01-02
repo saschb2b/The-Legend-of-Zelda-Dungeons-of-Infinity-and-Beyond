@@ -1,0 +1,1 @@
+- **A sleeping phone no longer ends an open dungeon for everybody.** Two players keep a copy of the run. If one of them stopped answering, no chest, door or shop worked for anybody, and after 15 seconds the run was over. Now it goes on without them after two seconds.

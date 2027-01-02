@@ -43,6 +43,13 @@ Open the app's file on the phone, and allow your browser or file manager to inst
 
 You can play upright or across. Connecting a controller hides the [touch buttons](#with-friends). **Options > Controls** makes them larger, smaller or clearer, and has a D-pad instead of the stick.
 
+On handhelds with two screens, turn on **Options > Display > Companion screen**. The switch appears when Android offers a second display. It starts off. Turning it off, leaving the adventure or putting the app in the background frees the other screen.
+
+- Tap the map to bring it up to the main screen. Friends appear on the same floor plan.
+- The four buttons match the layout on your controller. Each shows its current action and lights up while held.
+- Tap an item to equip it. Open a bag to see what’s inside. **Use** and **Drop** work as in the inventory. Play continues while you choose.
+- On a shared handheld the first player controls the bags. In an online game each player sees their own. When playing alone in HD-2D, tap **Camera** to switch between Above and Behind.
+
 To keep the screen as it is, choose **Options > Display > Rotation > Locked**. Choose **Automatic** to let it turn again. Android may still turn the picture in split screen or on a large display.
 
 A phone with a built-in letter keyboard never shows them. **Options > Controls > Keyboard** puts every button on the key you like, also on SYM and FN.
@@ -66,12 +73,14 @@ You can play upright or across. Connecting a controller hides the [touch buttons
 
 **Experimental and offline.** Both versions still need a test on a console. The original 3DS, 3DS XL and 2DS have too little memory. Back up your SD card before installing.
 
-Copy your original `zeldadoi.port` to **`/3ds/beyond/`** on the SD card. Create the folder if needed and leave the file packed. Pick one way to start.
+Copy the [PortMaster download](#without-a-network) to **`/3ds/beyond/zeldadoi.zip`** on the SD card. Leave it zipped. Create the folder if needed and leave 100 MiB free after copying. The first start checks the game files and makes `zeldadoi.port`. If you have that file already, keep it and skip this step.
+
+**For version 3.4.0 and earlier**, open the [December 2024 ZIP](#without-a-network) and copy `zeldadoi/zeldadoi.port` into `/3ds/beyond/`. Leave the .port file packed. If you see `gamedata.gz` instead, you have the newer ZIP. Renaming that file will not work.
 
 For **3.3.1**, use the CIA if available. The original ZIP can run out of memory when the forest opens. You can switch to the CIA without moving your saves.
 
 - **HOME Menu.** On another device, open [Downloads](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) and select **New Nintendo 3DS**. If the release has a CIA, choose **Remote Install → Scan QR Code** in FBI on your console and scan the code. You can also download the CIA and install it from the SD card. The CIA includes Beyond's additions. If you see only a ZIP, use the Homebrew Launcher.
-- **Homebrew Launcher.** Extract the ZIP at the root of the SD card so `beyond.3dsx` and `beyond.pack` sit beside `zeldadoi.port`. Choose **Dungeons of Infinity and Beyond** in the launcher.
+- **Homebrew Launcher.** Extract only `Dungeons-of-Infinity-and-Beyond-3DS.zip` at the root of the SD card so `beyond.3dsx` and `beyond.pack` sit in `/3ds/beyond/`. Choose **Dungeons of Infinity and Beyond** in the launcher.
 
 The built-in buttons control the game on the top screen. The lower screen shows the rooms you have seen and a gold diamond at your position. The numbers at the right count visited rooms, small keys and rupees. This version is for one player. To update, install the new CIA or replace the two Beyond files together. Both versions use the same saves. Keep `zeldadoi.port` and `3ds/beyond/savedata/`. [Installation and limitations](../platforms/3ds/README.txt)
 

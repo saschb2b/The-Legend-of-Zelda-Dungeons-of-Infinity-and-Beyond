@@ -997,6 +997,13 @@ void HdView::focus() {
     }
     double first = 1, last = 0;
     for (const Heroes::Place& hero : heroes_) first = std::min(first, row_of(hero.x, hero.y)), last = std::max(last, row_of(hero.x, hero.y));
+    // A door in the near wall is as sharp as all others. Without one that end of the picture stays soft, also where a door is only hidden: nothing may tell of a secret.
+    if (const RoomModel* const here = rooms_.current()) {
+        for (const Doorway& doorway : here->doorways) {
+            const Door& door = doorway.door;
+            if (door.down > 0 && row_of(door.x, door.y) < 1) last = std::max(last, row_of(door.x, door.y + Door::kDeep));
+        }
+    }
     if (staging_.stage().close.part > 0.3f) first = 0, last = 1;  // What the picture goes to is all of it, and the stage makes the rest soft.
     lens_.focus(first, last, boss, lighting_.between_walls(), jumped_ ? 1 : eased(0.2, passed_));
 }

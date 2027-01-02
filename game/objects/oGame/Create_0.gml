@@ -51,6 +51,7 @@ if(NovaStairs_Goes()){
 	Dungeon_InitSaveLevel(global.ContinueLevel);
 	oRender.FadeIn();
 }else{
+	NovaRandom_StartRun();
 	if(DEBUG){
 		Dungeon_InitLevel(DungeonLevel.Aghanim2);
 	}else{

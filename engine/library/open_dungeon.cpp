@@ -111,6 +111,7 @@ Value info(Call& call) {
     case 10: return view.last;
     case 11: return peer.local();
     case 12: return static_cast<int>(peer.roster().members.size());
+    case 14: return view.arena;
     default: return 0;
     }
 }
@@ -124,8 +125,8 @@ Value other(Call& call) {
     const auto where = std::next(group.begin(), static_cast<int>(index));
     const auto& pose = where->second;
     switch (call.whole(1)) {
-    case 0: return pose.x;
-    case 1: return pose.y;
+    case 0: return game->player.picture(where->first).x;
+    case 1: return game->player.picture(where->first).y;
     case 2: return pose.facing + 1;
     case 3: return pose.frame;
     default: return 0;

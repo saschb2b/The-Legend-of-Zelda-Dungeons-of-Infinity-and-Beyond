@@ -17,6 +17,9 @@ public:
     // The local service journals acknowledgments. Without that journal, wait
     // for every nominated successor before exposing any changed state.
     void require_all_backups() { all_backups_ = true; }
+    // One of them has not confirmed for two seconds, perhaps because that phone sleeps. The run goes on without
+    // them in the next revision. They get no copy in it, so they cannot take over with an old one.
+    bool overdue() const { return serving() && all_backups_ && waiting_ && frame_ - asked_ >= kPatience; }
     bool loaded(uint32_t revision) const { return revision && revision == copy_revision_; }
     bool notice(const Membership& service, Id local);
     void offline();
@@ -31,32 +34,52 @@ public:
     bool expired() const { return expired_; }
     Id local() const { return local_; }
     const View& view() const { return view_; }
+    // Room pixels for drawing only. One step advances the picture, never a read.
+    struct Position { double x = 0, y = 0; };
+    Position picture(Id who) const;
     const Run& copy() const { return copy_; }
     const Membership& roster() const { return roster_; }
     std::vector<Mail> outgoing;
 
 private:
-    enum class Kind : uint32_t { kMove, kRequest, kView, kCheckpoint, kLoaded };
+    enum class Kind : uint32_t { kMove, kRequest, kView, kCheckpoint, kLoaded, kNews };
     Membership roster_;
     Id local_ = 0;
     Run copy_;
     View view_;
     Action pending_;
+    std::map<Id, RoomView> published_;
+    struct Motion {
+        uint32_t visit = 0;
+        Pose target;
+        Position position;
+        unsigned remaining = 0;
+    };
+    std::map<Id, Motion> motion_;
+    unsigned since_send_ = 0;
     bool connected_ = false, retiring_ = false, expired_ = false, refresh_ = false, waiting_ = false;
     bool all_backups_ = false;
     uint32_t copy_revision_ = 0;
     uint32_t frame_ = 0, silent_ = 0, stamp_ = 0, digest_ = 0, confirmed_ = 0;
     std::map<Id, uint32_t> received_;
-    std::set<Id> loaded_, acted_;
+    std::set<Id> loaded_, acted_, receipts_;
     struct Assembly {
         Packet data;
         uint32_t size = 0;
     } room_, state_;
-    Packet sent_;
-    uint32_t retry_ = 0, sending_ = 0;
+    // The copy on its way and the last confirmed one. Whoever holds that one only gets what is new since then
+    Packet sent_, base_;
+    uint32_t base_digest_ = 0;
+    std::map<Id, uint32_t> holds_;
+    Packet held_;  // of a successor: the copy as it came
+    uint32_t retry_ = 0, sending_ = 0, asked_ = 0;
+    std::map<Id, uint32_t> asleep_;  // successors without a copy, and from when on they may have one again
+    std::vector<Id> awake() const;
     void send(Id to, Kind kind, const Packet& body);
     void backup();
+    void confirm(uint32_t change);
     void show();
+    void animate(uint32_t room);
     void accept(Kind kind, const Packet& body);
     void apply(Id from, const Action& action);
 };

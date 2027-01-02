@@ -5,16 +5,22 @@ Keep a backup of your SD card and saves. This build has compile and packaging
 checks. Play speed, sound, memory, sleep and saving still need a console test.
 The original Nintendo 3DS, 3DS XL and 2DS have too little memory for this build.
 
-Copy your own original zeldadoi.port, still packed, to /3ds/beyond/ on
-your SD card. Create the folder if needed. Choose either launcher.
+Get Dungeons of Infinity from PortMaster. Copy the unopened zeldadoi.zip
+to /3ds/beyond/ on your SD card. Create the folder if needed. Leave
+at least 100 MiB free after copying. If zeldadoi.port is already there,
+you can skip this step. Choose either launcher.
 
 HOME Menu. Select New Nintendo 3DS on the download page. In FBI, choose
 Remote Install > Scan QR Code. You can also install the CIA from the SD
 card. The CIA includes Beyond and its additions.
 
-Homebrew Launcher. Unzip the ZIP to the root of your SD card. Check that
-beyond.3dsx and beyond.pack are beside zeldadoi.port. Open Dungeons of
-Infinity and Beyond in the Homebrew Launcher.
+Homebrew Launcher. Extract only Dungeons-of-Infinity-and-Beyond-3DS.zip
+to the root of your SD card. Check that beyond.3dsx and beyond.pack
+are in /3ds/beyond/. Open Dungeons of Infinity and Beyond.
+
+On the first start, the game reads the PortMaster ZIP and checks the
+files. Keep the SD card in until the title appears. Future starts use
+zeldadoi.port. You can keep the ZIP or move it back to your computer.
 
 There is no online play or automatic update. If the DSP service is
 unavailable, the game runs without sound.

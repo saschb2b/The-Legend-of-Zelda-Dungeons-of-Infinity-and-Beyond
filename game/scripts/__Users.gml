@@ -217,6 +217,7 @@ function User_SaveGame(){
 function User_FillSaveData(_SaveData){
 
 	if(global.NovaExplorer) _SaveData.NovaExplorer = true;
+	if(NovaRandom_IsOn()) _SaveData.NovaRandom = NovaRandom_Save();
 	_SaveData.LinkCharacterIndex = global.LinkCharacterIndex;
 
 	_SaveData.ItemData = StructCopy(global.ItemData);
@@ -256,6 +257,7 @@ function User_FillSaveData(_SaveData){
 function User_LoadGame(){
 
 	global.NovaExplorer = global.Users[global.UserIndex].SaveData[$ "NovaExplorer"] == true;
+	NovaRandom_Load(global.Users[global.UserIndex].SaveData[$ "NovaRandom"]);
 
 	global.ContinueLevel = global.Users[global.UserIndex].SaveData.Level;
 
