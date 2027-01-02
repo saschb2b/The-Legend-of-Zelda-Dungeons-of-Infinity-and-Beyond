@@ -1,0 +1,1 @@
+- **A key that lies openly on the floor can be picked up in an open dungeon.** Link walked over it and nothing happened, so a locked door could stay shut for everybody.
