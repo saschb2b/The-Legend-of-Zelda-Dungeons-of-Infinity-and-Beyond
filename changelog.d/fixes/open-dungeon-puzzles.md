@@ -1,0 +1,1 @@
+- **A solved puzzle stays solved for everybody.** In an open dungeon, a switch that somebody has stepped on and a block that somebody has moved count for all players. The door is open and the chest is there, also for whoever comes later.

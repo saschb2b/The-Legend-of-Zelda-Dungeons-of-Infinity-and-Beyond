@@ -182,6 +182,23 @@ def shut(args, root):
 
 
 @trial
+def puzzle(args, root):
+    """Link steps on the switch of a room, and the host hears of it. Somebody else has stepped on it, or moved a block, before Link comes: the door behind him stays open, and the chest is
+    there. Nobody has to solve it a second time"""
+    solved = [f'{step} call NovaOpen_Solved' for step in (420, 690)]
+    ways = {'switch': ['160 floor 3', '400 room 17', '430 set oFloorSwitch Activated 1', *solved],
+            'later': ['160 floor 3', '400 room 19', '410 call NovaOpen_Elsewhere 17 0 9000001', '440 call NovaOpen_Through 17', *solved, '700 rules hold left', '880 rules hold none'],
+            'block': ['160 floor 4', '400 room 16', *solved, '430 call NovaOpen_Elsewhere 16 0 9000001']}
+    with ThreadPoolExecutor(3) as pool:
+        ends = dict(zip(ways, pool.map(lambda way: play(args, root, f'puzzle-{way}', ['165 safe 1', '405 rules sees oLink.RoomIndex', *ways[way]], 900), ways)))
+    told = {way: {int(step): words.split() for step, words in re.findall(r'(?m)^\[solved\] (\d+) (.+)$', said)} for way, said in ends.items()}
+    assert told['switch'] == {420: ['0', '0', '1', '0'], 690: ['1', '1', '0', '0']}, ('the host does not know it', told['switch'])
+    assert told['later'][690] == ['1', '1', '0', '0'] and float(seen(ends['later'])[0][890][0]) == 19, ('he has to solve it again', told['later'])
+    assert told['block'] == {420: ['0', '0', told['block'][420][2], '1'], 690: ['1', '1', told['block'][420][2], '0']}, ('the chest does not appear', told['block'])
+    return 'a switch and a block are solved for everybody, and for whoever comes later'
+
+
+@trial
 def bag(args, root):
     """Link has all the bombs and arrows that he can carry. More of them stay at his feet, with the sign, and are his once he has used some"""
     said = play(args, root, 'bag', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '430 give Bombs 0 8', '431 give ArrowQuiver 0', '432 give Arrows 0 80',

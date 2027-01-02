@@ -93,15 +93,25 @@ function NovaOpen_ToKey() {
 // "call NovaOpen_Clears": as if somebody else had beaten everybody in this room
 function NovaOpen_Clears() { if (!NovaOpen_Request(NovaOpenAct.Clear, 0)) throw "the line is busy"; }
 
-// "call NovaOpen_Elsewhere 27": as if somebody else had just cleared that room of this floor. For a moment the host sees him there
-function NovaOpen_Elsewhere(place) {
-    var where = global.Level.Index * 256 + place, acts = [NovaOpenAct.Hit, NovaOpenAct.Clear];
-    for (var i = 0; i < 2; i++) {
+// "call NovaOpen_Elsewhere 27": as if somebody else had just cleared that room of this floor, or solved its puzzle with "0 9000001". For a moment the host sees him there
+function NovaOpen_Elsewhere(place, act = NovaOpenAct.Clear, spot = 0) {
+    var where = global.Level.Index * 256 + place, acts = act == NovaOpenAct.Clear ? [NovaOpenAct.Hit, act] : [act];
+    for (var i = 0; i < array_length(acts); i++) {
         repeat (4) beyond_open_step(where, 128, 128, 0, 0);
-        if (!beyond_open_ask(acts[i], 0, 0, 0, 0)) throw "the line is busy";
+        if (!beyond_open_ask(acts[i], spot, 0, 0, 0)) throw "the line is busy";
         repeat (4) beyond_open_step(where, 128, 128, 0, 0);
         if (beyond_open_answer() != 1) throw "the host has refused it";
     }
+}
+
+// "call NovaOpen_Solved": whether the host knows that the puzzle of this room is solved, whether it is so here, how many doors are shut and how many chests hidden
+function NovaOpen_Solved() {
+    var here = global.CurrentRoomIndex, solved = 0, shut = 0, hidden = 0;
+    with (oFloorSwitch) if (RoomIndex == here) solved += ActivatedDone;
+    with (oPushBlock) if (RoomIndex == here && Action != SwitchAction.None) solved += Moved;
+    with (oDoor) if (RoomIndex == here && Status == DoorStatus.Closed) shut++;
+    with (oItem_Treasure) if (RoomIndex == here && IsSwitchTreasure) hidden++;
+    show_debug_message("[solved] " + string(oNovaStage.Frame) + " " + string(beyond_open_route(9000001)) + " " + string(solved) + " " + string(shut) + " " + string(hidden));
 }
 
 // "call NovaOpen_Through 27": he goes through the door that leads there, as if he had walked

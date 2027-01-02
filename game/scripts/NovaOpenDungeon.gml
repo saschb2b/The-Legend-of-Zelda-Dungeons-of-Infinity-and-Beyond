@@ -81,6 +81,24 @@ function NovaOpen_Door(door) {
 #macro NovaOpenKey 1
 function NovaOpen_KeyIsTaken() { return beyond_open_route(16777216 + NovaOpenKey); }
 
+// A room has one puzzle at the most. Whoever steps on its switch or moves its block has solved it for everybody, also for those who come later
+#macro NovaOpenPuzzle 9000001
+function NovaOpen_Puzzle(here) {
+    var is_known = beyond_open_route(NovaOpenPuzzle), is_solved = false;
+    with (oFloorSwitch) if (RoomIndex == here) {
+        if (ActivatedDone) is_solved = true;
+        else if (is_known) Activated = true; // as if he had stepped on it
+    }
+    with (oPushBlock) if (RoomIndex == here && Action != SwitchAction.None) {
+        if (Moved) is_solved = true;
+        else if (is_known && !Move_Start) { // it stays where it is, and what it hides is there
+            Moved = true;
+            Switch_Activate(Action, HiddenObjInst);
+        }
+    }
+    if (is_solved && !is_known) NovaOpen_Request(NovaOpenAct.Breach, NovaOpenPuzzle);
+}
+
 // A key block opens in just this room. Keep its mark apart from paired doors.
 function NovaOpen_Block(thing) { return 10000000 + NovaOpen_Spot(thing); }
 
@@ -246,6 +264,7 @@ function NovaOpen_Locks() {
     global.Inventory.ItemData[ItemClass.Key].Amount = beyond_open_info(NovaOpenField.Keys);
     if (NovaOpen_KeyIsTaken()) NovaOpen_KeyGoes(here);
     with (oKeyBlock) if (RoomIndex == here && !Unlocked && beyond_open_route(NovaOpen_Block(id))) NovaOpen_UnlockBlock(id);
+    NovaOpen_Puzzle(here);
     with (oCastleWallDoor) {
         if (beyond_open_route(9000000)) Opened = true;
         else if (Opened) NovaOpen_Request(NovaOpenAct.Breach, 9000000);
