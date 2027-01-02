@@ -23,7 +23,8 @@ Every page from the first menu to the pause menu is drawn by our own scripts in 
 | `NovaLanguage` | [The language of the game](TEXT.md#another-language-in-the-middle-of-everything), the first row of `Options > Game` as soon as there is more than one. Each language stands there with its own name, and the row has the English word beside that of the language, so everybody finds back |
 | `NovaPad`, `NovaPadShapes`, `NovaPadGlass`, `NovaPen` | The drawing of the keyboard and of the controller in the player's hands, the shapes of all controllers, the touch screen with its buttons where they really lie, lines of a pen |
 | `NovaGlyphs`, `NovaButtons` | The pictures of its buttons, and whether they go by their letters or by their places: [Controllers](SYSTEM.md#controllers) |
-| `NovaPause`, `NovaUpdates`, `NovaCredits` | As their names say |
+| `NovaPause`, `NovaUpdates` | The pause menu and the page of updates |
+| `NovaCredits` | About takes one line at a time from the original credits, starting with Special Thanks. Add a name once in each group it belongs to. About shows it once in all. The book keeps each role and waits for a page turn. After the author's farewell come the GitHub community and [the translators of Beyond](../../docs/TRANSLATING.md#a-new-language). The options tour checks the names and that both choices fit on About. |
 | `NovaLost` | Opens the pause menu when the controller in the player's hands [goes](SYSTEM.md#controllers) |
 | `NovaDevice` | The quiet lines at the foot of `Options > About`: [what this runs on and how fast](PLATFORMS.md#what-a-device-says) |
 | `NovaStatistics` | The question before the main menu is seen for the first time whether the game may send anonymous statistics, the same page behind `Options > Game > Statistics`, and the list of all that is sent. [What they say](../../docs/STATISTICS.md) |

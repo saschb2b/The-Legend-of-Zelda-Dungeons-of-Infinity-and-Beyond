@@ -41,7 +41,7 @@ options.restore.*, options.hdr_keep, start.hdr = 232
 options.device.line.* = 320
 options.device.notice.* = 365 2, 127 7
 options.about.device = 320, 108
-options.about = 200 2
+options.about, options.about.thanks, menus.credits.github, menus.credits.discord = 400
 options.hint.*, menus.hint.* = 92
 options.tabs.1 + options.tabs.2 + options.tabs.3 + options.tabs.4 + options.tabs.5 + options.tabs.6 = 340
 
