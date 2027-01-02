@@ -115,6 +115,7 @@ private:
     bool perform(Id who, Hero& hero, const Action& action);
     void part(Id who);
     void settle(uint32_t arena);
+    void forget(uint32_t arena);
 };
 
 }  // namespace beyond::dungeon
