@@ -89,6 +89,7 @@ function NovaPartyFoes_Come(room_index, place, kind) {
 }
 
 function NovaPartyFoes_IsFar(px, py) {
+    if (!NovaParty_IsOn()) return point_distance(px, py, oLink.x, oLink.y) >= NovaPartyGuestsFar; // in an open dungeon, where nobody is in the list
     var heroes = global.NovaParty.heroes;
     for (var i = 0; i < NovaPartyMost; i++) if (heroes[i] != noone && point_distance(px, py, heroes[i].x, heroes[i].y) < NovaPartyGuestsFar) return false;
     return true;
