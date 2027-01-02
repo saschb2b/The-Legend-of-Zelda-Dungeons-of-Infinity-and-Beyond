@@ -27,7 +27,7 @@ def trial(one):
 BEGIN = ['1 day 5 10', '1 call NovaOpen_Fixture 0 1 0', '12 play 0']
 
 
-def play(args, root, name, rows, steps):
+def play(args, root, name, rows, steps, seed=42):
     """What one game says that does `rows`, and no script of it may fail"""
     folder = root / name
     folder.mkdir()
@@ -43,7 +43,7 @@ def play(args, root, name, rows, steps):
                                    stdout=subprocess.DEVNULL, env=env)
         try:
             with (folder / 'output.txt').open('w') as output:
-                subprocess.run([args.build / 'beyond', '--hidden', '--strict', '--fast', '--screen', '640x480', '--seed', '42', '--saves', folder,
+                subprocess.run([args.build / 'beyond', '--hidden', '--strict', '--fast', '--screen', '640x480', '--seed', str(seed), '--saves', folder,
                                 '--additions', args.build / 'stage/beyond.pack', '--together-test', '--through', 'loop', '--steps', str(steps),
                                 args.original], stdout=output, stderr=subprocess.STDOUT, env=env | {'BEYOND_OPEN_TRIAL_FD': str(line.fileno())},
                                pass_fds=(line.fileno(),), check=True, timeout=400)
@@ -148,6 +148,22 @@ def hidden(args, root):
             assert first == ['4', '8', '8', '8', '8'] and out == ['4', '5', '8', '8', '8'], (kind, first, out)
             assert known == ['0:8'] * 5, (kind, known)
     return 'Zols, Wizzrobes, Leevers and Geldmen feel what somebody else does to them'
+
+
+@trial
+def again(args, root):
+    """Two players have beaten everybody in a room, and after a minute they come back. Its enemies are there again, each time at other places. Both games have the same names for them,
+    or nobody's blow would reach the other game. They keep them when the players go out and in"""
+    rows = ['160 floor 3', '165 safe 1', '400 room 6', '420 call NovaOpen_Names', '430 call NovaOpen_Beat', '600 room 10', '4400 room 6', '4430 call NovaOpen_Names',
+            '4440 room 10', '4470 call Enemy_Reset 6', '4480 room 6', '4500 call NovaOpen_Names']
+    with ThreadPoolExecutor(2) as pool:
+        one, two = (dict((int(step), names.split()) for step, names in re.findall(r'(?m)^\[names\] (\d+) ?(.*)$', said))
+                    for said in pool.map(lambda seed: play(args, root, f'again-{seed}', rows, 4520, seed), (42, 6)))
+    assert len(one[420]) == 5 and one[420] == two[420], ('the first pack', one[420], two[420])
+    assert len(one[4430]) >= 3 and all(name.startswith('2:') for name in one[4430] + two[4430]), ('nobody came back', one[4430], two[4430])
+    assert one[4430] == two[4430], ('other names in the other game', one[4430], two[4430])
+    assert one[4500] == one[4430] and two[4500] == two[4430], ('other names after they went out and in', one[4500], two[4500])
+    return f'{len(one[4430])} enemies who came back have the same names for two players'
 
 
 @trial

@@ -156,6 +156,18 @@ function NovaOpen_Energy() {
     show_debug_message(text);
 }
 
+// "call NovaOpen_Beat": Link has beaten everybody who lives in this room
+function NovaOpen_Beat() { with (oEnemy) if (RoomIndex == global.CurrentRoomIndex) Enemy_Hit_KnockBack(false, Energy); }
+
+// "call NovaOpen_Names": by what the host knows everybody in this room, and of which pack they are
+function NovaOpen_Names() {
+    var names = [], text = "[names] " + string(oNovaStage.Frame);
+    with (oEnemy) if (RoomIndex == global.CurrentRoomIndex && variable_instance_exists(id, "NovaVital")) array_push(names, string(NovaVital.pack) + ":" + string(NovaVital.spot));
+    array_sort(names, true);
+    for (var i = 0; i < array_length(names); i++) text += " " + names[i];
+    show_debug_message(text);
+}
+
 // "call NovaOpen_Wounds": who of them still stands, and how much of its energy the host knows to be gone
 function NovaOpen_Wounds() {
     var text = "[wounds] " + string(oNovaStage.Frame);

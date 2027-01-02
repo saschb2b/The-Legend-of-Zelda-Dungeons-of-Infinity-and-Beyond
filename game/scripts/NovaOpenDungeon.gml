@@ -283,18 +283,27 @@ function NovaOpen_KeyGoes(here) {
     with (oItem_Key) if (!ShopItem && SpawnType != ItemSpawnType.Float) instance_destroy();
 }
 
-// The generated starting point, kind and pack identify a foe even after it moves.
+// Of a foe: by what the host knows it. In the first pack everybody meets the same ones at the same places, so their starting point says who they are, also after they have
+// moved. A pack that comes back stands somewhere else in every game. There the second rat of one is the second rat of all
+function NovaOpen_Foe(place) {
+    var kind = (object_index mod 1024) * 4194304;
+    if (place.pack < 2) return kind + clamp(round(Reset_StartY - global.CurrentRoomY), 0, 2046) * 2048 + clamp(round(Reset_StartX - global.CurrentRoomX), 0, 2047);
+    if (!variable_instance_exists(id, "NovaNumber") || NovaNumber.pack != place.pack) {
+        var name = string(object_index), number = place.numbers[$ name] ?? 0;
+        place.numbers[$ name] = number + 1;
+        NovaNumber = {pack: place.pack, number: number};
+    }
+    array_push(SaveVariables, "NovaNumber"); // Enemy_Reset makes a new one of it whenever he comes in
+    return kind + 2047 * 2048 + NovaNumber.number;
+}
+
+// Starting point or number, kind and pack identify a foe even after it moves.
 // Apply only the part of another player's blow that the local game has not seen yet.
 function NovaOpen_Combat(place) {
     var here = global.CurrentRoomIndex;
     with (oEnemy) if (RoomIndex == here && variable_instance_exists(id, "Reset_StartX") &&
         (Enemy_GoodForSpecialAttack(object_index) || Enemy_CanBeHidden(object_index) || Enemy_IsBoss(object_index))) {
-        if (!variable_instance_exists(id, "NovaVital") || NovaVital.pack != place.pack) {
-            var px = clamp(round(Reset_StartX - global.CurrentRoomX), 0, 2047);
-            var py = clamp(round(Reset_StartY - global.CurrentRoomY), 0, 2047);
-            var mark = (object_index mod 1024) * 4194304 + py * 2048 + px;
-            NovaVital = {spot: mark, pack: place.pack, start: Energy, last: Energy};
-        }
+        if (!variable_instance_exists(id, "NovaVital") || NovaVital.pack != place.pack) NovaVital = {spot: NovaOpen_Foe(place), pack: place.pack, start: Energy, last: Energy};
         var life = NovaVital;
         if (life.last > Energy) NovaOpen_Blow(place, life, life.last - max(0, Energy));
         var target = max(0, life.start - beyond_open_damage(life.spot) / 256);
@@ -347,7 +356,7 @@ function NovaOpen_Encounter() {
     var game = global.NovaOpenGame, here = global.CurrentRoomIndex, key = string(game.room);
     var place = game.regions[$ key], pack = beyond_open_info(NovaOpenField.Pack);
     if (place == undefined) {
-        place = {pack: pack, kinds: NovaPartyFoes_Kinds(here), hit: false, reported: false, arena: false, blows: []};
+        place = {pack: pack, kinds: NovaPartyFoes_Kinds(here), hit: false, reported: false, arena: false, blows: [], numbers: {}};
         game.regions[$ key] = place;
     }
     if (global.Level.RoomIndex_Boss == here || global.Level.Index == 13) {
@@ -364,6 +373,7 @@ function NovaOpen_Encounter() {
     if (pack != place.pack) {
         place.pack = pack;
         place.blows = [];
+        place.numbers = {};
         place.hit = false;
         place.reported = false;
         if (NovaOpen_IsEmpty(here)) {
