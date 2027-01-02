@@ -1,0 +1,1 @@
+- **A purchase no longer gets stuck in an open dungeon.** If you pressed again or walked on before the shop had its answer, you got nothing, and after that no chest, key, door or shop worked any more. Now you get your item as soon as the answer is there.
