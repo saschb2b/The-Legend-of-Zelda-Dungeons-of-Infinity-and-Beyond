@@ -65,6 +65,11 @@ struct Read {
     }
 };
 
+// What is new in the later one of two checkpoints. Both are rows of numbers, most of them stay the same and a few come in between.
+// Empty if a whole one is shorter. The second function puts it into the earlier one, and is empty if it does not fit.
+Packet changes(const Packet& before, const Packet& after);
+Packet renewed(const Packet& before, const Packet& changes);
+
 // A recipient's last confirmed room. While a newer checkpoint is in flight,
 // refresh only the tick and the positions of people already visible here.
 class RoomView {

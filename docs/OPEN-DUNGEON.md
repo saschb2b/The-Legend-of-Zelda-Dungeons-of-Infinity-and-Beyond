@@ -8,7 +8,7 @@ After enabling online play, choose [Online co-op > Find a game](PLATFORMS.md#wit
 
 - The [public play page](../game/scripts/NovaOpenMenu.gml) has one **Play now** button. It lets this device join, start a game or take over while playing. Boss fights start on **Solo**. Players can opt into a group of up to four before connecting. One player runs the adventure. Epic handles discovery, membership, change of owner and relaying. No project game server is required.
 - The [host](../engine/net/open_dungeon.cpp) decides routes, key use, damage and personal claims. Each device [builds a floor](../game/scripts/NovaOpenFloor.gml) from the run and floor number, so nothing that one player owns or has seen before may move the shared dice. Only the wares in the shops differ. The device handles its own camera and controls, and shows the other heroes in its room. They cannot push each other. [The game](../game/scripts/NovaOpenDungeon.gml) sends requests from actual pickups, chests, shop offers and doors.
-- The [packet handler](../engine/net/open_peer.cpp) rejects stale visits, owners and revisions. It sends a checkpoint to up to two guests every two seconds and on a transaction. On Epic, a receipt waits for both copies when two guests are designated. A guest who has not confirmed for two seconds, for example because the phone sleeps, holds nobody up: the run goes on without them, and for at least a minute they get no copy and cannot take over. A new owner needs a service notice and a loaded copy. A disconnected player cannot appoint themselves by waiting. The service remembers the latest confirmed transaction even when the guest who loaded it leaves. If the host then disappears and only a stale copy remains, the run stops instead of reversing a purchase. A [broken or full line](../engine/net/epic_relay.cpp) concerns one player: everybody else plays on, and a second later it is opened again. Whoever comes or goes holds nobody up either. The run goes on with the last agreed roster until the owner has written down the new one. Only a change of owner pauses it.
+- The [packet handler](../engine/net/open_peer.cpp) rejects stale visits, owners and revisions. It sends a checkpoint to up to two guests every two seconds and on a transaction. Whoever has confirmed the last one only gets what is new since then. A whole copy goes out at first, after every change of the roster, and again half a second later if one is not confirmed. On Epic, a receipt waits for both copies when two guests are designated. A guest who has not confirmed for two seconds, for example because the phone sleeps, holds nobody up: the run goes on without them, and for at least a minute they get no copy and cannot take over. A new owner needs a service notice and a loaded copy. A disconnected player cannot appoint themselves by waiting. The service remembers the latest confirmed transaction even when the guest who loaded it leaves. If the host then disappears and only a stale copy remains, the run stops instead of reversing a purchase. A [broken or full line](../engine/net/epic_relay.cpp) concerns one player: everybody else plays on, and a second later it is opened again. Whoever comes or goes holds nobody up either. The run goes on with the last agreed roster until the owner has written down the new one. Only a change of owner pauses it.
 - The [loopback service](../engine/tests/net_open_lobby.cpp) and [offline SDK tests](../engine/tests/net_epic_open.h) need no account. A separate [live test](../engine/tests/epic_open.py) requires permission and uses a different bucket.
 
 **Picking things up together.** A room has one route key at the most, in a chest or a pot, with an enemy or on the floor. Its place may differ from game to game, for example where the enemy fell, but it counts once for the whole party. As soon as somebody has it, it is gone for everybody else: the chest is open, and nothing falls out of the pot or the enemy. Only the one who opens the chest holds up the key. If a room is cleared and nobody has the key yet, it lies there for whoever comes later. A shop still sells to each player separately. The buyer pays and the shared ring gains a key. A locked door or key block takes one key for everyone. Hearts and rupees belong to whoever picks them up. Several touched together leave the floor together, and everything that Link touches while an answer is on its way goes in the next request. Health and money change only when the host confirms it. What it does not confirm lies there again. A chest waits for its turn while something else is on its way, as long as Link stands before it. If he leaves the room before an answer, what the host has given him waits there for him, and nobody is asked a second time.
@@ -104,12 +104,21 @@ The [native load test](../engine/tests/net_open_load.cpp) steps the same host an
 
 | Players | Host bytes/s, crowd | Host bytes/s, separate rooms | Host step p99 in ms, crowd / separate |
 | ---: | ---: | ---: | ---: |
-| 4 | 8,520 | 5,766 | 0.006 / 0.005 |
-| 8 | 27,149 | 11,819 | 0.016 / 0.011 |
-| 16 | 94,822 | 24,012 | 0.059 / 0.021 |
-| 32 | 351,388 | 48,448 | 0.214 / 0.049 |
+| 4 | 7,422 | 4,597 | 0.008 / 0.007 |
+| 8 | 26,073 | 10,528 | 0.016 / 0.012 |
+| 16 | 94,097 | 22,357 | 0.051 / 0.025 |
+| 32 | 352,955 | 46,158 | 0.498 / 0.055 |
 
-These numbers include the game protocol, checkpoint copies and retries. At 32 the copies alone accounted for 3,341 and 4,354 bytes/s. The run has few items and no enemies. It excludes transport headers, relay overhead, graphics and the work of stepping the game scripts. Host step time here measures receipt, simulation of the shared records and packet generation on one Linux PC. The public cap is still open.
+An hour into a run the records are long. In the second part of the test everybody finds something every second and enters another room every ten seconds. In the sixth minute, without packet loss, the host sends:
+
+| Players | A whole copy in bytes | Host bytes/s | If every copy were a whole one |
+| ---: | ---: | ---: | ---: |
+| 3 | 15,604 | 4,414 | 82,164 |
+| 4 | 20,704 | 6,728 | 145,805 |
+| 8 | 40,552 | 17,520 | 515,369 |
+| 16 | 71,744 | 34,584 | 1,001,599 |
+
+These numbers include the game protocol, checkpoint copies and retries. At 32 the copies alone account for 800 and 1,468 bytes/s in the first table. That run has few items and no enemies. Both exclude transport headers, relay overhead, graphics and the work of stepping the game scripts. Host step time here measures receipt, simulation of the shared records and packet generation on one Linux PC. The public cap is still open.
 
 ## Original offline estimate
 

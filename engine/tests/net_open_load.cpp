@@ -19,6 +19,46 @@ struct Mail {
     Packet bytes;
 };
 
+// An hour into the adventure, when a copy of the run is long. Everybody finds something every second and walks into another room every ten seconds.
+// What the host sends in the last of six minutes, and how long a find waits for its answer.
+void late_hour(unsigned count) {
+    Lobby service;
+    std::vector<Peer> players(count);
+    for (unsigned i = 1; i <= count; ++i) service.join(i, true);
+    for (unsigned i = 0; i < count; ++i) {
+        players[i].require_all_backups();
+        players[i].notice(service, i + 1);
+    }
+    std::array<std::vector<Mail>, 5> transit;
+    std::vector<unsigned> asked(count), finds(count);
+    uint64_t bytes = 0, copies = 0, waited = 0, answers = 0;
+    constexpr unsigned minutes = 6, last = (minutes - 1) * 60 * kSecond;
+    for (unsigned tick = 0; tick < last + 60 * kSecond; ++tick) {
+        auto& mail = transit[tick % transit.size()];
+        for (auto& letter : mail) players[letter.to - 1].receive(letter.from, letter.bytes);
+        mail.clear();
+        for (unsigned i = 0; i < count; ++i) {
+            auto& peer = players[i];
+            const unsigned way = tick / (10 * kSecond), where = (1 + (way + i) % 12) * kRooms + way / 12 * 8 + i, x = 56 + i * 4, y = 52 + tick / 3 % 72;
+            if (peer.answer() == 1 && tick >= last) waited += tick - asked[i], ++answers;
+            if (tick % kSecond == i * 7 % kSecond && tick % (10 * kSecond) > kSecond &&
+                peer.ask({Act::kDrop, 0, where, (y << 11) + x, 40 + 256 * (finds[i] % 200), 1})) asked[i] = tick, ++finds[i];
+            peer.step({where, x, y, 1, tick % 6});
+            for (auto& out : peer.outgoing) {
+                if (!i && tick >= last) {
+                    bytes += out.second.size();
+                    if (out.second.front() == kPackedState) copies += out.second.size();
+                }
+                transit[(tick + 4) % transit.size()].push_back({i + 1, out.first, std::move(out.second)});
+            }
+            peer.outgoing.clear();
+        }
+    }
+    std::printf("%2u an hour in: a copy has %zu bytes, %llu B/s (copies %llu), an answer after %.1f steps, %llu of them\n", count, players[0].copy().checkpoint().size(),
+        static_cast<unsigned long long>(bytes / 60), static_cast<unsigned long long>(copies / 60), static_cast<double>(waited) / static_cast<double>(answers), static_cast<unsigned long long>(answers));
+    for (const auto& peer : players) check(peer.ready(), "still in play");
+}
+
 void exercise(unsigned count, bool spread) {
     Lobby service;
     std::vector<Peer> players(count);
@@ -43,7 +83,7 @@ void exercise(unsigned count, bool spread) {
             }
             auto& peer = players[i];
             const unsigned where = spread ? (i % 12 + 1) * kRooms + i : kRooms;
-            const unsigned x = 56 + i * 4 + tick / 600, y = 52 + tick / 3 % 72;
+            const unsigned step = tick / 3 % 144, x = 56 + i * 4 + tick / 600, y = 52 + (step < 72 ? step : 143 - step);
             if (tick % 600 == 120 && i == (tick / 600) % count) {
                 check(peer.ask({Act::kDrop, 0, where, (y << 11) + x, 40, 1}), "a pickup while moving");
             }
@@ -78,6 +118,7 @@ void exercise(unsigned count, bool spread) {
 
 int main(int argc, char** argv) {
     if (argc != 2 || std::string_view(argv[1]) != "--ten-minutes") return 2;
+    for (auto n : {3u, 4u, 8u, 16u}) late_hour(n);
     for (auto n : {4u, 8u, 16u, 32u}) {
         exercise(n, false);
         exercise(n, true);
