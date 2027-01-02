@@ -2,7 +2,7 @@
 // tougher than for one alone. Whom an enemy goes for says the engine (engine/world/party.h): the nearest, or whoever has struck it three times in a row.
 
 #macro NovaPartyGuestsFar 80  // pixels: so far from each of them they come
-#macro NovaPartyGuestsReach 64 // so far he comes out of a doorway on his own
+#macro NovaPartyGuestsReach 40 // so far he goes on his own from the one side of a doorway to the other
 #macro NovaPartyGuestsWait 30 // steps after the last one has come in
 #macro NovaPartyGuestsMost 6  // of them in a room for three and for four,
 #macro NovaPartyFoesMost 12   // and only as long as it has no more enemies than that

@@ -428,9 +428,18 @@ function NovaOpen_Encounter(ahead = false) {
     if (place.hit && !place.reported) place.reported = NovaOpen_Request(NovaOpenAct.Hit, 0);
     place.beaten = false;
     if (beyond_open_info(NovaOpenField.Cleared)) {
+<<<<<<< HEAD
         with (oEnemy) if (RoomIndex == here && NovaOpen_Counts(object_index)) NovaOpen_Gone();
     } else if (place.hit && NovaOpen_IsEmpty(here)) {
         place.beaten = true;
+=======
+        with (oEnemy) if (RoomIndex == here && NovaOpen_Counts(object_index)) {
+            if (ItemHolding == ItemClass.Key) Enemy_DestroySpawnItem(ItemHolding, Size, ItemSpawnType.DropShort, false); // nobody has it yet, and the locked door needs it
+            instance_destroy();
+        }
+    } else if (NovaOpen_IsEmpty(here)) {
+        place.beaten = place.hit || place.reported || array_length(place.blows) > 0;
+>>>>>>> online/left-behind
         if (place.reported) NovaOpen_Request(NovaOpenAct.Clear, 0);
     }
 }

@@ -272,8 +272,8 @@ function NovaOpen_Wounds() {
     show_debug_message(text);
 }
 
-function NovaOpen_Coins() {
-    var pile = NovaRules_Thing("Rupee", 0, 0, UPPER);
+function NovaOpen_Coins(px = 0) {
+    var pile = NovaRules_Thing("Rupee", px, 0, UPPER);
     pile.Amount = 60;
 }
 

@@ -126,7 +126,7 @@ def foes(args, root):
 def leaves(args, root):
     """Link takes a pile of rupees, beats all five who live here, takes another pile and walks out, and he has no answer yet. What he has done still counts: he gets both piles, and the
     host knows the room as cleared"""
-    said = play(args, root, 'leaves', ['160 floor 3', '165 safe 1', '400 room 6', '425 call NovaOpen_Late 60', '430 call NovaOpen_Coins', '440 call NovaOpen_Beat', '445 call NovaOpen_Coins',
+    said = play(args, root, 'leaves', ['160 floor 3', '165 safe 1', '400 room 6', '425 call NovaOpen_Late 60', '430 call NovaOpen_Coins', '440 call NovaOpen_Beat', '445 call NovaOpen_Coins 6',
                                        '460 room 10', '900 call NovaOpen_Tell', '910 call NovaOpen_Look 6'], 920)
     assert seen(said)[1][900][0] == 120, ('not both piles', seen(said)[1][900])
     assert re.search(r'(?m)^\[look\] 910 1$', said), ('nobody else knows that the room is cleared', re.findall(r'(?m)^\[look\].*$', said))
@@ -215,13 +215,13 @@ def shut(args, root):
 def ahead(args, root):
     """Link goes through a door. While the next room comes into view it is as the others have left it: as at the start, empty, or one enemy less. Or all are back after a minute, and none of
     them stands where he comes in. Nobody falls, flies back or comes out of a cloud before his eyes"""
-    ways = {'first': (440, []), 'cleared': (440, ['410 call NovaOpen_Elsewhere 27']), 'raid': (440, ['410 call NovaOpen_Raid 27']),
-            'again': (700, ['405 room 27', '420 call NovaOpen_Beat', '660 room 7', '670 call NovaOpen_Minute'])}
+    ways = {'first': (440, []), 'cleared': (440, ['410 call NovaOpen_Elsewhere 6']), 'raid': (440, ['410 call NovaOpen_Raid 6']),
+            'again': (700, ['405 room 6', '420 call NovaOpen_Beat', '660 room 20', '670 call NovaOpen_Minute'])}
 
     def goes(way):
         start, rows = ways[way]
-        said = play(args, root, f'ahead-{way}', ['160 floor 3', '165 safe 1', '400 room 7', *rows, f'{start} call NovaOpen_Through 27',
-                                                 *(f'{step} call NovaOpen_Peek 27' for step in range(start + 10, start + 110, 2))], start + 120)
+        said = play(args, root, f'ahead-{way}', ['160 floor 3', '165 safe 1', '400 room 20', *rows, f'{start} call NovaOpen_Through 6',
+                                                 *(f'{step} call NovaOpen_Peek 6' for step in range(start + 10, start + 110, 2))], start + 120)
         return [[int(number) for number in line.split()] for line in re.findall(r'(?m)^\[peek\] (.+)$', said)]
 
     with ThreadPoolExecutor(4) as pool:
