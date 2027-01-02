@@ -46,6 +46,8 @@ struct MiniatureLight {
 #include <memory>
 #include <vector>
 
+#include "draw/matrix.h"
+#include "view/level.h"
 #include "view/room_cells.h"
 #include "world/picture.h"
 
@@ -73,6 +75,7 @@ public:
     bool begin();
     bool take(Layer& layer, const Element& element);
     void finish();
+    bool crossing() const { return crossing_; }
     bool around(const Placing& place, const Rectangle& window);
 
 private:
@@ -91,6 +94,8 @@ private:
     void clear_land();
     bool enter();
     void look_ahead();
+    void pan(const Level::Room& place, float gone);
+    int reveal() const;
     bool advance();
     void update(Page& page, const RoomModel& model);
     void background();
@@ -127,7 +132,10 @@ private:
     Page here_, beside_;
     std::unique_ptr<Preparation> preparation_;
     const RoomModel* arriving_ = nullptr;
-    float seam_ = 0;
+    Matrix before_pan_;
+    float seam_ = 0, lead_ = 0;
+    int64_t ready_ = -1;
+    bool crossing_ = false, moved_ = false;
     int across_ = 0, along_ = 0;
     bool drawn_ = false;
     int fade_ = 0;

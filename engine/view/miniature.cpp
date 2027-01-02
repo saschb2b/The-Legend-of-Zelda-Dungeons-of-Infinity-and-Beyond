@@ -290,6 +290,7 @@ void Miniature::draw_flame(float sx, float sy, float tall, int frame_idx, float 
 void Miniature::finish() {
     if (finished_) return;
     finished_ = true;
+    if (moved_) graphics_.set_matrix(Graphics::kView, before_pan_);
     const auto saved = graphics_.settings();
     graphics_.set_view(0, 0, Light::kWidth, Light::kHeight, graphics_.port());
     graphics_.set_shader(-1);
@@ -397,7 +398,7 @@ bool Miniature::take(Layer& layer, const Element& element) {
     if (type.kind == ThingType::kSorter || type.kind == ThingType::kSky || type.kind == ThingType::kCover) return false;
     const DrawnFor moment(world_.party, instance);
     const float x = instance.x - left_, y = instance.y - top_;
-    if (x < -64 || x > 320 || y < -64 || y > 288) return false;
+    if (!across_ && !along_ && (x < -64 || x > 320 || y < -64 || y > 288)) return false;
     // The shared rampart already shows both states. Still run the draw event for its side effects.
     const bool built = type.built && !here_.passages.empty() && here_.passages.front().id < 0;
     // Run draw events once, even for figures whose floor has yet to reach the camera.

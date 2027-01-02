@@ -2,6 +2,11 @@
 
 #if defined(__3DS__)
 
+#if defined(__arm__)
+#include <3ds.h>
+#include <malloc.h>
+#endif
+
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -507,17 +512,32 @@ public:
         }
         page_ = nullptr;
         if (lighting_row_ < 0) {
-            rooms_.release_relief_bake(room_);
-            ensure_buffers();
-            for (size_t i = body_start; i + 3 < body_stop; i += 4) {
-                const auto* quad = room_.props.quad_at(i);
+            // A whole storey can contain thousands of faces. Stop between groups, before lighting
+            // any row, so the order and depth tests stay identical to a one-shot bake.
+            constexpr size_t kCorners = 384 * 4;
+            if (!solid_at_) {
+                rooms_.release_relief_bake(room_);
+                ensure_buffers();
+                solid_at_ = body_start;
+            }
+            const size_t storey_end = body_stop + room_.storey.corners.size();
+            const size_t end = storey_end + (wood_stop - body_stop);
+            const size_t until = std::min(solid_at_ + kCorners, end);
+            while (solid_at_ < std::min(body_stop, until)) {
+                const auto* quad = room_.props.quad_at(solid_at_);
                 if (StoreyColour::is_known(*quad)) solid(quad, StoreyColour::of(*quad));
+                solid_at_ += 4;
             }
-            for (size_t i = 0; i + 3 < room_.storey.corners.size(); i += 4) {
-                const auto* quad = &room_.storey.corners[i];
+            while (solid_at_ < std::min(storey_end, until)) {
+                const auto* quad = &room_.storey.corners[solid_at_ - body_stop];
                 if (!StoreyColour::runs(*quad)) solid(quad, StoreyColour::told_by(*quad));
+                solid_at_ += 4;
             }
-            if (wood_stop > body_stop) draw_wood(body_stop, wood_stop);
+            if (solid_at_ < until) {
+                draw_wood(body_stop + solid_at_ - storey_end, body_stop + until - storey_end);
+                solid_at_ = until;
+            }
+            if (solid_at_ < end) return true;
             if (body_start) foliage(body_start);
             draw_wall_lights();
             lighting_row_ = 0;
@@ -2446,7 +2466,7 @@ private:
     std::vector<Tree> trees_;
     std::vector<Picture> plants_;
     int part_ = 0, work_ = RoomPicture::kLay, lighting_row_ = -1;
-    size_t passage_ = 0;
+    size_t solid_at_ = 0, passage_ = 0;
     Props::Range breach_{};
     std::unique_ptr<RoomPicture> paper_;
     const RoomPicture* page_ = nullptr;
@@ -2469,7 +2489,9 @@ Miniature::~Miniature() { release(false); }
 
 void Miniature::discard(Page& page) {
     if (page.texture) graphics_.remove_texture(page.texture);
-    if (const auto* model = rooms_.outline_at(page.index)) rooms_.drop_outline(*model);
+    if (page.index >= 0) {
+        if (const auto* model = rooms_.outline_at(page.index)) rooms_.drop_outline(*model);
+    }
     page = {};
 }
 
@@ -2484,7 +2506,12 @@ void Miniature::clear_land() {
 bool Miniature::enter() {
     arriving_ = nullptr;
     across_ = along_ = 0;
+    crossing_ = moved_ = false;
     const auto& level = rooms_.level();
+    if (level.next() < 0 || !world_.room.drawn || level.here() != here_.index) {
+        lead_ = 0;
+        ready_ = -1;
+    }
     if (!world_.room.drawn || !room_ || rooms_.outline_at(here_.index) != room_ || !rooms_.matches_outline(*room_)) clear_land();
     if (beside_.index >= 0) {
         const auto* model = preparation_ && preparation_->builder ? &preparation_->builder->model() : rooms_.outline_at(beside_.index);
@@ -2552,15 +2579,22 @@ void Miniature::look_ahead() {
         best = score;
         if (next >= 0) break;
     }
-    if (wanted < 0) return;
     Level::Room place;
-    if (!level.find_room(wanted, place) || place.is_outdoors || place.is_house) return;
+    if ((next < 0 && wanted < 0) || !level.find_room(next >= 0 ? next : wanted, place) || place.is_outdoors || place.is_house) return;
+    const double gone = next < 0 ? 0 : RoomModels::way(room_->place, place, left_, top_);
+    if (gone > 0) pan(place, static_cast<float>(gone));
+    if (wanted < 0) return;
     const bool dark = level.is_dark(wanted) && read_whole(world_.scripts.globals().find("GlobalLighting"), 1);
     // Keep at most one spare, and never start another scrolling field or a forest behind the player's back.
     if (place.columns > 64 || place.rows > 64) return;
     if (wanted != beside_.index || beside_.dark != dark) {
         preparation_.reset();
         discard(beside_);
+#if defined(__arm__)
+        // Keep space for the next sprite sheets and for transient geometry alongside this room.
+        const int spare = static_cast<int>(envGetHeapSize()) - mallinfo().uordblks;
+        if (spare < 10 * 1024 * 1024 + place.columns * place.rows * 2048) return;
+#endif
         auto builder = rooms_.start_outline(wanted);
         if (!builder) return;
         beside_.index = wanted;
@@ -2568,26 +2602,52 @@ void Miniature::look_ahead() {
         preparation_ = std::make_unique<Preparation>();
         preparation_->builder = std::move(builder);
     }
-    const double gone = next < 0 ? 0 : RoomModels::way(room_->place, place, left_, top_);
     if (preparation_) {
-        const double until = Stopwatch::now() + (next < 0 ? 0.006 : 0.070);
+        const double until = Stopwatch::now() + (next < 0 ? 0.004 : 0.016);
         while (advance() && Stopwatch::now() < until) {}
     }
-    if (next < 0 || gone <= 0) return;
+    if (gone <= 0) return;
+    crossing_ = preparation_ != nullptr;
+    if (crossing_) {
+        // The game has started through the door. While its clock rests between two steps,
+        // keep travelling into the shadow of the gate. The game camera catches up at the far wall.
+        lead_ += (72.0f - lead_) * 0.017f;
+    } else if (beside_.texture && !beside_.dark && !dark_) {
+        arriving_ = rooms_.next();
+        if (lead_ > 0 && ready_ < 0) ready_ = world_.steps_taken;
+    }
+}
+
+int Miniature::reveal() const {
+    return ready_ < 0 ? 255 : static_cast<int>(std::clamp<int64_t>((world_.steps_taken - ready_) * 24, 0, 255));
+}
+
+void Miniature::pan(const Level::Room& place, float gone) {
     if (place.x >= room_->right || place.right() <= room_->left) {
         across_ = place.x >= room_->right ? 1 : -1;
         seam_ = static_cast<float>(across_ > 0 ? room_->right : room_->left);
     } else {
         along_ = place.y >= room_->bottom ? 1 : -1;
-        seam_ = down(static_cast<float>(along_ > 0 ? room_->bottom : room_->top) - top_);
     }
-    if (beside_.texture && !beside_.dark && !dark_) arriving_ = rooms_.next();
+    if (lead_ > 0) {
+        const float distance = lead_ * (1 - gone);
+        const float dx = distance * static_cast<float>(across_), dy = distance * static_cast<float>(along_);
+        left_ += dx;
+        top_ += dy;
+        moved_ = true;
+        before_pan_ = graphics_.matrix(Graphics::kView);
+        Matrix view = before_pan_;
+        view.at[12] -= dx;
+        view.at[13] -= dy;
+        graphics_.set_matrix(Graphics::kView, view);
+    }
+    if (along_) seam_ = down(static_cast<float>(along_ > 0 ? room_->bottom : room_->top) - top_);
 }
 
 bool Miniature::in_view(double x, double y) const {
     if (!across_ && !along_ && rooms_.level().next() < 0) return true;
     const auto* room = rooms_.room_at(x, y);
-    return room == room_ || (room && room == arriving_);
+    return room == room_ || (room && room == arriving_ && reveal() >= 144);
 }
 
 void Miniature::land_point(double wx, double wy, double wz, float& pre_x, float& screen_y) const {
@@ -2736,16 +2796,17 @@ void Miniature::bands(Page& page) {
     if (last_strip <= first_strip) return;
     const float u0 = (x0 - page.left) / static_cast<float>(page.width);
     const float u1 = (x1 - page.left) / static_cast<float>(page.width);
+    const uint32_t ink = 0xff000000u | (0x010101u * static_cast<uint32_t>(side > 0 ? 255 : reveal()));
     auto* to = graphics_.quads(last_strip - first_strip, page.texture);
     for (int i = first_strip; i < last_strip; ++i) {
         const float a = page.strip_y[i], b = page.strip_y[i + 1];
-        const float y0 = std::max(a, top), y1 = std::min(b, bottom);
+        const float y0 = top > 0 ? std::max(a, top) : a, y1 = bottom < MiniatureLight::kHeight ? std::min(b, bottom) : b;
         const float v0 = (static_cast<float>(i) + (y0 - a) / (b - a)) * inv_strips;
         const float v1 = (static_cast<float>(i) + (y1 - a) / (b - a)) * inv_strips;
-        *to++ = {x0, top_ + y0, 0xffffffffu, u0, v0};
-        *to++ = {x1, top_ + y0, 0xffffffffu, u1, v0};
-        *to++ = {x1, top_ + y1, 0xffffffffu, u1, v1};
-        *to++ = {x0, top_ + y1, 0xffffffffu, u0, v1};
+        *to++ = {x0, top_ + y0, ink, u0, v0};
+        *to++ = {x1, top_ + y0, ink, u1, v0};
+        *to++ = {x1, top_ + y1, ink, u1, v1};
+        *to++ = {x0, top_ + y1, ink, u0, v1};
     }
 }
 
@@ -2847,7 +2908,7 @@ bool Miniature::sides(const Page& page, const Placing& place, const Rectangle& w
         return true;
     }
 
-    const int fade_keep = std::clamp(255 - fade_, 0, 255);
+    const int fade_keep = std::clamp(255 - fade_, 0, 255) * (&page == &here_ ? 255 : reveal()) / 255;
     const auto split_light = [&](uint32_t l, uint32_t& base_ink, uint32_t& over_ink) {
         const auto part = [&](int shift) {
             const int v = static_cast<int>((l >> shift) & 255u) * 2 * fade_keep / 255;
