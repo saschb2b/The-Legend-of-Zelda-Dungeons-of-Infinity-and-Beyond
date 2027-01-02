@@ -149,11 +149,15 @@ Modeller::Paint wall_paint(int kind, int tone, double light) {
 }
 
 constexpr double kLitFromAbove = 0.25, kInTheOpen = 0.75;
-Modeller::Paint own_paint(int kind, double light, bool lies) {
-    constexpr int kMiddle = 2;
-    Modeller::Paint paint = wall_paint(kind, own_tone(kind, kMiddle), light);
+Modeller::Paint toned_paint(int kind, int tone, double light, bool lies) {
+    Modeller::Paint paint = wall_paint(kind, tone, light);
     if (!lies) paint.column -= kLitFromAbove;
     return paint;
+}
+
+Modeller::Paint own_paint(int kind, double light, bool lies) {
+    constexpr int kMiddle = 2;
+    return toned_paint(kind, own_tone(kind, kMiddle), light, lies);
 }
 
 Modeller::Paint tinted(int kind, const Modeller::Paint& own, double dice) {

@@ -132,8 +132,8 @@ Doorway::Edge find_edge(const std::vector<Corner>& lintel, const Doorway& doorwa
 
 }  // namespace
 
-void add_doorway(PropBuilder& to, Doorway& doorway, const Relief& relief) {
-    constexpr double kDark = 0.5, kLowFoot = 22;
+void add_doorway(PropBuilder& to, Doorway& doorway, const Relief& relief, bool is_dark) {
+    constexpr double kDark = 0.5, kBesideThin = 0.35, kBesideDark = 0.25, kLowFoot = 22;
     const Door& door = doorway.door;
     doorway.on_wall = find_frame(door, relief, doorway.frame);
     if (!doorway.on_wall) return;
@@ -141,10 +141,10 @@ void add_doorway(PropBuilder& to, Doorway& doorway, const Relief& relief) {
     const bool low = doorway.frame.is_low();
     const int group = door.lower ? Props::kHungLower : Props::kHungUpper;
     std::vector<Corner> corners;
-    const DoorFrame frame{doorway.kind, doorway.look, door.lower, doorway.frame.looks()};
-    // The frame is so wide, and its shade lies around it.
+    const DoorFrame frame{doorway.kind, doorway.look, door.lower, doorway.frame.looks(), is_dark};
+    // The frame is so wide, and its shade lies around it. Beside a dark one there is less of that, or its edge would be lost in it.
     const bool thin = is_thin(frame);
-    const double top = low ? 1 : thin ? 5 : 3, foot_row = low ? kLowFoot : 27, outer = thin ? -1 : -6, inner = thin ? 6 : 8, dark = thin ? 0.35 : kDark;
+    const double top = low ? 1 : thin ? 5 : 3, foot_row = low ? kLowFoot : 27, outer = thin ? -1 : -6, inner = thin ? 6 : 8, dark = has_dark_frame(frame) ? kBesideDark : thin ? kBesideThin : kDark;
     for (const WallShade& shade : {WallShade{outer, top, inner, foot_row, dark}, WallShade{Door::kWide - inner, top, Door::kWide - outer, foot_row, dark}}) add_wall_shade(shade, doorway.frame, corners);
     add_to_wall(to, group, doorway.frame, corners);
     corners.clear();

@@ -49,7 +49,7 @@ struct Doorway {
 std::vector<Doorway> find_doorways(const RoomTiles& tiles);
 // The piece of a wall that a door takes. False if there is no wall.
 bool find_frame(const Door& door, const Relief& relief, WallFrame& frame);
-// Finds out where its wall is, and adds its frame to the room's scenery.
-void add_doorway(PropBuilder& to, Doorway& doorway, const Relief& relief);
+// Finds out where its wall is, and adds its frame to the scenery of its room, which the game may keep dark.
+void add_doorway(PropBuilder& to, Doorway& doorway, const Relief& relief, bool is_dark = false);
 
 }  // namespace beyond
