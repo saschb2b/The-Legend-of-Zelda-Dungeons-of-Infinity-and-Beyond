@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "app/display_trial.h"
 #include "app/hdr_trial.h"
 #include "app/version.h"
 #include "core/log.h"
@@ -178,6 +179,7 @@ bool Home::open(Options& options, bool anyway) {
     std::string no_hdr = options.tries_hdr ? HdrTrial::refuses(folder.path) : "";
     if (no_hdr.empty() && plays && lost && ended_with_hdr(before)) no_hdr = "It ended in its first pictures with HDR";
     if (!no_hdr.empty()) log_line("%s. So that is off now, until somebody chooses it again", no_hdr.c_str());
+    if (plays && !is_first) DisplayTrial::look_back(folder.path, options.saves, said, lost ? options.last_end : "ended");
     read_choices(options, !no_hdr.empty(), quality_, measured_);
     if (!no_hdr.empty()) HdrTrial::forget(folder.path);
     return true;

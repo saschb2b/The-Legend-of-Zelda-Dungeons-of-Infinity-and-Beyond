@@ -536,6 +536,10 @@ bool Play::holds() const {
     return at_stairs() || (shaders.are_missing() && shaders.asked_for() > kSettles);
 }
 
+bool Play::makes_shaders() const {
+    return (programs_ && programs_->thread) || (warm_ && !warm_->has_left()) || engine_->hd_view.shaders().are_missing();
+}
+
 namespace {
 // The launcher leaves the cache folder out of backups. Other starts keep their usual file beside the saves.
 std::string shader_file(const Play::Program& program) {

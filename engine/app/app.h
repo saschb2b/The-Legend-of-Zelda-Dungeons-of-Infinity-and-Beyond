@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "app/app_list.h"
+#include "app/display_trial.h"
 #include "app/extra_pictures.h"
 #include "app/film.h"
 #include "app/hdr_trial.h"
@@ -165,6 +166,7 @@ private:
     double renewed_ = 0;
     bool is_for_hdr_ = false;     // The player has switched that on, and it needs one of another kind.
     HdrTrial hdr_trial_;
+    DisplayTrial display_trial_;
     bool was_asked_ = false;      // Somebody has closed the window. The way out through the menu is another one.
     WaitingLight light_;          // Until that is ready it waits in the dark,
     double lit_ = 0;              // since its last picture,

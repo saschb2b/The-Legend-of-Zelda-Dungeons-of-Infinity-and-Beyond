@@ -98,6 +98,8 @@ public:
     // From now on nothing changes there, but whoever writes hears that it did. For what must leave no trace.
     void seal(bool sealed) { is_sealed_ = sealed; }
     bool is_sealed() const { return is_sealed_ || guest_; }
+    // So often something has changed there. Whoever has read a file knows by that when to look again.
+    int64_t changes() const { return count_; }
     void set_guest(bool guest) { guest_ = guest; }
     bool guest() const { return guest_; }
     // Brings all of that but the folders, which are there already, to the disk, if it is not there like this. For the players it waits until they
@@ -161,6 +163,7 @@ private:
     std::vector<std::pair<std::string, std::string>> stand_ins_;  // names in small letters, contents
     std::vector<Change> changes_;
     bool is_new_ = false;  // whether settle() has not seen the last of them
+    int64_t count_ = 0;    // of all that there ever were
     mutable std::vector<uint8_t> players_;     // as the disk had them last
     mutable std::vector<std::string> unread_;  // files that the game wanted to read and could not
     Trouble trouble_ = Trouble::kNone;

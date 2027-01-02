@@ -383,6 +383,7 @@ const Files::Change* Files::find_change(const std::string& path) const {
 // The one of this file. A new one if there is none.
 Files::Change& Files::change_of(const std::string& path) {
     is_new_ = true;
+    count_++;
     const auto found = std::find_if(changes_.begin(), changes_.end(), [&](const Change& one) { return same(one.path, path); });
     if (found != changes_.end()) return *found;
     Change& fresh = changes_.emplace_back();
