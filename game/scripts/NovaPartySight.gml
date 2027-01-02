@@ -784,13 +784,13 @@ function NovaPartySight_DrawCards(sight, pictures, others, shown) {
 // On a device of his own: his card is on the left, and those of his friends on the right, one below the other. All the rest is in his picture, as in a part (NovaPicture_Draw)
 function NovaPartySight_OverAlone(only) {
     var layout = NovaHUDLayout(display_get_gui_width(), display_get_gui_height()), sight = global.NovaSight, before = beyond_party_turn(only), reads = NovaPartySight_Reads();
-    var shown = NovaEnd_Comes() || NovaBench_Runs() || NovaPartySight_IsHome() || reads ? 0 : 1 - NovaPartySight_Covered(), feet = array_create(NovaPartyMost, undefined);
+    var home = NovaPartySight_IsHome(), shown = NovaEnd_Comes() || NovaBench_Runs() || home || reads ? 0 : 1 - NovaPartySight_Covered(), feet = array_create(NovaPartyMost, undefined);
     for (var i = 0; i >= 0; i = beyond_party_next(i)) feet[i] = NovaPartySight_Feet(global.NovaParty.heroes[i]); // as his camera sees them
     var rows = max(beyond_party_size() - 1, 1), row = 0;
     for (var i = 0; i >= 0; i = beyond_party_next(i)) {
         beyond_party_turn(i);
         with (oRender) {
-            NovaPartyStatus_Draw(layout, i, shown, i == only ? {side: 0, row: 0, rows: 1} : {side: 1, row: row, rows: rows});
+            if (!home) NovaPartyStatus_Draw(layout, i, shown, i == only ? {side: 0, row: 0, rows: 1} : {side: 1, row: row, rows: rows}); // or the usual display has `Status` again
             if (i != only) row++;
             if (shown > 0 && ((sight.groups[0] >> i) & 1)) NovaPartySight_DrawSign(layout, sight, i, feet[i]);
             if (i == only) NovaPartySight_DrawWaits(layout, sight, shown);
