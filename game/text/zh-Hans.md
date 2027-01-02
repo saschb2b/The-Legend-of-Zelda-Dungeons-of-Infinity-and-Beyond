@@ -4,10 +4,10 @@ How the game speaks Simplified Chinese (`zh-Hans`, mainland China). Whoever chan
 
 ## Who says *nǐ*, who says *nín*
 
-- **People say *nǐ* (你) to Link**, including shopkeepers, villagers, prisoners, fairies, and a dead king.
+- **People say *nǐ* (你) to the hero**, including shopkeepers, villagers, prisoners, fairies, and a dead king.
 - **Formal notices say *nín* (您):** signs, official notices, and the call centre. Catacomb gravestones stay informal and cheeky (*nǐ* or direct address).
 - **Menus, options, and game messages omit pronouns where natural:** “获得了生命药水！”, “拾取道具时显示提示信息。”. Casual gameplay prompts use *nǐ* (你); formal browser or device notices use *nín* (您).
-- **The end says *nǐ* (你):** “谢谢你，林克，你是海拉鲁的勇者。”
+- **The ending addresses the hero by name and uses *nǐ* (你).**
 - **Nothing in a menu reveals the player's gender.** The hero can be a girl, a monkey, or a penguin. Use “勇者” or drop the subject.
 
 ## Tone
@@ -18,11 +18,13 @@ Frogs say “呱”. Avoid dated slang. For `{text}` entries (philosopher, bird)
 
 ## Words of the series
 
-Official Simplified Chinese names from modern Switch releases (*Echoes of Wisdom*, *Link's Awakening*, *Breath of the Wild*, *Tears of the Kingdom*), or clear names a child grasps at once where none exists.
+For the hero and the princess, use the names in [the translation file](zh-Hans.po) under `menus.setup.heroes.1` and `play.names`.
+
+Use established Simplified Chinese names where available. Otherwise choose a name a child can understand at once.
 
 | | |
 |---|---|
-| Link, Zelda, Hyrule Castle | 林克、塞尔达、海拉鲁城堡 |
+| Hyrule Castle | 海拉鲁城堡 |
 | rupee | 卢比 (distinct from ruby: 红宝石) |
 | Master Sword, hookshot, boomerang | 大师之剑、钩索、回旋镖 |
 | Lon Lon Milk, Moon Pearl | 隆隆牛奶、月光珍珠 (no Switch SC; clear to a child) |
@@ -61,7 +63,7 @@ Official Simplified Chinese names from modern Switch releases (*Echoes of Wisdom
 ## Signs
 
 - Full-width Chinese punctuation: `，。！？：；、“”‘’……——·`.
-- Page-opening speaker tags MUST use ASCII brackets + one ASCII space: `(塞尔达) `, `(布拉德) `, `(马尔夫) `.
+- Page-opening speaker tags MUST use ASCII brackets + one ASCII space: `(布拉德) `, `(马尔夫) `.
 - No spaces between Chinese and Latin letters or digits (`HD-2D视角`, `第1层`, `15%`), unless a UI separator needs one.
 - `items.got` is “获得了{item}！”. With `nplurals=1`, `.got` keys omit singular classifiers like “一个”.
 - Menu choices cited mid-sentence take Chinese quotes: “自动”会适配你的设备。Decimal separator is `.`.

@@ -4,10 +4,10 @@ How the game speaks Traditional Chinese (Taiwan usage, natural in Hong Kong as w
 
 ## Who says *你*, who says *您*
 
-- **People say *你* to Link** (shopkeepers, prisoners, villagers, frogs, Zelda, Brad, dead king). He is young, the village is small, and prisoners have bigger worries.
+- **People say *你* to the hero** (shopkeepers, prisoners, villagers, frogs, the princess, Brad, dead king). He is young, the village is small, and prisoners have bigger worries.
 - **Only formal customer service uses *您*:** the call centre, which has never met him. Signs, books and gravestones use *你* or omit the pronoun.
 - **Menus, options and messages omit the pronoun when natural**, or use *你*: 「獲得了{item}！」, 「撿到道具時顯示訊息。」
-- **The ending says *你*:** 「謝謝你，林克，你是海拉魯的英雄。」
+- **The ending addresses the hero by name and uses *你*.**
 - **Gender-neutral throughout.** The hero can be a girl, a monkey or a penguin. Always use *你* (never *妳* for the player), avoid gendered pronouns for the hero, and use neutral nouns (「玩家檔案」).
 
 ## Tone
@@ -18,11 +18,13 @@ Jokes become jokes of the same weight at the same place. Say no more than the En
 
 ## Words of the series
 
-From official Traditional Chinese releases (*Echoes of Wisdom*, *Link's Awakening*, *Tears of the Kingdom*, *Breath of the Wild*) where available; natural Taiwan names where no official zh-Hant name exists or diverges (*).
+For the hero and the princess, use the names in [the translation file](zh-Hant.po) under `menus.setup.heroes.1` and `play.names`.
+
+Use established Traditional Chinese names where available. Otherwise choose a name that sounds natural in Taiwan.
 
 | | |
 |---|---|
-| Link, Zelda, Hyrule, Hyrule Castle | 林克、薩爾達、海拉魯、海拉魯城堡 |
+| Hyrule, Hyrule Castle | 海拉魯、海拉魯城堡 |
 | rupee | 盧比 (ruby the gem is 紅寶石) |
 | Master Sword, Triforce | 大師之劍、三角神力 |
 | hookshot, boomerang | 鉤索、迴力鏢* (Taiwan standard) |
@@ -62,7 +64,7 @@ From official Traditional Chinese releases (*Echoes of Wisdom*, *Link's Awakenin
 
 - Full-width punctuation `，。！？：；、……「」『』（）`; 「」 around setting names in a sentence.
 - No spaces between Chinese and Latin letters or digits (`HD-2D視角`、`第1層`).
-- Speaker tag at page start uses ASCII parentheses + one ASCII space: `(薩爾達) `.
+- Speaker tag at page start uses ASCII parentheses + one ASCII space: `(布萊德) `.
 - Keep `*…*`, `|`, `^`, `{…}` and `\n\n` intact. Prefer common characters.
 - After 「獲得了」 (`items.got`), `.got` entries take the bare item name (`*弓*`), or a natural measure word (`一罐{flavor}`).
 

@@ -1,1 +1,1 @@
-- **On New Nintendo 3DS, you can leave the PortMaster ZIP unopened.** Copy `zeldadoi.zip` to `/3ds/beyond/` on the SD card. The game prepares the files the first time you play.
+- **On New Nintendo 3DS, you can leave the PortMaster ZIP unopened.** Copy the [original PortMaster ZIP](docs/PLATFORMS.md#new-nintendo-3ds) to `/3ds/beyond/` on the SD card. The game prepares the files the first time you play.

@@ -4,8 +4,8 @@ How the game speaks Dutch. Whoever changes `nl.po` reads this first, so that ten
 
 ## Who says *je*, who says *u*
 
-- **Everybody says *je*/*jij* to Link**—villagers, shopkeepers, prisoners, dead kings, signs, menus, and messages, matching Nintendo's Dutch Zelda games.
-- **Only the call centre says *u*:** it has never met Link, and stiff politeness is the joke.
+- **Everybody says *je*/*jij* to the hero**—villagers, shopkeepers, prisoners, dead kings, signs, menus, and messages.
+- **Only the call centre says *u*:** it has never met the hero, and stiff politeness is the joke.
 - **Gender-neutral menus:** the hero can be a girl, a monkey, or a penguin. Use "Profiel" instead of "Speler" and neutral phrasing.
 
 ## Tone
@@ -14,7 +14,7 @@ Short, dry, a little cheeky, natural spoken Dutch—never stiff written Dutch or
 
 ## Words of the series
 
-Official Nintendo Dutch Zelda names where they exist (*BotW*, *Link's Awakening* Switch, *Skyward Sword HD*, *TotK*, *Echoes of Wisdom*), and natural Dutch elsewhere.
+Use established Dutch names where they exist and natural Dutch elsewhere.
 
 | | |
 |---|---|
@@ -24,14 +24,14 @@ Official Nintendo Dutch Zelda names where they exist (*BotW*, *Link's Awakening*
 | hookshot | grijphaak |
 | boomerang | boemerang |
 | Lon Lon Milk | Lon Lon-melk |
-| Moon Pearl | Maanparel (no official Dutch *ALttP*) |
+| Moon Pearl | Maanparel (our translation) |
 | kinstone piece | geluksfragment; whole stone: gelukssteen; to fuse: samenvoegen (no official Dutch *Minish Cap*) |
 | spin attack | draaiaanval |
 | Wallmaster | Wallmaster (kept in Dutch NES manual and by players) |
 | heart container | hartcontainer (clearer than *BotW*'s "extra hartje" alongside heart pickups) |
 | piece of heart | hartstukje |
 | Triforce shield, mirror shield | Triforce-schild, Spiegelschild |
-| power gloves | Krachthandschoenen (no official Dutch *ALttP*) |
+| power gloves | Krachthandschoenen (our translation) |
 | medallion | Bombos-medaillon |
 | cucco | cucco, pl. cucco's |
 | fairy | fee, pl. feeën |

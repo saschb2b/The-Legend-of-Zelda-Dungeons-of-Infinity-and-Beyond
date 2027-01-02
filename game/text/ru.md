@@ -4,10 +4,10 @@ How the game speaks Russian. Whoever changes `ru.po` reads this first, so that t
 
 ## Who says *ты*, who says *вы*
 
-- **People say *ты* to Link**, including shopkeepers, prisoners, frogs, and a dead king. He is young, the village is small, and prisoners have other worries than manners.
+- **People say *ты* to the hero**, including shopkeepers, prisoners, frogs, and a dead king. He is young, the village is small, and prisoners have other worries than manners.
 - **What is written says *вы*:** signs, books, notices, and the call centre, which has never met him. Catacomb graves say *ты* or stay impersonal.
 - **Menus, options, and system messages stay impersonal or say *вы*:** «Вы получили зелье здоровья!». *Ты* forces gendered past tense/adjectives, while *вы* is gender-neutral.
-- **The end says *ты* to Link by name:** «Спасибо, Линк! Ты — герой Хайрула.»
+- **The end says *ты* to the hero by name.**
 - **Nothing in a menu tells the player's gender.** Use «Профиль» for save slots.
 
 ## Tone
@@ -18,7 +18,7 @@ Frogs say «ква». The philosopher's odd thoughts and the bird's line are ori
 
 ## Words of the series
 
-Official Russian editions (*BotW*, *TotK*, *Link's Awakening*, *Echoes of Wisdom*) where available; otherwise clear Russian names.
+Use established Russian names where available. Otherwise choose a clear Russian name.
 
 | | |
 |---|---|

@@ -12,8 +12,8 @@ import rooms
 from shared import BUILD, ROOT, fingerprint, lock, note_down, slot
 
 ROOMS = ((0, 0), (0, 1), (1, 1), (1, 7), (2, 3), (3, 10), (4, 4), (5, 7), (6, 0), (6, 2), (6, 9), (7, 6), (8, 5), (9, 5), (10, 0), (10, 5), (11, 4), (12, 1), (13, 0))
-NAMES = ('The night before the castle', 'Hyrule Castle', 'Castle Basement', 'Castle Prison', 'Catacombs', 'Sewers', 'Rebel Village', "Lanmola's Lair", 'Ancient Ruins',
-         'Water Temple', 'Dwarven Mining Town', "Moldorm's Lair", "Agahnim's Fortress", 'Agahnim')
+NAMES = ('The night before the castle', 'Castle', 'Castle Basement', 'Castle Prison', 'Catacombs', 'Sewers', 'Rebel Village', 'Sandy lair', 'Ancient Ruins',
+         'Water Temple', 'Dwarven Mining Town', 'Mountain lair', 'Fortress', 'Final battle')
 WANTED = {'full': (30, 55), 'quiet': (0, 20), 'two': (0.85, 1)}  # by docs/DIRECTION.md, from here to there
 WARM, WARM_QUIET = (7, 10), (0, 35)  # floors of sand and fire
 STEP = {'full': 12, 'quiet': 7, 'two': 0.07}  # so much of a difference is one step away, as in engine/tools/kinds.py

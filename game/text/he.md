@@ -5,7 +5,7 @@ How the game speaks Hebrew. Whoever changes [he.po](he.po) reads this first. Cho
 ## Who speaks how
 
 - **Menus, options and messages of the game never tell whether the player is a man or a woman.** Without vowel points many words serve both: `קיבלת`, `השגת`, `שלך`, `אותך`, `לך`. Where a verb would tell, take the infinitive (`לשחק`), a noun (`בחירה`) or `יש ל…`, `אפשר ל…`, `כדאי ל…`. Beware of `עליך`, `אחריך` and `בלעדיך`: a woman would read `עלייך`. No `אתה`, no `לחץ`, no slashes as in `בחר/י`.
-- **People speak to Link as to a boy,** as they do in the series: `אתה`, `תביא לי`. Where it costs nothing, a sentence without gender is better, since the hero can be a girl or a penguin.
+- **People speak to the hero as to a boy,** for example `אתה`, `תביא לי`. Where it costs nothing, a sentence without gender is better, since the hero can be a girl or a penguin.
 - **Signs** use `יש ל…` or `נא ל…`.
 - **A button over a thing, a row and an answer are infinitives:** `לפתוח`, `להרים`, `לקנות`. A hint at the foot of a page is a noun: `בחירה`, `חזרה`, `ביטול`.
 - **The dead king and the fairy queen** speak a higher Hebrew, but one that everybody understands. Agahnim boasts in plain words.
@@ -15,11 +15,13 @@ A joke has to be funny in Hebrew. It may become another joke at the same place, 
 
 ## Words of the series
 
+For the hero and the princess, use the names in [the translation file](he.po) under `menus.setup.heroes.1` and `play.names`.
+
 There is no official Hebrew version, so these are ours.
 
 | | |
 | --- | --- |
-| Link, Zelda, Agahnim, Hyrule | לינק, זלדה, אגאהנים, היירול |
+| Agahnim, Hyrule | אגאהנים, היירול |
 | Lanmola, Moldorm, Zora, Sarlacc | לנמולה, מולדורם, זורה, סארלאק |
 | rupee | רופי, the same for one and for many |
 | Master Sword, Master Quest, Second Quest | חרב המאסטר, מסע המאסטר, המסע השני |

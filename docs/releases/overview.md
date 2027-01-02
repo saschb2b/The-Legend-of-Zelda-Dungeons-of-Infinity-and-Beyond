@@ -27,9 +27,9 @@ Pictures are whole frames of the game as a player sees it, in `docs/images/TAG/`
 - [3.0.1](v3.0.1.md): Shop prices stay in view, the controls on an upright phone go back to their usual places, and the first start on Low is quicker.
 - [3.0.0](v3.0.0.md): A new dungeon every run in HD-2D. Up to four can play together on one screen or over the internet.
 - [3.0.0-beta.7](v3.0.0-beta.7.md): the right colours on Windows, and mends for two who play over the internet.
-- [3.0.0-beta.6](v3.0.0-beta.6.md): Two friends in one adventure, over the internet or on one screen, dungeons that rise above their walls, a view over Link's shoulder, an old forest with fog, homes in Rebel Village, and four more languages.
-- [3.0.0-beta.5](v3.0.0-beta.5.md): Hyrule Castle as a hall in the storm, flames that burn, shadows that every fire throws, old trees with bark and roots, wood with a grain, and what Link lifts is in his hands.
-- [3.0.0-beta.4](v3.0.0-beta.4.md): a stick under the thumb, a lamp at Link's belt, a quick way on after a death, and chests, doors and the pub made anew.
+- [3.0.0-beta.6](v3.0.0-beta.6.md): Two friends in one adventure, over the internet or on one screen, dungeons that rise above their walls, an over-the-shoulder view, an old forest with fog, homes in Rebel Village, and four more languages.
+- [3.0.0-beta.5](v3.0.0-beta.5.md): The castle as a hall in the storm, flames that burn, shadows that every fire throws, old trees with bark and roots, wood with a grain, and what the hero lifts is in his hands.
+- [3.0.0-beta.4](v3.0.0-beta.4.md): a stick under the thumb, a lamp at the hero's belt, a quick way on after a death, and chests, doors and the pub made anew.
 - [3.0.0-beta.3](v3.0.0-beta.3.md): water in every area, snow and fireworks, light that comes back, HDR, W A S D, and a game that waits for your controller.
 - [3.0.0-beta.2](v3.0.0-beta.2.md): shadows and sunlight made anew, controllers by their letters, short hints, and the usual file for each system.
 - [3.0.0-beta.1](v3.0.0-beta.1.md): the HD-2D view, version 1.2.1 of the original, an engine of our own and one file for each system.

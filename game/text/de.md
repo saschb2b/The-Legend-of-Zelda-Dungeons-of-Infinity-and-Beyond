@@ -4,7 +4,7 @@ How the game speaks German. Whoever changes `de.po` reads this first, so that te
 
 ## Who says *du*
 
-- **Everybody says *du*, menus and signs, too.** Only the call centre says *Sie*: it has never met Link.
+- **Everybody says *du*, menus and signs, too.** Only the call centre says *Sie*: it has never met the hero.
 - **Nothing in a menu tells whether the player is a man or a woman.** The hero can be a girl, a monkey or a penguin. No sign inside of a word either: another word is found nearly always ("Profil" instead of "Spieler").
 
 ## Tone
@@ -72,7 +72,7 @@ The drinks of the machines keep their names, and so do Pezo, Merv, Billy, Brad a
 ## Signs
 
 - „Gänsefüßchen“ below and above, ‚halbe‘ inside of them. The name of a choice has them in the middle of a sentence, or it is read as a word of the sentence: „Automatisch“ richtet sich nach deinem Gerät.
-- "Links" at the head of a sentence is the left side, not Link's. "Sie" there is the polite one: say "Die" or name them.
+- "Links" at the head of a sentence indicates the left side. "Sie" there is the polite one: say "Die" or name them.
 - The decimal sign is the comma. "HD-2D-Ansicht" with two hyphens, "Lon Lon-Milch" as the series writes it.
 - After "Du erhältst" a thing has its article and stands in the accusative (`….got`): "einen Bumerang", "ein Lebenselixier".
 

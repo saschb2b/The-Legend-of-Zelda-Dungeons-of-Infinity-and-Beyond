@@ -4,7 +4,7 @@ How the game speaks Polish. Whoever changes `pl.po` reads this first, so that te
 
 ## Who says *ty*, who says *pan/pani*
 
-- **Everybody says *ty* to Link**, including villagers, shopkeepers, prisoners, fairies and a dead king.
+- **Everybody says *ty* to the hero**, including villagers, shopkeepers, prisoners, fairies and a dead king.
 - **Signs, books, menus, options and messages use *ty* or impersonal forms** (infinitives, nouns, present tense). Only the call centre uses polite formal speech, avoiding gendered *pan/pani*.
 - **No menu or UI message assumes the player's gender.** Polish past tense and adjectives mark gender, and the hero can be a girl, a monkey or a penguin. Use present tense (*Zdobywasz {item}!*), imperatives, infinitives or nouns.
 
@@ -14,7 +14,7 @@ Short, dry, a little cheeky, as the English is. Jokes become Polish jokes of the
 
 ## Words of the series
 
-The series has no official Polish version; these follow what Polish Zelda players use.
+These names follow common usage among Polish players.
 
 | | |
 |---|---|
