@@ -9,6 +9,11 @@
 #include "draw/graphics.h"
 #include "draw/sdl_flat.h"
 
+#if defined(__3DS__)
+#include "draw/drawing.h"
+#include "tests/archives.h"
+#endif
+
 namespace {
 SDL_Renderer* renderer;
 void* find(const char* name) { return std::strcmp(name, "SDL_Renderer") == 0 ? renderer : nullptr; }
@@ -19,6 +24,74 @@ SDL_malloc_func allocate = nullptr;
 size_t unavailable = 0;
 void* SDLCALL limited(size_t bytes) {
     return unavailable && bytes >= unavailable ? nullptr : allocate(bytes);
+}
+
+// A language with more characters than a page. The first draw can still be queued
+// when we change languages, and menu names must be available in both.
+bool extra_letters() {
+    using namespace beyond;
+    const std::string signs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    std::vector<uint8_t> world(1600 * signs.size(), 144);
+    for (int i = 0; i < 256; ++i) world[static_cast<size_t>(i)] = static_cast<uint8_t>(i);
+    const auto files = make_archive({
+        {"letters/ja/signs", bytes_of(signs)}, {"letters/ja/pixels", std::vector<uint8_t>(800 * signs.size(), 192)},
+        {"letters/ja/heading", std::vector<uint8_t>(1600 * signs.size(), 120)}, {"letters/ja/world", world},
+        {"letters/names/signs", bytes_of("!")}, {"letters/names/pixels", std::vector<uint8_t>(800, 255)},
+        {"letters/names/heading", std::vector<uint8_t>(1600, 144)}, {"letters/names/world", std::vector<uint8_t>(1600, 128)},
+    });
+    Archive pack;
+    Drawing drawing;
+    auto& graphics = drawing.graphics;
+    std::string error;
+    if (!pack.open(view(files), error) || !graphics.start(find, error)) return false;
+    LetterPages extra;
+    extra.read(pack, "ja");
+    if (extra.signs.size() != signs.size() + 1 || extra.world.capacity() >= world.size() / 2) return false;
+    // The compressed form must preserve every level of coverage, including the two cutoffs.
+    Pixels glyph{40, 40, std::vector<uint8_t>(40 * 40 * 4)};
+    extra.paint(glyph, 0, 0, 0, "sNovaSans");
+    SdlFlat::letters(glyph, "sNovaSans");
+    for (size_t i = 0; i < 1600; ++i) {
+        if (glyph.rgba[i * 4 + 3] != std::clamp((world[i] - 112) * 8, 0, 255)) return false;
+    }
+    graphics.set_window(960, 544);
+    const int sprite = drawing.add_sprite({20, 620, std::vector<uint8_t>(20 * 620 * 4, 255)}, 1, 0, 0);
+    const LetterSheet original{{'#'}, {}};
+    const int title = drawing.add_letters(sprite, original, 0, "sNovaSerif");
+    const auto before = graphics.memory();
+    drawing.use_letters(pack, "ja");
+    const int text = drawing.add_letters(sprite, original, 0, "sNovaSans");
+    const int small = drawing.add_letters(sprite, original, 0, "sNovaLetters");
+    if (graphics.memory() != before) return false;
+    // The final rows of the original sheet cross a page boundary. Their floating
+    // point edges must still reach the same source texel when SDL truncates them.
+    const Drawing::Font* pixel_font = drawing.find_font(small);
+    if (!pixel_font || !pixel_font->find('2')) return false;
+    const auto& edge = pixel_font->find('2')->picture;
+    const int height = graphics.height(edge.texture);
+    const float step = 1.0f / 620;
+    const int last = static_cast<int>((560 * step + 20 * step) * 620) - 560;
+    if (height > 40 || static_cast<int>(edge.v2 * static_cast<float>(height)) != last) return false;
+    graphics.clear(0xff000000);
+    drawing.set_font(title);
+    if (drawing.text_width("A9!") != 150) return false;
+    drawing.text(0, 0, "A");
+    drawing.set_font(small);
+    drawing.text(80, 0, "9");
+    drawing.set_font(text);
+    drawing.text(120, 0, "9");
+    drawing.use_letters(pack, "en");
+    if (drawing.find_font(text)->find('9') || drawing.text_width("!") != 50) return false;
+    drawing.text(200, 0, "!");
+    graphics.end_picture();
+    const auto ink = [&](int x, int expected) {
+        uint8_t sample[4]{};
+        graphics.read(0, {x + 8, 8, 1, 1}, sample);
+        return std::abs(sample[0] - expected) <= 1;
+    };
+    const bool good = ink(0, 64) && ink(80, 192) && ink(120, 255) && ink(200, 128);
+    drawing.stop();
+    return good;
 }
 
 // Text at the end of a distance sheet grows its SDL copy. Draw the first glyph again
@@ -437,6 +510,9 @@ int main() {
     }
 #endif
     graphics.stop();
+#if defined(__3DS__)
+    if (!extra_letters()) return 25;
+#endif
     SDL_DestroyRenderer(renderer);
     SDL_FreeSurface(screen);
     return 0;

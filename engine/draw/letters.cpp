@@ -36,6 +36,63 @@ bool names(std::string_view line, std::string_view sprite) {
     return false;
 }
 
+#if defined(BEYOND_SDL_FLAT) && defined(__3DS__)
+// An East Asian language can take nearly six MiB even before its first SDL texture.
+// Only the interval between 112 and 144 survives SdlFlat::letters on a distance
+// sheet. Keep those samples verbatim and store runs of transparent or solid ink.
+// The shadow in the second half of a pixel cell is unused by this renderer.
+void pack_ink(const std::vector<uint8_t>& sheet, size_t stride, std::vector<uint8_t>& ink, std::vector<size_t>& starts) {
+    const bool smooth = stride == 1600;
+    const auto sample = [&](size_t i) -> uint8_t {
+        if (!smooth) return sheet[i];
+        return sheet[i] <= 112 ? 0 : sheet[i] >= 144 ? 255 : sheet[i];
+    };
+    starts.reserve(starts.size() + sheet.size() / stride);
+    for (size_t first = 0; first < sheet.size(); first += stride) {
+        starts.push_back(ink.size());
+        const size_t end = first + (smooth ? 1600 : 400);
+        for (size_t i = first; i < end;) {
+            const uint8_t value = sample(i++);
+            ink.push_back(value);
+            if (value && value != 255) continue;
+            uint8_t count = 1;
+            while (count < 255 && i < end && sample(i) == value) {
+                i++;
+                count++;
+            }
+            ink.push_back(count);
+        }
+    }
+}
+#endif
+
+// Only one cell is needed to measure or draw a letter.
+struct Cell {
+#if defined(BEYOND_SDL_FLAT) && defined(__3DS__)
+    uint8_t ink[1600];
+#endif
+    const uint8_t* data;
+    Cell(const LetterPages& pages, size_t index, bool smooth, bool title) {
+        const auto& sheet = smooth ? (title ? pages.heading : pages.world) : pages.pixels;
+#if defined(BEYOND_SDL_FLAT) && defined(__3DS__)
+        const auto& starts = smooth ? (title ? pages.heading_starts : pages.world_starts) : pages.pixel_starts;
+        if (!starts.empty()) {
+            const uint8_t* in = sheet.data() + starts[index];
+            uint8_t* out = ink;
+            while (out < ink + (smooth ? 1600 : 400)) {
+                const uint8_t value = *in++;
+                const int count = value && value != 255 ? 1 : *in++;
+                out = std::fill_n(out, count, value);
+            }
+            if (!smooth) std::fill_n(ink + 400, 400, uint8_t{0});
+            data = ink;
+            return;
+        }
+#endif
+        data = sheet.data() + index * (smooth ? 1600 : 800);
+    }
+};
+
 }  // namespace
 
 LetterSheet LetterSheet::read(std::string_view file, std::string_view sprite) {
@@ -77,6 +134,17 @@ void LetterPages::read(const Archive& pack, const std::string& code, bool pixels
             std::vector<uint8_t> data;
             std::string error;
             if (!entry || !pack.read(*entry, data, error)) return false;
+#if defined(BEYOND_SDL_FLAT) && defined(__3DS__)
+            // Pack one face at a time. The raw language and menu names never
+            // have to be joined into another multi-megabyte buffer.
+            if (row && !pixels_only) {
+                auto& starts = &to == &pixels ? pixel_starts : &to == &heading ? heading_starts : world_starts;
+                if (data.size() % row || data.size() / row != signs.size() - starts.size()) return false;
+                pack_ink(data, row, to, starts);
+                return true;
+            }
+            if (row) to.reserve(to.size() + data.size());
+#endif
             to.insert(to.end(), data.begin(), data.end());
             return !row || to.size() == signs.size() * row;
         };
@@ -89,6 +157,12 @@ void LetterPages::read(const Archive& pack, const std::string& code, bool pixels
             return;
         }
     }
+#if defined(BEYOND_SDL_FLAT) && defined(__3DS__)
+    if (!pixels_only) {
+        // shrink_to_fit() does nothing with the SDK's exception-free build.
+        for (auto* ink : {&pixels, &heading, &world}) *ink = std::vector<uint8_t>(*ink);
+    }
+#endif
 }
 
 int LetterPages::advance(size_t index, std::string_view sprite) const {
@@ -96,7 +170,8 @@ int LetterPages::advance(size_t index, std::string_view sprite) const {
     if (signs[index] == 0x3000) return smooth ? 17 : 6;
     if ((signs[index] >= 0x400 && signs[index] <= 0x4ff) || (signs[index] >= 0x5d0 && signs[index] <= 0x5ea)) {
         // Cyrillic and Hebrew, as in tools/letter_pages.py. Measure to the rightmost stroke, leaving room before the next.
-        const uint8_t* source = smooth ? (title ? heading : world).data() + index * 1600 : pixels.data() + index * 800;
+        const Cell cell(*this, index, smooth, title);
+        const uint8_t* source = cell.data;
         const int size = smooth ? 40 : 20;
         int right = 0;
         for (int y = 0; y < size; y++) {
@@ -114,7 +189,8 @@ void LetterPages::paint(Pixels& page, int left, int top, size_t index, std::stri
     const bool title = sprite == "sNovaSerif", smooth = title || sprite == "sNovaSans";
     const bool small = sprite == "sFont_Small", shaded = sprite == "sNovaLetters";
     const int size = smooth ? 40 : shaded ? 20 : small ? 12 : 16;
-    const uint8_t* source = smooth ? (title ? heading : world).data() + index * 1600 : pixels.data() + index * 800;
+    const Cell cell(*this, index, smooth, title);
+    const uint8_t* source = cell.data;
     const uint8_t ink = sprite == "sFont_Black" ? 183 : 255;
     const uint32_t border = sprite == "sFont_Grey" ? 0x383838 : sprite == "sFont_Green" ? 0x006000 : sprite == "sFont_Blue" ? 0x0000aa : 0;
     for (int y = 0; y < size; y++) {

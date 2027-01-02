@@ -129,7 +129,12 @@ void Drawing::use_letters(const Archive& pack, const std::string& code) {
     const std::string chosen = pack.find("letters/" + code + "/signs") ? code : "names";
     if (language_ == chosen) return;
     language_ = chosen;
+#if defined(BEYOND_SDL_FLAT) && defined(__3DS__)
+    letters_ = std::make_shared<LetterPages>();
+    letters_->read(pack, code);
+#else
     letters_.read(pack, code);
+#endif
     for (Font& font : fonts_) {
         if (font.sheet.empty()) continue;
         const auto extra = [&](const Glyph& glyph) {
@@ -143,39 +148,79 @@ void Drawing::use_letters(const Archive& pack, const std::string& code) {
 }
 
 void Drawing::extend(Font& font) {
-    if (!letters_.signs.empty() && !font.sheet.empty() && !font.glyphs.empty()) {
+#if defined(BEYOND_SDL_FLAT) && defined(__3DS__)
+    const auto& letters = letters_;
+#else
+    const auto* letters = &letters_;
+#endif
+    if (letters && !letters->signs.empty() && !font.sheet.empty() && !font.glyphs.empty()) {
         const bool smooth = font.sheet == "sNovaSerif" || font.sheet == "sNovaSans";
         const bool small = font.sheet == "sFont_Small", shaded = font.sheet == "sNovaLetters";
         const int size = smooth ? 40 : shaded ? 20 : small ? 12 : 16;
-        // The shader snaps to the texels of the original sheet, even in a line with both alphabets.
         const int texture = font.glyphs.front().picture.texture;
-        const int width = shaded ? graphics.width(texture) : std::min(24, static_cast<int>(letters_.signs.size())) * size;
-        const int columns = width / size;
-        const int height = shaded ? graphics.height(texture) : std::min(24, (static_cast<int>(letters_.signs.size()) + columns - 1) / columns) * size;
-        const size_t count = static_cast<size_t>(columns * (height / size));
-        for (size_t first = 0; count && first < letters_.signs.size(); first += count) {
-            Pixels page{width, height, std::vector<uint8_t>(static_cast<size_t>(width * height * 4))};
-            const size_t end = std::min(first + count, letters_.signs.size());
-            for (size_t i = first; i < end; i++) {
-                const int cell = static_cast<int>(i - first);
-                letters_.paint(page, cell % columns * size, cell / columns * size, i, font.sheet);
-            }
-#if defined(BEYOND_SDL_FLAT)
-            SdlFlat::letters(page, font.sheet);
+        const int original = shaded ? graphics.height(texture) : 0;
+#if defined(BEYOND_SDL_FLAT) && defined(__3DS__)
+        // Group a few neighbours so an isolated character never needs a whole
+        // 960-square texture in the page cache.
+        const int across = smooth ? 4 : 8, down = smooth ? 2 : 4;
+        // Keep the original columns for pixel lettering so SDL rounds each edge
+        // to the same texel. Two rows need just 35,200 bytes during the map draw.
+        const int shaded_height = std::min(2 * size, original);
+        font.glyphs.reserve(font.glyphs.size() + letters->signs.size());
+#else
+        const int across = 24, down = 24;
+        // The shader snaps to the texels of the original sheet, even in a line with both alphabets.
+        const int shaded_height = original;
 #endif
+        const int width = shaded ? graphics.width(texture) : std::min(across, static_cast<int>(letters->signs.size())) * size;
+        const int columns = width / size;
+        const int height = shaded ? shaded_height : std::min(down, (static_cast<int>(letters->signs.size()) + columns - 1) / columns) * size;
+        const size_t count = static_cast<size_t>(columns * (height / size));
+        for (size_t first = 0; count && first < letters->signs.size(); first += count) {
+            const size_t end = std::min(first + count, letters->signs.size());
+            const auto ink = [=, name = font.sheet](Pixels& page) {
+                page = {width, height, std::vector<uint8_t>(static_cast<size_t>(width * height * 4))};
+                for (size_t i = first; i < end; i++) {
+                    const int cell = static_cast<int>(i - first);
+                    letters->paint(page, cell % columns * size, cell / columns * size, i, name);
+                }
+#if defined(BEYOND_SDL_FLAT)
+                SdlFlat::letters(page, name);
+#endif
+                return true;
+            };
+#if defined(BEYOND_SDL_FLAT) && defined(__3DS__)
+            const Picture sheet = whole_texture(graphics.add_page(width, height, ink));
+#else
+            Pixels page;
+            ink(page);
             const Picture sheet = whole_texture(graphics.add_texture(page));
+#endif
             font.pages.push_back(sheet.texture);
             for (size_t i = first; i < end; i++) {
                 const int cell = static_cast<int>(i - first);
                 Glyph glyph;
-                glyph.character = letters_.signs[i];
+                glyph.character = letters->signs[i];
                 glyph.picture = part_of(sheet, static_cast<float>(cell % columns * size), static_cast<float>(cell / columns * size),
                                         static_cast<float>(size), static_cast<float>(size));
+#if defined(BEYOND_SDL_FLAT) && defined(__3DS__)
+                if (shaded && height < original) {
+                    // SDL truncates the source edges to texels. Compute them in
+                    // the original sheet first, then move them to the two-row page.
+                    const int row = static_cast<int>(i / static_cast<size_t>(columns)) % (original / size);
+                    const float step = 1.0f / static_cast<float>(original);
+                    const float top = static_cast<float>(row * size) * step;
+                    const float offset = static_cast<float>((row - cell / columns) * size);
+                    const auto local = [&](float v) { return (v * static_cast<float>(original) - offset) / static_cast<float>(height); };
+                    glyph.picture.v1 = local(top);
+                    glyph.picture.v2 = local(top + static_cast<float>(size) * step);
+                }
+#endif
                 if (smooth) {
                     glyph.picture.width = 70;
                     glyph.picture.height = 74;
                 }
-                glyph.advance = static_cast<float>(letters_.advance(i, font.sheet));
+                glyph.advance = static_cast<float>(letters->advance(i, font.sheet));
                 font.glyphs.push_back(glyph);
             }
         }
