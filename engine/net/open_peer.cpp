@@ -53,7 +53,12 @@ bool Peer::notice(const Membership& service, Id local) {
             if (service.present(it->first, roster_.members.at(it->first).visit)) ++it;
             else it = asleep_.erase(it);
         }
-        view_.others.clear();
+        // Whoever is gone or came again leaves the picture. Everybody else stays in it.
+        for (auto it = view_.others.begin(); it != view_.others.end();) {
+            const auto before = roster_.members.find(it->first);
+            if (before != roster_.members.end() && service.present(it->first, before->second.visit)) ++it;
+            else it = view_.others.erase(it);
+        }
     }
     if (service.term != roster_.term) {
         view_ = {};

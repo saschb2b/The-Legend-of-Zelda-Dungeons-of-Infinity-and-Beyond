@@ -186,7 +186,10 @@ void OpenDungeon::changed(const EOS_Lobby_LobbyMemberStatusReceivedCallbackInfo&
         return stop(Why::kGone);
     }
     if (status == Change::EOS_LMS_PROMOTED) promoted_ = event.TargetUserId;
-    if (status != Change::EOS_LMS_JOINED) pause();
+    // Only the owner runs the game. When somebody else goes, everybody plays on until the owner has written it down.
+    const auto owner = users_.find(player.roster().owner);
+    if (status == Change::EOS_LMS_PROMOTED || owner == users_.end() ||
+        (owner->second == event.TargetUserId && status != Change::EOS_LMS_JOINED)) pause();
     dirty_ = true;
 }
 
@@ -281,15 +284,22 @@ void OpenDungeon::inspect() {
         if (owner == me_ && !passing_) inherit(roster, users, local);
         return;
     }
+    // The game goes on with the last agreed roster as long as the same owner runs it, and this looks again in a moment.
+    const auto& agreed = player.roster();
+    const bool settled = playing_ && roster.term == agreed.term && roster.owner == agreed.owner;
+    const auto hold = [&] {
+        if (settled) refresh_ = device_.now + 0.25;
+        else pause();
+    };
     if (owner == me_ && (passing_ || !willing_ || stamped_ != roster.revision)) {
         device_.trace(PairStage::kStamp);
-        return pause();
+        return hold();
     }
     // Somebody has come or gone, or a successor sleeps. Only the owner writes down with whom the run goes on.
-    const bool sleeper = player.overdue() && roster.revision == player.roster().revision;
+    const bool sleeper = player.overdue() && roster.revision == agreed.revision;
     if (checksum != signature(roster) || sleeper) {
         device_.trace(PairStage::kChecksum);
-        if (!sleeper) pause();
+        hold();
         if (owner == me_ && device_.now >= publish_after_) {
             ++roster.revision;
             roster.committed = player.copy().change;
