@@ -145,7 +145,7 @@ looks AU: beyond_party_part/1
 
 looks T: beyond_open_why/0
 looks R: beyond_open_info/1 beyond_open_other/2 beyond_open_route/1 beyond_open_damage/1
-acts R: beyond_open_enter/2 beyond_open_ask/5 beyond_open_answer/0
+acts R: beyond_open_enter/2 beyond_open_ask/6 beyond_open_answer/0
 acts U: beyond_open_step/5 beyond_open_leave/0 beyond_open_mark/1 beyond_open_finish/0
 acts U: beyond_net_allow/1 beyond_net_invite/1-2 beyond_net_join/5 beyond_net_answer/1-2 beyond_net_leave/0-1 beyond_net_tell/1
 acts B: beyond_net_copy_code/1
