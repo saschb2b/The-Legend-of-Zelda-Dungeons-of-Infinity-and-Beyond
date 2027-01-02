@@ -1,1 +1,1 @@
-- **On a touch screen the button of the thing in your hand no longer goes missing when a friend plays along on another device.** It comes with the first thing that you find, as it does when you play alone. Your own card shows that thing, your magic and what you carry again, too.
+- **On a touch screen the button of the thing in your hand no longer goes missing when a friend plays along on another device.** It comes with the first thing that you find, as it does when you play alone. Your own card in the corner now shows that thing, your magic and what you carry as well.
