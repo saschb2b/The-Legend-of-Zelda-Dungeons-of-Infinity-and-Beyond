@@ -161,10 +161,10 @@ function NovaOpen_Strike() {
 }
 
 // "call NovaOpen_Scratch": one of them is hit a little
-function NovaOpen_Scratch() {
+function NovaOpen_Scratch(over = 1, under = 1) {
     with (global.NovaOpenFoes[0].foe) {
         if (variable_instance_exists(id, "NovaVital")) global.NovaOpenFoes[0].spot = NovaVital.spot;
-        Enemy_Hit_KnockBack(false, 1);
+        Enemy_Hit_KnockBack(false, over / under);
     }
 }
 

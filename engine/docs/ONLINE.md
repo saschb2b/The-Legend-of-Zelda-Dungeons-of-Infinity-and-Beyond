@@ -46,7 +46,22 @@ Change the last argument to reproduce these cases. Each run prints the folder wi
 | `--fight --measure` | Draw every step on two software renderers. Report the intervals from the shop to the sword swing separately from startup. |
 | `--fight --measure --crowd 772 128 118` | Repeat with 30 native guests in room 4 on floor 3. Refuse a 33rd socket. All 30 must see the handoff before leaving. |
 
-`engine/tests/open_alone.py floors` is started in the same way. Two games of the same run go through all floors, one of them with a full bag and backwards. Rooms, dice and everything on the floors except the wares have to be the same. `shop` buys a potion while every answer takes 90 steps longer (`NovaOpen_Late`): Link waits, speaks to the shop again or leaves. Each time he gets one potion for its price, and a chest opens afterwards. In `foes` five enemies fall within a moment, by a sword, fire and ice. The host has to know of all their energy. In `mace` one of five soldiers is hit a little, and they stay until all of them are beaten. In `hidden` somebody else strikes enemies that lie in the ground or cannot be seen. In `again` two players beat a room and come back after a minute, which the host's clock skips (`NovaOpen_Minute`): its enemies are there again, and both games know them by the same names. In `shut` somebody else clears a room with a single door while Link comes in, and he has to get out again. In `puzzle` Link steps on the switch of a room, and the host has to know it. Then somebody else has solved a room before Link comes: its door stays open, and the chest under its block is there. In `loose` a key lies openly on the floor, as the floor was made with it, and Link walks onto it. In `bag` more bombs and arrows lie at the feet of somebody who has as many as he can carry. In `pile` Link runs through rupees, hearts and magic over a slow line, and nothing may lie behind him again.
+`engine/tests/open_alone.py NAME` is started in the same way. One public game plays alone against a relay of its own, and nothing that somebody else does needs a second program:
+
+- `floors`: two games of the same run go through all floors, one of them with a full bag and backwards. Rooms, dice and everything on the floors except the wares have to be the same.
+- `shop`: a potion is bought while every answer takes 90 steps longer (`NovaOpen_Late`). Link waits, speaks to the shop again or leaves. Each time he gets one potion for its price, and a chest opens afterwards.
+- `foes`: five enemies fall within a moment, by a sword, fire and ice. The host has to know of all their energy.
+- `mace`: one of five soldiers is hit a little, and they stay until all of them are beaten.
+- `echo`: Link takes 8/7 hearts from an enemy, which the host cannot count exactly, and it flies back once for each blow.
+- `hidden`: somebody else strikes enemies that lie in the ground or cannot be seen.
+- `again`: two players beat a room and come back after a minute, which the host's clock skips (`NovaOpen_Minute`). Its enemies are there again, and both games know them by the same names.
+- `shut`: somebody else clears a room with a single door while Link comes in, and he has to get out again.
+- `puzzle`: Link steps on the switch of a room, and the host has to know it. Then somebody else has solved a room before Link comes: its door stays open, and the chest under its block is there.
+- `key`: five enemies carry the key of the room. Once Link has one of them all others are gone.
+- `loose`: a key lies openly on the floor, as the floor was made with it, and Link walks onto it.
+- `bag`: more bombs and arrows lie at the feet of somebody who has as many as he can carry.
+- `pile`: Link runs through rupees, hearts and magic over a slow line, and nothing may lie behind him again.
+- `late`: a chest waits for its turn, and Link leaves a chest and bombs behind before the answer comes. They are his all the same.
 
 [The native checks](../tests/net_open.cpp) cover arrival order, progression and takeover without a renderer. Run `build/test_net_open_load --ten-minutes` for ten simulated minutes per layout, including delayed and dropped packets. [The SDK adapter](../net/epic_open.cpp) has a second, independent offline test in `test_net_epic` with the SDK headers enabled and **no arguments**. The offline test cannot confirm that a particular live deployment permits the required operations.
 
