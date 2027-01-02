@@ -17,8 +17,8 @@ STAGE = [
     '1080 as 1 room 3', '1081 as 1 clear', '1090 as 1 place 138 120', '1092 place 114 120',
     '1150 safe 0', '1151 as 1 safe 0', '1160 as 1 call HealthAdd -30', '1170 call HealthAdd -30',
 ]
-# The guest opens and closes the bag, talks to the shopkeeper and closes the question if the tap missed.
-BUTTONS = '440:9:446,650:0:656,670:0:676,788:1:794,992:0:998'
+# The guest keeps his look, opens and closes the bag, talks to the shopkeeper and closes the question if the tap missed.
+BUTTONS = '400:0:406,440:9:446,650:0:656,670:0:676,788:1:794,992:0:998'
 WANTED = {510: 'inventory page 1 cell 0', 560: 'inventory page 1 cell 1', 610: 'inventory page 1 cell 1 action 0',
           645: 'inventory page 1 cell 1 in hand 6', 880: 'dialogue asks 0', 960: 'playing;', 1950: 'over row 0', 2010: 'over row 1'}
 EVERY = 6

@@ -25,8 +25,8 @@ STAGE = [
     '760 as 1 get oMap HD', '880 as 1 state', '1020 as 1 state',
     '1080 as 1 place 120 160', '1082 as 0 place 130 160', '1085 as 0 call HealthAdd -99',
 ]
-# Map, bag (left from the first item goes to Gear in HD-2D), pause
-BUTTONS = '700:3:706,785:0:791,820:9:826,850:14:856,905:0:911,950:8:956,1040:0:1046'
+# The guest keeps his look. Map, bag (left from the first item goes to Gear in HD-2D), pause
+BUTTONS = '400:0:406,700:3:706,785:0:791,820:9:826,850:14:856,905:0:911,950:8:956,1040:0:1046'
 WORDS = {440: 'Open', 540: 'Lift', 640: 'Open', 1240: 'Help up'}
 STEPS = [*WORDS, 760, 880, 1020]
 
@@ -56,7 +56,7 @@ def check(args, folder, host, guest, size):
     lines = re.findall(r'^\[text\] (\d+) (?:\S+ ){7}(.*)$', logs[1], re.M)
     for step, word in {**WORDS, 880: 'Gear' if guest else 'ITEMS', 1020: 'Resume'}.items():
         seen = {line for when, line in lines if step <= int(when) + windows.LATER < step + EVERY}
-        if word not in seen and (guest or word.upper() not in seen):
+        if not windows.reads(seen, word) and (guest or word.upper() not in seen):
             wrong.append(f'{step} wanted {word}, saw {sorted(seen)}')
     # The map is drawn once, onto a sheet. The parchment fills most of the picture.
     pictures = [folder / 'guest' / f'shot_{760 + n - windows.LATER}.png' for n in range(EVERY)]

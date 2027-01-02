@@ -23,7 +23,8 @@ HANDS = {'controller': ('--input', {'up': 12, 'down': 13, 'left': 14, 'right': 1
          'fingers': ('--fingers', {'up': 'up', 'down': 'down', 'left': 'left', 'right': 'right', 'talk': 'A'})}
 CASES = [('controller', 'keys'), ('keys', 'controller'), ('controller', 'fingers'), ('keys', 'keys'), ('controller', 'controller')]
 HOST = [(206, 'up', 210), (800, 'down', 830)]
-GUEST = [(60, 'left', 63), *((at, 'talk', at + 4) for at in range(330, 650, 40)), (680, 'right', 720)]
+# The guest keeps his look before he stands beside somebody, who would walk on during that press
+GUEST = [(60, 'left', 63), (300, 'talk', 304), *((at, 'talk', at + 4) for at in range(330, 650, 40)), (680, 'right', 720)]
 STAGE = ['1 day 5 10', '2 play 0', '16 floor 6', '205 safe', '220 room 0', '430 as 1 beside oNPC 0 16', '434 as 1 face up',
          *(line for at in range(440, 888, 8) for line in (f'{at} as 1 state', f'{at} state'))]
 
