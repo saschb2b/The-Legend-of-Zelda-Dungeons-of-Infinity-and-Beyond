@@ -149,10 +149,10 @@ function NovaOpen_Waits(list, thing) {
 
 function NovaOpen_Mark(where, one) { return string(where) + ":" + string(one.kind) + ":" + string(one.spot); }
 
-// Only one request travels at a time, and a pile has many rupees. So every small thing of a kind that Link has touched in the meantime goes in the next one, under
-// the place of whatever lies nearest to him. Until the answer it sleeps, and what has not gone when he leaves the room wakes with it
+// Only one request travels at a time, and a pile has many rupees. So everything small that Link has touched in the meantime goes in the next one, under the name of
+// whatever lies nearest to him. Until the answer it sleeps, and what has not gone when he leaves the room wakes with it
 function NovaOpen_Collect() {
-    var game = global.NovaOpenGame, waiting = game.pickups, goes = [], stays = [], sum = 0, spot = 0, nearest = 49; // the host reaches as far as 48
+    var game = global.NovaOpenGame, waiting = game.pickups, goes = [], stays = [], face = undefined, nearest = 48, sum = 0; // pixels: so far the host reaches
     if (game.pending != undefined) return;
     for (var i = 0; i < array_length(waiting); i++) {
         var one = waiting[i];
@@ -160,23 +160,28 @@ function NovaOpen_Collect() {
         if (game.had[$ NovaOpen_Mark(game.room, one)] != undefined) { // the same thing once more pays nothing
             instance_activate_object(one.thing);
             instance_destroy(one.thing);
-        } else if (array_length(goes) && (!one.is_small || one.kind != goes[0].kind || sum + one.amount > 9999)) array_push(stays, one);
-        else {
-            var far = point_distance(round(x - global.CurrentRoomX), round(y - global.CurrentRoomY), one.spot mod 2048, floor(one.spot / 2048));
-            if (far < nearest) {
-                nearest = far;
-                spot = one.spot;
-            }
-            sum += one.amount; // rupee colours are denominations of the same currency
-            array_push(goes, one);
+            continue;
         }
+        if (array_length(goes) && !(one.is_small && goes[0].is_small)) {
+            array_push(stays, one);
+            continue;
+        }
+        var far = point_distance(round(x - global.CurrentRoomX), round(y - global.CurrentRoomY), one.spot mod 2048, floor(one.spot / 2048));
+        if (far <= nearest) {
+            nearest = far;
+            face = one;
+        }
+        array_push(goes, one);
     }
     game.pickups = stays;
-    if (array_length(goes) == 0) return;
-    var first = goes[0];
-    if (nearest > 48) for (var i = 0; i < array_length(goes); i++) instance_activate_object(goes[i].thing); // he has run on without them
-    else if (NovaOpen_Request(first.kind == ItemClass.Key ? NovaOpenAct.Key : NovaOpenAct.Drop, spot, noone, first.kind + (first.is_small ? 0 : 256 * max(0, first.index)), max(1, sum))) game.pending.pickups = goes;
-    else game.pickups = waiting;
+    for (var i = 0; i < array_length(goes); i++) {
+        if (face == undefined) instance_activate_object(goes[i].thing); // he has run on without them
+        else if (goes[i].kind == face.kind) sum += goes[i].amount; // rupee colours are denominations of the same currency
+    }
+    if (face == undefined) return;
+    var act = face.kind == ItemClass.Key ? NovaOpenAct.Key : NovaOpenAct.Drop, item = face.kind + (face.is_small ? 0 : 256 * max(0, face.index));
+    if (NovaOpen_Request(act, face.spot, noone, item, clamp(sum, 1, 9999))) game.pending.pickups = goes;
+    else game.pickups = array_concat(goes, stays);
 }
 
 // Called in the hero's turn. The game still supplies the pickup, animation and sound.
