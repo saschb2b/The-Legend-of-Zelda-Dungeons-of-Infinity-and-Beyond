@@ -626,6 +626,7 @@ function Enemy_Hit_ShockLink(){
 }
 
 function Enemy_Destroy(){
+	NovaOpen_Falls();
 	instance_destroy(id);
 	Destroyed = true;
 	Curse_CheckTask(CurseTasks.Kill);
