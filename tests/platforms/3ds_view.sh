@@ -77,6 +77,13 @@ scene ctr-flat-sheet --at 6:0 --quality 0 --input 275:3:277,349:3:351 --do '310 
 grep -Fq '[state] 310 map;' "$shots/ctr-flat-sheet/log.txt"
 grep -Fq '[state] 390 playing;' "$shots/ctr-flat-sheet/log.txt"
 
+# Press ZL before opening the large page. This route needs the Status sprites and a second alphabet together.
+scene ctr-status-ja --at 6:1 --seed 6 --language ja --quality 1 --do '229 safe' \
+    --do '299 state' --do '352 state' --do '430 state' --input 274:11:280,330:3:332,395:3:397 \
+    --shots 299,352,430 -- --every-picture
+grep -Fq '[state] 352 map;' "$shots/ctr-status-ja/log.txt"
+grep -Fq '[state] 430 playing;' "$shots/ctr-status-ja/log.txt"
+
 # Android's companion route at the 320 by 240 LCD's own coordinates. No gamepad presses.
 scene ctr-stylus --at 6:0 --quality 1 --do '250 give BombBag' --do '251 give Bombs 0 6' --do '252 give Hookshot' \
     --do '314 hand' --do '408 hand' --do '490 hand' --do '555 state' --do '608 state' \
@@ -168,6 +175,10 @@ def sheet(picture, bounds, name, hidden=False):
     assert paper > len(pixels) * .45, (name, paper)
     assert (rooms == 0 if hidden else rooms > len(pixels) * .03), (name, rooms, hidden)
 
+status = log('ctr-status-ja')
+assert 'SDL: cannot' not in status and 'out of memory' not in status.lower(), 'Status lost a texture'
+sheet(frame('ctr-status-ja', 299), (332, 68, 378, 108), 'Status after ZL')
+sheet(frame('ctr-status-ja', 352), (88, 10, 348, 220), 'full map after ZL')
 for index, scene, step in [(2, 'ctr-sheet', 265), (3, 'ctr-hidden', 254)]:
     lcd = Path(sys.argv[index])
     with lcd.open('rb') as stream:
