@@ -40,9 +40,9 @@ function NovaOpen_Bosses(place) {
             life.last = Energy;
         }
     }
-    with (oBoss_Lanmola_C) for (var i = 0; i < 3; i++) if (!Destroyed[i]) {
-        var life = NovaOpen_Life(place, oBoss_Lanmola, i, EnergyMax, Energy[i]);
-        if (life.lost > 0 && !Hit[i]) with (oBoss_Lanmola) if (ID == i) {
+    with (oBoss_Lanmola_C) for (var i = 0; i < 3; i++) {
+        var life = NovaOpen_Life(place, oBoss_Lanmola, i, EnergyMax, Energy[i]); // the blow that ends it has to get to the others, too
+        if (life.lost > 0 && !Hit[i] && !Destroyed[i]) with (oBoss_Lanmola) if (ID == i) {
             Energy -= life.lost;
             life.last -= life.lost;
             NovaStruck = true;

@@ -112,6 +112,7 @@ void rules() {
     check(apply(2, Act::kHit, 55, 768, 128, 2) && nearby.read(run.view(lobby, 4)) && nearby.wounds.at(55) == 128 &&
           nearby.read(run.view(lobby, 5)) && nearby.wounds.empty(), "boss damage stays with the group");
     check(apply(1, Act::kWon, 0) && run.heroes.at(4).crystals == 128 && !run.heroes.at(5).crystals, "only this arena");
+    check(run.move(1, {room + 1, 70, 32}) && run.move(1, {room, 70, 32}), "out of the room and in again");
     check(apply(1, Act::kArena, 1) && !apply(2, Act::kArena, 1) && !apply(1, Act::kWon, 0), "solo attempt has no inherited hits");
     check(apply(1, Act::kFall, 0) && !run.heroes.at(1).arena && run.heroes.at(5).arena == 5, "a wipe resets only this attempt");
     Run restored;
@@ -168,6 +169,51 @@ void one_key() {
     check(take(first, room) && !take(second, room) && run.keys[3] == 1, "one key, wherever it lay");
     check(!take(second, room + 1) && run.move(second, {room + 1, 48, 96}) && take(second, room + 1) && run.keys[3] == 2,
           "the next room has one of its own, for whoever is there");
+}
+
+// Every game has a boss of its own, and that of a friend falls a moment later. So the first victory must not end the fight of the others.
+void group_boss() {
+    Lobby lobby;
+    Run run;
+    Id id[5];
+    for (int i = 0; i < 5; ++i) id[i] = lobby.join(static_cast<uint64_t>(11 * (i + 1)), true);
+    run.reconcile(lobby);
+    constexpr uint32_t room = 7 * kRooms + 5, life = 55, energy = 14 * 256;
+    const auto act = [&](Id who, Act kind, uint32_t spot, uint32_t item = 0, uint32_t amount = 0, uint32_t cost = 0) {
+        return run.apply(who, {kind, run.heroes.at(who).last + 1, room, spot, item, amount, cost});
+    };
+    struct Seen { uint32_t arena, lost; size_t others; };
+    const auto sees = [&](Id who, uint32_t arena, uint32_t lost, size_t others) {
+        View view;
+        if (!view.read(run.view(lobby, who))) return false;
+        return view.arena == arena && (view.wounds.count(life) ? view.wounds.at(life) : 0) == lost && view.others.size() == others;
+    };
+    for (Id who : {id[0], id[1], id[2]}) check(run.move(who, {room, 48, 96}) && act(who, Act::kArena, 0), "three go in together");
+    check(act(id[0], Act::kHit, life, energy, energy - 256, 1) && act(id[1], Act::kHit, life, energy, 256, 1), "two of them strike");
+    check(sees(id[0], id[0], energy, 2) && sees(id[1], id[0], energy, 2) && sees(id[2], id[0], energy, 2), "all three know that it has nothing left");
+
+    check(act(id[0], Act::kWon, 0) && !act(id[0], Act::kWon, 0), "the first victory, and only once");
+    check(run.heroes.at(id[0]).crystals == 128 && run.heroes.at(id[1]).crystals == 128 && !run.heroes.at(id[2]).crystals, "a crystal for whoever has struck");
+    check(sees(id[1], id[0], energy, 2) && sees(id[2], id[0], energy, 2), "the others still know what their boss has lost");
+    check(sees(id[0], id[0], energy, 2), "the victor and the others still see each other");
+    check(run.move(id[3], {room, 48, 96}) && act(id[3], Act::kArena, 0) && sees(id[3], id[3], 0, 0), "nobody joins them any more, a new attempt is another one");
+
+    check(run.move(id[0], {room + 1, 48, 96}) && run.move(id[0], {room, 48, 96}) && sees(id[1], id[0], energy, 1), "the victor leaves, and the fight keeps its number");
+    check(act(id[3], Act::kFall, 0) && !run.heroes.at(id[3]).arena && act(id[0], Act::kArena, 0) && run.heroes.at(id[0]).arena == id[1],
+          "whoever began that fight can begin another one meanwhile");
+    check(sees(id[0], id[1], 0, 0) && sees(id[2], id[0], energy, 1), "and the two do not mix");
+    Run copy;
+    check(copy.load(run.checkpoint()) && copy.checkpoint() == run.checkpoint(), "another host can take over in the middle of it");
+
+    check(act(id[1], Act::kWon, 0) && run.heroes.at(id[1]).arena == id[0], "the second boss falls");
+    check(!act(id[2], Act::kWon, 0) && act(id[2], Act::kHit, 0) && act(id[2], Act::kWon, 0) && run.heroes.at(id[2]).crystals == 128, "the last one needs a part in it");
+    check(!run.arenas.count(id[0]) && !run.heroes.at(id[1]).arena && !run.heroes.at(id[2]).arena, "now it is over for all of them");
+    check(act(id[1], Act::kArena, 0) && run.heroes.at(id[1]).arena == id[1], "and they can begin again, with whoever is at it already");
+
+    // Somebody goes out of a fight that he began, and comes back while a friend is still in it.
+    check(run.move(id[4], {room, 48, 96}) && act(id[4], Act::kArena, 0) && run.heroes.at(id[4]).arena == id[1], "a friend comes in time");
+    check(run.move(id[1], {room + 1, 48, 96}) && run.move(id[1], {room, 48, 96}) && act(id[1], Act::kArena, 0) && run.heroes.at(id[1]).arena == id[1] &&
+          run.arenas.at(id[1]).size() == 3, "back in the same fight");
 }
 
 void transfer(bool hard, int cut) {
@@ -573,6 +619,7 @@ int main() {
     fresh_return(false);
     fresh_return(true);
     one_key();
+    group_boss();
     simultaneous();
     public_receipts();
     sleeping_successor();

@@ -200,7 +200,7 @@ function NovaOpen_Fights() {
     var fight = global.NovaOpenFight, frame = oNovaStage.Frame, left = 0, parts = 0;
     if (fight.over) return;
     if (fight.strikes && frame mod 10 == 5) with (oEnemy) {
-        if (object_index != oBoss_Armos && object_index != oBoss_Lanmola && object_index != oBoss_Moldorm_Tail && object_index != oBoss_Aghanim) continue;
+        if (object_index != oBoss_Armos && object_index != oBoss_Lanmola && object_index != oBoss_Moldorm_Tail && (object_index != oBoss_Aghanim || Intro || GravityBall)) continue;
         if (Hit_Allowed && Enemy_LinkWeaponHit(object_index == oBoss_Aghanim ? LinkWeaponClass.Bomb : LinkWeaponClass.Sword, 0, id, x, y, 0)) break;
     }
     with (oBoss_Armos) if (Energy > 0) { left += Energy; parts++; }

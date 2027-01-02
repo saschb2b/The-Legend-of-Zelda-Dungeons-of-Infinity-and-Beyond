@@ -29,6 +29,7 @@ Packet Run::checkpoint() const {
         out.put(hero.finished);
         out.put(hero.inviting);
         out.put(hero.contributed);
+        out.put(hero.won);
         out.list(hero.claims);
         out.put(static_cast<uint32_t>(hero.bag.size()));
         for (const auto& item : hero.bag) {
@@ -84,6 +85,7 @@ bool Run::load(const Packet& packet) {
         hero.finished = in.get() != 0;
         hero.inviting = in.get() != 0;
         hero.contributed = in.get() != 0;
+        hero.won = in.get() != 0;
         if (hero.accepted > hero.last || hero.landing >= kFloors * kRooms) return false;
         in.list(hero.claims);
         for (auto left = in.count(65536); left && in.good; --left) {
