@@ -1,6 +1,6 @@
 # Wii U with Aroma
 
-The Wii U download is experimental. Look for `Dungeons-of-Infinity-and-Beyond-WiiU.zip` in the [release files](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases). If it is absent, that release has no verified Wii U download yet.
+The Wii U download is experimental. Look for `Dungeons-of-Infinity-and-Beyond-WiiU.zip` in the [release files](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases). If it is absent, that release has no verified Wii U download yet.
 
 ## Install on your SD card
 

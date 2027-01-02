@@ -77,6 +77,6 @@ CUTS.trailer = {
     // Any screen: its window changes on every beat, and below it the systems light up that have such a one. They stay for the card, and so does the name
     {from: 82.5, to: 90.5, kind: 'shapes', film: 'any-screen', along: 'any-screen', beats: [0, 1, 2, 3, 4, 5, 6, 7], systems: SYSTEMS},
     {from: 90.5, to: 97.5, kind: 'card', film: 'heroes', starts: 0, part: [[0.205, 0.215, 0.56], [0.219, 0.232, 0.53]], lamps: [[0.34, 0.489], [0.466, 0.547], [0.553, 0.547], [0.632, 0.484]], takes: 1, lens: [0.5, 0.475, 0.35, 0.2], title: {film: 'any-screen', starts: 480}, systems: SYSTEMS,
-      offers: ['Available now', 'Free download'], address: 'saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond', whose: 'Based on Dungeons of Infinity\nby Justin Bohemier.\nUnofficial fan project. The Legend\nof Zelda belongs to Nintendo.'},
+      offers: ['Available now', 'Free download'], address: 'saschb2b.github.io/Dungeons-of-Infinity-and-Beyond', whose: 'Based on Dungeons of Infinity\nby Justin Bohemier.\nUnofficial fan project. The Legend\nof Zelda belongs to Nintendo.'},
   ],
 };

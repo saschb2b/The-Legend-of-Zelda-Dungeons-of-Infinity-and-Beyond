@@ -4,11 +4,11 @@ How the game speaks Korean. Whoever changes `ko.po` reads this first, so that te
 
 ## Who says *banmal*, who says *jondaetmal*
 
-- **Casual (*banmal*, 반말):** Zelda, Brad, Elder, King, Agahnim, Fairy Queen, guards, swordsman, prisoners, frogs, kids, Don & Mic, Merv, Pete & Hank, bartender, pub guests, gambler, stranger, farmer, philosopher, hungry man, Harry, treasure hunter. Elder, King, and Fairy Queen use warm or dignified elder *banmal* (`-구나`, `-게`, `-렴`).
+- **Casual (*banmal*, 반말):** the princess, Brad, Elder, King, Agahnim, Fairy Queen, guards, swordsman, prisoners, frogs, kids, Don & Mic, Merv, Pete & Hank, bartender, pub guests, gambler, stranger, farmer, philosopher, hungry man, Harry, treasure hunter. Elder, King, and Fairy Queen use warm or dignified elder *banmal* (`-구나`, `-게`, `-렴`).
 - **Polite (*jondaetmal*, 해요체/합쇼체):** shopkeepers, arcade manager, barmaid, librarian, lady, woman, traveller, chess player, fortune teller, Zora, fairies, call centre.
-- **Game narrative, item finds, item descriptions, curses, signs, gravestones:** plain written style (*haerache*, `-다`), as in official Korean Zelda: `{item} 손에 넣었다!`, `화살을 쏜다.`
+- **Game narrative, item finds, item descriptions, curses, signs, gravestones:** plain written style (*haerache*, `-다`) as in `{item} 손에 넣었다!`, `화살을 쏜다.`
 - **Menus, option descriptions, confirmations, launcher, setup, browser:** polite formal (*hapsyoche*, `-습니다/-ㅂ니다`, `-시겠습니까?`), or short noun/verb labels on buttons and rows.
-- **The ending** speaks warmly in *banmal*: `고마워 링크, 넌 하이랄의 영웅이야.`
+- **The ending addresses the hero by name and uses warm *banmal*.**
 - **Gender neutrality:** never assume gender in menus or UI (the hero can be a girl, a monkey, or a penguin). Use `프로필` for player save slots.
 
 ## Tone
@@ -19,7 +19,7 @@ Frogs say `개굴`. The philosopher's odd thoughts and the bird statue are origi
 
 ## Words of the series
 
-Official Korean names (*Tears of the Kingdom*, *Echoes of Wisdom*, *Link's Awakening* Switch) where they exist; clear Korean names a child grasps at once otherwise.
+Use established Korean names where available. Otherwise choose a name a child can understand at once.
 
 | | |
 |---|---|
@@ -64,7 +64,7 @@ Drinks in vending machines keep their original names. People's names (Pezo, Merv
 ## Signs
 
 - Standard Korean spacing and punctuation (`!`, `?`, `.`, `,`, `…`, `·`); `“…”` for titles/options in prose. "No" is `아니요`.
-- Speaker tags at page start use ASCII parentheses and one space, matching `play.names.*`: `(젤다) `, `(브래드) `.
+- Speaker tags at page start use ASCII parentheses and one space, matching `play.names.*`: `(브래드) `.
 - **Particles with `{…}`:** never leave a mismatched particle. Every `*.got` carries `을`/`를` outside `*…*` (`*활*을`, `{flavor} 캔을`) for `items.got` (`{item} 손에 넣었다!`). Elsewhere add a noun or rephrase (`{name} 님이`, `{folder} 폴더에`).
 - For `{@action}`/`{@sword}` (`액션 버튼`/`검 버튼`), omit articles and follow with a verb (`{@action} 눌러`, `{@sword} 길게 눌러`).
 

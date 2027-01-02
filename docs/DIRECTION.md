@@ -54,19 +54,19 @@ All areas are one world, and each is a place of its own. Nothing in it may look 
 | Floor | Time and air | Shade | Accent, less than a tenth |
 | --- | --- | --- | --- |
 | 0 The night before the castle | Storm, deepest night, blue green `#1C3B38` | `#0E2230`, haze `#3C6488` | the lamp, `#5F8F4E` in it |
-| 1 Hyrule Castle | The same night, inside: storm light falls cold through the windows, torches make islands of warm stone | night blue `#1B2340` | wine red cloth, gold `#C99B45` |
+| 1 Castle | The same night, inside: storm light falls cold through the windows, torches make islands of warm stone | night blue `#1B2340` | wine red cloth, gold `#C99B45` |
 | 2 Castle Basement | Below it, no window, damp | `#14152E` | torches, moss `#3F5A2F` |
 | 3 Castle Prison | A first grey light through bars | `#1A2230` | straw `#B59A4B`, iron |
 | 4 Catacombs | Nothing but lamps, dust | violet black `#17131C` | bone `#D8C9A4` |
 | 5 Sewers | A green glimmer of water | `#10232B` | water, moss `#5E8A3A` |
 | 6 Rebel Village | Outdoors at last: golden late sun after the rain, long shadows | violet `#4A3C5E` | roofs, blossoms |
-| 7 Lanmola's Lair | Heat under the ground, low light over sand | wine `#4A2438` | turquoise `#3F8A86` |
+| 7 Sandy lair | Heat under the ground, low light over sand | wine `#4A2438` | turquoise `#3F8A86` |
 | 8 Ancient Ruins | Sun through a broken roof, dust in it | blue green `#182A26` | the shaft of sun `#F2DFA0` |
 | 9 Water Temple | Light that has come through water | petrol `#0C2C44` | coral `#E0A890`, coloured glass |
 | 10 Dwarven Mining Town | Fire in the rock, soot | `#1E1010` | lava `#FF9A3C`, crystals |
-| 11 Moldorm's Lair | High, thin and cold | blue black `#12141E` | red veins `#C8402E` |
-| 12 Agahnim's Fortress | The second night, hostile | violet `#191230` | red eyes, blood red water |
-| 13 Agahnim | Nothing around | `#140C22` | red `#D0344A`, the stars |
+| 11 Mountain lair | High, thin and cold | blue black `#12141E` | red veins `#C8402E` |
+| 12 Fortress | The second night, hostile | violet `#191230` | red eyes, blood red water |
+| 13 Final battle | Nothing around | `#140C22` | red `#D0344A`, the stars |
 
 **The same everywhere**
 
@@ -119,7 +119,7 @@ Every surface of a room gets clean fine outlines, heights and tones by itself, o
 
 **Shadows are natural, and they tell where things stand.** A shadow has an owner that one sees, and whatever stands throws one: hero, pot, hedge, statue, house, wall. Sun, moon or window throw them all one way, and that same light falls on the things themselves. A shadow begins at the foot, dark and sharp, and gets softer and lighter on its way. It climbs whatever is there, and who walks into it gets darker. Where things touch there is a narrow dark line. What is in the air has its mark straight below, where it will come down, and the gap is its height.
 
-**Every fire throws one of its own**, for shade answers to the light of the moment. Two torches give two, each as strong as its light is there, and darker where they cross. Each falls away from its flame, short and dark close to it, wide and faint further off, and goes with it: a bar of fire, a bomb, the lantern at Link's belt, a rocket over the village. No flame is ever still, and the far ends of its shadows sway with it. What a shadow takes comes back beside it.
+**Every fire throws one of its own**, for shade answers to the light of the moment. Two torches give two, each as strong as its light is there, and darker where they cross. Each falls away from its flame, short and dark close to it, wide and faint further off, and goes with it: a bar of fire, a bomb, the lantern at the hero's belt, a rocket over the village. No flame is ever still, and the far ends of its shadows sway with it. What a shadow takes comes back beside it.
 
 **Several lights add up.** A shadow takes away only what its own light would have given there, and has the colour of what is left. In a window's light nobody has a shadow from a torch far off. Right before the torch it is dark, and ends where the window's light lies. Half way there are both, soft.
 
@@ -161,7 +161,7 @@ Wood that has been cut stays wood: a stake and a root on a wall keep their bark,
 
 *Wind* is what sells a tree. It leans away from the wind and comes back, first quickly, then slowly with one or two small swings. Trunk and roots stand still, and the higher something is the further it goes. Every bough answers a little later than the one before. Leaves flutter while the gust passes and rest in a lull. Bushes only shiver. Lengths stay: what bends does not stretch.
 
-The ground of the forest has grown as well. People have trodden the way, so its edges wander and grass leans over them. Clover, broad leaves and moss lie between the tufts, and around each trunk what has fallen from it. Where a tree stops Link, he can see what stands in his way. Behind the oldest tree a great broken bough lies across the grass.
+The ground of the forest has grown as well. People have trodden the way, so its edges wander and grass leans over them. Clover, broad leaves and moss lie between the tufts, and around each trunk what has fallen from it. Where a tree stops the hero, he can see what stands in his way. Behind the oldest tree a great broken bough lies across the grass.
 
 **Loved.** Grass that gives way when the hero walks through it and gets up again slowly.
 
@@ -187,9 +187,9 @@ The ground of the forest has grown as well. People have trodden the way, so its 
 
 **Refused.** Fog that covers more than an ankle, lies everywhere in the same thickness, or looks like bare earth where a lamp shines on it. Strokes of one length and one angle, and rings on grass: drops as symbols. Rain that hides the hero, the way or a sign. Mist that stands in front of a figure.
 
-**Behind Link.** Keep him in view from cap to boots, close enough to read the next sword stroke. The player chooses a shoulder under Display. Locking on gives just a little more room. Turning beside a wall keeps the horizon steady. A low rail stays visible. When the camera circles someone, show the side facing the camera. Prices sit above the goods and grow with them. Show the entire ice table, pool table or Cucco Hop floor from above while playing. Return to the chosen view on leaving. The arcade cabinets already have screens of their own.
+**Behind the hero.** Keep him in view from cap to boots, close enough to read the next sword stroke. The player chooses a shoulder under Display. Locking on gives just a little more room. Turning beside a wall keeps the horizon steady. A low rail stays visible. When the camera circles someone, show the side facing the camera. Prices sit above the goods and grow with them. Show the entire ice table, pool table or Cucco Hop floor from above while playing. Return to the chosen view on leaving. The arcade cabinets already have screens of their own.
 
-**The sky** belongs to the weather and is worth a look of its own: great clouds that nobody has seen twice, with light at their edges, and behind Link they stand above the roofs and the trees. At night nothing lights it up but a few windows. So there are more stars than one can count, small and large ones, and a pale band of them, but no nebula and no galaxy in colours.
+**The sky** belongs to the weather and is worth a look of its own: great clouds that nobody has seen twice, with light at their edges, and behind the hero they stand above the roofs and the trees. At night nothing lights it up but a few windows. So there are more stars than one can count, small and large ones, and a pale band of them, but no nebula and no galaxy in colours.
 
 **Finished when** the storm can be heard with the sound off, and one still finds the way at once.
 
@@ -209,7 +209,7 @@ The ground of the forest has grown as well. People have trodden the way, so its 
 
 **Finished when** the figure stands in every room as if it had always been there, and reads better than the flat one in grey.
 
-**In the code.** `engine/view/figures.h`, `engine/view/figure_page.h` (how round, how thick), `engine/view/figure_matter.h` (states), `engine/view/standing.h` (order), `engine/view/things.h` and `kMadeOf` in `engine/view/thing_types.cpp`. Link and eight other heroes have the same poses: look at all nine (`--character 0` to `8`).
+**In the code.** `engine/view/figures.h`, `engine/view/figure_page.h` (how round, how thick), `engine/view/figure_matter.h` (states), `engine/view/standing.h` (order), `engine/view/things.h` and `kMadeOf` in `engine/view/thing_types.cpp`. All nine heroes share the same poses. Check all nine (`--character 0` to `8`).
 
 ## Effects: what flashes, burns, breaks and flies
 
@@ -239,13 +239,13 @@ On the right the bodies are there, but everything shows the squares of its drawi
 
 **Wanted.** Straight thick walls of real stones with worn edges, tops that belong to the floor of the dungeon, and things that hang on them as bodies: cloth with folds, shields of metal, round roots, windows that sit deep and glow. The stones of a floor differ a little in tone and height, and some are cracked. A pit is a hole: at its top the stones of its shaft have the light of the room, on the way down they get dark, and below that there is nothing but black. No haze is down there, and no rim shines.
 
-**Doors** have deep frames in thick walls and recessed leaves. On all four walls you see at a glance which are open. A frame contrasts with its own wall and is "not just brighter" (the owner, 2 January 2027): paler on dark stone, dark on the pale stone of Lanmola's Lair. In the dark it has its wall's tone. Light crosses the sill only from a lit room beyond. Secrets stay hidden.
+**Doors** have deep frames in thick walls and recessed leaves. On all four walls you see at a glance which are open. A frame contrasts with its own wall and is "not just brighter" (the owner, 2 January 2027): paler on dark stone, dark on the pale stone of floor 7. In the dark it has its wall's tone. Light crosses the sill only from a lit room beyond. Secrets stay hidden.
 
 **Each floor has the walls of the game** (table in `floors`), built as bodies, from smooth golden steps in the castle to thorns of stone in the fortress. What is smooth there is quiet here.
 
 **One stands in the room and does not look down into a tray.** The owner on 27 December 2026, about the first halls of the castle: the whole castle, and then every floor goes this way. Above the drawn wall the building goes on, a hand further back, until the picture ends, and in the south the room is cut out of solid stone. What rises there takes up what the drawing has below it, in the same stones and measures: a column over a pilaster, a window only over bare wall. It hides no place of the room, stands still, tells nothing about secrets and gets darker with every pixel up, so the eye stays on the floor. Light that comes in has a window which one sees.
 
-**Where Link can walk there is floor, and what stands in the way is in the way.** Nothing that has a height stands where the game lets feet be. What the game calls a wall or a solid thing looks like one. What is nearer to us than Link's feet covers him, never the other way round. The owner saw him walk over the heads of pillars, through flames and over the banners of the south wall, "which looks wrong". Pillars, lights, doors and banners keep the game's shape and lie further back, or are let into the wall.
+**Where the hero can walk there is floor, and what stands in the way is in the way.** Nothing that has a height stands where the game lets feet be. What the game calls a wall or a solid thing looks like one. What is nearer to us than the hero's feet covers him, never the other way round. The owner saw him walk over the heads of pillars, through flames and over the banners of the south wall, "which looks wrong". Pillars, lights, doors and banners keep the game's shape and lie further back, or are let into the wall.
 
 **Refused.** The same rough blocks on every floor, only tinted. Walls that sway: the camera once leaned a little with every step of the hero to show depth, and they looked like trees in the wind. Crooked or sloping walls. Walls without thickness. The drawing of a north wall smeared along a side wall. The same tops on every floor. Doors as dark smears. Pits that look like corrugated iron, or like a flat blue plane. Stones so lively that they look like a switch or a hole.
 
@@ -278,19 +278,19 @@ Every floor is a place of its own. It is recognised by its light and colours, wh
 | Floor | Its walls | Its floor and the border around it | Belongs only to it |
 | --- | --- | --- | --- |
 | 0 The night before the castle | the castle's outer wall at the end of a valley | grass, wet earth | Rain, puddles, the castle seen in lightning |
-| 1 Hyrule Castle | golden sandstone `#847329`, long smooth blocks in three steps, a cream ledge `#AD9C6B` | slate green slabs `#5A737B` as diamonds, or rose tiles `#885858` with a cut frame; red bricks `#733939` | Cloth and gold: banners, carpets with fringes. The storm behind tall windows, and its light on the slate with the rain running down in it |
+| 1 Castle | golden sandstone `#847329`, long smooth blocks in three steps, a cream ledge `#AD9C6B` | slate green slabs `#5A737B` as diamonds, or rose tiles `#885858` with a cut frame; red bricks `#733939` | Cloth and gold: banners, carpets with fringes. The storm behind tall windows, and its light on the slate with the rain running down in it |
 | 2 Castle Basement | the same steps, violet `#504878` with a pale edge, over small dark bricks `#383058` | petrol cobbles `#203848`; bricks of rust `#523021` | Damp, moss in the joints |
 | 3 Castle Prison | the same steps, grey violet `#505060`, the edge nearly white | olive brown cobbles `#605840`; green bricks `#306030` | Chains and iron, straw |
 | 4 Catacombs | swollen grey rubble `#747474` | grey green slabs `#48584C`, woven; a chain of bones | Rows of skulls that look down, bones, dust in which only his footprints are |
 | 5 Sewers | violet `#504878`, on top blocks with a square eye, below small dark bricks | brown earth `#504030` or petrol `#203848`; brown with a cord | Slime, pipes, red brown roots, drops that open a ring |
 | 6 Rebel Village | cream stone `#B8B088`, golden wood `#987850` | wine red earth `#5A3831`, sand `#907850`, pale green stone `#78B890` | Everything that lives, see `village` |
-| 7 Lanmola's Lair | large round sandstones `#CEBD94`, joints and lower bricks of plum `#5A314A` | sand with some olive `#847939`; petrol `#396363` with a zigzag | Sand that has blown into the corners and trickles from above |
+| 7 Sandy lair | large round sandstones `#CEBD94`, joints and lower bricks of plum `#5A314A` | sand with some olive `#847939`; petrol `#396363` with a zigzag | Sand that has blown into the corners and trickles from above |
 | 8 Ancient Ruins | leaf green `#407048`, on top blocks with a square eye, below grooved and cracked ones | even round violet cobbles `#505070`; a key pattern | Violet roots that break the stones, leaves |
 | 9 Water Temple | royal blue `#4850D0`, here half as full: folds and points of stone under a wavy crown | slate blue `#47599B` or sage `#6C826C`, like shells or ribbons; sage | Wet shining tiles, shells |
 | 10 Dwarven Mining Town | upright lumps of brown rock `#524131`; in the shops blue grey, brick red or cream | gravel `#524131`; jade `#478566` with a chain | Crystals in their own light, embers, steam, rails |
-| 11 Moldorm's Lair | rows of pointed grey rocks `#636163`, below smaller and darker ones | blue black basalt `#393A4D`; dark red with a chain | Sharp black rock with red veins |
-| 12 Agahnim's Fortress | iron grey `#636163`, a crown that breaks up into thorns pointing downwards | wine red tiles `#683030` with cut corners, slate plates `#505870` with waves; red | Inlays, spikes, skulls with red eyes |
-| 13 Agahnim | none | chevrons of grey slate `#606060` that break off over the black; a red carpet `#733939` | The stars below and around |
+| 11 Mountain lair | rows of pointed grey rocks `#636163`, below smaller and darker ones | blue black basalt `#393A4D`; dark red with a chain | Sharp black rock with red veins |
+| 12 Fortress | iron grey `#636163`, a crown that breaks up into thorns pointing downwards | wine red tiles `#683030` with cut corners, slate plates `#505870` with waves; red | Inlays, spikes, skulls with red eyes |
+| 13 Final battle | none | chevrons of grey slate `#606060` that break off over the black; a red carpet `#733939` | The stars below and around |
 
 These are the colours of the flat view. In the finished picture they keep their hue and take the light of their place (key `world`).
 
@@ -320,7 +320,7 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 **The screens are the brightest.** Neither neon nor carpet is as bright as a screen that runs. Its light lies on the floor before the machine, and on head and shoulders of whoever plays there.
 
-**Two things there have no screen.** A tower with a bell at its top and a cucco to ride come from the same workshop: painted wood, brass, bulbs of coloured glass, leather. How far the puck flies lies in the player's hand, never in the dice, and a chicken, a soldier, a knight and the princess say how far that was, each with a higher note. It is quick at first and slow at the end, because the moment in which nobody knows yet is the joy of such a tower. The bell is a real one: the whole hall hears it, and somebody turns round and claps. The cucco wins nothing. It is only fun, and children watch.
+**Two things there have no screen.** A tower with a bell at its top and a chicken to ride come from the same workshop: painted wood, brass, bulbs of coloured glass, leather. How far the puck flies lies in the player's hand, never in the dice, and a chicken, a soldier, a knight and the princess say how far that was, each with a higher note. It is quick at first and slow at the end, because the moment in which nobody knows yet is the joy of such a tower. The bell is a real one: the whole hall hears it, and somebody turns round and claps. The chicken wins nothing. It is only fun, and children watch.
 
 **Over the walls it goes on.** The hall is an old workshop that somebody has filled with machines and light: brick, posts of steel, a gallery over the heads, ducts for the air, and a roof that one only guesses. Whatever stands up there is carried by something and leads somewhere, and nobody gets there. It gets darker with every step up, and its lamps are as calm as the hall: they turn as slowly as somebody looks around, and nothing flashes.
 
@@ -394,7 +394,7 @@ Boss rooms are harder and redder than their floor, rooms where one saves are war
 
 ## Discovery: what the game never says
 
-**Finding out is the best thing that a Zelda game has to give,** so nobody is led by the hand. A new player stood at the castle's wall, saw a crack, a hedge and a frog, and asked what they wanted from him. The owner on 25 December 2026: "we don't babysit. mystery and discovery are THE big game points for any zelda game. we want to keep that magic".
+**Let players discover things for themselves.** A new player stood at the castle's wall, saw a crack, a hedge and a frog, and asked what they wanted from him. On 25 December 2026 the owner asked us to leave that mystery intact. Give players room to work out what to do.
 
 **The game does not tell** what a crack means, where the bombs lie, behind which wall there is a room, what a grey shape in the status display will become or what a crystal is good for. No hint, no message, no mark on the map and no light that points there, and nobody says more about it than the author wrote. Not every crack has something behind it. Who stands there and wonders is where the game wants them to be.
 
@@ -416,7 +416,7 @@ There was a ring between two keys before. Two rounds and a shaft read as somethi
 
 **In a window of any shape** the place goes on to all edges, and nothing hangs in the air. In a high one the name goes up and gets larger, what one can press stands at the lower edge, and the rows of the menu in the middle between. The way to the hero fills it to the end, and nothing gets smaller there.
 
-**The very first touch** leads from there straight into the forest, as Link and on the Hero's Path. Whoever has never played here is asked nothing and sees no menu, because nobody can choose among things that they do not know yet. The question about the statistics and the main menu come when this adventure is over or left ([MENUS.md](../engine/docs/MENUS.md#the-very-first-start)).
+**The very first touch** leads from there straight into the forest, with the default hero on the Hero's Path. Whoever has never played here is asked nothing and sees no menu, because nobody can choose among things that they do not know yet. The question about the statistics and the main menu come when this adventure is over or left ([MENUS.md](../engine/docs/MENUS.md#the-very-first-start)).
 
 **Refused.** A place that nobody reaches in the game: a gate with a moat, and an endless castle behind a lake with a long bridge, were both handsome and both wrong. The title of the original with its presentation and its emblems. A painting or a film instead of the living place. The castle or the hero under the name.
 

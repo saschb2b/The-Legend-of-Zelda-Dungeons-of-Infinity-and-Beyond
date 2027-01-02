@@ -117,7 +117,7 @@ Section -game game
   WriteRegStr HKCU "${ENTRY}" DisplayVersion ${VERSION}
   WriteRegStr HKCU "${ENTRY}" DisplayIcon "$INSTDIR\${PROGRAM}"
   WriteRegStr HKCU "${ENTRY}" Publisher saschb2b
-  WriteRegStr HKCU "${ENTRY}" URLInfoAbout "https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond"
+  WriteRegStr HKCU "${ENTRY}" URLInfoAbout "https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond"
   WriteRegStr HKCU "${ENTRY}" InstallLocation $INSTDIR
   WriteRegStr HKCU "${ENTRY}" UninstallString '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${ENTRY}" QuietUninstallString '"$INSTDIR\Uninstall.exe" /S'

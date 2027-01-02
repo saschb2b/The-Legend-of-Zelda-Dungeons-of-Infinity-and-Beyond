@@ -1,29 +1,28 @@
 # Dungeons of Infinity and Beyond
 
-[日本語](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/ja/)
+[日本語](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/ja/)
 
-[![Dungeons of Infinity and Beyond above a lone hero on a rainy forest path to the castle](web/media/share.jpg)](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/)
+[![Dungeons of Infinity and Beyond above a lone hero on a rainy forest path to the castle](web/media/share.jpg)](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/)
 
 An HD-2D roguelike with a new dungeon every run. You start in a storm outside the castle. Halfway down, there's a village with a pub and an arcade.
 
-**[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/)** &nbsp;·&nbsp;
-**[Download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads)** &nbsp;·&nbsp;
+**[Play in your browser](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/play/)** &nbsp;·&nbsp;
+**[Download](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/#downloads)** &nbsp;·&nbsp;
 [What is new](CHANGELOG.md) &nbsp;·&nbsp;
-[Report a bug](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new/choose)
+[Report a bug](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/issues/new/choose)
 
-It is based on [Dungeons of Infinity](https://justinbohemier.wixsite.com/portfolio/game-design) by Justin Bohemier, with his
-permission, and an unofficial fan project that has nothing to do with Nintendo. It is free, and it stays free. If you like it, a ★ on this
-repository helps other players find it.
+Beyond is an independent fan project based on Justin Bohemier’s [Dungeons of Infinity](https://justinbohemier.wixsite.com/portfolio/game-design),
+with his permission. It is free, and it stays free. If you like it, a ★ on this repository helps other players find it.
 
 <p align="center"><a href="https://youtu.be/a_jgM2LNEBA"><img src="docs/images/v3.0.0/trailer.jpg" width="640" alt="Watch the trailer for Dungeons of Infinity and Beyond (1 min 37 s)"></a></p>
 
 ## Play
 
-**[Download the latest release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest)** or play in your browser. Choose the file for your system.
+**[Download the latest release](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/latest)** or play in your browser. Choose the file for your system.
 
 | | |
 | --- | --- |
-| Browser | [Play now](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/), nothing to install |
+| Browser | [Play now](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/play/), nothing to install |
 | Handheld with PortMaster | `Dungeons-of-Infinity-and-Beyond-PortMaster.zip` |
 | Android | `Dungeons-of-Infinity-and-Beyond-Android.apk` |
 | iPhone, iPad | `Dungeons-of-Infinity-and-Beyond-iOS.ipa`, [with SideStore or AltStore](docs/PLATFORMS.md#iphone-and-ipad) |
@@ -33,7 +32,7 @@ repository helps other players find it.
 | Nintendo Switch with homebrew | `Dungeons-of-Infinity-and-Beyond-Switch.nro` |
 | [Xbox Series X and S](docs/PLATFORMS.md#xbox-series-x-and-s) in Developer Mode | `Dungeons-of-Infinity-and-Beyond-Xbox-UWP.zip` |
 
-On Xbox, copy your original game file to the console once. On other systems the first start gets it from PortMaster. Then you can play offline.
+On most systems, the first launch downloads the original game from PortMaster. For an [offline installation](docs/PLATFORMS.md#without-a-network), copy the original game file yourself.
 Choose your language under **Options > Game**. You can play in English, Brazilian Portuguese, Chinese (Simplified and Traditional), Dutch, French, German, Hebrew, Italian, Japanese, Korean, Polish, Russian, Spanish and Turkish.
 [Add a translation](docs/TRANSLATING.md).
 [Playing on your system](docs/PLATFORMS.md) says what to open, where your saves lie and [how to update](docs/PLATFORMS.md#updates).
@@ -105,11 +104,11 @@ the few that came after version 1.1.6. The program gets the original from PortMa
 - [The engine](engine/README.md), [the direction of its looks](docs/DIRECTION.md) and [testing and releases](docs/TESTING.md)
 - [What the website counts](docs/STATISTICS.md), and what for
 
-Version 2.2.4 and everything before it was a patch for the original with GameMaker's runtime. Its source is in its [tag](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/tree/v2.2.4).
+Version 2.2.4 and everything before it was a patch for the original with GameMaker's runtime. Its source is in its [tag](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/tree/v2.2.4).
 
 ## Take part
 
-You need not be a programmer. A report from a device that we do not have, a clearer sentence or a good question all help, and there is a short form for [a bug or an idea](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new/choose).
+You need not be a programmer. A report from a device that we do not have, a clearer sentence or a good question all help, and there is a short form for [a bug or an idea](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/issues/new/choose).
 If you want to change something yourself, [Taking part](CONTRIBUTING.md) says what is welcome at once, what needs a word before, and how you get from a
 fresh copy to a picture of the game. You can bring an agent of your own.
 
@@ -125,7 +124,7 @@ effect adapts Timothy Lottes' [CRT-Lottes](game/README.md#where-it-comes-from) i
 
 ## License
 
-The code in this repository is free software under the [GNU General Public License, version 3](LICENSE). The game's pictures, sounds, characters and
-names are not part of that and belong to their owners. The Legend of Zelda is a trademark of Nintendo.
+The code in this repository is free software under the [GNU General Public License, version 3](LICENSE).
+The game’s artwork, sounds, characters, names and trademarks belong to their respective owners and are outside that license.
 
 Downloads with internet play include the Epic Online Services library under [its own terms](platforms/licenses/online/EULA.txt). Whoever builds the program from this repository gets everything but that library.

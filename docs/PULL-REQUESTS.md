@@ -35,7 +35,7 @@ python3 .claude/skills/pr-description/scripts/check_pr_description.py DRAFT.md -
 
 ## From the first commit to the merge
 
-**Open a draft with your first commit.** See [open pull requests](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/pulls) or run `python3 tools/beyond.py requests` for drafts, running checks and blockers. A `!` marks anything that needs attention.
+**Open a draft with your first commit.** See [open pull requests](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/pulls) or run `python3 tools/beyond.py requests` for drafts, running checks and blockers. A `!` marks anything that needs attention.
 
 | What the list shows | What it means |
 | --- | --- |
@@ -54,20 +54,20 @@ Start one branch per topic from the latest `main`, named `AREA/topic`. Push afte
 It is made up. The program above finds nothing missing in it.
 
 ```markdown
-The lantern went out whenever Link walked through a door, so the next room was dark for a second. It stays lit now, also on the short way between two rooms. Fixes #99.
+The lantern went out whenever the hero walked through a door, so the next room was dark for a second. It stays lit now, also on the short way between two rooms. Fixes #99.
 
 ## What changed
 
 - **Light in every doorway:** the lantern goes on burning while one room follows the other.
-- **One shadow all the way:** Link's shadow no longer jumps to the wall behind him.
+- **One shadow all the way:** the hero's shadow no longer jumps to the wall behind him.
 
 ## Proof
 
-Floor 4, from room 3 to room 4, 1280x960. Look at the floor around Link.
+Floor 4, from room 3 to room 4, 1280x960. Look at the floor around the hero.
 
 | Before | After |
 | --- | --- |
-| ![Link in a dark doorway](https://github.com/user-attachments/assets/11111111-2222-3333-4444-555555555555) | ![The same doorway, lit by his lantern](https://github.com/user-attachments/assets/66666666-7777-8888-9999-000000000000) |
+| ![The hero in a dark doorway](https://github.com/user-attachments/assets/11111111-2222-3333-4444-555555555555) | ![The same doorway, lit by his lantern](https://github.com/user-attachments/assets/66666666-7777-8888-9999-000000000000) |
 
 ## Checked
 

@@ -4,10 +4,10 @@ How the game speaks French. Whoever changes `fr.po` reads this first, so that te
 
 ## Who says *tu*, who says *vous*
 
-- **People say *tu* to Link**, shopkeepers and a dead king, too. He is young, the village is small, and the prisoners have other worries than manners.
+- **People say *tu* to the hero**, shopkeepers and a dead king, too. He is young, the village is small, and the prisoners have other worries than manners.
 - **What is written says *vous*:** signs, books, and the call centre, which has never met him. Only the graves of the catacombs say *tu*, as the dead do on old French tombs.
 - **Menus, options and messages of the game say *vous*, or nothing at all:** "Vous obtenez une potion de vie !", "Affiche un message quand vous ramassez un objet."
-- **The end says *tu*:** "Merci Link, tu es le héros d'Hyrule."
+- **The ending addresses the hero by name and uses *tu*.**
 - **Nothing in a menu tells whether the player is a man or a woman.** The hero can be a girl, a monkey or a penguin. "Partir à l'aventure" instead of "Prêt ?".
 
 ## Tone

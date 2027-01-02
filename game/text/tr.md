@@ -6,7 +6,7 @@ The series has no official Turkish release, so names follow what Turkish players
 
 ## Who says *sen*, who says *siz*
 
-- **People say *sen* to Link**, including shopkeepers, prisoners, frogs and a dead king.
+- **People say *sen* to the hero**, including shopkeepers, prisoners, frogs and a dead king.
 - **The call centre says *siz*:** polite customer-service Turkish. Formal notices use impersonal phrasing or *siz*; catacomb graves speak in *sen*.
 - **Menus, options and game messages use *sen* or impersonal forms:** "{item} aldın!", "Bir eşya aldığında mesaj gösterir."
 - **Buttons and prompts use the *sen* imperative or a short noun**, the same everywhere: Seç, Geri, Bilgi, Kuşan, Bırak, Konuş, Aç.
@@ -65,7 +65,7 @@ Machine drinks and Merv, Billy, Brad, Pete, Hank, Justin, Harry, Don and Mic kee
 - **No plural after a number:** Write "1 rupi", "5 rupi", "3 kalp" — identical singular in `[0]` and `[1]`.
 - **No suffixes on placeholders (`{item}`, `{name}`, `{action}`, `{folder}`, `{quality}`):** Phrase sentences without endings on placeholders ("{name} ile oyna.", "*{quality}* kalitede gösteriliyor.").
 - **Button placeholders (`{@action}`, `{@sword}`):** `play.action_button` is "eylem" and `play.sword_button` is "kılıç", so sentences write "{@action} tuşuna" / "{@sword} tuşuna" — natural in flat view and beside the HD-2D icon.
-- **Spelling, circumflexes & harmony:** Keep `İ/i` and `I/ı` right. Use circumflexes where meaning hangs on them (`hâlâ` vs `hala`, `pekâlâ`). Proper nouns take an apostrophe with spoken vowel harmony: **Hyrule'un** (pronounced *Hayrul*, never *Hyrule'ın*), Hyrule'a, Hyrule'da, Link'in.
+- **Spelling, circumflexes & harmony:** Keep `İ/i` and `I/ı` right. Use circumflexes where meaning hangs on them (`hâlâ` vs `hala`, `pekâlâ`). Proper nouns take an apostrophe with spoken vowel harmony: **Hyrule'un** (pronounced *Hayrul*, never *Hyrule'ın*), Hyrule'a, Hyrule'da, Merv'in.
 - **Quotes and decimals:** Use “ ” for quotes and choice names inside sentences; decimal sign is comma.
 - **After "{item} aldın!" (`items.got`)**, every `….got` starts with a capital: adjective + `bir` + noun ("Yeşil bir *uğur taşı*", "Basit bir kılıç"), `Bir` + noun compound ("Bir ateş küresi"), or accusative for unique items ("*Usta Kılıç*'ı", "*Ay İncisi*'ni").
 

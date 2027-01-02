@@ -7,7 +7,7 @@ There is one Spanish for everybody, from Tijuana to Buenos Aires to Madrid. It i
 ## Who says *tú*
 
 - **Everybody says *tú*, menus and signs, too.** Never *vos*, never *vosotros*: several people are *ustedes*.
-- **The call centre says neither *tú* nor *usted*:** «¿hablo con el titular de la línea?». It has never met Link.
+- **The call centre says neither *tú* nor *usted*:** «¿hablo con el titular de la línea?». It has never met the hero.
 - **Nothing in a menu tells whether the player is a man or a woman.** The hero can be a girl, a monkey or a penguin.
 
 ## Words that mean something else somewhere

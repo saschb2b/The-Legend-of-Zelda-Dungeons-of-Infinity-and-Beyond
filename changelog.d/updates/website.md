@@ -1,0 +1,1 @@
+- **The links to the website and browser game work again.** The homepage, downloads and installation guides now point to the project's new address.

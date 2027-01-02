@@ -2,8 +2,8 @@
 
 Thank you for wanting to help. You need not be a programmer for it: a good report from a handheld that we do not have is worth as much as a repair.
 
-- **Something is wrong:** [tell us](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new?template=bug.yml). Two sentences and a picture are often enough.
-- **You have an idea:** [write it down](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new?template=idea.yml), also if it is only half a one.
+- **Something is wrong:** [tell us](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/issues/new?template=bug.yml). Two sentences and a picture are often enough.
+- **You have an idea:** [write it down](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/issues/new?template=idea.yml), also if it is only half a one.
 - **You want to change something yourself:** read on.
 
 ## What is welcome at once
@@ -18,7 +18,7 @@ Just open a pull request for one of these:
 
 ## What needs a word before
 
-Write [an idea](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new?template=idea.yml) first and wait for the answer, so that you do not work for nothing. The owner decides these:
+Write [an idea](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/issues/new?template=idea.yml) first and wait for the answer, so that you do not work for nothing. The owner decides these:
 
 - **How the game plays:** rules, balance, items, enemies, controls.
 - **A new look** of something that is there already. [Change a model in Blender](docs/MODELS.md) shows how to try your idea in the game. [The direction](docs/DIRECTION.md) says where the looks go and what was refused.
@@ -44,8 +44,8 @@ The tools run on Linux with Python 3.11 or newer. We have not tried them on Wind
 
 ```sh
 sudo apt install git cmake ninja-build g++ ccache libsdl2-dev libegl-dev libgles-dev ffmpeg python3-pil
-git clone https://github.com/YOU/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond.git    # your fork
-cd The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond
+git clone https://github.com/YOU/Dungeons-of-Infinity-and-Beyond.git    # your fork
+cd Dungeons-of-Infinity-and-Beyond
 python3 tools/beyond.py shot village --at 6:2
 ```
 

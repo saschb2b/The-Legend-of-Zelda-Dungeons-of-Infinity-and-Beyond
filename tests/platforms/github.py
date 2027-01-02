@@ -16,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-DOWNLOAD = '/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/'
+DOWNLOAD = '/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/'
 RELEASES = '/repositories/1377115680/releases'
 ORIGINAL = '/PortsMaster-MV/PortMaster-MV-New/releases/download/2024-12-03_1532/zeldadoi.zip'
 # With everything that the text of a release can have

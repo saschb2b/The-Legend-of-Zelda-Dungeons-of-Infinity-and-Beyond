@@ -35,7 +35,7 @@
     return floor({cos, sin, away, shift: top + far / down, across: (far + (near - far) * 0.3) / 128 * Math.min(1, 4 / 3 / shape),
       down: down * Math.min(1, shape * 3 / 4), height: height * lean});
   }
-  // The one behind Link comes down from there while it turns.
+  // The camera behind the hero comes down from there while it turns.
   function behind(lean, shape, [x, y, away, looks, turn, view]) {
     const part = soft(lean), height = -16;
     const first = 2 * Math.atan(112 / 460 / Math.min(1, shape * 3 / 4)), last = 2 * Math.atan(Math.tan(view / 2 * DEGREE) / Math.min(shape, 1));

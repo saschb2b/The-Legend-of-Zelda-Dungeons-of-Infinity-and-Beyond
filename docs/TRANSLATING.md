@@ -4,11 +4,11 @@ Every word that a player reads stands in one file for each language. Whoever wan
 
 ## A new language
 
-1. **Get the file.** The [website](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/texts/) has `new.po` with all texts in English, and one file for each language that is there. Call yours like the language: `it.po`, `nl.po`, `pt-BR.po`.
+1. **Get the file.** The [website](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/texts/) has `new.po` with all texts in English, and one file for each language that is there. Call yours like the language: `it.po`, `nl.po`, `pt-BR.po`.
 2. **Fill in its head.** It asks for the name that the language has for itself ("Italiano"), your name for the credits, and how the language counts. For the last one copy the line of your language from [this list](https://docs.translatehouse.org/projects/localization-guide/en/latest/l10n/pluralforms.html).
 3. **Translate.** [Poedit](https://poedit.net), Weblate and similar programs open the file, and so does every editor. Whatever you leave empty is English in the game, so begin wherever you like. `village.po` in `game/text/en` is the most fun.
 4. **Look at it.** Make a folder `texts` [beside your saves](PLATFORMS.md#where-your-saves-lie), so in `savedata`, and put the file in there. Start the game and choose your language in **Options > Game**, in the first row. After every change choose another language there and then yours again: the game reads the file anew.
-5. **Send it.** Open a pull request with the file in `game/text/`, or an [issue](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues) with the file attached. Half a language is welcome, too.
+5. **Send it.** Open a pull request with the file in `game/text/`, or an [issue](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/issues) with the file attached. Half a language is welcome, too.
 
 If something in the file cannot be used, that one text stays English, and `log.txt` in the game's folder says which line it is and why.
 
@@ -30,8 +30,8 @@ msgstr "Bienvenue au village rebelle ! Pas d'entourloupe, ou c'est la fosse du S
 | `{@action}` `{@sword}` | The picture of a button, or "action button" in the flat view. An article stands in front of the @, as in `{the @action}`: only the words have it, and in the case that your language needs there, `{dem @action}` |
 | `\n` | The line ends here. All other lines break by themselves |
 | `\n\n` | Here begins the next page of a message. A page holds three lines of whole sentences. Keep the final question to two lines to leave room for the answers |
-| `\|` | People say what stands before it as Link walks by, so put it behind a sentence or a comma. It is never seen |
-| `(Zelda) ` | At the beginning of a page: who says it. The names are in `play.names` |
+| `\|` | People say what stands before it as the hero walks by, so put it behind a sentence or a comma. It is never seen |
+| `(Brad) ` | At the beginning of a page: who says it. Use the spelling in `play.names` for the speaker and `menus.setup.heroes` for a playable hero |
 | `^` | Ends a title |
 | `\-` | A long word may break here where it has little space, as in the title on the map: `Schloss\-keller`. Everywhere else nobody sees it |
 | `msgstr[0]` `msgstr[1]` | The forms for one and for many, by the rule in the head |
@@ -44,7 +44,7 @@ Buttons, rows and hints have little space, so look for the shorter word first. `
 
 - **Translate what is meant.** A joke becomes a joke of the same weight at the same place, even if it is another one.
 - **Say no more than the English does.** The game wants to be discovered. Where the English only hints, you only hint.
-- **Things have the names that the series gives them** in your language, if it has any. The page of a thing in [Zelda Wiki](https://zeldawiki.wiki) has them in a table at its end.
+- **Keep names consistent** with the translation guide for your language and the words players see in the game.
 - **Where the English is nothing but `{text}`,** somebody is quoted whose words we do not publish. Write something of your own there, as odd as its note says.
 - Before you edit a translation, read its guide to tone, forms of address and names. Start a guide when you add a language.
   [Brazilian Portuguese](../game/text/pt-BR.md), [Dutch](../game/text/nl.md), [French](../game/text/fr.md), [German](../game/text/de.md), [Hebrew](../game/text/he.md),
@@ -73,6 +73,8 @@ The Japanese, Korean and Chinese packs only include the characters used in their
 Copy [site.en.json](../game/text/site.en.json) to `game/text/site.CODE.json`, with the same language code as the game. Keep the keys in order. Write the name of the language in that language, and its locale as in `fr_FR`. A heading needs fewer words than a paragraph. Try the longer buttons on a phone.
 
 When you add a sentence to English, run `python3 -m unittest tests.platforms.test_site.SiteTest.test_home_pages`. It lists every file and key that still needs a translation. The page uses English for missing or blank texts until you fill them in.
+
+Introduce Beyond by its own name. Describe what the hero is doing in pictures, including in the text read by screen readers. Use the same wording in search and share previews.
 
 Keep `@@VERSION@@` and `@@LANGUAGES@@`. The latter becomes the list of languages in the game. The note beside the downloads disappears when the game's translation is enabled. Two stars mark the gold word in each caption or the link in the note without JavaScript. Keep the spaces that join the short phrases in the installation instructions.
 

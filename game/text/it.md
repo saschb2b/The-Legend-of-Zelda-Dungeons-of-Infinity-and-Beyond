@@ -4,8 +4,8 @@ How the game speaks Italian. Whoever changes `it.po` reads this first, so that t
 
 ## Who says *tu*, who says *Lei*
 
-- **Everybody says *tu* to Link**, villagers, shopkeepers, prisoners, frogs, and the dead king, too. Menus, signs, books, graves, and messages of the game also say *tu* ("Hai ottenuto una pozione di vita!", "Mostra un messaggio quando raccogli un oggetto.").
-- **The call centre says *Lei*** (or uses stiff impersonal phrasing): it has never met Link and sounds like a real Italian customer service line.
+- **Everybody says *tu* to the hero**, villagers, shopkeepers, prisoners, frogs, and the dead king, too. Menus, signs, books, graves, and messages of the game also say *tu* ("Hai ottenuto una pozione di vita!", "Mostra un messaggio quando raccogli un oggetto.").
+- **The call centre says *Lei*** (or uses stiff impersonal phrasing): it has never met the hero and sounds like a real Italian customer service line.
 - **Nothing in a menu tells whether the player is a man or a woman.** The hero can be a girl, a monkey, or a penguin. Avoid gendered adjectives and participles referring to the player: "Si parte!" instead of "Pronto?", "Confermi?" instead of "Sei sicuro?", "Profilo" instead of "Giocatore".
 
 ## Tone

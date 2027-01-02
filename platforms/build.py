@@ -663,7 +663,7 @@ def compile_app(version):
 
 # The browser
 
-HOME = 'https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/'
+HOME = 'https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/'
 
 
 def web(version, program=None, out=DIST):

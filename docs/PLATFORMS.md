@@ -1,6 +1,6 @@
 # Playing on your system
 
-There is one file for each system, below the text of each [release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases). On most systems the first start gets the original game from PortMaster by itself (46 MB, in the browser up to 77 MB) and then begins. After that the game needs no network.
+There is one file for each system, below the text of each [release](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases). On most systems the first start gets the original game from PortMaster by itself (46 MB, in the browser up to 77 MB) and then begins. After that the game needs no network.
 
 | System | File | It needs |
 | --- | --- | --- |
@@ -58,16 +58,16 @@ A phone with a built-in letter keyboard never shows them. **Options > Controls >
 
 An app that is not from Apple's own store needs a helper, which installs it with your own Apple Account: [SideStore](https://sidestore.io/), which you [set up once](https://docs.sidestore.io/docs/installation/install) with a computer, or [AltStore Classic](https://altstore.io/). AltStore PAL cannot install it.
 
-1. Open the [downloads](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) on your iPhone or iPad, choose **iPhone and iPad** and tap **Add to SideStore**, or **AltStore Classic** below it. By hand it is **Sources > +** in that app, with this address:
+1. Open the [downloads](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/#downloads) on your iPhone or iPad, choose **iPhone and iPad** and tap **Add to SideStore**, or **AltStore Classic** below it. By hand it is **Sources > +** in that app, with this address:
 
-   `https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/altstore.json`
+   `https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/altstore.json`
 2. Install **Dungeons of Infinity and Beyond** from there.
 
 With a free Apple Account an app runs for seven days. SideStore and AltStore renew it before that, and offer each new version. If you miss it, renew it there: your saves are still in it.
 
 You can play upright or across. Connecting a controller hides the [touch buttons](#with-friends). So far it has only been tried in the Simulator of a Mac, so tell us how it goes.
 
-**Without a helper** open [the page for the browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) in Safari and choose **Share > Add to Home Screen**. Always start the game from its icon, because Safari and the icon do not share their saves.
+**Without a helper** open [the page for the browser](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/play/) in Safari and choose **Share > Add to Home Screen**. Always start the game from its icon, because Safari and the icon do not share their saves.
 
 ## New Nintendo 3DS
 
@@ -79,7 +79,7 @@ Copy the [PortMaster download](#without-a-network) to **`/3ds/beyond/zeldadoi.zi
 
 For **3.3.1**, use the CIA if available. The original ZIP can run out of memory when the forest opens. You can switch to the CIA without moving your saves.
 
-- **HOME Menu.** On another device, open [Downloads](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads) and select **New Nintendo 3DS**. If the release has a CIA, choose **Remote Install → Scan QR Code** in FBI on your console and scan the code. You can also download the CIA and install it from the SD card. The CIA includes Beyond's additions. If you see only a ZIP, use the Homebrew Launcher.
+- **HOME Menu.** On another device, open [Downloads](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/#downloads) and select **New Nintendo 3DS**. If the release has a CIA, choose **Remote Install → Scan QR Code** in FBI on your console and scan the code. You can also download the CIA and install it from the SD card. The CIA includes Beyond's additions. If you see only a ZIP, use the Homebrew Launcher.
 - **Homebrew Launcher.** Extract only `Dungeons-of-Infinity-and-Beyond-3DS.zip` at the root of the SD card so `beyond.3dsx` and `beyond.pack` sit in `/3ds/beyond/`. Choose **Dungeons of Infinity and Beyond** in the launcher.
 
 The built-in buttons control the game on the top screen. The lower screen shows the rooms you have seen and a gold diamond at your position. The numbers at the right count visited rooms, small keys and rupees. This version is for one player. To update, install the new CIA or replace the two Beyond files together. Both versions use the same saves. Keep `zeldadoi.port` and `3ds/beyond/savedata/`. [Installation and limitations](../platforms/3ds/README.txt)
@@ -142,7 +142,7 @@ While you play, your device can keep a temporary copy and take over if the host 
 
 **With a private invitation**, up to four of you can play on separate devices. Everyone needs the same version. Open **Online co-op** in the main menu to play on your home network or over the internet. If the menu says **LAN co-op**, everyone must be on the same home network.
 
-**Only Split-screen co-op?** This edition has no network play. In the browser and on Xbox you can play together on one device. For separate devices, [download the game](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest) on each one. For internet play, use the Windows, macOS or Linux download.
+**Only Split-screen co-op?** This edition has no network play. In the browser and on Xbox you can play together on one device. For separate devices, [download the game](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/latest) on each one. For internet play, use the Windows, macOS or Linux download.
 
 1. **Host.** Choose **Invite a friend**. Your adventure starts or continues. Already playing alone? Pause and choose **Invite a friend**.
 2. **Share the code.** Tell your friends the four picture names from left to right. Keep the invitation open while you wait. If you invite from Pause before reaching the main menu for the first time, choose **Over the internet too** to enable online play.
@@ -201,7 +201,7 @@ Download `zeldadoi.zip` from PortMaster. Both the [3 December 2024 package](http
 
 ## If something is wrong
 
-[Report a bug](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new?template=bug.yml) with a picture or a short film if you can. If the game slows down or stops, leave through its menu if possible so it can write down what happened.
+[Report a bug](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/issues/new?template=bug.yml) with a picture or a short film if you can. If the game slows down or stops, leave through its menu if possible so it can write down what happened.
 
 - On Android and in the browser, choose **Options > About > Copy**.
 - On other systems, include `log.txt` and `log-before.txt` from [the game's folder](#where-your-saves-lie). If a handheld cannot start the game, include `start.txt`.

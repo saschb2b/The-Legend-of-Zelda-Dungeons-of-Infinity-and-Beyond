@@ -79,7 +79,7 @@ body:
     attributes:
       label: The notes as files
       description: |
-        Handhelds cannot copy. There the files `log.txt` and `log-before.txt` are in [the folder of the game](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md#where-your-saves-lie). If the game does not even start, it is `start.txt`.
+        Handhelds cannot copy. There the files `log.txt` and `log-before.txt` are in [the folder of the game](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md#where-your-saves-lie). If the game does not even start, it is `start.txt`.
     validations:
       required: false
       accept: ".txt,.log,.zip"
