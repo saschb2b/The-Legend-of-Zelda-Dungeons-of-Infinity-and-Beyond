@@ -74,27 +74,27 @@ def floors(args, root):
 
 
 def seen(said):
-    """{step: what "rules sees" told}"""
-    return {int(step): words.split() for step, words in re.findall(r'(?m)^\[w\] (\d+) (.+)$', said)}
+    """{step: what "rules sees" told}, {step: his rupees and potions}"""
+    return ({int(step): words.split() for step, words in re.findall(r'(?m)^\[w\] (\d+) (.+)$', said)},
+            {int(step): (int(rupees), int(potions)) for step, rupees, potions in re.findall(r'(?m)^\[open\] (\d+) .* purse (\d+) potions (\d+) ', said)})
 
 
 def shop(args, root):
     """Yes to a potion, and before the late answer he waits, speaks to the shop again or leaves. He gets his potion, and after it every chest still opens"""
     hall = ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '422 call NovaOpen_Coins', '460 call NovaOpen_Late 90',
-            '461 rules sees bag.Rupee oHUD.AddRupees bag.Potion.1 oItem_Treasure.image_index #oDialogueBox oLink.RoomIndex',
+            '461 rules sees oItem_Treasure.image_index #oDialogueBox oLink.RoomIndex', '545 call NovaOpen_Tell', '790 call NovaOpen_Tell',
             '480 rules shop Potion 1 50', '481 rules hold up', '492 rules hold none', '494 rules hold A', '496 rules hold none',
             '540 rules hold A', '542 rules hold none']
     chest = ['800 rules fresh 0 0 up', '802 spawn oItem_Treasure 0 -10', '803 set oItem_Treasure ContentsObj 20', '820 rules hold A', '823 rules hold none']
     ways = {'waits': [], 'again': ['565 rules hold A', '567 rules hold none', '612 rules hold B', '614 rules hold none'], 'leaves': ['565 rules through 8 none']}
     with ThreadPoolExecutor(3) as pool:
         ends = dict(zip(ways, pool.map(lambda way: seen(play(args, root, f'shop-{way}', hall + ways[way] + chest, 1000)), ways)))
-    for way, row in ends.items():
-        before, after = ([float(number) for number in row[step][:3]] for step in (545, 790))
-        assert before[0] + before[1] == 60 and before[2] == 0, (way, 'he pays before the answer', before)
-        assert after[0] + after[1] == 10 and after[2] == 1, (way, 'no potion, or not for 50', after)
-        assert float(row[990][3]) == 1, (way, 'the chest stays shut')
-    assert any(row[4] == '1' for step, row in ends['again'].items() if 567 < step < 640), 'he did not speak to the shop again'
-    assert ends['leaves'][790][5] != ends['leaves'][545][5], 'he did not leave'
+    for way, (row, has) in ends.items():
+        assert has[545] == (60, 0), (way, 'he pays or gets it before the answer', has)
+        assert has[790] == (10, 1), (way, 'no potion, or not for 50', has)
+        assert float(row[990][0]) == 1, (way, 'the chest stays shut')
+    assert any(row[1] == '1' for step, row in ends['again'][0].items() if 567 < step < 640), 'he did not speak to the shop again'
+    assert ends['leaves'][0][790][2] != ends['leaves'][0][545][2], 'he did not leave'
     return 'a potion for 50 rupees and a chest after it, also if he speaks to the shop again or leaves before the answer'
 
 
