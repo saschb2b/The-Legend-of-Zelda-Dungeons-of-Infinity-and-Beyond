@@ -238,7 +238,8 @@ bool Packets::transmit(int index, double now, bool fresh_only) {
     // Leaky-bucket pacing keeps the sustained rate within 1/interval while tolerating monitor refresh jitter (e.g. 75/144/165 Hz).
     line.next = std::max(line.next, now - 0.75 * interval) + interval;
     line.sent = now;
-    if (!host_ && line.playing && now - line.heard >= 0.5) {
+    // With a new copy it is his turn. The host says nothing until the first buttons come, however long this device needed to take it over.
+    if (!host_ && line.playing && line.end > line.start && now - line.heard >= 0.5) {
         auto hello = header(kHello, 0);
         send(line, hello);
     } else if (line.playing) send_buttons(index);
