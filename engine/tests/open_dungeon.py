@@ -8,11 +8,13 @@ import os
 from pathlib import Path
 import re
 import selectors
+import signal
 import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from scene import fill_memory  # noqa: E402
@@ -141,6 +143,22 @@ def message(server, *, show=True):
         if show:
             print(line, flush=True)
         return line
+
+
+def meet(games, logs):
+    """One game starts after the other, and how long after hangs on the PC. Whoever is ahead stops in the hall until the other one is there, so that both clocks say the same"""
+    there, until = [], time.monotonic() + 120
+    try:
+        while len(there) < len(games) and time.monotonic() < until and all(game.poll() is None for game in games):
+            for game, log in zip(games, logs):
+                if game not in there and '[stage] 400 ' in log.read_text(errors='replace'):
+                    there.append(game)
+                    if len(there) < len(games):
+                        game.send_signal(signal.SIGSTOP)
+            time.sleep(0.004)
+    finally:
+        for game in there:
+            game.send_signal(signal.SIGCONT)
 
 
 def profile(folder):
@@ -355,6 +373,8 @@ def run(args):
             last.settimeout(3)
             last.send(struct.pack('<II', 0, 0))
             assert last.recv(16) == struct.pack('<II', 4, 0), '33rd arrival must be refused'
+        if not args.measure and not args.late:
+            meet(games, [root / name / 'output.txt' for name in ('host', 'guest')])
         if not args.pickups:
             point = 'sale' if args.cut in ('sale', 'hard') else 'door'
             assert message(service) == f'cut {point}', 'missed in-game event'

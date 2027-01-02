@@ -85,6 +85,8 @@ Modeller::Paint wall_paint(int kind, int tone, double light = 1);
 // (from_above, stone_shaders.h). The shader knows it by the quarter of a pixel in its column. What `lies` on the steps of a low wall looks up with all of its front. That is
 // no edge, so it has none of that light.
 Modeller::Paint own_paint(int kind, double light = 1, bool lies = false);
+// As smooth and lit in the same way, but in any tone of that wall, for what has to stand out from it
+Modeller::Paint toned_paint(int kind, int tone, double light = 1, bool lies = false);
 // The same where it stands out into the light that falls from the windows of a hall. What looks up there is lighter still.
 Modeller::Paint open_paint(int kind, double light = 1);
 // The same in one of the tints that single stones have (StoneVariety), for what is laid from many. `dice` says in which, from 0 to 1.

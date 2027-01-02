@@ -68,7 +68,7 @@ python3 tools/beyond.py film pots --crop 860:300:240:240:2             # a piece
 - `find oPot 1 2` says in which rooms something stands (`game/names.json` has the names of all objects), `find dark 7` which rooms are of a kind: dark, shop, treasure, hidden.
 - Everything is in `build/scenes/NAME`: `sheet.png`, `shot_STEP.png` at full size, `log.txt` with the answers of the commands, `film.mp4`, `strip.png`. What `--before` compares is `build/pairs/NAME.png` or `.mp4` and stays when the scene is played again. *Open the pictures at full size.* A sheet hides what is wrong.
 - `gallery 5 8` makes every room of two floors, `--before` with the old one beside each. `world` makes one room of each area on one sheet, `--before` with the old sheet above it, and lists what sticks out of all rooms, the worst first.
-- `tell 11` measures everything in the rooms of a floor here and in the flat view, and shows what is harder to see here, or easier. `--before` tells only what has become worse.
+- `tell 11` measures everything in the rooms of a floor, and their doors, here and in the flat view, and shows what is harder to see here, or easier. `--before` tells only what has become worse.
 - `--kinds` of `shot` and `gallery` lays beside a picture what everything on it is, each kind of thing in one plain colour ([VIEW.md](../engine/docs/VIEW.md#what-belongs-together)).
 - `play 9:15` opens the game for a person.
 
