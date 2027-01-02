@@ -70,6 +70,7 @@ if(ShopType == ShopTypes.Various){
 
 //Create and place items
 
+var _Dice = NovaOpenFloor_Aside();
 var _ItemList = ds_list_create(); //keep track of items created to send to Shop_CreateItem function which will pick items so that certrain classes that only allow 1 won't be picked multiple times
 for(var SlotIndex = 0; SlotIndex < Slots; SlotIndex++){
 	var ItemInst = Shop_CreateItem(SlotIndex);
@@ -77,6 +78,7 @@ for(var SlotIndex = 0; SlotIndex < Slots; SlotIndex++){
 ds_list_destroy(_ItemList);
 
 Shop_SpaceItems();
+NovaOpenFloor_Back(_Dice);
 
 
 
