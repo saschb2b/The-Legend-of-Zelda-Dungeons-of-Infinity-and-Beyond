@@ -18,6 +18,8 @@ FIRST, EARLY = Path('objects/oGame/Step_1.gml'), 'NovaBot_Early();\n'
 PICTURE, BARE = Path('scripts/NovaPicture.gml'), {b'instance_exists(oHUD)': b'(instance_exists(oHUD) && !oNovaStage.Bare)', b'var status = ': b'var status = !oNovaStage.Bare && '}
 # At the end of every floor's making: what it is like (NovaFloorTold.gml)
 LINK, MADE = Path('scripts/__Link.gml'), {b'function Link_SetStartingPos(){': b'function Link_SetStartingPos(){ NovaFloorTold_Made();'}
+# An open dungeon whose answers are late, as over a slow line (NovaOpenTrial.gml)
+OPEN, LATE = Path('scripts/NovaOpenDungeon.gml'), {b'var answer = beyond_open_answer();': b'var answer = NovaOpen_LateAnswer();'}
 
 
 # Loading the whole room also brings back the old staging object. The test itself goes on.
@@ -50,7 +52,7 @@ def main():
     files[Path('objects/oInit/Create_0.gml')] += HOOK.encode()
     files[FIRST] = EARLY.encode() + files[FIRST]
     files[Path('additions.txt')] += b'\nobject oNovaStage\n  persistent\n\n' + files.pop(Path('later.txt'), b'')
-    for file, changes in ((PICTURE, BARE), (LINK, MADE), (TRAIL, CLOCK)):
+    for file, changes in ((PICTURE, BARE), (LINK, MADE), (OPEN, LATE), (TRAIL, CLOCK)):
         for old, new in changes.items():
             if old not in files[file]:
                 parser.error(f'{file} no longer has "{old.decode()}", which the stage needs')

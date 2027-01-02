@@ -9,7 +9,7 @@ enum NovaOpenField { Available, State, Run, Term, Host, Nearby, Location, Keys, 
 
 function NovaOpen_Start(row, willing, team = false) {
     if (!beyond_open_enter(row, willing)) return false;
-    global.NovaOpenGame = {kept: undefined, pending: undefined, pickups: [], room: -1, regions: {}, row: row, team: team, willing: willing, matching: false, leaving: false, delivered: 0, victory: false, completed: false};
+    global.NovaOpenGame = {kept: undefined, pending: undefined, sale: undefined, pickups: [], room: -1, regions: {}, row: row, team: team, willing: willing, matching: false, leaving: false, delivered: 0, victory: false, completed: false};
     return true;
 }
 
@@ -95,7 +95,7 @@ function NovaOpen_Request(kind, spot, thing = noone, item = 0, amount = 0, price
     var game = global.NovaOpenGame;
     if (game.pending != undefined || game.leaving || game.room != NovaOpen_Room() || beyond_open_info(NovaOpenField.State) != 1) return false;
     if (!beyond_open_ask(kind, spot, item, amount, price)) return false;
-    game.pending = {kind: kind, thing: thing, where: game.room, spot: spot, amount: amount, answer: 0, pickup: undefined};
+    game.pending = {kind: kind, thing: thing, where: game.room, spot: spot, amount: amount, pickup: undefined};
     return true;
 }
 
@@ -103,23 +103,6 @@ function NovaOpen_Fits(thing, amount) {
     if (thing.Class == ItemClass.Treasure || global.ItemData[thing.Class].Type == ItemType.Pickup) return true;
     var slot = Inventory_FindAvailableSlot(thing.Class, thing.Index, amount);
     return slot[0] >= 0 && slot[1] >= 0;
-}
-
-// Only the shop that started this request may consume its answer. An answer to
-// yesterday's offer must never buy the item that happens to be there today.
-function NovaOpen_Sale(thing) {
-    var game = global.NovaOpenGame;
-    if (!instance_exists(thing)) return -1;
-    var pending = game.pending;
-    if (pending == undefined) {
-        if (!NovaOpen_Fits(thing, thing.Amount) || global.Inventory.ItemData[ItemClass.Rupee].Amount < thing.Price_Modified) return -1;
-        NovaOpen_Request(NovaOpenAct.Sale, NovaOpen_Spot(thing), thing, thing.Class + 256 * max(0, thing.Index), max(1, thing.Amount), thing.Price_Modified);
-        return 0;
-    }
-    if (pending.kind != NovaOpenAct.Sale || pending.thing != thing || pending.answer == 0) return 0;
-    game.pending = undefined;
-    if (pending.answer == 1) game.delivered++;
-    return pending.answer;
 }
 
 function NovaOpen_Pick(thing, amount) {
@@ -166,12 +149,14 @@ function NovaOpen_Collect() {
 // Called in the hero's turn. The game still supplies the pickup, animation and sound.
 function NovaOpen_Deliver() {
     var game = global.NovaOpenGame, pending = game.pending;
-    if (pending == undefined || pending.answer != 0) return;
+    if (pending == undefined) return;
     var answer = beyond_open_answer();
     if (answer == 0) return;
-    pending.answer = answer;
-    if (pending.kind == NovaOpenAct.Sale) return;
     game.pending = undefined;
+    if (pending.kind == NovaOpenAct.Sale) {
+        if (answer == 1) game.sale.granted = true; else game.sale = undefined;
+        return;
+    }
     if (pending.kind == NovaOpenAct.Won) game.completed = answer == 1;
     // The local picture is gone. Only a receipt can pay, even across a doorway.
     var pickup = pending.pickup;
@@ -335,6 +320,7 @@ function NovaOpen_Step() {
     game.room = where;
     with (oLink) {
         NovaOpen_Deliver();
+        NovaOpen_Trade();
         NovaOpen_Collect();
     }
     if (!global.SaveLevel && oCamera.RoomTransition == NONE) {
