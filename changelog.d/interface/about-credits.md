@@ -1,0 +1,1 @@
+- **About thanks everyone who made Dungeons of Infinity possible.** The names from the original credits take turns under a little red heart. Open Credits to read at your own pace. The GitHub community and translators of Beyond have a page of their own.

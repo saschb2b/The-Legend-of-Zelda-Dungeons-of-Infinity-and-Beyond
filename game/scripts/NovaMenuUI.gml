@@ -211,10 +211,10 @@ function NovaMenu_Tabs(names, open, py, active = true, size = 0.95) {
 }
 
 // The lower panel of a page: a name and what it does, in up to two lines
-function NovaMenu_HelpPanel(name, text, py = 170, height = 48, size = 0.88, foot = 0) {
+function NovaMenu_HelpPanel(name, text, py = 170, height = 48, size = 0.88) {
     var layout = NovaMenu_Layout();
     NovaUI_Panel(layout.left, py, layout.width, height);
-    NovaMenu_Help(name, text, layout.left + 14, py + 4, layout.width - 28, height - 8 - foot, size);
+    NovaMenu_Help(name, text, layout.left + 14, py + 4, layout.width - 28, height - 8, size);
 }
 
 // The same beside a list that needs all of the height

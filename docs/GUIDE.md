@@ -269,6 +269,7 @@ Keep these unless asked to change them. See `interface` for layout.
 - **Words:** *Status* is the panels at the sides, *Close* leaves something, *Back* goes to the page above. *Equip* puts an item on X, *Use* uses it at once, *Actions* lists everything.
 - **First choice:** what the player has asked for, as in the original. Never dropping, deleting, starting over, quitting with a loss, giving away hearts or magic.
 - **One Options screen** for main and pause menu. Settings apply at once and explain themselves. Defaults restores one tab, after a question. A nested page keeps the tabs and names its parents, B is *Back* there. A question stands as a dialog over its page.
+- **About** thanks everyone in the original credits for making *Dungeons of Infinity* possible. Keep the people who work on *Beyond* on a separate page of the credits.
 - **Menu text** under Accessibility offers Clear (default) or Classic pixel letters.
 - **New adventure** starts with one press, the first on the title. Explain the selection. Hero's Path is the default, Explorer's Path one step left, Second and Master Quest right.
 - **Co-op** separates Split-screen from Online. Keep LAN available offline. Ask once about internet play at the first main menu. [Play now](OPEN-DUNGEON.md) allows automatic hosting. Boss fights start on Solo.
