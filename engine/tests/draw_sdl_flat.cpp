@@ -215,6 +215,20 @@ int main() {
     graphics.read(0, {64, 128, 32, 1}, pixels);
     if (!right(pixels, 255, 126, 126) || !right(pixels + 16 * 4, 201, 168, 50) || reads != 2) return 15;
     if (!parchment(graphics)) return 16;
+    // Sprite pages and small lettering upload from the same PNG. The glyph coverage comes from the red channel.
+    const auto png = write_png(Pixels{2, 1, {255, 0, 0, 255, 0, 255, 0, 255}});
+    graphics.set_shader(-1);
+    graphics.clear(0xff000000);
+    for (const bool glyphs : {false, true}) {
+        const int stream = graphics.add_page(2, 1, [](Pixels&) { return false; });
+        SdlFlat::stream_page(graphics, stream, {png.data(), png.size()}, glyphs);
+        rectangle(stream, 0xffffffff, glyphs ? 80 : 64, 128);
+        graphics.end_picture();
+        graphics.remove_texture(stream);
+    }
+    graphics.read(0, {64, 128, 32, 1}, pixels);
+    if (!right(pixels, 255, 0, 0) || !right(pixels + 12 * 4, 0, 255, 0) || !right(pixels + 16 * 4, 255, 255, 255) ||
+        !right(pixels + 28 * 4, 0, 0, 0)) return 17;
     // Oversized distance fonts keep their logical size. Each group of four samples covers half a pixel.
     int sheets = 0;
     const int letters = graphics.add_page(4, 1050, [&](Pixels& sheet) {

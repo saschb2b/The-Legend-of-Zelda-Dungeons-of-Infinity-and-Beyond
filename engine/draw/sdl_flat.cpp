@@ -359,9 +359,11 @@ uint32_t SdlFlat::colours(uint32_t source, uint32_t table, const std::array<floa
 }
 
 #if defined(__3DS__)
-void SdlFlat::stream_page(Graphics& graphics, int texture, Bytes file) {
-    auto& page = graphics.textures_[graphics.slot_of(texture)];
-    graphics.flat_->images_[page.name].file = file;
+void SdlFlat::stream_page(Graphics& graphics, int texture, Bytes file, bool letters) {
+    const auto& page = graphics.textures_[graphics.slot_of(texture)];
+    auto& image = graphics.flat_->images_[page.name];
+    image.file = file;
+    image.glyphs = letters;
 }
 
 // The large letter sheets exceed the chip's 1024-pixel limit. Read them before the heap fragments.
@@ -555,9 +557,15 @@ SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
     const bool streamed = image.file.size && !heart;
     const auto upload = [](void* target, int y, Bytes row) {
         const SDL_Rect box{0, y, static_cast<int>(row.size / 4), 1};
-        return !SDL_UpdateTexture(static_cast<SDL_Texture*>(target), &box, row.data, static_cast<int>(row.size));
+        auto& page_image = *static_cast<Image*>(target);
+        if (!page_image.glyphs) return !SDL_UpdateTexture(page_image.texture.get(), &box, row.data, static_cast<int>(row.size));
+        // sNovaLetters stores coverage in red. The PNG predictor still needs its unmodified row.
+        SDL_Color letters[1024];
+        if (box.w > 1024) return false;
+        for (int x = 0; x < box.w; ++x) letters[x] = {255, 255, 255, row.data[4 * x]};
+        return !SDL_UpdateTexture(page_image.texture.get(), &box, letters, static_cast<int>(row.size));
     };
-    if (streamed && read_png_rows(image.file, target_w, target_h, image.texture.get(), upload)) {
+    if (streamed && read_png_rows(image.file, target_w, target_h, &image, upload)) {
 #if defined(BEYOND_CTR_GRAPHICS)
         ctr::changed(image.texture.get(), 0, target_h);
 #endif
