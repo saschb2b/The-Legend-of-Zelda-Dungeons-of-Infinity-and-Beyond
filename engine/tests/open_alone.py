@@ -155,7 +155,7 @@ def shut(args, root):
     """A room with a single door. It shuts behind whoever comes in until the enemies are beaten. Somebody else beats them before Link comes, while he walks in, while the door shuts
     or once it is shut. Each time he gets out again"""
     rows = ['160 floor 3', '165 safe 1', '400 room 7', '420 rules sees oLink.RoomIndex', '440 call NovaOpen_Through 27', '700 rules hold down', '880 rules hold none']
-    ways = {'before': 410, 'comes': 500, 'shuts': 540, 'later': 600}
+    ways = {'before': 410, 'comes': 510, 'shuts': 530, 'later': 600}  # the door shuts from step 528 to 534
     with ThreadPoolExecutor(4) as pool:
         ends = dict(zip(ways, pool.map(lambda way: seen(play(args, root, f'shut-{way}', [*rows, f'{ways[way]} call NovaOpen_Elsewhere 27'], 900))[0], ways)))
     for way, row in ends.items():
