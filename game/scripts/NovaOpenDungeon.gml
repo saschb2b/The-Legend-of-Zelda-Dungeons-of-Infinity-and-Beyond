@@ -77,6 +77,10 @@ function NovaOpen_Door(door) {
     return 8000000 + min(a, b) * 256 + max(a, b);
 }
 
+// A room has one key at the most. It may fall out of a pot here and lie under a soldier there, and it is the same one
+#macro NovaOpenKey 1
+function NovaOpen_KeyIsTaken() { return beyond_open_route(16777216 + NovaOpenKey); }
+
 // A key block opens in just this room. Keep its mark apart from paired doors.
 function NovaOpen_Block(thing) { return 10000000 + NovaOpen_Spot(thing); }
 
@@ -100,7 +104,7 @@ function NovaOpen_Open() {
         if (chest.object_index == oTreasureLarge) TreasureLarge_Open(chest); else Treasure_Open(chest);
     } else {
         var is_key = chest.ContentsObj == ItemClass.Key;
-        NovaOpen_Request(is_key ? NovaOpenAct.Key : NovaOpenAct.Chest, NovaOpen_Spot(chest), chest, is_key ? ItemClass.Key : ItemClass.Treasure, 1);
+        NovaOpen_Request(is_key ? NovaOpenAct.Key : NovaOpenAct.Chest, is_key ? NovaOpenKey : NovaOpen_Spot(chest), chest, is_key ? ItemClass.Key : ItemClass.Treasure, 1);
     }
 }
 
@@ -136,7 +140,7 @@ function NovaOpen_Pick(thing, amount) {
     }
     if (game.leaving || game.room != NovaOpen_Room() || beyond_open_info(NovaOpenField.State) != 1 || array_length(game.pickups) >= 64) return;
     if (NovaOpen_Waits(game.pickups, thing) || (game.pending != undefined && NovaOpen_Waits(game.pending.pickups, thing))) return;
-    if (!variable_instance_exists(thing, "NovaSource")) thing.NovaSource = NovaOpen_Spot(thing);
+    if (!variable_instance_exists(thing, "NovaSource")) thing.NovaSource = kind == ItemClass.Key ? NovaOpenKey : NovaOpen_Spot(thing);
     var is_small = kind == ItemClass.Rupee || kind == ItemClass.Heart || kind == ItemClass.Magic; // used up at once, and a pile has many
     array_push(game.pickups, {thing: thing, kind: kind, index: thing.Index, amount: amount, sound: thing.Get_Sound, spot: thing.NovaSource, is_small: is_small});
     if (is_small) instance_deactivate_object(thing);
@@ -166,7 +170,7 @@ function NovaOpen_Collect() {
             array_push(stays, one);
             continue;
         }
-        var far = point_distance(round(x - global.CurrentRoomX), round(y - global.CurrentRoomY), one.spot mod 2048, floor(one.spot / 2048));
+        var far = one.kind == ItemClass.Key ? 0 : point_distance(round(x - global.CurrentRoomX), round(y - global.CurrentRoomY), one.spot mod 2048, floor(one.spot / 2048));
         if (far <= nearest) {
             nearest = far;
             face = one;
@@ -215,11 +219,7 @@ function NovaOpen_Deliver() {
             Item_Get(one.kind, one.index, one.amount);
             if (i == 0 && one.sound != noone) audio_play_sound(one.sound, 1, false); // one for all of them, as in the game itself
             game.delivered++;
-        } else if (is_here) {
-            // It lies there again, unless it is a key that somebody else has by now
-            instance_activate_object(one.thing);
-            if (one.kind == ItemClass.Key && beyond_open_route(16777216 + one.spot)) instance_destroy(one.thing);
-        }
+        } else if (is_here) instance_activate_object(one.thing); // it lies there again
     }
 }
 
@@ -244,9 +244,7 @@ function NovaOpen_Hand(thing) {
 function NovaOpen_Locks() {
     var here = global.CurrentRoomIndex;
     global.Inventory.ItemData[ItemClass.Key].Amount = beyond_open_info(NovaOpenField.Keys);
-    // Only the opener plays the animation. Everyone sees the spent chest.
-    with (oItem_Treasure) if (RoomIndex == here && ContentsObj == ItemClass.Key && image_index == 0 && beyond_open_route(16777216 + NovaOpen_Spot(id))) image_index = 1;
-    with (oTreasureLarge) if (ContentsObj == ItemClass.Key && image_index == 0 && Dungeon_GetRoomIndex(x, y) == here && beyond_open_route(16777216 + NovaOpen_Spot(id))) image_index = 1;
+    if (NovaOpen_KeyIsTaken()) NovaOpen_KeyGoes(here);
     with (oKeyBlock) if (RoomIndex == here && !Unlocked && beyond_open_route(NovaOpen_Block(id))) NovaOpen_UnlockBlock(id);
     with (oCastleWallDoor) {
         if (beyond_open_route(9000000)) Opened = true;
@@ -273,6 +271,16 @@ function NovaOpen_Locks() {
             if (!Lit) Lighting = true;
         } else if (Lit) NovaOpen_Request(NovaOpenAct.Torch, mark);
     }
+}
+
+// Somebody has the key of this room, and it is on the ring of all. So nobody finds it a second time. The chest is open, and nothing falls out of a pot or a soldier.
+// Only whoever has it from the chest still opens it and holds it up
+function NovaOpen_KeyGoes(here) {
+    with (oItem_Treasure) if (RoomIndex == here && ContentsObj == ItemClass.Key && !variable_instance_exists(id, "NovaGranted")) image_index = 1;
+    with (oTreasureLarge) if (ContentsObj == ItemClass.Key && Dungeon_GetRoomIndex(x, y) == here && !variable_instance_exists(id, "NovaGranted")) image_index = 1;
+    with (oPickupObj) if (ContentsObj == ItemClass.Key) ContentsObj = -1;
+    with (oEnemy) if (RoomIndex == here && ItemHolding == ItemClass.Key) ItemHolding = -1;
+    with (oItem_Key) if (!ShopItem && SpawnType != ItemSpawnType.Float) instance_destroy();
 }
 
 // The generated starting point, kind and pack identify a foe even after it moves.
@@ -359,7 +367,10 @@ function NovaOpen_Encounter() {
     NovaOpen_Combat(place);
     if (place.hit && !place.reported) place.reported = NovaOpen_Request(NovaOpenAct.Hit, 0);
     if (beyond_open_info(NovaOpenField.Cleared)) {
-        with (oEnemy) if (RoomIndex == here && NovaOpen_Counts(object_index)) instance_destroy();
+        with (oEnemy) if (RoomIndex == here && NovaOpen_Counts(object_index)) {
+            if (ItemHolding == ItemClass.Key) Enemy_DestroySpawnItem(ItemHolding, Size, ItemSpawnType.DropShort, false); // nobody has it yet, and the locked door needs it
+            instance_destroy();
+        }
     } else if (place.reported && NovaOpen_IsEmpty(here)) NovaOpen_Request(NovaOpenAct.Clear, 0);
 }
 

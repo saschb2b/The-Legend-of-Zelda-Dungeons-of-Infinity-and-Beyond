@@ -166,7 +166,21 @@ def late(args, root):
     return 'a chest that had to wait, and a chest and bombs that he had left behind before the answer'
 
 
-TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'mace': mace, 'bag': bag, 'pile': pile, 'late': late}
+def key(args, root):
+    """Five carry the key of the room, and a room has only one. It lies there also if somebody else has cleared the room, and once Link has one all others are gone"""
+    rows = ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '430 call NovaOpen_Foes oEnemy_Popo', '431 call NovaOpen_Carry',
+            '440 rules sees bag.Key #oItem_Key #oEnemy_Popo', '450 call NovaOpen_Scratch', '700 call NovaOpen_ToKey', '760 call NovaOpen_ToKey', '820 call NovaOpen_ToKey']
+    ways = {'cleared': '500 call NovaOpen_Clears', 'beaten': '500 call NovaOpen_Strike'}
+    with ThreadPoolExecutor(2) as pool:
+        ends = dict(zip(ways, pool.map(lambda way: seen(play(args, root, f'key-{way}', [*rows, ways[way]], 900))[0], ways)))
+    for way, row in ends.items():
+        lie, end = [float(word) for word in row[690]], [float(word) for word in row[890]]
+        assert lie == [0, 5, 0], (way, 'keys on the ring, keys on the floor, enemies', lie)
+        assert end == [1, 0, 0], (way, 'one room, one key', end)
+    return 'one key for the ring out of five, and it is there also in a room that somebody else has cleared'
+
+
+TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'mace': mace, 'bag': bag, 'pile': pile, 'late': late, 'key': key}
 
 
 def main():

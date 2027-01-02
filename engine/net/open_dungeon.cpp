@@ -146,7 +146,8 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
     auto claim = place | (static_cast<uint64_t>(action.kind) << 48);
     if (action.kind == Act::kDrop) claim |= uint64_t{action.item & 255u} << 52;  // two finds can lie on the same spot
     auto& room = rooms[action.room];
-    if (action.kind == Act::kKey || action.kind == Act::kDrop || action.kind == Act::kChest || action.kind == Act::kSale) {
+    // The key of a room has no place: it lies elsewhere in every player's game
+    if (action.kind == Act::kDrop || action.kind == Act::kChest || action.kind == Act::kSale) {
         const Pose source_pose{action.room, action.spot % 2048, action.spot / 2048};
         if (!source_pose.valid() || !near(hero.pose, source_pose)) return false;
     }

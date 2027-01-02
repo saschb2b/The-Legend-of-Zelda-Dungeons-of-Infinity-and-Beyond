@@ -84,6 +84,15 @@ function NovaOpen_Return() {
     oLink.Facing = UP;
 }
 
+// "call NovaOpen_ToKey": Link goes to the nearest key that lies here, if there is one
+function NovaOpen_ToKey() {
+    var one = instance_nearest(oLink.x, oLink.y, oItem_Key);
+    if (one != noone) oNovaStage.PlaceAt(one.x - global.CurrentRoomX, one.y - global.CurrentRoomY, -1);
+}
+
+// "call NovaOpen_Clears": as if somebody else had beaten everybody in this room
+function NovaOpen_Clears() { if (!NovaOpen_Request(NovaOpenAct.Clear, 0)) throw "the line is busy"; }
+
 // "call NovaOpen_Foes oEnemy_Popo": five of a kind stand around Link and wait for him
 global.NovaOpenFoes = [];
 function NovaOpen_Foes(name) {
@@ -100,6 +109,9 @@ function NovaOpen_Foes(name) {
         array_push(global.NovaOpenFoes, {foe: one, spot: 0});
     }
 }
+
+// "call NovaOpen_Carry": each of them has the key of this room
+function NovaOpen_Carry() { for (var i = 0; i < array_length(global.NovaOpenFoes); i++) with (global.NovaOpenFoes[i].foe) ItemHolding = ItemClass.Key; }
 
 // "call NovaOpen_Strike": all fall within a moment, three by a sword, one by fire and one as ice
 function NovaOpen_Strike() {

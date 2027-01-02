@@ -27,6 +27,9 @@ def pickup_commands(host):
             '423 rules sees bag.Key bag.Rupee oHUD.AddRupees bag.Heart #oItem_Rupee #oItem_Heart '
             'oItem_Treasure.image_index #oItem_Key #oKeyBlock',
             f'{chest} spawn oItem_Treasure 0 -10', f'{chest + 1} set oItem_Treasure ContentsObj 20',
+            # Where the founder is the same key may lie elsewhere: under an enemy, in a pot and on the floor
+            *(['424 rules probe oEnemy_Popo -70 -40', '425 set oEnemy_Popo ItemHolding 20', '424 rules pot 70 -40', '425 set oPot ContentsObj 20',
+               '424 rules thing Key -70 40 1'] if host else []),
             '965 place 128 144 1', '970 spawn oKeyBlock 0 16', '971 set oKeyBlock RoomIndex 4',
             '1095 doors 2', f'{1370 if host else 1185} rules sees nothing',
             # End the guest first so the founder need not hand off to a departing player.
