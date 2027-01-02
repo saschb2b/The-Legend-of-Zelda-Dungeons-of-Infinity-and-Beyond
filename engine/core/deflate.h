@@ -70,10 +70,10 @@ inline bool number_codes(const uint8_t* lengths, int count, uint16_t* codes) {
 
 // The checksum at the end of a zlib stream (RFC 1950, 8.2): `a` is the sum of all bytes, `b` the sum of all values that `a`
 // had on the way. Written so that compilers turn the inner loop into vector instructions: 32 sums side by side.
-inline uint32_t adler32(Bytes in) {
+inline uint32_t adler32(Bytes in, uint32_t previous = 1) {
     constexpr uint32_t kSums = 32;
     constexpr size_t kMost = 5552 / kSums;  // rounds, before `b` could need more than 32 bits
-    uint32_t a = 1, b = 0;
+    uint32_t a = previous & 65535, b = previous >> 16;
     const uint8_t* at = in.data;
     size_t left = in.size;
     while (left >= kSums) {
