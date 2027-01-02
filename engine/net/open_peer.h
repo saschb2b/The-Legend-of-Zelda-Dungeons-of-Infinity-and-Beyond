@@ -42,7 +42,7 @@ public:
     std::vector<Mail> outgoing;
 
 private:
-    enum class Kind : uint32_t { kMove, kRequest, kView, kCheckpoint, kLoaded };
+    enum class Kind : uint32_t { kMove, kRequest, kView, kCheckpoint, kLoaded, kNews };
     Membership roster_;
     Id local_ = 0;
     Run copy_;
@@ -67,7 +67,11 @@ private:
         Packet data;
         uint32_t size = 0;
     } room_, state_;
-    Packet sent_;
+    // The copy on its way and the last confirmed one. Whoever holds that one only gets what is new since then
+    Packet sent_, base_;
+    uint32_t base_digest_ = 0;
+    std::map<Id, uint32_t> holds_;
+    Packet held_;  // of a successor: the copy as it came
     uint32_t retry_ = 0, sending_ = 0, asked_ = 0;
     std::map<Id, uint32_t> asleep_;  // successors without a copy, and from when on they may have one again
     std::vector<Id> awake() const;

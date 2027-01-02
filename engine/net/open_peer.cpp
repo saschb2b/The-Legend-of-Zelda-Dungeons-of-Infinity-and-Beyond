@@ -77,6 +77,8 @@ bool Peer::notice(const Membership& service, Id local) {
     state_ = {};
     room_ = {};
     sent_.clear();
+    base_.clear();
+    holds_.clear();
     outgoing.clear();
     waiting_ = false;
     if (founder || holding) {
@@ -123,8 +125,8 @@ void Peer::receive(Id from, const Packet& packet) {
     const auto total = in.get(), offset = in.get();
     if (!total || total > kCopy || offset >= total || offset % kPart || packet.size() - kHeader != std::min<uint32_t>(kPart, total - offset)) return;
     if (from == roster_.owner) {
-        if (kind != Kind::kView && kind != Kind::kCheckpoint) return;
-        if (kind == Kind::kCheckpoint && !roster_.members.at(local_).willing) return;
+        if (kind != Kind::kView && kind != Kind::kCheckpoint && kind != Kind::kNews) return;
+        if (kind != Kind::kView && !roster_.members.at(local_).willing) return;
         if (total <= kPart) {
             accept(kind, Packet(packet.begin() + kHeader, packet.end()));
             return;
@@ -149,9 +151,12 @@ void Peer::receive(Id from, const Packet& packet) {
         if (!in.done() || tick != stamp_ || change != sending_ || digest != digest_ ||
             std::find(targets.begin(), targets.end(), from) == targets.end()) return;
         loaded_.insert(from);
+        holds_[from] = digest;
         if (!waiting_ || (all_backups_ && loaded_.size() != targets.size())) return;
         waiting_ = false;
         confirm(sending_);
+        base_ = std::move(sent_);
+        base_digest_ = digest_;
         sent_.clear();
         return;
     }
@@ -183,12 +188,21 @@ void Peer::accept(Kind kind, const Packet& body) {
         silent_ = 0;
         return;
     }
+    if (kind == Kind::kNews) {
+        Read in(body);
+        const auto before = in.get(), after = in.get();
+        if (!in.good || held_.empty() || sum(held_) != before) return;
+        const auto whole = renewed(held_, Packet(body.begin() + static_cast<std::ptrdiff_t>(in.at), body.end()));
+        if (!whole.empty() && sum(whole) == after) accept(Kind::kCheckpoint, whole);
+        return;  // if it does not fit, the host sends a whole copy half a second later
+    }
     Run candidate;
     if (!candidate.load(body) || candidate.id != roster_.run || candidate.tick < copy_.tick ||
         candidate.change < copy_.change || !candidate.heroes.count(local_)) return;
     for (const auto& member : roster_.members) if (!candidate.heroes.count(member.first)) return;
     copy_ = std::move(candidate);
     copy_revision_ = roster_.revision;
+    held_ = body;
     Write ack;
     ack.put(copy_.tick);
     ack.put(copy_.change);
@@ -222,7 +236,16 @@ void Peer::backup() {
     sending_ = copy_.change;
     waiting_ = true;
     retry_ = frame_ + kSecond / 2;
-    for (auto target : targets) send(target, Kind::kCheckpoint, sent_);
+    Write news;
+    news.put(base_digest_);
+    news.put(digest_);
+    const auto fresh = base_.empty() ? Packet{} : changes(base_, sent_);
+    news.data.insert(news.data.end(), fresh.begin(), fresh.end());
+    for (auto target : targets) {
+        const auto holds = holds_.find(target);
+        const bool follows = !fresh.empty() && holds != holds_.end() && holds->second == base_digest_;
+        send(target, follows ? Kind::kNews : Kind::kCheckpoint, follows ? news.data : sent_);
+    }
 }
 
 void Peer::confirm(uint32_t change) {

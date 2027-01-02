@@ -499,6 +499,41 @@ void simultaneous() {
     check(players.front().copy().change == kSeats, "one ordered change per player");
 }
 
+// A successor has the last copy already. So it only gets what is new, and that fits into one packet however long the adventure lasts.
+void only_news() {
+    unsigned dice = 7;
+    const auto roll = [&](unsigned sides) { return dice = dice * 1664525u + 1013904223u, (dice >> 8) % sides; };
+    Lobby lobby;
+    Run run;
+    for (unsigned i = 1; i <= 6; ++i) lobby.join(i, true);
+    run.reconcile(lobby);
+    Packet held = run.checkpoint();
+    size_t longest = 0;
+    bool fits = true;
+    for (unsigned turn = 0; turn < 4000; ++turn) {
+        const Id who = 1 + roll(6);
+        if (turn == 2500) lobby.depart(6, lobby.members.at(6).visit);
+        if (turn == 2600) lobby.join(6, true), run.reconcile(lobby);
+        const uint32_t room = (1 + turn / 400) * kRooms + roll(20), spot = roll(300) + (roll(200) << 11);
+        run.move(who, {room, spot % 2048, spot / 2048});
+        const Act kinds[] = {Act::kKey, Act::kDrop, Act::kChest, Act::kHit, Act::kTorch, Act::kClear, Act::kArena, Act::kSale};
+        run.apply(who, {kinds[roll(8)], run.heroes.at(who).last + 1, room, spot, 1 + roll(40), 1 + roll(9), 0});
+        for (unsigned i = roll(30); i; --i) run.step(lobby);
+        const auto next = run.checkpoint(), news = changes(held, next);
+        fits = fits && !news.empty() && renewed(held, news) == next;
+        if (turn != 2600) longest = std::max(longest, news.size());  // there somebody comes back, and all that they had goes
+        // Cut short or damaged on the way it may not fit, but it never does any harm.
+        auto broken = news;
+        broken[roll(static_cast<unsigned>(broken.size()))] ^= static_cast<uint8_t>(1 + roll(255));
+        if (roll(2)) broken.resize(roll(static_cast<unsigned>(broken.size())));
+        renewed(held, broken);
+        if (turn % 3) held = next;
+    }
+    std::printf("the last copy has %zu bytes, what was new in one never more than %zu\n", held.size(), longest);
+    check(fits && held.size() > 20000 && longest < 1000, "a copy made of the last one and the news");
+    check(renewed(held, changes(held, held)) == held && changes(held, {}).empty() && renewed({}, changes(held, run.checkpoint())).empty(), "no news, and nothing to add them to");
+}
+
 void crowd(unsigned count, bool spread) {
     Lobby lobby;
     std::vector<Peer> players(count);
@@ -543,6 +578,7 @@ int main() {
     busy_receipts();
     lose_backup(false);
     lose_backup(true);
+    only_news();
     for (int i = 0; i < 100; ++i) transfer(i % 2 != 0, (i / 2) % 12);
     for (unsigned n : {4u, 8u, 16u, 32u}) {
         crowd(n, false);
