@@ -1,0 +1,1 @@
+- **The companion screen shows what each button does inside the button.** Your sword, your item and the map are pictures in the four round buttons, and short words like Run fit in as well. A tap on an item during a sword swing now counts as soon as Link has his hands free.

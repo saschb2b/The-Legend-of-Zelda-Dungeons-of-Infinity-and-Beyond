@@ -4,7 +4,7 @@ function NovaCompanion_Draw() {
     var panel = global.NovaCompanion;
     if (panel == undefined) {
         if (!instance_exists(oHUD) || !instance_exists(oLink) || !is_struct(global.Level)) return;
-        panel = {visible: false, picture: -1, map: NovaPartyMap_New(), tap: -1, page: NovaInventoryPage.Items, bag: -1, selected: undefined, cursor: NovaUI_NewCursor()};
+        panel = {visible: false, picture: -1, map: NovaPartyMap_New(), tap: -1, touch: undefined, page: NovaInventoryPage.Items, bag: -1, selected: undefined, cursor: NovaUI_NewCursor()};
         global.NovaCompanion = panel;
         NovaWindow_SetCompanion(true);
     }
@@ -20,8 +20,12 @@ function NovaCompanion_Draw() {
     var tall = frame[1] > frame[0] * 1.15;
     var scale = tall ? min(frame[0] / 390, frame[1] / 490) : min(frame[0] / 398, frame[1] / 320);
     var width = frame[0] / scale, height = frame[1] / scale;
-    panel.x = frame[2] / scale;
-    panel.y = frame[3] / scale;
+    // A tap in the middle of a swing or a blow waits a moment for free hands. Only then it goes on its way, so the wait is this device's alone.
+    if (frame[2] >= 0) panel.touch = [frame[2], frame[3], current_time];
+    var touch = panel.touch, can = NovaCompanion_CanPlay();
+    panel.x = touch == undefined ? -1 : touch[0] / scale;
+    panel.y = touch == undefined ? -1 : touch[1] / scale;
+    if (touch != undefined && (can || instance_exists(oMap) || current_time - touch[2] >= 1000)) panel.touch = undefined;
     panel.picture = NovaUI_BeginSurface(panel.picture, frame[0], frame[1], 0, 0, scale);
     draw_clear_alpha(#100E18, 1);
     global.NovaUI.lettering = global.NovaMenuText;
@@ -29,7 +33,6 @@ function NovaCompanion_Draw() {
         var right = clamp(width * (tall ? 0.48 : 0.43), 174, 210), left = width - right - 6;
         var items_y = tall ? height - 184 : 136;
         NovaCompanion_Map(panel, tall ? width : left, tall ? items_y : height - 49, scale);
-        var can = NovaCompanion_CanPlay();
         NovaCompanion_Faces(tall ? 6 : left, tall ? items_y : 6, tall ? left - 12 : right, 124, can);
         NovaCompanion_Items(panel, left, items_y, right, height - 6 - items_y, can);
         NovaCompanion_Footer(panel, 6, height - 49, left - 12, can);
@@ -83,8 +86,22 @@ function NovaCompanion_Legend(map, width, height, lift) {
     NovaUI_Button(middle - 46, top + 43 + rows * 24, 92, 34, Say("menus.hint.close"), false, 1.15, lift);
 }
 
-// Read the actual bindings, including printed labels, SNES positions and remapping. Reuse the interaction already found this step.
+// A picture of the game for what a button does now, or undefined. The same names as NovaPrompt_Word.
+function NovaCompanion_Sign(does) {
+    switch (does) {
+        case "SAVE": return [sSaveTent, 0];
+        case "OPEN": return [sItem_Treasure, 0];
+        case "FUSE": return [sItem_Kinstone, 0];
+        case "READ": return [sItem_Book, 0];
+        case "LIGHT": return [sItem_Lamp, 0];
+        case "RAISE": return [sItem_Heart, 0];
+    }
+    return undefined;
+}
+
+// Read the actual bindings, including SNES positions and remapping. Reuse the interaction already found this step.
 // Asking Interact a second time could change which solid is found first on one device of a party.
+// Each button lies as it does under the thumb, with the thing or the short word for it inside. Only a word too long for that stands in a corner, and its button keeps the letter.
 function NovaCompanion_Faces(x, y, width, height, can) {
     NovaUI_Panel(x, y, width, height);
     var buttons = array_create(4, undefined), rows = NovaRemap_Items(Input_Index.Gamepad);
@@ -95,40 +112,49 @@ function NovaCompanion_Faces(x, y, width, height, can) {
         if (binding.__type != "gamepad button" || binding.__value < gp_face1 || binding.__value > gp_face4) continue;
         buttons[NovaPad_Place(binding.__value)] = {verb: row.verb, label: row.label, binding: binding};
     }
-    // Use the physical positions from Controls. Each name or item lies outside its button, leaving the diamond clear.
+    var size = 38;
     for (var i = 0; i < 4; i++) {
         var button = buttons[i], dx = NovaPad_PlaceX(i), dy = NovaPad_PlaceY(i);
-        var px = x + width / 2 + dx * 28, py = y + height / 2 + dy * 25;
+        var px = x + width / 2 + dx * 41, py = y + height / 2 + dy * 35;
         if (button == undefined) {
-            NovaUI_ButtonPicture(global.NovaGlyphs[NovaPad_Kind()][NovaGlyph_Letter(i)], px, py, 30, NovaQuiet, 0.42, false);
+            NovaCompanion_Disc(px, py, size, false, 0.42);
             continue;
         }
-        var verb = button.verb, label = button.label, held = input_check(verb), item = undefined;
+        var verb = button.verb, label = button.label, held = input_check(verb), item = undefined, sign = undefined;
         var carrying = instance_exists(oLink.ItemHolding);
         if (verb == "action") {
             var motion = oRender.NovaContext;
             label = carrying ? Say("play.do.throw") : motion.action != "" ? NovaPrompt_Word(motion.action) : Say("play.do.run");
+            if (!carrying) sign = NovaCompanion_Sign(motion.action);
         } else if (verb == "item" && !carrying && Inventory_ItemIsEquiped) item = Inventory_EquipedItem;
         else if (verb == "sword") {
             if (carrying) label = NovaInventory_CanPutDown() ? Say("play.bag.drop") : "";
             else if (global.Inventory.ItemData[ItemClass.Sword].Index != -1) item = {ItemClass: ItemClass.Sword, ItemIndex: global.Inventory.ItemData[ItemClass.Sword].Index};
-        }
+        } else if (verb == "map") sign = [sItem_Map, 0];
+        else if (verb == "inventory") sign = [sItem_Bag, 0];
         var empty = (verb == "item" || (verb == "sword" && !carrying)) && item == undefined;
         var lit = can && label != "" && !empty, alpha = lit || held ? 1 : 0.42;
-        if (held) {
-            NovaSoft_Draw(NovaSoft.Pool, px - 21, py - 21, 42, 42, NovaGold, 0.8);
-            NovaUI_Fill(px - 8, py - 8, 16, 16, #211522, 1, 4);
-        }
-        NovaUI_ButtonPicture(NovaGlyph(button.binding), px, py, held ? 33 : 30, held ? NovaGold : NovaCream, alpha, held);
-        var side = width / 2 - 47, word_x = px + dx * (15 + side / 2), word_y = py + dy * 24;
-        if (item != undefined && item.ItemClass >= 0) {
-            var size = dx == 0 ? 21 : 27;
-            NovaItems_DrawThing(item.ItemClass, item.ItemIndex, {x: word_x - size / 2, y: word_y - size / 2, size: size}, 0, alpha);
-        } else if (label != "") {
-            var font_size = NovaUI_Fitting(label, dx == 0 ? width - 18 : side - 3, 1.1);
-            NovaUI_Text(word_x, word_y - 7.5 * font_size, label, font_size, held ? NovaGold : NovaCream, 0.5, alpha);
+        NovaCompanion_Disc(px, py, size, held, alpha);
+        if (item != undefined && item.ItemClass >= 0) NovaItems_DrawThing(item.ItemClass, item.ItemIndex, {x: px - 15, y: py - 15, size: 30}, 0, alpha);
+        else if (sign != undefined) NovaUI_Icon(sign[0], sign[1], px - 13, py - 13, 26, alpha);
+        else if (label != "" && !empty) {
+            var colour = held ? NovaGold : NovaCream, font_size = NovaUI_Fitting(label, size - 7, 1.1);
+            if (font_size >= 0.8) NovaUI_Text(px, py - 7.5 * font_size, label, font_size, colour, 0.5, alpha);
+            else {
+                NovaUI_ButtonPicture(NovaGlyph(button.binding), px, py, 26, colour, alpha, held);
+                // Below and right of it for the right one, and so on round the diamond: no two share a corner.
+                var at_right = dx > 0 || dy < 0, at_top = dx < 0 || dy < 0;
+                font_size = NovaUI_Fitting(label, width / 2 - size / 2 - 8, 1.05);
+                NovaUI_Text(at_right ? x + width - 6 : x + 6, at_top ? y + 6 : y + height - 6 - 14 * font_size, label, font_size, colour, at_right ? 1 : 0, alpha);
+            }
         }
     }
+}
+
+function NovaCompanion_Disc(x, y, size, held, alpha) {
+    if (held) NovaSoft_Draw(NovaSoft.Pool, x - size * 0.7, y - size * 0.7, size * 1.4, size * 1.4, NovaGold, 0.8);
+    NovaPen_Dot(x, y, size / 2, held ? #5A4020 : #2E2642, alpha);
+    NovaPen_Stroke(NovaPen_Circle(0, 0, size / 2 - 0.5), x, y, 1, 1, held ? 1.8 : 1, held ? NovaGold : NovaCream, alpha * (held ? 1 : 0.7));
 }
 
 function NovaCompanion_Choose(panel, cell) {
