@@ -1,0 +1,1 @@
+- **A soldier with a mace no longer vanishes after one blow in an open dungeon.** A room counted as cleared while he, a Poe or a Hover still stood there. If he carried the key, it was gone with him and the locked door stayed shut for everybody.

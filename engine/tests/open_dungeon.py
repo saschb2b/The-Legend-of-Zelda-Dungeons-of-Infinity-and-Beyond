@@ -21,13 +21,14 @@ import seen_texts  # noqa: E402
 
 def pickup_commands(host):
     # Both games see the chest and the locks. Only the guest touches them.
+    chest = 424 if host else 442
     rows = ['1 day 5 10', '1 call NovaOpen_Fixture 0 1 0', '12 play 0', '160 floor 3',
             '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1',
             '423 rules sees bag.Key bag.Rupee oHUD.AddRupees bag.Heart #oItem_Rupee #oItem_Heart '
             'oItem_Treasure.image_index #oItem_Key #oKeyBlock',
-            '442 spawn oItem_Treasure 0 -10', '443 set oItem_Treasure ContentsObj 20',
+            f'{chest} spawn oItem_Treasure 0 -10', f'{chest + 1} set oItem_Treasure ContentsObj 20',
             '965 place 128 144 1', '970 spawn oKeyBlock 0 16', '971 set oKeyBlock RoomIndex 4',
-            '1095 doors 2', '1185 rules sees nothing',
+            '1095 doors 2', f'{1370 if host else 1185} rules sees nothing',
             # End the guest first so the founder need not hand off to a departing player.
             '1380 call NovaOpen_Part' if host else '1200 call NovaOpen_Part']
     if not host:
@@ -49,23 +50,27 @@ def check_pickups(name, log):
     seen = {int(t): values.split() for t, values in re.findall(r'(?m)^\[w\] (\d+) (.+)$', log)}
     keys, purse, adding, hearts, coins, drops, chest, flying, block = range(9)
     guest = name == 'guest'
-    assert float(seen[449][keys]) == 0 and float(seen[449][chest]) == 0, name
-    assert int(seen[505][flying]) == int(guest) and seen[600][flying] == '0', 'only the opener holds up the key'
-    assert float(seen[600][chest]) == 1 and float(seen[600][keys]) == 1, (name, 'one shared chest key')
-    assert all(float(seen[t][keys]) == 1 for t in range(505, 720)), 'the animation must not add another key'
-    assert float(seen[650][purse]) == (60 if guest else 0), 'replaying the same drop must not pay twice'
-    assert float(seen[650][hearts]) == (14 if guest else 16), 'damage before healing'
+    # The founder began first, and by how much hangs on the PC. So what the guest does counts from its first key on.
+    first = min(step for step, row in seen.items() if float(row[keys]))
+    at = {step - first + 463: row for step, row in seen.items()}
+    assert -38 <= first - 463 <= 180, (name, 'the two games ran too far apart to compare them', first)
+    assert all(row[chest] in '-0.0000' for step, row in seen.items() if step < first), name
+    assert int(at[505][flying]) == int(guest) and at[600][flying] == '0', 'only the opener holds up the key'
+    assert float(at[600][chest]) == 1 and float(at[600][keys]) == 1, (name, 'one shared chest key')
+    assert all(float(at[t][keys]) == 1 for t in range(465, 720)), 'the animation must not add another key'
+    assert float(at[650][purse]) == (60 if guest else 0), 'replaying the same drop must not pay twice'
+    assert float(at[650][hearts]) == (14 if guest else 16), 'damage before healing'
     if guest:
         assert seen[660][coins:drops + 1] == ['2', '1'] and seen[661][coins:drops + 1] == ['0', '0'], 'first contact'
-    assert seen[710][coins:drops + 1] == ['0', '0'], 'no drop left behind'
-    assert float(seen[750][purse]) + float(seen[750][adding]) == (62 if guest else 0), 'personal rupees'
-    assert float(seen[750][hearts]) == (15 if guest else 16), 'personal heart'
-    assert float(seen[950][purse]) == (12 if guest else 0), 'one buyer pays once'
-    assert float(seen[950][keys]) == 2 and max(float(row[keys]) for row in seen.values()) == 2, 'one purchased key'
-    assert seen[972][block] == '1' and seen[1090][block] == '0' and float(seen[1090][keys]) == 1, 'one key block'
-    assert float(seen[1180][keys]) == 0, 'the locked door spends the last key'
-    print(f'{name} keys 0 > 1 chest > 2 shop > 1 block > 0 door, {int(float(seen[950][purse]))} rupees, '
-          f'{int(float(seen[950][hearts]))} health')
+    assert at[710][coins:drops + 1] == ['0', '0'], 'no drop left behind'
+    assert float(at[750][purse]) + float(at[750][adding]) == (62 if guest else 0), 'personal rupees'
+    assert float(at[750][hearts]) == (15 if guest else 16), 'personal heart'
+    assert float(at[950][purse]) == (12 if guest else 0), 'one buyer pays once'
+    assert float(at[950][keys]) == 2 and max(float(row[keys]) for row in seen.values()) == 2, 'one purchased key'
+    assert seen[972][block] == '1' and at[1090][block] == '0' and float(at[1090][keys]) == 1, 'one key block'
+    assert float(at[1180][keys]) == 0, 'the locked door spends the last key'
+    print(f'{name} keys 0 > 1 chest > 2 shop > 1 block > 0 door, {int(float(at[950][purse]))} rupees, '
+          f'{int(float(at[950][hearts]))} health')
 
 
 def commands(host, cut, fight, late):

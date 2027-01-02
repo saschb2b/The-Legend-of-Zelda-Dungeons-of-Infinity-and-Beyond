@@ -12,7 +12,10 @@ struct DoorFrame {
     DoorLook look = DoorLook::kFramed;
     bool lower = false;         // it leads through a wall around the lower floor
     WallFrame::Side side = WallFrame::kNorth;
+    bool dark = false;          // the game keeps its room dark
 };
+// Whether it is darker than the wall around it. Every other one is paler, or as its wall is.
+bool has_dark_frame(const DoorFrame& frame);
 // Around a hole in brickwork there are only single bricks.
 bool is_thin(const DoorFrame& frame);
 

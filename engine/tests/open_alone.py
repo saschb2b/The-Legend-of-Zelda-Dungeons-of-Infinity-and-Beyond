@@ -100,7 +100,7 @@ def shop(args, root):
 
 def foes(args, root):
     """Five fall within a moment, and every answer takes half a second longer. The host hears of each, so nobody else still meets one of them"""
-    said = play(args, root, 'foes', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '430 call NovaOpen_Foes', '440 call NovaOpen_Late 30',
+    said = play(args, root, 'foes', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '430 call NovaOpen_Foes oEnemy_Popo', '440 call NovaOpen_Late 30',
                                      '450 call NovaOpen_Strike', '460 call NovaOpen_Wounds', '900 call NovaOpen_Wounds'], 920)
     told = {int(step): words.split() for step, words in re.findall(r'(?m)^\[wounds\] (\d+) (.+)$', said)}
     assert [word[0] for word in told[460]] == ['1'] * 4 + ['0'], ('only the ice is gone at once', told[460])
@@ -108,7 +108,48 @@ def foes(args, root):
     return 'three by a sword, one by fire and one as ice: each with all of its energy'
 
 
-TRIALS = {'floors': floors, 'shop': shop, 'foes': foes}
+def mace(args, root):
+    """Five soldiers with a mace, and one of them is hit a little. They stay until Link has beaten them, and then the room counts as cleared"""
+    said = play(args, root, 'mace', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '430 call NovaOpen_Foes oEnemy_Soldier_Mace',
+                                     '450 call NovaOpen_Scratch', '600 call NovaOpen_Wounds', '610 call NovaOpen_Strike', '900 call NovaOpen_Wounds'], 920)
+    told = {int(step): words.split() for step, words in re.findall(r'(?m)^\[wounds\] (\d+) (.+)$', said)}
+    assert [word[0] for word in told[600]] == ['1'] * 5, ('gone after one blow', told[600])
+    assert told[900] == ['0:8'] * 5, told[900]
+    return 'five soldiers with a mace stay until they are beaten'
+
+
+def bag(args, root):
+    """Link has all the bombs and arrows that he can carry. More of them stay at his feet, with the sign, and are his once he has used some"""
+    said = play(args, root, 'bag', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '430 give Bombs 0 8', '431 give ArrowQuiver 0', '432 give Arrows 0 80',
+                                    '433 rules sees bag.Bombs bag.Arrows #oItem_Bombs #oItem_Arrows #oInventoryFull', '450 rules thing Bombs 0 0 1', '600 give Bombs 0 -2',
+                                    '700 rules thing Arrows 6 0 1', '850 give Arrows 0 -2'], 950)
+    row, _ = seen(said)
+    full, used = [float(word) for word in row[595]], [float(word) for word in row[690]]
+    assert full == [8, 80, 1, 0, 1], ('the bombs are gone', full)
+    assert used == [7, 80, 0, 0, 0], ('the bombs do not come along', used)
+    full, used = [float(word) for word in row[845]], [float(word) for word in row[940]]
+    assert full == [7, 80, 0, 1, 1], ('the arrows are gone', full)
+    assert used == [7, 79, 0, 0, 0], ('the arrows do not come along', used)
+    return 'bombs and arrows wait at his feet until there is room'
+
+
+def pile(args, root):
+    """Link runs through twelve rupees, three hearts and two jars of magic, and every answer takes 0.3 seconds longer. None of it lies there again behind him"""
+    things = [f'44{i} rules thing {what} {30 + 12 * i} 4 1' for i, what in enumerate(('Heart', 'Magic', 'Heart', 'Magic', 'Heart'))]
+    things += [f'45{i % 8} rules thing Rupee {24 + 5 * i} 0 1' for i in range(12)]
+    said = play(args, root, 'pile', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 place 48 128 1', '430 call HealthAdd -5 0', '431 call MagicAdd -40', *things,
+                                     '435 rules sees bag.Rupee oHUD.AddRupees #oItem_Rupee #oItem_Heart #oItem_Magic bag.Heart bag.Magic oLink.x', '458 call NovaOpen_Late 18',
+                                     '470 rules hold right', '560 rules hold none'], 760)
+    row, _ = seen(said)
+    before, after = [float(word) for word in row[465]], [float(word) for word in row[750]]
+    assert before[2:5] == [12, 3, 2], before
+    assert after[7] - before[7] > 110, ('he did not run through', after)
+    assert after[2:5] == [0, 0, 0], ('left behind: rupees, hearts, magic', after[2:5])
+    assert after[0] + after[1] == 12 and after[5] - before[5] == 3 and after[6] > before[6], ('not all of it is his', after)
+    return 'twelve rupees, three hearts and two jars of magic are his at the other end'
+
+
+TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'mace': mace, 'bag': bag, 'pile': pile}
 
 
 def main():

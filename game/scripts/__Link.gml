@@ -2332,7 +2332,7 @@ function CheckItems(){
 					var _Amount = global.ItemData[ItemInst.Class].Type == ItemType.Inv_Chrg ? ItemInst.Amount : max(ItemInst.Amount, 1);
 					var _GetDialogue = ItemInst.Get_ShowDialogue && Item_GetDialogueClass(ItemInst.Class) && ItemInst.From != ItemFrom.Inventory && State != LinkState.Star && State != LinkState.SwordSpin;
 
-					if(global.NovaOpenGame != undefined && ItemInst.From != ItemFrom.Inventory){
+					if(global.NovaOpenGame != undefined && ItemInst.From != ItemFrom.Inventory && NovaOpen_Fits(ItemInst, _Amount)){
 						NovaOpen_Pick(ItemInst, _Amount);
 						break;
 					}

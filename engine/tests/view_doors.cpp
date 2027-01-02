@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "view/borders.h"
@@ -10,11 +11,13 @@
 #include "view/door_frames.h"
 #include "view/door_leaves.h"
 #include "view/jails.h"
+#include "view/paint_box.h"
 #include "view/parapets.h"
 #include "view/posts.h"
 #include "view/props.h"
 #include "view/rails.h"
 #include "view/rims.h"
+#include "view/wall_styles.h"
 #include "view_bodies.h"
 
 using namespace beyond;
@@ -44,6 +47,52 @@ void test_frames() {
     piers.tell("piers beside its doors", 1200);
     lintels.tell("lintels over them", 1200);
     check(piers.free && lintels.free, "and between them the way is free");
+}
+
+// How much light a corner gives back, from 0 to 1
+double shown(const Corner& corner, const Pixels& box) {
+    const size_t at = static_cast<size_t>(corner.u - Props::kOnCanvas) * 4;
+    const double light = (corner.colour >> 16 & 255) / 255.0;
+    const auto part = [&](size_t channel) {
+        const double value = box.rgba[at + channel] / 255.0 * light;
+        return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * part(0) + 0.7152 * part(1) + 0.0722 * part(2);
+}
+
+// One finds a door because its frame stands out from the wall that it is in. In a dark room it is of the very stone of that wall, and so is what is left around a hole.
+void test_contrast() {
+    constexpr int kSand = 6;
+    constexpr double kMore = 1.5, kLess = 0.67;
+    const Pixels box = PaintBox::picture();
+    const auto piers = [](const DoorFrame& frame) { return build(true, [&](Modeller& to) { build_door_piers(to, frame); }); };
+    const auto middle = [&](const Corners& corners) {
+        std::vector<double> lights;
+        for (const Corner& corner : corners) lights.push_back(shown(corner, box));
+        std::nth_element(lights.begin(), lights.begin() + static_cast<std::ptrdiff_t>(lights.size() / 2), lights.end());
+        return lights[lights.size() / 2];
+    };
+    const auto is_of_wall = [](const Corners& corners, int kind) {
+        return std::all_of(corners.begin(), corners.end(), [&](const Corner& corner) {
+            const int colour = static_cast<int>(corner.u - Props::kOnCanvas) / PaintBox::kField;
+            return colour == PaintBox::of_wall(kind, 0) || colour == PaintBox::of_wall(kind, own_tone(kind, 2));
+        });
+    };
+    double least = 9, most = 0;
+    bool same = true;
+    for (int at = 0; at < kFloorKinds * 4; at++) {
+        DoorFrame lit{at / 4, DoorLook::kFramed, false, kSides[at % 4]}, dark = lit, hole = lit;
+        if (!kOfTheWall[lit.kind]) continue;
+        dark.dark = true;
+        hole.look = DoorLook::kBlown;
+        same = same && is_of_wall(piers(dark), lit.kind) && is_of_wall(piers(hole), lit.kind);
+        const double times = middle(piers(lit)) / middle(piers(dark));
+        if (lit.kind == kSand && lit.side != WallFrame::kSouth) most = std::max(most, times);
+        else least = std::min(least, times);
+    }
+    check(least > kMore, "a frame gives back " + std::to_string(least) + " times as much light as the stone of its wall");
+    check(most < kLess, "and in the pale wall over the sand " + std::to_string(most) + " times");
+    check(same, "in a dark room it is of that stone, and so is what is left around a hole");
 }
 
 // A pair of narrow, dressed jambs under the peaks. The old rubble reached over four pixels into the room
@@ -255,6 +304,7 @@ void test_rims() {
 
 int main() {
     test_frames();
+    test_contrast();
     test_rock_door();
     test_leaves();
     test_lock();

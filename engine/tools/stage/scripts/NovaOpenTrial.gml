@@ -73,12 +73,13 @@ function NovaOpen_LateAnswer() {
     return answer;
 }
 
-// "call NovaOpen_Foes": five stand around Link and wait for him
+// "call NovaOpen_Foes oEnemy_Popo": five of a kind stand around Link and wait for him
 global.NovaOpenFoes = [];
-function NovaOpen_Foes() {
+function NovaOpen_Foes(name) {
+    var kind = asset_get_index(string_replace_all(name, " ", "_")); // the stage takes the lines out of a word
     var at = [[-64, -40], [64, -40], [-64, 40], [64, 40], [0, -64]];
     for (var i = 0; i < array_length(at); i++) {
-        var one = instance_create_layer(oLink.x + at[i][0], oLink.y + at[i][1], "Objs_Upper", oEnemy_Popo, {FloorLevel: UPPER, RoomIndex: oLink.RoomIndex, SectionID: 0, ItemHolding: -1});
+        var one = instance_create_layer(oLink.x + at[i][0], oLink.y + at[i][1], "Objs_Upper", kind, {FloorLevel: UPPER, RoomIndex: oLink.RoomIndex, SectionID: 0, ItemHolding: -1});
         with (one) {
             State = EnemyState.Stunned;
             StunCounter = 100000;
@@ -98,6 +99,14 @@ function NovaOpen_Strike() {
             if (i == 4) Enemy_UpdateState(EnemyState.Frozen);
             Enemy_Hit_KnockBack(false, i == 4 ? 1 : Energy);
         }
+    }
+}
+
+// "call NovaOpen_Scratch": one of them is hit a little
+function NovaOpen_Scratch() {
+    with (global.NovaOpenFoes[0].foe) {
+        global.NovaOpenFoes[0].spot = NovaVital.spot;
+        Enemy_Hit_KnockBack(false, 1);
     }
 }
 

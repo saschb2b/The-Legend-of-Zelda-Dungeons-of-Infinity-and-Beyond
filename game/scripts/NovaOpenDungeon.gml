@@ -9,7 +9,7 @@ enum NovaOpenField { Available, State, Run, Term, Host, Nearby, Location, Keys, 
 
 function NovaOpen_Start(row, willing, team = false) {
     if (!beyond_open_enter(row, willing)) return false;
-    global.NovaOpenGame = {kept: undefined, pending: undefined, sale: undefined, pickups: [], room: -1, regions: {}, row: row, team: team, willing: willing, matching: false, leaving: false, delivered: 0, victory: false, completed: false};
+    global.NovaOpenGame = {kept: undefined, pending: undefined, sale: undefined, pickups: [], had: {}, room: -1, regions: {}, row: row, team: team, willing: willing, matching: false, leaving: false, delivered: 0, victory: false, completed: false};
     return true;
 }
 
@@ -99,25 +99,24 @@ function NovaOpen_Request(kind, spot, thing = noone, item = 0, amount = 0, price
     return true;
 }
 
+// Whether he can carry it. What the host has given once it does not give again, so it is only asked for what the bag then takes
 function NovaOpen_Fits(thing, amount) {
-    if (thing.Class == ItemClass.Treasure || global.ItemData[thing.Class].Type == ItemType.Pickup) return true;
-    var slot = Inventory_FindAvailableSlot(thing.Class, thing.Index, amount);
-    return slot[0] >= 0 && slot[1] >= 0;
+    var kind = thing.Class, type = global.ItemData[kind].Type;
+    if (kind == ItemClass.Arrows && type == ItemType.Pickup) return global.Inventory.ItemData[kind].Amount[0] < Inventory_MaxAmount(kind); // with a quiver
+    if (kind == ItemClass.Treasure || type == ItemType.Pickup) return true;
+    var slot = Inventory_FindAvailableSlot(kind, thing.Index, amount);
+    if (slot[0] < 0 || slot[1] < 0) return false;
+    return (type != ItemType.Inv_Stk && type != ItemType.Inv_NoStk) || global.Inventory.Bags[slot[0]].Slots[slot[1]].Amount < Inventory_MaxAmount(kind, thing.Index);
 }
 
+// Only for what fits. Anything else stays where it is, and the game says so as it always does
 function NovaOpen_Pick(thing, amount) {
-    if (!NovaOpen_Fits(thing, amount)) return;
     if (!variable_instance_exists(thing, "NovaSource")) thing.NovaSource = NovaOpen_Spot(thing);
-    if (thing.Class == ItemClass.Rupee || thing.Class == ItemClass.Heart) {
-        var game = global.NovaOpenGame;
-        if (game.leaving || game.room != NovaOpen_Room() || beyond_open_info(NovaOpenField.State) != 1) return;
-        if (game.pending == undefined && !array_length(game.pickups)) {
-            NovaOpen_Take(thing, amount);
-            return;
-        }
-        for (var i = 0; i < array_length(game.pickups); i++) if (game.pickups[i].thing == thing) return;
-        if (array_length(game.pickups) >= 16) return;
-        array_push(game.pickups, {thing: thing, amount: amount});
+    if (thing.Class == ItemClass.Rupee || thing.Class == ItemClass.Heart || thing.Class == ItemClass.Magic) {
+        var game = global.NovaOpenGame, asked = game.pending == undefined || game.pending.pickup == undefined ? [] : game.pending.pickup;
+        if (game.leaving || game.room != NovaOpen_Room() || beyond_open_info(NovaOpenField.State) != 1 || array_length(game.pickups) >= 64) return;
+        for (var i = 0; i < array_length(asked); i++) if (asked[i].thing == thing) return; // he has left and come back before the answer
+        array_push(game.pickups, {thing: thing, kind: thing.Class, index: thing.Index, amount: amount, sound: thing.Get_Sound, spot: thing.NovaSource});
         instance_deactivate_object(thing);
         return;
     }
@@ -125,25 +124,35 @@ function NovaOpen_Pick(thing, amount) {
     NovaOpen_Request(kind, thing.NovaSource, thing, thing.Class + 256 * max(0, thing.Index), amount);
 }
 
-function NovaOpen_Take(thing, amount) {
-    var spot = thing.NovaSource;
-    // Match the host's reach. A waiting drop out of range stays on the floor.
-    if (point_distance(round(x - global.CurrentRoomX), round(y - global.CurrentRoomY), spot mod 2048, floor(spot / 2048)) > 48) return;
-    // Rupee colours are denominations of the same currency.
-    if (!NovaOpen_Request(NovaOpenAct.Drop, spot, noone, thing.Class, amount)) return;
-    global.NovaOpenGame.pending.pickup = {kind: thing.Class, index: thing.Index, sound: thing.Get_Sound};
-    instance_destroy(thing);
-}
+function NovaOpen_Mark(where, one) { return string(where) + ":" + string(one.kind) + ":" + string(one.spot); }
 
-// Set aside everything touched together, even though only one request can travel
-// at a time. Unsent items wake with the room if the player leaves before their turn.
+// Only one request travels at a time, and a pile has many rupees. So everything that Link has touched in the meantime goes in the next one, under the name of
+// whatever lies nearest to him. Until the answer it sleeps, and what has not gone when he leaves the room wakes with it
 function NovaOpen_Collect() {
-    var game = global.NovaOpenGame;
-    while (game.pending == undefined && array_length(game.pickups) > 0) {
-        var entry = array_shift(game.pickups), thing = entry.thing;
-        instance_activate_object(thing);
-        if (instance_exists(thing) && thing.Get_WhenLinkCollides && !thing.ShopItem) NovaOpen_Take(thing, entry.amount);
+    var game = global.NovaOpenGame, waiting = game.pickups, goes = [], face = undefined, nearest = 48, sum = 0; // pixels: so far the host reaches
+    if (game.pending != undefined) return;
+    for (var i = 0; i < array_length(waiting); i++) {
+        var one = waiting[i];
+        if (game.had[$ NovaOpen_Mark(game.room, one)] != undefined) { // the same thing once more pays nothing
+            instance_activate_object(one.thing);
+            instance_destroy(one.thing);
+            continue;
+        }
+        var far = point_distance(round(x - global.CurrentRoomX), round(y - global.CurrentRoomY), one.spot mod 2048, floor(one.spot / 2048));
+        if (far <= nearest) {
+            nearest = far;
+            face = one;
+        }
+        array_push(goes, one);
     }
+    game.pickups = [];
+    for (var i = 0; i < array_length(goes); i++) {
+        if (face == undefined) instance_activate_object(goes[i].thing); // he has run on without them
+        else if (goes[i].kind == face.kind) sum += goes[i].amount; // rupee colours are denominations of the same currency
+    }
+    if (face == undefined) return;
+    if (NovaOpen_Request(NovaOpenAct.Drop, face.spot, noone, face.kind, min(sum, 9999))) game.pending.pickup = goes;
+    else game.pickups = goes;
 }
 
 // Called in the hero's turn. The game still supplies the pickup, animation and sound.
@@ -158,11 +167,16 @@ function NovaOpen_Deliver() {
         return;
     }
     if (pending.kind == NovaOpenAct.Won) game.completed = answer == 1;
-    // The local picture is gone. Only a receipt can pay, even across a doorway.
-    var pickup = pending.pickup;
-    if (pickup != undefined) {
-        if (answer == 1 && Item_Get(pickup.kind, pickup.index, pending.amount)) {
-            if (pickup.sound != noone) audio_play_sound(pickup.sound, 1, false);
+    // Only a receipt can pay, even across a doorway. What the host has not given lies there again
+    if (pending.pickup != undefined) {
+        for (var i = 0; i < array_length(pending.pickup); i++) {
+            var one = pending.pickup[i];
+            if (answer == 1 || pending.where == NovaOpen_Room()) instance_activate_object(one.thing);
+            if (answer < 0) continue;
+            instance_destroy(one.thing);
+            game.had[$ NovaOpen_Mark(pending.where, one)] = true;
+            Item_Get(one.kind, one.index, one.amount);
+            if (i == 0 && one.sound != noone) audio_play_sound(one.sound, 1, false); // one for all of them, as in the game itself
             game.delivered++;
         }
         return;
@@ -270,6 +284,14 @@ function NovaOpen_Falls() {
     NovaVital.last = 0;
 }
 
+// Who has to fall before a room is cleared. A chicken does not fight, and out of an emitter there always comes another one
+function NovaOpen_Counts(kind) { return Enemy_GoodForSpecialAttack(kind) && !Enemy_IsBoss(kind) && kind != oEnemy_Chicken && kind != oEnemy_Kyameron_Moving; }
+
+function NovaOpen_IsEmpty(room_index) {
+    with (oEnemy) if (RoomIndex == room_index && NovaOpen_Counts(object_index)) return false;
+    return true;
+}
+
 function NovaOpen_Encounter() {
     var game = global.NovaOpenGame, here = global.CurrentRoomIndex, key = string(game.room);
     var place = game.regions[$ key], pack = beyond_open_info(NovaOpenField.Pack);
@@ -293,15 +315,15 @@ function NovaOpen_Encounter() {
         place.blows = [];
         place.hit = false;
         place.reported = false;
-        if (array_length(NovaPartyFoes_Kinds(here)) == 0) {
+        if (NovaOpen_IsEmpty(here)) {
             for (var i = 0; i < array_length(place.kinds); i++) NovaPartyFoes_Come(here, global.CurrentRoom, place.kinds[i]);
         }
     }
     NovaOpen_Combat(place);
     if (place.hit && !place.reported) place.reported = NovaOpen_Request(NovaOpenAct.Hit, 0);
     if (beyond_open_info(NovaOpenField.Cleared)) {
-        with (oEnemy) if (RoomIndex == here && !Enemy_IsBoss(object_index) && Enemy_GoodForSpecialAttack(object_index)) instance_destroy();
-    } else if (place.reported && array_length(NovaPartyFoes_Kinds(here)) == 0) NovaOpen_Request(NovaOpenAct.Clear, 0);
+        with (oEnemy) if (RoomIndex == here && NovaOpen_Counts(object_index)) instance_destroy();
+    } else if (place.reported && NovaOpen_IsEmpty(here)) NovaOpen_Request(NovaOpenAct.Clear, 0);
 }
 
 function NovaOpen_Hit() {
