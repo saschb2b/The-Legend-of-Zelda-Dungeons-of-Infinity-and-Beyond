@@ -211,11 +211,12 @@ void delays(int a, int b, int c, int host, int first, int second, int third, int
     }
 }
 
-void coming_back(bool one_way) {
+// `slow`: so many ticks the devices of the guests need to take a copy over. They neither hear nor say anything then
+void coming_back(bool one_way, int slow = 0) {
     Line lines[4];
     std::unique_ptr<Packets> side[4];
     side[0] = std::make_unique<Packets>(std::make_unique<End>(lines[1], 0), true, 0);
-    int copies[4]{};
+    int copies[4]{}, busy[4]{};
     bool was_away = false, returned = false, caught = false, waited[4]{};
     uint32_t first = 0;
     for (int tick = 0; tick < 2400; ++tick) {
@@ -229,7 +230,7 @@ void coming_back(bool one_way) {
         if (tick == 1100) check(side[0]->frame() > first + 70, "the others did not wait for the missing guest");
         (one_way ? lines[2].deaf : lines[2].quiet) = (tick >= 900 && tick < 1100) || tick >= 1600;
         for (int i = 0; i < 4; ++i) {
-            if (!side[i]) continue;
+            if (!side[i] || tick < busy[i]) continue;
             // While the third copy is on its way, the host stops for two seconds.
             if (!i && tick >= 342 && tick < 462) continue;
             auto& game = *side[i];
@@ -243,6 +244,8 @@ void coming_back(bool one_way) {
             if (game.has_game()) {
                 game.take_game();
                 copies[i]++;
+                busy[i] = tick + slow;
+                if (slow) continue;
             }
             do {
                 if (!game.ready()) break;
@@ -432,6 +435,30 @@ void outfits(bool defer) {
         check(!host.share_outfit(true, Block(size)) && !host.outfit(0), "reject any other sheet size");
     play(90);
     check(!viewer.outfit(0) && !side[2]->outfit(0), "the host has stopped sharing");
+}
+
+// The host waits for the first buttons of whoever has a new copy and says nothing until then. So the guest must not wait for a word of the host, at the beginning and later on
+void slow_copy(int ticks) {
+    Line line;
+    Packets host(std::make_unique<End>(line, 0), true, 0), guest(std::make_unique<End>(line, 1), false, 0);
+    int copies = 0, busy = 0;
+    for (; line.tick < 3600 && (copies < 2 || guest.frame() < 200); ++line.tick) {
+        host.step(line.tick / 60.0);
+        if (host.wants_game()) host.give_game(Block(280000, 11));
+        if (host.ready()) {
+            host.finish({});
+            if (host.frame() == 100) host.resend_game();
+        }
+        if (line.tick < busy) continue;
+        guest.step(line.tick / 60.0);
+        if (guest.has_game()) {
+            guest.take_game();
+            ++copies;
+            busy = line.tick + ticks;
+        } else if (guest.ready()) guest.finish({});
+    }
+    check(!host.gone() && !guest.gone() && copies == 2 && guest.frame() == 200, "a device that needs " + std::to_string(ticks) + " ticks for a copy: " +
+        std::to_string(copies) + " copies, step " + std::to_string(guest.frame()));
 }
 
 void slow_start() {
@@ -758,6 +785,9 @@ int main() {
     delays(130, 0, 0, 8, 8, 0, 0, 2);
     coming_back(false);
     coming_back(true);
+    coming_back(false, 90);
+    coming_back(true, 90);
+    for (int ticks : {24, 36, 120, 900}) slow_copy(ticks);
     late_wake();
     outfits(false);
     outfits(true);

@@ -98,7 +98,7 @@ Use one meeting for the life of the program. Step it every picture with time in 
 
 The host keeps one wire per guest. Place 0 belongs to the host and places 1 to 3 can hold guests. A knock takes the lowest free place. Its visit number changes even when a new guest has the previous name. Each wire has its own queue, clock and relay status. When a guest leaves, the wire closes and the place stays marked as gone until the session calls `part`. The old wire cannot reach a new guest in that place. Everybody else keeps their place.
 
-With several guests the others play on after one second of silence on one line. A guest who can still send but hears nothing asks whether the host is there. The host waits for buttons again before counting that guest as back and sending a fresh copy.
+With several guests the others play on after one second of silence on one line. A guest who can still send but hears nothing asks whether the host is there. The host waits for buttons again before counting that guest as back and sending a fresh copy. After a copy the host says nothing until the first buttons come. So a guest who has just taken one sends them at once and does not ask, however long this device needed.
 
 During play a line closes after ten seconds of silence. While a new copy of the game is arriving, and in its first two seconds of play, the wire allows up to thirty seconds of silence. A page that waits for shaders takes no steps, but it steps the meeting, so the line stays. Whoever waits for such a program reads the same as when the line is silent. After two minutes the other one counts as gone. The host can play on alone. The guest returns to the main menu. An earlier notice from the service that the other player has left can end the wait sooner.
 
