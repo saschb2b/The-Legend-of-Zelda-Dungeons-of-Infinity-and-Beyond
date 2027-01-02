@@ -552,6 +552,44 @@ void busy_receipts() {
     check(bulk == 2 && buyer.answer() == 1 && !buyer.answer(), "one multipart view delivers the receipt within three steps");
 }
 
+// A fight of four who strike all the time, 67 ms apart. The host has a copy on its way in almost every step, and whatever reaches it meanwhile has its turn right after that.
+// One of them once got a single stroke through in a minute, and no chest opened for them either.
+void busy_fight() {
+    struct Mail { Id from, to; Packet bytes; };
+    constexpr unsigned kWay = 4;
+    Lobby lobby;
+    std::array<Peer, 4> players;
+    for (Id i = 1; i <= players.size(); ++i) lobby.join(i, true);
+    for (Id i = 1; i <= players.size(); ++i) {
+        players[i - 1].require_all_backups();
+        players[i - 1].notice(lobby, i);
+    }
+    std::array<std::vector<Mail>, kWay + 1> transit;
+    std::array<unsigned, 4> asked{}, strokes{}, longest{};
+    unsigned waited = 0, answers = 0;
+    for (unsigned tick = 0; tick < 60 * kSecond; ++tick) {
+        for (auto& letter : std::exchange(transit[tick % transit.size()], {})) players[letter.to - 1].receive(letter.from, letter.bytes);
+        for (Id who = 1; who <= players.size(); ++who) {
+            auto& peer = players[who - 1];
+            auto& since = asked[who - 1];
+            if (peer.answer()) {
+                longest[who - 1] = std::max(longest[who - 1], tick - since);
+                waited += tick - since;
+                ++answers;
+            }
+            if (peer.ask({Act::kHit, 0, kRooms, who, 65535 * 256, 1, 1})) since = tick, ++strokes[who - 1];
+            peer.step({kRooms, 40 + who, 40});
+            for (auto& mail : peer.outgoing) transit[(tick + kWay) % transit.size()].push_back({who, mail.first, std::move(mail.second)});
+            peer.outgoing.clear();
+        }
+    }
+    std::printf("strokes of four, 67 ms apart: %u answers after %.1f steps, of each of them %u %u %u %u\n",
+        answers, static_cast<double>(waited) / answers, strokes[0], strokes[1], strokes[2], strokes[3]);
+    for (Id who = 1; who <= players.size(); ++who) {
+        check(std::max(longest[who - 1], 60 * kSecond - asked[who - 1]) <= 6 * kWay + 6, "every stroke has its turn");
+    }
+}
+
 void simultaneous() {
     Lobby lobby;
     std::array<Peer, kSeats> players;
@@ -652,6 +690,7 @@ int main() {
     one_key();
     group_boss();
     simultaneous();
+    busy_fight();
     public_receipts();
     sleeping_successor();
     moving_receipt();

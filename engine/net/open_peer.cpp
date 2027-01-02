@@ -73,6 +73,7 @@ bool Peer::notice(const Membership& service, Id local) {
     loaded_.clear();
     received_.clear();
     acted_.clear();
+    asked_meanwhile_.clear();
     receipts_.clear();
     state_ = {};
     room_ = {};
@@ -158,6 +159,7 @@ void Peer::receive(Id from, const Packet& packet) {
         base_ = std::move(sent_);
         base_digest_ = digest_;
         sent_.clear();
+        for (const auto& request : std::exchange(asked_meanwhile_, {})) apply(request.first, request.second);
         return;
     }
     if (retiring_) return;
@@ -173,7 +175,10 @@ void Peer::receive(Id from, const Packet& packet) {
         }
     } else if (kind == Kind::kRequest) {
         const Action action{static_cast<Act>(in.get()), in.get(), in.get(), in.get(), in.get(), in.get(), in.get()};
-        if (in.done() && action.kind < Act::kCount) apply(from, action);
+        if (!in.done() || action.kind >= Act::kCount) return;
+        // A busy fight has a copy on its way almost all the time. Whoever had to hit the moment between two of them waited for seconds
+        if (waiting_) asked_meanwhile_[from] = action;
+        else apply(from, action);
     }
 }
 

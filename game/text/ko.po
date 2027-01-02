@@ -3137,6 +3137,11 @@ msgctxt "menus.updates.preview"
 msgid "Pre-release"
 msgstr "사전 출시판"
 
+#. On the separate page for Dungeons of Infinity and Beyond, above the translators.
+msgctxt "menus.credits.github"
+msgid "Thank you to everyone who contributes on GitHub!"
+msgstr "GitHub에서 기여해 주시는 모든 분께 감사드립니다!"
+
 #. The heading above those who have translated the game
 msgctxt "menus.credits.translation"
 msgid "Translation"
@@ -3184,8 +3189,8 @@ msgstr "제작 도구"
 
 #. The people behind the game. Names stay as they are
 msgctxt "menus.credits.tiled"
-msgid "by Thorbjorn Lindeijer"
-msgstr "제작: Thorbjorn Lindeijer"
+msgid "by {name}"
+msgstr "제작: {name}"
 
 #. The people behind the game. Names stay as they are
 msgctxt "menus.credits.libraries"
@@ -3194,13 +3199,13 @@ msgstr "추가 라이브러리"
 
 #. The people behind the game. Names stay as they are
 msgctxt "menus.credits.input"
-msgid "Input by Juju Adams"
-msgstr "Input: Juju Adams"
+msgid "Input by {name}"
+msgstr "Input: {name}"
 
 #. The people behind the game. Names stay as they are
 msgctxt "menus.credits.xzip"
-msgid "Xzip by XGASoft"
-msgstr "Xzip: XGASoft"
+msgid "Xzip by {name}"
+msgstr "Xzip: {name}"
 
 #. The people behind the game. Names stay as they are
 msgctxt "menus.credits.assets"
@@ -3212,15 +3217,10 @@ msgctxt "menus.credits.thanks"
 msgid "Special Thanks to"
 msgstr "특별히 감사한 분들"
 
-#. The people behind the game. Names stay as they are
-msgctxt "menus.credits.staff"
-msgid "Discord Staff"
-msgstr "Discord 운영진"
-
-#. Goes on with "Discord Staff" above it. The space at its beginning says so
-msgctxt "menus.credits.community"
-msgid " & Community"
-msgstr " 및 커뮤니티"
+#. The group thanked at the top of Special Thanks and in About. One line.
+msgctxt "menus.credits.discord"
+msgid "Discord Staff & Community"
+msgstr "Discord 운영진 및 커뮤니티"
 
 #. The last words of the author of the original game, in two lines
 msgctxt "menus.credits.goodbye.1"
@@ -5837,9 +5837,10 @@ msgctxt "options.credits"
 msgid "Credits"
 msgstr "제작진"
 
+#. Under Credits in About. One short line inviting the player to open the full list.
 msgctxt "options.credits.help"
-msgid "The people behind Dungeons of Infinity."
-msgstr "Dungeons of Infinity를 만든 사람들입니다."
+msgid "Read the full credits."
+msgstr "전체 제작진을 확인합니다."
 
 msgctxt "options.about.device"
 msgid "This device"
@@ -6330,13 +6331,15 @@ msgctxt "options.tabs.6"
 msgid "About"
 msgstr "정보"
 
+#. The original game and its author, on one line below the names on the About tab.
 msgctxt "options.about"
-msgid ""
-"Based on Dungeons of Infinity {version}\n"
-"by Justin Bohemier"
-msgstr ""
-"Dungeons of Infinity {version} 기반\n"
-"원작: Justin Bohemier"
+msgid "Original game by Justin Bohemier (version {version})"
+msgstr "원작: Justin Bohemier (버전 {version})"
+
+#. Above the names from the original Dungeons of Infinity. Keep the title of that game.
+msgctxt "options.about.thanks"
+msgid "Thank you for making Dungeons of Infinity possible!"
+msgstr "Dungeons of Infinity를 가능하게 해 주신 모든 분께 감사드립니다!"
 
 #. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep"

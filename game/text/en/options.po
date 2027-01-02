@@ -903,8 +903,9 @@ msgid "Check for a newer version and read what changed."
 msgctxt "options.credits"
 msgid "Credits"
 
+#. Under Credits in About. One short line inviting the player to open the full list.
 msgctxt "options.credits.help"
-msgid "The people behind Dungeons of Infinity."
+msgid "Read the full credits."
 
 msgctxt "options.about.device"
 msgid "This device"
@@ -1296,10 +1297,13 @@ msgid "Accessibility"
 msgctxt "options.tabs.6"
 msgid "About"
 
+#. The original game and its author, on one line below the names on the About tab.
 msgctxt "options.about"
-msgid ""
-"Based on Dungeons of Infinity {version}\n"
-"by Justin Bohemier"
+msgid "Original game by Justin Bohemier (version {version})"
+
+#. Above the names from the original Dungeons of Infinity. Keep the title of that game.
+msgctxt "options.about.thanks"
+msgid "Thank you for making Dungeons of Infinity possible!"
 
 #. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep"

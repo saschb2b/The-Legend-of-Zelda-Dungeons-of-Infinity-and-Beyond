@@ -3372,6 +3372,11 @@ msgctxt "menus.updates.preview"
 msgid "Pre-release"
 msgstr "Тестовая"
 
+#. On the separate page for Dungeons of Infinity and Beyond, above the translators.
+msgctxt "menus.credits.github"
+msgid "Thank you to everyone who contributes on GitHub!"
+msgstr "Спасибо всем, кто участвует в проекте на GitHub!"
+
 #. The heading above those who have translated the game
 msgctxt "menus.credits.translation"
 msgid "Translation"
@@ -3419,8 +3424,8 @@ msgstr "Создано с помощью"
 
 #. The people behind the game. Names stay as they are
 msgctxt "menus.credits.tiled"
-msgid "by Thorbjorn Lindeijer"
-msgstr "от Thorbjorn Lindeijer"
+msgid "by {name}"
+msgstr "от {name}"
 
 #. The people behind the game. Names stay as they are
 msgctxt "menus.credits.libraries"
@@ -3429,13 +3434,13 @@ msgstr "Дополнительные библиотеки"
 
 #. The people behind the game. Names stay as they are
 msgctxt "menus.credits.input"
-msgid "Input by Juju Adams"
-msgstr "Input от Juju Adams"
+msgid "Input by {name}"
+msgstr "Input от {name}"
 
 #. The people behind the game. Names stay as they are
 msgctxt "menus.credits.xzip"
-msgid "Xzip by XGASoft"
-msgstr "Xzip от XGASoft"
+msgid "Xzip by {name}"
+msgstr "Xzip от {name}"
 
 #. The people behind the game. Names stay as they are
 msgctxt "menus.credits.assets"
@@ -3447,15 +3452,10 @@ msgctxt "menus.credits.thanks"
 msgid "Special Thanks to"
 msgstr "Особая благодарность"
 
-#. The people behind the game. Names stay as they are
-msgctxt "menus.credits.staff"
-msgid "Discord Staff"
-msgstr "Команда Discord"
-
-#. Goes on with "Discord Staff" above it. The space at its beginning says so
-msgctxt "menus.credits.community"
-msgid " & Community"
-msgstr " и сообщество"
+#. The group thanked at the top of Special Thanks and in About. One line.
+msgctxt "menus.credits.discord"
+msgid "Discord Staff & Community"
+msgstr "Команда Discord и сообщество"
 
 #. The last words of the author of the original game, in two lines
 msgctxt "menus.credits.goodbye.1"
@@ -6076,9 +6076,10 @@ msgctxt "options.credits"
 msgid "Credits"
 msgstr "Авторы"
 
+#. Under Credits in About. One short line inviting the player to open the full list.
 msgctxt "options.credits.help"
-msgid "The people behind Dungeons of Infinity."
-msgstr "Люди, создавшие Dungeons of Infinity."
+msgid "Read the full credits."
+msgstr "Посмотреть все титры."
 
 msgctxt "options.about.device"
 msgid "This device"
@@ -6569,13 +6570,15 @@ msgctxt "options.tabs.6"
 msgid "About"
 msgstr "Инфо"
 
+#. The original game and its author, on one line below the names on the About tab.
 msgctxt "options.about"
-msgid ""
-"Based on Dungeons of Infinity {version}\n"
-"by Justin Bohemier"
-msgstr ""
-"На основе Dungeons of Infinity {version}\n"
-"от Justin Bohemier"
+msgid "Original game by Justin Bohemier (version {version})"
+msgstr "Автор оригинальной игры — Justin Bohemier (версия {version})"
+
+#. Above the names from the original Dungeons of Infinity. Keep the title of that game.
+msgctxt "options.about.thanks"
+msgid "Thank you for making Dungeons of Infinity possible!"
+msgstr "Спасибо всем, благодаря кому появилась Dungeons of Infinity!"
 
 #. A phone or a PC that has just been switched to HDR asks this. Whoever does not answer because the picture has gone wrong gets it back as it was
 msgctxt "options.hdr_keep"
