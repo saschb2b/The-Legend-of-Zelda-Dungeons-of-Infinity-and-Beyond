@@ -1,0 +1,1 @@
+- **A room of an open dungeon looks as your friends have left it from the moment you see it.** Enemies whom they had beaten used to stand there and vanish half a second after you came in, keys disappeared before your eyes, and open doors still looked locked.
