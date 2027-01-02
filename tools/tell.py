@@ -1,6 +1,6 @@
 """beyond.py tell: does this view tell a player as much as the flat one, and no more (docs/DIRECTION.md, key `picture`)? Everything that lies or
-stands in a room is measured in the flat picture and in this view at the same step, and every tile of what is dark there. HELP says how, and what
-comes of it."""
+stands in a room is measured in the flat picture and in this view at the same step, and so is every door in its walls and every tile of what is dark
+there. HELP says how, and what comes of it."""
 import functools
 import gzip
 import json
@@ -19,6 +19,14 @@ WIDE, HIGH, TILE = 256, 224, 8  # the flat picture and a tile, in pixels of the 
 FINE = 2                        # pixels for one of these in the pictures that are measured
 RING, LEAST = 10, 30            # what a thing is compared with: the floor so far around it, if it is at least so many pixels
 STANDS = 1.2                    # what stands is so much taller when this view is laid back onto the floor
+OUTWARD = {'Top': (0, -1), 'Bottom': (0, 1), 'Left': (-1, 0), 'Right': (1, 0)}  # the walls in which a door can be, and its way out of the room
+LONG, DEEP = 32, 24             # a door, along its wall and into it
+BESIDE, SOME = 8, 8             # so much of its wall on each side is what it is compared with, and so many rows of it have to be in the picture
+HIDDEN = (8, 9, 10)             # the states of those that nobody sees: still secret, only an illusion of a wall, and behind a curtain of roots
+# Where this view has the frame and the opening of a door, as one looks along its wall: so far out of the room from the foot of that, and so high. In the south
+# it lies on the steps of a low wall, in the north it stands, and at the sides it leans back with the wall, around the lower floor a little less.
+LYING, STANDING = ((-2, 0), (28, 0), (28, 12), (-1, 3)), ((-4, 0), (0, 0), (1, 35), (-4, 35))
+LEANING, LEANING_BELOW = (((-4, 0), (0, 0), (top, 35), (top - 5, 35)) for top in (13, 9))
 DUSK = 4                        # what differs less than this is hardly seen
 MUCH, WORSE = 1, 0.5            # so far from the flat view is told, and with an older picture only if it was so much less there. 1 is twice or half of it
 GLOW = 1.3                      # and so much brighter than everything near it there. The light of a lamp reaches less far, and flames are bright there, too
@@ -36,14 +44,15 @@ WAYS = {'bright': 'Bright here, although everything near it is dark in the flat 
         'another': 'Its drawing says what it does, and here it is another one:'}
 HELP = """  A number says how far the colours of a thing are from those around it: 0 cannot be told from them, 4 hardly, 20 is plain, 50 shines. Of a hole it
   says how much darker than its floor it is, 100 is black.
-  Whoever plays has to find a chest, a pit, blood or a floor that moves as easily as in the flat view, and not what the dark hides there.
+  A door is compared with its wall on both sides, and the side that is more like it counts. One that the flat view hides, too, is left out.
+  Whoever plays has to find a door, a chest, a pit, blood or a floor that moves as easily as in the flat view, and not what the dark hides there.
   It says where to look and no more: a thing may be covered by another, or quiet because its whole area is."""
 
 
 def read(text):
-    """Out of the log of a floor, for every room: where in it the picture begins, the things in the picture, (name, left, top, right, bottom), and
-    the tiles of its maps, by their name."""
-    found = {}
+    """Out of the log of a floor, for every room: where in it the picture begins, the things in the picture, (name, left, top, right, bottom), the
+    tiles of its maps, by their name, and its doors, (wall, whether around the lower floor, status, left, top), if the stage was asked for them."""
+    found, doors = {}, dict(re.findall(rf'^\[stage\] (\d+) ((?:{"|".join(OUTWARD)})(?: below)? status .*)', text, re.M))
     for part in re.split(r'^\[stage\] (?=\d+ seen from )', text, flags=re.M)[1:]:
         step, left, top, things = re.match(r'(\d+) seen from (-?\d+),(-?\d+):(.*)', part).groups()
         maps, rows = {}, []
@@ -56,7 +65,9 @@ def read(text):
                 break
         boxes = [(name, *map(int, box)) for name, *box in re.findall(r'(\w+) (-?\d+),(-?\d+),(-?\d+),(-?\d+);', things)]
         boxes = [box for box in boxes if box[1] < box[3] and box[2] < box[4]]  # the others are nothing, or have not grown yet
-        found[(int(step) - rooms.FIRST - rooms.SHOT) // rooms.EACH] = (int(left), int(top)), boxes, maps
+        ways = [(wall, bool(below), int(status), int(x) - int(left), int(y) - int(top))
+                for wall, below, status, x, y in re.findall(r'(\w+)( below)? status (\d+) light \d+ at (-?\d+),(-?\d+)', doors.get(step, ''))]
+        found[(int(step) - rooms.FIRST - rooms.SHOT) // rooms.EACH] = (int(left), int(top)), boxes, maps, ways
     return found
 
 
@@ -70,6 +81,13 @@ def way_back(size, rim, height):
     wide, tall, away = size[0] / 2, size[1] / 2, AWAY - height * COSINE + half * SINE
     return (wide * across / (FINE * away), -wide * SINE / (FINE * away), wide * (1 - across * WIDE / 2 / away),
             0, tall * (COSINE * down - SINE) / (FINE * away), tall * (1 - (half * COSINE + shift) * down / away), 0, -SINE / (FINE * away))
+
+
+def place(size, rim, x, y, height):
+    """Where a picture of this view of that size has a place of the flat one, so high over the upper floor"""
+    a, b, c, d, e, f, g, h = way_back(size, rim, height)
+    x, y = x * FINE, y * FINE
+    return (a * x + b * y + c) / (g * x + h * y + 1), (d * x + e * y + f) / (g * x + h * y + 1)
 
 
 def laid(picture, rim, is_lower):
@@ -112,7 +130,7 @@ class Room:
     """What there is to know in the flat picture of a room: its things, its holes, and what lies on its floors, each with its name, its box, and the
     tiles if it is made of these."""
 
-    def __init__(self, begin, boxes, maps):
+    def __init__(self, begin, boxes, maps, ways=()):
         self.edge = begin[0] % TILE, begin[1] % TILE  # so much of the first tiles is not in the picture
         places = [(column, row) for row in range(HIGH // TILE + 1) for column in range(WIDE // TILE + 1)]
 
@@ -131,6 +149,12 @@ class Room:
             if not NOBODY.match(name) and not is_away and not any(tile(cover, middle) for cover in COVERS):
                 self.things.append((name, tuple(box), None))
         self.covers = [standing(box) for name, *box in boxes if name == 'oLink' or not NOBODY.match(name) and name not in SIGNS]
+        self.doors = []  # (wall, whether around the lower floor, box)
+        for wall, is_lower, status, left, top in ways:
+            wide, high = (DEEP, LONG) if OUTWARD[wall][0] else (LONG, DEEP)
+            inside = [min(at + size, end) - max(at, 0) for at, size, end in ((left, wide, WIDE), (top, high, HIGH))]
+            if status not in HIDDEN and max(inside) == LONG and min(inside) >= SOME:
+                self.doors.append((wall, is_lower, (left, top, left + wide, top + high)))
         doors = [box for name, *box in boxes if name == 'oDoor']
         painted = {place: tile(name, place) for name in PAINTED for place in places if 'floor' in self.kinds[place] and tile(name, place)}
         def is_spike(place):
@@ -157,6 +181,36 @@ def mask(boxes):
     for left, top, right, bottom in boxes:
         ImageDraw.Draw(whole).rectangle((left * FINE, top * FINE, right * FINE - 1, bottom * FINE - 1), fill=255)
     return whole
+
+
+def in_wall(size, rim, wall, is_lower, box):
+    """White where a picture of this view of that size has a door, or as large a piece of a wall, and black everywhere else"""
+    from PIL import Image, ImageDraw
+    (across, down), whole, ends = OUTWARD[wall], Image.new('L', size), []
+    form, foot = LYING if down > 0 else STANDING if down else LEANING_BELOW if is_lower else LEANING, box[0 if across > 0 else 2 if across else 1 if down > 0 else 3]
+    for along in (box[1] - 1, box[3] + 1) if across else (box[0] - 1, box[2] + 1):
+        places = [(foot + out * (across + down), along, high + LOWER * is_lower) for out, high in form]
+        ends.append([place(size, rim, *((at, other) if across else (other, at)), high) for at, other, high in places])
+    for face in *ends, *([*ends[0][i - 1:i + 1], *ends[1][i - 1:i + 1][::-1]] for i in range(1, len(form))), [ends[0][-1], ends[0][0], ends[1][0], ends[1][-1]]:
+        ImageDraw.Draw(whole).polygon(face, fill=255, outline=255)
+    return whole
+
+
+def from_walls(channels, doors, shape):
+    """How far the colours of each door are from those of the wall beside it, on the side where they are nearer. `shape` says where in the picture a piece of a wall is."""
+    from PIL import ImageChops
+    shapes, far = [shape(*door) for door in doors], []
+    every = functools.reduce(ImageChops.lighter, shapes)
+    for own, (wall, is_lower, (left, top, right, bottom)) in zip(shapes, doors):
+        beside = ((left, top - BESIDE, right, top), (left, bottom, right, bottom + BESIDE)) if OUTWARD[wall][0] else ((left - BESIDE, top, left, bottom), (right, top, right + BESIDE, bottom))
+        sides = [ImageChops.subtract(shape(wall, is_lower, piece), every) for piece in beside]
+        far.append(min((apart(channels, own, side) for side in sides if side.getbbox()), default=0))
+    return far
+
+
+def apart(channels, there, around):
+    """How far the colours of one part of a picture are from those of another. Lightness goes up to 255 and is worth 100. Both ways of colour count as they are."""
+    return math.hypot(*(way_between(channel.histogram(there), channel.histogram(around)) * worth for channel, worth in zip(channels, (100 / 255, 1, 1))))
 
 
 def alike(one, other, box, covers):
@@ -209,10 +263,6 @@ def measure(flat, here, seen):
     storeys = [mask(room.boxes(place for place, kind in room.kinds.items() if kind == storey)) for storey in ('floor', 'lower floor')]
     free = ImageChops.invert(mask(box if tiles or name in SIGNS else standing(box) for name, box, tiles in room.things))
 
-    def plain(channels, there, around):
-        # Lightness goes up to 255 and is worth 100. Both ways of colour count as they are.
-        return math.hypot(*(way_between(channel.histogram(there), channel.histogram(around)) * worth for channel, worth in zip(channels, (100 / 255, 1, 1))))
-
     def lights(channels, *places):
         return [ImageStat.Stat(channels[0], place).mean[0] / 2.55 for place in places]
 
@@ -234,8 +284,14 @@ def measure(flat, here, seen):
             if both[0][1] - both[0][0] > DUSK:  # or nobody sees it in the flat view either
                 found.append((name, box, *(100 * max(1 - (hole + DUSK) / (floor + DUSK), 0) for hole, floor in both), None, is_lower))
             continue
-        found.append((name, box, plain(colours, own, rings[is_lower]), plain(view_colours, own if tiles or name in SIGNS else mask([standing(inside)]), rings[is_lower]),
+        found.append((name, box, apart(colours, own, rings[is_lower]), apart(view_colours, own if tiles or name in SIGNS else mask([standing(inside)]), rings[is_lower]),
                       alike(flat, view, inside, room.covers) if name in SIGNS else None, is_lower))
+    if room.doors:
+        # A wall cannot be laid onto the floor, so they are measured where they stand in this view, at the size of a handheld.
+        small = here.resize((640, 480), Image.LANCZOS)
+        both = (from_walls(colours, room.doors, lambda wall, is_lower, box: mask([box])),
+                from_walls(ImageCms.applyTransform(small, lab).split(), room.doors, functools.partial(in_wall, small.size, room.rim)))
+        found += [('oDoor', box, there, now, None, is_lower) for (_, is_lower, box), there, now in zip(room.doors, *both)]
     has_floor = any('floor' in kind for kind in room.kinds.values())  # over nothing but a pit there is only haze
     return found, glow(colours[0], seen_here(False)[1][0]) if has_floor else {}
 
@@ -255,12 +311,12 @@ def flat_rooms():
     checkouts share them."""
     from PIL import Image
     christmas = '-christmas' * (time.strftime('%d.%m.') == '25.12.')  # on that day the game builds other rooms
-    folder = shared() / f'flat/{rooms.FIRST}-{rooms.EACH}-{rooms.SHOT}-{fingerprint(("game", "engine/tools/stage"))[:12]}{christmas}'
+    folder = shared() / f'flat/{rooms.FIRST}-{rooms.EACH}-{rooms.SHOT}-{fingerprint(("game", "engine/tools/stage"))[:12]}{christmas}-doors'
     notes = folder / 'seen.json.gz'
     with lock('flat'):
         if not notes.exists():
             played, seen = BUILD / 'tell/flat', {}
-            wrong = rooms.unfinished(rooms.gallery((), played, quality=0, ask=('seen',)))
+            wrong = rooms.unfinished(rooms.gallery((), played, quality=0, ask=('seen', 'doors')))
             if wrong:
                 raise Problem('\n'.join(['Not every room could be taken in the flat view:', *wrong]))
             folder.mkdir(parents=True, exist_ok=True)

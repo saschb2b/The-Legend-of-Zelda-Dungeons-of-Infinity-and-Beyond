@@ -89,7 +89,7 @@ def read(text):
     found = {}
     for part in re.split(r'^\[stage\] (?=\d+ seen from )', text, flags=re.M)[1:]:
         step, left, top = map(int, re.match(r'(\d+) seen from (-?\d+),(-?\d+):', part).groups())
-        begin, boxes, maps = next(iter(tell.read(f'[stage] {part}').values()))
+        begin, boxes, maps, _ = next(iter(tell.read(f'[stage] {part}').values()))
         found[step] = left, top, tell.Room(begin, [], maps).rim, boxes
     return found
 
