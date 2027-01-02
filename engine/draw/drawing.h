@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -303,7 +304,12 @@ private:
     std::vector<Sprite> sprites_;
     void extend(Font& font);
     std::string language_;
+#if defined(BEYOND_SDL_FLAT) && defined(__3DS__)
+    // Pending pictures can still request the old alphabet after a change of language.
+    std::shared_ptr<LetterPages> letters_;
+#else
     LetterPages letters_;
+#endif
     std::vector<Font> fonts_;
     std::vector<TileSet> tile_sets_;
     std::vector<Line> lines_;

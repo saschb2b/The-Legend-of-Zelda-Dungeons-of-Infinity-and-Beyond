@@ -30,6 +30,10 @@ struct LetterSheet {
 struct LetterPages {
     std::vector<uint32_t> signs;
     std::vector<uint8_t> pixels, heading, world;
+#if defined(BEYOND_SDL_FLAT) && defined(__3DS__)
+    // Offsets of the packed masks. The short-lived first page keeps its raw pixels.
+    std::vector<size_t> pixel_starts, heading_starts, world_starts;
+#endif
 
     void read(const Archive& pack, const std::string& code, bool pixels_only = false);
     int advance(size_t index, std::string_view sprite) const;
