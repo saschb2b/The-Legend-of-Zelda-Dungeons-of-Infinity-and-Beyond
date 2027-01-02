@@ -50,13 +50,6 @@ Packet Run::checkpoint() const {
             out.put(damage.second);
         }
     }
-    out.put(static_cast<uint32_t>(offers.size()));
-    for (const auto& entry : offers) {
-        out.wide(entry.first);
-        out.put(entry.second.item);
-        out.put(entry.second.quantity);
-        out.put(entry.second.cost);
-    }
     out.put(static_cast<uint32_t>(arenas.size()));
     for (const auto& entry : arenas) {
         out.put(entry.first);
@@ -113,11 +106,6 @@ bool Run::load(const Packet& packet) {
             const auto amount = in.get();
             if (!amount || !room.wounds.emplace(key, amount).second) return false;
         }
-    }
-    for (auto n = in.count(); n && in.good; --n) {
-        const auto place = in.wide();
-        Offer offer{in.get(), in.get(), in.get()};
-        if (!trial.offers.emplace(place, offer).second) return false;
     }
     for (auto n = in.count(kSeats); n && in.good; --n) {
         const auto leader = in.get();

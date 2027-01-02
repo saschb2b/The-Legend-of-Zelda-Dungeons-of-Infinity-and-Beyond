@@ -72,7 +72,6 @@ void rules() {
     check(apply(1, Act::kTorch, 22) && apply(2, Act::kTorch, 23), "light a room together");
     for (Id id : {1u, 2u}) {
         check(apply(id, Act::kChest, 40, 4, 1) && !apply(id, Act::kChest, 40, 4, 1), "private chest");
-        check(!apply(id, Act::kSale, 20, 36, 1, 50), "no credit");
         check(apply(id, Act::kDrop, 31, 40, 60) && !apply(id, Act::kDrop, 31, 40, 60), "private drop");
         check(apply(id, Act::kSale, 20, 36, 1, 50) && !apply(id, Act::kSale, 20, 36, 1, 50), "personal stock");
         check(run.heroes.at(id).purse == 10 && run.heroes.at(id).bag.at(36) == 1, "charged only on delivery");
@@ -83,11 +82,13 @@ void rules() {
     check(run.apply(1, buy) && run.apply(1, buy) && !apply(1, Act::kSale, 24, key, 2, 5) &&
           run.heroes.at(1).purse == 5 && !run.heroes.at(1).bag.count(key) && run.keys[7] == 1 && !run.keys[0],
           "an indexed key sale adds one floor key even with a retry and quantity two");
-    check(!apply(2, Act::kSale, 24, key, 2, 4) && apply(2, Act::kSale, 24, key, 2, 5) &&
-          run.heroes.at(2).purse == 5 && !run.heroes.at(2).bag.count(key) && run.keys[7] == 2,
-          "another buyer pays the original price for one shared key");
-    check(!apply(3, Act::kSale, 24, key, 2, 5) && !apply(1, Act::kSale, 145, 20, 1) && run.keys[7] == 2,
-          "a remote or unaffordable sale cannot add a key");
+    check(apply(2, Act::kSale, 24, key, 2, 2) && run.heroes.at(2).purse == 8 && run.keys[7] == 2,
+          "a coupon lowers the price for one of two buyers");
+    check(!apply(1, Act::kSale, 145, 20, 1) && run.keys[7] == 2, "a remote sale cannot add a key");
+    // Hero 3 found a rupee chest. The host has never heard of that money, or of his shelf without the potion.
+    check(!run.heroes.at(3).purse && apply(3, Act::kSale, 20, 12, 1, 300) && !run.heroes.at(3).purse &&
+          run.heroes.at(3).bag.at(12) == 1 && !apply(3, Act::kSale, 20, 12, 1, 300),
+          "another price, other stock and rupees from a chest buy once");
     check(apply(1, Act::kFall, 0) && apply(2, Act::kHelp, 1) && !apply(3, Act::kHelp, 1), "one rescuer");
     check(apply(1, Act::kHit, 55, 768, 384, 1) && apply(2, Act::kHit, 55, 768, 512, 1), "both hit one enemy");
     View nearby;
