@@ -212,6 +212,30 @@ def shut(args, root):
 
 
 @trial
+def ahead(args, root):
+    """Link goes through a door. While the next room comes into view it is as the others have left it: as at the start, empty, or one enemy less. Or all are back after a minute, and none of
+    them stands where he comes in. Nobody falls, flies back or comes out of a cloud before his eyes"""
+    ways = {'first': (440, []), 'cleared': (440, ['410 call NovaOpen_Elsewhere 27']), 'raid': (440, ['410 call NovaOpen_Raid 27']),
+            'again': (700, ['405 room 27', '420 call NovaOpen_Beat', '660 room 7', '670 call NovaOpen_Minute'])}
+
+    def goes(way):
+        start, rows = ways[way]
+        said = play(args, root, f'ahead-{way}', ['160 floor 3', '165 safe 1', '400 room 7', *rows, f'{start} call NovaOpen_Through 27',
+                                                 *(f'{step} call NovaOpen_Peek 27' for step in range(start + 10, start + 110, 2))], start + 120)
+        return [[int(number) for number in line.split()] for line in re.findall(r'(?m)^\[peek\] (.+)$', said)]
+
+    with ThreadPoolExecutor(4) as pool:
+        peeks = dict(zip(ways, pool.map(goes, ways)))
+    wanted = peeks['first'][-1][2]
+    for way, foes in {'first': wanted, 'cleared': 0, 'raid': wanted - 1, 'again': wanted}.items():
+        travels = [peek for peek in peeks[way] if peek[1]]
+        seen_so = [peek for peek in peeks[way] if peek[0] >= travels[0][0] + 8]
+        assert wanted > 2 and len(travels) > 20 and all(peek[2:4] == [foes, 0] for peek in seen_so), (way, foes, seen_so)
+    assert peeks['again'][-1][4] >= 50, ('too close to the door', peeks['again'][-1])
+    return f'{wanted} enemies, none, {wanted - 1} and {wanted} again, each time before he is through the door'
+
+
+@trial
 def puzzle(args, root):
     """Link steps on the switch of a room, and the host hears of it. Somebody else has stepped on it, or moved a block, before Link comes: the door behind him stays open, and the chest is
     there. Nobody has to solve it a second time"""

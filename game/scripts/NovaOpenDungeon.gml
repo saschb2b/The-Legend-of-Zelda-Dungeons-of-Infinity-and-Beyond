@@ -102,9 +102,9 @@ function NovaOpen_Puzzle(here) {
 // A key block opens in just this room. Keep its mark apart from paired doors.
 function NovaOpen_Block(thing) { return 10000000 + NovaOpen_Spot(thing); }
 
-function NovaOpen_UnlockBlock(thing) {
+function NovaOpen_UnlockBlock(thing, ahead) {
     thing.alarm[0] = 6;
-    audio_play_sound(Sound_DoorUnlock, 1, false);
+    if (!ahead) audio_play_sound(Sound_DoorUnlock, 1, false);
     thing.Unlocked = true;
 }
 
@@ -259,22 +259,18 @@ function NovaOpen_Hand(thing) {
     global.NovaOpenGame.delivered++;
 }
 
-function NovaOpen_Locks() {
+// `ahead`: of the room that he comes to next. What is open there is open without a sound, and what a switch or a torch sets off waits until he is in
+function NovaOpen_Locks(ahead = false) {
     var here = global.CurrentRoomIndex;
     global.Inventory.ItemData[ItemClass.Key].Amount = beyond_open_info(NovaOpenField.Keys);
     if (NovaOpen_KeyIsTaken()) NovaOpen_KeyGoes(here);
-    with (oKeyBlock) if (RoomIndex == here && !Unlocked && beyond_open_route(NovaOpen_Block(id))) NovaOpen_UnlockBlock(id);
-    NovaOpen_Puzzle(here);
-    with (oCastleWallDoor) {
-        if (beyond_open_route(9000000)) Opened = true;
-        else if (Opened) NovaOpen_Request(NovaOpenAct.Breach, 9000000);
-    }
+    with (oKeyBlock) if (RoomIndex == here && !Unlocked && beyond_open_route(NovaOpen_Block(id))) NovaOpen_UnlockBlock(id, ahead);
     with (oDoor) if (RoomIndex == here && ConnectedRoomIndex >= 0) {
         var mark = NovaOpen_Door(id);
         if (beyond_open_route(mark)) {
             if (Status == DoorStatus.Locked && !Unlock) {
                 Unlock = true;
-                audio_play_sound(Sound_DoorUnlock, 1, false);
+                if (!ahead) audio_play_sound(Sound_DoorUnlock, 1, false);
             }
             if (Status == DoorStatus.Secret_Closed) {
                 Status = DoorStatus.Secret_Open;
@@ -283,6 +279,12 @@ function NovaOpen_Locks() {
         } else if (Status == DoorStatus.Secret_Open) {
             NovaOpen_Request(NovaOpenAct.Breach, mark, noone, global.Level.Index * 256 + ConnectedRoomIndex);
         }
+    }
+    if (ahead) return;
+    NovaOpen_Puzzle(here);
+    with (oCastleWallDoor) {
+        if (beyond_open_route(9000000)) Opened = true;
+        else if (Opened) NovaOpen_Request(NovaOpenAct.Breach, 9000000);
     }
     with (oTorch) if (RoomIndex == here && IsSwitch) {
         var mark = NovaOpen_Spot(id);
@@ -297,9 +299,9 @@ function NovaOpen_Locks() {
 function NovaOpen_KeyGoes(here) {
     with (oItem_Treasure) if (RoomIndex == here && ContentsObj == ItemClass.Key && !variable_instance_exists(id, "NovaGranted")) image_index = 1;
     with (oTreasureLarge) if (ContentsObj == ItemClass.Key && Dungeon_GetRoomIndex(x, y) == here && !variable_instance_exists(id, "NovaGranted")) image_index = 1;
-    with (oPickupObj) if (ContentsObj == ItemClass.Key) ContentsObj = -1;
+    with (oPickupObj) if (RoomIndex == here && ContentsObj == ItemClass.Key) ContentsObj = -1;
     with (oEnemy) if (RoomIndex == here && ItemHolding == ItemClass.Key) ItemHolding = -1;
-    with (oItem_Key) if (!ShopItem && SpawnType != ItemSpawnType.Float) instance_destroy();
+    with (oItem_Key) if (!ShopItem && SpawnType != ItemSpawnType.Float && Dungeon_GetRoomIndex(x, y) == here) instance_destroy();
 }
 
 // Of a foe: by what the host knows it. In the first pack everybody meets the same ones at the same places, so their starting point says who they are, also after they have
@@ -318,7 +320,8 @@ function NovaOpen_Foe(place) {
 
 // Starting point or number, kind and pack identify a foe even after it moves.
 // Apply only the part of another player's blow that the local game has not seen yet.
-function NovaOpen_Combat(place) {
+// `ahead`: Link is not there yet. He did not see the blows either, so whoever has fallen is simply gone
+function NovaOpen_Combat(place, ahead) {
     var here = global.CurrentRoomIndex;
     with (oEnemy) if (RoomIndex == here && variable_instance_exists(id, "Reset_StartX") &&
         (Enemy_GoodForSpecialAttack(object_index) || Enemy_CanBeHidden(object_index))) {
@@ -326,13 +329,21 @@ function NovaOpen_Combat(place) {
         var life = NovaVital;
         if (life.last > Energy) NovaOpen_Blow(place, life, life.last - max(0, Energy));
         var lost = NovaOpen_Lost(life, Energy), falls = Energy - lost <= EnemyEnergyConsideredDead;
-        if (lost > 0 && (falls || !NovaOpen_Hides())) {
+        if (lost > 0 && ahead) {
+            if (falls) NovaOpen_Gone(); else Energy -= lost;
+        } else if (lost > 0 && (falls || !NovaOpen_Hides())) {
             if (falls && Enemy_CanBeHidden(object_index)) for (var i = 0; i < 4; i++) alarm[i] = -1; // none of these brings it back while it falls
             Enemy_Hit_KnockBack(false, lost);
         }
         life.last = Energy;
     }
     NovaOpen_Report(place);
+}
+
+// Of a foe whom the others have beaten. Nobody has the key that it carried yet, and the locked door needs it
+function NovaOpen_Gone() {
+    if (ItemHolding == ItemClass.Key) Enemy_DestroySpawnItem(ItemHolding, Size, ItemSpawnType.DropShort, false);
+    instance_destroy();
 }
 
 // How much of `energy` the others have taken from somebody, beyond what this game knows already. The host counts in 1/256 hearts, so a little remains of one's own blows. That is
@@ -384,14 +395,15 @@ function NovaOpen_IsEmpty(room_index) {
     return true;
 }
 
-function NovaOpen_Encounter() {
-    var game = global.NovaOpenGame, here = global.CurrentRoomIndex, key = string(game.room);
+function NovaOpen_Encounter(ahead = false) {
+    var game = global.NovaOpenGame, here = global.CurrentRoomIndex, where = NovaOpen_Room(), key = string(where);
     var place = game.regions[$ key], pack = beyond_open_info(NovaOpenField.Pack);
     if (place == undefined) {
-        place = {where: game.room, spot: 0, pack: pack, kinds: NovaPartyFoes_Kinds(here), hit: false, reported: false, beaten: false, arena: false, lives: {}, blows: [], numbers: {}};
+        place = {where: where, spot: 0, pack: pack, kinds: NovaPartyFoes_Kinds(here), hit: false, reported: false, beaten: false, arena: false, lives: {}, blows: [], numbers: {}};
         game.regions[$ key] = place;
     }
     if (global.Level.RoomIndex_Boss == here || global.Level.Index == 13) {
+        if (ahead) return;
         if (place.arena && game.team) NovaOpen_Bosses(place); // whoever fights alone has his boss for himself, as in any other adventure
         if (!place.arena) NovaOpen_Challenge(place);
         else if (place.hit && !place.reported) place.reported = NovaOpen_Request(NovaOpenAct.Hit, 0);
@@ -409,17 +421,14 @@ function NovaOpen_Encounter() {
         place.hit = false;
         place.reported = false;
         if (NovaOpen_IsEmpty(here)) {
-            for (var i = 0; i < array_length(place.kinds); i++) NovaPartyFoes_Come(here, global.Level.Rooms[here], place.kinds[i]);
+            for (var i = 0; i < array_length(place.kinds); i++) NovaPartyFoes_Come(here, global.Level.Rooms[here], place.kinds[i], !ahead);
         }
     }
-    NovaOpen_Combat(place);
+    NovaOpen_Combat(place, ahead);
     if (place.hit && !place.reported) place.reported = NovaOpen_Request(NovaOpenAct.Hit, 0);
     place.beaten = false;
     if (beyond_open_info(NovaOpenField.Cleared)) {
-        with (oEnemy) if (RoomIndex == here && NovaOpen_Counts(object_index)) {
-            if (ItemHolding == ItemClass.Key) Enemy_DestroySpawnItem(ItemHolding, Size, ItemSpawnType.DropShort, false); // nobody has it yet, and the locked door needs it
-            instance_destroy();
-        }
+        with (oEnemy) if (RoomIndex == here && NovaOpen_Counts(object_index)) NovaOpen_Gone();
     } else if (place.hit && NovaOpen_IsEmpty(here)) {
         place.beaten = true;
         if (place.reported) NovaOpen_Request(NovaOpenAct.Clear, 0);
@@ -463,11 +472,17 @@ function NovaOpen_Step() {
         beyond_open_step(0, 0, 0, 0, 0);
         return;
     }
-    var where = NovaOpen_Room();
-    var px = round(oLink.x - global.CurrentRoomX), py = round(oLink.y - global.CurrentRoomY);
+    // In a doorway he is in the next room already. So its state is here before he can strike or take anything there
+    var where = NovaOpen_Room(), goes = where, around = global.CurrentRoom;
+    if (oCamera.RoomTransition != NONE) {
+        goes = NovaOpen_Next();
+        around = global.TransitionRoom;
+    }
+    var px = round(oLink.x - around.x), py = round(oLink.y - around.y);
     var frame = oLink.State == LinkState.Walking ? 1 + floor(oLink.image_index) : 0;
-    beyond_open_step(where, clamp(px, 0, 2047), clamp(py, 0, 2047), clamp(oLink.Facing - 1, 0, 3), frame);
-    if (beyond_open_info(NovaOpenField.State) != 1 || beyond_open_info(NovaOpenField.Location) != where || game.leaving) return;
+    beyond_open_step(goes, clamp(px, 0, 2047), clamp(py, 0, 2047), clamp(oLink.Facing - 1, 0, 3), frame);
+    var known = beyond_open_info(NovaOpenField.Location);
+    if (beyond_open_info(NovaOpenField.State) != 1 || (known != where && known != goes) || game.leaving) return;
     if (game.room != where) {
         // What is small and a key come after him. Anything that has to go into his bag waits there until he is back
         game.pickups = array_filter(game.pickups, function(one) { return one.is_small || one.kind == ItemClass.Key; });
@@ -486,23 +501,36 @@ function NovaOpen_Step() {
         NovaOpen_Collect();
         NovaOpen_Left();
     }
-    if (!global.SaveLevel && oCamera.RoomTransition == NONE) {
+    if (global.SaveLevel) return;
+    if (goes == where) {
         NovaOpen_Locks();
         NovaOpen_Encounter();
-    }
+    } else if (known == goes && oCamera.RoomTransitionInit && !oCamera.ResetEnemies) NovaOpen_Ahead();
+}
+
+function NovaOpen_Next() { return global.Level.Index * 256 + global.TransitionRoomIndex; }
+
+// Link still is in the doorway. He finds the next room as the others have left it, and nobody falls or vanishes there before his eyes
+function NovaOpen_Ahead() {
+    var before = global.CurrentRoomIndex;
+    oCamera.SetCurrentRoom(global.TransitionRoomIndex);
+    NovaOpen_Locks(true);
+    NovaOpen_Encounter(true);
+    oCamera.SetCurrentRoom(before);
 }
 
 // Bystanders are pictures, never collision objects. Draw them behind the local hero.
 // One faint figure stands for a cluster and none covers the player at the doorway.
 function NovaOpen_Draw() {
-    var game = global.NovaOpenGame;
-    if (game.room != NovaOpen_Room() || beyond_open_info(NovaOpenField.State) != 1 || game.leaving) return;
+    var game = global.NovaOpenGame, known = beyond_open_info(NovaOpenField.Location);
+    if (beyond_open_info(NovaOpenField.State) != 1 || game.leaving) return;
+    var around = known == NovaOpen_Room() ? global.CurrentRoom : (oCamera.RoomTransition != NONE && known == NovaOpen_Next() ? global.TransitionRoom : undefined);
     var count = beyond_open_info(NovaOpenField.Nearby);
-    if (count < 1) return;
+    if (around == undefined || count < 1) return;
     var shown = [], stand = [global.LinkSpr_Stand_Up, global.LinkSpr_Stand_Down, global.LinkSpr_Stand_Left, global.LinkSpr_Stand_Right];
     var walk = [global.LinkSpr_Walk_Up, global.LinkSpr_Walk_Down, global.LinkSpr_Walk_Left, global.LinkSpr_Walk_Right];
     for (var i = 0; i < count; i++) {
-        var px = global.CurrentRoomX + beyond_open_other(i, 0), py = global.CurrentRoomY + beyond_open_other(i, 1);
+        var px = around.x + beyond_open_other(i, 0), py = around.y + beyond_open_other(i, 1);
         var distance = point_distance(x, y, px, py);
         if (distance < 7) continue;
         var overlaps = false;
