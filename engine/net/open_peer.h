@@ -81,7 +81,7 @@ private:
     void backup();
     void confirm(uint32_t change);
     void show();
-    void animate(uint32_t room);
+    void animate();
     void accept(Kind kind, const Packet& body);
     void apply(Id from, const Action& action);
 };

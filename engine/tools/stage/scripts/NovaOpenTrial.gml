@@ -115,6 +115,34 @@ function NovaOpen_Look(place) {
     repeat (4) beyond_open_step(NovaOpen_Room(), 128, 128, 0, 0);
 }
 
+// "call NovaOpen_Raid 27": as if somebody else had beaten one enemy of that room of this floor and had struck another one
+function NovaOpen_Raid(place) {
+    var before = global.CurrentRoomIndex, where = global.Level.Index * 256 + place, struck = [];
+    Dungeon_RoomActivate(place);
+    oCamera.SetCurrentRoom(place);
+    with (oEnemy) if (RoomIndex == place && array_length(struck) < 2) array_push(struck, [NovaOpen_Foe({pack: 1}), Energy * 256]);
+    oCamera.SetCurrentRoom(before);
+    Dungeon_RoomDeActivate(place);
+    for (var i = 0; i < array_length(struck); i++) {
+        repeat (4) beyond_open_step(where, 128, 128, 0, 0);
+        if (!beyond_open_ask(NovaOpenAct.Hit, where, struck[i][0], struck[i][1], i == 0 ? struck[i][1] : 128, 1, 0)) throw "the line is busy";
+        repeat (4) beyond_open_step(where, 128, 128, 0, 0);
+        if (beyond_open_answer() != 1) throw "the host has refused it";
+    }
+}
+
+// "call NovaOpen_Peek 27": whether Link is on his way there, how many enemies he sees in that room, how many of them fly back or come out of a cloud, and how far the nearest one is
+function NovaOpen_Peek(place) {
+    var foes = 0, moved = 0, least = 1000;
+    with (oEnemy) if (RoomIndex == place && NovaOpen_Counts(object_index)) {
+        foes++;
+        moved += State == EnemyState.KnockBack;
+        least = min(least, point_distance(x, y, oLink.x, oLink.y));
+    }
+    with (oPoof) moved += Dungeon_GetRoomIndex(x, y) == place;
+    show_debug_message("[peek] " + string(oNovaStage.Frame) + " " + string(oCamera.RoomTransition != NONE) + " " + string(foes) + " " + string(moved) + " " + string(round(least)));
+}
+
 // "call NovaOpen_Solved": whether the host knows that the puzzle of this room is solved, whether it is so here, how many doors are shut and how many chests hidden
 function NovaOpen_Solved() {
     var here = global.CurrentRoomIndex, solved = 0, shut = 0, hidden = 0;

@@ -2,6 +2,7 @@
 // tougher than for one alone. Whom an enemy goes for says the engine (engine/world/party.h): the nearest, or whoever has struck it three times in a row.
 
 #macro NovaPartyGuestsFar 80  // pixels: so far from each of them they come
+#macro NovaPartyGuestsReach 40 // so far he goes on his own from the one side of a doorway to the other
 #macro NovaPartyGuestsWait 30 // steps after the last one has come in
 #macro NovaPartyGuestsMost 6  // of them in a room for three and for four,
 #macro NovaPartyFoesMost 12   // and only as long as it has no more enemies than that
@@ -67,7 +68,7 @@ function NovaPartyFoes_Kinds(room_index) {
 }
 
 // Out of a small cloud, in one of the places where this room has its enemies
-function NovaPartyFoes_Come(room_index, place, kind) {
+function NovaPartyFoes_Come(room_index, place, kind, cloud = true) {
     if (!is_struct(place.Template)) return;
     var areas = place.Template[$ "Sections"][place.Section_ID][$ "Enemies"], count = array_length(areas);
     if (count == 0) return;
@@ -81,7 +82,7 @@ function NovaPartyFoes_Come(room_index, place, kind) {
             NovaGuest = true; // it is gone when nobody is there any more (Enemy_Reset)
         }
         if (fits) {
-            with (foe) instance_create_layer(ObjCenterX(), ObjCenterY(), "ObjsHigher_" + name, oPoof);
+            if (cloud) with (foe) instance_create_layer(ObjCenterX(), ObjCenterY(), "ObjsHigher_" + name, oPoof);
             return;
         }
         instance_destroy(foe);
@@ -89,7 +90,10 @@ function NovaPartyFoes_Come(room_index, place, kind) {
 }
 
 function NovaPartyFoes_IsFar(px, py) {
-    if (!NovaParty_IsOn()) return point_distance(px, py, oLink.x, oLink.y) >= NovaPartyGuestsFar; // in an open dungeon, where nobody is in the list
+    if (!NovaParty_IsOn()) { // in an open dungeon, where nobody is in the list. In a doorway: far from where he will stand
+        var reach = oCamera.RoomTransition == NONE ? 0 : NovaPartyGuestsReach;
+        return point_distance(px, py, oLink.x + oLink.AutoMoveDirX * reach, oLink.y + oLink.AutoMoveDirY * reach) >= NovaPartyGuestsFar;
+    }
     var heroes = global.NovaParty.heroes;
     for (var i = 0; i < NovaPartyMost; i++) if (heroes[i] != noone && point_distance(px, py, heroes[i].x, heroes[i].y) < NovaPartyGuestsFar) return false;
     return true;
