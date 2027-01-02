@@ -8,6 +8,7 @@
 #include <new>
 
 #include "core/log.h"
+#include "draw/sdl_parchment.h"
 #if defined(BEYOND_CTR_GRAPHICS)
 #include "../platforms/3ds/accelerator.h"
 #endif
@@ -610,6 +611,23 @@ void SdlFlat::prepare(Shader& shader) {
         add("Color_Tint");
 #endif
         shader.samplers = {"gm_BaseTexture", "u_palTexture"};
+#if defined(__3DS__)
+    } else if (name == "shd_NovaParchment") {
+        add("u_Place");
+        add("u_Sheet");
+        add("u_Look");
+        add("u_Light");
+        add("u_Paint");
+    } else if (name == "shd_NovaPlan") {
+        shader.samplers = {"gm_BaseTexture"};
+    } else if (name == "shd_NovaInk") {
+        add("u_Size");
+        add("u_Plan");
+        add("u_Ground");
+        add("u_Wall");
+        add("u_Line");
+        shader.samplers = {"gm_BaseTexture"};
+#endif
     } else if (name == "shd_NovaPanel" || name == "shd_NovaLight" || name == "shd_NovaShade" || name == "shd_NovaWritten") {
         add("u_Box");
         add("u_Look");
@@ -677,6 +695,37 @@ void SdlFlat::send(const Graphics& graphics, const Graphics::Command& command) {
         std::memcpy(values.data(), &graphics.uniform_values_[first], sizeof values);
         return values;
     };
+#if defined(__3DS__)
+    // These are cached UI passes. Never sample the LCD or feed a render target back into itself.
+    if (name == "shd_NovaParchment" || name == "shd_NovaPlan" || name == "shd_NovaInk") {
+        if (!state.target || command.block || command.count != 4) return;
+        const auto bounds = [&](SDL_FPoint a, SDL_FPoint b) {
+            return SDL_Rect{static_cast<int>(a.x), static_cast<int>(a.y), static_cast<int>(b.x - a.x), static_cast<int>(b.y - a.y)};
+        };
+        if (name == "shd_NovaParchment") {
+            const auto place = uniform(0), sheet = uniform(1);
+            const auto page = bounds(point(place[0], place[1]), point(place[0] + sheet[0], place[1] + sheet[1]));
+#if defined(BEYOND_CTR_GRAPHICS)
+            software();
+#endif
+            return parchment::paper(renderer_, page, sheet, uniform(2), uniform(3), uniform(4));
+        }
+        const auto& input = graphics.textures_[static_cast<size_t>(state.textures[0])];
+        if (!input.framebuffer || input.name == canvas.name) return;
+        SDL_Texture* plan = images_[input.name].texture.get();
+        if (!plan) return;
+#if defined(BEYOND_CTR_GRAPHICS)
+        ctr::resolve(input.name, plan);
+        software();
+#endif
+        if (name == "shd_NovaPlan") return parchment::sort(renderer_, plan);
+        const auto& a = source[0];
+        const auto& b = source[2];
+        const float size = uniform(0)[0];
+        const SDL_FRect part{a.u * size, a.v * size, (b.u - a.u) * size, (b.v - a.v) * size};
+        return parchment::ink(renderer_, plan, bounds(point(a.x, a.y), point(b.x, b.y)), part, uniform(1), uniform(2), uniform(3), uniform(4));
+    }
+#endif
     const bool pixel = name == "shd_PixelRender";
     const Uint8 alpha = pixel ? channel(uniform(0)[0]) : 255;
     if (shader && !shader->uniforms.empty() && !pixel) {
