@@ -124,6 +124,8 @@ function NovaOpen_Pick(thing, amount) {
     NovaOpen_Request(kind, thing.NovaSource, thing, thing.Class + 256 * max(0, thing.Index), amount);
 }
 
+function NovaOpen_Mark(where, one) { return string(where) + ":" + string(one.kind) + ":" + string(one.spot); }
+
 // Only one request travels at a time, and a pile has many rupees. So everything of a kind that Link has touched in the meantime goes in the next one, under the
 // place of whatever lies nearest to him. Until the answer it sleeps, and what has not gone when he leaves the room wakes with it
 function NovaOpen_Collect() {
@@ -131,7 +133,7 @@ function NovaOpen_Collect() {
     if (game.pending != undefined) return;
     for (var i = 0; i < array_length(waiting); i++) {
         var one = waiting[i];
-        if (game.had[$ string(game.room) + ":" + string(one.spot)] != undefined) { // the same thing once more pays nothing
+        if (game.had[$ NovaOpen_Mark(game.room, one)] != undefined) { // the same thing once more pays nothing
             instance_activate_object(one.thing);
             instance_destroy(one.thing);
         } else if (array_length(goes) && (one.kind != goes[0].kind || sum + one.amount > 9999)) array_push(stays, one);
@@ -171,7 +173,7 @@ function NovaOpen_Deliver() {
             if (answer == 1 || pending.where == NovaOpen_Room()) instance_activate_object(one.thing);
             if (answer < 0) continue;
             instance_destroy(one.thing);
-            game.had[$ string(pending.where) + ":" + string(one.spot)] = true;
+            game.had[$ NovaOpen_Mark(pending.where, one)] = true;
             Item_Get(one.kind, one.index, one.amount);
             if (i == 0 && one.sound != noone) audio_play_sound(one.sound, 1, false); // one for all of them, as in the game itself
             game.delivered++;

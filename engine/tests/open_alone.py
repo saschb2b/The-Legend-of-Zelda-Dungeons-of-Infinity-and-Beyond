@@ -123,7 +123,23 @@ def bag(args, root):
     return 'bombs and arrows wait at his feet until there is room'
 
 
-TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'bag': bag}
+def pile(args, root):
+    """Link runs through twelve rupees, three hearts and two jars of magic, and every answer takes 0.3 seconds longer. None of it lies there again behind him"""
+    things = [f'44{i} rules thing {what} {30 + 12 * i} 4 1' for i, what in enumerate(('Heart', 'Magic', 'Heart', 'Magic', 'Heart'))]
+    things += [f'45{i % 8} rules thing Rupee {24 + 5 * i} 0 1' for i in range(12)]
+    said = play(args, root, 'pile', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 place 48 128 1', '430 call HealthAdd -5 0', '431 call MagicAdd -40', *things,
+                                     '435 rules sees bag.Rupee oHUD.AddRupees #oItem_Rupee #oItem_Heart #oItem_Magic bag.Heart bag.Magic oLink.x', '458 call NovaOpen_Late 18',
+                                     '470 rules hold right', '560 rules hold none'], 760)
+    row, _ = seen(said)
+    before, after = [float(word) for word in row[465]], [float(word) for word in row[750]]
+    assert before[2:5] == [12, 3, 2], before
+    assert after[7] - before[7] > 110, ('he did not run through', after)
+    assert after[2:5] == [0, 0, 0], ('left behind: rupees, hearts, magic', after[2:5])
+    assert after[0] + after[1] == 12 and after[5] - before[5] == 3 and after[6] > before[6], ('not all of it is his', after)
+    return 'twelve rupees, three hearts and two jars of magic are his at the other end'
+
+
+TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'bag': bag, 'pile': pile}
 
 
 def main():

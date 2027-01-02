@@ -73,6 +73,7 @@ void rules() {
     for (Id id : {1u, 2u}) {
         check(apply(id, Act::kChest, 40, 4, 1) && !apply(id, Act::kChest, 40, 4, 1), "private chest");
         check(apply(id, Act::kDrop, 31, 40, 60) && !apply(id, Act::kDrop, 31, 40, 60), "private drop");
+        check(apply(id, Act::kDrop, 31, 5, 4), "another find on the same spot");
         check(apply(id, Act::kSale, 20, 36, 1, 50) && !apply(id, Act::kSale, 20, 36, 1, 50), "personal stock");
         check(run.heroes.at(id).purse == 10 && run.heroes.at(id).bag.at(36) == 1, "charged only on delivery");
     }
