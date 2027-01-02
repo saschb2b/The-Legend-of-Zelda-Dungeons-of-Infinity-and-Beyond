@@ -126,7 +126,7 @@ def foes(args, root):
 def leaves(args, root):
     """Link takes a pile of rupees, beats all five who live here, takes another pile and walks out, and he has no answer yet. What he has done still counts: he gets both piles, and the
     host knows the room as cleared"""
-    said = play(args, root, 'leaves', ['160 floor 3', '165 safe 1', '400 room 6', '425 call NovaOpen_Late 60', '430 call NovaOpen_Coins', '440 call NovaOpen_Beat', '445 call NovaOpen_Coins',
+    said = play(args, root, 'leaves', ['160 floor 3', '165 safe 1', '400 room 6', '425 call NovaOpen_Late 60', '430 call NovaOpen_Coins', '440 call NovaOpen_Beat', '445 call NovaOpen_Coins 6',
                                        '460 room 10', '900 call NovaOpen_Tell', '910 call NovaOpen_Look 6'], 920)
     assert seen(said)[1][900][0] == 120, ('not both piles', seen(said)[1][900])
     assert re.search(r'(?m)^\[look\] 910 1$', said), ('nobody else knows that the room is cleared', re.findall(r'(?m)^\[look\].*$', said))

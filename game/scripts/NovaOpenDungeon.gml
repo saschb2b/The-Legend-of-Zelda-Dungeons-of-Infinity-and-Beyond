@@ -420,8 +420,8 @@ function NovaOpen_Encounter() {
             if (ItemHolding == ItemClass.Key) Enemy_DestroySpawnItem(ItemHolding, Size, ItemSpawnType.DropShort, false); // nobody has it yet, and the locked door needs it
             instance_destroy();
         }
-    } else if (place.hit && NovaOpen_IsEmpty(here)) {
-        place.beaten = true;
+    } else if (NovaOpen_IsEmpty(here)) {
+        place.beaten = place.hit || place.reported || array_length(place.blows) > 0;
         if (place.reported) NovaOpen_Request(NovaOpenAct.Clear, 0);
     }
 }
