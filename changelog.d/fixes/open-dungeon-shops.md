@@ -1,0 +1,1 @@
+- **The shops of an open dungeon sell to everybody who can pay.** Rupees from chests count, and nobody is turned away because another player bought there first at another price.
