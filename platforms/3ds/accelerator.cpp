@@ -18,6 +18,8 @@ namespace {
 constexpr unsigned kBatch = 2048, kCapacity = 8192;
 // Bound the cache by the space left after the LCD, command lists and sound buffers.
 constexpr unsigned kKeepLinear = 384 * 1024;
+// One full tile row of the widest RGBA8 texture. All copies are multiples of a whole 8x8 tile.
+constexpr unsigned kStageBytes = 1024 * 8 * sizeof(u32);
 constexpr unsigned kScreen = 0, kLost = ~0u;
 constexpr int kRoomWidth = 256, kRoomHeight = 224;
 constexpr u32 kTransfer = GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGBA8);
@@ -59,6 +61,7 @@ struct Chip {
     shaderProgram_s program{};
     Point* points = nullptr;
     u16* indices = nullptr;
+    u32* stage = nullptr;
     Canvas room, lens, crop, hud, lcd;
     C3D_Tex lights{}, glass{};
     int serial = -1, glass_top = 0, glass_bottom = 0;
@@ -94,6 +97,7 @@ void close_room() {
         if (gpu.lights.data) C3D_TexDelete(&gpu.lights);
         if (gpu.points) linearFree(gpu.points);
         if (gpu.indices) linearFree(gpu.indices);
+        if (gpu.stage) linearFree(gpu.stage);
         if (gpu.shader) {
             shaderProgramFree(&gpu.program);
             DVLB_Free(gpu.shader);
@@ -104,6 +108,47 @@ void close_room() {
 }
 
 namespace {
+
+// Inside a frame even C3D_SyncTextureCopy queues its source for later. Submit the pending
+// draws once, then use synchronous transfers so the CPU can reuse one small linear buffer.
+struct Transfer {
+    bool resume;
+    explicit Transfer(bool needed) : resume(needed && chip.active) {
+        if (resume) {
+            C3D_FrameEnd(0);
+            chip.active = false;
+        }
+    }
+    ~Transfer() {
+        if (resume) chip.begin();
+    }
+};
+
+// The CPU can only write the linear variant of a texture. VRAM is an opaque GX endpoint.
+// SDL rows run down the image, the 8-row Morton bands run up the texture.
+template <class Write>
+bool write_rows(C3D_Tex& texture, int first, int last, const Write& write) {
+    const bool video = reinterpret_cast<uintptr_t>(texture.data) - OS_VRAM_VADDR < OS_VRAM_SIZE;
+    const unsigned pitch = texture.size / texture.height;
+    const int rows = static_cast<int>(kStageBytes / (8 * pitch)) * 8;
+    if (rows < 8 || first < 0 || last > texture.height) return false;
+    Transfer transfer(video);
+    for (int start = first & ~7; start < last; start += rows) {
+        const int end = std::min((last + 7) & ~7, start + rows);
+        auto* destination = static_cast<u8*>(texture.data) + static_cast<unsigned>(texture.height - end) * pitch;
+        auto* data = video ? reinterpret_cast<u8*>(chip.stage) : destination;
+        for (int y = start; y < end; y += 8) {
+            if (!write(y, data + static_cast<unsigned>(end - y - 8) * pitch)) return false;
+        }
+        if (video) {
+            const unsigned bytes = static_cast<unsigned>(end - start) * pitch;
+            if (R_FAILED(GSPGPU_FlushDataCache(chip.stage, bytes))) return false;
+            C3D_SyncTextureCopy(chip.stage, 0, reinterpret_cast<u32*>(destination), 0, bytes, GX_TRANSFER_RAW_COPY(1));
+        }
+    }
+    if (!video) C3D_TexFlush(&texture);
+    return true;
+}
 
 bool Chip::open() {
     if (!C3D_Init(0x40000)) return false;
@@ -118,7 +163,8 @@ bool Chip::open() {
     AttrInfo_AddLoader(attributes, 2, GPU_FLOAT, 4);
     points = static_cast<Point*>(linearAlloc(sizeof(Point) * kCapacity));
     indices = static_cast<u16*>(linearAlloc(sizeof(u16) * kCapacity / 4 * 6));
-    if (!points || !indices) return false;
+    stage = static_cast<u32*>(linearMemAlign(kStageBytes, 0x80));
+    if (!points || !indices || !stage) return false;
     u16* out = indices;
     for (unsigned i = 0; i < kCapacity; i += 4) {
         for (unsigned corner : {0u, 1u, 2u, 3u, 2u, 0u}) *out++ = static_cast<u16>(i + corner);
@@ -134,8 +180,10 @@ bool Chip::open() {
     if (!lcd.target || !room.make(512, 256) || !lens.make(512, 256) || !crop.make(256, 256) || !hud.make(512, 64)) return false;
     if (!C3D_TexInit(&lights, 128, 64, GPU_RGBA8) ||
         (!C3D_TexInit(&glass, 256, 256, GPU_RGBA8) && !C3D_TexInitVRAM(&glass, 256, 256, GPU_RGBA8))) return false;
-    std::memset(glass.data, 0, 256 * 256 * sizeof(uint32_t));
-    C3D_TexFlush(&glass);
+    if (!write_rows(glass, 0, 256, [](int, u8* band) {
+            std::memset(band, 0, 256 * 8 * sizeof(u32));
+            return true;
+        })) return false;
     C3D_TexSetFilter(&lights, GPU_LINEAR, GPU_LINEAR);
     C3D_TexSetWrap(&lights, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
     return true;
@@ -218,21 +266,16 @@ bool alloc_page(C3D_Tex& tex, u16 width, u16 height, GPU_TEXCOLOR format, u32 by
 bool upload(SDL_Renderer* renderer, Page& page) {
     SDL_Texture* before = SDL_GetRenderTarget(renderer);
     if (SDL_SetRenderTarget(renderer, page.image)) return false;
-    bool ok = true;
-    const unsigned stride = page.texture.width;
     const int row_stride = page.width;
     // Keep the 8-row staging buffer tightly packed to stay inside ARM11's 32 KiB L1 D-cache.
     alignas(32) uint32_t rows[8 * 1024];
-    for (int first = page.first & ~7; first < page.last; first += 8) {
+    const bool ok = write_rows(page.texture, page.first, page.last, [&](int first, u8* band) {
         const SDL_Rect box{0, first, page.width, std::min(8, page.height - first)};
-        if (SDL_RenderReadPixels(renderer, &box, SDL_PIXELFORMAT_RGBA32, rows, row_stride * 4)) {
-            ok = false;
-            break;
-        }
-        const unsigned tile_row_base = static_cast<unsigned>(page.texture.height - 8 - first) * stride;
+        if (SDL_RenderReadPixels(renderer, &box, SDL_PIXELFORMAT_RGBA32, rows, row_stride * 4)) return false;
         const bool full_h = box.h == 8;
+        if (!full_h || box.w != page.texture.width) std::memset(band, 0, 8 * (page.texture.size / page.texture.height));
         if (page.texture.fmt == GPU_RGBA8) {
-            auto* base_dst = static_cast<uint32_t*>(page.texture.data) + tile_row_base;
+            auto* base_dst = reinterpret_cast<uint32_t*>(band);
             for (int tx = 0; tx < box.w; tx += 8) {
                 uint32_t* dst = base_dst + static_cast<unsigned>(tx) * 8u;
                 if (full_h && tx + 8 <= box.w) {
@@ -250,7 +293,7 @@ bool upload(SDL_Renderer* renderer, Page& page) {
                 }
             }
         } else if (page.texture.fmt == GPU_A8) {
-            auto* base_dst = static_cast<uint8_t*>(page.texture.data) + tile_row_base;
+            auto* base_dst = band;
             for (int tx = 0; tx < box.w; tx += 8) {
                 uint8_t* dst = base_dst + static_cast<unsigned>(tx) * 8u;
                 if (full_h && tx + 8 <= box.w) {
@@ -271,7 +314,7 @@ bool upload(SDL_Renderer* renderer, Page& page) {
                 }
             }
         } else {
-            auto* base_dst = static_cast<uint16_t*>(page.texture.data) + tile_row_base;
+            auto* base_dst = reinterpret_cast<uint16_t*>(band);
             for (int tx = 0; tx < box.w; tx += 8) {
                 uint16_t* dst = base_dst + static_cast<unsigned>(tx) * 8u;
                 if (full_h && tx + 8 <= box.w) {
@@ -293,10 +336,10 @@ bool upload(SDL_Renderer* renderer, Page& page) {
                 }
             }
         }
-    }
+        return true;
+    });
     SDL_SetRenderTarget(renderer, before);
     if (ok) {
-        C3D_TexFlush(&page.texture);
         page.first = page.height;
         page.last = 0;
     }
@@ -360,8 +403,9 @@ Page* Chip::sample(SDL_Renderer* renderer, SDL_Texture* image, bool mask) {
     slot->height = h;
     slot->first = 0;
     slot->last = h;
+    if (!upload(renderer, *slot)) return nullptr;
     slot->used = stamp;
-    return upload(renderer, *slot) ? slot : nullptr;
+    return slot;
 }
 
 void Chip::setup(Canvas& canvas, C3D_Tex& source, const SDL_Rect& clip, SDL_BlendMode blend, bool smooth, bool lamp) {
@@ -424,22 +468,37 @@ void resolve(unsigned target, SDL_Texture* image) {
     if (!chip.good) return;
     auto* canvas = chip.find(target);
     if (!canvas) return;
-    chip.wait();
-    auto& buffer = canvas->target->frameBuf;
-    const auto* pixels = static_cast<const uint32_t*>(buffer.colorBuf);
+    const auto& buffer = canvas->target->frameBuf;
     int w = kTop, h = kHeight;
-    if (image) SDL_QueryTexture(image, nullptr, nullptr, &w, &h);
-    uint32_t row[512];
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            const unsigned u = static_cast<unsigned>(image ? x : kHeight - 1 - y);
-            const unsigned v = static_cast<unsigned>(image ? buffer.height - 1 - y : x);
-            row[x] = __builtin_bswap32(pixels[offset(u, v, buffer.width)]);
-        }
+    if (image && SDL_QueryTexture(image, nullptr, nullptr, &w, &h)) return;
+    // Render targets live in VRAM too. Copy complete tile rows, then undo the
+    // LCD rotation or the texture's vertical flip on the CPU in linear memory.
+    Transfer transfer(true);
+    const unsigned stride = buffer.width;
+    const unsigned rows = kStageBytes / (stride * 8 * sizeof(u32)) * 8;
+    for (unsigned first = 0; first < buffer.height; first += rows) {
+        const unsigned count = std::min(rows, buffer.height - first);
+        const unsigned bytes = stride * count * sizeof(u32);
+        auto* source = static_cast<u32*>(buffer.colorBuf) + first * stride;
+        if (R_FAILED(GSPGPU_FlushDataCache(chip.stage, bytes))) break;
+        C3D_SyncTextureCopy(source, 0, chip.stage, 0, bytes, GX_TRANSFER_RAW_COPY(1));
+        if (R_FAILED(GSPGPU_InvalidateDataCache(chip.stage, bytes))) break;
         if (image) {
-            const SDL_Rect line{0, y, w, 1};
-            SDL_UpdateTexture(image, &line, row, w * 4);
-        } else std::memcpy(static_cast<u8*>(screen->pixels) + screen->pitch * y, row, sizeof(uint32_t) * kTop);
+            uint32_t row[512];
+            for (unsigned i = 0; i < count; ++i) {
+                const int y = buffer.height - 1 - static_cast<int>(first + i);
+                if (y >= h) continue;
+                for (int x = 0; x < w; ++x) row[x] = __builtin_bswap32(chip.stage[offset(static_cast<unsigned>(x), i, stride)]);
+                const SDL_Rect line{0, y, w, 1};
+                SDL_UpdateTexture(image, &line, row, w * 4);
+            }
+        } else {
+            for (int y = 0; y < kHeight; ++y) {
+                auto* row = reinterpret_cast<u32*>(static_cast<u8*>(screen->pixels) + screen->pitch * y);
+                const auto u = static_cast<unsigned>(kHeight - 1 - y);
+                for (unsigned i = 0; i < count; ++i) row[first + i] = __builtin_bswap32(chip.stage[offset(u, i, stride)]);
+            }
+        }
     }
     canvas->name = kLost;
     changed(image, 0, h);
@@ -634,21 +693,18 @@ bool project_room(const Lens& lens) {
     // The frame and glass cover the wall. A shaft of light adds to whatever stands in front of it.
     if (lens.windows && lens.window_bottom > lens.window_top) {
         if (gpu.serial != lens.serial || gpu.camera_x != lens.camera_x || gpu.camera_y != lens.camera_y) {
-            auto* pane = static_cast<uint32_t*>(gpu.glass.data);
             const int first = std::max(0, std::min(lens.window_top, gpu.glass_top));
             const int last = std::min(kRoomHeight, std::max(lens.window_bottom, gpu.glass_bottom));
-            for (int y = first; y < last; ++y) {
-                const unsigned ty = 255u - static_cast<unsigned>(y);
-                uint32_t* row_out = pane + (ty & ~7u) * 256 + 2 * spread(ty);
-                if (y < lens.window_top || y >= lens.window_bottom) {
-                    for (unsigned x = 0; x < kRoomWidth; ++x) row_out[(x & ~7u) * 8 + spread(x)] = 0;
-                    continue;
+            const bool ok = write_rows(gpu.glass, first, last, [&](int start, u8* band_out) {
+                auto* pane = reinterpret_cast<uint32_t*>(band_out);
+                for (int y = start; y < start + 8; ++y) {
+                    uint32_t row[kRoomWidth]{};
+                    if (y >= lens.window_top && y < lens.window_bottom) lens.windows(lens.owner, y, row);
+                    for (unsigned x = 0; x < kRoomWidth; ++x) pane[offset(x, 7u - static_cast<unsigned>(y - start), 256)] = __builtin_bswap32(row[x]);
                 }
-                uint32_t row[kRoomWidth]{};
-                lens.windows(lens.owner, y, row);
-                for (unsigned x = 0; x < kRoomWidth; ++x) row_out[(x & ~7u) * 8 + spread(x)] = __builtin_bswap32(row[x]);
-            }
-            C3D_TexFlush(&gpu.glass);
+                return true;
+            });
+            if (!ok) return false;
             gpu.serial = lens.serial;
             gpu.camera_x = lens.camera_x;
             gpu.camera_y = lens.camera_y;

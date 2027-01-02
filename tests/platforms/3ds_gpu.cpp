@@ -2,12 +2,67 @@
 #include "../../platforms/3ds/accelerator.h"
 
 #include <3ds.h>
+#include <citro3d.h>
 
 #include <cstdio>
+
+// Azahar also permits CPU access to VRAM. Require the SDK transfers even when an
+// accidental CPU copy would produce exactly the right pixels in the emulator.
+namespace {
+unsigned uploaded = 0, downloaded = 0;
+const void* flushed = nullptr;
+const void* pending = nullptr;
+u32 flushed_bytes = 0, pending_bytes = 0;
+bool valid = true, in_frame = false;
+
+bool video(const void* address) { return reinterpret_cast<uintptr_t>(address) - OS_VRAM_VADDR < OS_VRAM_SIZE; }
+}  // namespace
 
 extern "C" {
 u32 __ctru_linear_heap_size = 6 * 1024 * 1024;
 u32 __stacksize__ = 1024 * 1024;
+
+bool __real_C3D_TexInitWithParams(C3D_Tex*, C3D_TexCube*, C3D_TexInitParams);
+bool __wrap_C3D_TexInitWithParams(C3D_Tex* tex, C3D_TexCube* cube, C3D_TexInitParams params) {
+    // Force the fallback for glass and both formats of the odd-sized sprite.
+    if (!params.onVram && ((params.width == 256 && params.height == 256) || (params.width == 16 && params.height == 16))) return false;
+    return __real_C3D_TexInitWithParams(tex, cube, params);
+}
+
+bool __real_C3D_FrameBegin(u8);
+bool __wrap_C3D_FrameBegin(u8 flags) { return in_frame = __real_C3D_FrameBegin(flags); }
+void __real_C3D_FrameEnd(u8);
+void __wrap_C3D_FrameEnd(u8 flags) {
+    __real_C3D_FrameEnd(flags);
+    in_frame = false;
+}
+
+Result __real_GSPGPU_FlushDataCache(const void*, u32);
+Result __wrap_GSPGPU_FlushDataCache(const void* address, u32 bytes) {
+    flushed = address;
+    flushed_bytes = bytes;
+    return __real_GSPGPU_FlushDataCache(address, bytes);
+}
+Result __real_GSPGPU_InvalidateDataCache(const void*, u32);
+Result __wrap_GSPGPU_InvalidateDataCache(const void* address, u32 bytes) {
+    if (pending == address && pending_bytes == bytes) pending = nullptr;
+    return __real_GSPGPU_InvalidateDataCache(address, bytes);
+}
+
+void __real_C3D_SyncTextureCopy(u32*, u32, u32*, u32, u32, u32);
+void __wrap_C3D_SyncTextureCopy(u32* from, u32 in, u32* to, u32 out, u32 bytes, u32 flags) {
+    const bool read = video(from);
+    const void* stage = read ? to : from;
+    if (read == video(to) || in_frame || pending || flushed != stage || flushed_bytes != bytes ||
+        !bytes || bytes > 32 * 1024 || bytes % 32 || flags != GX_TRANSFER_RAW_COPY(1)) valid = false;
+    if (read) {
+        downloaded += bytes;
+        pending = to;
+        pending_bytes = bytes;
+    } else uploaded += bytes;
+    flushed = nullptr;
+    __real_C3D_SyncTextureCopy(from, in, to, out, bytes, flags);
+}
 }
 
 namespace {
@@ -66,6 +121,60 @@ bool check(SDL_Surface* lcd, SDL_Renderer* renderer, SDL_Texture* room, SDL_Text
     }
     discard(tile);
     discard(room);
+    if (!valid || pending || downloaded < 400 * 240 * 4 + 512 * 256 * 4 || uploaded < 256 * 256 * 4) return false;
+
+    // Last tile is incomplete on both axes. Updating one row must preserve its neighbours.
+    auto* sprite = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 13, 11);
+    uint32_t patch_pixels[11][13];
+    for (auto& row : patch_pixels) for (auto& pixel : row) pixel = orange;
+    if (!sprite || SDL_UpdateTexture(sprite, nullptr, patch_pixels, sizeof patch_pixels[0])) return false;
+    begin_room(1);
+    const unsigned before = uploaded;
+    if (!clear(1, room, wall) || !patch(1, room, sprite, 10, 10, 13, 11, 0, 0, 1, 1)) return false;
+    const SDL_Rect edge{12, 9, 1, 1};
+    if (SDL_UpdateTexture(sprite, &edge, &blue, 4)) return false;
+    changed(sprite, 9, 1);
+    if (!patch(1, room, sprite, 30, 10, 13, 11, 0, 0, 1, 1) || uploaded - before != (16 * 16 + 16 * 8) * 4) return false;
+    resolve(1, room);
+    if (SDL_SetRenderTarget(renderer, room) || !read(22, 19, orange) || !read(42, 19, blue) || !read(42, 20, orange) || !read(42, 10, orange)) return false;
+    if (SDL_SetRenderTarget(renderer, nullptr)) return false;
+    discard(sprite);
+
+    // Reuse the same dimensions for alpha coverage. Exercise glass bands straddling a stage boundary.
+    const SDL_Vertex mask[] = {{{10, 10}, {240, 128, 19, 255}, {0, 0}}, {{23, 10}, {240, 128, 19, 255}, {1, 0}},
+                               {{23, 21}, {240, 128, 19, 255}, {1, 1}}, {{10, 21}, {240, 128, 19, 255}, {0, 1}}};
+    const unsigned old = uploaded;
+    if (!clear(1, room, wall) || !draw(1, room, renderer, sprite, mask, 4, {}, SDL_BLENDMODE_BLEND, false, true) ||
+        uploaded - old != 16 * 16) return false;
+    Lens glass{72, 0, 1, 0, field};
+    glass.serial = 1;
+    glass.window_top = 13;
+    glass.window_bottom = 75;
+    glass.windows = [](const void*, int y, uint32_t* row) { for (int i = 0; i < 256; ++i) row[i] = y < 32 ? 0xff1380f0u : 0xffe20830u; };
+    if (!project_room(glass) || uploaded - old != 16 * 16 + 256 * 80 * 4) return false;
+    resolve(1, room);
+    if (SDL_SetRenderTarget(renderer, room) || !read(22, 20, orange) || !read(128, 13, orange) || !read(128, 74, blue)) return false;
+    if (SDL_SetRenderTarget(renderer, nullptr)) return false;
+    discard(sprite);
+    SDL_DestroyTexture(sprite);
+    if (present_room()) return false;
+    discard(room);
+
+    // The game's 1000-square tile sheet uses RGBA5551 with a 1024-pixel pitch.
+    auto* sheet = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 1000, 1000);
+    if (!sheet || SDL_SetRenderTarget(renderer, sheet) || SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255) ||
+        SDL_RenderClear(renderer) || SDL_SetRenderTarget(renderer, nullptr)) return false;
+    begin_room(1);
+    const unsigned prior = uploaded;
+    if (!clear(1, room, wall) || !patch(1, room, sheet, 4, 4, 8, 8, 0.992f, 0.992f, 1, 1)) return false;
+    if (uploaded - prior != 1000 * 1024 * 2) return false;
+    resolve(1, room);
+    if (SDL_SetRenderTarget(renderer, room) || !read(11, 11, 0xff00ff00u) || SDL_SetRenderTarget(renderer, nullptr)) return false;
+    discard(sheet);
+    SDL_DestroyTexture(sheet);
+    if (present_room() || !valid || pending) return false;
+    discard(room);
+
     // Regression: a frame with six 512x512 sprite pages plus an A8 letter sheet must stay on the PICA200
     // (evicting or flushing via wait() instead of resolving the room to CPU and disabling project_room).
     uint32_t left_wings[56][16], right_wings[56][16];
@@ -106,7 +215,7 @@ bool check(SDL_Surface* lcd, SDL_Renderer* renderer, SDL_Texture* room, SDL_Text
         SDL_DestroyTexture(p);
     }
     discard(room);
-    return stress_ok && lcd->w == 400 && lcd->h == 240;
+    return stress_ok && valid && !pending && lcd->w == 400 && lcd->h == 240;
 }
 
 }  // namespace
