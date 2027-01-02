@@ -16,9 +16,104 @@ void* find(const char* name) { return std::strcmp(name, "SDL_Renderer") == 0 ? r
 #if defined(__3DS__)
 // Model a fragmented 3DS heap. Small requests still succeed, a new full letter texture cannot fit.
 SDL_malloc_func allocate = nullptr;
-bool fragmented = false;
+size_t unavailable = 0;
 void* SDLCALL limited(size_t bytes) {
-    return fragmented && bytes >= 256 * 1024 ? nullptr : allocate(bytes);
+    return unavailable && bytes >= unavailable ? nullptr : allocate(bytes);
+}
+
+// Text at the end of a distance sheet grows its SDL copy. Draw the first glyph again
+// to check the original coordinates and coverage after growing and to catch a second resize.
+bool letter_rows(beyond::Graphics& graphics) {
+    using namespace beyond;
+    int decodes = 0;
+    const int font = graphics.add_page(16, 1300, [&](Pixels& sheet) {
+        ++decodes;
+        sheet = {16, 1300, std::vector<uint8_t>(16 * 1300 * 4)};
+        // Colour only the final two source rows of each eight-row glyph after downsampling.
+        for (size_t i = 0; i < 16 * 4 * 4; i += 4) {
+            sheet.rgba[16 * 12 * 4 + i] = 120;
+            sheet.rgba[sheet.rgba.size() - i - 4] = 144;
+        }
+        SdlFlat::letters(sheet, "sNovaSerif");
+        return true;
+    });
+    SdlFlat::prepare_letters(graphics, font, "sNovaSerif");
+    const auto draw = [&](float top, float bottom) {
+        graphics.clear(0xff000000);
+        const Vertex points[] = {{0, 0, 0xffffffff, 0, top}, {16, 0, 0xffffffff, 1, top},
+                                 {16, 16, 0xffffffff, 1, bottom}, {0, 16, 0xffffffff, 0, bottom}};
+        std::copy_n(points, 4, graphics.quads(1, font));
+        graphics.end_picture();
+        uint8_t sample[4];
+        graphics.read(0, {8, 15, 1, 1}, sample);
+        return sample[0];
+    };
+    constexpr float height = 8.0f / 650;
+    const auto first = draw(0, height);
+    const auto small = graphics.memory();
+    const auto last = draw(1 - height, 1);
+    const auto large = graphics.memory();
+    const auto again = draw(0, height);
+    const bool good = decodes == 1 && first >= 63 && first <= 64 && last == 255 && first == again &&
+                      large > small && graphics.memory() == large;
+    graphics.remove_texture(font);
+    return good;
+}
+
+// Upload the top of a sprite sheet while a whole page cannot fit. Each independent
+// consumer must still reach the last row, then the first again without another upload.
+bool sprite_rows(beyond::Graphics& graphics) {
+    using namespace beyond;
+    Pixels pixels{512, 512, std::vector<uint8_t>(512 * 512 * 4, 255)};
+    for (size_t i = 0; i < pixels.rgba.size(); i += 4) pixels.rgba[i] = i < 512 * 496 * 4 ? 23 : 217;
+    const auto png = write_png(pixels);
+    const int surface = graphics.add_surface(16, 16);
+    for (int use = 0; use < 3; ++use) {
+        const int sprite = graphics.add_page(512, 512, [](Pixels&) { return false; });
+        SdlFlat::stream_page(graphics, sprite, {png.data(), png.size()}, false);
+        const auto copy = [&](int row) {
+            graphics.copy(surface, 0, 0, sprite, {0, row, 16, 16});
+            uint8_t sample[4]{};
+            graphics.read(surface, {8, 15, 1, 1}, sample);
+            return sample[0];
+        };
+        unavailable = 768 * 1024;
+        const auto first = copy(0);
+        unavailable = 0;
+        const auto small = graphics.memory();
+        if (use == 0) {
+            if (copy(496) != 217) return false;
+        } else if (use == 1) {
+            uint32_t last = 0;
+            graphics.read_tile(sprite, {8, 511, 1, 1}, &last);
+            if (*reinterpret_cast<uint8_t*>(&last) != 217) return false;
+        } else {
+            // With no palette texture the room shader falls back to the original page.
+            const int shader = graphics.add_shader("shd_PixelRender", "", "");
+            const float one = 1;
+            const int on = 1;
+            graphics.set_shader(shader);
+            graphics.set_uniform(graphics.find_uniform(shader, "Alpha"), &one, 1);
+            graphics.set_uniform(graphics.find_uniform(shader, "PaletteStatus"), &on, 1);
+            graphics.set_uniform(graphics.find_uniform(shader, "u_paletteId"), &one, 1);
+            graphics.set_stage(graphics.find_sampler(shader, "u_palTexture"), 0);
+            constexpr float top = 496.0f / 512;
+            const Vertex points[] = {{0, 0, 0xffffffff, 0, top}, {16, 0, 0xffffffff, 1, top},
+                                     {16, 16, 0xffffffff, 1, 1}, {0, 16, 0xffffffff, 0, 1}};
+            std::copy_n(points, 4, graphics.quads(1, sprite));
+            graphics.set_shader(-1);
+            graphics.end_picture();
+            uint8_t last[4]{};
+            graphics.read(0, {8, 15, 1, 1}, last);
+            if (last[0] != 217) return false;
+        }
+        const auto large = graphics.memory();
+        if (first != 23 || large <= small || copy(0) != first || graphics.memory() != large) return false;
+        graphics.remove_texture(sprite);
+        graphics.end_picture();
+    }
+    graphics.remove_texture(surface);
+    return true;
 }
 
 // Follow NovaMapSheet from the raw room colours through the plan into the paper. Check both resolutions and a nonzero source origin.
@@ -243,6 +338,8 @@ int main() {
     graphics.read(0, {64, 128, 32, 1}, pixels);
     if (!right(pixels, 255, 0, 0) || !right(pixels + 12 * 4, 0, 255, 0) || !right(pixels + 16 * 4, 255, 255, 255) ||
         !right(pixels + 28 * 4, 0, 0, 0)) return 17;
+    if (!letter_rows(graphics)) return 23;
+    if (!sprite_rows(graphics)) return 24;
     // Oversized distance fonts keep their logical size. Each group of four samples covers half a pixel.
     int sheets = 0;
     const int letters = graphics.add_page(256, 1050, [&](Pixels& sheet) {
@@ -273,12 +370,12 @@ int main() {
     graphics.remove_texture(temp_surf);
     SdlFlat::before_room(graphics);
     if (graphics.memory() + 2 * 64 * 64 * 4 > before_drop) return 11;
-    fragmented = true;
+    unavailable = 256 * 1024;
     if (SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 128, 525)) return 21;
     graphics.clear(0xff000000);
     rectangle(letters, 0xffffffff, 64, 128);
     graphics.end_picture();
-    fragmented = false;
+    unavailable = 0;
     graphics.read(0, {64, 128, 16, 16}, pixels);
     if (sheets != 1 || pixels[0] < 126 || pixels[0] > 129 || pixels[4 * 255] != pixels[0]) return 22;
 
