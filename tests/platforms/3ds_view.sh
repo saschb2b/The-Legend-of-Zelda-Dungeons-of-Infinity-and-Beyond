@@ -81,3 +81,80 @@ cmp "$shots"/{ctr-walk,ctr-rejoin}/shot_540.png
 cmp "$shots"/{ctr-rain,ctr-rejoin}/shot_570.png
 cmp "$shots"/{ctr-rain,ctr-rejoin}/shot_660.png
 echo '3DS: the moving forest matches a fresh view at the same place'
+
+# Exercise a bomb, the live door states and a sword swing. State alone cannot spot an invisible passage or hit.
+scene ctr-breach --quality 1 --seed 6 --do '200 room 1' --do '229 safe' --do '260 place 135 118' --do '261 face up' \
+    --do '290 set oBush:x=912 State 5' --do '290 set oBush:x=928 State 5' --do '290 set oBush:x=944 State 5' \
+    --do '295 set oBush:x=912 State 5' --do '295 set oBush:x=928 State 5' --do '295 set oBush:x=944 State 5' \
+    --do '300 place 168 93' --do '301 face up' --do '302 give Bombs 0 3' --do '303 equip Bombs' \
+    --do '305 get oCastleWallDoor Closed' --do '458 get oCastleWallDoor Closed' --do '670 state' \
+    --input 325:2:329,344:13:370,510:12:636 --shots 307,417,485,674 -- --every-picture
+scene ctr-doors --quality 1 --seed 6 --do '16 floor 1' --do '200 room 0' --do '227 safe' \
+    --do '269 doors 0' --do '323 doors 1' --do '377 doors 2' --do '431 doors 8' --do '485 doors 9' --do '539 doors 0' \
+    --shots 317,371,425,479,533,587 -- --every-picture
+scene ctr-hit --quality 1 --seed 6 --do '16 floor 1' --do '200 room 0' --do '232 clear' --do '233 safe' \
+    --do '235 face up' --do '238 give Sword 1' --do '242 spawn oEnemy_Popo 0 -21' --do '243 spawn oEnemy_Popo -42 -21' \
+    --do '244 get oEnemy_Popo Energy' --do '251 get oEnemy_Popo Energy' --input 246:0:251 --shots 245,251,254,257,260 -- --every-picture
+python3 -B - "$shots" <<'PYTHON'
+from pathlib import Path
+import sys
+from PIL import Image
+
+root = Path(sys.argv[1])
+
+def log(scene):
+    return (root / scene / 'log.txt').read_text()
+
+def frame(scene, step):
+    picture = Image.open(root / scene / f'shot_{step}.png').convert('RGB')
+    assert picture.size == (400, 240), (scene, step, picture.size)
+    return picture.load()
+
+def samples(picture, left, top, right, bottom):
+    for y in range(top, bottom):
+        for x in range(left, right):
+            yield picture[x, y]
+
+# The crack has torches on both sides. A hole replaces it after the explosion, with no second build of the same room.
+castle = log('ctr-breach')
+assert '305 oCastleWallDoor Closed 1' in castle and '458 oCastleWallDoor Closed 0' in castle, 'the bomb did not open the castle'
+assert '670 playing; floor 1 room 0 ' in castle and castle.count('BUILT 0:1 ') == 1, 'expected one exterior build and a successful crossing'
+before, after = (frame('ctr-breach', step) for step in (417, 485))
+for shot in (before, after):
+    # Look for the joints in the masonry left of the torches, away from the bomb, HUD and bushes.
+    edges = sum(max(abs(a - b) for a, b in zip(shot[x, y], shot[x + 1, y])) > 20
+                for y in range(5, 56) for x in range(90, 198))
+    assert edges > 165, 'missing castle wall'
+    for left in (210, 277):
+        assert sum(r > 160 and r > 1.4 * g and g > 1.3 * b for r, g, b in samples(shot, left, 0, left + 20, 20)) > 15, f'missing torch at {left}'
+def dark(shot):
+    return sum(max(rgb) < 16 for rgb in samples(shot, 240, 25, 264, 49))
+assert dark(after) > dark(before) + 200, 'the breach should replace the crack'
+
+assert log('ctr-doors').count('BUILT 1:0 ') == 1, 'a door change rebuilt the room'
+def changed(first, second):
+    return sum(max(abs(a - b) for a, b in zip(p, q)) > 40 for p, q in zip(first, second))
+
+doors = [frame('ctr-doors', step) for step in (317, 371, 425, 479, 533, 587)]
+for bounds in [(238, 16, 294, 60), (302, 87, 348, 143), (175, 206, 228, 240)]:
+    opened, closed, locked, secret, found, again = [list(samples(shot, *bounds)) for shot in doors]
+    assert opened == again, f'door did not return to open at {bounds}'
+    for name, other in [('shut', closed), ('locked', locked), ('hidden', secret)]:
+        assert changed(opened, other) > 35, f'{name} looks open at {bounds}'
+    assert changed(closed, locked) > 8, f'missing lock at {bounds}'
+    assert changed(secret, found) > 8, f'discovered passage stayed hidden at {bounds}'
+
+# Both targets use the same atlas. Only the one struck should flash.
+hit = log('ctr-hit')
+assert '244 oEnemy_Popo Energy 4 4' in hit and '251 oEnemy_Popo Energy 2.67 4' in hit
+def bright(shot, left, channel):
+    return sum(rgb[channel] > 150 and rgb[channel] > 1.5 * max(rgb[1], rgb[2 - channel])
+               for rgb in samples(shot, left, 54, left + 24, 116))
+
+plain = frame('ctr-hit', 245)
+for step, channel in [(251, 0), (257, 2)]:
+    struck = frame('ctr-hit', step)
+    assert bright(struck, 188, channel) > bright(plain, 188, channel) + 50, f'missing hit colour at step {step}'
+    assert bright(struck, 136, channel) <= bright(plain, 136, channel) + 10, f'unhurt enemy flashed at step {step}'
+print('The 3DS blast, door states and sword flashes passed')
+PYTHON
