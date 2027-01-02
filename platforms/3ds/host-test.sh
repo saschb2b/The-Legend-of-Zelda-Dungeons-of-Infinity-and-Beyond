@@ -10,7 +10,7 @@ cmake --build "$out" --target test_draw_sdl_flat test_data_sheets test_sound_mix
 "$out/test_data_sheets"
 "$out/test_sound_mixer"
 "$out/test_sound_threads"
-clang++ -std=c++17 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror -Iengine -DBEYOND_SDL_FLAT -DBEYOND_SDL_PAGES_MB=12 \
+clang++ -std=c++17 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror -Iengine -D__3DS__ -DSDL_MAIN_HANDLED -DBEYOND_SDL_FLAT -DBEYOND_SDL_PAGES_MB=12 \
     $(sdl2-config --cflags) tests/platforms/3ds_surfaces.cpp "$out"/lib{draw,data,core}.a $(sdl2-config --libs) -o "$out/test-3ds-surfaces"
 "$out/test-3ds-surfaces"
 
