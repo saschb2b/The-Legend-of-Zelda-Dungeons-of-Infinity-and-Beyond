@@ -5396,7 +5396,7 @@ msgstr "在第二块屏幕上显示地图和背包。轻触即可切换道具，
 #. New 3DS companion switch. Three short lines below Display. Off keeps a small map without touch.
 msgctxt "options.companion.touch"
 msgid "Tap the map to enlarge it. Change items without pausing. Turn this off for a simple map."
-msgstr "轻触地图即可放大。无需暂停游戏就能切换道具。关闭后显示简易地图。"
+msgstr "轻触地图即可放大。无需暂停游戏就能切换道具。关闭后只显示地图。"
 
 #. Short row label in Options > Display on Android.
 msgctxt "options.rotation"
