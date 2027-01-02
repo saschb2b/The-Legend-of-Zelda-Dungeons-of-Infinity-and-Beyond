@@ -56,8 +56,7 @@ def check(args, folder, host, guest, size):
     lines = re.findall(r'^\[text\] (\d+) (?:\S+ ){7}(.*)$', logs[1], re.M)
     for step, word in {**WORDS, 880: 'Gear' if guest else 'ITEMS', 1020: 'Resume'}.items():
         seen = {line for when, line in lines if step <= int(when) + windows.LATER < step + EVERY}
-        # The first letter on a page may be a larger one, which is drawn by itself
-        if word not in seen and not {word[0], word[1:]} <= seen and (guest or word.upper() not in seen):
+        if not windows.reads(seen, word) and (guest or word.upper() not in seen):
             wrong.append(f'{step} wanted {word}, saw {sorted(seen)}')
     # The map is drawn once, onto a sheet. The parchment fills most of the picture.
     pictures = [folder / 'guest' / f'shot_{760 + n - windows.LATER}.png' for n in range(EVERY)]

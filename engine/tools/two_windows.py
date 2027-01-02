@@ -30,6 +30,11 @@ def free_port():
         return line.getsockname()[1]
 
 
+def reads(texts, words):
+    """Whether these words stand among the texts of a picture. Their first letter may be a larger one, which is drawn by itself"""
+    return words in texts or {words[0], words[1:]} <= set(texts)
+
+
 def earlier(buttons):
     return ','.join(':'.join(str(int(part) - LATER) if i != 1 else part for i, part in enumerate(press.split(':'))) for press in buttons.split(','))
 
