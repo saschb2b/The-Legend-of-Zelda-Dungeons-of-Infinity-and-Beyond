@@ -394,9 +394,7 @@ bool RoomBuilder::step(const RoomModel* old) {
             stage_ = kWindowWalls;
             return true;
         case kWindowWalls:
-#if !defined(__3DS__)
             for (RoomWindows* const windows : {&model.windows, &model.morning}) windows->walls = find_light_walls(*windows, model.relief);
-#endif
             stage_ = kStoreyMesh;
             return true;
         case kStoreyMesh:

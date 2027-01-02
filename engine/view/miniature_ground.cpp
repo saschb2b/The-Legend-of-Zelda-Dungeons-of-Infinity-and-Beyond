@@ -7,21 +7,35 @@
 #include <iterator>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "draw/sdl_flat.h"
+#include "view/door_leaves.h"
 #include "view/flora.h"
 #include "view/forest_trees.h"
+#include "view/hall.h"
 #include "view/hedges.h"
+#include "view/lake_life.h"
+#include "view/lighting.h"
 #include "view/modeller.h"
+#include "view/mood.h"
+#include "view/openings.h"
+#include "view/paint_box.h"
 #include "view/room_picture.h"
 #include "view/season_leaves.h"
 #include "view/snow.h"
 #include "view/solids.h"
 #include "view/storey_colours.h"
+#include "view/sunlight.h"
+#include "view/things.h"
 #include "view/tones.h"
+#include "view/wall_pictures.h"
+#include "view/wall_styles.h"
+#include "view/window_light.h"
 #include "view/wood.h"
 #include "view/wood_grain.h"
 #include "view/wood_stock.h"
+#include "world/world.h"
 
 namespace beyond {
 
@@ -32,10 +46,100 @@ namespace {
 constexpr int kNarrow = 384, kWide = 640;
 constexpr float kPitch = 0.75f;
 
+// Packed into the top 8 bits (alpha) of Land::colours_ before the deferred lighting pass, then reset to 0xff.
+// Zero extra RAM: bits 0..3 = normal bucket, bit 4 = no shadow/sun, bit 5 = upright wall, bit 6 = wall top, bit 7 = written.
+constexpr uint32_t kFlagWritten = 0x80u;
+constexpr uint32_t kFlagWallTop = 0x40u;
+constexpr uint32_t kFlagUpright = 0x20u;
+constexpr uint32_t kFlagNoShadow = 0x10u;
+
+constexpr float kBucketNormals[9][3] = {
+    {0.0f, 0.0f, 1.0f},     // 0: level up
+    {0.0f, 0.94f, 0.34f},   // 1: north wall facing south
+    {0.94f, 0.0f, 0.34f},   // 2: west wall facing east
+    {-0.94f, 0.0f, 0.34f},  // 3: east wall facing west
+    {0.0f, -0.94f, 0.34f},  // 4: south wall facing north
+    {0.0f, 0.55f, 0.83f},   // 5: sloped south
+    {0.55f, 0.0f, 0.83f},   // 6: sloped east
+    {-0.55f, 0.0f, 0.83f},  // 7: sloped west
+    {0.0f, -0.55f, 0.83f},  // 8: sloped north
+};
+
 struct Sample {
     float x, y, z;
-    float u, v, light;
+    float u, v;
+    float lr, lg, lb;
 };
+
+inline float clamp01(float v) { return std::clamp(v, 0.0f, 1.0f); }
+
+inline float smoothstep(float a, float b, float x) {
+    const float t = clamp01((x - a) / (b - a));
+    return t * t * (3.0f - 2.0f * t);
+}
+
+inline float fractf(float x) { return x - std::floor(x); }
+
+inline float mixf(float a, float b, float t) { return a + (b - a) * t; }
+
+inline Colour mixc(const Colour& a, const Colour& b, float t) {
+    return {mixf(a.red, b.red, t), mixf(a.green, b.green, t), mixf(a.blue, b.blue, t)};
+}
+
+inline Colour both(const Colour& a, const Colour& b) { return {a.red * b.red, a.green * b.green, a.blue * b.blue}; }
+
+inline float luma(const Colour& c) { return 0.30f * c.red + 0.59f * c.green + 0.11f * c.blue; }
+
+// Fast ARM11 VFP-friendly math (eliminates slow libm sinf/expf/hypotf/double-sin calls in per-pixel bake loops).
+inline float fast_hypot(float a, float b) { return std::sqrt(a * a + b * b); }
+
+inline float fast_sin(float x) {
+    constexpr float kInvTwoPi = 0.15915494309189535f;
+    constexpr float kTwoPi = 6.2831853071795865f;
+    x -= std::floor(x * kInvTwoPi + 0.5f) * kTwoPi;
+    constexpr float kB = 1.2732395447351628f;
+    constexpr float kC = -0.4052847345693511f;
+    const float y = kB * x + kC * x * std::fabs(x);
+    return 0.225f * (y * std::fabs(y) - y) + y;
+}
+
+inline float fast_exp_neg(float x) {
+    if (x <= 0.0f) return 1.0f;
+    if (x >= 10.0f) return 0.0f;
+    return 1.0f / (1.0f + x * (1.0f + x * (0.5f + x * (0.16666667f + 0.04166667f * x))));
+}
+
+inline float fast_lake_clear(float along) { return 0.675f + 0.325f * fast_sin(std::fabs(along) * 0.072f + 0.35f); }
+
+inline float fast_opening_outside(const Opening& op, float arch_h, float across, float down) {
+    const float half = op.shape.half - (op.bend.within > 0.0f ? op.bend.narrows * clamp01(1.0f - (op.shape.tall - down) / op.bend.within) : 0.0f);
+    const float aside = std::fabs(op.bend.sways != 0.0f ? across - op.bend.sways * fast_sin(0.095f * down + 0.6f) : across);
+    const float corner = aside - half + op.round, up = arch_h - op.shape.tall - down;
+    return std::min(corner, up) > 0.0f ? fast_hypot(corner, up) - op.round : std::max(aside - half, std::fabs(down) - op.shape.tall);
+}
+
+inline float fast_wall_past(const LightWall& w, float x, float y, float z, float back_x, float back_y) {
+    const float a = (x - w.left) * back_x, b = (x - w.right) * back_x;
+    const float c = (y - w.top) * back_y, d = (y - w.bottom) * back_y;
+    const float enters = std::max(std::min(a, b), std::min(c, d));
+    const float leaves = std::min(std::max(a, b), std::max(c, d));
+    if (enters >= leaves) return 1.0f;
+    const float kept = clamp01(std::min(leaves - enters, w.high - z - enters) / (2.0f + 0.12f * std::max(enters, 0.0f)));
+    return 1.0f - kept * clamp01(2.0f * enters + 0.6f);
+}
+
+// Smooth highlight roll-off matching shaders.h kShoulder while leaving crisp room for bright highlights.
+inline float shoulder_one(float v) {
+    if (v <= 0.72f) return std::max(v, 0.0f);
+    return 0.72f + 0.28f * (1.0f - fast_exp_neg((v - 0.72f) * 3.2f));
+}
+
+inline uint32_t pack_rgb_flags(float r, float g, float b, uint32_t flags) {
+    const auto byte = [](float v) { return static_cast<uint32_t>(std::clamp(v * 255.0f + 0.5f, 0.0f, 255.0f)); };
+    return (flags << 24) | byte(r) | (byte(g) << 8) | (byte(b) << 16);
+}
+
+inline uint32_t pack_rgb(float r, float g, float b) { return pack_rgb_flags(r, g, b, 0xffu); }
 
 inline uint32_t lit(uint32_t ink, int light) {
     if (light <= 0) return 0xff000000u;
@@ -46,9 +150,38 @@ inline uint32_t lit(uint32_t ink, int light) {
     return 0xff000000u | r | (g << 8) | (b << 16);
 }
 
-inline uint32_t pack_rgb(float r, float g, float b) {
-    const auto byte = [](float v) { return static_cast<uint32_t>(std::clamp(v * 255.0f + 0.5f, 0.0f, 255.0f)); };
-    return 0xff000000u | byte(r) | (byte(g) << 8) | (byte(b) << 16);
+inline uint32_t lit_rgb_i(uint32_t ink, int lr, int lg, int lb, uint32_t fl_shifted) {
+    const uint32_t r = lr <= 0 ? 0u : std::min<uint32_t>(((ink & 255u) * static_cast<uint32_t>(lr)) >> 8, 255u);
+    const uint32_t g = lg <= 0 ? 0u : std::min<uint32_t>((((ink >> 8) & 255u) * static_cast<uint32_t>(lg)) >> 8, 255u);
+    const uint32_t b = lb <= 0 ? 0u : std::min<uint32_t>((((ink >> 16) & 255u) * static_cast<uint32_t>(lb)) >> 8, 255u);
+    return fl_shifted | r | (g << 8) | (b << 16);
+}
+
+inline uint32_t normal_flags(float nx, float ny, float nz, bool wall_top, bool no_shadow) {
+    uint32_t idx = 0;
+    if (nz < 0.90f) {
+        const bool steep = nz < 0.58f;
+        if (std::fabs(ny) >= std::fabs(nx)) idx = (ny >= 0.0f) ? (steep ? 1u : 5u) : (steep ? 4u : 8u);
+        else idx = (nx >= 0.0f) ? (steep ? 2u : 6u) : (steep ? 3u : 7u);
+    }
+    uint32_t f = kFlagWritten | idx;
+    if (nz < 0.55f) f |= kFlagUpright;
+    if (wall_top) f |= kFlagWallTop;
+    if (no_shadow) f |= kFlagNoShadow;
+    return f;
+}
+
+void land_anchor(const RoomModel& room, float left, float top, float& out_x, float& out_y, int& out_w, int& out_rows) {
+    out_w = room.right - room.left > kNarrow - 112 ? kWide : kNarrow;
+    out_rows = room.place.rows > 30 ? 512 : 256;
+    const auto start = [](float view, double begin, double end, float size, float camera) {
+        const float span = size - camera, width = static_cast<float>(end - begin);
+        if (width <= size - 112) return static_cast<float>(begin) - (size - width) / 2.0f;
+        const float step = std::max(span - 94.0f, 8.0f);
+        return (std::floor(view / step) + 0.5f) * step - span / 2.0f;
+    };
+    out_x = start(left, room.left, room.right, static_cast<float>(out_w), 256.0f);
+    out_y = start(top, room.top, room.bottom, static_cast<float>(out_rows) / kPitch, 224.0f);
 }
 
 void calm_down_plant(float* colours, float much) {
@@ -62,22 +195,211 @@ void calm_down_plant(float* colours, float much) {
     }
 }
 
+// --- Shared window / stained-glass / lake math (mirroring jewel_shaders.h, window_shaders.h, lake_shaders.h) ---
+
+inline float from_line(float ax, float ay, float fx, float fy, float tx, float ty) {
+    const float wx = tx - fx, wy = ty - fy, ox = ax - fx, oy = ay - fy;
+    const float h = clamp01((ox * wx + oy * wy) / (wx * wx + wy * wy));
+    return fast_hypot(ox - wx * h, oy - wy * h);
+}
+
+// jewel_in from jewel_shaders.h: returns {hue, signed distance to stone edge (<0 inside)}.
+inline std::pair<float, float> jewel_in(float ax, float ay, float sx, float sy) {
+    const float ox = std::fabs(ax) * (13.0f / sx), oy = ay * (7.0f / sy);
+    const float asx = std::fabs(ox - 9.5f) - 1.05f, asy = std::fabs(oy + 0.5f) - 1.05f;
+    const float blossom = fast_hypot(ox, oy + 1.0f) - 2.05f;
+    const float drop = std::max(std::fabs(oy - 4.55f) - 1.35f, ox - 1.1f - 0.55f * std::min(oy - 3.2f, 1.4f));
+    const float orange = std::min(std::min(blossom, drop), from_line(ox, oy, 7.8f, -4.4f, 10.1f, -3.6f) - 0.62f);
+    const float arch = std::max(std::fabs(fast_hypot(ox * 1.18f, (oy + 0.6f) * 1.18f) - 5.05f) - 0.95f, oy + 1.0f);
+    const float violet = std::min(arch, fast_hypot(std::max(asx, 0.0f), std::max(asy, 0.0f)) + std::min(std::max(asx, asy), 0.0f) - 0.45f);
+    const float red = from_line(ox, oy, 5.2f, 0.75f, 3.0f, 2.45f) - 0.85f;
+    const float green = std::max(std::fabs(fast_hypot(ox - 1.2f, oy * 1.05f + 1.68f) - 8.1f) - 1.0f, std::max(2.0f - oy, 4.0f - ox));
+    float hue = 0.10f, dist = orange;
+    if (violet < dist) { hue = 0.90f; dist = violet; }
+    if (red < dist) { hue = 0.35f; dist = red; }
+    if (green < dist) { hue = 0.65f; dist = green; }
+    return {hue, dist};
+}
+
+inline float past_jewel(float ay, float sy, float edge, float soft) {
+    const float down = std::clamp(ay / sy, -1.0f, 1.0f), blur = 0.84f + 0.48f * soft;
+    return (0.39f + 0.22f * down) * (1.0f - smoothstep(-blur, blur, edge - 0.08f));
+}
+
+inline float water_light(float ax, float ay) {
+    const float a = fast_sin(ax * 0.48f + ay * 0.17f + 0.35f);
+    const float b = fast_sin(ay * 0.53f - ax * 0.15f - 0.25f);
+    return 0.64f + 0.53f * (1.0f - smoothstep(0.0f, 0.65f, std::fabs(a + b)));
+}
+
+inline Colour on_blue(float hue) {
+    const Colour warm = mixc({9.8f, 2.45f, 0.04f}, {14.5f, 0.16f, 0.06f}, smoothstep(0.10f, 0.35f, hue));
+    const Colour cold = mixc({0.05f, 1.52f, 0.20f}, {1.35f, 0.13f, 1.18f}, smoothstep(0.65f, 0.90f, hue));
+    return mixc(warm, cold, smoothstep(0.35f, 0.65f, hue));
+}
+
+inline Colour jewel_stone_rgb(float hue) {
+    if (hue < 0.2f) return {0.97f, 0.66f, 0.16f};
+    if (hue < 0.5f) return {0.85f, 0.09f, 0.09f};
+    if (hue < 0.8f) return {0.09f, 0.63f, 0.16f};
+    return {0.41f, 0.31f, 0.97f};
+}
+
+inline float past_edge(float outside, float soft) { return clamp01(0.5f - outside / (2.0f * std::max(soft, 0.01f))); }
+
+inline float past_bar(float away, float wide, float soft) {
+    const float s = std::max(soft, 0.01f);
+    return 1.0f - std::clamp(wide + s - std::fabs(away), 0.0f, 2.0f * std::min(wide, s)) / (2.0f * s);
+}
+
+inline float past_bars(float at, float apart, float wide, float soft) {
+    if (apart <= 0.0f || wide <= 0.0f) return 1.0f;
+    return past_bar((fractf(at / apart + 0.5f) - 0.5f) * apart, wide, soft);
+}
+
+inline float box_in(float ax, float ay, float wx, float wy, float corner) {
+    const float ox = std::fabs(ax) - wx, oy = std::fabs(ay) - wy;
+    return std::max(std::max(ox, oy), (ox + oy + corner) * 0.7071f);
+}
+
+inline float arch_of(float ax, float ay, float wx, float wy, float begins, float foot) {
+    const float aside = std::fabs(ax);
+    const float top = ay < begins ? fast_hypot(aside + wy, ay - begins) - wx - wy : aside - wx;
+    return std::max(top, ay - foot);
+}
+
+inline float window_edge_of(RoomWindow::Style style, float ax, float ay, float half, float tall, const Opening* op, float op_arch = 0.0f) {
+    if (op) return fast_opening_outside(*op, op_arch, ax, ay);
+    if (style == RoomWindow::kStained) {
+        const float corner = ay > 0.0f ? 6.8f : 0.8f;
+        const float ox = std::fabs(ax) - half + corner, oy = std::fabs(ay) - tall + corner;
+        return fast_hypot(std::max(ox, 0.0f), std::max(oy, 0.0f)) + std::min(std::max(ox, oy), 0.0f) - corner;
+    }
+    switch (style) {
+        case RoomWindow::kLattice: return box_in(ax, ay, half, tall, 3.4f);
+        case RoomWindow::kArched: return arch_of(ax, ay, half, 0.0f, half - tall, tall);
+        case RoomWindow::kBarred: return box_in(ax, ay, half, tall, ay > 0.0f ? 4.6f : 0.8f);
+        case RoomWindow::kPointed: return arch_of(ax, ay, half, half, half * 1.732f - tall, tall);
+        case RoomWindow::kSlit:
+        case RoomWindow::kTall: return arch_of(ax, ay, half, 0.0f, half - tall, tall);
+        default: return fast_hypot(ax, ay) - half;
+    }
+}
+
+inline float past_lead_lake(float ax, float ay, float soft, const Opening& op, float op_arch) {
+    const float outside = fast_opening_outside(op, op_arch, ax, ay);
+    if (outside >= 1.0f) return 0.0f;
+    const float along = std::min(std::fabs(ax), std::fabs(std::fabs(ax) - op.upright.apart));
+    const float across = std::fabs(std::fabs(ay) - op.level.apart * 0.5f);
+    const float high = op.shape.tall - ay;
+    const float sway = high * 0.11f * fast_sin(0.35f + ax * 0.05f);
+    const float reed = std::fabs(fast_sin(0.52f * (ax - sway) + 0.8f * fast_sin(0.22f * ax)));
+    const float tip = 21.0f + 13.0f * fast_sin(ax * 0.36f);
+    const float shade = (1.0f - smoothstep(tip - 8.0f, tip, high)) * (1.0f - smoothstep(0.0f, 0.86f, reed + high * 0.013f));
+    return (0.72f - 0.40f * shade) * (1.0f - smoothstep(-3.8f, 1.0f, outside)) *
+           past_bar(along, op.upright.half * 4.2f, soft) * past_bar(across, op.level.half * 5.2f, soft);
+}
+
+inline float passes_window(RoomWindow::Style style, float ax, float ay, float half, float tall, float soft, const Opening* op, float op_arch = 0.0f) {
+    if (style == RoomWindow::kStained) return past_jewel(ay, tall, jewel_in(ax, ay, half, tall).second, soft);
+    if (style == RoomWindow::kLake && op) return past_lead_lake(ax, ay, soft, *op, op_arch);
+    if (op) {
+        const float wide = 1.0f + 0.6f * clamp01(2.5f * soft - 0.4f);
+        const float cut_y = op->has_middle ? 0.0f : op->upright.apart * 0.5f;
+        return past_edge(fast_opening_outside(*op, op_arch, ax, ay), soft) * past_bars(ax - cut_y, op->upright.apart, op->upright.half * wide, soft) *
+               past_bars(ay - tall, op->level.apart, op->level.half * wide, soft);
+    }
+    if (style == RoomWindow::kArched) {
+        const float lights = std::min(arch_of(std::fabs(ax) - 3.5f, ay, 2.8f, 0.0f, -2.2f, tall - 0.9f), fast_hypot(ax, ay + 7.6f) - 2.9f);
+        return past_edge(lights, soft) * past_bars(ay - 1.4f, 4.6f, 0.28f, soft);
+    }
+    const float out_d = window_edge_of(style, ax, ay, half, tall, nullptr);
+    if (style == RoomWindow::kTall) {
+        const float wide = 1.0f + 0.6f * clamp01(2.5f * soft - 0.4f);
+        return past_edge(out_d + 0.5f, soft) * past_bar(std::fabs(ax) - 4.0f, 0.7f * wide, soft) * past_bars(ay - tall, 9.5f, 0.38f * wide, soft);
+    }
+    float much = past_edge(out_d, soft);
+    if (style == RoomWindow::kLattice) {
+        const float wide = 1.0f + 0.6f * std::min(soft * 2.0f, 1.0f);
+        much *= past_bars(ax + ay * 0.771f, 5.4f, 0.37f * wide, soft * 1.26f) * past_bars(ax - ay * 0.771f, 5.4f, 0.37f * wide, soft * 1.26f);
+        return much * past_bar(ax, 0.78f * wide, soft) * past_bar(ay, 0.62f * wide, soft);
+    }
+    if (style == RoomWindow::kBarred) return much * past_bar(std::fabs(ax) - 4.0f, 1.0f, soft) * past_bar(std::fabs(ay - 1.4f) - 2.8f, 0.7f, soft);
+    if (style == RoomWindow::kPointed) return much * past_bar(ax, 0.36f, soft) * past_bars(ay - 1.0f, 5.2f, 0.32f, soft);
+    if (style == RoomWindow::kSlit) return much * past_bar(ay - 1.0f, 0.5f, soft);
+    return much;
+}
+
+inline float lake_random(float v) { return fractf(fast_sin(v * 12.9898f) * 437.5453f); }
+
+inline float weed_in(float across, float high, float apart, float tallest, float row) {
+    const float bends = high * high / tallest * 0.30f;
+    const float sways = bends * (0.26f + 0.15f * fast_sin(across * 0.045f + row * 2.0f)) + 0.5f * fast_sin(high * 0.17f + across * 0.05f + row * 3.0f);
+    const float place = (across - sways) / apart, cell = std::floor(place);
+    const float own = lake_random(cell + row * 17.0f), other = fractf(own * 7.3f);
+    const float clump = smoothstep(-0.35f, 0.65f, fast_sin(cell * 0.83f * apart / 5.0f + row * 2.1f) + 0.6f * fast_sin(cell * 0.31f + row * 1.3f));
+    const float height = tallest * clump * (0.63f + 0.37f * own);
+    if (height < 1.2f) return 0.0f;
+    const float left = 1.0f - high / height;
+    if (left <= 0.0f) return 0.0f;
+    const float half_wide = (0.35f + 1.05f * other * other) * std::min(std::sqrt(left) * 2.4f, 1.0f);
+    const float aside = std::fabs(place - cell - 0.5f - 0.5f * (other - 0.5f)) * apart;
+    return 1.0f - smoothstep(half_wide - 0.3f, half_wide + 0.3f, aside);
+}
+
+// Mirrors window_drawing.cpp kLooks (before area tone).
+struct SimpleWindowLook {
+    Colour frame, low, high, low_aside, high_aside, iron;
+};
+
+SimpleWindowLook simple_window_look(RoomWindow::Style style, bool snows) {
+    switch (style) {
+        case RoomWindow::kLattice:
+            if (snows) return {{0.66f, 0.43f, 0.24f}, {1.00f, 0.86f, 0.64f}, {0.46f, 0.57f, 0.80f}, {0.56f, 0.66f, 0.86f}, {0.36f, 0.46f, 0.70f}, {}};
+            return {{0.66f, 0.43f, 0.24f}, {1.42f, 1.00f, 0.52f}, {1.12f, 0.70f, 0.46f}, {0.62f, 0.64f, 0.86f}, {0.36f, 0.42f, 0.68f}, {}};
+        case RoomWindow::kArched:
+            return {{0.58f, 0.54f, 0.46f}, {0.62f, 0.80f, 1.02f}, {0.34f, 0.48f, 0.70f}, {0.36f, 0.48f, 0.66f}, {0.20f, 0.28f, 0.44f}, {}};
+        case RoomWindow::kBarred:
+            return {{0.46f, 0.47f, 0.56f}, {0.012f, 0.013f, 0.018f}, {0.006f, 0.007f, 0.010f}, {0.012f, 0.013f, 0.018f}, {0.006f, 0.007f, 0.010f}, {0.52f, 0.53f, 0.62f}};
+        case RoomWindow::kStained:
+            return {{0.52f, 0.57f, 0.92f}, {0.98f, 1.10f, 1.06f}, {0.78f, 0.98f, 1.04f}, {0.60f, 0.76f, 0.80f}, {0.42f, 0.58f, 0.66f}, {}};
+        case RoomWindow::kPointed:
+            return {{0.50f, 0.47f, 0.60f}, {0.78f, 0.64f, 1.18f}, {0.46f, 0.34f, 0.82f}, {0.42f, 0.34f, 0.72f}, {0.26f, 0.19f, 0.50f}, {}};
+        case RoomWindow::kSlit:
+            return {{0.44f, 0.44f, 0.48f}, {0.88f, 1.00f, 1.14f}, {0.58f, 0.72f, 0.94f}, {0.54f, 0.64f, 0.78f}, {0.36f, 0.45f, 0.60f}, {}};
+        case RoomWindow::kTall:
+            return {{0.60f, 0.56f, 0.49f}, {1.45f, 1.80f, 2.40f}, {0.50f, 0.78f, 1.30f}, {0.60f, 0.78f, 1.05f}, {0.32f, 0.44f, 0.70f}, {}};
+        default: {
+            const Opening* op = opening_of(style);
+            if (op) return {op->stone, op->low, op->high, op->low * 0.6f, op->high * 0.6f, {}};
+            return {{0.50f, 0.50f, 0.50f}, {0.7f, 0.8f, 0.9f}, {0.4f, 0.5f, 0.6f}, {0.4f, 0.5f, 0.6f}, {0.25f, 0.35f, 0.45f}, {}};
+        }
+    }
+}
+
 class Land {
 public:
     static constexpr int kBand = 32;  // 32-row bands (~80 KiB each at width=640) avoid >1 MiB contiguous buffers
 
-    Land(RoomModels& rooms, const RoomModel& room, const TiltedCamera& camera, float left, float top, int width, int rows)
-        : rooms_(rooms), room_(room), eye_(camera.eye()), lean_(camera.lean()), left_(left), top_(top), width_(width), rows_(rows),
+    Land(RoomModels& rooms, const RoomModel& room, const TiltedCamera& camera, World& world, Things& things,
+         float left, float top, int width, int rows, bool dark, bool rain, int wall_light_obj)
+        : rooms_(rooms), room_(room), world_(world), things_(things), eye_(camera.eye()), lean_(camera.lean()),
+          left_(left), top_(top), width_(width), rows_(rows), dark_(dark), rain_(rain), wall_light_obj_(wall_light_obj),
           tone_(room.floor == 0 ? plain_tone() : room.is_house && room.floor == 6 ? tone_of_a_house() : room.snows ? tone_of_the_winter() : tone_of(room.floor)),
+          variety_(room.relief.wall_kind >= 0 ? stone_variety(room.relief.wall_kind) : StoneVariety{}),
+          wall_rough_(room.relief.wall_kind >= 0 ? wall_roughness(room.relief.wall_kind) : 0.0f),
+          wall_swept_(room.relief.wall_kind >= 0 ? wall_swept(room.relief.wall_kind) : 0.0f),
+          wall_growth_(room.relief.wall_kind >= 0 ? wall_growth(room.relief.wall_kind) : WallGrowth{}),
           trees_(plants_end() ? all_trees(room.floor) : std::vector<Tree>{}) {
-        eye_.x += left + static_cast<float>(width - 256) / 2;
-        eye_.y += top + static_cast<float>(rows) / (2 * kPitch) - 112;
+        eye_.x += left + static_cast<float>(width - 256) / 2.0f;
+        eye_.y += top + static_cast<float>(rows) / (2.0f * kPitch) - 112.0f;
+        setup_lighting();
         build_palettes();
     }
 
     void ensure_buffers() {
         if (!colours_.empty()) return;
-        const uint32_t bg = room_.floor == 0 ? 0xff101c11u : 0xff090605u;
+        const uint32_t bg = room_.floor == 0 ? 0x00101c11u : 0x00090605u;  // alpha 0 = untouched background
         const size_t bands = static_cast<size_t>((rows_ + kBand - 1) / kBand);
         colours_.reserve(bands);
         depth_.reserve(bands);
@@ -93,7 +415,7 @@ public:
     }
 
     void draw() {
-        const Rectangle seen{left_ - 64, top_ - 64, left_ + static_cast<float>(width_) + 64, top_ + static_cast<float>(rows_) / kPitch + 96};
+        const Rectangle seen{left_ - 64.0f, top_ - 64.0f, left_ + static_cast<float>(width_) + 64.0f, top_ + static_cast<float>(rows_) / kPitch + 96.0f};
         const size_t body_start = plants_end(), body_stop = bodies_end(), wood_stop = wood_end();
         // Run all relief parts first so room_.relief can be freed before scenery/overhead RoomPictures run,
         // and defer allocating Land's 2.5 MiB colour/depth bands until after the first RoomPicture finishes Outlines/OwnTones.
@@ -101,7 +423,10 @@ public:
                                   RoomPicture::kStones, RoomPicture::kRampart, Atlas::kScenery, Atlas::kOverhead};
         static_assert(std::size(kOrder) == RoomPicture::kParts);
         for (const int part : kOrder) {
-            if (part == Atlas::kScenery) rooms_.release_relief_bake(room_);
+            if (part == Atlas::kScenery) {
+                if (room_.relief.meadow) draw_meadow_roofs();
+                rooms_.release_relief_bake(room_);
+            }
             RoomPicture page;
             const bool laid = page.lay(rooms_, room_, part, RoomPicture::side_in(room_, part, seen));
             if (part == Atlas::kLower || part == Atlas::kUpper) rooms_.release_ground_picture(room_, part == Atlas::kUpper);
@@ -125,6 +450,7 @@ public:
                     const float v_off = std::floor(bare.v / static_cast<float>(Modeller::kPlain)) * static_cast<float>(Modeller::kPlain);
                     face(quad, false, u_off, v_off, told);
                 }
+                if (part == Atlas::kOverhead) draw_door_leaves();
                 continue;
             }
             for (const auto& place : room_.relief.parts) {
@@ -134,10 +460,14 @@ public:
                 if (part != source && part < Atlas::kPlaces) continue;
                 for (size_t i = place.first; i < place.first + place.count; ++i) {
                     const Corner* quad = room_.relief.quad_at(i * 4);
-                    const int kind = static_cast<int>(std::floor(quad->u / Relief::kBeside + 0.5f));
+                    const int kind = static_cast<int>(std::floor((quad->u + 16384.0f) / Relief::kBeside));
                     if ((kind < 8 && (kind & 1) ? static_cast<int>(RoomPicture::kStones) : source) != part) continue;
-                    const float matter = std::floor((quad->v + 1024) / Relief::kMatter);
-                    face(quad, true, static_cast<float>(kind) * Relief::kBeside, matter * Relief::kMatter, false);
+                    const float matter = std::floor((quad->v + 1024.0f) / Relief::kMatter);
+                    if (kind >= 4 && kind < 8) {
+                        face_plain(quad, kind, matter);
+                    } else {
+                        face(quad, true, static_cast<float>(kind) * Relief::kBeside, matter * Relief::kMatter, false);
+                    }
                 }
             }
         }
@@ -154,6 +484,18 @@ public:
         }
         if (wood_stop > body_stop) draw_wood(body_stop, wood_stop);
         if (body_start) foliage(body_start);
+        draw_wall_lights();
+        // Deferred cast shadows + projected window sunlight + shoulder tone-map (zero extra RAM).
+        apply_deferred_lighting();
+        // 3D lake glass, lava pools, and recessed 3D windows after deferred pass so bright glass/lava are never darkened by wall shadows.
+        if (!room_.storey.water.empty()) draw_lake_glass();
+        if (room_.lava.right > room_.lava.left && room_.lava.bottom > room_.lava.top) draw_lava();
+        if (!room_.windows.all.empty()) draw_windows();
+        // Clear all alpha bytes to 0xff before upload.
+        for (int y = 0; y < rows_; ++y) {
+            uint32_t* crow = colour_row(y);
+            for (int x = 0; x < width_; ++x) crow[x] |= 0xff000000u;
+        }
         std::vector<std::unique_ptr<float[]>>().swap(depth_);
         std::vector<Tree>().swap(trees_);
         std::vector<Picture>().swap(plants_);
@@ -172,6 +514,7 @@ public:
 private:
     uint32_t* colour_row(int y) { return colours_[static_cast<size_t>(y / kBand)].get() + static_cast<size_t>(y % kBand) * static_cast<size_t>(width_); }
     float* depth_row(int y) { return depth_[static_cast<size_t>(y / kBand)].get() + static_cast<size_t>(y % kBand) * static_cast<size_t>(width_); }
+
     size_t group_stride() const { return static_cast<size_t>(room_.props.rows) * Props::kGroups; }
 
     size_t plants_end() const {
@@ -190,6 +533,130 @@ private:
         const auto& props = room_.props;
         const size_t stride = group_stride();
         return props.rows && props.starts.size() > 3 * stride ? static_cast<size_t>(props.starts[3 * stride]) * 4 : props.corner_count();
+    }
+
+    void setup_lighting() {
+        mood_ = rain_ ? mood_of_the_rain()
+                      : room_.is_house && room_.floor == 6 ? mood_of_a_house()
+                      : room_.snows ? mood_of_the_winter()
+                      : mood_of(room_.floor);
+        if (room_.hall) mood_ = room_.hall->in(mood_);
+        const Mood raw_mood = mood_;
+        wlight_ = light_through(room_.windows);
+        opening_ = opening_through(room_.windows);
+        sun_info_ = room_.snows && room_.place.is_outdoors ? Lighting::kWinter : Lighting::sun_on(room_.floor, rain_);
+        if (opening_ && room_.hall && room_.hall->windows == RoomWindow::kLake) {
+            const bool narrow = room_.right - room_.left <= 320.0;
+            mood_.key = mood_.key * (narrow ? 0.78f : 0.90f);
+            mood_.ambient = mood_.ambient * (narrow ? 0.74f : 0.86f);
+        }
+        if (room_.relief.meadow) {
+            mood_.key = mood_.key * 0.52f;
+        }
+        if (!dark_) {
+            mood_.ambient = mood_.ambient * wlight_.around;
+        } else {
+            // In dark rooms MiniatureLight dims the room and provides dynamic torch/lantern pools; keep baked base clean and readable.
+            mood_.ambient = {0.42f, 0.42f, 0.44f};
+            mood_.key = {0.50f, 0.50f, 0.52f};
+            mood_.exposure = 1.0f;
+            mood_.panes = 0.0f;
+        }
+        // Setup projected sunlight (exact mirror of Lighting::find_light).
+        if (!dark_ && !rain_ && room_.relief.walls && !room_.relief.meadow && !room_.windows.all.empty()) {
+            const float cx = left_ + static_cast<float>(width_) * 0.5f;
+            const float cy = top_ + static_cast<float>(rows_) / (2.0f * kPitch);
+            const Rectangle bounds{static_cast<float>(room_.left), static_cast<float>(room_.top),
+                                   static_cast<float>(room_.right), static_cast<float>(room_.bottom)};
+            const float pool = mixf(mood_.pool * wlight_.pool, 1.0f, room_.windows.is_soft ? 0.37f : 0.0f);
+            sun_ = sunlight_of(room_.windows, bounds, pool, cx, cy);
+            below_ = sunlight_below(room_.windows, cx, cy);
+            if (opening_) {
+                sun_rgb_ = wlight_.hue * wlight_.strong;
+                if (raw_mood.panes > 0.0f && below_.has_sun()) {
+                    Colour b = both(raw_mood.sun * raw_mood.panes, mood_.key);
+                    if (room_.hall && room_.hall->windows == RoomWindow::kLake) {
+                        const bool overlap = room_.right - room_.left > 320.0;
+                        const float white = (overlap ? 1.65f : 1.20f) * luma(b);
+                        below_rgb_ = {white, white, white};
+                    } else {
+                        below_rgb_ = b;
+                    }
+                }
+            } else if (raw_mood.panes > 0.0f) {
+                sun_rgb_ = both(both(mood_.key, mood_.sun), wlight_.hue) * (raw_mood.panes * wlight_.strong);
+            }
+            if (sun_.has_sun()) {
+                const float len = std::sqrt(sun_.across * sun_.across + sun_.down * sun_.down + 1.0f);
+                sun_way_[0] = -sun_.across / len;
+                sun_way_[1] = -sun_.down / len;
+                sun_way_[2] = 1.0f / len;
+                for (int i = 0; i < sun_.count; ++i) {
+                    const RoomWindow& w = sun_.panes[i].window;
+                    if (w.style == RoomWindow::kStained || w.style == RoomWindow::kLake) {
+                        const double axis = w.side == WallFrame::kNorth ? w.middle.x : w.middle.y;
+                        sun_.panes[i].daylight = LakeLife::clear(axis);
+                    }
+                }
+            }
+            if (below_.has_sun()) {
+                const float len = std::sqrt(below_.across * below_.across + below_.down * below_.down + 1.0f);
+                below_way_[0] = -below_.across / len;
+                below_way_[1] = -below_.down / len;
+                below_way_[2] = 1.0f / len;
+                for (int i = 0; i < below_.count; ++i) {
+                    const RoomWindow& w = below_.panes[i].window;
+                    const double axis = w.side == WallFrame::kNorth ? w.middle.x : w.middle.y;
+                    below_.panes[i].daylight = LakeLife::clear(axis);
+                }
+            }
+        }
+        // Cast-shadow slant direction (aligns with window light when present, else sun_info_).
+        if (!dark_ && !rain_) {
+            if (sun_.has_sun() && (std::fabs(sun_.across) + std::fabs(sun_.down) > 0.05f)) {
+                shadow_dx_ = std::clamp(sun_.across * 0.50f, -0.65f, 0.65f);
+                shadow_dy_ = std::clamp(sun_.down * 0.50f, -0.55f, 0.65f);
+            } else if (room_.relief.walls && !room_.relief.meadow) {
+                shadow_dx_ = 0.34f;
+                shadow_dy_ = 0.24f;
+            } else {
+                shadow_dx_ = std::clamp(sun_info_.fall.across * 0.72f, -0.75f, 0.75f);
+                shadow_dy_ = std::clamp(sun_info_.fall.down * 0.72f, -0.55f, 0.65f);
+            }
+        }
+        // Precompute base level light (for deferred albedo recovery).
+        const float kdot = std::max(sun_info_.from[2], 0.0f);
+        const Colour lvl = limited_light(mood_.ambient + mood_.key * kdot);
+        base_level_luma_ = std::max(luma(lvl), 0.35f);
+    }
+
+    Colour limited_light(const Colour& c) const {
+        const float top = std::max({c.red, c.green, c.blue});
+        const float scale = mood_.exposure / (1.0f + 0.72f * std::max(top - 1.0f, 0.0f));
+        return c * scale;
+    }
+
+    // Shared Mood + KeyFrom + Dusk directional lighting for surfaces (before deferred cast shadow & sunlight).
+    Colour surface_light(float nx, float ny, float nz, float open, bool wall_top, bool upright_boost) const {
+        const float oc = clamp01(open);
+        const float crev = (1.0f - oc) * (1.0f - oc);
+        const Colour dusk_mix = mixc({1.0f, 1.0f, 1.0f}, mood_.dusk, crev * 0.75f);
+        const float upright = 1.0f - smoothstep(0.85f, 0.97f, nz);
+        const float wall_lift = std::min(1.0f + std::max(mood_.walls - 1.0f, 0.0f) * 0.42f, 2.15f);
+        const float raised = upright_boost ? mixf(1.0f, 1.18f * wall_lift, upright) : 1.0f;
+        float amb_mul = oc * raised;
+        float key_mul = mixf(oc, 1.0f, 0.5f);
+        if (wall_top) {
+            amb_mul *= 0.45f;
+            key_mul *= 0.25f + 0.30f * upright;
+        }
+        const float ndl = std::max(nx * sun_info_.from[0] + ny * sun_info_.from[1] + nz * sun_info_.from[2], 0.0f);
+        const float back = std::max(ny, 0.0f) * sun_info_.back;
+        const Colour amb = both(mood_.ambient, dusk_mix) * amb_mul;
+        const Colour key = mood_.key * ((ndl + back) * key_mul);
+        Colour total = limited_light(amb + key);
+        // Scale by 0.94 to match desktop exposure while leaving headroom before deferred sunlight + shoulder().
+        return total * 0.94f;
     }
 
     void build_palettes() {
@@ -249,6 +716,155 @@ private:
         }
     }
 
+    // Outdoor cliff tops & rocks (e.g. Village snowy/grassy cliffs) skipped by kStones when room_.relief.meadow is true.
+    void draw_meadow_roofs() {
+        ensure_buffers();
+        page_ = nullptr;
+        leaves_ = nullptr;
+        for (const auto& place : room_.relief.parts) {
+            if (place.above) continue;
+            for (size_t i = place.first; i < place.first + place.count; ++i) {
+                const Corner* quad = room_.relief.quad_at(i * 4);
+                const int kind = static_cast<int>(std::floor((quad->u + 16384.0f) / Relief::kBeside));
+                if (!(kind < 8 && (kind & 1))) continue;
+                const bool plain = (kind / 2) >= 2;
+                const float matter = std::floor((quad->v + 1024.0f) / Relief::kMatter);
+                const float dx = quad->u - static_cast<float>(kind) * Relief::kBeside;
+                const float dy = quad->v - matter * Relief::kMatter;
+                // Average face normal for albedo choice (matches relief_shaders.h picture()).
+                float nz = 0;
+                for (int k = 0; k < 4; ++k) {
+                    const float ax = (static_cast<float>(quad[k].colour & 255u) - 128.0f) * (1.0f / 127.0f);
+                    const float ay = (static_cast<float>((quad[k].colour >> 8) & 255u) - 128.0f) * (1.0f / 127.0f);
+                    nz += std::sqrt(std::max(1.0f - ax * ax - ay * ay, 0.0f));
+                }
+                nz *= 0.25f;
+                Colour albedo;
+                if (plain) {
+                    // rock() from relief_shaders.h
+                    const float t = dy < 1.0f ? dx : 3.5f;
+                    albedo = t < 1.0f ? Colour{0.125f, 0.125f, 0.125f}
+                           : t < 2.0f ? Colour{0.188f, 0.220f, 0.188f}
+                           : t < 3.0f ? Colour{0.376f, 0.314f, 0.188f}
+                           : t < 4.0f ? Colour{0.565f, 0.471f, 0.314f}
+                                      : Colour{0.753f, 0.690f, 0.533f};
+                    if (room_.snows) {
+                        const float lies = smoothstep(0.70f, 0.76f, nz);
+                        albedo = mixc(albedo, {0.68f, 0.72f, 0.80f}, lies);
+                    }
+                } else {
+                    Colour turf = room_.snows ? Colour{0.49f, 0.54f, 0.64f} : Colour{0.29f, 0.61f, 0.28f};
+                    if (!room_.snows && room_.season.kind == Season::kAutumn) turf = mixc(turf, {0.245f, 0.270f, 0.110f}, room_.season.far);
+                    else if (!room_.snows && room_.season.kind == Season::kSpring) turf = mixc(turf, {0.19f, 0.37f, 0.17f}, room_.season.far);
+                    albedo = mixc({0.30f, 0.22f, 0.16f}, turf, smoothstep(0.20f, 0.40f, nz));
+                }
+                if (tone_.much > 0) albedo = toned(tone_, albedo, plain ? Matter::kStone : Matter::kGrass);
+                paint_ = pack_rgb(albedo.red, albedo.green, albedo.blue);
+                // Pass ground = true (with kTrodden sentinel u) so relief vertices never trigger kIsCard Y-shift.
+                face(quad, true, Relief::kTrodden, 0.0f, false);
+            }
+        }
+    }
+
+    // Bake closed/locked 3D door leaves during the Atlas::kOverhead pass so locked doors show their real planks, iron bands and golden keyhole.
+    void draw_door_leaves() {
+        if (room_.doorways.empty()) return;
+        const std::vector<Door> live = rooms_.level().all_doors();
+        std::vector<Corner> corners;
+        for (const Doorway& doorway : room_.doorways) {
+            if (!doorway.on_wall || doorway.look != DoorLook::kFramed) continue;
+            Door::Status st = doorway.door.status;
+            for (const Door& d : live) {
+                if (d.id == doorway.door.id) { st = d.status; break; }
+            }
+            if (st != Door::kLocked && st != Door::kHalfLocked) continue;
+            corners.clear();
+            const DoorLeaf leaf{doorway.kind, DoorLeaf::kLocked, doorway.frame.looks()};
+            ModelSpace space = doorway.door.gate ? leaf_space(doorway.frame).sized({16.0, DoorLeaf::kHigh, 1.6}, doorway.door.scale())
+                                                 : leaf_space(doorway.frame);
+            // Sit cleanly in front of the relief wall plane (y=0) while remaining recessed behind the stone frame piers & lintel.
+            space.corner = space.corner + space.out * 2.4;
+            Modeller model(space, false, corners);
+            build_door_leaf(model, leaf);
+            const RoomPicture* const saved_page = page_;
+            for (size_t i = 0; i + 3 < corners.size(); i += 4) {
+                const Corner* q = &corners[i];
+                const auto m = static_cast<Matter::Kind>(q->colour >> 24 & 31);
+                if (m == Matter::kShade) continue;
+                if (StoreyColour::is_known(*q)) {
+                    page_ = nullptr;
+                    solid(q, StoreyColour::of(*q));
+                    page_ = saved_page;
+                } else {
+                    const bool told = WoodGrain::is_told(*q);
+                    const Corner bare = told ? WoodGrain::without(*q) : *q;
+                    const float v_off = std::floor(bare.v / static_cast<float>(Modeller::kPlain)) * static_cast<float>(Modeller::kPlain);
+                    solid_gain_ = m == Matter::kGold ? 1.62f : 1.26f;
+                    face(q, false, 0.0f, v_off, told);
+                    solid_gain_ = 1.0f;
+                }
+            }
+            page_ = saved_page;
+        }
+    }
+
+    // Bake 3D wall sconce plates, brackets, iron bowls and ember beds for ALL oWallLight instances in this room (awake and asleep).
+    void draw_wall_lights() {
+        if (wall_light_obj_ < 0) return;
+        std::vector<Corner> corners;
+        const auto bake_one = [&](Instance& instance) {
+            if (!instance.visible || instance.image_alpha <= 0.05f) return;
+            const auto* const own = world_.layers.find(instance.lies_on);
+            if (!own) return;
+            Stand stand;
+            if (!things_.find_stand(instance, *own, stand) || !stand.hung || !stand.hung->is_light()) return;
+            const Things::Size sz = things_.size_of(instance);
+            WallFrame frame;
+            if (rooms_.find_hung(*stand.hung, instance.x - sz.left, instance.y - sz.top, frame) != &room_) return;
+            corners.clear();
+            stand.hung->add_faces(frame, stand.hung->shape_of(frame, room_.relief.wall_kind), false, corners);
+            for (size_t i = 0; i + 3 < corners.size(); i += 4) {
+                const Corner* q = &corners[i];
+                const auto matter = static_cast<Matter::Kind>(q->colour >> 24 & 31);
+                if (matter == Matter::kShade) continue;
+                if (matter == Matter::kFire) {
+                    // Glowing coals inside the iron bowl (kCoals / kBurning).
+                    paint_ = pack_rgb(0.96f, 0.44f, 0.10f);
+                    draw_emissive_quad(q);
+                } else if (StoreyColour::is_known(*q)) {
+                    solid(q, StoreyColour::of(*q), true);
+                } else {
+                    const StoreyColour fallback = matter == Matter::kIron ? StoreyColour{0.42, 0.43, 0.48, 0} : StoreyColour{0.48, 0.44, 0.40, 0};
+                    solid(q, fallback, false);
+                }
+            }
+        };
+        world_.lists.each_awake(wall_light_obj_, bake_one);
+        world_.lists.each_asleep([&](Instance& instance) {
+            if (world_.lists.is_a(instance.object, wall_light_obj_)) bake_one(instance);
+        });
+    }
+
+    void draw_emissive_quad(const Corner* quad) {
+        Sample points[4];
+        float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f;
+        for (size_t i = 0; i < 4; ++i) {
+            const auto& p = quad[i];
+            const float toward = eye_.z / std::max(eye_.z - p.z, 1.0f);
+            const float x = eye_.x + (p.x - eye_.x) * toward - left_;
+            const float y = (eye_.y + (p.y - eye_.y) * toward - top_) * kPitch;
+            points[i] = {x, y, p.z, 0, 0, 1.0f, 1.0f, 1.0f};
+            min_x = std::min(min_x, x);
+            max_x = std::max(max_x, x);
+            min_y = std::min(min_y, y);
+            max_y = std::max(max_y, y);
+        }
+        if (max_x < 0 || min_x >= static_cast<float>(width_) || max_y < 0 || min_y >= static_cast<float>(rows_)) return;
+        flags_ = kFlagWritten | kFlagNoShadow;
+        fill_solid(points[0], points[1], points[2]);
+        fill_solid(points[2], points[3], points[0]);
+    }
+
     uint32_t wood_colour(const Corner& first) const {
         const WoodKind kind = kind_of_wood(first);
         const float up = static_cast<float>((first.colour >> 16) & 255u) * (1.0f / 255.0f);
@@ -288,7 +904,7 @@ private:
         leaves.height = cell.height;
         leaves.ink.assign(static_cast<size_t>(cell.width * cell.height), 0);
         std::vector<float> depths(leaves.ink.size(), -10000.0f);
-        const float left = static_cast<float>(tree.middle) - static_cast<float>(cell.width) / 2;
+        const float left = static_cast<float>(tree.middle) - static_cast<float>(cell.width) / 2.0f;
         const float top = static_cast<float>(above_middle(tree, picture, sight));
         const float cosine = static_cast<float>(sight.cosine), sine = static_cast<float>(sight.sine);
         for (size_t i = 0; i + 3 < corners.size(); i += 4) {
@@ -308,7 +924,7 @@ private:
                 if (kind == PlantShape::kHollow) {
                     ink = pack_rgb(s0[0] * 0.48f, s0[1] * 0.48f, s0[2] * 0.48f);
                 } else {
-                    const float light = std::clamp(0.65f * up + 0.55f * shine - 0.22f, 0.0f, 1.0f);
+                    const float light = clamp01(0.65f * up + 0.55f * shine - 0.22f);
                     const float shade = 0.62f + 0.38f * up;
                     float rgb[3];
                     if (light < 0.5f) {
@@ -324,7 +940,7 @@ private:
             Sample points[4];
             for (int j = 0; j < 4; ++j) {
                 const auto& p = corners[i + static_cast<size_t>(j)];
-                points[j] = {p.x - left, top + p.y * cosine - p.z * sine, p.y * sine + p.z * cosine, 0, 0, 256};
+                points[j] = {p.x - left, top + p.y * cosine - p.z * sine, p.y * sine + p.z * cosine, 0, 0, 1.0f, 1.0f, 1.0f};
             }
             fill_flat(points[0], points[1], points[2], ink, leaves.ink, depths, cell.width, cell.height);
             fill_flat(points[2], points[3], points[0], ink, leaves.ink, depths, cell.width, cell.height);
@@ -340,23 +956,27 @@ private:
             const float high = is_aloft(*quad) ? static_cast<float>(WoodCorner::kAloft) : 0.0f;
             Sample points[4];
             float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f;
+            float avg_nx = 0, avg_ny = 0, avg_nz = 0;
             for (size_t j = 0; j < 4; ++j) {
                 const auto& p = quad[j];
                 const float px = p.x + lean_.x * high, py = p.y + lean_.y * high, pz = p.z + lean_.z * high;
                 const float across = (static_cast<float>(p.colour & 255u) - 128.0f) * (1.0f / 127.0f);
                 const float along = (static_cast<float>((p.colour >> 8) & 255u) - 128.0f) * (1.0f / 127.0f);
+                const float nz = std::sqrt(std::max(1.0f - across * across - along * along, 0.0f));
                 const float up = static_cast<float>((p.colour >> 16) & 255u) * (1.0f / 255.0f);
+                avg_nx += across; avg_ny += along; avg_nz += nz;
                 const float toward = eye_.z / std::max(eye_.z - pz, 1.0f);
                 const float x = eye_.x + (px - eye_.x) * toward - left_;
                 const float y = (eye_.y + (py - eye_.y) * toward - top_) * kPitch;
-                const float light = (0.58f + 0.48f * up + 0.14f * across - 0.14f * along) * 256.0f;
-                points[j] = {x, y, pz, 0, 0, light};
+                const Colour sl = surface_light(across, along, nz, up, false, false);
+                points[j] = {x, y, pz, 0, 0, sl.red, sl.green, sl.blue};
                 min_x = std::min(min_x, x);
                 max_x = std::max(max_x, x);
                 min_y = std::min(min_y, y);
                 max_y = std::max(max_y, y);
             }
             if (max_x < 0 || min_x >= static_cast<float>(width_) || max_y < 0 || min_y >= static_cast<float>(rows_)) continue;
+            flags_ = normal_flags(avg_nx * 0.25f, avg_ny * 0.25f, avg_nz * 0.25f, false, false);
             fill_solid(points[0], points[1], points[2]);
             fill_solid(points[2], points[3], points[0]);
         }
@@ -410,44 +1030,207 @@ private:
 
     void blades(const Corner& p) {
         const auto size = static_cast<unsigned>(p.u);
-        const float h = static_cast<float>(size >> 6 & 127) / 8;
-        const float wide = static_cast<float>(size & 63) / 8;
+        const float h = static_cast<float>(size >> 6 & 127) / 8.0f;
+        const float wide = static_cast<float>(size & 63) / 8.0f;
         const float toward = eye_.z / std::max(eye_.z - p.z, 1.0f);
         const float x = eye_.x + (p.x - eye_.x) * toward - left_;
         const float y = (eye_.y + (p.y - eye_.y) * toward - top_) * kPitch;
         if (x + wide < 0 || x - wide >= static_cast<float>(width_) || y < 0 || y - h > static_cast<float>(rows_)) return;
-        const float lean = (static_cast<float>(p.colour >> 16 & 255) - 128) / 16;
+        const float lean = (static_cast<float>(p.colour >> 16 & 255) - 128.0f) / 16.0f;
         const uint32_t shade = (p.colour & 255) / 3;
         const bool flower = (p.colour >> 24 & 7) == MeadowCard::kPetals;
         paint_ = flower ? 0xffb6dbffu : 0xff4c8b24u + shade + ((shade / 2) << 8);
-        const float open = static_cast<float>(p.colour >> 8 & 255);
+        const float open = static_cast<float>(p.colour >> 8 & 255) * (1.0f / 255.0f);
+        const Colour sl = surface_light(0.0f, 0.2f, 0.98f, open, false, false);
         leaves_ = nullptr;
+        flags_ = kFlagWritten;
         for (int k = -1; k <= 1; ++k) {
             const float dx = static_cast<float>(k) * wide * 0.44f;
-            const Sample a{x + dx - 0.65f, y, p.z + 1, 0, 0, 0.7f * open}, b{x + dx + 0.65f, y, p.z + 1, 0, 0, open};
-            const Sample c{x + 2 * dx + lean, y - h * (k ? 0.73f : 1), p.z + h, 0, 0, 1.4f * open};
+            const Sample a{x + dx - 0.65f, y, p.z + 1, 0, 0, sl.red * 0.72f, sl.green * 0.72f, sl.blue * 0.72f};
+            const Sample b{x + dx + 0.65f, y, p.z + 1, 0, 0, sl.red * 0.95f, sl.green * 0.95f, sl.blue * 0.95f};
+            const Sample c{x + 2 * dx + lean, y - h * (k ? 0.73f : 1.0f), p.z + h, 0, 0, sl.red * 1.28f, sl.green * 1.28f, sl.blue * 1.28f};
             fill_solid(a, b, c);
         }
     }
 
-    void solid(const Corner* quad, const StoreyColour& colour) {
-        if ((quad->colour >> 24 & 31) == Matter::kShade) return;
-        const Colour there = tone_.much > 0 ? toned(tone_, {static_cast<float>(colour.red), static_cast<float>(colour.green), static_cast<float>(colour.blue)})
-                                            : Colour{static_cast<float>(colour.red), static_cast<float>(colour.green), static_cast<float>(colour.blue)};
-        paint_ = pack_rgb(there.red, there.green, there.blue);
+    void solid(const Corner* quad, const StoreyColour& colour, bool check_flames = false) {
+        const auto matter = static_cast<Matter::Kind>(quad->colour >> 24 & 31);
+        if (matter == Matter::kShade) return;
+        Colour base{static_cast<float>(colour.red), static_cast<float>(colour.green), static_cast<float>(colour.blue)};
+        // StoreyColour allows values up to 2.0 on lit ledges (own_stone); preserve luminance gain when toning.
+        const float gain = std::max({base.red, base.green, base.blue, 1.0f});
+        Colour there = tone_.much > 0 ? toned(tone_, base * (1.0f / gain), matter) * gain : base;
+        if (check_flames && quad->u >= Props::kOnCanvas) {
+            // beside_flames() from stone_shaders.h: bright warm stone behind sconce flames.
+            const float mark = std::fmod(quad->u - Props::kOnCanvas, static_cast<float>(PaintBox::kField));
+            if (std::fabs(mark - 3.0f) < 0.45f) {
+                const float much = clamp01(1.25f * mark - 3.25f);
+                const float g = luma(there);
+                there = mixc(there, {g * 1.15f, g * 0.96f, g * 0.72f}, 0.8f * much) * (1.0f + 1.45f * much);
+            }
+        }
+        // Store base color up to 1.0 and pass any over-1.0 gain through vertex lighting so own_stone highlights stay crisp.
+        const float peak = std::max({there.red, there.green, there.blue, 1.0f});
+        paint_ = pack_rgb(there.red / peak, there.green / peak, there.blue / peak);
+        solid_gain_ = peak;
+        solid_lit_ = static_cast<float>(colour.lit);
         face(quad, false, 0, 0, false);
+        solid_gain_ = 1.0f;
+        solid_lit_ = 0.0f;
+    }
+
+    // Specialized rasterizer for WallCourses plain stone quads (drawn.w >= 2, kind in [4, 7]):
+    // evaluates shared is_edge(), is_top(), from_above(), hue_of_stone(), worked_stone() joints & pale edges,
+    // out_of_pit(), and kSnowOnStone.
+    void face_plain(const Corner* quad, int kind, float matter) {
+        const bool roof = (kind & 1) != 0;
+        const bool in_pit = ((kind / 2) & 1) != 0;
+        const float u_off = static_cast<float>(kind) * Relief::kBeside;
+        const float v_off = matter * Relief::kMatter;
+        float avg_dx = 0.0f, avg_dy = 0.0f, avg_wx = 0.0f, avg_wy = 0.0f, avg_z = 0.0f, avg_nx = 0.0f, avg_ny = 0.0f, avg_nz = 0.0f, avg_open = 0.0f, avg_sy = 0.0f;
+        for (int i = 0; i < 4; ++i) {
+            const auto& p = quad[i];
+            avg_dx += p.u - u_off;
+            avg_dy += p.v - v_off;
+            avg_wx += p.x;
+            avg_wy += p.y;
+            avg_z += p.z;
+            const float ax = (static_cast<float>(p.colour & 255u) - 128.0f) * (1.0f / 127.0f);
+            const float ay = (static_cast<float>((p.colour >> 8) & 255u) - 128.0f) * (1.0f / 127.0f);
+            avg_nx += ax;
+            avg_ny += ay;
+            avg_nz += std::sqrt(std::max(1.0f - ax * ax - ay * ay, 0.0f));
+            avg_open += static_cast<float>((p.colour >> 16) & 255u) * (1.0f / 255.0f);
+            avg_sy += static_cast<float>((p.colour >> 24) & 255u) * (1.0f / 255.0f);
+        }
+        avg_dx *= 0.25f; avg_dy *= 0.25f; avg_wx *= 0.25f; avg_wy *= 0.25f; avg_z *= 0.25f;
+        avg_nx *= 0.25f; avg_ny *= 0.25f; avg_nz *= 0.25f;
+        avg_open *= 0.25f; avg_sy *= 0.25f;
+
+        const float base_x = std::floor(avg_dx), base_y = std::floor(avg_dy);
+        const int iu = static_cast<int>(base_x - origin_x_), iv = static_cast<int>(base_y - origin_y_);
+        if (static_cast<unsigned>(iu) >= static_cast<unsigned>(page_stride_) || static_cast<unsigned>(iv) >= static_cast<unsigned>(page_height_)) return;
+        const uint32_t texel = page_->colours.row(static_cast<size_t>(iv))[iu];
+        if (!(texel >> 24)) return;
+        const float ptone = static_cast<float>(page_->tones.row(static_cast<size_t>(iv))[iu]) * (1.0f / 128.0f);
+
+        const bool is_edge = std::fabs(avg_sy - 0.46f) < 0.05f;
+        const bool is_ledge = roof && std::fabs(base_x - 7.0f) < 0.5f;
+        const bool is_row = roof && (std::fabs(base_x - 5.0f) < 1.5f || base_x > 8.0f);
+        const bool is_top = roof && !in_pit && (avg_z > 2.0f || avg_z < -2.0f) && !is_edge && !is_ledge && !is_row;
+        const float is_pale = std::fabs(base_x - 2.0f) < 0.5f ? 1.0f : 0.0f;
+
+        constexpr float kInv = 1.0f / 255.0f;
+        Colour col{static_cast<float>(texel & 255u) * kInv * ptone,
+                   static_cast<float>((texel >> 8) & 255u) * kInv * ptone,
+                   static_cast<float>((texel >> 16) & 255u) * kInv * ptone};
+
+        // Per-stone hue variation & brick boost (kOnStone / hue_of_stone).
+        const float stone_id = std::floor(avg_sy * 255.0f + 0.5f);
+        const bool is_stone = avg_sy >= 0.53f && avg_sy <= 0.986f;
+        const bool is_brick = !roof && room_.relief.wall_kind >= 0 && avg_sy > 0.53f && avg_sy < 0.71f;
+        const float d0 = (fractf(stone_id * 0.6180340f) * 2.0f - 1.0f) * (is_stone ? 1.0f : 0.0f);
+        const float d1 = (fractf(stone_id * 0.7548777f) * 2.0f - 1.0f) * (is_stone ? 1.0f : 0.0f);
+        const auto ch = [](float whole, float one, float other, float x0, float x1) {
+            return whole * (1.0f + one * x0 + other * x1);
+        };
+        col.red *= ch(variety_.whole[0], variety_.one[0], variety_.other[0], d0, d1);
+        col.green *= ch(variety_.whole[1], variety_.one[1], variety_.other[1], d0, d1);
+        col.blue *= ch(variety_.whole[2], variety_.one[2], variety_.other[2], d0, d1);
+        if (is_brick) col = col * 1.45f;
+        if (wall_growth_.much > 0.01f && !is_edge) {
+            const float damp = fast_sin(avg_wx * 0.13f + 1.7f * fast_sin(avg_wy * 0.11f + avg_z * 0.09f)) *
+                               fast_sin(avg_wy * 0.17f - avg_z * 0.12f + 1.3f * fast_sin(avg_wx * 0.08f));
+            const float grown = smoothstep(0.20f, 0.65f, 0.45f * damp + 0.35f) * wall_growth_.much * (roof && variety_.loose > 0.0f ? 0.4f : 1.0f);
+            if (grown > 0.01f) {
+                const float g = luma(col);
+                col = mixc(col, Colour{wall_growth_.red, wall_growth_.green, wall_growth_.blue} * g, grown);
+            }
+        }
+
+        // Top / edge / crevice tone (kTop / kReliefFull).
+        if (roof) {
+            const float level = smoothstep(0.85f, 0.97f, avg_nz);
+            const float left_there = is_ledge ? 0.75f : is_edge ? 1.45f * avg_open : 0.44f + 0.50f * avg_open;
+            col = col * ((1.0f + 0.40f * (1.0f - level) * smoothstep(0.3f, 0.6f, avg_nz)) * left_there);
+            if (is_edge) col = col * (1.0f - 0.42f * smoothstep(1.0f, 2.6f, avg_z - 34.0f));
+        } else {
+            // into_the_deep(open)
+            col = col * (0.28f + 0.72f * smoothstep(0.06f, 0.40f, avg_open));
+        }
+
+        // from_above() dust / worn pale upper ledges & room lip (stone_shaders.h).
+        if (!is_top) {
+            const float high_val = clamp01(std::max(avg_z, 0.0f) * (1.0f / 34.0f));
+            const float of_h = high_val * high_val;
+            const float comes = std::max(of_h, smoothstep(0.62f, 1.0f, avg_open)) * mixf(0.6f, 1.0f, smoothstep(0.94f, 1.0f, avg_open));
+            const float up_w = is_edge ? is_pale : avg_nz;
+            const float much = smoothstep(0.35f, 0.85f, up_w) * (is_edge ? is_pale : comes) * (1.0f - wall_swept_);
+            if (much > 0.005f) {
+                const float g = luma(col);
+                col = mixc(col, {g, g, g}, 0.40f * much) * (1.0f + 0.74f * much);
+            }
+        }
+        if (room_.snows && !room_.relief.indoors) {
+            const float level = roof ? 0.70f : 0.56f;
+            const float lies = smoothstep(level, level + 0.06f, avg_nz);
+            col = mixc(col, {0.68f, 0.72f, 0.80f}, lies);
+        }
+
+        const float peak = std::max({col.red, col.green, col.blue, 1.0f});
+        paint_ = pack_rgb(col.red / peak, col.green / peak, col.blue / peak);
+
+        Sample points[4];
+        float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f;
+        for (size_t i = 0; i < 4; ++i) {
+            const auto& p = quad[i];
+            const float ax = (static_cast<float>(p.colour & 255u) - 128.0f) * (1.0f / 127.0f);
+            const float ay = (static_cast<float>((p.colour >> 8) & 255u) - 128.0f) * (1.0f / 127.0f);
+            const float nz = std::sqrt(std::max(1.0f - ax * ax - ay * ay, 0.0f));
+            const float open = static_cast<float>((p.colour >> 16) & 255u) * (1.0f / 255.0f);
+            const float fades = in_pit ? clamp01(1.8f + p.z / 24.0f) : 1.0f;
+            const Colour sl = surface_light(ax, ay, nz, open, is_top, true) * (peak * fades);
+            const float toward = eye_.z / std::max(eye_.z - p.z, 1.0f);
+            const float sx = eye_.x + (p.x - eye_.x) * toward - left_;
+            const float sy = (eye_.y + (p.y - eye_.y) * toward - top_) * kPitch;
+            const float fu = clamp01(((p.u - u_off - base_x) - 0.04f) * (1.0f / 0.92f));
+            const float fv = clamp01(((p.v - v_off - base_y) - 0.04f) * (1.0f / 0.92f));
+            points[i] = {sx, sy, p.z, fu, fv, sl.red, sl.green, sl.blue};
+            min_x = std::min(min_x, sx);
+            max_x = std::max(max_x, sx);
+            min_y = std::min(min_y, sy);
+            max_y = std::max(max_y, sy);
+        }
+        if (max_x < 0 || min_x >= static_cast<float>(width_) || max_y < 0 || min_y >= static_cast<float>(rows_)) return;
+
+        flags_ = normal_flags(avg_nx, avg_ny, avg_nz, is_top, false);
+        const bool crown = roof && !is_ledge;
+        const float loose = is_stone && variety_.loose > 0.0f ? variety_.loose * fractf(fractf(stone_id * 0.6180340f) * 5.0f) : 0.0f;
+        fill_plain(points[0], points[1], points[2], crown, is_brick, is_edge, loose);
+        fill_plain(points[2], points[3], points[0], crown, is_brick, is_edge, loose);
     }
 
     void face(const Corner* quad, bool ground, float u, float v, bool unwrap_wood) {
         Sample points[4];
         float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f;
+        float avg_nx = 0.0f, avg_ny = 0.0f, avg_nz = 0.0f;
+        bool any_card = false;
+        const bool roof = ground && u < Relief::kTrodden && (static_cast<int>(std::floor((u + 16384.0f) / Relief::kBeside)) & 1) != 0;
+        const bool in_pit = ground && u < Relief::kTrodden && ((static_cast<int>(std::floor((u + 16384.0f) / Relief::kBeside)) / 2) & 1) != 0;
         for (size_t i = 0; i < 4; ++i) {
             const auto& p = quad[i];
             const float across = (static_cast<float>(p.colour & 255u) - 128.0f) * (1.0f / 127.0f);
             const float along = (static_cast<float>((p.colour >> 8) & 255u) - 128.0f) * (1.0f / 127.0f);
-            const float lit_from_above = static_cast<float>((p.colour >> 16) & 255u) * (1.0f / 255.0f);
+            const float nz = std::sqrt(std::max(1.0f - across * across - along * along, 0.0f));
+            const float open = static_cast<float>((p.colour >> 16) & 255u) * (1.0f / 255.0f);
             const bool card = !ground && !leaves_ && (p.colour >> 24 & kIsCard);
-            const float dim = ground && u < Relief::kTrodden ? static_cast<float>(p.colour >> 24) * (1.0f / 255.0f) : 1.0f;
+            any_card = any_card || card;
+            const float shade_y = ground && u < Relief::kTrodden ? static_cast<float>(p.colour >> 24) * (1.0f / 255.0f) : 1.0f;
+            const bool is_edge = ground && std::fabs(shade_y - 0.46f) < 0.05f;
+            const float dim = ground && u < Relief::kTrodden ? (is_edge ? 1.0f : shade_y) : 1.0f;
+            const float fades = in_pit ? clamp01(1.8f + p.z / 24.0f) : 1.0f;
+            avg_nx += across; avg_ny += along; avg_nz += nz;
+
             float px = p.x, py = p.y, pz = p.z;
             if (leaves_) {
                 const auto at = static_cast<unsigned>(p.u);
@@ -459,16 +1242,27 @@ private:
                 const float x = eye_.x + (px - eye_.x) * toward;
                 const float y = eye_.y + (py - eye_.y) * toward;
                 const float row = static_cast<float>((at >> 3) & 15u) * (1.0f / 15.0f);
-                points[i] = {x - left_, (y - top_) * kPitch, pz, static_cast<float>((at & 7u) * static_cast<unsigned>(leaves_->width)) * (1.0f / 6.0f),
-                             row * static_cast<float>(leaves_->height), 175.0f + 95.0f * lit_from_above};
+                const Colour sl = surface_light(0.0f, 0.0f, 1.0f, 0.65f + 0.35f * open, false, false);
+                points[i] = {x - left_, (y - top_) * kPitch, pz,
+                             static_cast<float>((at & 7u) * static_cast<unsigned>(leaves_->width)) * (1.0f / 6.0f),
+                             row * static_cast<float>(leaves_->height), sl.red, sl.green, sl.blue};
             } else {
                 const float toward = eye_.z / std::max(eye_.z - pz, 1.0f);
                 const float x = eye_.x + (px - eye_.x) * toward;
                 const float y = eye_.y + (py - eye_.y) * toward;
-                const float light = card ? 1.0f : (0.50f + 0.55f * lit_from_above + 0.14f * across - 0.14f * along) * dim;
+                Colour sl;
+                if (card) {
+                    sl = surface_light(0.0f, 0.25f, 0.96f, 0.95f, false, false);
+                } else {
+                    const bool is_top = roof && !in_pit && pz > 2.0f && !is_edge;
+                    sl = surface_light(across, along, nz, open, is_top, !ground || roof) * (dim * fades * solid_gain_);
+                    if (solid_lit_ > 0.01f) {
+                        sl = sl + Colour{0.25f, 0.28f, 0.30f} * solid_lit_;
+                    }
+                }
                 const Corner uv = unwrap_wood ? WoodGrain::without(p) : p;
-                points[i] = {x - left_, (y - top_) * kPitch - (card ? lit_from_above * 255.0f : 0.0f), pz,
-                             uv.u - u - origin_x_, uv.v - v - origin_y_, light * 256.0f};
+                points[i] = {x - left_, (y - top_) * kPitch - (card ? open * 255.0f : 0.0f), pz,
+                             uv.u - u - origin_x_, uv.v - v - origin_y_, sl.red, sl.green, sl.blue};
             }
             min_x = std::min(min_x, points[i].x);
             max_x = std::max(max_x, points[i].x);
@@ -476,6 +1270,8 @@ private:
             max_y = std::max(max_y, points[i].y);
         }
         if (max_x < 0 || min_x >= static_cast<float>(width_) || max_y < 0 || min_y >= static_cast<float>(rows_)) return;
+        const bool is_top = roof && !in_pit && (quad[0].z > 2.0f) && std::fabs(static_cast<float>(quad[0].colour >> 24) * (1.0f / 255.0f) - 0.46f) >= 0.05f;
+        flags_ = normal_flags(avg_nx * 0.25f, avg_ny * 0.25f, avg_nz * 0.25f, is_top, any_card);
         if (leaves_) {
             fill_leaves(points[0], points[1], points[2]);
             fill_leaves(points[2], points[3], points[0]);
@@ -485,6 +1281,629 @@ private:
         } else {
             fill_solid(points[0], points[1], points[2]);
             fill_solid(points[2], points[3], points[0]);
+        }
+    }
+
+    // --- Deferred lighting pass: cast shadows + projected window light (lake caustics, stained glass, leaded panes) + shoulder ---
+    void apply_deferred_lighting() {
+        const bool do_shadows = !dark_ && !rain_;
+        const bool has_sun = !dark_ && !rain_ && sun_.has_sun() && (sun_rgb_.red + sun_rgb_.green + sun_rgb_.blue > 0.005f);
+        const bool has_below = !dark_ && !rain_ && below_.has_sun() && (below_rgb_.red + below_rgb_.green + below_rgb_.blue > 0.005f);
+        const bool is_lake_sun = has_sun && sun_.style == RoomWindow::kLake && !sun_.rows.empty();
+        const Opening* const sun_op = has_sun ? opening_of(sun_.style) : nullptr;
+        const float sun_op_arch = sun_op ? sun_op->arch() : 0.0f;
+        const RoomWindow::Shape sun_shape = has_sun ? shape_of(sun_.style) : RoomWindow::Shape{};
+        const RoomWindow::Shape below_shape = has_below ? shape_of(below_.style) : RoomWindow::Shape{};
+        const float sun_fades = sun_op ? sun_op->light.fades * 0.01f : 0.0f;
+        const float max_fallen = sun_fades > 0.0f ? (1.0f / sun_fades) : 1e9f;
+        const float sun_spread = wlight_.spread;
+        const float inv_eye_z = 1.0f / eye_.z;
+        const float inv_pitch = 1.0f / kPitch;
+        const float inv_base_luma = 1.0f / base_level_luma_;
+        constexpr float kInv255 = 1.0f / 255.0f;
+        constexpr float kThin = 0.0003f;
+
+        // Flat row pointer table (<=512 rows = 2 KiB on stack) eliminates div/mod/vector lookups in shadow taps.
+        const float* d_rows[512]{};
+        for (int ry = 0; ry < rows_; ++ry) d_rows[ry] = depth_row(ry);
+        const int max_x = width_ - 1, max_y = rows_ - 1;
+
+        // Precompute shadow tap offsets in Land pixel coordinates.
+        constexpr float kTapH[5] = {4.0f, 9.0f, 15.0f, 23.0f, 33.0f};
+        int tap_dx[5]{}, tap_dy[5]{};
+        for (int t = 0; t < 5; ++t) {
+            tap_dx[t] = static_cast<int>(std::lround(-shadow_dx_ * kTapH[t]));
+            tap_dy[t] = static_cast<int>(std::lround(-shadow_dy_ * kTapH[t] * kPitch));
+        }
+        const float shadow_scale = room_.relief.meadow ? 0.44f : 0.42f;
+        const float dusk_r = std::clamp(mood_.dusk.red, 0.78f, 1.15f);
+        const float dusk_g = std::clamp(mood_.dusk.green, 0.85f, 1.10f);
+        const float dusk_b = std::clamp(mood_.dusk.blue, 0.95f, 1.25f);
+
+        // Precompute per-row lake projection constants & bay clear cache outside pixel loop.
+        struct LakeRowPrep {
+            bool north;
+            float wall, first, inv_pitch, sign_inv_down, back_x, back_y, strength;
+            int count;
+            float day[32];
+        };
+        LakeRowPrep lake_rows[Sunlight::kRows]{};
+        int lake_row_count = 0;
+        if (is_lake_sun && sun_op) {
+            const float inv_down = 1.0f / sun_.down;
+            for (const Sunlight::Row& row : sun_.rows) {
+                if (lake_row_count >= Sunlight::kRows) break;
+                LakeRowPrep& lp = lake_rows[lake_row_count++];
+                lp.north = row.side == WallFrame::kNorth;
+                const float sign_w = row.side == WallFrame::kEast ? -1.0f : 1.0f;
+                lp.wall = row.wall;
+                lp.first = row.first;
+                lp.inv_pitch = 1.0f / row.pitch;
+                lp.sign_inv_down = sign_w * inv_down;
+                const float falls_x = lp.north ? sun_.across : sign_w * sun_.down;
+                const float falls_y = lp.north ? sun_.down : sun_.across;
+                lp.back_x = 1.0f / (falls_x + kThin);
+                lp.back_y = 1.0f / (falls_y + kThin);
+                lp.strength = lp.north ? 0.92f : 0.54f;
+                lp.count = std::min(row.count, 32);
+                for (int bi = 0; bi < lp.count; ++bi) lp.day[bi] = fast_lake_clear(row.first + static_cast<float>(bi) * row.pitch);
+            }
+        }
+        const float lake_pane_z = is_lake_sun ? sun_.panes[0].z : 0.0f;
+        const float lake_half_p1 = sun_op ? sun_op->shape.half + 1.0f : 0.0f;
+        const float lake_span = sun_op ? (2.0f * sun_op->shape.half + 2.0f) : 0.0f;
+        const float sun_inv_way_z = has_sun ? (1.0f / sun_way_[2]) : 1.0f;
+        const float below_inv_way_z = has_below ? (1.0f / below_way_[2]) : 1.0f;
+        const float sun_back_x = 1.0f / (sun_.across + kThin), sun_back_y = 1.0f / (sun_.down + kThin);
+        const float below_back_x = 1.0f / (below_.across + kThin), below_back_y = 1.0f / (below_.down + kThin);
+
+        // Precompute per-pane & union conservative world XY bounds for fast rejection.
+        struct PaneBox { float x0, x1, y0, y1; };
+        PaneBox sun_box[Sunlight::kMost]{}, below_box[Sunlight::kMost]{};
+        PaneBox sun_all{1e9f, -1e9f, 1e9f, -1e9f}, below_all{1e9f, -1e9f, 1e9f, -1e9f};
+        if (has_sun && !is_lake_sun) {
+            for (int i = 0; i < sun_.count; ++i) {
+                const auto& p = sun_.panes[i];
+                const float r = std::max(sun_shape.half, sun_shape.tall) * (1.0f + sun_.near * 96.0f) + 42.0f;
+                sun_box[i] = {p.x - r - std::fabs(sun_.across) * 48.0f, p.x + r + std::fabs(sun_.across) * 48.0f,
+                              p.y - r - std::fabs(sun_.down) * 48.0f, p.y + r + std::fabs(sun_.down) * 48.0f};
+                sun_all.x0 = std::min(sun_all.x0, sun_box[i].x0); sun_all.x1 = std::max(sun_all.x1, sun_box[i].x1);
+                sun_all.y0 = std::min(sun_all.y0, sun_box[i].y0); sun_all.y1 = std::max(sun_all.y1, sun_box[i].y1);
+            }
+        }
+        bool below_has_east = false;
+        if (has_below) {
+            for (int i = 0; i < below_.count; ++i) {
+                const auto& p = below_.panes[i];
+                if (p.window.style == RoomWindow::kStained && p.window.side == WallFrame::kEast) below_has_east = true;
+                const float r = std::max(below_shape.half, below_shape.tall) + 34.0f;
+                below_box[i] = {p.x - r - std::fabs(below_.across) * 48.0f, p.x + r + std::fabs(below_.across) * 48.0f,
+                                p.y - r - std::fabs(below_.down) * 48.0f, p.y + r + std::fabs(below_.down) * 48.0f};
+                below_all.x0 = std::min(below_all.x0, below_box[i].x0); below_all.x1 = std::max(below_all.x1, below_box[i].x1);
+                below_all.y0 = std::min(below_all.y0, below_box[i].y0); below_all.y1 = std::max(below_all.y1, below_box[i].y1);
+            }
+        }
+
+        for (int y = 0; y < rows_; ++y) {
+            uint32_t* const crow = colour_row(y);
+            const float* const drow = d_rows[y];
+            const float py_plane = static_cast<float>(y) * inv_pitch + top_ - eye_.y;
+            const float* const dn_row = d_rows[y >= 3 ? y - 3 : 0];
+            const float* tap_rows[5]{};
+            for (int t = 0; t < 5; ++t) tap_rows[t] = d_rows[std::clamp(y + tap_dy[t], 0, max_y)];
+            for (int x = 0; x < width_; ++x) {
+                const uint32_t px = crow[x];
+                const uint32_t flags = px >> 24;
+                if (!(flags & kFlagWritten)) continue;
+                float r = static_cast<float>(px & 255u) * kInv255;
+                float g = static_cast<float>((px >> 8) & 255u) * kInv255;
+                float b = static_cast<float>((px >> 16) & 255u) * kInv255;
+                if (flags & kFlagNoShadow) {
+                    if (r > 0.72f || g > 0.72f || b > 0.72f) crow[x] = pack_rgb_flags(shoulder_one(r), shoulder_one(g), shoulder_one(b), flags);
+                    continue;
+                }
+                const float z = drow[x];
+                const bool wall_top = (flags & kFlagWallTop) != 0;
+                const bool upright = (flags & kFlagUpright) != 0;
+                const uint32_t nidx = std::min<uint32_t>(flags & 15u, 8u);
+                const float nx = kBucketNormals[nidx][0], ny = kBucketNormals[nidx][1], nz = kBucketNormals[nidx][2];
+
+                // 1) Cast shadows from stairs, parapets, walls & props via fast 5-tap depth-height march + subtle crevice AO.
+                if (do_shadows && !wall_top) {
+                    float occ = 0.0f;
+                    for (int t = 0; t < 5; ++t) {
+                        const int tx = std::clamp(x + tap_dx[t], 0, max_x);
+                        if (tap_rows[t][tx] - z > kTapH[t] * 0.72f + 1.5f) {
+                            occ = std::max(occ, t < 2 ? 0.90f : t < 4 ? 0.78f : 0.62f);
+                            if (t < 2) break;
+                        }
+                    }
+                    // Subtle contact crease right below walls/steps.
+                    const float dn = dn_row[x] - z;
+                    const float dw = drow[x >= 3 ? x - 3 : 0] - z;
+                    const float crease = smoothstep(4.0f, 16.0f, std::max(dn, dw)) * (upright ? 0.14f : 0.24f);
+                    const float shade = std::min(1.0f, occ * (upright ? 0.42f : 0.85f) + crease);
+                    if (shade > 0.01f) {
+                        const float keep = 1.0f - shade * shadow_scale;
+                        const float dt = shade * 0.35f;
+                        r *= keep * mixf(1.0f, dusk_r, dt);
+                        g *= keep * mixf(1.0f, dusk_g, dt);
+                        b *= keep * mixf(1.0f, dusk_b, dt);
+                    }
+                }
+
+                // 2) Projected window light (Water Temple lake caustics + stained-glass tapestry + dungeon leaded windows).
+                if ((has_sun || has_below) && !wall_top) {
+                    const float inv_toward = std::max(eye_.z - z, 1.0f) * inv_eye_z;
+                    const float wx = eye_.x + (static_cast<float>(x) + left_ - eye_.x) * inv_toward;
+                    const float wy = eye_.y + py_plane * inv_toward;
+                    const float least = upright ? 2.6f : 0.35f;
+                    Colour add_sun{0.0f, 0.0f, 0.0f};
+
+                    if (is_lake_sun && sun_op) {
+                        float lake_all = 0.0f;
+                        for (int ri = 0; ri < lake_row_count; ++ri) {
+                            const LakeRowPrep& lp = lake_rows[ri];
+                            const float fallen = ((lp.north ? wy : wx) - lp.wall) * lp.sign_inv_down;
+                            if (fallen <= 7.0f || fallen >= max_fallen) continue;
+                            const float below_y = lake_pane_z - fallen - z;
+                            if (std::fabs(below_y) > 46.0f) continue;
+                            const float along = (lp.north ? wx : wy) - sun_.across * fallen;
+                            const float bay = (along - lp.first) * lp.inv_pitch;
+                            const int idx = std::clamp(static_cast<int>(std::floor(bay + 0.5f)), 0, lp.count - 1);
+                            const float aside = (bay - static_cast<float>(idx)) * lake_span;
+                            if (std::fabs(aside) > lake_half_p1) continue;
+                            const float soft = least + sun_spread * fallen;
+                            const float pl = past_lead_lake(aside, below_y, soft, *sun_op, sun_op_arch);
+                            if (pl <= 0.005f) continue;
+                            float past = 1.0f;
+                            for (int w = 0; w < sun_.standing; ++w) {
+                                past *= fast_wall_past(sun_.walls[w], wx, wy, z, lp.back_x, lp.back_y);
+                                if (past <= 0.01f) break;
+                            }
+                            if (past <= 0.01f) continue;
+                            const float wet = least < 2.0f ? std::clamp(2.35f * water_light(along * 0.24f, below_y * 0.24f) - 0.65f, 0.35f, 1.95f) : 1.0f;
+                            const float strength = smoothstep(7.0f, 27.0f, fallen) * lp.strength;
+                            const float fade = 1.0f - sun_fades * fallen;
+                            lake_all += past * strength * lp.day[idx] * pl * wet * fade;
+                        }
+                        if (lake_all > 0.005f) {
+                            const float facing = std::min(std::max(nx * sun_way_[0] + ny * sun_way_[1] + nz * sun_way_[2], 0.0f) * sun_inv_way_z,
+                                                          mixf(0.55f, 1.45f, smoothstep(0.30f, 0.75f, nz)));
+                            add_sun = add_sun + sun_rgb_ * (lake_all * facing * 0.96f);
+                        }
+                    } else if (has_sun) {
+                        const float on_x = wx + sun_.across * z, on_y = wy + sun_.down * z;
+                        if (on_x >= sun_all.x0 && on_x <= sun_all.x1 && on_y >= sun_all.y0 && on_y <= sun_all.y1) {
+                            Colour all{0.0f, 0.0f, 0.0f};
+                            float bx_w = sun_back_x, by_w = sun_back_y;
+                            for (int i = 0; i < sun_.count; ++i) {
+                                if (on_x < sun_box[i].x0 || on_x > sun_box[i].x1 || on_y < sun_box[i].y0 || on_y > sun_box[i].y1) continue;
+                                const auto& p = sun_.panes[i];
+                                const float way_x = on_x - p.x, way_y = on_y - p.y;
+                                float px_l = way_x * p.turn[0] + way_y * p.turn[1];
+                                float py_l = way_x * p.turn[2] + way_y * p.turn[3];
+                                const float fallen = p.z + py_l * p.rise - z;
+                                if (fallen < 0.5f || fallen >= max_fallen) continue;
+                                const float grown = 1.0f + sun_.near * fallen;
+                                const float inv_grown = sun_.near > 0.0f ? (1.0f / grown) : 1.0f;
+                                const float soft = (least + sun_spread * fallen) * inv_grown;
+                                px_l *= inv_grown;
+                                py_l *= inv_grown;
+                                if (std::fabs(px_l) - sun_shape.half > soft || std::fabs(py_l) - sun_shape.tall > soft) continue;
+                                float fade = 1.0f - sun_fades * fallen;
+                                if (sun_fades > 0.0f) fade *= clamp01(0.12f * fallen - 1.0f);
+                                if (fade <= 0.004f) continue;
+                                const float pass = passes_window(sun_.style, px_l, py_l, sun_shape.half, sun_shape.tall, soft, sun_op, sun_op_arch);
+                                if (pass <= 0.004f) continue;
+                                Colour stain{1.0f, 1.0f, 1.0f};
+                                if (sun_.style == RoomWindow::kStained) {
+                                    const auto st = jewel_in(px_l, py_l, sun_shape.half, sun_shape.tall);
+                                    stain = on_blue(st.first) * water_light(px_l, py_l);
+                                } else if (sun_op && sun_op->panes.others > 0.0f) {
+                                    const float cut_y = sun_op->has_middle ? 0.0f : sun_op->upright.apart * 0.5f;
+                                    const float cx_p = std::floor((px_l - cut_y) / std::max(sun_op->upright.apart, 1.0f));
+                                    const float cy_p = std::floor((py_l - sun_shape.tall) / std::max(sun_op->level.apart, 1.0f));
+                                    const float hash = fractf(fast_sin(cx_p * 12.9f + cy_p * 78.2f + 1.0f) * 437.5f);
+                                    if (hash < sun_op->panes.others) stain = sun_op->panes.colour;
+                                }
+                                all = all + stain * (p.daylight * pass * fade);
+                                if (sun_.near > 0.0f) {
+                                    const float mx = static_cast<float>(p.window.middle.x), my = static_cast<float>(p.window.middle.y);
+                                    const float g2 = 1.0f + sun_.near * (p.z - z);
+                                    bx_w = g2 / (sun_.across + sun_.near * (wx - mx) + kThin * g2);
+                                    by_w = g2 / (sun_.down + sun_.near * (wy - my) + kThin * g2);
+                                }
+                            }
+                            if (all.red + all.green + all.blue > 0.005f) {
+                                float past = 1.0f;
+                                for (int w = 0; w < sun_.standing; ++w) past *= fast_wall_past(sun_.walls[w], wx, wy, z, bx_w, by_w);
+                                const float facing = std::min(std::max(nx * sun_way_[0] + ny * sun_way_[1] + nz * sun_way_[2], 0.0f) * sun_inv_way_z,
+                                                              mixf(0.55f, 1.45f, smoothstep(0.30f, 0.75f, nz)));
+                                add_sun = add_sun + both(all, sun_rgb_) * (past * facing * 0.72f);
+                            }
+                        }
+                    }
+
+                    if (has_below) {
+                        const float on_x = wx + below_.across * z, on_y = wy + below_.down * z;
+                        if (on_y >= below_all.y0 && on_y <= below_all.y1 && (below_has_east || (on_x >= below_all.x0 && on_x <= below_all.x1))) {
+                            Colour all{0.0f, 0.0f, 0.0f};
+                            for (int i = 0; i < below_.count; ++i) {
+                                const auto& p = below_.panes[i];
+                                const bool east = p.window.style == RoomWindow::kStained && p.window.side == WallFrame::kEast;
+                                const float ox = east ? wx - below_.across * z : on_x;
+                                if (ox < below_box[i].x0 || ox > below_box[i].x1 || on_y < below_box[i].y0 || on_y > below_box[i].y1) continue;
+                                const float way_x = ox - p.x, way_y = on_y - p.y;
+                                const float px_l = way_x * p.turn[0] + way_y * p.turn[1];
+                                const float py_l = way_x * p.turn[2] + way_y * p.turn[3];
+                                const float fallen = p.z + py_l * p.rise - z;
+                                if (fallen <= 0.5f) continue;
+                                const float soft = least + 0.009f * fallen;
+                                if (std::fabs(px_l) - below_shape.half > soft || std::fabs(py_l) - below_shape.tall > soft) continue;
+                                const auto st = jewel_in(px_l, py_l, below_shape.half, below_shape.tall);
+                                const float pj = past_jewel(py_l, below_shape.tall, st.second, soft);
+                                if (pj <= 0.004f) continue;
+                                all = all + on_blue(st.first) * (std::fabs(p.daylight) * water_light(px_l, py_l) * pj);
+                            }
+                            if (all.red + all.green + all.blue > 0.005f) {
+                                float past = 1.0f;
+                                for (int w = 0; w < below_.standing; ++w) past *= fast_wall_past(below_.walls[w], wx, wy, z, below_back_x, below_back_y);
+                                const float facing = std::min(std::max(nx * below_way_[0] + ny * below_way_[1] + nz * below_way_[2], 0.0f) * below_inv_way_z,
+                                                              mixf(0.55f, 1.50f, smoothstep(0.30f, 0.75f, nz)));
+                                add_sun = add_sun + both(all, below_rgb_) * (past * facing * 0.74f);
+                            }
+                        }
+                    }
+
+                    if (add_sun.red + add_sun.green + add_sun.blue > 0.004f) {
+                        // Recover approximate surface albedo so projected coloured light multiplies surface pigment naturally.
+                        const float ar = std::min(r * inv_base_luma, 1.25f);
+                        const float ag = std::min(g * inv_base_luma, 1.25f);
+                        const float ab = std::min(b * inv_base_luma, 1.25f);
+                        // on_warm() from window_shaders.h prevents cold storm light turning warm cloth/stone purple/green.
+                        const float warm_w = smoothstep(0.22f, 0.50f, 1.0f - ab / std::max(ar, 0.01f));
+                        add_sun.red += add_sun.red * wlight_.on_warm.red * warm_w;
+                        add_sun.green += add_sun.green * wlight_.on_warm.green * warm_w;
+                        add_sun.blue += add_sun.blue * wlight_.on_warm.blue * warm_w;
+                        r += ar * add_sun.red;
+                        g += ag * add_sun.green;
+                        b += ab * add_sun.blue;
+                    }
+                }
+
+                // 3) Smooth highlight roll-off (shoulder) and pack back.
+                crow[x] = pack_rgb_flags(shoulder_one(r), shoulder_one(g), shoulder_one(b), flags);
+            }
+        }
+    }
+
+    // --- 3D Lake Glass behind temple arches (lake_panes.h / lake_shaders.h) ---
+    void draw_lake_glass() {
+        const auto& water = room_.storey.water;
+        const float open_room = dark_ ? 0.0f : 1.0f;
+        for (size_t i = 0; i + 3 < water.size(); i += 4) {
+            const Corner* q = &water[i];
+            const float face_x = std::floor(static_cast<float>(q->colour & 255u) * (2.008f / 255.0f) + 0.5f) - 1.0f;
+            const float face_y = 1.0f - std::fabs(face_x);
+            const float right_x = face_y, right_y = -face_x;
+            const float half = std::max(static_cast<float>((q->colour >> 8) & 255u) * 0.25f, 1.0f);
+            const float own = static_cast<float>((q->colour >> 16) & 255u) * (1.0f / 255.0f);
+            const float axis_along = std::fabs(q->x * right_x + q->y * right_y - q->u);
+            const float clear = LakeLife::clear(axis_along);
+
+            Sample pts[4];
+            float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f;
+            for (int k = 0; k < 4; ++k) {
+                const auto& p = q[k];
+                const float toward = eye_.z / std::max(eye_.z - p.z, 1.0f);
+                const float sx = eye_.x + (p.x - eye_.x) * toward - left_;
+                const float sy = (eye_.y + (p.y - eye_.y) * toward - top_) * kPitch;
+                const float along = p.x * right_x + p.y * right_y;
+                pts[k] = {sx, sy, p.z, p.u, p.v, along, p.x, p.y};
+                min_x = std::min(min_x, sx); max_x = std::max(max_x, sx);
+                min_y = std::min(min_y, sy); max_y = std::max(max_y, sy);
+            }
+            if (max_x < 0 || min_x >= static_cast<float>(width_) || max_y < 0 || min_y >= static_cast<float>(rows_)) continue;
+            const auto fill_tri = [&](const Sample& a, const Sample& b, const Sample& c) {
+                const EdgeSetup e = setup_triangle(a, b, c, width_, rows_);
+                if (!e.valid) return;
+                const float bz = b.z - a.z, cz = c.z - a.z;
+                const float bu = b.u - a.u, cu = c.u - a.u, bv = b.v - a.v, cv = c.v - a.v;
+                const float ba = b.lr - a.lr, ca = c.lr - a.lr;
+                const float bxw = b.lg - a.lg, cxw = c.lg - a.lg, byw = b.lb - a.lb, cyw = c.lb - a.lb;
+                const float dz_dx = bz * e.ds_dx + cz * e.dt_dx;
+                const float du_dx = bu * e.ds_dx + cu * e.dt_dx, dv_dx = bv * e.ds_dx + cv * e.dt_dx;
+                const float da_dx = ba * e.ds_dx + ca * e.dt_dx;
+                const float dxw_dx = bxw * e.ds_dx + cxw * e.dt_dx, dyw_dx = byw * e.ds_dx + cyw * e.dt_dx;
+                const float dx0 = static_cast<float>(e.x0) + 0.5f - a.x;
+                float s_row = dx0 * e.ds_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.ds_dy;
+                float t_row = dx0 * e.dt_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.dt_dy;
+                for (int y = e.y0; y < e.y1; ++y, s_row += e.ds_dy, t_row += e.dt_dy) {
+                    int start = 0, end = 0;
+                    if (!span_of(e, s_row, t_row, start, end)) continue;
+                    const float kf = static_cast<float>(start - e.x0);
+                    const float s = s_row + kf * e.ds_dx, t = t_row + kf * e.dt_dx;
+                    float z = a.z + bz * s + cz * t;
+                    float u = a.u + bu * s + cu * t, v = a.v + bv * s + cv * t;
+                    float along = a.lr + ba * s + ca * t;
+                    float wx = a.lg + bxw * s + cxw * t, wy = a.lb + byw * s + cyw * t;
+                    uint32_t* crow = colour_row(y);
+                    float* drow = depth_row(y);
+                    for (int x = start; x <= end; ++x, z += dz_dx, u += du_dx, v += dv_dx, along += da_dx, wx += dxw_dx, wy += dyw_dx) {
+                        // Glass sits behind piers/arches/mullions in room_.storey.corners.
+                        if (z - 0.02f < drow[x]) continue;
+                        drow[x] = z;
+                        Colour col;
+                        if (dark_) {
+                            // kLakeSilt (dark room kelp & silt against glass).
+                            const float wave = fast_sin(0.17f * v + 0.14f * along);
+                            const float bent = along - v * (0.18f + 0.13f * fast_sin(along * 0.097f)) + 0.85f * wave;
+                            const float fold = fast_sin(1.23f * bent + 0.91f * fast_sin(0.46f * bent));
+                            const float blade = smoothstep(-0.74f, -0.28f, fold);
+                            col = mixc({0.020f, 0.18f, 0.14f}, {0.012f, 0.09f, 0.07f}, blade);
+                        } else {
+                            // kLakeLook (lit room underwater view: cyan-teal gradient, slanted rays, rippled bed, kelp rows).
+                            const float on_z = u * 2.0f / half;
+                            const float pane = lake_random(std::floor(on_z + 0.01f) + 7.0f * std::floor(v * (1.0f / 22.0f)) + own * 31.0f);
+                            const float up = v + (pane - 0.5f) * 1.6f;
+                            const float place = along + (lake_random(pane * 7.0f) - 0.5f) * 1.6f;
+                            float rx = (wx - eye_.x) * right_x + (wy - eye_.y) * right_y;
+                            float ry = z - eye_.z;
+                            float rz = -((wx - eye_.x) * face_x + (wy - eye_.y) * face_y);
+                            const float rlen = std::max(std::sqrt(rx * rx + ry * ry + rz * rz), 0.01f);
+                            const float inv_rlen = 1.0f / rlen;
+                            rx *= inv_rlen; ry *= inv_rlen; rz *= inv_rlen;
+                            const float falls = std::max(-ry, 0.05f), ahead = std::max(rz, 0.05f);
+                            constexpr float kDepth = 64.0f;
+                            const float far = (up + kDepth) / falls, deep = far * ahead, across = place + far * rx;
+                            const float seen_bed = fast_exp_neg(far * 0.029f);
+                            const float ripples = fast_sin(deep * 0.95f + 1.6f * fast_sin(across * 0.09f) + 0.6f * fast_sin(across * 0.31f));
+                            const float net = std::max(fast_sin(across * 0.19f + 1.7f * fast_sin(deep * 0.11f)) *
+                                                       fast_sin(deep * 0.23f - across * 0.07f), 0.0f) * 0.30f;
+                            const Colour bed = Colour{0.23f, 0.43f, 0.45f} * (0.77f + 0.14f * ripples + net);
+                            const float high = smoothstep(-8.0f, 64.0f, up);
+                            const float slant = place * 0.9f + up * 0.42f;
+                            const float rays = std::max(fast_sin(slant * 0.105f) * 0.6f + fast_sin(slant * 0.043f) * 0.5f + 0.12f, 0.0f);
+                            Colour water_c = mixc({0.012f, 0.105f, 0.165f}, {0.26f, 0.91f, 1.07f}, high) + Colour{0.31f, 0.51f, 0.49f} * (rays * rays * high);
+                            water_c = water_c * mixf(0.44f, 1.0f, open_room);
+                            col = mixc(water_c, bed, seen_bed);
+                            // Two kelp rows behind the glass (LAKE_ROWS = 2, matching SMALL).
+                            const float inv_ahead = 1.0f / ahead;
+                            for (int wr = 1; wr >= 0; --wr) {
+                                const float row_f = static_cast<float>(wr);
+                                const float behind = 5.0f + row_f * 13.0f, to = behind * inv_ahead, there = up - falls * to;
+                                const float much = weed_in(place + rx * to, there + kDepth, 3.4f - row_f * 0.4f, kDepth + 38.0f - row_f * 3.0f + 43.0f * (1.0f - clear), row_f);
+                                if (much > 0.01f) {
+                                    const Colour leaf = mixc({0.004f, 0.043f, 0.059f}, {0.037f, 0.31f, 0.20f}, smoothstep(-6.0f, 38.0f, there));
+                                    col = mixc(col, mixc(water_c, leaf, fast_exp_neg(to * 0.019f)), much * 0.93f);
+                                }
+                            }
+                            col = col * ((0.90f + 0.20f * pane) * mixf(clear, 1.0f, 0.26f + 0.54f * high) * 1.28f);
+                            // Subtle dark leadwork lines at arch mullion spacing (8.5 wide, 22 high) + pale gleam.
+                            const float lx = std::min(std::fabs(u), std::fabs(std::fabs(u) - 8.5f));
+                            const float ly = std::fabs(fractf(v * (1.0f / 22.0f) + 0.5f) - 0.5f) * 22.0f;
+                            if (lx < 0.60f || ly < 0.55f) col = col * 0.34f;
+                        }
+                        crow[x] = pack_rgb(shoulder_one(col.red), shoulder_one(col.green), shoulder_one(col.blue));
+                    }
+                }
+            };
+            fill_tri(pts[0], pts[1], pts[2]);
+            fill_tri(pts[2], pts[3], pts[0]);
+        }
+    }
+
+    // --- Self-luminous molten lava pool (room_.lava, e.g. Mines floor 10) depth-tested beneath bridges & cliff banks ---
+    void draw_lava() {
+        const Rectangle& lv = room_.lava;
+        const float lz = static_cast<float>(kLowerFloor) - 2.0f;
+        const float lx[4] = {lv.left, lv.right, lv.right, lv.left};
+        const float ly[4] = {lv.top, lv.top, lv.bottom, lv.bottom};
+        Sample pts[4];
+        float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f;
+        const float toward = eye_.z / std::max(eye_.z - lz, 1.0f);
+        for (int k = 0; k < 4; ++k) {
+            const float sx = eye_.x + (lx[k] - eye_.x) * toward - left_;
+            const float sy = (eye_.y + (ly[k] - eye_.y) * toward - top_) * kPitch;
+            pts[k] = {sx, sy, lz, lx[k], ly[k], 1.0f, 1.0f, 1.0f};
+            min_x = std::min(min_x, sx); max_x = std::max(max_x, sx);
+            min_y = std::min(min_y, sy); max_y = std::max(max_y, sy);
+        }
+        if (max_x < 0 || min_x >= static_cast<float>(width_) || max_y < 0 || min_y >= static_cast<float>(rows_)) return;
+        const auto fill_lava = [&](const Sample& a, const Sample& b, const Sample& c) {
+            const EdgeSetup e = setup_triangle(a, b, c, width_, rows_);
+            if (!e.valid) return;
+            const float bu = b.u - a.u, cu = c.u - a.u, bv = b.v - a.v, cv = c.v - a.v;
+            const float du_dx = bu * e.ds_dx + cu * e.dt_dx, dv_dx = bv * e.ds_dx + cv * e.dt_dx;
+            const float dx0 = static_cast<float>(e.x0) + 0.5f - a.x;
+            float s_row = dx0 * e.ds_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.ds_dy;
+            float t_row = dx0 * e.dt_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.dt_dy;
+            for (int y = e.y0; y < e.y1; ++y, s_row += e.ds_dy, t_row += e.dt_dy) {
+                int start = 0, end = 0;
+                if (!span_of(e, s_row, t_row, start, end)) continue;
+                const float kf = static_cast<float>(start - e.x0);
+                const float s = s_row + kf * e.ds_dx, t = t_row + kf * e.dt_dx;
+                float wx = a.u + bu * s + cu * t, wy = a.v + bv * s + cv * t;
+                uint32_t* crow = colour_row(y);
+                float* drow = depth_row(y);
+                for (int x = start; x <= end; ++x, wx += du_dx, wy += dv_dx) {
+                    if (lz < drow[x]) continue;
+                    drow[x] = lz;
+                    const float w1 = fast_sin(wx * 0.14f + 1.4f * fast_sin(wy * 0.11f));
+                    const float w2 = fast_sin(wy * 0.17f - 1.3f * fast_sin(wx * 0.09f));
+                    const float crack = 1.0f - smoothstep(0.0f, 0.72f, std::fabs(w1 + w2));
+                    const float glow = clamp01(0.45f + 0.30f * fast_sin(wx * 0.05f + wy * 0.04f) + 0.55f * crack);
+                    Colour col = mixc({0.42f, 0.05f, 0.01f}, {0.98f, 0.28f, 0.03f}, smoothstep(0.15f, 0.65f, glow));
+                    col = mixc(col, {1.00f, 0.78f, 0.16f}, smoothstep(0.62f, 0.98f, glow));
+                    crow[x] = pack_rgb(shoulder_one(col.red), shoulder_one(col.green), shoulder_one(col.blue));
+                }
+            }
+        };
+        fill_lava(pts[0], pts[1], pts[2]);
+        fill_lava(pts[2], pts[3], pts[0]);
+    }
+
+    // --- 3D Recessed Wall & Tall Windows (window_drawing.cpp / tall_windows.cpp / window_shaders.h) ---
+    void draw_windows() {
+        for (const RoomWindow& window : room_.windows.all) {
+            if (window.is_above() || window.side == WallFrame::kSouth) continue;
+            const Opening* const op = opening_of(window.style);
+            const float op_arch = op ? op->arch() : 0.0f;
+            const bool is_tall = RoomWindow::is_tall(window.style);
+            if (is_tall && op && op->by_storey) continue;  // built by storey (e.g. LakePanes / Basement / Prison)
+            if (!is_tall && !window.drawn && dark_) continue;
+
+            const RoomWindow::Shape& shape = body_of(window.style);
+            const bool is_aside = window.side == WallFrame::kWest || window.side == WallFrame::kEast;
+            const float beside = window.style == RoomWindow::kLattice ? 4.0f : 2.0f;
+            const float rx = shape.half + shape.frame + beside;
+            const float ry = shape.tall + shape.frame + beside;
+            const float deep_len = is_aside ? shape.deep * 0.45f : shape.deep;
+            const RoomWindow::Way mid = is_tall ? window.middle : window.at(0.0, static_cast<double>(shape.below - shape_of(window.style).below), 0.0);
+
+            const SimpleWindowLook look = simple_window_look(window.style, room_.snows);
+            const Colour frame_col = toned(tone_, look.frame * (dark_ ? 0.85f : 1.0f));
+            const float glass_bright = dark_ ? 0.0f : (window.style == RoomWindow::kStained ? 1.05f : 1.0f);
+            const Colour sky_low = (window.sunny ? look.low : look.low_aside) * glass_bright;
+            const Colour sky_high = (window.sunny ? look.high : look.high_aside) * glass_bright;
+            const float seed = std::fmod(static_cast<float>(window.middle.x * 0.37 + window.middle.y * 0.11), 6.0f);
+            const bool stained = window.style == RoomWindow::kStained;
+            const bool has_iron = look.iron.red > 0.0f;
+            const float through_glass = stained ? LakeLife::clear(window.side == WallFrame::kNorth ? window.middle.x : window.middle.y) : 1.0f;
+            const Colour wall_lit = surface_light(static_cast<float>(window.out.x), static_cast<float>(window.out.y),
+                                                  static_cast<float>(window.out.z), 0.88f, false, true);
+
+            const float sx_c[4] = {-rx, rx, rx, -rx}, sy_c[4] = {-ry, -ry, ry, ry};
+            Sample pts[4];
+            float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f;
+            for (int k = 0; k < 4; ++k) {
+                const float wx = static_cast<float>(mid.x + window.along.x * sx_c[k] + window.down.x * sy_c[k]);
+                const float wy = static_cast<float>(mid.y + window.along.y * sx_c[k] + window.down.y * sy_c[k]);
+                const float wz = static_cast<float>(mid.z + window.along.z * sx_c[k] + window.down.z * sy_c[k]);
+                const float toward = eye_.z / std::max(eye_.z - wz, 1.0f);
+                const float px = eye_.x + (wx - eye_.x) * toward - left_;
+                const float py = (eye_.y + (wy - eye_.y) * toward - top_) * kPitch;
+                pts[k] = {px, py, wz, sx_c[k], sy_c[k], wx, wy, wz};
+                min_x = std::min(min_x, px); max_x = std::max(max_x, px);
+                min_y = std::min(min_y, py); max_y = std::max(max_y, py);
+            }
+            if (max_x < 0 || min_x >= static_cast<float>(width_) || max_y < 0 || min_y >= static_cast<float>(rows_)) continue;
+
+            const auto fill_win = [&](const Sample& a, const Sample& b, const Sample& c) {
+                const EdgeSetup e = setup_triangle(a, b, c, width_, rows_);
+                if (!e.valid) return;
+                const float bz = b.z - a.z, cz = c.z - a.z;
+                const float bu = b.u - a.u, cu = c.u - a.u, bv = b.v - a.v, cv = c.v - a.v;
+                const float bxw = b.lr - a.lr, cxw = c.lr - a.lr, byw = b.lg - a.lg, cyw = c.lg - a.lg, bzw = b.lb - a.lb, czw = c.lb - a.lb;
+                const float dz_dx = bz * e.ds_dx + cz * e.dt_dx;
+                const float du_dx = bu * e.ds_dx + cu * e.dt_dx, dv_dx = bv * e.ds_dx + cv * e.dt_dx;
+                const float dxw_dx = bxw * e.ds_dx + cxw * e.dt_dx, dyw_dx = byw * e.ds_dx + cyw * e.dt_dx, dzw_dx = bzw * e.ds_dx + czw * e.dt_dx;
+                const float dx0 = static_cast<float>(e.x0) + 0.5f - a.x;
+                float s_row = dx0 * e.ds_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.ds_dy;
+                float t_row = dx0 * e.dt_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.dt_dy;
+                constexpr float kInv255 = 1.0f / 255.0f;
+                for (int y = e.y0; y < e.y1; ++y, s_row += e.ds_dy, t_row += e.dt_dy) {
+                    int start = 0, end = 0;
+                    if (!span_of(e, s_row, t_row, start, end)) continue;
+                    const float kf = static_cast<float>(start - e.x0);
+                    const float s = s_row + kf * e.ds_dx, t = t_row + kf * e.dt_dx;
+                    float z = a.z + bz * s + cz * t;
+                    float ox = a.u + bu * s + cu * t, oy = a.v + bv * s + cv * t;
+                    float wx = a.lr + bxw * s + cxw * t, wy = a.lg + byw * s + cyw * t, wz = a.lb + bzw * s + czw * t;
+                    uint32_t* crow = colour_row(y);
+                    float* drow = depth_row(y);
+                    for (int x = start; x <= end; ++x, z += dz_dx, ox += du_dx, oy += dv_dx, wx += dxw_dx, wy += dyw_dx, wz += dzw_dx) {
+                        // Small polygon offset (+2.5) embeds window cleanly on wall while letting props/columns in front occlude it.
+                        if (z + 2.5f < drow[x]) continue;
+                        const float edge = window_edge_of(window.style, ox, oy, shape.half, shape.tall, op, op_arch);
+                        if (edge > shape.frame) {
+                            // Soft recess shade on surrounding wall stone.
+                            const float sh = 0.36f * (1.0f - smoothstep(0.0f, 1.8f, edge - shape.frame)) * smoothstep(-shape.tall, shape.tall, oy + 3.0f);
+                            if (sh > 0.01f) {
+                                const uint32_t dst = crow[x];
+                                const float keep = 1.0f - sh;
+                                crow[x] = pack_rgb(static_cast<float>(dst & 255u) * kInv255 * keep,
+                                                   static_cast<float>((dst >> 8) & 255u) * kInv255 * keep,
+                                                   static_cast<float>((dst >> 16) & 255u) * kInv255 * keep);
+                            }
+                            continue;
+                        }
+                        Colour col{0.0f, 0.0f, 0.0f};
+                        if (edge > 0.0f) {
+                            // Molded frame + golden sill on Water Temple stained-glass windows.
+                            const float part = edge / std::max(shape.frame, 0.1f);
+                            const float groove = 1.0f - smoothstep(0.0f, 0.12f, std::fabs(part - 0.42f));
+                            const bool gold_sill = stained && edge < 0.95f && oy > shape.tall && std::fabs(ox) < shape.half - 5.0f;
+                            const Colour base = gold_sill ? Colour{0.84f, 0.58f, 0.16f} : frame_col;
+                            const float slope_lit = oy < 0.0f ? 0.85f : 1.15f;
+                            col = both(base, wall_lit) * ((1.0f - 0.30f * groove) * slope_lit);
+                        } else {
+                            // Ray march 3 steps into the window recess.
+                            const float rvx = wx - eye_.x, rvy = wy - eye_.y, rvz = wz - eye_.z;
+                            const float wa = static_cast<float>(rvx * window.along.x + rvy * window.along.y + rvz * window.along.z);
+                            const float wd = static_cast<float>(rvx * window.down.x + rvy * window.down.y + rvz * window.down.z);
+                            const float wi = std::max(static_cast<float>(-(rvx * window.out.x + rvy * window.out.y + rvz * window.out.z)), 0.15f);
+                            const float gx = wa / wi, gy = wd / wi;
+                            float side_d = deep_len, deep_hit = deep_len;
+                            for (int st = 1; st <= 3; ++st) {
+                                const float here = deep_len * static_cast<float>(st) * (1.0f / 3.0f);
+                                const float out_there = window_edge_of(window.style, ox + gx * here, oy + gy * here, shape.half, shape.tall, op, op_arch);
+                                if (out_there > 0.0f) {
+                                    side_d = here - (deep_len / 3.0f) * clamp01(out_there / std::max((std::fabs(gx) + std::fabs(gy)) * (deep_len / 3.0f), 0.05f));
+                                    deep_hit = -1.0f;
+                                    break;
+                                }
+                            }
+                            const float atx = ox + gx * side_d, aty = oy + gy * side_d;
+                            if (deep_hit < 0.0f) {
+                                // Recessed stone jamb catching glass light.
+                                const Colour sky_mid = mixc(sky_low, sky_high, 0.4f);
+                                col = both(frame_col * 0.65f, wall_lit) + both(frame_col, sky_mid) * (0.28f + 0.52f * side_d / std::max(deep_len, 0.1f));
+                            } else if (stained) {
+                                // Water Temple jewel mosaic: orange blossom, red petals, green leaves, violet arch in dark blue metal.
+                                const auto st = jewel_in(atx, aty, shape.half, shape.tall);
+                                const Colour stone = jewel_stone_rgb(st.first);
+                                const float up_t = clamp01(0.5f - 0.5f * aty / shape.tall);
+                                const Colour jsky = mixc(sky_low, sky_high, up_t);
+                                const float jmix = past_edge(st.second - 0.16f, 0.65f);
+                                const Colour metal = both({0.11f, 0.13f, 0.37f}, wall_lit) * 0.85f;
+                                const Colour lit_stone = both(stone, jsky) * (through_glass * (0.45f + 1.00f * water_light(atx, aty)) * 1.85f) +
+                                                         both(stone * 0.26f, wall_lit);
+                                col = mixc(metal, lit_stone, jmix);
+                                if (dark_) col = mixc(metal, Colour{0.10f, 0.11f, 0.18f}, jmix);
+                            } else {
+                                // Leaded / barred / storm / lancet glass.
+                                const float soft = 0.26f;
+                                const float glass = passes_window(window.style, atx, aty, shape.half, shape.tall, soft, op, op_arch);
+                                const float up_t = clamp01(0.5f - 0.5f * aty / shape.tall);
+                                const float cell_x = window.style == RoomWindow::kLattice ? std::floor((atx + aty * 0.771f) / 5.4f) : std::floor(atx / 7.0f + 0.5f);
+                                const float cell_y = window.style == RoomWindow::kLattice ? std::floor((atx - aty * 0.771f) / 5.4f) : std::floor((aty - 1.0f) / 5.2f + 0.5f);
+                                const float own = fractf(fast_sin(cell_x * 12.9898f + cell_y * 78.233f + seed) * 437.5453f);
+                                Colour seen = mixc(sky_low, sky_high, clamp01(up_t + 0.35f * (own - 0.5f))) * (0.86f + 0.26f * fractf(own * 7.3f));
+                                if (op && op->panes.others > 0.0f) {
+                                    const float cut_y = op->has_middle ? 0.0f : op->upright.apart * 0.5f;
+                                    const float pcx = std::floor((atx - cut_y) / std::max(op->upright.apart, 1.0f));
+                                    const float pcy = std::floor((aty - shape.tall) / std::max(op->level.apart, 1.0f));
+                                    if (fractf(fast_sin(pcx * 12.9f + pcy * 78.2f + 1.0f) * 437.5f) < op->panes.others) seen = both(seen, op->panes.colour);
+                                }
+                                const Colour bar = has_iron ? both(look.iron, wall_lit) * 0.90f : both({0.16f, 0.14f, 0.14f}, wall_lit) * 0.70f;
+                                col = dark_ ? mixc(bar, Colour{0.10f, 0.11f, 0.15f}, glass) : mixc(bar, seen, glass);
+                                if (window.style == RoomWindow::kLattice) {
+                                    const float bx = clamp01((1.0f - std::fabs(atx / 0.78f)) * (0.78f / soft) + 0.5f);
+                                    const float by = clamp01((1.0f - std::fabs(aty / 0.62f)) * (0.62f / soft) + 0.5f);
+                                    const float oak = std::max(bx, by);
+                                    if (oak > 0.01f) col = mixc(col, both(frame_col * 0.78f, wall_lit), oak);
+                                }
+                            }
+                        }
+                        drow[x] = std::max(drow[x], z);
+                        crow[x] = pack_rgb(shoulder_one(col.red), shoulder_one(col.green), shoulder_one(col.blue));
+                    }
+                }
+            };
+            fill_win(pts[0], pts[1], pts[2]);
+            fill_win(pts[2], pts[3], pts[0]);
         }
     }
 
@@ -553,24 +1972,93 @@ private:
     void fill_solid(const Sample& a, const Sample& b, const Sample& c) {
         const EdgeSetup e = setup_triangle(a, b, c, width_, rows_);
         if (!e.valid) return;
-        const float bz = b.z - a.z, cz = c.z - a.z, bl = b.light - a.light, cl = c.light - a.light;
-        const float dz_dx = bz * e.ds_dx + cz * e.dt_dx, dl_dx = bl * e.ds_dx + cl * e.dt_dx;
+        const float bz = b.z - a.z, cz = c.z - a.z;
+        const float br = b.lr - a.lr, cr = c.lr - a.lr, bg = b.lg - a.lg, cg = c.lg - a.lg, bb = b.lb - a.lb, cb = c.lb - a.lb;
+        const float dz_dx = bz * e.ds_dx + cz * e.dt_dx;
+        const int dlr = static_cast<int>((br * e.ds_dx + cr * e.dt_dx) * 65536.0f);
+        const int dlg = static_cast<int>((bg * e.ds_dx + cg * e.dt_dx) * 65536.0f);
+        const int dlb = static_cast<int>((bb * e.ds_dx + cb * e.dt_dx) * 65536.0f);
         const float dx0 = static_cast<float>(e.x0) + 0.5f - a.x;
         float s_row = dx0 * e.ds_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.ds_dy;
         float t_row = dx0 * e.dt_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.dt_dy;
-        const uint32_t ink = paint_;
+        const uint32_t ink = paint_, fl_shifted = flags_ << 24;
         for (int y = e.y0; y < e.y1; ++y, s_row += e.ds_dy, t_row += e.dt_dy) {
             int start = 0, end = 0;
             if (!span_of(e, s_row, t_row, start, end)) continue;
             const float k = static_cast<float>(start - e.x0);
             const float s = s_row + k * e.ds_dx, t = t_row + k * e.dt_dx;
-            float z = a.z + bz * s + cz * t, l = a.light + bl * s + cl * t;
+            float z = a.z + bz * s + cz * t;
+            int lr = static_cast<int>((a.lr + br * s + cr * t) * 65536.0f);
+            int lg = static_cast<int>((a.lg + bg * s + cg * t) * 65536.0f);
+            int lb = static_cast<int>((a.lb + bb * s + cb * t) * 65536.0f);
             uint32_t* crow = colour_row(y);
             float* drow = depth_row(y);
-            for (int x = start; x <= end; ++x, z += dz_dx, l += dl_dx) {
+            for (int x = start; x <= end; ++x, z += dz_dx, lr += dlr, lg += dlg, lb += dlb) {
                 if (z + 0.01f >= drow[x]) {
                     drow[x] = z;
-                    crow[x] = lit(ink, static_cast<int>(l));
+                    crow[x] = lit_rgb_i(ink, lr >> 8, lg >> 8, lb >> 8, fl_shifted);
+                }
+            }
+        }
+    }
+
+    // WallCourses plain stone triangle rasterizer with shared mortar joints & worn upper-edge relief (stone_shaders.h worked_stone).
+    void fill_plain(const Sample& a, const Sample& b, const Sample& c, bool crown, bool is_brick, bool is_edge, float loose) {
+        const EdgeSetup e = setup_triangle(a, b, c, width_, rows_);
+        if (!e.valid) return;
+        const float bz = b.z - a.z, cz = c.z - a.z;
+        const float bu = b.u - a.u, cu = c.u - a.u, bv = b.v - a.v, cv = c.v - a.v;
+        const float br = b.lr - a.lr, cr = c.lr - a.lr, bg = b.lg - a.lg, cg = c.lg - a.lg, bb = b.lb - a.lb, cb = c.lb - a.lb;
+        const float dz_dx = bz * e.ds_dx + cz * e.dt_dx;
+        const float du_dx = bu * e.ds_dx + cu * e.dt_dx, dv_dx = bv * e.ds_dx + cv * e.dt_dx;
+        const int dlr = static_cast<int>((br * e.ds_dx + cr * e.dt_dx) * 65536.0f);
+        const int dlg = static_cast<int>((bg * e.ds_dx + cg * e.dt_dx) * 65536.0f);
+        const int dlb = static_cast<int>((bb * e.ds_dx + cb * e.dt_dx) * 65536.0f);
+        const float dx0 = static_cast<float>(e.x0) + 0.5f - a.x;
+        float s_row = dx0 * e.ds_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.ds_dy;
+        float t_row = dx0 * e.dt_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.dt_dy;
+        const uint32_t ink = paint_, fl_shifted = flags_ << 24;
+        const float ledge = crown ? 19.0f : 4.0f;
+        const float joint_hi = 0.5f + 0.4f * wall_rough_;
+        const float inv_joint_span = 1.0f / (joint_hi + 0.1f);
+        for (int y = e.y0; y < e.y1; ++y, s_row += e.ds_dy, t_row += e.dt_dy) {
+            int start = 0, end = 0;
+            if (!span_of(e, s_row, t_row, start, end)) continue;
+            const float k = static_cast<float>(start - e.x0);
+            const float s = s_row + k * e.ds_dx, t = t_row + k * e.dt_dx;
+            float z = a.z + bz * s + cz * t;
+            float u = a.u + bu * s + cu * t, v = a.v + bv * s + cv * t;
+            int lr = static_cast<int>((a.lr + br * s + cr * t) * 65536.0f);
+            int lg = static_cast<int>((a.lg + bg * s + cg * t) * 65536.0f);
+            int lb = static_cast<int>((a.lb + bb * s + cb * t) * 65536.0f);
+            uint32_t* crow = colour_row(y);
+            float* drow = depth_row(y);
+            for (int x = start; x <= end; ++x, z += dz_dx, u += du_dx, v += dv_dx, lr += dlr, lg += dlg, lb += dlb) {
+                if (z + 0.01f < drow[x]) continue;
+                drow[x] = z;
+                if (is_edge) {
+                    crow[x] = lit_rgb_i(ink, lr >> 8, lg >> 8, lb >> 8, fl_shifted);
+                } else {
+                    const float side = (0.5f - std::fabs(u - 0.5f)) * 16.0f;
+                    float oz = 0.0f, ow = 0.0f;
+                    if (is_brick) {
+                        oz = std::min(side, (0.5f - std::fabs(v - 0.5f)) * 8.0f);
+                        ow = std::max(oz - 1.0f, 0.0f);
+                    } else {
+                        const float up = v * 2.0f - 1.0f;
+                        const float over = up < 0.0f ? up * 10.0f : up * ledge;
+                        oz = std::min(side, std::min((up + 1.0f) * 10.0f, (1.0f - up) * ledge));
+                        ow = std::fabs(over);
+                    }
+                    const float jt = clamp01((oz - loose + 0.1f) * inv_joint_span);
+                    const float stone_j = 0.38f + 0.62f * jt * jt * (3.0f - 2.0f * jt);
+                    float mod = stone_j;
+                    if (ow < 1.6f) {
+                        const float et = clamp01((ow - 0.2f) * (1.0f / 1.4f));
+                        mod *= 1.0f + 0.22f * (1.0f - et * et * (3.0f - 2.0f * et));
+                    }
+                    const int mi = static_cast<int>(mod * 256.0f + 0.5f);
+                    crow[x] = lit_rgb_i(ink, ((lr >> 8) * mi) >> 8, ((lg >> 8) * mi) >> 8, ((lb >> 8) * mi) >> 8, fl_shifted);
                 }
             }
         }
@@ -579,32 +2067,40 @@ private:
     void fill_leaves(const Sample& a, const Sample& b, const Sample& c) {
         const EdgeSetup e = setup_triangle(a, b, c, width_, rows_);
         if (!e.valid) return;
-        const float bz = b.z - a.z, cz = c.z - a.z, bl = b.light - a.light, cl = c.light - a.light;
+        const float bz = b.z - a.z, cz = c.z - a.z;
         const float bu = b.u - a.u, cu = c.u - a.u, bv = b.v - a.v, cv = c.v - a.v;
-        const float dz_dx = bz * e.ds_dx + cz * e.dt_dx, dl_dx = bl * e.ds_dx + cl * e.dt_dx;
+        const float br = b.lr - a.lr, cr = c.lr - a.lr, bg = b.lg - a.lg, cg = c.lg - a.lg, bb = b.lb - a.lb, cb = c.lb - a.lb;
+        const float dz_dx = bz * e.ds_dx + cz * e.dt_dx;
         const float du_dx = bu * e.ds_dx + cu * e.dt_dx, dv_dx = bv * e.ds_dx + cv * e.dt_dx;
+        const int dlr = static_cast<int>((br * e.ds_dx + cr * e.dt_dx) * 65536.0f);
+        const int dlg = static_cast<int>((bg * e.ds_dx + cg * e.dt_dx) * 65536.0f);
+        const int dlb = static_cast<int>((bb * e.ds_dx + cb * e.dt_dx) * 65536.0f);
         const float dx0 = static_cast<float>(e.x0) + 0.5f - a.x;
         float s_row = dx0 * e.ds_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.ds_dy;
         float t_row = dx0 * e.dt_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.dt_dy;
         const int lw = leaves_->width, lh = leaves_->height;
         const uint32_t* src = leaves_->ink.data();
+        const uint32_t fl_shifted = flags_ << 24;
         for (int y = e.y0; y < e.y1; ++y, s_row += e.ds_dy, t_row += e.dt_dy) {
             int start = 0, end = 0;
             if (!span_of(e, s_row, t_row, start, end)) continue;
             const float k = static_cast<float>(start - e.x0);
             const float s = s_row + k * e.ds_dx, t = t_row + k * e.dt_dx;
-            float z = a.z + bz * s + cz * t, l = a.light + bl * s + cl * t;
+            float z = a.z + bz * s + cz * t;
             float u = a.u + bu * s + cu * t, v = a.v + bv * s + cv * t;
+            int lr = static_cast<int>((a.lr + br * s + cr * t) * 65536.0f);
+            int lg = static_cast<int>((a.lg + bg * s + cg * t) * 65536.0f);
+            int lb = static_cast<int>((a.lb + bb * s + cb * t) * 65536.0f);
             uint32_t* crow = colour_row(y);
             float* drow = depth_row(y);
-            for (int x = start; x <= end; ++x, z += dz_dx, l += dl_dx, u += du_dx, v += dv_dx) {
+            for (int x = start; x <= end; ++x, z += dz_dx, u += du_dx, v += dv_dx, lr += dlr, lg += dlg, lb += dlb) {
                 if (z + 0.01f < drow[x]) continue;
                 const int iu = std::clamp(static_cast<int>(u), 0, lw - 1);
                 const int iv = std::clamp(static_cast<int>(v), 0, lh - 1);
                 const uint32_t ink = src[iv * lw + iu];
                 if (!ink) continue;
                 drow[x] = z;
-                crow[x] = lit(ink, static_cast<int>(l));
+                crow[x] = lit_rgb_i(ink, lr >> 8, lg >> 8, lb >> 8, fl_shifted);
             }
         }
     }
@@ -612,34 +2108,42 @@ private:
     void fill_page(const Sample& a, const Sample& b, const Sample& c) {
         const EdgeSetup e = setup_triangle(a, b, c, width_, rows_);
         if (!e.valid) return;
-        const float bz = b.z - a.z, cz = c.z - a.z, bl = b.light - a.light, cl = c.light - a.light;
+        const float bz = b.z - a.z, cz = c.z - a.z;
         const float bu = b.u - a.u, cu = c.u - a.u, bv = b.v - a.v, cv = c.v - a.v;
-        const float dz_dx = bz * e.ds_dx + cz * e.dt_dx, dl_dx = bl * e.ds_dx + cl * e.dt_dx;
+        const float br = b.lr - a.lr, cr = c.lr - a.lr, bg = b.lg - a.lg, cg = c.lg - a.lg, bb = b.lb - a.lb, cb = c.lb - a.lb;
+        const float dz_dx = bz * e.ds_dx + cz * e.dt_dx;
         const float du_dx = bu * e.ds_dx + cu * e.dt_dx, dv_dx = bv * e.ds_dx + cv * e.dt_dx;
+        const int dlr = static_cast<int>((br * e.ds_dx + cr * e.dt_dx) * 65536.0f);
+        const int dlg = static_cast<int>((bg * e.ds_dx + cg * e.dt_dx) * 65536.0f);
+        const int dlb = static_cast<int>((bb * e.ds_dx + cb * e.dt_dx) * 65536.0f);
         const float dx0 = static_cast<float>(e.x0) + 0.5f - a.x;
         float s_row = dx0 * e.ds_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.ds_dy;
         float t_row = dx0 * e.dt_dx + (static_cast<float>(e.y0) + 0.5f - a.y) * e.dt_dy;
         const int pw = page_stride_, ph = page_height_;
         const ColourBands& pcol = page_->colours;
         const ByteBands& ptone = page_->tones;
+        const uint32_t fl_shifted = flags_ << 24;
         for (int y = e.y0; y < e.y1; ++y, s_row += e.ds_dy, t_row += e.dt_dy) {
             int start = 0, end = 0;
             if (!span_of(e, s_row, t_row, start, end)) continue;
             const float k = static_cast<float>(start - e.x0);
             const float s = s_row + k * e.ds_dx, t = t_row + k * e.dt_dx;
-            float z = a.z + bz * s + cz * t, l = a.light + bl * s + cl * t;
+            float z = a.z + bz * s + cz * t;
             float u = a.u + bu * s + cu * t, v = a.v + bv * s + cv * t;
+            int lr = static_cast<int>((a.lr + br * s + cr * t) * 65536.0f);
+            int lg = static_cast<int>((a.lg + bg * s + cg * t) * 65536.0f);
+            int lb = static_cast<int>((a.lb + bb * s + cb * t) * 65536.0f);
             uint32_t* crow = colour_row(y);
             float* drow = depth_row(y);
-            for (int x = start; x <= end; ++x, z += dz_dx, l += dl_dx, u += du_dx, v += dv_dx) {
+            for (int x = start; x <= end; ++x, z += dz_dx, u += du_dx, v += dv_dx, lr += dlr, lg += dlg, lb += dlb) {
                 if (z + 0.01f < drow[x]) continue;
                 const int iu = static_cast<int>(u), iv = static_cast<int>(v);
                 if (static_cast<unsigned>(iu) >= static_cast<unsigned>(pw) || static_cast<unsigned>(iv) >= static_cast<unsigned>(ph)) continue;
                 const uint32_t ink = pcol.row(static_cast<size_t>(iv))[iu];
                 if (!(ink >> 24)) continue;
                 drow[x] = z;
-                const int light = std::max(0, static_cast<int>(l)) * ptone.row(static_cast<size_t>(iv))[iu] >> 7;
-                crow[x] = lit(ink, light);
+                const int pt = static_cast<int>(ptone.row(static_cast<size_t>(iv))[iu]);
+                crow[x] = lit_rgb_i(ink, ((lr >> 8) * pt) >> 7, ((lg >> 8) * pt) >> 7, ((lb >> 8) * pt) >> 7, fl_shifted);
             }
         }
     }
@@ -647,10 +2151,25 @@ private:
     struct Picture { PlantPicture picture; unsigned variant; Leaves leaves; };
     RoomModels& rooms_;
     const RoomModel& room_;
+    World& world_;
+    Things& things_;
     TiltedCamera::Way eye_, lean_;
     float left_, top_, origin_x_ = 0, origin_y_ = 0;
     int width_, rows_, page_stride_ = 0, page_height_ = 0;
+    bool dark_, rain_;
+    int wall_light_obj_;
     Tone tone_;
+    Mood mood_{};
+    WindowLight wlight_{};
+    const Opening* opening_ = nullptr;
+    Lighting::Sun sun_info_{};
+    Sunlight sun_{}, below_{};
+    Colour sun_rgb_{0, 0, 0}, below_rgb_{0, 0, 0};
+    float sun_way_[3]{0, 0, 1}, below_way_[3]{0, 0, 1};
+    float shadow_dx_ = 0.0f, shadow_dy_ = 0.0f, base_level_luma_ = 0.7f;
+    StoneVariety variety_;
+    float wall_rough_ = 0.0f, wall_swept_ = 0.0f;
+    WallGrowth wall_growth_;
     float plant_palette_[kPlantColours * kColoursOfPlant][3]{};
     float wood_palette_[6][3]{};
     std::vector<std::unique_ptr<uint32_t[]>> colours_;
@@ -658,26 +2177,46 @@ private:
     std::vector<Tree> trees_;
     std::vector<Picture> plants_;
     const RoomPicture* page_ = nullptr;
-    uint32_t paint_ = 0;
+    uint32_t paint_ = 0, flags_ = kFlagWritten;
+    float solid_gain_ = 1.0f, solid_lit_ = 0.0f;
     const Leaves* leaves_ = nullptr;
 };
 
 }  // namespace
 
+void Miniature::land_point(double wx, double wy, double wz, float& pre_x, float& screen_y) const {
+    float ax = start_, ay = first_;
+    int pw = width_, pr = rows_;
+    if (!land_ || baked_ != serial_) land_anchor(*room_, left_, top_, ax, ay, pw, pr);
+    const TiltedCamera::Way base_eye = eye_.eye();
+    const float lex = base_eye.x + ax + static_cast<float>(pw - 256) * 0.5f;
+    const float ley = base_eye.y + ay + static_cast<float>(pr) / (2.0f * kPitch) - 112.0f;
+    const float toward = base_eye.z / std::max(base_eye.z - static_cast<float>(wz), 1.0f);
+    pre_x = lex + (static_cast<float>(wx) - lex) * toward - left_;
+    screen_y = down(ley + (static_cast<float>(wy) - ley) * toward - top_, 0.0f);
+}
+
 void Miniature::background() {
-    const int page_width = room_->right - room_->left > kNarrow - 112 ? kWide : kNarrow;
-    const int rows = room_->place.rows > 30 ? 512 : 256;
-    // The complete forest path and 64-wide village fit in a single page. Anchor the page in the room
-    // so a return, scroll, or change of view sees the same projection without re-baking mid-walk.
-    const auto start = [](float view, double begin, double end, float size, float camera) {
-        const float span = size - camera, width = static_cast<float>(end - begin);
-        if (width <= size - 112) return static_cast<float>(begin) - (size - width) / 2;
-        const float step = std::max(span - 94, 8.0f);
-        return (std::floor(view / step) + 0.5f) * step - span / 2;
-    };
-    const float x = start(left_, room_->left, room_->right, static_cast<float>(page_width), 256);
-    const float y = start(top_, room_->top, room_->bottom, static_cast<float>(rows) / kPitch, 224);
-    const bool needs_bake = !land_ || baked_ != serial_ || start_ != x || first_ != y || width_ != page_width || rows_ != rows;
+    float x = 0, y = 0;
+    int page_width = 0, rows = 0;
+    land_anchor(*room_, left_, top_, x, y, page_width, rows);
+    // Track dynamic room states that affect baked surfaces (dark/rain and coarse door leaf lock/shutter category).
+    // Wall sconces are baked across both awake and asleep instances on room entry so region wakeups never trigger rebakes.
+    uint64_t state = (dark_ ? 1u : 0u) | (rain_ ? 2u : 0u);
+    if (!room_->doorways.empty()) {
+        const std::vector<Door> live = rooms_.level().all_doors();
+        for (const Doorway& dw : room_->doorways) {
+            if (!dw.on_wall || dw.look != DoorLook::kFramed) continue;
+            Door::Status st = dw.door.status;
+            for (const Door& d : live) {
+                if (d.id == dw.door.id) { st = d.status; break; }
+            }
+            // Track locked doors (keyholes) in bake_state_, not transient battle shutters (kClosed) so shutter slams never stall mid-room.
+            const uint32_t locked = (st == Door::kLocked || st == Door::kHalfLocked) ? 1u : 0u;
+            state = (state * 1315423911u) ^ (static_cast<uint64_t>(dw.door.id) << 1 | locked);
+        }
+    }
+    const bool needs_bake = !land_ || baked_ != serial_ || bake_state_ != state || start_ != x || first_ != y || width_ != page_width || rows_ != rows;
     if (needs_bake) {
         if (land_) {
             graphics_.remove_texture(std::exchange(land_, 0));
@@ -689,7 +2228,7 @@ void Miniature::background() {
             if (!room_) return;
             serial_ = room_->serial;
         }
-        Land surface(rooms_, *room_, eye_, x, y, page_width, rows);
+        Land surface(rooms_, *room_, eye_, world_, things_, x, y, page_width, rows, dark_, rain_, wall_light_obj_);
         surface.draw();
         // Release static room bake meshes and painted floor buffers before allocating `land_` so
         // `land_` lands in freed space and the room retains only live collision/lighting data.
@@ -701,6 +2240,7 @@ void Miniature::background() {
         }
         if (!land_) return;
         baked_ = serial_;
+        bake_state_ = state;
         start_ = x;
         first_ = y;
         width_ = page_width;
@@ -980,6 +2520,26 @@ bool Miniature::around(const Placing& place, const Rectangle& window) {
                     *hz++ = {sides[s].x0, y1, k1, plain.u, plain.v};
                 }
             }
+        }
+    }
+
+    // Carry any edge-crossing sconce flames into the 40 px side margins so wall torches never clip at x=0 or x=256.
+    if (fade_keep > 0 && flame_count_ > 0 && flame_page_ && (has_left || has_right)) {
+        const int step = static_cast<int>((world_.steps_taken / 4) & 63);
+        const uint32_t tint = fade_keep == 255 ? 0xffffffffu : (0x00ffffffu | (static_cast<uint32_t>(fade_keep) << 24));
+        bool started_flames = false;
+        for (size_t i = 0; i < flame_count_; ++i) {
+            const FlameSpot& f = flames_[i];
+            const float w_scale = light_.width_at(f.y);
+            const float fx = 128.0f + (f.pre_x - 128.0f) * w_scale;
+            if (fx >= 8.0f && fx <= static_cast<float>(MiniatureLight::kWidth) - 8.0f) continue;
+            if (!started_flames) {
+                graphics_.set_blending(true);
+                graphics_.set_blend_mode(0);
+                graphics_.set_filter(true);
+                started_flames = true;
+            }
+            draw_flame(stage_l + fx * across, stage_t + f.y * high, f.tall, step + f.seed, w_scale * across, high, tint);
         }
     }
 

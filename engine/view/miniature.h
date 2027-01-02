@@ -32,7 +32,7 @@ struct MiniatureLight {
     uint32_t cell(int row, int column) const;
     uint32_t& cell_mut(int row, int column);
     uint32_t sample(float x, float y) const;
-    void begin(int floor, bool night, bool dark, int lift, float flash = 0);
+    void begin(int floor, bool night, bool dark, int lift, float flash = 0, bool snows = false, bool house = false);
     void lamp(int x, int y, int radius, int red, int green, int blue);
     void shade(int x, int y, int width, int height, int amount);
     void edges();
@@ -68,6 +68,7 @@ private:
     void lights(int room);
     void lamp(const Value* at, const Value* colour, int first, bool carried);
     float down(float y, float height = 0) const;
+    void land_point(double wx, double wy, double wz, float& pre_x, float& screen_y) const;
     float standing(float x, float y, bool low) const;
     void daylight();
     void sun(int row, uint32_t* pixels) const;
@@ -76,6 +77,7 @@ private:
     void windows(int row, uint32_t* pixels, bool overlay) const;
     void curtain(Layer& layer, const Element& element);
     void spot(float x, float y, float width, float height, uint32_t ink);
+    void draw_flame(float sx, float sy, float tall, int frame_idx, float scale_x, float scale_y, uint32_t tint);
     void release(bool flush = true);
 
     World& world_;
@@ -90,6 +92,7 @@ private:
     MiniatureLight light_;
     const TileMapThing* maps_[RoomTiles::kMaps]{};
     int land_ = 0, baked_ = -1, floor_ = -1, serial_ = -1;
+    uint64_t bake_state_ = 0;
     float start_ = 0, first_ = 0;
     int width_ = 0, rows_ = 0;
     bool drawn_ = false;
@@ -98,7 +101,7 @@ private:
     static_assert(MiniatureLight::kHeight % kRows == 0);
     uint32_t strip_[kRows][MiniatureLight::kTotalWidth]{};
     uint32_t out_strip_[kRows][MiniatureLight::kWidth]{};
-    int strip_page_ = 0, spot_ = 0, margin_ = 0;
+    int strip_page_ = 0, spot_ = 0, flame_page_ = 0, margin_ = 0, wall_light_obj_ = -2;
     float left_ = 0, top_ = 0;
     float strip_y_[129]{};
     int strip_count_ = 0, strip_serial_ = -1, strip_rows_ = 0;
@@ -107,10 +110,13 @@ private:
     struct Glow { float x, y, radius; uint32_t ink; };
     std::array<Glow, 16> glows_{};
     size_t count_ = 0;
+    struct FlameSpot { float pre_x, y, tall; int seed; };
+    std::array<FlameSpot, 24> flames_{};
+    size_t flame_count_ = 0;
     struct Beam {
         int x, top, sill, wide;
         int near_x, near_y, far_x, far_y;
-        bool glass;
+        uint8_t red, green, blue, style;
     };
     std::array<Beam, 12> beams_{};
     size_t openings_ = 0;

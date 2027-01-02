@@ -69,23 +69,31 @@ void MiniatureLight::project(int row, const uint32_t* source, int margin, uint32
     }
 }
 
-void MiniatureLight::begin(int floor, bool night, bool dark, int lift, float flash) {
-    const Mood& mood = night ? mood_of_the_rain() : mood_of(floor);
+void MiniatureLight::begin(int floor, bool night, bool dark, int lift, float flash, bool snows, bool house) {
+    const Mood& mood = night ? mood_of_the_rain() : house && floor == 6 ? mood_of_a_house() : snows ? mood_of_the_winter() : mood_of(floor);
     const auto shade_of = [&](float key) {
-        const float amount = std::min(1.05f, key * 0.29f + 0.67f);
-        return static_cast<int>(amount * static_cast<float>(dark ? 16 + 10 * std::clamp(lift, 0, 10) : 129));
+        if (dark) return static_cast<int>(std::min(1.05f, key * 0.29f + 0.67f) * static_cast<float>(16 + 10 * std::clamp(lift, 0, 10)));
+        // Keep the centre close to neutral (128 = 1.0x after TEVSCALE_2) so baked room lighting and pixel figures keep their true hues.
+        return static_cast<int>(std::clamp(112.0f + key * 18.0f, 114.0f, 134.0f));
     };
     const Colour stroke = mood_of_a_stroke().key * (flash * 34);
-    const int red = night ? 41 + static_cast<int>(stroke.red) : shade_of(mood.key.red);
-    const int green = night ? 77 + static_cast<int>(stroke.green) : shade_of(mood.key.green);
-    const int blue = night ? 116 + static_cast<int>(stroke.blue) : shade_of(mood.key.blue);
-    if (red != base_red_ || green != base_green_ || blue != base_blue_) {
-        base_red_ = red;
+    const int red = night ? 44 + static_cast<int>(stroke.red) : shade_of(mood.key.red);
+    const int green = night ? 78 + static_cast<int>(stroke.green) : shade_of(mood.key.green);
+    const int blue = night ? 114 + static_cast<int>(stroke.blue) : shade_of(mood.key.blue);
+    // Encode mood corner strength into the cache key alongside the centre RGB.
+    const int corner_code = static_cast<int>(std::clamp(mood.corners, 0.08f, 0.60f) * 256.0f);
+    const int key_r = red + (corner_code << 12);
+    if (key_r != base_red_ || green != base_green_ || blue != base_blue_) {
+        base_red_ = key_r;
         base_green_ = green;
         base_blue_ = blue;
+        // Match desktop mood.corners vignette gently without crushing red/green into electric blue on side walls.
+        const int max_loss = std::clamp(static_cast<int>(mood.corners * 256.0f * 1.15f), 40, 132);
         const auto shade_at = [&](int x, int y) {
-            const int loss = std::min(234, (2 * x * x + 2 * y * y) / 54);
-            return rgb(red * (256 - loss) >> 8, green * (256 - loss) >> 8, blue * (256 - loss * 3 / 4) >> 8);
+            const int dist = (x * x + y * y) / 56;
+            const int loss = std::min(max_loss, dist);
+            const int loss_b = loss * 15 / 16;
+            return rgb(red * (256 - loss) >> 8, green * (256 - loss) >> 8, blue * (256 - loss_b) >> 8);
         };
         for (int row = 0; row < kDown; ++row) {
             const int y = 2 * row + 1 - kDown;
@@ -157,9 +165,9 @@ void MiniatureLight::shade(int x, int y, int width, int height, int amount) {
 
 // Let the ends of the model recede into shade, even as the last row of tiles scrolls out of sight.
 void MiniatureLight::edges() {
-    constexpr int kFade[] = {55, 96, 142, 189, 215, 241};
+    constexpr int kFade[] = {104, 152, 192, 220, 238, 248};
     const auto fade_pixel = [](uint32_t& pixel, int keep) {
-        pixel = rgb(channel(pixel, 0) * keep >> 8, channel(pixel, 8) * keep >> 8, channel(pixel, 16) * (keep + 9) >> 8);
+        pixel = rgb(channel(pixel, 0) * keep >> 8, channel(pixel, 8) * keep >> 8, channel(pixel, 16) * std::min(256, keep + 8) >> 8);
     };
     for (int row = 0; row < 6; ++row) {
         const int keep = kFade[row];

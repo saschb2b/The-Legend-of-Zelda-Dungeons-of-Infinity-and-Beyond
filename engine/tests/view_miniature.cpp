@@ -105,5 +105,19 @@ int main() {
     uint32_t projected[Light::kWidth]{};
     light.project(40, padded, Light::kPad, projected);
     assert(projected[0] == 0xff112233u && projected[Light::kWidth - 1] == 0xff445566u && projected[128] == 0xff778899u);
+
+    // Balanced vignette avoids crushing red/green into electric blue on Water Temple side walls,
+    // and winter/house overrides select distinct mood lighting.
+    light.begin(9, false, false, 0);
+    const uint32_t wt_mid = light.light[28][32], wt_side = light.light[28][0];
+    assert(chan(wt_mid, 0) >= 114 && chan(wt_mid, 0) <= 134);
+    assert(chan(wt_side, 0) > 64 && std::abs(chan(wt_side, 16) - chan(wt_side, 0)) < 24);
+    light.begin(6, false, false, 0, 0, false, false);
+    const uint32_t village_day = light.light[28][32];
+    light.begin(6, false, false, 0, 0, true, false);
+    const uint32_t village_snow = light.light[28][32];
+    light.begin(6, false, false, 0, 0, false, true);
+    const uint32_t village_house = light.light[28][32];
+    assert(village_snow != village_day && village_house != village_day);
     std::puts("3DS: desktop lens, room perspective, lamp falloff, clipping, shadows, margins and bilinear light");
 }
