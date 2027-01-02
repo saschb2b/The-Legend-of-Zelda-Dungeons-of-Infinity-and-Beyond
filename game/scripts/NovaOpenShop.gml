@@ -12,7 +12,7 @@ function NovaOpen_Trade() {
     var game = global.NovaOpenGame, sale = game.sale;
     if (sale == undefined || sale.asked && !sale.granted) return;
     if (sale.granted) {
-        if ((State != LinkState.Standing && State != LinkState.Walking) || instance_exists(ItemHolding) || global.DB_Inst != noone || oCamera.RoomTransition != NONE) return;
+        if (!NovaOpen_HandsFree()) return;
         game.sale = undefined;
         instance_activate_object(sale.shop); // he may have left its room
         instance_activate_object(sale.thing);

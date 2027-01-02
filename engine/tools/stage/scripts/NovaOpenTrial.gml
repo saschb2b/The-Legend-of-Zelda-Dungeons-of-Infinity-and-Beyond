@@ -73,6 +73,17 @@ function NovaOpen_LateAnswer() {
     return answer;
 }
 
+// "call NovaOpen_Stay" keeps his place, and "call NovaOpen_Return" puts him there again from wherever he has gone
+global.NovaOpenStay = undefined;
+function NovaOpen_Stay() { global.NovaOpenStay = {place: global.CurrentRoomIndex, px: oLink.x - global.CurrentRoomX, py: oLink.y - global.CurrentRoomY, level: oLink.FloorLevel}; }
+
+function NovaOpen_Return() {
+    var stay = global.NovaOpenStay;
+    oNovaStage.GoRoom(stay.place);
+    oNovaStage.PlaceAt(stay.px, stay.py, stay.level);
+    oLink.Facing = UP;
+}
+
 // "call NovaOpen_Foes oEnemy_Popo": five of a kind stand around Link and wait for him. With a 1 behind it they do as they like
 global.NovaOpenFoes = [];
 function NovaOpen_Foes(name, free = 0) {

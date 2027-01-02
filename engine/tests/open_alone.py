@@ -167,7 +167,24 @@ def pile(args, root):
     return 'twelve rupees, three hearts and two jars of magic are his at the other end'
 
 
-TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'mace': mace, 'hidden': hidden, 'bag': bag, 'pile': pile}
+def late(args, root):
+    """Link presses once at a chest while something else is on its way, or he leaves the room before the answer. What the host gives him is his all the same"""
+    hall = ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '422 call NovaOpen_Stay', '424 rules sees bag.Bombs oItem_Treasure.image_index #oItem_Bombs oLink.RoomIndex']
+    chest = ['425 spawn oItem_Treasure 0 -10', '426 set oItem_Treasure ContentsObj 5']
+    leaves = ['430 call NovaOpen_Late 200', '450 rules through 8 none', '560 rules hold none', '700 call NovaOpen_Return', '720 rules hold A', '723 rules hold none']
+    ways = {'busy': [*chest, '430 call NovaOpen_Late 40', '432 rules thing Bombs 0 0 1', '440 rules hold A', '443 rules hold none'],
+            'chest': [*chest, '435 rules hold A', '438 rules hold none', *leaves], 'find': ['435 rules thing Bombs 0 0 1', *leaves]}
+    with ThreadPoolExecutor(3) as pool:
+        ends = dict(zip(ways, pool.map(lambda way: seen(play(args, root, f'late-{way}', hall + ways[way], 1000))[0], ways)))
+    for way, row in ends.items():
+        assert float(row[990][0]) > (way == 'busy'), (way, 'the bombs are not his', row[990])
+        assert way == 'find' or float(row[990][1]) == 1, (way, 'the chest stays shut', row[990])
+        assert row[990][2] == '0' and row[990][3] == row[430][3], (way, row[990])
+        assert way == 'busy' or row[640][3] != row[430][3], (way, 'he did not leave', row[640])
+    return 'a chest that had to wait, and a chest and bombs that he had left behind before the answer'
+
+
+TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'mace': mace, 'hidden': hidden, 'bag': bag, 'pile': pile, 'late': late}
 
 
 def main():
