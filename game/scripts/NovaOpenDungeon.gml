@@ -325,14 +325,22 @@ function NovaOpen_Combat(place) {
         if (!variable_instance_exists(id, "NovaVital") || NovaVital.pack != place.pack) NovaVital = {spot: NovaOpen_Foe(place), pack: place.pack, start: Energy, last: Energy};
         var life = NovaVital;
         if (life.last > Energy) NovaOpen_Blow(place, life, life.last - max(0, Energy));
-        var target = max(0, life.start - beyond_open_damage(life.spot) / 256);
-        if (Energy > target && target < life.start && (target <= 0 || !NovaOpen_Hides())) {
-            if (target <= 0 && Enemy_CanBeHidden(object_index)) for (var i = 0; i < 4; i++) alarm[i] = -1; // none of these brings it back while it falls
-            Enemy_Hit_KnockBack(false, Energy - target);
+        var lost = NovaOpen_Lost(life, Energy), falls = Energy - lost <= EnemyEnergyConsideredDead;
+        if (lost > 0 && (falls || !NovaOpen_Hides())) {
+            if (falls && Enemy_CanBeHidden(object_index)) for (var i = 0; i < 4; i++) alarm[i] = -1; // none of these brings it back while it falls
+            Enemy_Hit_KnockBack(false, lost);
         }
         life.last = Energy;
     }
     NovaOpen_Report(place);
+}
+
+// How much of `energy` the others have taken from somebody, beyond what this game knows already. The host counts in 1/256 hearts, so a little remains of one's own blows. That is
+// none of theirs, and a foe that flew back once would do it again. But whoever is dead for them falls here as well
+function NovaOpen_Lost(life, energy) {
+    var target = max(0, life.start - beyond_open_damage(life.spot) / 256);
+    if (target >= life.start) return 0; // nobody has struck. A curse may have made it stronger
+    return energy - target > EnemyEnergyConsideredDead || (energy > EnemyEnergyConsideredDead && target <= EnemyEnergyConsideredDead) ? energy - target : 0;
 }
 
 // Tells the host of one blow after the other, as soon as the line is free

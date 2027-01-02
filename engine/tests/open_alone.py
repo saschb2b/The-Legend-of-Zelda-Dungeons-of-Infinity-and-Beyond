@@ -132,6 +132,23 @@ def mace(args, root):
 
 
 @trial
+def echo(args, root):
+    """Link takes 8/7 hearts from an enemy, and the host counts a little more, in 1/256 hearts. The enemy flies back once and feels nothing when this returns, as nobody else has struck. Three more
+    hearts of somebody else throw it back again. And what is dead for the others by so little falls here as well"""
+    rows = ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '424 rules sees oEnemy_Popo.KnockBackTime', '430 call NovaOpen_Foes oEnemy_Popo']
+    ways = {'strikes': ['450 call NovaOpen_Scratch 8 7', '500 call NovaOpen_Ally 3', '590 call NovaOpen_Energy'],
+            'falls': ['450 call NovaOpen_Scratch 101755 25600', '500 call NovaOpen_Scratch 101755 25600', '590 call NovaOpen_Energy']}
+    with ThreadPoolExecutor(2) as pool:
+        ends = dict(zip(ways, pool.map(lambda way: play(args, root, f'echo-{way}', [*rows, *ways[way]], 600), ways)))
+    left = {way: re.findall(r'(?m)^\[energy\] 590 (.+)$', said)[0].split() for way, said in ends.items()}
+    time = [float(row[0]) for step, row in sorted(seen(ends['strikes'])[0].items()) if step >= 440]
+    flies = [440 + i for i in range(1, len(time)) if time[i] > 0 and time[i] >= time[i - 1]]  # otherwise it counts down
+    assert len(flies) == 2 and flies[0] < 455 and 500 < flies[1] < 515, ('one blow of Link and one of somebody else', flies)
+    assert left == {'strikes': ['3.86', '5', '5', '5', '5'], 'falls': ['-', '8', '8', '8', '8']}, left
+    return 'whoever strikes, an enemy flies back once for each blow'
+
+
+@trial
 def hidden(args, root):
     """Five of every kind that lies in the ground or cannot be seen. Link strikes the first one, and somebody else each of them: whoever is out feels it at once, the second as soon as
     it comes out. With the last blow all five fall, wherever they are. They do not count for a cleared room, so it is cleared long before"""
