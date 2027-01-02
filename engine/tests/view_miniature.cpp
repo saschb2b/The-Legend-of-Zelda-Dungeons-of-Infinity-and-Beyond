@@ -6,7 +6,49 @@
 
 #include "view/camera.h"
 
+#if defined(__3DS__)
+#include "view/hd_view.h"
+#include "world/world.h"
+
+namespace beyond {
+struct Engine {};  // No library calls in this room.
+}
+
+namespace {
+bool fixed_view() {
+    using namespace beyond;
+    Game game;
+    game.objects.emplace_back().name = "oCamera";
+    game.objects.emplace_back().name = "oLink";
+    Drawing drawing;
+    Memory memory;
+    Engine engine;
+    Scripts scripts(memory, engine);
+    World world(game, memory, scripts, drawing);
+    scripts.load(game);
+    scripts.set_instances(world);
+    Picture picture(world, scripts, drawing);
+    const auto view = std::make_unique<HdView>(world, drawing, picture);
+    // An old options file or a test command might still ask for the flat view.
+    scripts.globals().set("NovaHDView", 0);
+    scripts.globals().set("NovaHDQuality", 4);
+    if (view->wanted_quality() != 1 + static_cast<int>(Quality::kSmallest) || view->wants_rooms()) return false;
+    world.create(0, 0, 0, 0);
+    scripts.globals().set("CurrentRoomIndex", 0);
+    if (!view->wants_rooms()) return false;
+    view->show_kinds(true);
+    if (picture.other.self != view.get()) return false;
+    view->show_kinds(false);
+    scripts.globals().set("CurrentRoomIndex", -1);
+    return !view->wants_rooms();
+}
+}  // namespace
+#endif
+
 int main() {
+#if defined(__3DS__)
+    if (!fixed_view()) return 1;
+#endif
     using Light = beyond::MiniatureLight;
     Light light;
     for (double rim : {0.0, 0.6, 1.0}) {
