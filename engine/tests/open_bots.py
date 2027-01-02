@@ -92,7 +92,7 @@ def other_things(said):
         found = defaultdict(list)
         for who, text in enumerate(said):
             for step, name, things in re.findall(rf'(?m)^\[{kind}\] (\d+) (\S+) ?(.*)$', text):
-                found[name].append((int(step), who, Counter(things.split(', '))))
+                found[name].append((int(step), who, Counter(filter(None, things.split(', ')))))
         for name, seen in found.items():
             (_, first, all_of_it), *others = sorted(seen, key=lambda one: one[0])
             rooms += bool(others)

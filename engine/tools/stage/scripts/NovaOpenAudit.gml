@@ -19,7 +19,7 @@ function NovaOpen_Audits() {
         audit.stays = 0;
     }
     audit.stays++;
-    if (game.pending != undefined) doubts[$ "no answer to a request of the kind " + string(game.pending.kind)] = 240;
+    if (game.pending != undefined) doubts[$ "no answer to a request since step " + string(audit.from)] = 240;
     if (array_length(game.pickups) > 0) doubts[$ "what he has picked up waits"] = 300;
     if (game.chest != undefined || game.sale != undefined) doubts[$ "a chest or a shop waits"] = 600;
     if (oCamera.RoomTransition == NONE && game.room == where && beyond_open_info(NovaOpenField.Location) == where && !global.SaveLevel) {
