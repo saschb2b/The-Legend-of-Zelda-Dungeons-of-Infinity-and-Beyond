@@ -151,6 +151,19 @@ def hidden(args, root):
 
 
 @trial
+def shut(args, root):
+    """A room with a single door. It shuts behind whoever comes in until the enemies are beaten. Somebody else beats them before Link comes, while he walks in, while the door shuts
+    or once it is shut. Each time he gets out again"""
+    rows = ['160 floor 3', '165 safe 1', '400 room 7', '420 rules sees oLink.RoomIndex', '440 call NovaOpen_Through 27', '700 rules hold down', '880 rules hold none']
+    ways = {'before': 410, 'comes': 500, 'shuts': 540, 'later': 600}
+    with ThreadPoolExecutor(4) as pool:
+        ends = dict(zip(ways, pool.map(lambda way: seen(play(args, root, f'shut-{way}', [*rows, f'{ways[way]} call NovaOpen_Elsewhere 27'], 900))[0], ways)))
+    for way, row in ends.items():
+        assert float(row[690][0]) == 27 and float(row[890][0]) == 7, (way, 'the door stays shut, or he did not come in', row[690], row[890])
+    return 'the only door of a room lets him out again, whenever somebody else has beaten its enemies'
+
+
+@trial
 def bag(args, root):
     """Link has all the bombs and arrows that he can carry. More of them stay at his feet, with the sign, and are his once he has used some"""
     said = play(args, root, 'bag', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '430 give Bombs 0 8', '431 give ArrowQuiver 0', '432 give Arrows 0 80',

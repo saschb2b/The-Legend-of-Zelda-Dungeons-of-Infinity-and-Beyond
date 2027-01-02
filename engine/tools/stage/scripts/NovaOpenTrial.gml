@@ -93,6 +93,25 @@ function NovaOpen_ToKey() {
 // "call NovaOpen_Clears": as if somebody else had beaten everybody in this room
 function NovaOpen_Clears() { if (!NovaOpen_Request(NovaOpenAct.Clear, 0)) throw "the line is busy"; }
 
+// "call NovaOpen_Elsewhere 27": as if somebody else had just cleared that room of this floor. For a moment the host sees him there
+function NovaOpen_Elsewhere(place) {
+    var where = global.Level.Index * 256 + place, acts = [NovaOpenAct.Hit, NovaOpenAct.Clear];
+    for (var i = 0; i < 2; i++) {
+        repeat (4) beyond_open_step(where, 128, 128, 0, 0);
+        if (!beyond_open_ask(acts[i], 0, 0, 0, 0)) throw "the line is busy";
+        repeat (4) beyond_open_step(where, 128, 128, 0, 0);
+        if (beyond_open_answer() != 1) throw "the host has refused it";
+    }
+}
+
+// "call NovaOpen_Through 27": he goes through the door that leads there, as if he had walked
+function NovaOpen_Through(place) {
+    var way = noone;
+    with (oDoor) if (RoomIndex == global.CurrentRoomIndex && ConnectedRoomIndex == place) way = id;
+    if (way == noone) throw "no door leads there";
+    oNovaStage.WalkThrough(way);
+}
+
 // "call NovaOpen_Foes oEnemy_Popo": five of a kind stand around Link and wait for him. With a 1 behind it they do as they like
 global.NovaOpenFoes = [];
 function NovaOpen_Foes(name, free = 0) {
