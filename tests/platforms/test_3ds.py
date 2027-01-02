@@ -110,7 +110,7 @@ class ThreeDSTests(unittest.TestCase):
             self.check()
 
     def test_no_player_data_or_unexpected_files(self):
-        for extra in ('3ds/beyond/zeldadoi.port', '3ds/beyond/savedata/Users', '../other'):
+        for extra in ('3ds/beyond/zeldadoi.zip', '3ds/beyond/zeldadoi.port', '3ds/beyond/savedata/Users', '../other'):
             self.files[extra] = b'wrong'
             with self.assertRaisesRegex(ValueError, 'Unexpected files'):
                 self.check()

@@ -12,7 +12,8 @@ addEventListener('error', ({message}) => umami.errors.push(message));
       if (!listing) return Promise.resolve(new Response('[]'));
       const release = (tag_name, zip, cia) => ({tag_name, assets: ['zip', 'cia'].map((type, i) => ({
         name: 'Dungeons-of-Infinity-and-Beyond-3DS.' + type, state: [zip, cia][i]}))});
-      if (listing === 'forest') return Promise.resolve(new Response(JSON.stringify([release('v3.3.1', 'uploaded', 'uploaded')])));
+      const title = {forest: 'v3.3.1', packed: 'v3.4.0', archive: 'v3.4.1'}[listing];
+      if (title) return Promise.resolve(new Response(JSON.stringify([release(title, 'uploaded', 'uploaded')])));
       const rows = [
         {...release('v4.0.2', 'uploaded', 'uploaded'), draft: true},
         {...release('v4.0.1', 'uploaded', 'uploaded'), prerelease: true},

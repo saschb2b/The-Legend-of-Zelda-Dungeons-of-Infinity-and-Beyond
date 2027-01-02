@@ -269,14 +269,19 @@ async function homeMenu(show) {
     canvas.hidden = $('#fbi p').hidden = false;
   } catch { /* The same download remains available as a link. */ }
 }
+// A late 3DS build can be older than the rest of the downloads.
+function readsPortMaster(version) {
+  const [major, minor, patch] = version.split('.').map(Number);
+  return major > 3 || (major === 3 && (minor > 4 || (minor === 4 && patch > 0)));
+}
 function choose() {
   for (const picker of pickers) picker.parentElement.hidden = newest[systems[picker.value].file] === '';
   if (pickers.some(picker => picker.checked && picker.parentElement.hidden)) pickers[0].checked = true;
   const selected = pickers.find(picker => picker.checked);
   const {title, details, file, page, label, others, how, note, guide: manual} = systems[selected.value];
   $('#package').textContent = title || selected.parentElement.textContent;
-  $('#details').textContent = details;
   const launcher = selected.value === 'n3ds';
+  $('#details').textContent = launcher && readsPortMaster(newest[file] || named) ? words.n3ds_portmaster : details;
   const pair = launcher && newest[cia] && newest[cia] === newest[file];
   first.textContent = note || usual;
   if (launcher && !pair) first.textContent = words.n3ds_zip;
