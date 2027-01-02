@@ -12,6 +12,83 @@
 namespace {
 SDL_Renderer* renderer;
 void* find(const char* name) { return std::strcmp(name, "SDL_Renderer") == 0 ? renderer : nullptr; }
+
+#if defined(__3DS__)
+// Follow NovaMapSheet from the raw room colours through the plan into the paper. Check both resolutions and a nonzero source origin.
+bool parchment(beyond::Graphics& graphics) {
+    using namespace beyond;
+    const auto quad = [&](int surface, float side, float from = 0, float to = 1) {
+        const Vertex points[] = {{0, 0, 0xffffffff, from, from}, {side, 0, 0xffffffff, to, from},
+                                 {side, side, 0xffffffff, to, to}, {0, side, 0xffffffff, from, to}};
+        std::copy_n(points, 4, graphics.quads(1, surface));
+    };
+    const auto set = [&](const char* name, std::initializer_list<float> values) {
+        graphics.set_uniform(graphics.find_uniform(graphics.shader(), name), values.begin(), values.size());
+    };
+    const auto pixel = [&](int surface, int x, int y) {
+        SDL_Color result{};
+        graphics.read(surface, {x, y, 1, 1}, reinterpret_cast<Uint8*>(&result));
+        return result;
+    };
+    const int rooms = graphics.add_surface(256, 256), plan = graphics.add_surface(256, 256), half = graphics.add_surface(128, 128);
+    const int sheet = graphics.add_surface(64, 64);
+    const int paper = graphics.add_shader("shd_NovaParchment", "", ""), ink = graphics.add_shader("shd_NovaInk", "", "");
+    graphics.end_picture();  // Send the initial surface clears before filling the room colours.
+    // Explored floor, explored wall, a room seen only on a map and its walls. Doors come from a different sprite.
+    SDL_Color row[64];
+    std::fill_n(row, 16, SDL_Color{0, 58, 84, 255});
+    std::fill_n(row + 16, 16, SDL_Color{0, 84, 124, 255});
+    std::fill_n(row + 32, 16, SDL_Color{12, 12, 12, 255});
+    std::fill_n(row + 48, 16, SDL_Color{64, 64, 64, 255});
+    for (int y = 104; y < 152; ++y) graphics.fill_texture(rooms, {96, y, 64, 1}, row);
+    const SDL_Color doors[] = {{255, 0, 0, 255}, {0, 255, 0, 255}, {255, 0, 0, 0}};
+    graphics.fill_texture(rooms, {96, 104, 3, 1}, doors);
+    graphics.set_blending(false);
+    graphics.set_target(plan);
+    graphics.set_shader(graphics.add_shader("shd_NovaPlan", "", ""));
+    quad(rooms, 256);
+    graphics.set_shader(-1);
+    graphics.reset_target();
+    graphics.set_target(half);
+    graphics.set_filter(true);
+    quad(plan, 128);
+    graphics.set_filter(false);
+    graphics.reset_target();
+    graphics.set_blending(true);
+    graphics.end_picture();
+    if (pixel(plan, 96, 104).r != 255 || pixel(plan, 97, 104).b != 255 || pixel(plan, 98, 104).r ||
+        pixel(plan, 120, 120).g != 255 || pixel(plan, 152, 120).a != 255 || pixel(rooms, 120, 120).b != 124) return false;
+
+    for (int size : {256, 128}) {
+        graphics.set_target(sheet);
+        graphics.clear(0);
+        graphics.set_shader(paper);
+        set("u_Place", {0, 0});
+        set("u_Sheet", {64, 64, 1, 7});
+        set("u_Look", {1, 1, 1, 2});
+        set("u_Light", {1, 1, 1, 1});
+        set("u_Paint", {1, 1, 1, 0});
+        quad(0, 64);
+        graphics.set_shader(ink);
+        const auto scale = static_cast<float>(size);
+        set("u_Size", {scale});
+        set("u_Plan", {scale, 256 / scale, size == 256 ? 1.0f : 0.0f, 7});
+        set("u_Ground", {0, 1, 0, 0.8f});
+        set("u_Wall", {0, 0, 1, 0.9f});
+        set("u_Line", {0.17f, 0.1f, 0.05f});
+        graphics.set_clip({4, 0, 60, 64});
+        quad(size == 256 ? plan : half, 64, 96.0f / 256, 160.0f / 256);
+        graphics.set_shader(-1);
+        graphics.reset_target();
+        graphics.end_picture();
+        const auto floor = pixel(sheet, 8, 24), wall = pixel(sheet, 24, 24), unseen = pixel(sheet, 40, 24), clipped = pixel(sheet, 2, 24);
+        if (floor.g <= floor.r || floor.g <= floor.b || (wall.b > wall.g) != (size == 256)) return false;
+        if (unseen.r <= unseen.g || unseen.g <= unseen.b || clipped.g > clipped.r || pixel(sheet, 0, 0).a == 255) return false;
+    }
+    for (const int surface : {rooms, plan, half, sheet}) graphics.remove_texture(surface);
+    return true;
+}
+#endif
 }
 
 int main() {
@@ -137,6 +214,7 @@ int main() {
     graphics.end_picture();
     graphics.read(0, {64, 128, 32, 1}, pixels);
     if (!right(pixels, 255, 126, 126) || !right(pixels + 16 * 4, 201, 168, 50) || reads != 2) return 15;
+    if (!parchment(graphics)) return 16;
     // Oversized distance fonts keep their logical size. Each group of four samples covers half a pixel.
     int sheets = 0;
     const int letters = graphics.add_page(4, 1050, [&](Pixels& sheet) {
