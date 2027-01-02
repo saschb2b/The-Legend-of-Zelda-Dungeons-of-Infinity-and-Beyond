@@ -300,6 +300,21 @@ int main() {
         if (!right(pixels + 4 * (8 * 16 + 8), r, g, b)) return 13;
         if (graphics.memory() > base_memory + (static_cast<size_t>(BEYOND_SDL_PAGES_MB) << 20)) return 14;
     }
+    // Fill the 3DS cache with the letter sheet followed by eleven more recent sprite sheets.
+    // The map still needs that lettering. Make room by dropping a sprite, without reloading the font.
+    if (BEYOND_SDL_PAGES_MB == 12) {
+        rectangle(letters, 0xffffffff, 64, 128);
+        for (int i = 4; i < 15; ++i) rectangle(big_pages[i], 0xffffffff, 64, 128);
+        graphics.end_picture();
+        const size_t full = graphics.memory();
+        const int backdrop = graphics.add_surface(512, 384);
+        const size_t with_map = graphics.memory();
+        if (with_map >= full || !graphics.is_surface(backdrop)) return 18;
+        rectangle(letters, 0xffffffff, 64, 128);
+        graphics.end_picture();
+        if (graphics.memory() != with_map) return 19;
+        graphics.remove_texture(backdrop);
+    }
 #endif
     graphics.stop();
     SDL_DestroyRenderer(renderer);
