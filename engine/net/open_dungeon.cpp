@@ -69,11 +69,18 @@ void Run::reconcile(const Membership& roster) {
         *this = {};
         id = roster.run;
     }
-    for (const auto& entry : roster.members) heroes.try_emplace(entry.first);
+    for (const auto& entry : roster.members) {
+        // The same person comes back under the same number, but with a new adventure. What the last one
+        // took, bought or did would refuse it everything, and a hero who fell then could not even walk.
+        auto& hero = heroes[entry.first];
+        if (hero.visit == entry.second.visit) continue;
+        hero = {};
+        hero.visit = entry.second.visit;
+    }
     for (auto it = arenas.begin(); it != arenas.end();) {
         auto& group = it->second;
         for (auto member = group.begin(); member != group.end();) {
-            if (roster.members.count(*member)) ++member;
+            if (roster.members.count(*member) && heroes.at(*member).arena == it->first) ++member;
             else {
                 auto& leaving = heroes.at(*member);
                 leaving.arena = 0;

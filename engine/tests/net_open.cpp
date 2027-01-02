@@ -122,6 +122,36 @@ void rules() {
     check(apply(1, Act::kFinish, 0) && !apply(2, Act::kFinish, 0) && run.move(2, {2 * kRooms, 16, 44}), "one ends, the others continue");
 }
 
+// Somebody leaves and presses Play now again. The same run may still be there, and it knows them.
+void fresh_return(bool noticed) {
+    Lobby lobby;
+    Run run;
+    const Id friendly = lobby.join(11, true), leaving = lobby.join(22, true);
+    run.reconcile(lobby);
+    constexpr uint32_t room = 3 * kRooms + 5, chest = 40 + 96 * 2048;
+    const auto act = [&](Id id, Act kind, uint32_t spot, uint32_t item = 0, uint32_t amount = 0) {
+        return run.apply(id, {kind, run.heroes.at(id).last + 1, room, spot, item, amount, 0});
+    };
+    for (Id id : {friendly, leaving}) {
+        check(run.move(id, {room, 48, 96}) && act(id, Act::kChest, chest, 4, 1) && act(id, Act::kArena, 0) &&
+              act(id, Act::kHit, 0), "both open their chest and enter the fight");
+    }
+    check(act(leaving, Act::kFall, 0) && !run.move(leaving, {room, 50, 96}), "one falls");
+    lobby.depart(leaving, lobby.members.at(leaving).visit);
+    if (noticed) run.reconcile(lobby);
+    check(lobby.join(22, true) == leaving, "the same number for the same person");
+    run.reconcile(lobby);
+    const auto& hero = run.heroes.at(leaving);
+    check(!hero.last && hero.claims.empty() && hero.bag.empty() && !hero.down && !hero.arena, "a new visit begins with nothing");
+    check(run.arenas.at(friendly).size() == 1 && run.heroes.at(friendly).arena == friendly, "the fight goes on without the old visit");
+    check(run.move(leaving, {room, 48, 96}) && act(leaving, Act::kChest, chest, 4, 1), "the returning player walks and opens the chest");
+    check(!act(friendly, Act::kChest, chest, 4, 1), "nobody who stayed opens it twice");
+    Run taken;
+    check(taken.load(run.checkpoint()), "a copy of the run");
+    taken.reconcile(lobby);
+    check(taken.checkpoint() == run.checkpoint(), "another host knows every visit");
+}
+
 void transfer(bool hard, int cut) {
     Lobby lobby;
     Peer first, second;
@@ -436,6 +466,8 @@ void crowd(unsigned count, bool spread) {
 int main() {
     lifetime();
     rules();
+    fresh_return(false);
+    fresh_return(true);
     simultaneous();
     public_receipts();
     moving_receipt();

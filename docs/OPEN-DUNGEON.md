@@ -15,7 +15,7 @@ After enabling online play, choose [Online co-op > Find a game](PLATFORMS.md#wit
 
 **Watching another player move.** Each game draws the steps between the last two positions it received over at most three game steps. It stops at the last known position. A teleport, a different room or a new visit starts fresh. This affects only the picture. The host can keep sending positions while it waits for a backup to confirm changes to items and doors.
 
-**Boundaries.** Combat shares damage and clears. Enemy movement, collision and random draws still run on each device. The host trusts players to report their offers and attacks. A checkpoint keeps the host’s records, not a complete running copy of every floor or a crashed client’s renderer and script state. The local harness can reconnect an old host in-process. Cold restoration, landing visits, lending gear and moderation remain future work. The scenes and rules below describe the goal.
+**Boundaries.** Combat shares damage and clears. Enemy movement, collision and random draws still run on each device. The host trusts players to report their offers and attacks. A checkpoint keeps the host’s records, not a complete running copy of every floor or a crashed client’s renderer and script state. The local harness can reconnect an old host in-process. Whoever leaves and comes back to the same run begins again with nothing on their own device, so the host forgets what the last visit had taken. Cold restoration, landing visits, lending gear and moderation remain future work. The scenes and rules below describe the goal.
 
 ## One descent we want to support
 
