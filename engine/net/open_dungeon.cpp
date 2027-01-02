@@ -78,19 +78,45 @@ void Run::reconcile(const Membership& roster) {
         hero.visit = entry.second.visit;
     }
     for (auto it = arenas.begin(); it != arenas.end();) {
+        const auto arena = it->first;
         auto& group = it->second;
         for (auto member = group.begin(); member != group.end();) {
-            if (roster.members.count(*member) && heroes.at(*member).arena == it->first) ++member;
-            else {
-                auto& leaving = heroes.at(*member);
-                leaving.arena = 0;
-                leaving.contributed = leaving.inviting = false;
-                member = group.erase(member);
+            auto& hero = heroes.at(*member);
+            if (roster.members.count(*member) && hero.arena == arena) {
+                ++member;
+                continue;
             }
+            hero.arena = 0;
+            hero.contributed = hero.inviting = hero.won = false;
+            member = group.erase(member);
         }
-        if (group.empty()) it = arenas.erase(it);
-        else ++it;
+        ++it;
+        settle(arena);
     }
+}
+
+// Takes somebody out of his fight.
+void Run::part(Id who) {
+    auto& hero = heroes.at(who);
+    const auto arena = hero.arena;
+    if (!arena) return;
+    hero.arena = 0;
+    hero.contributed = hero.inviting = hero.won = false;
+    arenas.at(arena).erase(who);
+    settle(arena);
+}
+
+// A fight is over for the whole group at once, when the boss of each of them has fallen. Until then the first
+// victors belong to it, so they and those who still fight see each other.
+void Run::settle(uint32_t arena) {
+    const auto group = arenas.at(arena);
+    if (std::any_of(group.begin(), group.end(), [&](Id who) { return !heroes.at(who).won; })) return;
+    for (auto who : group) {
+        auto& hero = heroes.at(who);
+        hero.arena = 0;
+        hero.contributed = hero.inviting = hero.won = false;
+    }
+    arenas.erase(arena);
 }
 
 void Run::step(const Membership& roster) {
@@ -114,13 +140,7 @@ bool Run::move(Id who, Pose pose) {
     auto& hero = found->second;
     if (hero.down || hero.finished) return false;
     if (hero.pose.floor() != pose.floor()) hero.landing = pose.room;
-    if (hero.arena && hero.pose.room != pose.room) {
-        auto& group = arenas.at(hero.arena);
-        group.erase(who);
-        if (group.empty()) arenas.erase(hero.arena);
-        hero.arena = 0;
-        hero.contributed = hero.inviting = false;
-    }
+    if (hero.pose.room != pose.room) part(who);
     hero.pose = pose;
     return true;
 }
@@ -209,36 +229,37 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
     case Act::kArena: {
         // A zero asks for company. A solo attempt uses the player's own alias and
         // never accepts another player, including after a change of host.
-        if (hero.arena) return false;
-        Id leader = action.spot;
-        const auto free = [&](Id candidate) {
-            return arenas.count(candidate) && arenas.at(candidate).count(candidate) && arenas.at(candidate).size() < 4 &&
-                   heroes.at(candidate).inviting && heroes.at(candidate).pose.room == action.room;
-        };
-        if (!leader) {
-            for (const auto& group : arenas) if (free(group.first)) { leader = group.first; break; }
-            if (!leader) leader = who;
+        if (hero.arena || (action.spot && action.spot != who)) return false;
+        auto group = action.spot ? arenas.end() : std::find_if(arenas.begin(), arenas.end(), [&](const auto& entry) {
+            return entry.second.size() < 4 && std::any_of(entry.second.begin(), entry.second.end(), [&](Id member) {
+                return heroes.at(member).inviting && heroes.at(member).pose.room == action.room;
+            });
+        });
+        if (group == arenas.end()) {
+            // A group goes on without the one who began it, under the same number. He may begin another one meanwhile.
+            Id name = who;
+            while (arenas.count(name)) ++name;
+            room.wounds.erase(room.wounds.lower_bound(source(name, 0)), room.wounds.upper_bound(source(name, UINT32_MAX)));
+            group = arenas.emplace(name, std::set<Id>{}).first;
         }
-        if (leader == who ? arenas.count(leader) != 0 : !free(leader)) return false;
-        if (leader == who) {
-            room.wounds.erase(room.wounds.lower_bound(source(leader, 0)), room.wounds.upper_bound(source(leader, UINT32_MAX)));
-        }
-        arenas[leader].insert(who);
-        hero.arena = leader;
+        group->second.insert(who);
+        hero.arena = group->first;
         hero.inviting = !action.spot;
         hero.contributed = false;
         return true;
     }
     case Act::kWon: {
         if (!hero.arena || !hero.contributed || (floor != 3 && floor != 7 && floor != 11 && floor != 13)) return false;
-        const auto arena = hero.arena;
-        for (auto player : arenas.at(arena)) {
+        // The boss of each of the others falls a moment later. Until then they need to know how much
+        // energy it has lost, but nobody can join them any more.
+        for (auto player : arenas.at(hero.arena)) {
             auto& friend_hero = heroes.at(player);
             if (friend_hero.contributed) friend_hero.crystals |= 1u << floor;
-            friend_hero.arena = 0;
-            friend_hero.contributed = friend_hero.inviting = false;
+            friend_hero.inviting = false;
         }
-        arenas.erase(arena);
+        hero.contributed = false;
+        hero.won = true;
+        settle(hero.arena);
         return true;
     }
     case Act::kFall: {
@@ -250,7 +271,7 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
         for (auto member : group) {
             auto& fallen = heroes.at(member);
             fallen.arena = 0;
-            fallen.down = fallen.inviting = fallen.contributed = false;
+            fallen.down = fallen.inviting = fallen.contributed = fallen.won = false;
             fallen.pose.room = fallen.landing;
         }
         arenas.erase(attempt);
@@ -267,6 +288,7 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
     }
     case Act::kFinish:
         if (floor != 13 || hero.crystals != ((1u << 3) | (1u << 7) | (1u << 11) | (1u << 13))) return false;
+        part(who);
         hero.finished = true;
         return true;
     case Act::kCount:

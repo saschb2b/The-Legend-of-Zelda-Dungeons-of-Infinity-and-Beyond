@@ -89,7 +89,7 @@ private:
 };
 
 struct View {
-    uint32_t tick = 0, last = 0, accepted = 0, room = 0, pack = 0, keys = 0;
+    uint32_t tick = 0, last = 0, accepted = 0, room = 0, pack = 0, keys = 0, arena = 0;
     bool cleared = false;
     std::map<Id, Pose> others;
     std::map<uint32_t, uint32_t> wounds;

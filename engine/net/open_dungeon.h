@@ -79,6 +79,7 @@ struct Hero {
     // The purse counts what passed the host, never what somebody may spend.
     uint32_t last = 0, accepted = 0, purse = 0, landing = 0, crystals = 0, arena = 0;
     bool down = false, finished = false, inviting = false, contributed = false;
+    bool won = false;  // his boss has fallen, that of a friend may still stand
     std::set<uint64_t> claims;
     std::map<uint32_t, uint32_t> bag;
 };
@@ -112,6 +113,8 @@ struct Run {
 
 private:
     bool perform(Id who, Hero& hero, const Action& action);
+    void part(Id who);
+    void settle(uint32_t arena);
 };
 
 }  // namespace beyond::dungeon

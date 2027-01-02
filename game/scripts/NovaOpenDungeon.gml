@@ -5,7 +5,7 @@ global.NovaOpenReturn = "";
 
 // Same order as dungeon::Act and dungeon::Peer in engine/net.
 enum NovaOpenAct { Breach, Key, Door, Chest, Sale, Drop, Torch, Hit, Clear, Arena, Won, Fall, Help, Finish }
-enum NovaOpenField { Available, State, Run, Term, Host, Nearby, Location, Keys, Pack, Cleared, Receipt, Me, Members, Local }
+enum NovaOpenField { Available, State, Run, Term, Host, Nearby, Location, Keys, Pack, Cleared, Receipt, Me, Members, Local, Arena }
 
 function NovaOpen_Start(row, willing, team = false) {
     if (!beyond_open_enter(row, willing)) return false;
@@ -321,7 +321,7 @@ function NovaOpen_Foe(place) {
 function NovaOpen_Combat(place) {
     var here = global.CurrentRoomIndex;
     with (oEnemy) if (RoomIndex == here && variable_instance_exists(id, "Reset_StartX") &&
-        (Enemy_GoodForSpecialAttack(object_index) || Enemy_CanBeHidden(object_index) || Enemy_IsBoss(object_index))) {
+        (Enemy_GoodForSpecialAttack(object_index) || Enemy_CanBeHidden(object_index))) {
         if (!variable_instance_exists(id, "NovaVital") || NovaVital.pack != place.pack) NovaVital = {spot: NovaOpen_Foe(place), pack: place.pack, start: Energy, last: Energy};
         var life = NovaVital;
         if (life.last > Energy) NovaOpen_Blow(place, life, life.last - max(0, Energy));
@@ -332,6 +332,11 @@ function NovaOpen_Combat(place) {
         }
         life.last = Energy;
     }
+    NovaOpen_Report(place);
+}
+
+// Tells the host of one blow after the other, as soon as the line is free
+function NovaOpen_Report(place) {
     while (array_length(place.blows) > 0) {
         var blow = place.blows[0];
         if (!NovaOpen_Request(NovaOpenAct.Hit, blow.life.spot, noone, round(blow.life.start * 256), round(min(blow.life.start, blow.due) * 256), blow.life.pack)) break;
@@ -375,12 +380,12 @@ function NovaOpen_Encounter() {
     var game = global.NovaOpenGame, here = global.CurrentRoomIndex, key = string(game.room);
     var place = game.regions[$ key], pack = beyond_open_info(NovaOpenField.Pack);
     if (place == undefined) {
-        place = {pack: pack, kinds: NovaPartyFoes_Kinds(here), hit: false, reported: false, arena: false, blows: [], numbers: {}};
+        place = {pack: pack, kinds: NovaPartyFoes_Kinds(here), hit: false, reported: false, arena: false, lives: {}, blows: [], numbers: {}};
         game.regions[$ key] = place;
     }
     if (global.Level.RoomIndex_Boss == here || global.Level.Index == 13) {
-        if (place.arena) NovaOpen_Combat(place);
-        if (!place.arena) place.arena = NovaOpen_Request(NovaOpenAct.Arena, game.team ? 0 : beyond_open_info(NovaOpenField.Me));
+        if (place.arena && game.team) NovaOpen_Bosses(place); // whoever fights alone has his boss for himself, as in any other adventure
+        if (!place.arena) NovaOpen_Challenge(place);
         else if (place.hit && !place.reported) place.reported = NovaOpen_Request(NovaOpenAct.Hit, 0);
         else if (game.victory && place.reported && !game.completed) {
             if (NovaOpen_Request(NovaOpenAct.Won, 0)) game.victory = false;
