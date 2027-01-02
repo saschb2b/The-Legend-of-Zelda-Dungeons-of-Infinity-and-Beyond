@@ -427,7 +427,7 @@ def parser():
     add('world', world, 'One room of every area on one sheet, build/world/world.png, in the order of play and with the colours of the whole area. The numbers are of the area, too:\n'
         f'{HELP}\nIt takes a picture of every room of the game, some minutes, and only once as long as nothing changes.',
         before={**yes, 'help': 'above it the program as it was before the changes of this checkout, build/pairs/world.png'}, base=since)
-    add('tell', tell, 'Does this view tell a player as much as the flat one, and no more? It measures everything that lies or stands in the rooms in both, names what differs most, '
+    add('tell', tell, 'Does this view tell a player as much as the flat one, and no more? It measures everything that lies or stands in the rooms, and their doors, in both, names what differs most, '
         f'and shows it on build/tell/tell.jpg: flat, and as it is now.\n{TELLING}\nWithout floors it takes the pictures of `world`.', floors,
         before={**yes, 'help': 'only what is worse than in the program before the changes of this checkout, build/pairs/tell.jpg: flat, before, now'}, base=since)
     add('model', model, 'Export a catalogue state into build/models or check its GLB against the game in both views and all four qualities.',

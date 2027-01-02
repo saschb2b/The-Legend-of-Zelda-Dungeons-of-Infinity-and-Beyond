@@ -17,7 +17,8 @@ using Paint = Modeller::Paint;
 
 struct Tones {
     Paint dark, shade, mid, light, gem, shine;
-    Paint edge = {};  // between the last two of the stones
+    Paint edge = {};             // between the last two of the stones
+    Paint claw = {}, slab = {};  // the horns beside a gem, and the ledge over them
 };
 
 enum class Over : uint8_t { kJewels, kGrille, kLobes, kWaves, kEyes, kLog, kClaws, kLeaves, kTimbers, kPeaks, kRocks, kBricks, kSign, kBroken };
@@ -30,6 +31,8 @@ constexpr double kLintel = 22.6;    // where it begins, over the floor
 // --- Lintels: 32 wide, 10 down, and 3 out of the wall ------------------------------------------------------------------------------------
 
 constexpr double kDown = 10, kOut = 3;
+// Along a wall at a side one looks over each stone at the next one. So what is at the far end comes first: to the right (1) in a western wall, and else to the left (-1).
+double far_end_of(const DoorFrame& frame) { return frame.side == WallFrame::kWest ? 1 : -1; }
 
 void add_stone(Modeller& to, const Paint& paint) { to.block({-0.4, 0, -kOut}, {kWide + 0.4, kDown, kOut}, 1, paint); }
 // The slab that lies on it
@@ -114,16 +117,17 @@ void add_waves(Modeller& to, const Tones& tones) {
 }
 
 // The crown of the wall goes on over a door: two of its blocks, each with a square eye (wall_friezes.cpp).
-void add_eyes(Modeller& to, const Tones& tones) {
-    constexpr double kBlock = 16, kGround = 1.6;
-    to.block({-0.4, 0, -kOut}, {kWide + 0.4, kDown, kGround}, 0.8, tones.shade);
-    for (const double x : {kBlock * 0.5, kBlock * 1.5}) {
-        for (const double side : {-1.0, 1.0}) {
-            to.mounted().block({x + side * 4.9 - 0.9, 4.6, 0}, {x + side * 4.9 + 0.9, 8, kGround + 1}, 0.4, tones.mid);
-            to.mounted().block({x + side * 7 - 0.9, 1.6, 0}, {x + side * 7 + 0.9, kDown, kGround + 1.6}, 0.5, tones.edge);
-        }
-        to.inlaid().plate(rounded(x - 3, 3.5, x + 3, 9, 1.2), {x, 6.25}, 0, kGround + 1.7, 0.6, tones.edge);
+void add_eyes(Modeller& to, const Tones& tones, double far) {
+    constexpr double kBlock = 16, kGround = 1.6, kRound = 0.8, kFoot = kGround - kRound;
+    to.block({-0.4, 0, -kOut}, {kWide + 0.4, kDown, kGround}, kRound, tones.shade);
+    for (const double half : {far, -far}) {
+        const double x = kMiddle + half * kBlock / 2;
+        const auto low = [&](double at) { to.mounted().block({at - 0.9, 4.6, kFoot}, {at + 0.9, 8, kGround + 1}, 0.4, tones.mid); };
+        const auto high = [&](double at) { to.mounted().block({at - 0.9, 1.6, kFoot}, {at + 0.9, kDown, kGround + 1.6}, 0.5, tones.edge); };
+        high(x + far * 7), low(x + far * 4.9);
+        to.inlaid().plate(rounded(x - 3, 3.5, x + 3, 9, 1.2), {x, 6.25}, kFoot, kGround + 1.7, 0.6, tones.edge);
         to.inlaid().plate(rounded(x - 1.4, 5, x + 1.4, 7.5, 0.4), {x, 6.25}, kGround + 1.5, kGround + 1.75, 0.1, tones.dark);
+        low(x - far * 4.9), high(x - far * 7);
     }
     to.block({-1.2, -0.5, -kOut}, {kWide + 1.2, 2, kOut + 1.4}, 0.7, tones.light);
 }
@@ -134,10 +138,10 @@ void add_claws(Modeller& to, const Tones& tones) {
     gem.matter = Matter::kCrystal;
     add_stone(to, tones.mid);
     to.inlaid().plate({{7.6, 1.6}, {24.4, 1.6}, {28.4, 5.6}, {28.8, 10}, {3.2, 10}, {3.6, 5.6}}, {kMiddle, 6.4}, 2.6, 3.05, 0.2, tones.dark);
-    add_ledge(to, tones.light);
+    add_ledge(to, tones.slab);
     for (const double side : {-1.0, 1.0}) {
         const auto at = [&](double x, double y, double z) { return Vector{kMiddle + side * x, y, z}; };
-        to.rod({{at(5.4, 9.6, 3), 1.7}, {at(7.6, 7.8, 4), 2}, {at(8.7, 4.8, 4.8), 1.5}, {at(7.6, 1.8, 5.2), 0.35}}, tones.mid);
+        to.rod({{at(5.4, 9.6, 3), 1.7}, {at(7.6, 7.8, 4), 2}, {at(8.7, 4.8, 4.8), 1.5}, {at(7.6, 1.8, 5.2), 0.35}}, tones.claw);
         to.rod({{at(6.8, 7.6, 5.7), 0.4}, {at(7.8, 5.2, 6.1), 0.65}, {at(7.5, 2.6, 5.7), 0.3}}, tones.light);
     }
     to.inlaid().plate(oval({kMiddle, 4}, 4, 4.2, 18), {kMiddle, 4}, 2.6, 4.7, 0.5, tones.dark);
@@ -175,28 +179,29 @@ void add_timbers(Modeller& to, const Tones& tones) {
 }
 
 // The pointed rocks of the wall go on over a door (wall_friezes.cpp). In its middle they give way to a gable.
-void add_peaks(Modeller& to, const Tones& tones) {
+void add_peaks(Modeller& to, const Tones& tones, double far, bool aside) {
     struct Rock { double far, near, tip, foot, out; };  // from the middle
-    constexpr Rock kRocks[] = {{4.6, -0.6, 2.2, 4.6, 3}, {9.8, 3.4, 6.9, 7.4, 4}, {16.8, 8.4, 12.5, 10.8, 5}};
+    constexpr int kHalf = 3;
+    constexpr Rock kRocks[kHalf] = {{4.6, -0.6, 2.2, 4.6, 3}, {9.8, 3.4, 6.9, 7.4, 4}, {16.8, 8.4, 12.5, 10.8, 5}};
     to.block({-0.4, 0, -kOut}, {kWide + 0.4, kDown - 3, 0.8}, 0.8, tones.dark);
-    int number = 0;
-    for (const Rock& rock : kRocks) {
-        for (const double side : {-1.0, 1.0}) {
-            const auto by = [&](int which) { return chance(number, which, 3) - 0.5; };
-            const double tip = rock.tip + by(1) * 1.6, foot = rock.foot + by(2) * 1.4;
-            const auto cut = [&](double less) {
-                const auto at = [&](double x, double y) { return Dot{kMiddle + side * x, y}; };
-                Outline outline{at(rock.near + less, -0.4), at(rock.far - less, -0.4), at(rock.far + by(3) * 0.8 - less * 1.2, 2.2 + by(4)), at((rock.far + tip) / 2 + by(5) - less * 0.8, foot * 0.62),
-                                at(tip + 0.6, foot - less * 1.9), at(tip - 0.7, foot - 0.5 - less * 1.7), at((rock.near + tip) / 2 + by(6) + less * 0.8, foot * 0.58), at(rock.near + by(7) * 0.8 + less * 1.2, 1.8 + by(8))};
-                if (side < 0) std::reverse(outline.begin(), outline.end());
-                return outline;
-            };
-            const double middle = kMiddle + side * tip;
-            // The rock closes the back of the cap and the wall closes the back of the rock.
-            to.inlaid().plate(cut(0), {middle, foot * 0.4}, -kOut, rock.out, 0.8, tones.light);
-            to.inlaid().rock(cut(1), {middle + by(9) * 2, foot * (0.3 + by(10) * 0.2), rock.out + 1.2}, rock.out - 0.5, rock.out + 0.2, tones.mid);
-            number++;
-        }
+    for (int i = 0; i < kHalf * 2; i++) {
+        // The further from the middle, the further they stand out, and so those come last. Only in the far half of a wall at a side the nearer ones do.
+        const double side = i < kHalf ? far : -far;
+        const int from_middle = aside && i < kHalf ? kHalf - 1 - i : i % kHalf, number = from_middle * 2 + (side > 0);
+        const Rock& rock = kRocks[from_middle];
+        const auto by = [&](int which) { return chance(number, which, 3) - 0.5; };
+        const double tip = rock.tip + by(1) * 1.6, foot = rock.foot + by(2) * 1.4;
+        const auto cut = [&](double less) {
+            const auto at = [&](double x, double y) { return Dot{kMiddle + side * x, y}; };
+            Outline outline{at(rock.near + less, -0.4), at(rock.far - less, -0.4), at(rock.far + by(3) * 0.8 - less * 1.2, 2.2 + by(4)), at((rock.far + tip) / 2 + by(5) - less * 0.8, foot * 0.62),
+                            at(tip + 0.6, foot - less * 1.9), at(tip - 0.7, foot - 0.5 - less * 1.7), at((rock.near + tip) / 2 + by(6) + less * 0.8, foot * 0.58), at(rock.near + by(7) * 0.8 + less * 1.2, 1.8 + by(8))};
+            if (side < 0) std::reverse(outline.begin(), outline.end());
+            return outline;
+        };
+        const double middle = kMiddle + side * tip;
+        // The rock closes the back of the cap and the wall closes the back of the rock.
+        to.inlaid().plate(cut(0), {middle, foot * 0.4}, -kOut, rock.out, 0.8, tones.light);
+        to.inlaid().rock(cut(1), {middle + by(9) * 2, foot * (0.3 + by(10) * 0.2), rock.out + 1.2}, rock.out - 0.5, rock.out + 0.2, tones.mid);
     }
 }
 
@@ -329,9 +334,11 @@ void add_dressed(Modeller& to, const Tones& tones, double middle, int seed) {
 // Rough stones on each other, two beside each other, before the dark side of the way
 void add_rubble(Modeller& to, const Tones& tones, double middle, int seed) {
     constexpr int kRows = 4;
-    constexpr double kEnds[kRows + 1] = {0, 5.6, 11.6, 17.4, 23.2}, kHalf = 4.3;
+    constexpr double kEnds[kRows + 1] = {0, 5.6, 11.6, 17.4, 23.2}, kHalf = 4.3, kFront = 1.4, kRound = 0.6, kFootLight = 0.89;
     const double way = middle < kMiddle ? 1 : -1;
-    to.block({middle - kHalf + 0.6, kBehind, 0}, {middle + kHalf - 0.6, 1.4, kEnds[kRows]}, 0.6, tones.shade);
+    to.block({middle - kHalf + 0.6, kBehind, 0}, {middle + kHalf - 0.6, kFront, kEnds[kRows]}, kRound, tones.shade);
+    // They rest on that block, and are as light there as if they went through it. Only an eye that goes around them sees their ends beside it.
+    const bool around = AllAround::is_on();
     for (int i = 0; i < kRows * 2; i++) {
         const auto by = [&](int which) { return chance(seed, i, which) - 0.5; };
         const int row = i / 2;
@@ -341,8 +348,13 @@ void add_rubble(Modeller& to, const Tones& tones, double middle, int seed) {
         const double low = kEnds[row] + (inner ? 0 : 0.9 + by(2)), high = kEnds[row + 1] - 0.3 + (inner ? 0 : 0.7 + by(3) * 0.6), tall = high - low, out = (inner ? 3 : 3.8) + by(4) * 0.8;
         // In the far model the wall closes the stones. Up close their backs still shade the joints.
         Modeller front = to.is_fine() ? to.upright({0, 0, high}) : to.upright({0, 0, high}).mounted();
-        front.rock({{left + 0.5, 0}, {right - 0.6 + by(5) * 0.5, 0.2}, {right, tall * 0.25}, {right, tall - 0.8}, {right - 0.5, tall}, {left + 0.5, tall}, {left, tall - 0.9}, {left, tall * 0.35}},
-                   {left + wide * (0.45 + by(6) * 0.3), tall * (0.36 + by(7) * 0.2), out + 0.7}, kBehind, out - 0.5, inner ? tones.mid : i % 4 == 1 ? tones.light : tones.edge);
+        Paint paint = inner ? tones.mid : i % 4 == 1 ? tones.light : tones.edge;
+        if (!around) paint.foot = kFootLight;
+        // From further away the cuts of its lower corners would be thinner than a pixel.
+        const Dot tip{right - 0.6 + by(5) * 0.5, 0.2};
+        const Outline stone = to.is_fine() ? Outline{{left + 0.5, 0}, tip, {right, tall * 0.25}, {right, tall - 0.8}, {right - 0.5, tall}, {left + 0.5, tall}, {left, tall - 0.9}, {left, tall * 0.35}}
+            : Outline{{left + 0.5, 0}, tip, {right, tall * 0.25}, {right, tall}, {left, tall}, {left, tall * 0.35}};
+        front.rock(stone, {left + wide * (0.45 + by(6) * 0.3), tall * (0.36 + by(7) * 0.2), out + 0.7}, around ? kBehind : kFront - kRound, out - 0.5, paint);
     }
 }
 
@@ -436,6 +448,22 @@ constexpr Look kLooks[kFloorKinds] = {
     {Over::kClaws, Beside::kQuoins, Matter::kStone, &kClawDyes, &kFrameDyes, &kOpenClawDyes, &kBrickDyes},
 };
 
+// One finds a door because its frame differs from the wall around it, and not because it is light. So in a lit room its stones have other tones of their wall (wall_styles.h) than
+// that has beside them, as in the drawing, and so much light.
+struct Stone {
+    int tone;
+    double light;
+};
+struct Stones {
+    Stone shade, mid, edge, light, claw = mid, slab = light;
+};
+constexpr Stones kPaler{{2, 1.00}, {3, 1.08}, {4, 0.86}, {3, 1.30}}, kPalest{{3, 1.00}, {4, 0.88}, {4, 1.00}, {4, 1.12}},
+    kJointed{{3, 1.00}, {4, 0.78}, {4, 1.00}, {4, 1.12}},  // grey stone as pale as that would be marble without a joint
+    kBright{{3, 1.25}, {4, 1.10}, {4, 1.25}, {4, 1.40}},   // rock that is as pale itself
+    kPlum{{1, 1.0625}, {1, 1.25}, {3, 0.78}, {4, 1.05}, {4, 1.05}, {1, 1.375}};  // dark stones with worn pale edges, and pale horns
+// Castle, basement, prison, catacombs, sewers, caves, Lanmola, ruins, temple, mines, Moldorm, fortress. Two have the colours of their drawing (kOfTheWall).
+constexpr const Stones* kFrameStones[kFloorKinds] = {&kPalest, &kPaler, &kJointed, &kPalest, &kJointed, nullptr, &kPalest, &kPaler, &kPalest, nullptr, &kBright, &kBright};
+
 const Look& look_of(const DoorFrame& frame) { return kLooks[std::clamp(frame.kind, 0, kFloorKinds - 1)]; }
 bool is_hole(const DoorFrame& frame) { return frame.look == DoorLook::kBlown || frame.look == DoorLook::kBreach; }
 
@@ -449,18 +477,36 @@ Tones tones_of(const DoorFrame& frame) {
     Tones tones{paint(dyes.dark, quiet), paint(dyes.shade, quiet), paint(dyes.mid, quiet), paint(dyes.light, quiet), paint(dyes.gem, 1), paint(dyes.shine, 1), paint(dyes.light, quiet)};
     // They are cut from the stone of the wall, and so is what is left around a hole. Only where no light gets is it dark, as in the joints of a wall. So are those that the
     // breach in the castle's wall has left: the game's drawing has nothing where its stones would be.
+    const bool lies = frame.side == WallFrame::kSouth;
     if (kOfTheWall[kind]) {
         tones.dark = wall_paint(kind, 0, 0.7);
-        const bool lies = frame.side == WallFrame::kSouth;
         tones.shade = own_paint(kind, 0.82, lies);
         tones.mid = tones.edge = tones.light = own_paint(kind, 0.95, lies);
     }
+    tones.claw = tones.mid;
+    tones.slab = tones.light;
+    // A hole stays one in its wall, and what the dark of a room hides stays hidden.
+    if (!kOfTheWall[kind] || is_hole(frame) || frame.dark) return tones;
+    const Stones& stones = has_dark_frame(frame) ? kPlum : *kFrameStones[kind];
+    const auto cut = [&](const Stone& stone) { return toned_paint(kind, stone.tone, stone.light, lies); };
+    tones.shade = cut(stones.shade);
+    tones.mid = cut(stones.mid);
+    tones.edge = cut(stones.edge);
+    tones.light = cut(stones.light);
+    tones.claw = cut(stones.claw);
+    tones.slab = cut(stones.slab);
     return tones;
 }
 
 bool is_aside(const DoorFrame& frame) { return frame.side == WallFrame::kWest || frame.side == WallFrame::kEast; }
 
 }  // namespace
+
+// The high walls over the sand are the palest of all beside their doors, so a pale frame is lost there. The low ones in the south and those around a lower floor are dark.
+bool has_dark_frame(const DoorFrame& frame) {
+    constexpr int kSand = 6;
+    return frame.kind == kSand && frame.look == DoorLook::kFramed && !frame.lower && !frame.dark && frame.side != WallFrame::kSouth;
+}
 
 bool is_thin(const DoorFrame& frame) { return frame.lower && frame.look == DoorLook::kFramed && look_of(frame).over_lower == Over::kBricks; }
 
@@ -504,12 +550,12 @@ void build_door_lintel(Modeller& to, const DoorFrame& frame) {
         case Over::kGrille: add_grille(face, tones); break;
         case Over::kLobes: add_lobes(face, tones); break;
         case Over::kWaves: add_waves(face, tones); break;
-        case Over::kEyes: add_eyes(face, tones); break;
+        case Over::kEyes: add_eyes(face, tones, far_end_of(frame)); break;
         case Over::kLog: add_log(face, tones); break;
         case Over::kClaws: add_claws(face, tones); break;
         case Over::kLeaves: add_leaves(face, tones); break;
         case Over::kTimbers: add_timbers(face, tones); break;
-        case Over::kPeaks: add_peaks(face, tones); break;
+        case Over::kPeaks: add_peaks(face, tones, far_end_of(frame), is_aside(frame)); break;
         case Over::kRocks: add_rocks(face, tones, frame.kind); break;
         case Over::kBricks: add_course(face, tones, frame.kind); break;
         case Over::kSign: add_sign(face, tones); break;
