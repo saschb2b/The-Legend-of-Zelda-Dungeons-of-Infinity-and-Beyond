@@ -61,6 +61,22 @@ cmp "$shots"/{ctr-flat,ctr-switch}/shot_260.png
 cmp "$shots"/{ctr-raised,ctr-switch}/shot_280.png
 echo '3DS: switched both ways, identical world, chance and lower-screen pictures'
 
+# The side panel, lower LCD and open map all use the same paper and area colours.
+lcd="$out/companion.rgba"
+: > "$lcd"
+BEYOND_TEST_LCD="$lcd" scene ctr-sheet --at 6:0 --quality 1 --do '240 call NovaSides_Open 1' --shots 265 -- --every-picture
+# CurseEffects.MapNotVisible must blank the existing plan on both LCDs before the next tap.
+hidden="$out/hidden.rgba"
+: > "$hidden"
+BEYOND_TEST_LCD="$hidden" scene ctr-hidden --at 6:0 --quality 1 --do '240 call NovaSides_Open 1' \
+    --do '250 set global CurseEffect 11' --do '251 set global Cursed 1' --do '254 get global MapHidden' \
+    --input 275:3:277,349:3:351 --shots 254,307,390 -- --every-picture
+grep -Fq '[stage] 254 global MapHidden 1' "$shots/ctr-hidden/log.txt"
+scene ctr-flat-sheet --at 6:0 --quality 0 --input 275:3:277,349:3:351 --do '310 state' --do '390 state' \
+    --shots 265,307,395 -- --every-picture
+grep -Fq '[state] 310 map;' "$shots/ctr-flat-sheet/log.txt"
+grep -Fq '[state] 390 playing;' "$shots/ctr-flat-sheet/log.txt"
+
 # Android's companion route at the 320 by 240 LCD's own coordinates. No gamepad presses.
 scene ctr-stylus --at 6:0 --quality 1 --do '250 give BombBag' --do '251 give Bombs 0 6' --do '252 give Hookshot' \
     --do '314 hand' --do '408 hand' --do '490 hand' --do '555 state' --do '608 state' \
@@ -123,7 +139,7 @@ scene ctr-through --quality 1 --seed 6 --do '16 floor 1' --do '200 room 0' --do 
 scene ctr-concealed --quality 1 --seed 6 --do '16 floor 1' --do '200 room 3' --do '229 safe' \
     --do '245 place 128 53' --do '246 face up' --do '260 doors' --do '360 state' --shots 275,360 -- --every-picture
 
-python3 -B - "$shots" <<'PYTHON'
+python3 -B - "$shots" "$lcd" "$hidden" <<'PYTHON'
 from pathlib import Path
 import sys
 from PIL import Image
@@ -142,6 +158,27 @@ def samples(picture, left, top, right, bottom):
     for y in range(top, bottom):
         for x in range(left, right):
             yield picture[x, y]
+
+# The missing paper pass left a plain white rectangle. A missing ink pass left blue boxes.
+# The two village rooms should be green, with brown paper visible between them.
+def sheet(picture, bounds, name, hidden=False):
+    pixels = list(samples(picture, *bounds))
+    paper = sum(r > g + 10 and g > b + 20 for r, g, b in pixels)
+    rooms = sum(g > r and g > b + 15 for r, g, b in pixels)
+    assert paper > len(pixels) * .45, (name, paper)
+    assert (rooms == 0 if hidden else rooms > len(pixels) * .03), (name, rooms, hidden)
+
+for index, scene, step in [(2, 'ctr-sheet', 265), (3, 'ctr-hidden', 254)]:
+    lcd = Path(sys.argv[index])
+    with lcd.open('rb') as stream:
+        stream.seek(-320 * 240 * 4, 2)
+        lower = Image.frombytes('RGBA', (320, 240), stream.read()).convert('RGB')
+    lcd.unlink()
+    sheet(lower.load(), (44, 18, 168, 188), 'lower LCD', scene == 'ctr-hidden')
+    sheet(frame(scene, step), (332, 68, 378, 108), 'status', scene == 'ctr-hidden')
+for scene, step in [('ctr-stylus', 549), ('ctr-flat-sheet', 307), ('ctr-hidden', 307)]:
+    sheet(frame(scene, step), (88, 10, 348, 220), scene, scene == 'ctr-hidden')
+print('3DS: the side map, touch screen and both full pages have paper and ink')
 
 # The crack has torches on both sides. A hole replaces it after the explosion, with no second build of the same room.
 castle = log('ctr-breach')

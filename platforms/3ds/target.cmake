@@ -10,7 +10,7 @@ set_source_files_properties(app/screen_sdl.cpp draw/sdl_flat.cpp view/miniature.
 # The large generated script library stays at -Os. Allow inlining in the loops that touch every tile or pixel.
 set_property(SOURCE world/picture.cpp world/events.cpp world/layers.cpp world/world.cpp
   script/native.cpp script/native_code.cpp script/rules.cpp script/variables.cpp
-  draw/submit.cpp draw/sprites.cpp draw/shapes.cpp draw/graphics.cpp draw/sdl_flat.cpp draw/tiles.cpp view/camera.cpp view/sheet.cpp
+  draw/submit.cpp draw/sprites.cpp draw/shapes.cpp draw/graphics.cpp draw/sdl_flat.cpp draw/sdl_parchment.cpp draw/tiles.cpp view/camera.cpp view/sheet.cpp
   view/miniature.cpp view/miniature_light.cpp view/miniature_ground.cpp view/miniature_daylight.cpp
   view/outlines.cpp view/own_tones.cpp view/room_picture.cpp view/tile_pictures.cpp
   view/ground_painter.cpp view/ground_looks.cpp view/ground_edges.cpp view/ground_fields.cpp view/ground_age.cpp view/ground_slabs.cpp view/ground_reader.cpp
