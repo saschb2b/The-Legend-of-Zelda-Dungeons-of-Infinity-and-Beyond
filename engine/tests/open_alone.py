@@ -15,6 +15,15 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from scene import fill_memory  # noqa: E402
 
+TRIALS = {}
+
+
+def trial(one):
+    """Whoever adds one writes it where it fits. There is no list of them in which two requests meet"""
+    TRIALS[one.__name__] = one
+    return one
+
+
 BEGIN = ['1 day 5 10', '1 call NovaOpen_Fixture 0 1 0', '12 play 0']
 
 
@@ -47,6 +56,7 @@ def play(args, root, name, rows, steps):
     return said
 
 
+@trial
 def floors(args, root):
     """Two players of one run go through all floors, one of them with a full bag and from the last floor to the first. Both get the same ones"""
     gear = ['20 give Sword 2', '21 give Lamp 0', '22 give Bow 0', '23 give Pendant 2', '24 give Shield 1']
@@ -79,6 +89,7 @@ def seen(said):
             {int(step): (int(rupees), int(potions)) for step, rupees, potions in re.findall(r'(?m)^\[open\] (\d+) .* purse (\d+) potions (\d+) ', said)})
 
 
+@trial
 def shop(args, root):
     """Yes to a potion, and before the late answer he waits, speaks to the shop again or leaves. He gets his potion, and after it every chest still opens"""
     hall = ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '422 call NovaOpen_Coins', '460 call NovaOpen_Late 90',
@@ -98,6 +109,7 @@ def shop(args, root):
     return 'a potion for 50 rupees and a chest after it, also if he speaks to the shop again or leaves before the answer'
 
 
+@trial
 def foes(args, root):
     """Five fall within a moment, and every answer takes half a second longer. The host hears of each, so nobody else still meets one of them"""
     said = play(args, root, 'foes', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '430 call NovaOpen_Foes oEnemy_Popo', '440 call NovaOpen_Late 30',
@@ -108,6 +120,7 @@ def foes(args, root):
     return 'three by a sword, one by fire and one as ice: each with all of its energy'
 
 
+@trial
 def mace(args, root):
     """Five soldiers with a mace, and one of them is hit a little. They stay until Link has beaten them, and then the room counts as cleared"""
     said = play(args, root, 'mace', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '430 call NovaOpen_Foes oEnemy_Soldier_Mace',
@@ -118,6 +131,26 @@ def mace(args, root):
     return 'five soldiers with a mace stay until they are beaten'
 
 
+@trial
+def hidden(args, root):
+    """Five of every kind that lies in the ground or cannot be seen. Link strikes the first one, and somebody else each of them: whoever is out feels it at once, the second as soon as
+    it comes out. With the last blow all five fall, wherever they are. They do not count for a cleared room, so it is cleared long before"""
+    def one(kind):
+        said = play(args, root, f'hidden-{kind}', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', f'430 call NovaOpen_Foes oEnemy_{kind} 1',
+                                                   '432 call NovaOpen_Scratch', '440 call NovaOpen_Ally 3', '446 call NovaOpen_Energy', '447 call NovaOpen_Rise',
+                                                   '449 call NovaOpen_Energy', '480 call NovaOpen_Ally 8', '560 call NovaOpen_Wounds', '900 call NovaOpen_Energy'], 920)
+        return [line.split()[2:] for line in re.findall(r'(?m)^\[(?:energy|wounds)\] .+$', said)]
+
+    kinds = ('Zol', 'Wizzrobe', 'Leever', 'Geldman')
+    with ThreadPoolExecutor(4) as pool:
+        for kind, (first, out, known, end) in zip(kinds, pool.map(one, kinds)):
+            assert end == ['-'] * 5, (kind, 'still there after a blow that fells all five', end)
+            assert first == ['4', '8', '8', '8', '8'] and out == ['4', '5', '8', '8', '8'], (kind, first, out)
+            assert known == ['0:8'] * 5, (kind, known)
+    return 'Zols, Wizzrobes, Leevers and Geldmen feel what somebody else does to them'
+
+
+@trial
 def bag(args, root):
     """Link has all the bombs and arrows that he can carry. More of them stay at his feet, with the sign, and are his once he has used some"""
     said = play(args, root, 'bag', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '430 give Bombs 0 8', '431 give ArrowQuiver 0', '432 give Arrows 0 80',
@@ -133,6 +166,7 @@ def bag(args, root):
     return 'bombs and arrows wait at his feet until there is room'
 
 
+@trial
 def pile(args, root):
     """Link runs through twelve rupees, three hearts and two jars of magic, and every answer takes 0.3 seconds longer. None of it lies there again behind him"""
     things = [f'44{i} rules thing {what} {30 + 12 * i} 4 1' for i, what in enumerate(('Heart', 'Magic', 'Heart', 'Magic', 'Heart'))]
@@ -149,6 +183,7 @@ def pile(args, root):
     return 'twelve rupees, three hearts and two jars of magic are his at the other end'
 
 
+@trial
 def late(args, root):
     """Link presses once at a chest while something else is on its way, or he leaves the room before the answer. What the host gives him is his all the same"""
     hall = ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '422 call NovaOpen_Stay', '424 rules sees bag.Bombs oItem_Treasure.image_index #oItem_Bombs oLink.RoomIndex']
@@ -166,6 +201,7 @@ def late(args, root):
     return 'a chest that had to wait, and a chest and bombs that he had left behind before the answer'
 
 
+@trial
 def key(args, root):
     """Five carry the key of the room, and a room has only one. It lies there also if somebody else has cleared the room, and once Link has one all others are gone"""
     rows = ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '430 call NovaOpen_Foes oEnemy_Popo', '431 call NovaOpen_Carry',
@@ -178,9 +214,6 @@ def key(args, root):
         assert lie == [0, 5, 0], (way, 'keys on the ring, keys on the floor, enemies', lie)
         assert end == [1, 0, 0], (way, 'one room, one key', end)
     return 'one key for the ring out of five, and it is there also in a room that somebody else has cleared'
-
-
-TRIALS = {'floors': floors, 'shop': shop, 'foes': foes, 'mace': mace, 'bag': bag, 'pile': pile, 'late': late, 'key': key}
 
 
 def main():
