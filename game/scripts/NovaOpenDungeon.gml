@@ -234,26 +234,47 @@ function NovaOpen_Combat(place) {
             var px = clamp(round(Reset_StartX - global.CurrentRoomX), 0, 2047);
             var py = clamp(round(Reset_StartY - global.CurrentRoomY), 0, 2047);
             var mark = (object_index mod 1024) * 4194304 + py * 2048 + px;
-            NovaVital = {spot: mark, pack: place.pack, start: Energy, last: Energy, due: 0};
+            NovaVital = {spot: mark, pack: place.pack, start: Energy, last: Energy};
         }
         var life = NovaVital;
-        if (life.last > Energy) life.due += life.last - max(0, Energy);
-        if (life.due > 0 && NovaOpen_Request(NovaOpenAct.Hit, life.spot, noone,
-            round(life.start * 256), round(min(life.start, life.due) * 256), place.pack)) {
-            place.reported = true;
-            life.due = 0;
-        }
+        if (life.last > Energy) NovaOpen_Blow(place, life, life.last - max(0, Energy));
         var target = max(0, life.start - beyond_open_damage(life.spot) / 256);
         if (Energy > target && target < life.start) Enemy_Hit_KnockBack(false, Energy - target);
         life.last = Energy;
     }
+    while (array_length(place.blows) > 0) {
+        var blow = place.blows[0];
+        if (!NovaOpen_Request(NovaOpenAct.Hit, blow.life.spot, noone, round(blow.life.start * 256), round(min(blow.life.start, blow.due) * 256), blow.life.pack)) break;
+        place.reported = true;
+        array_shift(place.blows);
+    }
+}
+
+// What a foe has lost waits here until the line is free. The foe may be gone long before, and for everybody else it has to fall as well
+function NovaOpen_Blow(place, life, amount) {
+    for (var i = 0; i < array_length(place.blows); i++) if (place.blows[i].life == life) {
+        place.blows[i].due += amount;
+        return;
+    }
+    array_push(place.blows, {life: life, due: amount});
+}
+
+// Of a foe that falls. Fire, ice and magic take it away with all the energy that it still has
+function NovaOpen_Falls() {
+    var game = global.NovaOpenGame;
+    if (game == undefined || RoomIndex != global.CurrentRoomIndex || !variable_instance_exists(id, "NovaVital") || NovaVital.last <= 0) return;
+    var place = game.regions[$ string(game.room)];
+    if (place == undefined || NovaVital.pack != place.pack) return;
+    NovaOpen_Hit();
+    NovaOpen_Blow(place, NovaVital, NovaVital.last);
+    NovaVital.last = 0;
 }
 
 function NovaOpen_Encounter() {
     var game = global.NovaOpenGame, here = global.CurrentRoomIndex, key = string(game.room);
     var place = game.regions[$ key], pack = beyond_open_info(NovaOpenField.Pack);
     if (place == undefined) {
-        place = {pack: pack, kinds: NovaPartyFoes_Kinds(here), hit: false, reported: false, arena: false};
+        place = {pack: pack, kinds: NovaPartyFoes_Kinds(here), hit: false, reported: false, arena: false, blows: []};
         game.regions[$ key] = place;
     }
     if (global.Level.RoomIndex_Boss == here || global.Level.Index == 13) {
@@ -269,6 +290,7 @@ function NovaOpen_Encounter() {
     }
     if (pack != place.pack) {
         place.pack = pack;
+        place.blows = [];
         place.hit = false;
         place.reported = false;
         if (array_length(NovaPartyFoes_Kinds(here)) == 0) {

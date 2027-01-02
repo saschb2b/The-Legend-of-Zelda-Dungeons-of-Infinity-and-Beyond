@@ -1,0 +1,1 @@
+- **An enemy that one player has beaten is beaten for everybody in an open dungeon.** If several fell at once, or one fell by fire, ice or magic, it still stood in front of the others unharmed.

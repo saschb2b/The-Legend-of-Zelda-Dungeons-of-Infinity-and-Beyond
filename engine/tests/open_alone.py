@@ -98,7 +98,17 @@ def shop(args, root):
     return 'a potion for 50 rupees and a chest after it, also if he speaks to the shop again or leaves before the answer'
 
 
-TRIALS = {'floors': floors, 'shop': shop}
+def foes(args, root):
+    """Five fall within a moment, and every answer takes half a second longer. The host hears of each, so nobody else still meets one of them"""
+    said = play(args, root, 'foes', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '430 call NovaOpen_Foes', '440 call NovaOpen_Late 30',
+                                     '450 call NovaOpen_Strike', '460 call NovaOpen_Wounds', '900 call NovaOpen_Wounds'], 920)
+    told = {int(step): words.split() for step, words in re.findall(r'(?m)^\[wounds\] (\d+) (.+)$', said)}
+    assert [word[0] for word in told[460]] == ['1'] * 4 + ['0'], ('only the ice is gone at once', told[460])
+    assert told[900] == ['0:8'] * 5, told[900]
+    return 'three by a sword, one by fire and one as ice: each with all of its energy'
+
+
+TRIALS = {'floors': floors, 'shop': shop, 'foes': foes}
 
 
 def main():

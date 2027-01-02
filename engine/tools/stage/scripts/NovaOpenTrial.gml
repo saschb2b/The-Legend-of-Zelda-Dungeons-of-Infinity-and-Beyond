@@ -73,6 +73,44 @@ function NovaOpen_LateAnswer() {
     return answer;
 }
 
+// "call NovaOpen_Foes": five stand around Link and wait for him
+global.NovaOpenFoes = [];
+function NovaOpen_Foes() {
+    var at = [[-64, -40], [64, -40], [-64, 40], [64, 40], [0, -64]];
+    for (var i = 0; i < array_length(at); i++) {
+        var one = instance_create_layer(oLink.x + at[i][0], oLink.y + at[i][1], "Objs_Upper", oEnemy_Popo, {FloorLevel: UPPER, RoomIndex: oLink.RoomIndex, SectionID: 0, ItemHolding: -1});
+        with (one) {
+            State = EnemyState.Stunned;
+            StunCounter = 100000;
+            EnergyMax = 8;
+            Energy = 8;
+        }
+        array_push(global.NovaOpenFoes, {foe: one, spot: 0});
+    }
+}
+
+// "call NovaOpen_Strike": all fall within a moment, three by a sword, one by fire and one as ice
+function NovaOpen_Strike() {
+    for (var i = 0; i < array_length(global.NovaOpenFoes); i++) with (global.NovaOpenFoes[i].foe) {
+        global.NovaOpenFoes[i].spot = NovaVital.spot;
+        if (i == 3) Enemy_UpdateState(EnemyState.OnFire);
+        else {
+            if (i == 4) Enemy_UpdateState(EnemyState.Frozen);
+            Enemy_Hit_KnockBack(false, i == 4 ? 1 : Energy);
+        }
+    }
+}
+
+// "call NovaOpen_Wounds": who of them still stands, and how much of its energy the host knows to be gone
+function NovaOpen_Wounds() {
+    var text = "[wounds] " + string(oNovaStage.Frame);
+    for (var i = 0; i < array_length(global.NovaOpenFoes); i++) {
+        var one = global.NovaOpenFoes[i];
+        text += " " + string(instance_exists(one.foe)) + ":" + string(beyond_open_damage(one.spot) / 256);
+    }
+    show_debug_message(text);
+}
+
 function NovaOpen_Coins() {
     var pile = NovaRules_Thing("Rupee", 0, 0, UPPER);
     pile.Amount = 60;
