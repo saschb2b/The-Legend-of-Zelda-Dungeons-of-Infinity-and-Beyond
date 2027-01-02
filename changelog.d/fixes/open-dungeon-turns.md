@@ -1,0 +1,1 @@
+- **Everybody gets their turn in an open dungeon.** While friends were fighting, one player could stand before a chest, a key or a shop for a minute and get nothing. Now whatever you do counts right after what the others do.

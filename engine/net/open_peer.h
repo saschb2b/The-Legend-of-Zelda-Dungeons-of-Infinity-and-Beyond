@@ -63,6 +63,7 @@ private:
     uint32_t frame_ = 0, silent_ = 0, stamp_ = 0, digest_ = 0, confirmed_ = 0;
     std::map<Id, uint32_t> received_;
     std::set<Id> loaded_, acted_, receipts_;
+    std::map<Id, Action> asked_meanwhile_;  // what reached the host while a copy was on its way
     struct Assembly {
         Packet data;
         uint32_t size = 0;
