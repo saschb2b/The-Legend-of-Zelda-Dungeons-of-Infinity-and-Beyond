@@ -131,8 +131,8 @@ OPTIONS = '''
         up @display-limit A @display-limit-30 A up @display-window A @display-full A down*4 =Display_row_0
         {display}
         R =options_Audio @music left*3 @music-quiet right*3 down @sound down @vibration R =options_Controls @gamepad down @keyboard
-        R =options_Accessibility @accessibility R =options_About @updates down @credits-row L L L L =options_Display X =asks_row_0 @defaults B =options_Display
-        R R R R =options_About_row_1 A =menu_credits @credits R @credits-2 R @credits-3 R @credits-4 R*3 @credits-last B =menu_options up A =menu_updates_error @updates-nowhere B
+        R =options_Accessibility @accessibility R =options_About @updates down @credits-row [call NovaCreditsCheck] L L L L =options_Display X =asks_row_0 @defaults B =options_Display
+        R R R R =options_About_row_1 A =menu_credits @credits R @credits-2 R @credits-3 R @credits-4 R @credits-farewell R @credits-beyond B =menu_options up A =menu_updates_error @updates-nowhere B
         =menu_options B =menu_home'''
 
 THINGS = '[give Sword 2] [give Shield 1] [give Tunic 1] [give Gloves 1] [give Lamp 1] [give HeartPiece 0 3] [give Heart 0 2] [give Rupee 0 347] '

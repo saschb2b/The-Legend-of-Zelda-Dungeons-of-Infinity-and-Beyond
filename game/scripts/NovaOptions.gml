@@ -169,7 +169,7 @@ function NovaOptions_State(context) {
     if (context == "title") array_push(tabs, "about");
     return {context: context, origin: "options", custom: false, tabs: tabs, tab: 0,
         rows: NovaOption_Rows(tabs[0], false, context == "title"), focus: 0, memory: array_create(array_length(tabs), ""),
-        page: "list", list: NovaList_New(), confirm: "", confirm_focus: 0,
+        page: "list", list: NovaList_New(), roll: undefined, confirm: "", confirm_focus: 0,
         device: Input_Index.Gamepad, bind_focus: 1, bind_key: 0, bind_list: NovaList_New(), capture: false, chosen: false, notice: "", notice_time: 0, statistics: undefined, hdr: undefined};
 }
 
@@ -696,6 +696,7 @@ function NovaOptions_Step(state, close) {
         var tabs = array_length(state.tabs);
         state.memory[state.tab] = state.rows[state.focus];
         state.tab = (state.tab + tab_delta + tabs) mod tabs;
+        if (state.tabs[state.tab] == "about") state.roll = undefined;
         state.focus = max(0, array_get_index(NovaOptions_Rows(state), state.memory[state.tab]));
         NovaList_Begin(state.list);
         audio_play_sound(Sound_Text, 1, false);
@@ -895,42 +896,64 @@ function NovaOptions_DrawValue(row, info, middle, focused) {
 
 function NovaOptions_DrawList(state) {
     var layout = NovaOptions_Layout(106, state.tabs[state.tab] == "accessibility");
-    // The last tab has something to say about the device, at the foot of the page
-    var about = state.tabs[state.tab] == "about";
-    var foot_w = layout.tall ? layout.list_w - 28 : 322;
-    var device = about ? NovaDevice_Lines(foot_w) : [];
-    if (about && !layout.tall) {
-        var higher = NovaDevice_Height(device);
-        layout.list_h -= higher;
-        layout.picture_h -= higher;
-        layout.help_y -= higher;
-        layout.help_h += higher;
-    }
+    if (state.tabs[state.tab] == "about") return NovaOptions_DrawAbout(state, layout);
     NovaUI_Panel(layout.list_x, layout.list_y, layout.list_w, layout.list_h);
     NovaOptions_DrawRows(state, layout);
-    if (about) {
-        var bottom = layout.list_y + layout.list_h - (layout.tall ? NovaDevice_Height(device) + 10 : 5);
-        var below = layout.list_y + 8 + state.list.total;
-        var source = NovaMenu_Block(Say("options.about", {version: VERSION}), 184, bottom - below, 0.9);
-        NovaMenu_DrawBlock(source, layout.row_x + 7, min(below + 10, bottom - source.height), NovaQuiet);
-    }
     var row = NovaOptions_Rows(state)[state.focus];
-    NovaUI_Panel(layout.picture_x, layout.list_y, layout.picture_w, layout.picture_h);
-    // The sample of a message, the controls and the pictures of the room keep the lettering of the game.
-    NovaUI_Keep();
-    if (row != "menu_text") global.NovaUI.lettering = NovaLettering.Classic;
-    NovaOptions_DrawPicture(state, row, layout.picture_x + 5, layout.list_y + 5, layout.picture_w - 10, layout.picture_h - 10);
-    NovaUI_End();
-    var says = about && NovaRemap_HasNotice(state) ? {label: Say("options.about.device"), help: state.notice} : NovaOption_Info(row);
+    NovaOptions_Picture(state, row, layout);
+    var says = NovaOption_Info(row);
     if (row == "stream_open" && NovaRemap_HasNotice(state)) says = {label: Say("options.stream_open"), help: state.notice};
     if (state.custom && NovaRemap_HasNotice(state)) says = {label: Say("options.custom_files"), help: state.notice};
     if (layout.tall) NovaMenu_HelpBeside(says.label, says.help, layout.picture_x, layout.help_y, layout.picture_w, layout.help_h);
-    else {
-        // Leave the rule and both its margins clear above the device details.
-        var foot = about ? NovaDevice_Height(device) + 8 : 0;
-        NovaMenu_HelpPanel(says.label, says.help, layout.help_y, layout.help_h, 0.88, foot);
+    else NovaMenu_HelpPanel(says.label, says.help, layout.help_y, layout.help_h);
+}
+
+function NovaOptions_Picture(state, row, layout, caption = undefined) {
+    NovaUI_Panel(layout.picture_x, layout.list_y, layout.picture_w, layout.picture_h);
+    var room = layout.picture_h - 10;
+    if (caption != undefined) {
+        room -= caption.height + 5;
+        NovaMenu_DrawBlock(caption, layout.picture_x + layout.picture_w / 2, layout.list_y + room + 7, NovaCream, 0.5);
     }
-    if (about) NovaDevice_Draw(device, layout.list_x + 14, foot_w, layout.tall ? layout.list_y + layout.list_h : 218);
+    // The sample of a message, the controls and the pictures of the room keep the lettering of the game.
+    NovaUI_Keep();
+    if (row != "menu_text") global.NovaUI.lettering = NovaLettering.Classic;
+    NovaOptions_DrawPicture(state, row, layout.picture_x + 5, layout.list_y + 5, layout.picture_w - 10, room);
+    NovaUI_End();
+}
+
+// Keep the explanation by its row, leaving the full width for the names and the device report.
+function NovaOptions_DrawAbout(state, layout) {
+    var menu = NovaMenu_Layout(), bottom = NovaMenu_Bottom(), width = menu.width - 28;
+    var device = NovaDevice_Lines(width), foot = NovaDevice_Height(device) + 12;
+    var rows = NovaOptions_Rows(state), row = rows[state.focus], info = NovaOption_Info(row);
+    var room = bottom - layout.list_y - foot - 7;
+    // Both choices must stay in sight even on a phone. Put the explanation under the stage
+    // if two full finger targets would otherwise push it off the panel.
+    var choices = max(18, ceil(NovaMenu_Finger())) * array_length(rows) + 8;
+    var height = min(room - 50, max(choices, round(room * 0.59)));
+    var beside = choices + 36 > height;
+    layout.list_h = beside ? height : height - 36;
+    layout.picture_h = height;
+    NovaUI_Panel(layout.list_x, layout.list_y, layout.list_w, height);
+    NovaOptions_DrawRows(state, layout);
+    var caption = beside ? NovaMenu_Block(info.help, layout.picture_w - 16, height - 50, 0.85) : undefined;
+    NovaOptions_Picture(state, row, layout, caption);
+    if (!beside) {
+        var after = layout.list_y + min(layout.list_h, state.list.total + 8);
+        var detail = layout.list_y + height - after;
+        var help = NovaMenu_Block(info.help, layout.list_w - 28, detail - 10, 0.88);
+        NovaUI_Line(layout.list_x + 16, after + 1, layout.list_w - 32, 0.6, NovaGold);
+        NovaMenu_DrawBlock(help, layout.list_x + layout.list_w / 2, after + (detail - help.height) / 2, NovaCream, 0.5);
+    }
+
+    var top = layout.list_y + height + 7;
+    NovaUI_Panel(menu.left, top, menu.width, bottom - top);
+    NovaUI_Heart(193, top - 8, 14, 1, 1, 0, 0.4);
+    var space = bottom - foot - top;
+    if (NovaRemap_HasNotice(state)) NovaMenu_Help(Say("options.about.device"), state.notice, menu.left + 14, top + 6, width, space - 8, 0.88);
+    else NovaCredits_Thanks(state, top + 5, space - 6, width);
+    NovaDevice_Draw(device, menu.left + 14, width, bottom);
 }
 
 // Group headings take space in the list, but never a tap or a turn of the cursor.
