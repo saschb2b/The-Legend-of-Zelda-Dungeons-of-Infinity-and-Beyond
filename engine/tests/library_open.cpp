@@ -66,7 +66,7 @@ void motion(TestEngine& test, dungeon::Peer& shown, bool host) {
     for (int i = 0; i < 3; ++i) play(109);
     const double first = other(0);
     check(first > 100 && first < 109 && other(1) > 80 && other(1) < 89 && other(0) == first &&
-          other(2) == 2 && other(3) == 4, host ? "host draws between guest samples" : "guest draws between host samples");
+          other(2) == 2 && other(3) == 4 && other(4) == remote.local(), host ? "host draws between guest samples" : "guest draws between host samples");
     const auto& raw = shown.view().others;
     check(raw.count(remote.local()) && raw.at(remote.local()).x == 109 &&
           (!host || (shown.copy().heroes.at(2).pose.x == 109 && shown.copy().heroes.at(1).pose.x == 23)),

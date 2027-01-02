@@ -9,7 +9,7 @@ enum NovaOpenField { Available, State, Run, Term, Host, Nearby, Location, Keys, 
 
 function NovaOpen_Start(row, willing, team = false) {
     if (!beyond_open_enter(row, willing)) return false;
-    global.NovaOpenGame = {kept: undefined, pending: undefined, sale: undefined, chest: undefined, left: undefined, pickups: [], had: {}, room: -1, regions: {}, row: row, team: team, willing: willing, matching: false, leaving: false, delivered: 0, victory: false, completed: false};
+    global.NovaOpenGame = {kept: undefined, pending: undefined, sale: undefined, chest: undefined, left: undefined, pickups: [], had: {}, room: -1, regions: {}, behind: [], row: row, team: team, willing: willing, matching: false, leaving: false, delivered: 0, victory: false, completed: false};
     return true;
 }
 
@@ -522,22 +522,28 @@ function NovaOpen_Ahead() {
 // Bystanders are pictures, never collision objects. Draw them behind the local hero.
 // One faint figure stands for a cluster and none covers the player at the doorway.
 function NovaOpen_Draw() {
-    var game = global.NovaOpenGame, known = beyond_open_info(NovaOpenField.Location);
-    if (beyond_open_info(NovaOpenField.State) != 1 || game.leaving) return;
-    var around = known == NovaOpen_Room() ? global.CurrentRoom : (oCamera.RoomTransition != NONE && known == NovaOpen_Next() ? global.TransitionRoom : undefined);
-    var count = beyond_open_info(NovaOpenField.Nearby);
-    if (around == undefined || count < 1) return;
+    var game = global.NovaOpenGame, known = beyond_open_info(NovaOpenField.Location), is_here = known == NovaOpen_Room();
+    if (beyond_open_info(NovaOpenField.State) != 1 || game.leaving || (!is_here && (oCamera.RoomTransition == NONE || known != NovaOpen_Next()))) return;
+    var around = is_here ? global.CurrentRoom : global.TransitionRoom, people = [], count = beyond_open_info(NovaOpenField.Nearby), met = {};
+    for (var i = 0; i < count; i++) {
+        var who = beyond_open_other(i, 4);
+        met[$ string(who)] = true;
+        array_push(people, [around.x + beyond_open_other(i, 0), around.y + beyond_open_other(i, 1), beyond_open_other(i, 2) - 1, beyond_open_other(i, 3), who]);
+    }
+    // In a doorway he sees those of the next room already. Whoever he leaves behind stands still, like everything else there, unless he comes after him
+    if (is_here) game.behind = people;
+    else for (var i = 0; i < array_length(game.behind); i++) if (met[$ string(game.behind[i][4])] == undefined) array_push(people, game.behind[i]);
     var shown = [], stand = [global.LinkSpr_Stand_Up, global.LinkSpr_Stand_Down, global.LinkSpr_Stand_Left, global.LinkSpr_Stand_Right];
     var walk = [global.LinkSpr_Walk_Up, global.LinkSpr_Walk_Down, global.LinkSpr_Walk_Left, global.LinkSpr_Walk_Right];
-    for (var i = 0; i < count; i++) {
-        var px = around.x + beyond_open_other(i, 0), py = around.y + beyond_open_other(i, 1);
+    for (var i = 0; i < array_length(people); i++) {
+        var px = people[i][0], py = people[i][1];
         var distance = point_distance(x, y, px, py);
         if (distance < 7) continue;
         var overlaps = false;
         for (var j = 0; j < array_length(shown); j++) if (point_distance(shown[j][0], shown[j][1], px, py) < 11) { overlaps = true; break; }
         if (overlaps) continue;
         array_push(shown, [px, py]);
-        var dir = beyond_open_other(i, 2) - 1, frame = beyond_open_other(i, 3);
+        var dir = people[i][2], frame = people[i][3];
         var opacity = distance < 20 ? 0.26 : (count > 7 ? 0.46 : 0.8);
         draw_sprite_ext(frame ? walk[dir] : stand[dir], max(0, frame - 1), px, py, 1, 1, 0, c_white, opacity);
     }

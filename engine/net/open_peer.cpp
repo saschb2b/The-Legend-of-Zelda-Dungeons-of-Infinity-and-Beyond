@@ -293,8 +293,8 @@ Peer::Position Peer::picture(Id who) const {
     return {static_cast<double>(pose.x), static_cast<double>(pose.y)};
 }
 
-void Peer::animate(uint32_t room) {
-    if (!ready() || room != view_.room) {
+void Peer::animate() {
+    if (!ready()) {
         motion_.clear();
         return;
     }
@@ -382,7 +382,7 @@ void Peer::step(Pose pose) {
             send(roster_.owner, Kind::kRequest, request.data);
         }
     }
-    animate(pose.room);
+    animate();
 }
 
 bool Peer::ask(Action action) {

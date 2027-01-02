@@ -134,6 +134,7 @@ Value other(Call& call) {
     case 1: return game->player.picture(where->first).y;
     case 2: return pose.facing + 1;
     case 3: return pose.frame;
+    case 4: return where->first;
     default: return 0;
     }
 }
