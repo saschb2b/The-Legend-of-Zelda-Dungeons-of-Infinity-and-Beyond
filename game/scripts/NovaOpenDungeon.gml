@@ -283,6 +283,14 @@ function NovaOpen_Falls() {
     NovaVital.last = 0;
 }
 
+// Who has to fall before a room is cleared. A chicken does not fight, and out of an emitter there always comes another one
+function NovaOpen_Counts(kind) { return Enemy_GoodForSpecialAttack(kind) && !Enemy_IsBoss(kind) && kind != oEnemy_Chicken && kind != oEnemy_Kyameron_Moving; }
+
+function NovaOpen_IsEmpty(room_index) {
+    with (oEnemy) if (RoomIndex == room_index && NovaOpen_Counts(object_index)) return false;
+    return true;
+}
+
 function NovaOpen_Encounter() {
     var game = global.NovaOpenGame, here = global.CurrentRoomIndex, key = string(game.room);
     var place = game.regions[$ key], pack = beyond_open_info(NovaOpenField.Pack);
@@ -306,15 +314,15 @@ function NovaOpen_Encounter() {
         place.blows = [];
         place.hit = false;
         place.reported = false;
-        if (array_length(NovaPartyFoes_Kinds(here)) == 0) {
+        if (NovaOpen_IsEmpty(here)) {
             for (var i = 0; i < array_length(place.kinds); i++) NovaPartyFoes_Come(here, global.CurrentRoom, place.kinds[i]);
         }
     }
     NovaOpen_Combat(place);
     if (place.hit && !place.reported) place.reported = NovaOpen_Request(NovaOpenAct.Hit, 0);
     if (beyond_open_info(NovaOpenField.Cleared)) {
-        with (oEnemy) if (RoomIndex == here && !Enemy_IsBoss(object_index) && Enemy_GoodForSpecialAttack(object_index)) instance_destroy();
-    } else if (place.reported && array_length(NovaPartyFoes_Kinds(here)) == 0) NovaOpen_Request(NovaOpenAct.Clear, 0);
+        with (oEnemy) if (RoomIndex == here && NovaOpen_Counts(object_index)) instance_destroy();
+    } else if (place.reported && NovaOpen_IsEmpty(here)) NovaOpen_Request(NovaOpenAct.Clear, 0);
 }
 
 function NovaOpen_Hit() {
