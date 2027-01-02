@@ -95,6 +95,8 @@ void rules() {
     View nearby;
     check(nearby.read(run.view(lobby, 3)) && nearby.wounds.at(55) == 768, "other players see one defeat");
     check(apply(1, Act::kClear, 0), "clear");
+    check(!apply(1, Act::kHit, 0) && apply(2, Act::kHit, 56, 768, 256, 1) && nearby.read(run.view(lobby, 3)) && nearby.cleared && nearby.wounds.at(56) == 256,
+          "whoever hides is fought together in a cleared room, too");
     run.step(lobby);
     for (Id i = 1; i <= 8; ++i) run.move(i, {i * kRooms, 80, 120});
     for (unsigned i = 1; i < kRecovery; ++i) run.step(lobby);

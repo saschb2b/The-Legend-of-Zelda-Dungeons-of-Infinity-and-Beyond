@@ -119,8 +119,8 @@ def mace(args, root):
 
 
 def hidden(args, root):
-    """Kinds that lie in the ground or cannot be seen. Somebody else strikes five of them, first a little: whoever is out feels it, and the others as soon as they come out. Then all
-    fall, also the hidden ones, and none of them comes back. And what Link does to one of them the host knows"""
+    """Five of every kind that lies in the ground or cannot be seen. Link strikes the first one, and somebody else each of them: whoever is out feels it at once, the second as soon as
+    it comes out. With the last blow all five fall, wherever they are. They do not count for a cleared room, so it is cleared long before"""
     def one(kind):
         said = play(args, root, f'hidden-{kind}', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', f'430 call NovaOpen_Foes oEnemy_{kind} 1',
                                                    '432 call NovaOpen_Scratch', '440 call NovaOpen_Ally 3', '446 call NovaOpen_Energy', '447 call NovaOpen_Rise',
@@ -129,10 +129,11 @@ def hidden(args, root):
 
     kinds = ('Zol', 'Wizzrobe', 'Leever', 'Geldman')
     with ThreadPoolExecutor(4) as pool:
-        for kind, (hides, out, struck, end) in zip(kinds, pool.map(one, kinds)):
-            print(kind, hides, out, struck, end, flush=True)
-            assert end == ['-'] * 5, (kind, end)
-    return 'a friend strikes them as well'
+        for kind, (first, out, known, end) in zip(kinds, pool.map(one, kinds)):
+            assert end == ['-'] * 5, (kind, 'still there after a blow that fells all five', end)
+            assert first == ['4', '8', '8', '8', '8'] and out == ['4', '5', '8', '8', '8'], (kind, first, out)
+            assert known == ['0:8'] * 5, (kind, known)
+    return 'Zols, Wizzrobes, Leevers and Geldmen feel what somebody else does to them'
 
 
 def bag(args, root):

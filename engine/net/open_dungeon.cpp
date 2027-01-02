@@ -188,7 +188,8 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
         room.helped.insert(who);
         return room.flames.insert(action.spot).second;
     case Act::kHit:
-        if (!hero.arena && room.cleared) return false;
+        // Foes that hide need not fall before a room is cleared. So somebody can still be fought there.
+        if (!hero.arena && room.cleared && !action.quantity) return false;
         if (action.quantity) {
             // The pack number rejects an attack that was still in flight at respawn.
             if (action.cost != room.pack || action.item == 0 || action.item > 65535 * 256 || action.quantity > action.item) return false;
