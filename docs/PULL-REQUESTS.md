@@ -35,7 +35,7 @@ python3 .claude/skills/pr-description/scripts/check_pr_description.py DRAFT.md -
 
 ## From the first commit to the merge
 
-**Open a draft with your first commit.** See [open pull requests](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/pulls) or run `python3 tools/beyond.py requests` for drafts, running checks and blockers. A `!` marks anything that needs attention.
+**Open a draft with your first commit.** See [open pull requests](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/pulls) or run `python3 tools/beyond.py requests` for drafts, running checks and blockers. A `!` marks anything that needs attention.
 
 | What the list shows | What it means |
 | --- | --- |

@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PLACE = 'https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond'
+PLACE = 'https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond'
 UNRELEASED, HIGHLIGHTS, UNSORTED = '## Unreleased', 'Highlights', 'Unsorted'
 VERSION = re.compile(r'\d+\.\d+\.\d+(-(beta|rc)\.\d+)?')
 # The folder of an area and its heading, in the order of a release. changelog.d/README.md says what belongs where

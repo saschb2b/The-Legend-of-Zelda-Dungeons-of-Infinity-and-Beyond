@@ -27,7 +27,7 @@ Back up LocalState\savedata before changing installations. Uninstalling
 removes your saves. The separate community build has its own storage.
 
 Setup and data file help
-https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md#xbox-series-x-and-s
+https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/main/docs/PLATFORMS.md#xbox-series-x-and-s
 
 UWP port by Recompilaciones (jajdp), GPL-3.0
 https://github.com/jajdp/zelda-dungeons-of-infinity-xbox/tree/65c6ac2cc409e2a4f6166b6f4315756003faa596

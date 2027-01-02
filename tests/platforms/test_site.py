@@ -112,6 +112,18 @@ class SiteTest(unittest.TestCase):
                         folder, reference = folder.parent, reference[3:]
                     self.assertTrue(any(folder.glob(re.sub(r'(\$\{\w+\})+', '*', reference))))
 
+    def test_public_introductions(self):
+        site.homes(self.site, '3.4.0')
+        for path in [site.ROOT / 'README.md', *self.site.rglob('index.html')]:
+            with self.subTest(page=path):
+                copy = path.read_text()
+                if path.name == 'README.md':
+                    # The external projects credited here have their own repository and file names.
+                    copy = re.sub(r'https://github.com/(?:PortsMaster-MV|jajdp)/[^)]+', '', copy)
+                self.assertIn(build.TITLE, copy)
+                self.assertIn('https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/', copy)
+                self.assertNotRegex(copy, r'(?i:zelda|zeldy|hyrule|зельд|линк)|\bLinka?\b|ゼルダ|リンク|젤다|링크|塞尔达|薩爾達|林克')
+
     def test_home_pages(self):
         with mock.patch('sys.stderr', new_callable=io.StringIO) as notes:
             site.homes(self.site, '3.0.0')

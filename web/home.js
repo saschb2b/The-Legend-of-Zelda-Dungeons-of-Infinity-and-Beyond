@@ -204,7 +204,7 @@ function detectPlatform() {
   if (/linux/i.test(platform) && !/cros/i.test(ua)) return 'linux';
   return 'portmaster';
 }
-const repo = 'saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond';
+const repo = 'saschb2b/Dungeons-of-Infinity-and-Beyond';
 const get = $('#get'), guide = $('#guide'), also = $('#also');
 const own = name => 'Dungeons-of-Infinity-and-Beyond-' + name;
 const source = encodeURIComponent(new URL('./altstore.json', $('link[hreflang=x-default]').href));  // what both stores read, from where it is online

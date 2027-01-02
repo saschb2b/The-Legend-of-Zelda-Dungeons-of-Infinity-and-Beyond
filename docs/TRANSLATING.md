@@ -4,11 +4,11 @@ Every word that a player reads stands in one file for each language. Whoever wan
 
 ## A new language
 
-1. **Get the file.** The [website](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/texts/) has `new.po` with all texts in English, and one file for each language that is there. Call yours like the language: `it.po`, `nl.po`, `pt-BR.po`.
+1. **Get the file.** The [website](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/texts/) has `new.po` with all texts in English, and one file for each language that is there. Call yours like the language: `it.po`, `nl.po`, `pt-BR.po`.
 2. **Fill in its head.** It asks for the name that the language has for itself ("Italiano"), your name for the credits, and how the language counts. For the last one copy the line of your language from [this list](https://docs.translatehouse.org/projects/localization-guide/en/latest/l10n/pluralforms.html).
 3. **Translate.** [Poedit](https://poedit.net), Weblate and similar programs open the file, and so does every editor. Whatever you leave empty is English in the game, so begin wherever you like. `village.po` in `game/text/en` is the most fun.
 4. **Look at it.** Make a folder `texts` [beside your saves](PLATFORMS.md#where-your-saves-lie), so in `savedata`, and put the file in there. Start the game and choose your language in **Options > Game**, in the first row. After every change choose another language there and then yours again: the game reads the file anew.
-5. **Send it.** Open a pull request with the file in `game/text/`, or an [issue](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues) with the file attached. Half a language is welcome, too.
+5. **Send it.** Open a pull request with the file in `game/text/`, or an [issue](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/issues) with the file attached. Half a language is welcome, too.
 
 If something in the file cannot be used, that one text stays English, and `log.txt` in the game's folder says which line it is and why.
 

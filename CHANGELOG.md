@@ -64,7 +64,7 @@ Save anywhere on Explorer's Path and try a tough room again. Friends can pick th
 - **You can keep the screen split in local co-op.** Choose **Always split** under **Options > Display > Split screen** to keep your own view when you fight side by side. **Dynamic** still joins your views by default.
 - **Give a nearby friend rupees from your own purse.** Open your inventory and follow **Give rupees** to the purse. Choose your friend and the amount, then confirm. They can keep playing or buy what they need at the shop.
 - **Three or four friends can make a tower and throw it.** Lift a friend who is already carrying someone. Throw them together and the next friend can throw again.
-- **You can play in Hebrew.** Choose עברית in Options under Game. Thank you to drorlazar for [the translation](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/pull/322).
+- **You can play in Hebrew.** Choose עברית in Options under Game. Thank you to drorlazar for [the translation](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/pull/322).
 
 ### Title, menus, map and status
 
@@ -1216,14 +1216,14 @@ The HD-2D view is here: every room has depth, light and weather, and the pixel f
 ### Fixes
 
 - **The letter Z is there in the names of items,** as in Pizza, Quartz and Topaz
-  ([#18](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/18)).
+  ([#18](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/issues/18)).
 - **Menus have the right shape on 16:9 screens.** They were a third too wide
-  ([#17](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/17)).
+  ([#17](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/issues/17)).
 - **Mothula's Money has its apostrophe.** The screen of the slot machine showed a quotation mark instead.
 
-## [2.2.4](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.4) - 2026-12-22
+## [2.2.4](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.4) - 2026-12-22
 
-[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).
+[Play in your browser](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/#downloads).
 
 ### What's changed
 
@@ -1237,21 +1237,21 @@ ROCKNIX and PortMaster use the original GameMaker player and did not have these 
 
 ### Updating and saves
 
-On Android install the [new APK](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.4/doi-beyond-installer.apk) over the current app. Your players and settings stay. The browser player updates itself the next time you open it online.
+On Android install the [new APK](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.4/doi-beyond-installer.apk) over the current app. Your players and settings stay. The browser player updates itself the next time you open it online.
 
-On ROCKNIX this update is optional. Use **Options → About → Updates** or the [PortMaster patch installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.4/Dungeons-of-Infinity-and-Beyond-v2.2.4-Patch-Installer.zip). The save format is unchanged.
+On ROCKNIX this update is optional. Use **Options → About → Updates** or the [PortMaster patch installer](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.4/Dungeons-of-Infinity-and-Beyond-v2.2.4-Patch-Installer.zip). The save format is unchanged.
 
-The downloads contain no original game files. [Platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.4/docs/PLATFORMS.md).
+The downloads contain no original game files. [Platform guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v2.2.4/docs/PLATFORMS.md).
 
 ### Testing
 
 Simulated controllers with the IDs of real ones started an adventure in the Linux player and in Chrome. On an Android 16 emulator a simulated 8BitDo Pro 2 and an Xbox controller passed the title and used the menus. Physical controllers, phones and handhelds still need verification.
 
-[Changes from v2.2.3](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v2.2.3...v2.2.4).
+[Changes from v2.2.3](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v2.2.3...v2.2.4).
 
-## [2.2.3](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.3) - 2026-12-22
+## [2.2.3](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.3) - 2026-12-22
 
-[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).
+[Play in your browser](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/#downloads).
 
 ### What's changed
 
@@ -1262,52 +1262,52 @@ ROCKNIX and PortMaster use the original GameMaker player and had neither problem
 
 ### Updating and saves
 
-On Android install the [new APK](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.3/doi-beyond-installer.apk) over the current app. Your players and settings stay. The browser player updates itself the next time you open it online. An adventure stuck on the black screen cannot be resumed, so start a new one.
+On Android install the [new APK](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.3/doi-beyond-installer.apk) over the current app. Your players and settings stay. The browser player updates itself the next time you open it online. An adventure stuck on the black screen cannot be resumed, so start a new one.
 
-On ROCKNIX use **Options → About → Updates** or the [PortMaster patch installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.3/Dungeons-of-Infinity-and-Beyond-v2.2.3-Patch-Installer.zip). The save format is unchanged.
+On ROCKNIX use **Options → About → Updates** or the [PortMaster patch installer](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.3/Dungeons-of-Infinity-and-Beyond-v2.2.3-Patch-Installer.zip). The save format is unchanged.
 
-The downloads contain no original game files. [Platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.3/docs/PLATFORMS.md).
+The downloads contain no original game files. [Platform guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v2.2.3/docs/PLATFORMS.md).
 
 ### Testing
 
 An automated run in the Linux player entered the castle, walked through doors and took the stairs down to floor 13. It also saved and continued. The new ceiling code matched the original tile for tile on more than 200 floors. Physical phones and handhelds still need verification.
 
-[Changes from v2.2.2](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v2.2.2...v2.2.3).
+[Changes from v2.2.2](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v2.2.2...v2.2.3).
 
-## [2.2.2](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.2) - 2026-12-22
+## [2.2.2](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.2) - 2026-12-22
 
-[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).
+[Play in your browser](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/#downloads).
 
 ### What's changed
 
 - Sliding from Up to Up-Right against the trees on the rainy path no longer throws Link through walls or out of view. The fix applies across platforms.
-- [Dungeons of Infinity and Beyond for Android](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.2/doi-beyond-installer.apk) is now one app. Open it online once to download, verify and start the game. It runs offline afterward. The touch buttons use the same colors, translucent backgrounds and press feedback as the browser player.
-- Install the web app from your browser on computers, Steam Deck, iPhone and iPad. It launches directly from its icon. The [desktop launcher](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.2/Beyond-Desktop-Launcher.zip) opens the web player when no local player is installed. RecompLauncher no longer asks for a ZIP.
-- The [Switch download](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?download=switch) prepares the game and a dedicated launcher together. The ROCKNIX installer opens the game when setup finishes.
+- [Dungeons of Infinity and Beyond for Android](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.2/doi-beyond-installer.apk) is now one app. Open it online once to download, verify and start the game. It runs offline afterward. The touch buttons use the same colors, translucent backgrounds and press feedback as the browser player.
+- Install the web app from your browser on computers, Steam Deck, iPhone and iPad. It launches directly from its icon. The [desktop launcher](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.2/Beyond-Desktop-Launcher.zip) opens the web player when no local player is installed. RecompLauncher no longer asks for a ZIP.
+- The [Switch download](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/play/?download=switch) prepares the game and a dedicated launcher together. The ROCKNIX installer opens the game when setup finishes.
 - Supported phones and controllers give short pulses for lost health, shield blocks, large chests with treasure and boss crystals. Adjust **Options → Audio → Vibration** or set it to zero. Walking and ordinary sword swings stay silent.
 
 ### Updating and saves
 
 Save at a Save Tent before updating. On Android install the APK over the previous installer. **The new Android app starts fresh.** It leaves the old gmRunner saves untouched and keeps its own saves through future APK updates. Uninstalling or clearing app data removes those private saves.
 
-On ROCKNIX use **Options → About → Updates** or the [PortMaster patch installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.2/Dungeons-of-Infinity-and-Beyond-v2.2.2-Patch-Installer.zip). The save format is unchanged. Keep using the same browser profile or native player for existing desktop saves.
+On ROCKNIX use **Options → About → Updates** or the [PortMaster patch installer](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.2/Dungeons-of-Infinity-and-Beyond-v2.2.2-Patch-Installer.zip). The save format is unchanged. Keep using the same browser profile or native player for existing desktop saves.
 
-The downloads contain no original game files. [Platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.2/docs/PLATFORMS.md) · [Android player source and build instructions](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.2/docs/TESTING.md#android-app).
+The downloads contain no original game files. [Platform guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v2.2.2/docs/PLATFORMS.md) · [Android player source and build instructions](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v2.2.2/docs/TESTING.md#android-app).
 
 ### Testing
 
 Automated checks cover the patch, movement, camera positions, touch controls and the Android installation path. Physical vibration, performance on the Honor MagicPad 3 and Poco M8, and the Nova, Flip 2, Apple and Switch hardware still need verification.
 
-[Changes from v2.2.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v2.2.1...v2.2.2).
+[Changes from v2.2.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v2.2.1...v2.2.2).
 
-## [2.2.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.1) - 2026-12-21
+## [2.2.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.1) - 2026-12-21
 
-[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads).
+[Play in your browser](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/#downloads).
 
 ### What's changed
 
 - Rain now draws in groups, and lighting skips unused lights. This reduces the work per frame during movement on Android and other platforms. Walking speed and game rules are unchanged.
-- The [signed Android installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.1/doi-beyond-installer.apk) can fetch and verify the original directly from PortMaster. Tap **Download and patch**, or choose an existing ZIP for offline use. RecompLauncher can also skip the original ZIP prompt.
+- The [signed Android installer](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.1/doi-beyond-installer.apk) can fetch and verify the original directly from PortMaster. Tap **Download and patch**, or choose an existing ZIP for offline use. RecompLauncher can also skip the original ZIP prompt.
 - On touchscreens, the browser requests fullscreen when you start. Use the corners button to leave or re-enter fullscreen where supported. Turning quickly on the D-pad now clears the previous direction.
 - The browser draws fewer pixels in intermediate passes on touch devices and avoids running a burst of steps after a stall. The HUD stays at full resolution.
 - The browser player hides touch controls when you use a keyboard or connect a controller. Buttons light up under your fingers and fade on release. In portrait, the controls sit below the game.
@@ -1315,11 +1315,11 @@ Automated checks cover the patch, movement, camera positions, touch controls and
 
 ### Updating
 
-**Android** — Updating the installer alone leaves the old game in place. Run it again, save Beyond.zip, then extract the updated Beyond folder into Internal storage/gmrunner. Keep the Saves folder. [gmRunner 0.3.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.1/docs/PLATFORMS.md#android) is still a separate app.
+**Android** — Updating the installer alone leaves the old game in place. Run it again, save Beyond.zip, then extract the updated Beyond folder into Internal storage/gmrunner. Keep the Saves folder. [gmRunner 0.3.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v2.2.1/docs/PLATFORMS.md#android) is still a separate app.
 
-**ROCKNIX** — Use **Options > About > Updates** or the [PortMaster patch installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.1/Dungeons-of-Infinity-and-Beyond-v2.2.1-Patch-Installer.zip).
+**ROCKNIX** — Use **Options > About > Updates** or the [PortMaster patch installer](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.1/Dungeons-of-Infinity-and-Beyond-v2.2.1-Patch-Installer.zip).
 
-**Windows, Linux and macOS** — Download the [desktop launcher](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.1/Beyond-Desktop-Launcher.zip) and follow the [setup guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.1/docs/PLATFORMS.md#desktop).
+**Windows, Linux and macOS** — Download the [desktop launcher](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.1/Beyond-Desktop-Launcher.zip) and follow the [setup guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v2.2.1/docs/PLATFORMS.md#desktop).
 
 These downloads contain no game or runtime. No save migration is needed. Save at a Save Tent before updating.
 
@@ -1327,19 +1327,19 @@ These downloads contain no game or runtime. No save migration is needed. Save at
 
 Checked the game build, controller movement and drawing in the Linux runner, both browser players in Chrome, and installation and gameplay in an Android 14 emulator. The reported stalls on the Honor MagicPad 3 and Poco M8 running Android 16 still need confirmation on those devices. The Nova and Flip 2 hardware suites were not rerun.
 
-[Changes from v2.2.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v2.2.0...v2.2.1).
+[Changes from v2.2.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v2.2.0...v2.2.1).
 
-## [2.2.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.0) - 2026-12-21
+## [2.2.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v2.2.0) - 2026-12-21
 
-[Play in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/#downloads). The browser downloads the original files from PortMaster, verifies them and applies Beyond on your device. Turn a phone sideways to use the D-pad and buttons.
+[Play in your browser](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/play/) or [choose your platform](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/#downloads). The browser downloads the original files from PortMaster, verifies them and applies Beyond on your device. Turn a phone sideways to use the D-pad and buttons.
 
 ### Downloads
 
-- **ROCKNIX** — Use **Options > About > Updates** or the [PortMaster patch installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.0/Dungeons-of-Infinity-and-Beyond-v2.2.0-Patch-Installer.zip). See the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.0/README.md#install).
-- **Windows, Linux and macOS** — The [desktop launcher](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.0/Beyond-Desktop-Launcher.zip) includes the patch, launch scripts and a RecompLauncher manifest. Follow the [desktop setup guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.0/docs/PLATFORMS.md#desktop) for Python and gmRunner.
-- **Android** — The [signed patch installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.0/doi-beyond-installer.apk) accepts the original PortMaster ZIP and includes Recompa metadata and an Obtainium update link. You can also [prepare the game in your browser](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/?download=android) with an automatic download. Both routes use [gmRunner](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.0/docs/PLATFORMS.md#android) separately.
+- **ROCKNIX** — Use **Options > About > Updates** or the [PortMaster patch installer](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.0/Dungeons-of-Infinity-and-Beyond-v2.2.0-Patch-Installer.zip). See the [installation guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v2.2.0/README.md#install).
+- **Windows, Linux and macOS** — The [desktop launcher](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.0/Beyond-Desktop-Launcher.zip) includes the patch, launch scripts and a RecompLauncher manifest. Follow the [desktop setup guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v2.2.0/docs/PLATFORMS.md#desktop) for Python and gmRunner.
+- **Android** — The [signed patch installer](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/download/v2.2.0/doi-beyond-installer.apk) accepts the original PortMaster ZIP and includes Recompa metadata and an Obtainium update link. You can also [prepare the game in your browser](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/play/?download=android) with an automatic download. Both routes use [gmRunner](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v2.2.0/docs/PLATFORMS.md#android) separately.
 
-The [platform guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.2.0/docs/PLATFORMS.md) also covers a local Steam Deck build, iPhone, iPad and Switch setup. PlayStation support is experimental and requires additional tools. These downloads contain no game or runtime.
+The [platform guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v2.2.0/docs/PLATFORMS.md) also covers a local Steam Deck build, iPhone, iPad and Switch setup. PlayStation support is experimental and requires additional tools. These downloads contain no game or runtime.
 
 ### Saves and testing
 
@@ -1347,23 +1347,23 @@ The PortMaster game and save format are unchanged from v2.1.0. No migration is n
 
 The clean build matches the previous game byte for byte. Tested in desktop Chrome, Chrome touch emulation and the Linux runner. The Android installer was tested in an emulator. The Nova and Flip 2 hardware suites were not rerun for this release. Mac, iOS, Steam Deck and console hardware remain unverified.
 
-[Changes from v2.1.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v2.1.0...v2.2.0).
+[Changes from v2.1.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v2.1.0...v2.2.0).
 
-## [2.1.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.1.0) - 2026-12-07
+## [2.1.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v2.1.0) - 2026-12-07
 
 Assists let you play to the end at your own pace.
 
 ### Added
 
-- A new **Assist** tab under Options has **Infinite hearts** and **Infinite rupees** for players who want to reach the end without the full challenge ([#4](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/4)). Each player keeps their own settings, and they can be changed from the pause menu. Hits still knock you back, and a Max rupees challenge still caps the wallet. Turning Infinite rupees off keeps the rupees you have. Saves are unchanged.
+- A new **Assist** tab under Options has **Infinite hearts** and **Infinite rupees** for players who want to reach the end without the full challenge ([#4](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/issues/4)). Each player keeps their own settings, and they can be changed from the pause menu. Hits still knock you back, and a Max rupees challenge still caps the wallet. Turning Infinite rupees off keeps the rupees you have. Saves are unchanged.
 
 Validation: 48 host tests pass, and the release delta matches a clean source build. The new device tests compile but have not yet run on a device.
 
 From v2.0.0, update from **Options > About > Updates**, or run the **patch installer ZIP** under Assets. Existing saves remain compatible.
 
-[Changes from v2.0.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v2.0.0...v2.1.0).
+[Changes from v2.0.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v2.0.0...v2.1.0).
 
-## [2.0.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v2.0.0) - 2026-09-23
+## [2.0.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v2.0.0) - 2026-09-23
 
 The 4:3 edition becomes **Dungeons of Infinity and Beyond** and adapts to the screen it runs on.
 
@@ -1373,8 +1373,8 @@ The 4:3 edition becomes **Dungeons of Infinity and Beyond** and adapts to the sc
 <th width="50%">v2.0.0 on a 16:9 screen</th>
 </tr>
 <tr>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v2.0.0/docs/screenshots/widescreen-v1.8.0.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v2.0.0/docs/screenshots/widescreen-v1.8.0.png" alt="Version 1.8.0 on a Retroid Pocket Flip 2, with the playfield stretched across the whole screen" width="640"></a></td>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v2.0.0/docs/screenshots/widescreen.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v2.0.0/docs/screenshots/widescreen.png" alt="Version 2.0.0 on a Retroid Pocket Flip 2, with the playfield in its 4:3 shape and the equipment, minimap and floor progress panels beside it" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v2.0.0/docs/screenshots/widescreen-v1.8.0.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v2.0.0/docs/screenshots/widescreen-v1.8.0.png" alt="Version 1.8.0 on a Retroid Pocket Flip 2, with the playfield stretched across the whole screen" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v2.0.0/docs/screenshots/widescreen.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v2.0.0/docs/screenshots/widescreen.png" alt="Version 2.0.0 on a Retroid Pocket Flip 2, with the playfield in its 4:3 shape and the equipment, minimap and floor progress panels beside it" width="640"></a></td>
 </tr>
 </table>
 
@@ -1400,11 +1400,11 @@ Validation: 48 host tests and a 250-test device suite (1,751 checks) passed on a
 
 From any 1.x version, run the **patch installer ZIP** under Assets once; it moves the 4:3 edition and its saves. Later updates work from **Options > About > Updates**.
 
-For a fresh installation, follow the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v2.0.0/README.md#install).
+For a fresh installation, follow the [installation guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v2.0.0/README.md#install).
 
-[Changes from v1.8.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.8.0...v2.0.0).
+[Changes from v1.8.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.8.0...v2.0.0).
 
-## [1.8.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.8.0) - 2026-09-23
+## [1.8.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.8.0) - 2026-09-23
 
 Every menu outside gameplay is rebuilt in one consistent style, with descriptions, clearer choices and safer confirmations.
 
@@ -1422,8 +1422,8 @@ Every menu outside gameplay is rebuilt in one consistent style, with description
 <th width="50%">v1.8.0</th>
 </tr>
 <tr>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.3/screenshots/adventure-setup.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.3/screenshots/adventure-setup.png" alt="Old New adventure screen with a static sprite, Bonus None and Challenges Standard" width="640"></a></td>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/adventure-setup.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/adventure-setup.png" alt="New adventure with a character preview, Wooden Shield bonus, the Second Quest preset with its level meter and icons, and Begin adventure" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.3/screenshots/adventure-setup.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.3/screenshots/adventure-setup.png" alt="Old New adventure screen with a static sprite, Bonus None and Challenges Standard" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/adventure-setup.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/adventure-setup.png" alt="New adventure with a character preview, Wooden Shield bonus, the Second Quest preset with its level meter and icons, and Begin adventure" width="640"></a></td>
 </tr>
 </table>
 
@@ -1440,8 +1440,8 @@ Every menu outside gameplay is rebuilt in one consistent style, with description
 <th width="50%">v1.8.0</th>
 </tr>
 <tr>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.3/screenshots/pause.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.3/screenshots/pause.png" alt="Old grey pause menu with Resume Game, New Game, Options and two quit options" width="640"></a></td>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/pause.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/pause.png" alt="New pause menu with a run summary, a divider above the destructive options and the Save Tent warning" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.3/screenshots/pause.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.3/screenshots/pause.png" alt="Old grey pause menu with Resume Game, New Game, Options and two quit options" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/pause.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/pause.png" alt="New pause menu with a run summary, a divider above the destructive options and the Save Tent warning" width="640"></a></td>
 </tr>
 </table>
 
@@ -1455,8 +1455,8 @@ Every menu outside gameplay is rebuilt in one consistent style, with description
 
 <table>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/options.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/options.png" alt="Options with Game, Display, Audio, Controls and About tabs, volume bars and a description line" width="640"></a></td>
-<td width="50%"><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/controls.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/controls.png" alt="Gamepad remapping grouped by Combat and World, with two changed actions marked and the default shown" width="640"></a></td>
+<td width="50%"><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/options.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/options.png" alt="Options with Game, Display, Audio, Controls and About tabs, volume bars and a description line" width="640"></a></td>
+<td width="50%"><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/controls.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/controls.png" alt="Gamepad remapping grouped by Combat and World, with two changed actions marked and the default shown" width="640"></a></td>
 </tr>
 </table>
 
@@ -1466,7 +1466,7 @@ Every menu outside gameplay is rebuilt in one consistent style, with description
 - Details replaces Manage. It shows the current run, lifetime records with the best time highlighted, and Play, Rename and Delete player.
 - Deleting a player opens a dialog that starts on Cancel and names the run it erases. Rename shows a letter counter; L erases a letter and R adds a space.
 
-<a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/players.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/players.png" alt="Players as cards with character, floor, play time, challenge level, hearts, wins and deaths, and a New player card" width="640"></a>
+<a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/players.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.8.0/docs/screenshots/players.png" alt="Players as cards with character, floor, play time, challenge level, hearts, wins and deaths, and a New player card" width="640"></a>
 
 ### Fixed
 
@@ -1474,15 +1474,15 @@ Every menu outside gameplay is rebuilt in one consistent style, with description
 
 Unedited Nova captures from test saves. Existing saves and remapped controls remain compatible.
 
-Validation: 39 unit tests and 1,704 device assertions passed. The [testing guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.8.0/docs/TESTING.md#nova-runtime-suite) records a separate, pre-existing native shutdown fault after test completion.
+Validation: 39 unit tests and 1,704 device assertions passed. The [testing guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.8.0/docs/TESTING.md#nova-runtime-suite) records a separate, pre-existing native shutdown fault after test completion.
 
 From v1.7.3, choose **Options > About > Updates** from the adventure menu. From v1.6.0 through v1.7.2, run the **Nova patch installer ZIP** under Assets once.
 
-For a fresh installation, follow the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.8.0/README.md#install-on-the-nova).
+For a fresh installation, follow the [installation guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.8.0/README.md#install-on-the-nova).
 
-[Changes from v1.7.3](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.7.3...v1.8.0).
+[Changes from v1.7.3](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.7.3...v1.8.0).
 
-## [1.7.3](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.7.3) - 2026-09-22
+## [1.7.3](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.7.3) - 2026-09-22
 
 In-game updates install again.
 
@@ -1492,15 +1492,15 @@ In-game updates install again.
 
 ### Updating from v1.6.0 through v1.7.2
 
-The update step uses the check from the installed version, so **Options > Updates** cannot install this release. Install it once with the **Nova patch installer ZIP** under Assets, following the [update instructions](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.7.3/README.md#install-on-the-nova). Later releases will install from the adventure menu. The game itself is unchanged from v1.7.2. Existing saves remain compatible.
+The update step uses the check from the installed version, so **Options > Updates** cannot install this release. Install it once with the **Nova patch installer ZIP** under Assets, following the [update instructions](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.7.3/README.md#install-on-the-nova). Later releases will install from the adventure menu. The game itself is unchanged from v1.7.2. Existing saves remain compatible.
 
 Validation: 39 unit tests passed. On the Nova, the update step installed a release while a controller helper with the game's arguments was running, and preserved saves.
 
-For a fresh installation, follow the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.7.3/README.md#install-on-the-nova).
+For a fresh installation, follow the [installation guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.7.3/README.md#install-on-the-nova).
 
-[Changes from v1.7.2](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.7.2...v1.7.3).
+[Changes from v1.7.2](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.7.2...v1.7.3).
 
-## [1.7.2](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.7.2) - 2026-09-21
+## [1.7.2](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.7.2) - 2026-09-21
 
 Menu hints now match the compact gameplay HUD.
 
@@ -1518,22 +1518,22 @@ Menu hints now match the compact gameplay HUD.
 <th width="50%">v1.7.2</th>
 </tr>
 <tr>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/inventory.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/inventory.png" alt="Bag inventory with larger shoulder glyphs and action hints" width="640"></a></td>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.2/screenshots/inventory.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.2/screenshots/inventory.png" alt="Bag inventory with compact shoulder glyphs and action hints at the gameplay HUD scale" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/inventory.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/inventory.png" alt="Bag inventory with larger shoulder glyphs and action hints" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.2/screenshots/inventory.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.2/screenshots/inventory.png" alt="Bag inventory with compact shoulder glyphs and action hints at the gameplay HUD scale" width="640"></a></td>
 </tr>
 </table>
 
 Unedited Nova captures from test saves. Existing saves remain compatible.
 
-Validation: 38 unit tests and 1,535 device assertions passed. The [testing guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.7.2/TESTING.md#nova-runtime-suite) records a separate, pre-existing native shutdown fault after test completion.
+Validation: 38 unit tests and 1,535 device assertions passed. The [testing guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.7.2/TESTING.md#nova-runtime-suite) records a separate, pre-existing native shutdown fault after test completion.
 
-Run the **Nova patch installer ZIP** under Assets. **Options > Updates** cannot install this release; [v1.7.3](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.7.3) fixes in-game updates.
+Run the **Nova patch installer ZIP** under Assets. **Options > Updates** cannot install this release; [v1.7.3](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.7.3) fixes in-game updates.
 
-For a fresh installation, follow the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.7.2/README.md#install-on-the-nova).
+For a fresh installation, follow the [installation guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.7.2/README.md#install-on-the-nova).
 
-[Changes from v1.7.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.7.1...v1.7.2).
+[Changes from v1.7.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.7.1...v1.7.2).
 
-## [1.7.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.7.1) - 2026-09-21
+## [1.7.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.7.1) - 2026-09-21
 
 More room for the dungeon, smoother interaction hints, and a CRT-Lottes effect tuned for the Nova.
 
@@ -1555,8 +1555,8 @@ More room for the dungeon, smoother interaction hints, and a CRT-Lottes effect t
 <th width="50%">CRT-Lottes</th>
 </tr>
 <tr>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/crt-before.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/crt-before.png" alt="Previous CRT effect with prominent horizontal lines" width="640"></a></td>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/crt-after.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/crt-after.png" alt="CRT-Lottes with a phosphor grille, soft bloom and a crisp HUD" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/crt-before.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/crt-before.png" alt="Previous CRT effect with prominent horizontal lines" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/crt-after.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/crt-after.png" alt="CRT-Lottes with a phosphor grille, soft bloom and a crisp HUD" width="640"></a></td>
 </tr>
 </table>
 
@@ -1570,8 +1570,8 @@ Both captures use the compact HUD to isolate the shader change. Open an image at
 <th width="50%">In the inventory</th>
 </tr>
 <tr>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/playfield.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/playfield.png" alt="Compact HUD leaves more of the village visible, with CRT disabled" width="640"></a></td>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/inventory.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/inventory.png" alt="Bag inventory beneath the compact HUD, with controller hints below the frame" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/playfield.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/playfield.png" alt="Compact HUD leaves more of the village visible, with CRT disabled" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/inventory.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.1/screenshots/inventory.png" alt="Bag inventory beneath the compact HUD, with controller hints below the frame" width="640"></a></td>
 </tr>
 </table>
 
@@ -1581,13 +1581,13 @@ Unedited Nova screenshots from test saves.
 
 Choose **Options > Updates** from the adventure menu, or download the **Nova patch installer ZIP** under Assets. Existing saves remain compatible.
 
-For a fresh installation, follow the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.7.1/README.md#install-on-the-nova).
+For a fresh installation, follow the [installation guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.7.1/README.md#install-on-the-nova).
 
 Validation: 38 unit tests and 1,498 device assertions passed. The Nova test scene ran at 60 fps with CRT both enabled and disabled.
 
-[Changes from v1.7.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.7.0...v1.7.1).
+[Changes from v1.7.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.7.0...v1.7.1).
 
-## [1.7.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.7.0) - 2026-09-21
+## [1.7.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.7.0) - 2026-09-21
 
 Take a break on floor 6: the village arcade has a claw machine, and the pub has Mothula's Money.
 
@@ -1610,8 +1610,8 @@ Reach the village after the sewers on **floor 5**. Enter the arcade and inspect 
 <th width="50%">Pub: Mothula's Money</th>
 </tr>
 <tr>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.0/screenshots/village-claw.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.0/screenshots/village-claw.png" alt="Link playing the original claw cabinet, with Grab A and Close B hints" width="640"></a></td>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.0/screenshots/village-slots.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.7.0/screenshots/village-slots.png" alt="Mothula's Money with three reels, payout symbols, balance, bet and controller hints" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.0/screenshots/village-claw.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.0/screenshots/village-claw.png" alt="Link playing the original claw cabinet, with Grab A and Close B hints" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.0/screenshots/village-slots.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.7.0/screenshots/village-slots.png" alt="Mothula's Money with three reels, payout symbols, balance, bet and controller hints" width="640"></a></td>
 </tr>
 </table>
 
@@ -1623,13 +1623,13 @@ If you already installed v1.7.0, rerun the replacement patch installer ZIP under
 
 From an earlier version, choose **Options > Updates** from the adventure menu or run the installer.
 
-For a fresh installation, follow the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.7.0/README.md#install-on-the-nova).
+For a fresh installation, follow the [installation guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.7.0/README.md#install-on-the-nova).
 
 Validation includes 38 unit tests, 1,349 device assertions, both buildings' entry and exit paths, and physical playtesting on the Nova.
 
-[Changes from v1.6.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.6.1...v1.7.0).
+[Changes from v1.6.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.6.1...v1.7.0).
 
-## [1.6.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.6.1) - 2026-09-20
+## [1.6.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.6.1) - 2026-09-20
 
 Continue your adventure in one press, with a simpler start menu and clearer controls throughout the game.
 
@@ -1652,8 +1652,8 @@ Continue your adventure in one press, with a simpler start menu and clearer cont
 <table>
 <tr><th width="50%">Before · v1.6.0</th> <th width="50%">After · v1.6.1</th></tr>
 <tr>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.6.0/screenshots/profile.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.6.0/screenshots/profile.png" alt="Player Select in v1.6.0, with five save slots and Updates" width="640"></a></td>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.6.1/screenshots/profile.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.6.1/screenshots/profile.png" alt="Adventure menu in v1.6.1, with LINK and Floor 5 beneath Continue" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.6.0/screenshots/profile.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.6.0/screenshots/profile.png" alt="Player Select in v1.6.0, with five save slots and Updates" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.6.1/screenshots/profile.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.6.1/screenshots/profile.png" alt="Adventure menu in v1.6.1, with LINK and Floor 5 beneath Continue" width="640"></a></td>
 </tr>
 </table>
 
@@ -1662,8 +1662,8 @@ Continue your adventure in one press, with a simpler start menu and clearer cont
 <table>
 <tr><th width="50%">Before · v1.6.0</th> <th width="50%">After · v1.6.1</th></tr>
 <tr>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.6.0/screenshots/inventory.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.6.0/screenshots/inventory.png" alt="Inventory in v1.6.0, with colored button hints inside the frame" width="640"></a></td>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.6.1/screenshots/inventory.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.6.1/screenshots/inventory.png" alt="Inventory in v1.6.1, with Switch 2 hints below the frame and L/R beside the heading" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.6.0/screenshots/inventory.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.6.0/screenshots/inventory.png" alt="Inventory in v1.6.0, with colored button hints inside the frame" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.6.1/screenshots/inventory.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.6.1/screenshots/inventory.png" alt="Inventory in v1.6.1, with Switch 2 hints below the frame and L/R beside the heading" width="640"></a></td>
 </tr>
 </table>
 
@@ -1672,8 +1672,8 @@ Continue your adventure in one press, with a simpler start menu and clearer cont
 <table>
 <tr><th width="50%">Before · v1.6.0</th> <th width="50%">After · v1.6.1</th></tr>
 <tr>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.6.0/screenshots/playfield.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.6.0/screenshots/playfield.png" alt="Gameplay in v1.6.0, with only a Status hint" width="640"></a></td>
-<td><a href="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.6.1/screenshots/interaction.png"><img src="https://raw.githubusercontent.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/v1.6.1/screenshots/interaction.png" alt="Gameplay in v1.6.1, with Talk and its mapped A button beside Status" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.6.0/screenshots/playfield.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.6.0/screenshots/playfield.png" alt="Gameplay in v1.6.0, with only a Status hint" width="640"></a></td>
+<td><a href="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.6.1/screenshots/interaction.png"><img src="https://raw.githubusercontent.com/saschb2b/Dungeons-of-Infinity-and-Beyond/v1.6.1/screenshots/interaction.png" alt="Gameplay in v1.6.1, with Talk and its mapped A button beside Status" width="640"></a></td>
 </tr>
 </table>
 
@@ -1683,11 +1683,11 @@ Screenshots are unedited captures from a Nova, using test saves. Select an image
 
 On v1.6.0, open **Updates** from Player Select. After this update, it lives under **Options > Updates**. The installer preserves saves and migration backups.
 
-For a fresh installation or an older version, use the patch installer ZIP under Assets and follow the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.6.1/README.md#install-on-the-nova).
+For a fresh installation or an older version, use the patch installer ZIP under Assets and follow the [installation guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.6.1/README.md#install-on-the-nova).
 
-[Changes from v1.6.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.6.0...v1.6.1).
+[Changes from v1.6.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.6.0...v1.6.1).
 
-## [1.6.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.6.0) - 2026-09-20
+## [1.6.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.6.0) - 2026-09-20
 
 ### Added
 
@@ -1699,11 +1699,11 @@ For a fresh installation or an older version, use the patch installer ZIP under 
 - Rework Player Select around a spacious Zelda-style frame, original character sprites, and saved hearts and floor. Keep all five profiles visible, with Updates and Exit below them and button hints clear of the frame.
 - Give Updates the same frame position, title panel, and button-hint row as Player Select. Show more release notes per page.
 
-The installer preserves existing saves and migration backups. Install this release once to get the in-game updater. Follow the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.6.0/README.md#install-on-the-nova).
+The installer preserves existing saves and migration backups. Install this release once to get the in-game updater. Follow the [installation guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.6.0/README.md#install-on-the-nova).
 
-[Changes from v1.5.3](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.5.3...v1.6.0).
+[Changes from v1.5.3](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.5.3...v1.6.0).
 
-## [1.5.3](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.5.3) - 2026-09-20
+## [1.5.3](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.5.3) - 2026-09-20
 
 ### Fixed
 
@@ -1715,11 +1715,11 @@ The installer preserves existing saves and migration backups. Install this relea
 - Restore B for the sword and A for interactions on the Nova by correcting PortMaster's A/B translation. Menus use A to confirm and B to close, with matching glyphs and Controls labels.
 - Close shop dialogs with B or Escape without buying or consuming a coupon. Consume the opening press so it cannot also act inside the dialog.
 
-The installer preserves existing saves and migration backups. Follow the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.5.3/README.md#install-on-the-nova) to update.
+The installer preserves existing saves and migration backups. Follow the [installation guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.5.3/README.md#install-on-the-nova) to update.
 
-[Changes from v1.5.2](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.5.2...v1.5.3).
+[Changes from v1.5.2](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.5.2...v1.5.3).
 
-## [1.5.2](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.5.2) - 2026-09-19
+## [1.5.2](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.5.2) - 2026-09-19
 
 ### Changed
 
@@ -1737,19 +1737,19 @@ The installer preserves existing saves and migration backups. Follow the [instal
 - Keep all remapping rows inside the Controls window, including keyboard directions and the two bag controls.
 - Split large migrated inventories across additional overflow pages so every retained item remains reachable in the compact layout.
 
-The installer preserves existing saves and migration backups. Follow the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.5.2/README.md#install-on-the-nova) to update.
+The installer preserves existing saves and migration backups. Follow the [installation guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.5.2/README.md#install-on-the-nova) to update.
 
-[Changes from v1.5.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.5.1...v1.5.2).
+[Changes from v1.5.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.5.1...v1.5.2).
 
-## [1.5.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.5.1) - 2026-09-19
+## [1.5.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.5.1) - 2026-09-19
 
 ### Changed
 
 - Rename the right-stick hint from PANELS to STATUS to describe the equipment, stats, map, and dungeon progress it reveals.
 
-[Changes from v1.5.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.5.0...v1.5.1).
+[Changes from v1.5.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.5.0...v1.5.1).
 
-## [1.5.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.5.0) - 2026-09-19
+## [1.5.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.5.0) - 2026-09-19
 
 ### Added
 
@@ -1763,13 +1763,13 @@ The installer preserves existing saves and migration backups. Follow the [instal
 - Rod capacities to the recovered values: 20, 16, 16, 16, 12, and 12 charges. Existing rods retain excess charges until spent.
 - The installer creates `save-backups/before-content-v3.zip` before this content upgrade. Existing saves and earlier backups remain intact.
 
-This remains a 1.1.6 backport. Arcade games, the new prisoner, seasonal decorations, and character customization remain unported. See the [backport audit](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.5.0/BACKPORTS.md) for adaptations and coverage.
+This remains a 1.1.6 backport. Arcade games, the new prisoner, seasonal decorations, and character customization remain unported. See the [backport audit](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.5.0/BACKPORTS.md) for adaptations and coverage.
 
-Follow the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.5.0/README.md#install-on-the-nova) to install or update.
+Follow the [installation guide](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.5.0/README.md#install-on-the-nova) to install or update.
 
-[Changes from v1.4.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.4.1...v1.5.0).
+[Changes from v1.4.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.4.1...v1.5.0).
 
-## [1.4.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.4.1) - 2026-09-19
+## [1.4.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.4.1) - 2026-09-19
 
 ### Fixed
 
@@ -1780,9 +1780,9 @@ Follow the [installation guide](https://github.com/saschb2b/The-Legend-of-Zelda-
 
 Updates from v1.4.0 migrate candle ownership automatically. Regression tests cover dropping, pickup, lighting, and save/load.
 
-[Changes from v1.4.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.4.0...v1.4.1).
+[Changes from v1.4.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.4.0...v1.4.1).
 
-## [1.4.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.4.0) - 2026-09-19
+## [1.4.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.4.0) - 2026-09-19
 
 ### Added
 
@@ -1800,14 +1800,14 @@ Updates from v1.4.0 migrate candle ownership automatically. Regression tests cov
 
 ### Changed
 
-- Rod boss damage and charge limits, and fairy-orb contents. Some values in this release are patch adaptations, documented in the [audit](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/v1.4.0/BACKPORTS.md).
+- Rod boss damage and charge limits, and fairy-orb contents. Some values in this release are patch adaptations, documented in the [audit](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/v1.4.0/BACKPORTS.md).
 - Existing inventory migrates into the new compartments. Excess items stay accessible on an overflow page.
 
 The installer creates `save-backups/before-inventory-v1.zip` before migration. Keep it to restore saves when returning to an earlier inventory format.
 
-[Changes from v1.3.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.3.0...v1.4.0).
+[Changes from v1.3.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.3.0...v1.4.0).
 
-## [1.3.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.3.0) - 2026-09-19
+## [1.3.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.3.0) - 2026-09-19
 
 ### Added
 
@@ -1820,9 +1820,9 @@ The installer creates `save-backups/before-inventory-v1.zip` before migration. K
 - Medusas and cannons firing while frozen, stoned, or paused. Attacks resume after the status ends.
 - Pikits stealing items while Link falls into a pit or over an edge.
 
-[Changes from v1.2.2](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.2.2...v1.3.0).
+[Changes from v1.2.2](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.2.2...v1.3.0).
 
-## [1.2.2](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.2.2) - 2026-09-19
+## [1.2.2](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.2.2) - 2026-09-19
 
 ### Fixed
 
@@ -1830,17 +1830,17 @@ The installer creates `save-backups/before-inventory-v1.zip` before migration. K
 - Magic-meter proportions and stepped caps, while retaining four-digit rupees and the separate key counter.
 - The unreadable right-stick hint. It uses the icon pack's explicit R3 glyph at screen resolution, including with CRT enabled.
 
-[Changes from v1.2.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.2.1...v1.2.2).
+[Changes from v1.2.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.2.1...v1.2.2).
 
-## [1.2.1](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.2.1) - 2026-09-19
+## [1.2.1](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.2.1) - 2026-09-19
 
 ### Added
 
 - A bottom-right stick-click hint labelled PANELS while the side panels are hidden. Opening panels or menus hides the hint.
 
-[Changes from v1.2.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.2.0...v1.2.1).
+[Changes from v1.2.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.2.0...v1.2.1).
 
-## [1.2.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.2.0) - 2026-09-19
+## [1.2.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.2.0) - 2026-09-19
 
 ### Added
 
@@ -1852,9 +1852,9 @@ The installer creates `save-backups/before-inventory-v1.zip` before migration. K
 - Smaller side panels below the HUD, containing equipment, attack/defence, the minimap, and dungeon progress. The panels omit duplicate metrics.
 - Menus and dialogue hide both HUD layers. The CRT effect includes the HUD.
 
-[Changes from v1.1.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.1.0...v1.2.0).
+[Changes from v1.1.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.1.0...v1.2.0).
 
-## [1.1.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.1.0) - 2026-09-19
+## [1.1.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.1.0) - 2026-09-19
 
 ### Fixed
 
@@ -1865,10 +1865,10 @@ The installer creates `save-backups/before-inventory-v1.zip` before migration. K
 
 - Distribution to a patch-only installer. It downloads the official PortMaster package, verifies checksums, and applies the patch locally.
 
-[Changes from v1.0.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/compare/v1.0.0...v1.1.0).
+[Changes from v1.0.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/compare/v1.0.0...v1.1.0).
 
-## [1.0.0](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/tag/v1.0.0) - 2026-09-19
+## [1.0.0](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/tag/v1.0.0) - 2026-09-19
 
 Initial Nova 4:3 gameplay layout, hidden-by-default overlay panels, right-stick toggle, CRT composition, and Select + Start exit.
 
-The original bundled download was withdrawn. Use the [latest patch-only installer](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases/latest).
+The original bundled download was withdrawn. Use the [latest patch-only installer](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases/latest).

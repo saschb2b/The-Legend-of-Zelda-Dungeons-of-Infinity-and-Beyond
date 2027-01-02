@@ -128,7 +128,7 @@ class ProofTests(unittest.TestCase):
         self.assertEqual(missing(with_proof(''), files=['docs/GUIDE.md', 'tools/beyond.py']), ['Proof'])
 
     def test_where_pictures_may_lie(self):
-        commit, page = '0123456789abcdef0123456789abcdef01234567', 'The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond'
+        commit, page = '0123456789abcdef0123456789abcdef01234567', 'Dungeons-of-Infinity-and-Beyond'
         for address, is_right in (
                 (PICTURE, True),
                 (f'https://raw.githubusercontent.com/{script.OURS}/{commit}/prs/pots/pots.jpg', True),

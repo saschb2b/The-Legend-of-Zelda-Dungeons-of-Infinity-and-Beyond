@@ -5,9 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for thinking along. Is something broken or does it look wrong? Then take [the other form](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/issues/new?template=bug.yml).
+        Thank you for thinking along. Is something broken or does it look wrong? Then take [the other form](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/issues/new?template=bug.yml).
 
-        Would you like to make it yourself? Say so here, and wait for an answer before you begin. [Taking part](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/blob/main/CONTRIBUTING.md#what-needs-a-word-before) says why.
+        Would you like to make it yourself? Say so here, and wait for an answer before you begin. [Taking part](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/blob/main/CONTRIBUTING.md#what-needs-a-word-before) says why.
   - type: textarea
     id: wish
     attributes:
@@ -39,6 +39,6 @@ body:
     id: example
     attributes:
       label: Is there something like it already?
-      description: In the original Dungeons of Infinity, or in a Zelda game. Describe it in words, please without files or pictures from it.
+      description: Have you seen it in Dungeons of Infinity or another game? Describe it in words. Please leave out files and pictures from other games.
     validations:
       required: false

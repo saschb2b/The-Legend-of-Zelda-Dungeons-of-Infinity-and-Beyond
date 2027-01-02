@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-OURS = 'saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond'
+OURS = 'saschb2b/Dungeons-of-Infinity-and-Beyond'
 OWN = ("This is my own work. Nothing in it is generated art, comes from another player or editor for GameMaker games, from a decompiled game, "
        "or from Nintendo's files.")
 TERMS = ("It comes under this project's licence, the GPL-3.0, so everybody may use and change it. The owner of the project may also publish it under other terms, "

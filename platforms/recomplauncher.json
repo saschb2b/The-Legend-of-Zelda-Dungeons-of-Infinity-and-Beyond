@@ -2,7 +2,7 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "name": "Dungeons of Infinity and Beyond",
-  "repo": "saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond",
+  "repo": "saschb2b/Dungeons-of-Infinity-and-Beyond",
   "start": {
     "program": [
       "Dungeons of Infinity and Beyond.exe",

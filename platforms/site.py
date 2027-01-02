@@ -24,7 +24,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / 'engine/tools')]
 import translations  # noqa: E402
 from platforms import build  # noqa: E402
 
-RELEASES = 'https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases'
+RELEASES = 'https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases'
 COLOUR = 'e0a93b'
 SHOTS = ('village-deep', 'forest-deep', 'shot-temple', 'shot-shop', 'mines-deep')
 
@@ -44,8 +44,8 @@ def source(version, app, day):
         'name': build.TITLE, 'identifier': build.PACKAGE + '.source', 'subtitle': 'A new dungeon every run', 'iconURL': icon, 'headerURL': build.HOME + 'media/share.jpg',
         'website': build.HOME, 'tintColor': COLOUR, 'featuredApps': [build.PACKAGE], 'news': [], 'apps': [{
             'name': build.TITLE, 'bundleIdentifier': build.PACKAGE, 'developerName': 'saschb2b', 'subtitle': 'A new dungeon every run', 'category': 'games',
-            'localizedDescription': 'A fan-made roguelike with a new dungeon every run, drawn in HD-2D. The first start gets the original game by Justin Bohemier from PortMaster '
-                                    '(46 MB), after that it needs no network. With buttons on the glass or a controller. Free and open source, and not affiliated with Nintendo.',
+            'localizedDescription': 'An HD-2D roguelike with a new dungeon every run. The first launch downloads Justin Bohemier’s original game from PortMaster '
+                                    '(46 MB). Then you can play offline with touch controls or a controller. An independent fan project with free, open-source code.',
             'iconURL': icon, 'tintColor': COLOUR, 'screenshots': [{'imageURL': f'{build.HOME}media/{shot}.webp', 'width': 1280, 'height': 960} for shot in SHOTS],
             'versions': [newest], 'appPermissions': {'entitlements': [], 'privacy': privacy},
             'version': version, 'versionDate': day, 'versionDescription': newest['localizedDescription'], 'downloadURL': newest['downloadURL'], 'size': newest['size']}]}

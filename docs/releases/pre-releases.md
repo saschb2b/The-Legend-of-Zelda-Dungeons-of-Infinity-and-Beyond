@@ -2,7 +2,7 @@
 
 Seven betas led to version 3.0. If you played one, you can carry on with the same adventure in the full release.
 
-**[Playing on your system](../PLATFORMS.md)** says which file is yours, what to do the first time and where your saves lie. All files are below the text of the [release](https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/releases). In the browser you [play](https://saschb2b.github.io/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond/play/) the newest one.
+**[Playing on your system](../PLATFORMS.md)** says which file is yours, what to do the first time and where your saves lie. All files are below the text of the [release](https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond/releases). In the browser you [play](https://saschb2b.github.io/Dungeons-of-Infinity-and-Beyond/play/) the newest one.
 
 The one for the Nintendo Switch has only been tried in an emulator so far. If you play it on a console, tell us how it went.
 

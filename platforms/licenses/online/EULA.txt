@@ -3,7 +3,7 @@ DUNGEONS OF INFINITY AND BEYOND - END USER LICENSE AGREEMENT
 Last updated: 28 December 2026
 
 This agreement is between you and the Dungeons of Infinity and Beyond project
-(https://github.com/saschb2b/The-Legend-of-Zelda-Dungeons-of-Infinity-and-Beyond). It covers the program and everything
+(https://github.com/saschb2b/Dungeons-of-Infinity-and-Beyond). It covers the program and everything
 distributed with it (the "Software"). By installing, copying or running the Software you agree to it. If you do not
 agree, do not install or run the Software.
 
