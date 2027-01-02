@@ -162,18 +162,18 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
     case Act::kSale:
     case Act::kChest:
     case Act::kDrop: {
+        // Stock and price are personal: what somebody owns, a coupon or a curse changes both. Rupees also
+        // come out of chests, where nobody asks the host. So only the player's own game knows what it can pay.
         if (hero.claims.count(claim) || !action.quantity || action.quantity > 9999 || action.item > 65535 ||
-            action.cost > hero.purse || (action.kind != Act::kSale && action.cost)) return false;
-        const auto offer = offers.emplace(claim, Offer{action.item, action.quantity, action.cost}).first->second;
-        if (offer.item != action.item || offer.quantity != action.quantity || offer.cost != action.cost) return false;
-        // A shop has personal stock, but each accepted ordinary key goes on the floor ring.
-        const bool key = action.kind == Act::kSale && (offer.item & 255u) == 20;  // ItemClass.Key
-        if (!key && offer.item != 40 && hero.bag[offer.item] > 65535 - offer.quantity) return false;
+            (action.kind != Act::kSale && action.cost)) return false;
+        // Each ordinary key that somebody buys goes on the floor ring.
+        const bool key = action.kind == Act::kSale && (action.item & 255u) == 20;  // ItemClass.Key
+        if (!key && action.item != 40 && hero.bag[action.item] > 65535 - action.quantity) return false;
         hero.claims.insert(claim);
-        hero.purse -= offer.cost;
+        hero.purse -= std::min(hero.purse, action.cost);
         if (key) ++keys[floor];
-        else if (offer.item == 40) hero.purse += offer.quantity;  // ItemClass.Rupee
-        else hero.bag[offer.item] += offer.quantity;
+        else if (action.item == 40) hero.purse += action.quantity;  // ItemClass.Rupee
+        else hero.bag[action.item] += action.quantity;
         return true;
     }
     case Act::kTorch:
