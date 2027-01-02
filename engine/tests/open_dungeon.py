@@ -27,8 +27,11 @@ def pickup_commands(host):
     rows = ['1 day 5 10', '1 call NovaOpen_Fixture 0 1 0', '12 play 0', '160 floor 3',
             '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1',
             '423 rules sees bag.Key bag.Rupee oHUD.AddRupees bag.Heart #oItem_Rupee #oItem_Heart '
-            'oItem_Treasure.image_index #oItem_Key #oKeyBlock',
+            'oItem_Treasure.image_index #oItem_Key #oKeyBlock' + (' oEnemy_Popo.ItemHolding oPot.ContentsObj' if host else ''),
             f'{chest} spawn oItem_Treasure 0 -10', f'{chest + 1} set oItem_Treasure ContentsObj 20',
+            # Where the founder is the same key may lie elsewhere: under an enemy, in a pot and on the floor
+            *(['424 rules probe oEnemy_Popo -70 -40', '425 set oEnemy_Popo ItemHolding 20', '424 rules pot 70 -40', '425 set oPot ContentsObj 20',
+               '424 rules thing Key -70 40 1'] if host else []),
             '965 place 128 144 1', '970 spawn oKeyBlock 0 16', '971 set oKeyBlock RoomIndex 4',
             '1095 doors 2', f'{1370 if host else 1185} rules sees nothing',
             # End the guest first so the founder need not hand off to a departing player.
@@ -59,6 +62,9 @@ def check_pickups(name, log):
     assert all(row[chest] in '-0.0000' for step, row in seen.items() if step < first), name
     assert int(at[505][flying]) == int(guest) and at[600][flying] == '0', 'only the opener holds up the key'
     assert float(at[600][chest]) == 1 and float(at[600][keys]) == 1, (name, 'one shared chest key')
+    if not guest:
+        lies = [[float(word) for word in (row[flying], *row[block + 1:])] for row in (seen[first - 1], at[505])]
+        assert lies == [[1, 20, 20], [0, -1, -1]], ('the key that lies elsewhere goes as soon as somebody has it', lies)
     assert all(float(at[t][keys]) == 1 for t in range(465, 720)), 'the animation must not add another key'
     assert float(at[650][purse]) == (60 if guest else 0), 'replaying the same drop must not pay twice'
     assert float(at[650][hearts]) == (14 if guest else 16), 'damage before healing'
