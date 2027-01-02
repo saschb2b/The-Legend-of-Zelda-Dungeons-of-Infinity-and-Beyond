@@ -23,6 +23,7 @@ constexpr unsigned kPatience = 2 * kSecond;
 constexpr unsigned kRecovery = 60 * kSecond;
 constexpr unsigned kPacket = 1100;
 constexpr unsigned kCopy = 1024 * 1024;
+constexpr unsigned kBlows = 16;  // what one request can tell of a fight
 constexpr const char* kRows[] = {"Rain", "Ember", "Frost"};
 
 struct Member {
@@ -70,9 +71,13 @@ struct Pose {
 // game with what a shop offers there, and with what is in the purse. `stood` is where the player
 // was when he asked, in the same numbers as a spot. When it gets here he has walked on.
 enum class Act : uint32_t { kBreach, kKey, kDoor, kChest, kSale, kDrop, kTorch, kHit, kClear, kArena, kWon, kFall, kHelp, kFinish, kCount };
+struct Blow {
+    uint32_t spot = 0, energy = 0, loss = 0;
+};
 struct Action {
     Act kind = Act::kBreach;
     uint32_t number = 0, room = 0, spot = 0, item = 0, quantity = 0, cost = 0, stood = 0;
+    std::vector<Blow> more;  // a sword that swings round hits several at once
 };
 
 struct Hero {
@@ -116,6 +121,7 @@ struct Run {
 
 private:
     bool perform(Id who, Hero& hero, const Action& action);
+    bool strike(Room& room, uint32_t arena, const Blow& blow);
     void part(Id who);
     void settle(uint32_t arena);
     void forget(uint32_t arena);

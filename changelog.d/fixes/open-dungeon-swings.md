@@ -1,0 +1,1 @@
+- **Friends in an open dungeon feel all your blows at once.** Whoever hit several enemies with one swing told the others of one after the other. In a busy fight an enemy that had long fallen for you could stand there for them for seconds.
