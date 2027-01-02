@@ -11,6 +11,11 @@
 #include <utility>
 
 #include "core/zip.h"
+#if defined(__3DS__) && defined(BEYOND_SDL_FLAT)
+#include "core/deflate.h"
+#include "core/png_rows.h"
+#include "core/unzip_stream.h"
+#endif
 
 namespace beyond {
 namespace {
@@ -110,13 +115,7 @@ bool read_png_size(Bytes file, int& width, int& height) {
     return true;
 }
 
-bool read_png(Bytes file, Pixels& picture) {
-    Header header;
-    if (!read_header(file, header)) return false;
-    Colour palette[256];
-    uint16_t transparent[3] = {256, 256, 256};
-    Bytes packed;
-    std::vector<uint8_t> joined;  // if there are several IDAT chunks
+static bool read_chunks(Bytes file, const Header& header, Colour* palette, uint16_t* transparent, Bytes& packed, std::vector<uint8_t>& joined) {
     for (size_t at = 33;;) {
         const size_t size = big_u32(file, at);
         const uint32_t name = big_u32(file, at + 4);
@@ -148,6 +147,60 @@ bool read_png(Bytes file, Pixels& picture) {
         at += 12 + size;
     }
 
+    return true;
+}
+
+#if defined(__3DS__) && defined(BEYOND_SDL_FLAT)
+bool read_png_rows(Bytes file, int width, int height, void* target, bool (*take)(void*, int, Bytes)) {
+    Header header;
+    if (!read_header(file, header) || header.width != width || header.height != height) return false;
+    Colour palette[256];
+    uint16_t transparent[3] = {256, 256, 256};
+    Bytes packed;
+    std::vector<uint8_t> joined;
+    if (!read_chunks(file, header, palette, transparent, packed, joined) || packed.size < 6) return false;
+    // UnzipStream takes raw DEFLATE. Check the surrounding zlib header and checksum as unzip does.
+    const int method = packed.u8(0), flags = packed.u8(1);
+    if ((method & 15) != 8 || method >> 4 > 7 || (method << 8 | flags) % 31 || (flags & 0x20)) return false;
+    Bytes input = packed.part(2, packed.size - 6);
+    UnzipStream stream(input.size);
+    const size_t across = static_cast<size_t>(width), step = channels(header.type), stride = across * step;
+    std::vector<uint8_t> row(stride + 1), above(stride + 1), converted(header.type == kRgba ? 0 : across * 4);
+    int y = 0;
+    size_t used = 0;
+    uint32_t sum = 1;
+    while (!stream.ended()) {
+        Bytes piece = stream.next(input);
+        if (stream.damaged() || (!piece.size && !stream.ended())) return false;
+        sum = deflate::adler32(piece, sum);
+        while (piece.size) {
+            if (y == height) return false;
+            const size_t count = std::min(row.size() - used, piece.size);
+            memcpy(row.data() + used, piece.data, count);
+            piece = piece.part(count, piece.size);
+            used += count;
+            if (used < row.size()) continue;
+            uint8_t* here = row.data() + 1;
+            if (!unfilter(row[0], here, above.data() + 1, stride, step)) return false;
+            if (!converted.empty()) convert(header.type, here, converted.data(), across, palette, transparent);
+            if (!take(target, y, {converted.empty() ? here : converted.data(), across * 4})) return false;
+            above.swap(row);
+            ++y;
+            used = 0;
+        }
+    }
+    return y == height && used == 0 && sum == big_u32(packed, packed.size - 4);
+}
+#endif
+
+bool read_png(Bytes file, Pixels& picture) {
+    Header header;
+    if (!read_header(file, header)) return false;
+    Colour palette[256];
+    uint16_t transparent[3] = {256, 256, 256};
+    Bytes packed;
+    std::vector<uint8_t> joined;
+    if (!read_chunks(file, header, palette, transparent, packed, joined)) return false;
     const size_t width = static_cast<size_t>(header.width), height = static_cast<size_t>(header.height);
     const size_t step = channels(header.type), row = width * step;
     std::vector<uint8_t> values;

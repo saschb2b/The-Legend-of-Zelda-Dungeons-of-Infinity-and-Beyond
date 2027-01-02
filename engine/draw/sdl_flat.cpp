@@ -8,6 +8,7 @@
 #include <new>
 
 #include "core/log.h"
+#include "core/png_rows.h"
 #include "draw/sdl_parchment.h"
 #if defined(BEYOND_CTR_GRAPHICS)
 #include "../platforms/3ds/accelerator.h"
@@ -358,6 +359,11 @@ uint32_t SdlFlat::colours(uint32_t source, uint32_t table, const std::array<floa
 }
 
 #if defined(__3DS__)
+void SdlFlat::stream_page(Graphics& graphics, int texture, Bytes file) {
+    auto& page = graphics.textures_[graphics.slot_of(texture)];
+    graphics.flat_->images_[page.name].file = file;
+}
+
 // The large letter sheets exceed the chip's 1024-pixel limit. Read them before the heap fragments.
 // Keep coverage at half resolution, leaving the glyph positions and advances in logical pixels.
 void SdlFlat::prepare_letters(Graphics& graphics, int texture, std::string_view sheet) {
@@ -543,7 +549,25 @@ SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
     }
 #endif
     Pixels page;
-    if (!image.decode || !image.decode(page) || page.width != size.width || page.height != size.height) {
+#if defined(__3DS__)
+    // Opening Status can need another 512-square sheet while four others are still being drawn.
+    // Upload it in place. Palette swaps, patches and hearts still use their own decoders.
+    const bool streamed = image.file.size && !heart;
+    const auto upload = [](void* target, int y, Bytes row) {
+        const SDL_Rect box{0, y, static_cast<int>(row.size / 4), 1};
+        return !SDL_UpdateTexture(static_cast<SDL_Texture*>(target), &box, row.data, static_cast<int>(row.size));
+    };
+    if (streamed && read_png_rows(image.file, target_w, target_h, image.texture.get(), upload)) {
+#if defined(BEYOND_CTR_GRAPHICS)
+        ctr::changed(image.texture.get(), 0, target_h);
+#endif
+        pages_ += image.bytes;
+        return image.texture.get();
+    }
+#else
+    constexpr bool streamed = false;
+#endif
+    if (streamed || !image.decode || !image.decode(page) || page.width != size.width || page.height != size.height) {
 #if defined(BEYOND_CTR_GRAPHICS)
         ctr::discard(image.texture.get());
 #endif
