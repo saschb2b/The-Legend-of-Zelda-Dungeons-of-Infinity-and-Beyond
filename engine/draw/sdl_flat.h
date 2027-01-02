@@ -70,7 +70,7 @@ private:
     std::vector<SDL_Vertex> vertices_;
     std::vector<int> indices_;
     uint64_t clock_ = 0;
-    void trim(size_t limit, std::unique_ptr<SDL_Texture, Free>* reuse = nullptr, int want_w = 0, int want_h = 0, bool want_small = false);
+    void trim(size_t limit, bool keep_letters = false, std::unique_ptr<SDL_Texture, Free>* reuse = nullptr, int want_w = 0, int want_h = 0, bool want_small = false);
     size_t pages_ = 0;
 };
 

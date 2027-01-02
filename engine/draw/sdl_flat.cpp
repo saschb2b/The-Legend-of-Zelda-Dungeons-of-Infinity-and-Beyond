@@ -251,6 +251,12 @@ void SdlFlat::make(Graphics::Texture& texture, const void* pixels, bool surface)
     const Area all = texture.detail.pixels({0, 0, texture.width, texture.height});
     const bool small = texture.small && !surface;
 #if defined(__3DS__)
+    // NovaUI_MakeBackdrop, parchment and plan need about 1.3 MiB together after Status.
+    // The title and tabs reuse the older letter sheets, so reclaim cold sprites first.
+    if (surface && texture.width == 512 && texture.height == 384) {
+        constexpr size_t kMap = 1536u << 10;
+        trim(kBudget - std::min(kBudget, kMap), true);
+    }
     // Both the chip and the room builder read the tile sheet through SDL_RenderReadPixels.
     constexpr auto access = SDL_TEXTUREACCESS_TARGET;
 #else
@@ -410,8 +416,10 @@ void SdlFlat::prepare_tiles(Graphics& graphics, int texture) {
 }
 
 // The builder needs large temporary arrays. Reclaim already-removed textures and idle spare
-// surfaces not referenced by queued commands, then drop replaceable sprite pages while keeping
-// the pinned tile sheet.
+// surfaces not referenced by queued commands, then drop the room's replaceable sprites.
+// The HUD needs the same lettering in the next room. Reallocating it between the 512-square
+// sprite sheets can fragment the heap and make them evict one another every frame. Leave
+// lettering in the regular cache, still eligible for eviction under pressure.
 void SdlFlat::before_room(Graphics& graphics) {
     if (!graphics.flat_) return;
     if (graphics.recorded_.empty() && graphics.recordings_.empty() && graphics.rest_goes_ == Graphics::kNoRest && !graphics.keeps_removed()) {
@@ -442,14 +450,17 @@ void SdlFlat::before_room(Graphics& graphics) {
             }
         }
     }
-    graphics.flat_->trim(0);
+    graphics.flat_->trim(0, true);
 }
 #endif
 
-void SdlFlat::trim(size_t limit, std::unique_ptr<SDL_Texture, Free>* reuse, int want_w, int want_h, bool want_small) {
+void SdlFlat::trim(size_t limit, [[maybe_unused]] bool keep_letters, std::unique_ptr<SDL_Texture, Free>* reuse, int want_w, int want_h, bool want_small) {
     while (pages_ > limit) {
         Image* oldest = nullptr;
         for (Image& other : images_) {
+#if defined(__3DS__)
+            if (keep_letters && other.glyphs) continue;
+#endif
             if (other.replaceable() && other.texture && other.last != UINT64_MAX && (!oldest || other.last < oldest->last)) oldest = &other;
         }
         if (!oldest) break;
@@ -482,7 +493,7 @@ SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
     const int target_h = size.height;
     const size_t bytes = static_cast<size_t>(target_w) * static_cast<size_t>(target_h) * 4;
     std::unique_ptr<SDL_Texture, Free> reused;
-    trim(kBudget - std::min(kBudget, bytes), &reused, target_w, target_h, false);
+    trim(kBudget - std::min(kBudget, bytes), false, &reused, target_w, target_h, false);
     const auto create = [&](bool quiet) {
         if (reused) {
             image.texture = std::move(reused);
@@ -511,7 +522,7 @@ SDL_Texture* SdlFlat::picture(const Graphics::Texture& texture, bool heart) {
         return true;
     };
     if (!create(pages_ > 0)) {
-        trim(0, &reused, target_w, target_h, false);
+        trim(0, false, &reused, target_w, target_h, false);
         if (!create(false)) return nullptr;
     }
 #if defined(__3DS__)
