@@ -156,6 +156,20 @@ void fresh_return(bool noticed) {
     check(taken.checkpoint() == run.checkpoint(), "another host knows every visit");
 }
 
+// An enemy falls at another place in every player's game, and a pot breaks somewhere else. The key of that room is still only one.
+void one_key() {
+    Lobby lobby;
+    Run run;
+    const Id first = lobby.join(11, true), second = lobby.join(22, true);
+    run.reconcile(lobby);
+    constexpr uint32_t room = 3 * kRooms + 5;
+    const auto take = [&](Id id, uint32_t from) { return run.apply(id, {Act::kKey, run.heroes.at(id).last + 1, from, 1}); };
+    check(run.move(first, {room, 900, 700}) && run.move(second, {room, 48, 96}), "two in one room");
+    check(take(first, room) && !take(second, room) && run.keys[3] == 1, "one key, wherever it lay");
+    check(!take(second, room + 1) && run.move(second, {room + 1, 48, 96}) && take(second, room + 1) && run.keys[3] == 2,
+          "the next room has one of its own, for whoever is there");
+}
+
 void transfer(bool hard, int cut) {
     Lobby lobby;
     Peer first, second;
@@ -523,6 +537,7 @@ int main() {
     rules();
     fresh_return(false);
     fresh_return(true);
+    one_key();
     simultaneous();
     public_receipts();
     sleeping_successor();
