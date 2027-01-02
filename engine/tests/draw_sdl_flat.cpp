@@ -14,6 +14,13 @@ SDL_Renderer* renderer;
 void* find(const char* name) { return std::strcmp(name, "SDL_Renderer") == 0 ? renderer : nullptr; }
 
 #if defined(__3DS__)
+// Model a fragmented 3DS heap. Small requests still succeed, a new full letter texture cannot fit.
+SDL_malloc_func allocate = nullptr;
+bool fragmented = false;
+void* SDLCALL limited(size_t bytes) {
+    return fragmented && bytes >= 256 * 1024 ? nullptr : allocate(bytes);
+}
+
 // Follow NovaMapSheet from the raw room colours through the plan into the paper. Check both resolutions and a nonzero source origin.
 bool parchment(beyond::Graphics& graphics) {
     using namespace beyond;
@@ -93,6 +100,13 @@ bool parchment(beyond::Graphics& graphics) {
 
 int main() {
     using namespace beyond;
+#if defined(__3DS__)
+    SDL_calloc_func zero;
+    SDL_realloc_func resize;
+    SDL_free_func release;
+    SDL_GetMemoryFunctions(&allocate, &zero, &resize, &release);
+    if (SDL_SetMemoryFunctions(limited, zero, resize, release)) return 20;
+#endif
     SDL_Surface* screen = SDL_CreateRGBSurfaceWithFormat(0, 960, 544, 32, SDL_PIXELFORMAT_RGBA32);
     renderer = SDL_CreateSoftwareRenderer(screen);
     Graphics graphics;
@@ -231,9 +245,9 @@ int main() {
         !right(pixels + 28 * 4, 0, 0, 0)) return 17;
     // Oversized distance fonts keep their logical size. Each group of four samples covers half a pixel.
     int sheets = 0;
-    const int letters = graphics.add_page(4, 1050, [&](Pixels& sheet) {
+    const int letters = graphics.add_page(256, 1050, [&](Pixels& sheet) {
         ++sheets;
-        sheet = {4, 1050, std::vector<uint8_t>(4 * 1050 * 4)};
+        sheet = {256, 1050, std::vector<uint8_t>(256 * 1050 * 4)};
         for (size_t i = 0; i < sheet.rgba.size(); i += 8) sheet.rgba[i] = 255;
         SdlFlat::letters(sheet, "sNovaSans");
         return true;
@@ -241,7 +255,7 @@ int main() {
     SdlFlat::prepare_letters(graphics, letters, "sNovaSans");
     // Repeat prepare_letters must be a safe no-op without calling the cleared decoder.
     SdlFlat::prepare_letters(graphics, letters, "sNovaSans");
-    if (graphics.width(letters) != 4 || graphics.height(letters) != 1050 || graphics.detail(letters).down != 0.5f || sheets != 1) return 9;
+    if (graphics.width(letters) != 256 || graphics.height(letters) != 1050 || graphics.detail(letters).down != 0.5f || sheets != 1) return 9;
     graphics.set_shader(-1);
     for (int pass = 0; pass < 2; ++pass) {
         graphics.clear(0xff000000);
@@ -250,7 +264,7 @@ int main() {
         graphics.read(0, {64, 128, 16, 16}, pixels);
         if (sheets != 1 || pixels[0] < 126 || pixels[0] > 129 || pixels[4 * 255] != pixels[0]) return 10;
     }
-    // before_room() immediately reclaims unreferenced removed textures, idle spare surfaces and evictable pages.
+    // A room change reclaims unused textures and spare surfaces but can reuse the HUD on a fragmented heap.
     const int temp_tex = graphics.add_empty_texture(64, 64, false);
     const int temp_surf = graphics.add_surface(64, 64);
     graphics.end_picture();
@@ -259,19 +273,14 @@ int main() {
     graphics.remove_texture(temp_surf);
     SdlFlat::before_room(graphics);
     if (graphics.memory() + 2 * 64 * 64 * 4 > before_drop) return 11;
-    // Accidental heart shader on an evicted alpha-only letter sheet must not invoke empty decode().
-    const int heart_shader = graphics.add_shader("shd_NovaHeart", "", "");
-    graphics.set_shader(heart_shader);
+    fragmented = true;
+    if (SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 128, 525)) return 21;
     graphics.clear(0xff000000);
     rectangle(letters, 0xffffffff, 64, 128);
     graphics.end_picture();
-    graphics.set_shader(-1);
-    // Evicted half-res letter sheets stream back from stored alpha without re-running the original PNG decoder.
-    graphics.clear(0xff000000);
-    rectangle(letters, 0xffffffff, 64, 128);
-    graphics.end_picture();
+    fragmented = false;
     graphics.read(0, {64, 128, 16, 16}, pixels);
-    if (sheets != 1 || pixels[0] < 126 || pixels[0] > 129 || pixels[4 * 255] != pixels[0]) return 12;
+    if (sheets != 1 || pixels[0] < 126 || pixels[0] > 129 || pixels[4 * 255] != pixels[0]) return 22;
 
     // Matching-size replaceable pages past the cache budget evict and reuse SDL textures cleanly.
     const size_t base_memory = graphics.memory();
@@ -300,6 +309,20 @@ int main() {
         if (!right(pixels + 4 * (8 * 16 + 8), r, g, b)) return 13;
         if (graphics.memory() > base_memory + (static_cast<size_t>(BEYOND_SDL_PAGES_MB) << 20)) return 14;
     }
+    // Accidental heart shader on an evicted alpha-only letter sheet must not invoke empty decode().
+    const int heart_shader = graphics.add_shader("shd_NovaHeart", "", "");
+    graphics.set_shader(heart_shader);
+    graphics.clear(0xff000000);
+    rectangle(letters, 0xffffffff, 64, 128);
+    graphics.end_picture();
+    graphics.set_shader(-1);
+    // Evicted half-res letter sheets stream back from stored alpha without re-running the original PNG decoder.
+    graphics.clear(0xff000000);
+    rectangle(letters, 0xffffffff, 64, 128);
+    graphics.end_picture();
+    graphics.read(0, {64, 128, 16, 16}, pixels);
+    if (sheets != 1 || pixels[0] < 126 || pixels[0] > 129 || pixels[4 * 255] != pixels[0]) return 12;
+
     // Fill the 3DS cache with the letter sheet followed by eleven more recent sprite sheets.
     // The map still needs that lettering. Make room by dropping a sprite, without reloading the font.
     if (BEYOND_SDL_PAGES_MB == 12) {

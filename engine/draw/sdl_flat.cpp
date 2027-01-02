@@ -416,8 +416,10 @@ void SdlFlat::prepare_tiles(Graphics& graphics, int texture) {
 }
 
 // The builder needs large temporary arrays. Reclaim already-removed textures and idle spare
-// surfaces not referenced by queued commands, then drop replaceable sprite pages while keeping
-// the pinned tile sheet.
+// surfaces not referenced by queued commands, then drop the room's replaceable sprites.
+// The HUD needs the same lettering in the next room. Reallocating it between the 512-square
+// sprite sheets can fragment the heap and make them evict one another every frame. Leave
+// lettering in the regular cache, still eligible for eviction under pressure.
 void SdlFlat::before_room(Graphics& graphics) {
     if (!graphics.flat_) return;
     if (graphics.recorded_.empty() && graphics.recordings_.empty() && graphics.rest_goes_ == Graphics::kNoRest && !graphics.keeps_removed()) {
@@ -448,7 +450,7 @@ void SdlFlat::before_room(Graphics& graphics) {
             }
         }
     }
-    graphics.flat_->trim(0);
+    graphics.flat_->trim(0, true);
 }
 #endif
 
