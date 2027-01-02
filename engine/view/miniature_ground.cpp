@@ -2553,9 +2553,10 @@ void Miniature::background() {
                 *to++ = {b, y1, 0xffffffffu, ub, v1};
                 *to++ = {a, y1, 0xffffffffu, ua, v1};
             };
-            if (has_left) emit(x0, mid_l, 0.0f, 0.0f);
+            // The SDL fallback needs a real edge texel. A zero-width source becomes solid white while scrolling.
+            if (has_left) emit(x0, mid_l, 0.0f, 1.0f / static_cast<float>(width_));
             if (has_mid) emit(mid_l, mid_r, u_mid_l, u_mid_r);
-            if (has_right) emit(mid_r, x1, 1.0f, 1.0f);
+            if (has_right) emit(mid_r, x1, 1.0f - 1.0f / static_cast<float>(width_), 1.0f);
         };
         if (pad_top) emit_band(top_, top_ + strip_y_[first_strip], static_cast<float>(first_strip) * inv_strips, static_cast<float>(first_strip) * inv_strips);
         for (int i = first_strip; i < last_strip; ++i) {

@@ -423,7 +423,11 @@ bool Miniature::take(Layer& layer, const Element& element) {
     if (x < -64 || x > 320 || y < -64 || y > 288) return false;
     // The shared rampart already shows both states. Still run the draw event for its side effects.
     const bool built = type.built && !passages_.empty() && passages_.front().id < 0;
-    if (built || type.kind == ThingType::kHidden || things_.is_out_of_sight(instance, layer)) {
+    // Only one room fits in the fixed-eye bake. During the scroll the game already draws its neighbours.
+    const bool waiting = type.kind == ThingType::kStanding && !type.hero && !type.held && !type.follows && !type.flies &&
+                         (instance.x < room_->left || instance.x >= room_->right || instance.y < room_->top || instance.y >= room_->bottom) &&
+                         rooms_.level().next() >= 0;
+    if (waiting || built || type.kind == ThingType::kHidden || things_.is_out_of_sight(instance, layer)) {
         inside_ = true;
         graphics_.begin_recording();
         picture_.draw_element(layer, element);
