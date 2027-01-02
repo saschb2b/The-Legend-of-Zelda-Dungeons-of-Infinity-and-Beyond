@@ -1,0 +1,1 @@
+- **Friends with slower devices can join.** If a phone or handheld needed more than half a second to take over your adventure, both devices waited for each other, and after half a minute the friend was gone. With three or four players, somebody who had been away for a moment could not come back for the same reason.

@@ -36,12 +36,12 @@ def one(args, hand, who, hd):
 
 
 def check(args, folder, host, guest, hd):
-    """What is wrong when these two play together, or None if they never began to: a guest who needs more than half a second to take the game may wait for the host, and the host for him"""
+    """What is wrong when these two play together"""
     wrong = ['one of them stopped'] if windows.play(one(args, host, 0, hd), folder, one(args, guest, 1, hd)) else []
     logs = {who: (folder / who / 'log.txt').read_text(errors='replace') for who in ('host', 'guest')}
     sums = [dict(windows.SUM.findall(log)) for log in logs.values()]
     if not all(sums):
-        return None
+        return ['they never began to play together']
     wrong += [f'the games differ or stopped at step {step}' for step in range(60, 181, 60) if str(step) not in sums[0] or sums[0][str(step)] != sums[1].get(str(step))]
     for who, hand in zip(logs, (host, guest)):
         for step in (EMPTY, FOUND, ALONE) if who == 'host' else (EMPTY, FOUND):
@@ -69,17 +69,13 @@ def main():
     chosen = CASES if args.case is None else [CASES[args.case]]
 
     def play(case):
-        for _ in range(3):
-            with tempfile.TemporaryDirectory(dir=args.build) as made:
-                folder = args.keep.resolve() / '-'.join(map(str, case)) if args.keep else Path(made)
-                shutil.rmtree(folder, ignore_errors=True)
-                try:
-                    wrong = check(args, folder, *case)
-                except SystemExit as stopped:
-                    wrong = [str(stopped)]
-            if wrong is not None:
-                return wrong
-        return ['they never began to play together']
+        with tempfile.TemporaryDirectory(dir=args.build) as made:
+            folder = args.keep.resolve() / '-'.join(map(str, case)) if args.keep else Path(made)
+            shutil.rmtree(folder, ignore_errors=True)
+            try:
+                return check(args, folder, *case)
+            except SystemExit as stopped:
+                return [str(stopped)]
 
     bad = 0
     with ThreadPoolExecutor(2) as pool:
