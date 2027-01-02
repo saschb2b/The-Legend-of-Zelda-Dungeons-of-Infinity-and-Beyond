@@ -139,6 +139,9 @@ function NovaOpen_Request(kind, spot, thing = noone, item = 0, amount = 0, price
     return true;
 }
 
+// Whether the host has a say in it. What somebody has put down himself is his. A key that the floor was made with lies there without saying where it comes from
+function NovaOpen_IsFind(thing) { return !variable_instance_exists(thing, "From") || thing.From != ItemFrom.Inventory; }
+
 // Whether he can carry it. What the host has given once it does not give again, so it is only asked for what the bag then takes
 function NovaOpen_Fits(thing, amount) {
     var kind = thing.Class, type = global.ItemData[kind].Type;

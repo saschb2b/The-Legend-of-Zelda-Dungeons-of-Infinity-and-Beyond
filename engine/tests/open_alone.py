@@ -264,6 +264,16 @@ def key(args, root):
     return 'one key for the ring out of five, and it is there also in a room that somebody else has cleared'
 
 
+@trial
+def loose(args, root):
+    """A key lies on the floor since the floor was made. Link walks onto it, and it is on the ring"""
+    row = seen(play(args, root, 'loose', ['160 floor 3', '400 rules hall', '420 rules fresh 0 0 up', '421 rules gear 0 0 -1 -1', '424 rules sees bag.Key #oItem_Key',
+                                          '430 call NovaOpen_Loose', '470 call NovaOpen_ToKey'], 560))[0]
+    assert [float(word) for word in row[460]] == [0, 1], row[460]
+    assert [float(word) for word in row[550]] == [1, 0], ('keys on the ring, keys on the floor', row[550])
+    return 'a key that lies openly on the floor is on the ring'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('trials', nargs='*', help=', '.join(TRIALS))
