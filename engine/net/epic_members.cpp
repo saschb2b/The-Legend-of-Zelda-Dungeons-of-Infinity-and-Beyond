@@ -285,9 +285,11 @@ void OpenDungeon::inspect() {
         device_.trace(PairStage::kStamp);
         return pause();
     }
-    if (checksum != signature(roster)) {
+    // Somebody has come or gone, or a successor sleeps. Only the owner writes down with whom the run goes on.
+    const bool sleeper = player.overdue() && roster.revision == player.roster().revision;
+    if (checksum != signature(roster) || sleeper) {
         device_.trace(PairStage::kChecksum);
-        pause();
+        if (!sleeper) pause();
         if (owner == me_ && device_.now >= publish_after_) {
             ++roster.revision;
             roster.committed = player.copy().change;

@@ -17,6 +17,9 @@ public:
     // The local service journals acknowledgments. Without that journal, wait
     // for every nominated successor before exposing any changed state.
     void require_all_backups() { all_backups_ = true; }
+    // One of them has not confirmed for two seconds, perhaps because that phone sleeps. The run goes on without
+    // them in the next revision. They get no copy in it, so they cannot take over with an old one.
+    bool overdue() const { return serving() && all_backups_ && waiting_ && frame_ - asked_ >= kPatience; }
     bool loaded(uint32_t revision) const { return revision && revision == copy_revision_; }
     bool notice(const Membership& service, Id local);
     void offline();
@@ -65,7 +68,9 @@ private:
         uint32_t size = 0;
     } room_, state_;
     Packet sent_;
-    uint32_t retry_ = 0, sending_ = 0;
+    uint32_t retry_ = 0, sending_ = 0, asked_ = 0;
+    std::map<Id, uint32_t> asleep_;  // successors without a copy, and from when on they may have one again
+    std::vector<Id> awake() const;
     void send(Id to, Kind kind, const Packet& body);
     void backup();
     void confirm(uint32_t change);

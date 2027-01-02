@@ -4,6 +4,7 @@
 
 #ifdef BEYOND_EOS
 
+#include <algorithm>
 #include <cstring>
 
 namespace beyond::epic {
@@ -202,6 +203,7 @@ void OpenDungeon::step(dungeon::Pose pose) {
     if (pose.room || pose.x || pose.y || pose.facing || pose.frame) last_pose_ = pose;
     player.step(last_pose_);
     if (player.expired()) return stop(Why::kGone);
+    if (player.overdue() && refresh_ == 0) refresh_ = std::max(device_.now, publish_after_);
     send();
     if (leaving && playing_) {
         const auto next = player.successor();
