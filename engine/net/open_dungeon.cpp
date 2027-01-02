@@ -93,6 +93,15 @@ void Run::reconcile(const Membership& roster) {
         ++it;
         settle(arena);
     }
+    // Whoever has gone does not need what they had. Otherwise the record grows with every visitor.
+    for (auto it = heroes.begin(); it != heroes.end();) {
+        if (roster.members.count(it->first)) {
+            ++it;
+            continue;
+        }
+        for (auto& room : rooms) room.second.helped.erase(it->first);
+        it = heroes.erase(it);
+    }
 }
 
 // Takes somebody out of his fight.
@@ -116,7 +125,16 @@ void Run::settle(uint32_t arena) {
         hero.arena = 0;
         hero.contributed = hero.inviting = hero.won = false;
     }
+    forget(arena);
+}
+
+// What its boss has lost goes with a fight, so the next one under this number begins anew.
+void Run::forget(uint32_t arena) {
     arenas.erase(arena);
+    for (auto& room : rooms) {
+        auto& wounds = room.second.wounds;
+        wounds.erase(wounds.lower_bound(source(arena, 0)), wounds.upper_bound(source(arena, UINT32_MAX)));
+    }
 }
 
 void Run::step(const Membership& roster) {
@@ -239,7 +257,6 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
             // A group goes on without the one who began it, under the same number. He may begin another one meanwhile.
             Id name = who;
             while (arenas.count(name)) ++name;
-            room.wounds.erase(room.wounds.lower_bound(source(name, 0)), room.wounds.upper_bound(source(name, UINT32_MAX)));
             group = arenas.emplace(name, std::set<Id>{}).first;
         }
         group->second.insert(who);
@@ -274,7 +291,7 @@ bool Run::perform(Id who, Hero& hero, const Action& action) {
             fallen.down = fallen.inviting = fallen.contributed = fallen.won = false;
             fallen.pose.room = fallen.landing;
         }
-        arenas.erase(attempt);
+        forget(attempt);
         return true;
     }
     case Act::kHelp: {

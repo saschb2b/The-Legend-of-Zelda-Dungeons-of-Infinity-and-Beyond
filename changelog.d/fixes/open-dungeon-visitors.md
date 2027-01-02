@@ -1,0 +1,1 @@
+- **An open dungeon stays open however many players come and go.** The host kept what everybody had taken who had ever been there. So passing the adventure on took longer with every visitor, and after about a thousand of them it ended for all.
