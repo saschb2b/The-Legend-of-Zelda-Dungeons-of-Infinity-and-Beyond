@@ -1,0 +1,1 @@
+- **Nobody stands still any more when somebody joins an open dungeon or leaves it.** Before, chests and doors did not answer anybody for a moment, and all others vanished from the picture until the host had written down the new list of players.
