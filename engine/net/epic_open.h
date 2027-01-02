@@ -68,6 +68,9 @@ private:
 
     bool watch();
     void unwatch();
+    bool partner(EOS_ProductUserId user) const;
+    void connect();
+    void lost(EOS_ProductUserId user);
     void close(EOS_ProductUserId user);
     void accept(EOS_ProductUserId user);
     void established(const EOS_P2P_OnPeerConnectionEstablishedInfo& event);

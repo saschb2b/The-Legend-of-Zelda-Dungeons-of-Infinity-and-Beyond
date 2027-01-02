@@ -302,7 +302,7 @@ void OpenDungeon::inspect() {
         return stop(Why::kGone);
     }
     if (playing_ && roster.revision == player.roster().revision && roster.term == player.roster().term &&
-        users == users_ && signature(player.roster()) == checksum) return;
+        users == users_ && signature(player.roster()) == checksum) return connect();
     install(roster, users, local);
 }
 
@@ -338,14 +338,8 @@ void OpenDungeon::install(const Membership& roster, const Users& users, Id local
     playing_ = true;
     refresh_ = 0;
     if (!leaving) deadline_ = 0;
-    const auto old = lines_;
     users_ = users;
-    std::set<EOS_ProductUserId> needed;
-    for (const auto& member : users_) {
-        if (member.first != local && (local == roster.owner || member.first == roster.owner)) needed.insert(member.second);
-    }
-    for (auto user : old) if (!needed.count(user)) close(user);
-    for (auto user : needed) if (!lines_.count(user)) accept(user);
+    connect();
     if (leaving && (!player.serving() || roster.backups().empty())) stop(Why::kNothing);
 }
 

@@ -1,0 +1,1 @@
+- **The bad connection of one player no longer stops everybody in an open dungeon.** The others play on while the line is opened again. Before, the whole game stood still for a second or more, and a line that was full ended it for all.

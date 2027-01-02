@@ -239,6 +239,46 @@ inline void open_hard_loss() {
     check(observer.game->stopped && !observer.game->player.serving() && hub.rooms.empty(), "no volunteer, no invented replacement");
 }
 
+// The line of one player breaks or is full. Everybody else plays on meanwhile, and a little later it is there again.
+inline void open_lost_line() {
+    OpenHub hub;
+    OpenDevice host(hub), backup(hub), guest(hub);
+    host.enter();
+    run_steps(10, {&host});
+    backup.enter();
+    guest.enter(false);
+    run_steps(180, {&host, &backup, &guest});
+    auto& owner = host.game->player;
+    auto& other = backup.game->player;
+    auto& loses = guest.game->player;
+    check(owner.roster().members.size() == 3 && other.ready() && loses.ready(), "three play");
+    unsigned still = 0;
+    const auto play = [&](unsigned steps) {
+        for (unsigned i = 0; i < steps; ++i) {
+            run_steps(1, {&host, &backup, &guest});
+            if (!owner.ready() || !other.ready() || other.view().others.size() != 2) ++still;
+        }
+    };
+    host.cut(guest);
+    check(other.ask({dungeon::Act::kBreach, 0, dungeon::kRooms, 10}), "a door for the one with a line");
+    play(30);
+    check(!still && other.answer() == 1, "nobody else stands still for a lost line");
+    check(loses.ask({dungeon::Act::kBreach, 0, dungeon::kRooms, 11}), "a door for the one without");
+    play(90);
+    check(host.link->dungeon->relayed(loses.local()) && guest.link->dungeon->relayed(owner.local()) && loses.answer() == 1,
+          "the line is there again, and the door is open");
+    for (auto refusal : {Result::EOS_LimitExceeded, Result::EOS_NoConnection}) {
+        backup.refusal = refusal;
+        check(loses.ask({dungeon::Act::kBreach, 0, dungeon::kRooms, refusal == Result::EOS_NoConnection ? 12u : 13u}), "the next door");
+        play(60);
+        if (loses.answer() || host.game->stopped) return check(false, "a full line ends no game");
+        backup.refusal = Result::EOS_Success;
+        play(120);
+        check(host.link->dungeon->relayed(other.local()) && loses.answer() == 1, "the other copy arrives when there is room again");
+    }
+    check(owner.ready() && other.ready() && owner.roster().members.size() == 3, "all three are still there");
+}
+
 // A phone in a pocket. Its player stays in the lobby and on the line, but nothing answers there any more.
 inline void open_sleeper() {
     OpenHub hub;
@@ -337,6 +377,7 @@ inline void open_dungeon() {
     open_privacy();
     open_race();
     open_hard_loss();
+    open_lost_line();
     open_sleeper();
     open_boundaries();
     open_capacity();
