@@ -28,6 +28,9 @@ std::string without_home(std::string_view text, std::string_view home);
 // two, that was the reason, and the next start goes without.
 constexpr const char* kHdrBegins = "HDR begins";
 constexpr const char* kHdrHolds = "HDR has held for 600 pictures";
+// The same for the display options of a player (app/display_trial.h), with those that they have chosen behind the first one.
+constexpr const char* kDisplayBegins = "The display options that somebody has chosen:";
+constexpr const char* kDisplayHolds = "The display options have held for 600 pictures";
 
 // A log that needs no attention has the first of these, because the program ended as it should, or the second one is its last line, because
 // phones end an app in the background without a word. After any other end the next start says so (app/home.h).

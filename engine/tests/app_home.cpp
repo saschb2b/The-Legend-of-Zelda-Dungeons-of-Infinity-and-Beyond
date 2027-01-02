@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "app/display_trial.h"
 #include "core/log.h"
 #include "system/files.h"
 #include "system/platform.h"
@@ -246,6 +247,93 @@ void check_trials() {
     set_environment("BEYOND_OPENGL", before);
 }
 
+// Somebody may have chosen a display option with which the game dies (app/display_trial.h). A start finds `kept` in display.txt, `said` at the end of the last
+// log and `chosen` among other options. It leaves the first and the last of them behind, and touches nothing else.
+const std::string kAbove = "[Audio]\r\nMusicVol=\"0.700000\"\r\n[Display]\r\nFullScreen=\"0.000000\"\r\nHD2DMeasured=\"1 2 1 0 0 2\"\r\n";
+const std::string kBelow = "[Controls]\r\nLookSpeed=\"7.000000\"\r\n";
+
+std::string option(const std::string& key, int value) { return key + "=\"" + std::to_string(value) + ".000000\"\r\n"; }
+
+void check_display(const std::string& what, const std::string& kept, const std::string& said, const std::string& chosen, const std::string& kept_after,
+                   const std::string& chosen_after, bool by_test = false) {
+    remove_file(kFolder + "/display.txt");
+    if (kept != "nothing") write("display.txt", kept);
+    write("log.txt", "The start before.\n" + said);
+    write("savedata/options.ini", kAbove + chosen + kBelow);
+    write("savedata/Users", "the players");
+    Options options;
+    options.data = kFolder;
+    options.saves = kFolder + "/savedata";
+    options.hidden = by_test;
+    check(Home().open(options), what + ": the game begins");
+    check_same(read("savedata/options.ini"), kAbove + chosen_after + kBelow, what + ": the options");
+    check_same(read("display.txt"), kept_after, what + ": what has worked");
+    check_same(read("savedata/Users"), "the players", what + ": the saves");
+}
+
+void check_displays() {
+    const std::string high = option("HD2DQuality", 3) + option("HD2DBlur", 9), low = option("HD2DQuality", 1) + option("HD2DBlur", 0), flat = option("HD2D", 0);
+    const std::string crashes = std::string(kCrashes) + " with signal 11\n", shows = std::string(kStarted) + "its first picture after 2.0 s\n";
+    const std::string still = "The longest standstills in the first 20 seconds: 900 ms after 1.0 s\n", ends = std::string(kProgramEnds) + "\n";
+    const std::string begins = std::string(kDisplayBegins) + "\n" + shows + still, holds = begins + kDisplayHolds + "\n";
+    const auto failed = [](int times) { return "[Starts]\r\nFailed=\"" + std::to_string(times) + "\"\r\n"; };
+    // Up to 3.4.0 nothing is known but the log.
+    for (const std::string& end : {crashes, std::string(), shows, shows + crashes}) check_display("locked out after: " + end, "nothing", end, high + flat, failed(1), flat);
+    check_display("what asks for less than a new game", "nothing", crashes, low, failed(1), low);
+    const std::string worked = "[Display]\nHD2DQuality=3.000000\nHD2DBlur=9.000000\n";
+    check_display("a handheld has ended it after a while", "nothing", shows + still, high, worked, high);
+    check_display("a good end", "nothing", shows + ends, high, worked, high);
+    check_display("a crash after a while", "nothing", shows + still + crashes, high, "nothing", high);
+    check_display("and the first start after that", "nothing", begins + crashes, high, failed(1), "");
+    // Somebody has changed something after it had worked.
+    const std::string before = "[Display]\nHD2DBlur=3.000000\n";
+    check_display("a change and a crash", before, holds + crashes, high, before, option("HD2DBlur", 3));
+    check_display("a change right after the start", before, begins, high, "[Display]\r\nHD2DBlur=3.000000\r\n" + failed(1), option("HD2DBlur", 3));
+    check_display("a change and a good end", before, holds + ends, high, before, high);
+    // Whatever asks for less cannot have been the reason.
+    check_display("a change to the flat view", before, holds + crashes, flat, before, flat);
+    const std::string light = "[Display]\nHD2D=0.000000\nExtendedView=2.000000\n";
+    check_display("and one from it", light, holds + crashes, option("HD2D", 1) + option("ExtendedView", 1), light, flat + option("ExtendedView", 2));
+    // Nobody has, but an update may have broken it.
+    check_display("a crash in the middle of an adventure", worked, holds + crashes, high, worked, high);
+    std::string notes = worked;
+    for (int times = 1; times < 3; times++) {
+        check_display("it has worked before", notes, begins, high, "[Display]\r\nHD2DQuality=3.000000\r\nHD2DBlur=9.000000\r\n" + failed(times), high);
+        notes = read("display.txt");
+    }
+    check_display("but three times in a row it has not", notes, begins, high + flat, failed(3), flat);
+    check_display("nor with the lowest quality", failed(2), begins, low + flat, failed(3), flat);
+    check_display("a test", "nothing", crashes, high, "nothing", high, true);
+}
+
+void check_display_trial() {
+    remove_file(kFolder + "/display.txt");
+    write("savedata/options.ini", kAbove + kBelow);
+    Files files;
+    std::string error;
+    check(files.open(kFolder, kFolder + "/savedata", error), "the game opens its files: " + error);
+    const auto choose = [&](const std::string& text) { check(files.write("options.ini", {reinterpret_cast<const uint8_t*>(text.data()), text.size()}, error), error); };
+    DisplayTrial trial;
+    const auto show = [&](int pictures, bool counts = true) {
+        for (int i = 0; i < pictures; i++) trial.shown(counts, files);
+        return read("display.txt");
+    };
+    check_same(show(DisplayTrial::kEnough), "nothing", "a test keeps nothing");
+    trial.start(kFolder, kFolder + "/savedata");
+    check_same(show(DisplayTrial::kEnough - 1), "nothing", "one picture too few");
+    check_same(show(DisplayTrial::kEnough, false), "nothing", "pages and pictures without all shaders do not count");
+    check_same(show(1), "[Display]\n", "a new game has worked");
+    choose(kAbove + option("HD2DBlur", 9) + kBelow);
+    check_same(show(DisplayTrial::kEnough - 1), "[Display]\n", "a choice is on trial");
+    choose(kAbove + option("HD2DBlur", 9));
+    check_same(show(1), "[Display]\nHD2DBlur=9.000000\n", "and has worked, whatever else has changed");
+    // The next start has found a few that went wrong.
+    write("display.txt", "[Display]\r\nHD2DBlur=9.000000\r\n[Starts]\r\nFailed=\"2\"\r\n");
+    trial = {};
+    trial.start(kFolder, kFolder + "/savedata");
+    check_same(show(DisplayTrial::kEnough), "[Display]\nHD2DBlur=9.000000\n", "they are forgotten as soon as one goes well");
+}
+
 }  // namespace
 
 int main() {
@@ -288,6 +376,8 @@ int main() {
     check_choices("[Display]\r\nHDR=\"0.000000\"\r\n", false, Window::has_new_hdr(), 0);
     check_trials();
     check_choices("[Audio]\r\nHDR=\"0\"\r\n", false, HdrChoice::kAtFirst, 0);
+    check_displays();
+    check_display_trial();
     const std::string begins = std::string(kHdrBegins) + "\n", holds = std::string(kHdrHolds) + "\n";
     const std::string crashes = std::string(kCrashes) + " with signal 11\n";
     check_hdr(begins, false);

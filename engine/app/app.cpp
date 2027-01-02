@@ -69,6 +69,7 @@ int App::start(int count, char** arguments) {
     if (!by_player) Home::read_driver(options_);
 #endif
     if (options_.tries_hdr) hdr_trial_.start(options_.folder);
+    if (by_player && !options_.hidden && !options_.benchmark) display_trial_.start(options_.folder, options_.saves);
     const std::string away = options_.hidden ? environment("BEYOND_TEST_HDR_AWAY") : std::string();
     if (std::sscanf(away.c_str(), "%d:%d", &hdr_away_from_, &hdr_away_until_) != 2) hdr_away_until_ = 0;
     pack_.open(options_);
@@ -641,6 +642,7 @@ void App::show() {
     if (drawn) {
         show_screen();
         keep_pace();
+        display_trial_.shown(!play_.about().pace.shows_page() && !play_.makes_shaders(), files_);
         note_picture();
         if (standstill_.is_over()) tell_standstill();
     }

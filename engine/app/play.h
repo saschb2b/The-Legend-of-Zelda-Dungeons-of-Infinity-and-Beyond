@@ -91,6 +91,8 @@ public:
     // Whether the game has to stand still: the player has chosen a quality that has not been drawn here yet, and nobody can act while shaders are
     // translated. It goes on being drawn, with a sign over it, and draw() translates them.
     bool holds() const;
+    // Whether shaders are still on their way, here or beside the picture
+    bool makes_shaders() const;
     // One step of the game: its events and scripts in GameMaker's order, but not the drawing. `number` counts from 0. The input
     // and the game's time were taken right before. Options::changes and the voices' time come at the end of it.
     bool meeting() const;  // already while the code is open

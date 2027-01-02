@@ -17,6 +17,7 @@ The app has one folder of its own, called DATA here:
 | `log.txt` | What the program had to say since its last start, first of all its version, the system, the device and DATA, later [how fast it was](#what-a-device-says). What it writes to the standard error output stands here too. Players send us this file, so [no line says who they are](#what-a-device-says) |
 | `log-before.txt` | The `log.txt` of the start before. There is only this one, each start replaces it |
 | `hdr.txt` | Only on Windows, on a display with HDR: whether that is [on trial](HDR.md#windows), and on which graphics chips it was good |
+| `display.txt` | The display options with which the game [has really run here](#no-display-option-locks-a-player-out) |
 
 DATA is the first of these that fits:
 
@@ -32,6 +33,19 @@ The program starts in the full screen, or in a window if the player has chosen t
 One program at a time plays with the same saves, or each would put its own over those of the other. It holds the folder `savedata/` until its last file is on the disk (`FolderLock`, `Home::open`). A second one waits two seconds, because the first may only just be ending. Then it says "Dungeons of Infinity and Beyond is already open." in a box of the system and ends, and nothing has changed, not even the log. Three things never keep anybody from playing: a disk that knows no locks, a system that has no such boxes, which are the handhelds (there the first one most likely hangs, so the second goes on, and its log says so), and one that has crashed, because the system lets its lock go. `--version`, with which a new version shows that it runs, `--hidden`, `--benchmark` and `beyond FOLDER` ask for nothing. The browser has [a lock of its own](#the-first-start).
 
 With `beyond FOLDER`, as in the tests, FOLDER holds the game, nothing is loaded from the network, and the saves go where `--saves` says.
+
+### No display option locks a player out
+
+Nobody can try every device, and on one of them the program may die of what its player has chosen, at every start from then on. So it remembers what has worked (`app/display_trial`). As soon as a place has been on 600 pictures and no shader is missing, `log.txt` says `The display options have held for 600 pictures`, and `display.txt` has those of `[Display]` that decide what is drawn: `HD2D`, `HD2DQuality`, `HD2DBlur`, `ExtendedView`, `Camera`, `SmoothMotion` and `Companion`. A start looks how the one before went:
+
+| The start before | This start |
+| --- | --- |
+| ended by itself, or had held with the options as they are now | changes nothing |
+| ended in any other way, and the options are not those of `display.txt` | goes back to those |
+| ended in any other way before it held, with the options of `display.txt` | changes nothing yet. Most handhelds end a program from outside, so it may have been the player. After the third in a row every choice goes back to how it was delivered |
+| ended in any other way before it held, and there is no `display.txt`, as after an update from 3.4.0 | takes back what asks for more than a new game: a quality above Low, a blur above 5, the camera behind Link and the second display. After the third in a row the rest goes, too |
+
+`log.txt` says what went back. The flat view and a smaller extended view ask for less, so they always stay. Other options and the saves do, too. HDR has [a net of its own](HDR.md#windows). The browser has neither.
 
 ## The first start
 
