@@ -239,6 +239,56 @@ inline void open_hard_loss() {
     check(observer.game->stopped && !observer.game->player.serving() && hub.rooms.empty(), "no volunteer, no invented replacement");
 }
 
+// Two come within a moment, one leaves and one disappears. Nobody else stands still for it or is missing in the picture.
+inline void open_arrivals() {
+    OpenHub hub;
+    OpenDevice host(hub), stays(hub), leaves(hub), breaks(hub);
+    host.enter();
+    run_steps(10, {&host});
+    stays.enter();
+    run_steps(180, {&host, &stays});
+    auto& owner = host.game->player;
+    auto& other = stays.game->player;
+    check(owner.ready() && other.ready() && owner.roster().members.size() == 2, "two play");
+    unsigned still = 0;
+    const auto play = [&](unsigned steps, std::initializer_list<OpenDevice*> more) {
+        for (unsigned i = 0; i < steps; ++i) {
+            run_steps(1, {&host, &stays});
+            run_steps(1, more);
+            if (!owner.ready() || !other.ready() || !owner.view().others.count(other.local()) || !other.view().others.count(owner.local())) ++still;
+        }
+    };
+    leaves.enter();
+    play(5, {&leaves});
+    breaks.enter();
+    play(5, {&leaves, &breaks});
+    check(other.ask({dungeon::Act::kBreach, 0, dungeon::kRooms, 14}), "a door in the middle of it");
+    play(120, {&leaves, &breaks});
+    check(!still && owner.roster().members.size() == 4 && other.view().others.size() == 3 && other.answer() == 1, "nobody stands still when two arrive");
+    leaves.game->leave();
+    play(5, {&leaves, &breaks});
+    breaks.gone();
+    play(120, {});
+    check(!still && owner.roster().members.size() == 2 && other.view().others.size() == 1, "nor when one leaves and one disappears");
+    leaves.enter();
+    for (int i = 0; i < 600 && (!leaves.here || leaves.here->members.at(leaves.id).empty()); ++i) play(1, {&leaves});
+    hub.pending = {};
+    hub.delay_update = true;  // the owner writes the newcomer down, and the service takes its time
+    play(60, {&leaves});
+    check(hub.pending && owner.roster().members.size() == 2 && !still, "nobody waits for the service");
+    hub.delay_update = false;
+    const auto finish = hub.pending;
+    hub.pending = {};
+    if (finish) finish();
+    play(60, {&leaves});
+    check(!still && owner.roster().members.size() == 3 && leaves.game->player.ready(), "then there are three");
+    host.gone(stays.id);
+    stays.step();
+    check(!other.ready(), "without an owner everybody waits");
+    run_steps(180, {&stays, &leaves});
+    check(other.serving() && other.view().routes.count(14) && leaves.game->player.ready(), "until the next one is written down");
+}
+
 // The line of one player breaks or is full. Everybody else plays on meanwhile, and a little later it is there again.
 inline void open_lost_line() {
     OpenHub hub;
@@ -377,6 +427,7 @@ inline void open_dungeon() {
     open_privacy();
     open_race();
     open_hard_loss();
+    open_arrivals();
     open_lost_line();
     open_sleeper();
     open_boundaries();
