@@ -210,6 +210,8 @@ size_t Graphics::corners_memory() const {
 // the two side panels at their native resolution from the start. Keep the HUD and the map pixel for pixel.
 static Graphics::Detail initial_detail(int width, int height) {
     if ((width == 1600 && height == 900) || (width == 1024 && height == 896)) return {0.25f, 0.25f};
+    // NovaUI_MakeBackdrop reduces this temporary blur pass to 160 x 120. Keep it smaller than the LCD.
+    if (width == 512 && height == 384) return {0.5f, 0.5f};
     return {};
 }
 #else
